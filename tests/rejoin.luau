@@ -22,7 +22,8 @@ local PL = game:GetService("Players"); local old = E.player
 E.sig(PL, "PlayerRemoving"):Fire(old); old.Parent = nil; E.player = nil; run(1)
 print("plots left", #game.Workspace.Plots:GetChildren(), "saved", E.saved ~= nil)
 E.join(); run(2)
-local q = Data.get(E.player); print("after", q.coins, q.rolled, q.equipped, q.heroes[id] and q.heroes[id].l)
+local q = Data.get(E.player); local qe = q.heroes[id]
+print("after", q.coins, q.rolled, q.equipped, qe and qe.l, qe and qe.r.atk, qe and qe.r.hp)
 E.studio = false; if E.onClose then E.onClose() end
 -- падение с острова
 E.freeze = true; local r = E.player.Character:FindFirstChild("HumanoidRootPart"); r.CFrame = E.CF.new(900, 100, 0); run(0.5); print("rescued to", r.CFrame.Position)

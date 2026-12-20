@@ -220,7 +220,9 @@ function Mine:get(x, y, z)
 			self.sinceGate = 0
 			self.gotFirst = true
 			c.kind = "gate"
-			c.hero = Heroes.roll(rng, Balance.luck(self.world, y, lucky), cleared == 0 and 1 or Balance.maxRarity(self.world))
+			-- первый данж всегда Common, остальные в границах редкости мира
+			local newbie = cleared == 0
+			c.hero = Heroes.roll(rng, Balance.luck(self.world, y, lucky), newbie and 1 or Balance.maxRarity(self.world), newbie and 1 or Balance.minRarity(self.world))
 		elseif rng:NextNumber() < 0.13 then
 			local pool, total = {}, 0
 			for _, o in Worlds.List[self.world].ores do

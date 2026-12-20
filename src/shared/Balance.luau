@@ -88,4 +88,9 @@ function B.maxRarity(world)
 	return math.min(4 + world, #Heroes.Rarities)
 end
 
+-- самая низкая редкость в данжах мира: Земля с Common, дальше на ступень выше с каждым миром
+function B.minRarity(world)
+	return math.min(world, B.maxRarity(world))
+end
+
 return B

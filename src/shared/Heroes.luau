@@ -121,7 +121,8 @@ function Heroes.weights(luck)
 	return out, total
 end
 
-function Heroes.roll(rng, luck, maxRarity)
+-- minRarity и maxRarity необязательны: редкость прижимается к этим границам
+function Heroes.roll(rng, luck, maxRarity, minRarity)
 	local w, total = Heroes.weights(luck)
 	local x = rng:NextNumber() * total
 	local rar = 1
@@ -134,6 +135,9 @@ function Heroes.roll(rng, luck, maxRarity)
 	end
 	if maxRarity then
 		rar = math.min(rar, maxRarity)
+	end
+	if minRarity then
+		rar = math.max(rar, math.min(minRarity, maxRarity or minRarity))
 	end
 	local pool = {}
 	for _, h in Heroes.List do

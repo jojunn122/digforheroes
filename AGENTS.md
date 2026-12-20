@@ -60,9 +60,10 @@ rojo build -o DigForHeroes.rbxl
 lune run tests/rejoin.luau store
 lune run tests/rejoin.luau nostore
 lune run tests/rejoin.luau live
+lune run tests/gates.luau
 lune run tests/bot.luau 1500 dodge x 1
 ```
 
-Хороший результат: нет строк `ERR` и `ERROR`, бот пишет `errors 0` и `WORLD 1 CLEAR`. Тесты читают `DigForHeroes.rbxl`, поэтому сначала сборка.
+Хороший результат: нет строк `ERR` и `ERROR`, бот пишет `errors 0` и `WORLD 1 CLEAR`, `gates` пишет `bad 0`. Тесты читают `DigForHeroes.rbxl`, поэтому сначала сборка.
 
 Имитация проверяет логику, но не физику, звук, свет и вид в настоящей Studio.
