@@ -1,0 +1,672 @@
+-- Главный серверный скрипт: игроки, копание, скиллы, крафт, данжи.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Heroes = require(Shared.Heroes)
+local Worlds = require(Shared.Worlds)
+local Relics = require(Shared.Relics)
+local Balance = require(Shared.Balance)
+local SkillShapes = require(Shared.SkillShapes)
+local Data = require(script.Parent.Data)
+local Mine = require(script.Parent.Mine)
+local Dungeon = require(script.Parent.Dungeon)
+
+Players.CharacterAutoLoads = false
+
+local function new(class, name, parent)
+	local i = Instance.new(class)
+	i.Name = name
+	i.Parent = parent
+	return i
+end
+
+new("Folder", "Plots", workspace)
+new("Folder", "Arenas", workspace)
+Mine.buildStreet()
+local S2C = new("RemoteEvent", "S2C", ReplicatedStorage)
+local PosEvent = new("UnreliableRemoteEvent", "Pos", ReplicatedStorage)
+local C2S = new("RemoteEvent", "C2S", ReplicatedStorage)
+
+local rng = Random.new()
+local sessions = {} -- [player] = { mine, slot, passes, dungeon, cds }
+local slots = {}
+
+local function note(player, text, color)
+	S2C:FireClient(player, "note", text, color)
+end
+
+local function sendState(player)
+	local p, s = Data.get(player), sessions[player]
+	if p and s then
+		S2C:FireClient(player, "state", {
+			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
+			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
+		})
+	end
+end
+
+local function publish(player)
+	local p = Data.get(player)
+	if not p then
+		return
+	end
+	player:SetAttribute("Hero", p.equipped)
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		local deepest = 0
+		for w, d in p.best do
+			if d > 0 then
+				deepest = math.max(deepest, Balance.absDepth(w, d))
+			end
+		end
+		stats.Depth.Value = deepest
+		stats.Heroes.Value = (function()
+			local n = 0
+			for _ in p.heroes do
+				n += 1
+			end
+			return n
+		end)()
+	end
+	Data.touch(player)
+end
+
+local function current(p)
+	local e = p.heroes[p.equipped]
+	return e and p.equipped or nil, e
+end
+
+local function grant(player, id)
+	local p = Data.get(player)
+	local e = p.heroes[id]
+	if not e then
+		p.heroes[id] = { l = 1, s = 0, r = {} }
+		return "new", 0
+	elseif e.s < Config.MaxStars then
+		e.s += 1
+		return "star", e.s
+	end
+	local bonus = Balance.levelCost(id, math.max(10, e.l))
+	p.coins += bonus
+	return "coins", bonus
+end
+
+local function teleport(player, cf)
+	local ch = player.Character
+	if ch and ch:FindFirstChild("HumanoidRootPart") then
+		ch:PivotTo(cf)
+		ch.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+-- награда за сломанные блоки
+local function reward(player, broken)
+	if #broken == 0 then
+		return
+	end
+	local p, s = Data.get(player), sessions[player]
+	local _, hero = current(p)
+	local mult = (1 + Balance.bonus(hero, "luck"))
+	local coins, show, coreBroken, deepest = 0, {}, false, 0
+	for _, b in broken do
+		local c = b.c
+		coins += Balance.blockCoins(c.max)
+		deepest = math.max(deepest, c.y + 1)
+		local n
+		if c.ore then
+			n = math.floor(mult)
+			if rng:NextNumber() < mult - n then
+				n += 1
+			end
+			p.ores[c.ore.id] = (p.ores[c.ore.id] or 0) + n
+		elseif c.kind == "core" then
+			coreBroken = true
+		end
+		if #show < 40 then
+			table.insert(show, { b.pos, b.color, c.ore and c.ore.id, n })
+		end
+	end
+	coins = math.ceil(coins * mult * (s.passes.Coins and 2 or 1))
+	p.coins += coins
+	p.blocks += #broken
+	local w = p.world
+	if deepest > p.best[w] then
+		p.best[w] = math.min(deepest, Config.Layers)
+	end
+	for _, other in Players:GetPlayers() do
+		S2C:FireClient(other, "broke", player.UserId, show, other == player and coins or nil)
+	end
+	if coreBroken and p.unlocked == w then
+		if Worlds.List[w + 1] then
+			p.unlocked = w + 1
+			S2C:FireClient(player, "worldClear", w)
+		elseif not p.won then
+			p.won = true
+			S2C:FireClient(player, "worldClear", w)
+		end
+	end
+	publish(player)
+end
+
+local function endDungeon(player, win)
+	local s, p = sessions[player], Data.get(player)
+	local d = s and s.dungeon
+	if not d then
+		return
+	end
+	local gate, hero = s.gate, d.hero
+	if win and p then
+		p.cleared += 1
+		local kind, n = grant(player, hero.id)
+		if gate.kind == "gate" and s.mine.cells[gate.k] == gate then
+			s.mine:remove(gate)
+		end
+		S2C:FireClient(player, "dEnd", true, hero.id, kind, n)
+	else
+		S2C:FireClient(player, "dEnd", false, hero.id)
+	end
+	task.delay(win and 2.2 or 1.2, function()
+		d:destroy()
+		if sessions[player] == s and s.dungeon == d then
+			s.dungeon, s.gate = nil, nil
+			player:SetAttribute("InDungeon", false)
+			teleport(player, s.back or s.mine:spawnCFrame())
+			S2C:FireClient(player, "dGone")
+		end
+	end)
+	if p then
+		publish(player)
+	end
+end
+
+local function startDungeon(player, gate)
+	local s, p = sessions[player], Data.get(player)
+	local id, e = current(p)
+	local ch = player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if s.dungeon or not id or not root then
+		return
+	end
+	s.back = root.CFrame
+	s.gate = gate
+	s.dungeon = Dungeon.new({
+		player = player, slot = s.slot, hero = gate.hero, worldIdx = p.world, easy = p.cleared == 0,
+		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e),
+		send = function(...)
+			S2C:FireClient(player, ...)
+		end,
+		pos = function(list)
+			PosEvent:FireClient(player, list)
+		end,
+		finish = function(win)
+			endDungeon(player, win)
+		end,
+	})
+	player:SetAttribute("InDungeon", true)
+	S2C:FireClient(player, "dStart", { hero = gate.hero.id, center = s.dungeon.center, hp = s.dungeon.hp })
+	teleport(player, s.dungeon:entry())
+end
+
+local function act(player, kind, pos)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			S2C:FireClient(other, "act", player.UserId, kind, pos)
+		end
+	end
+end
+
+local function isVec(v)
+	return typeof(v) == "Vector3" and v == v and v.Magnitude < 1e5
+end
+
+local H = {}
+
+function H.ready(player, s)
+	s.ready = true
+	sendState(player)
+end
+
+function H.roll(player, s, p)
+	if p.rolled then
+		return
+	end
+	local hero = Heroes.roll(rng, 1)
+	p.rolled = true
+	p.heroes[hero.id] = { l = 1, s = 0, r = {} }
+	p.equipped = hero.id
+	publish(player)
+	S2C:FireClient(player, "rolled", hero.id)
+end
+
+function H.hit(player, s, p, k)
+	local now = os.clock()
+	local id, e = current(p)
+	if not id or now < (s.hitAt or 0) then
+		return
+	end
+	s.hitAt = now + Config.HitCooldown * 0.85
+	local dmg = Balance.power(id, e)
+	if s.dungeon then
+		act(player, "hit")
+		s.dungeon:melee(dmg)
+		return
+	end
+	local c = s.mine:byKey(k)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not c or not root then
+		return
+	end
+	local pos = s.mine:pos(c.x, c.y, c.z)
+	if (pos - root.Position).Magnitude > Config.Reach + 6 then
+		return
+	end
+	act(player, "hit", pos)
+	local out = {}
+	s.mine:damage(c, dmg, out)
+	reward(player, out)
+end
+
+function H.skill(player, s, p, i, target)
+	local id, e = current(p)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not id or (i ~= 1 and i ~= 2) or not isVec(target) or not root then
+		return
+	end
+	local now = os.clock()
+	local hero = Heroes.ById[id]
+	local sk = hero.skills[i]
+	if now < (s.cds[i] or 0) then
+		return
+	end
+	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
+	local origin = root.Position
+	local reach = s.dungeon and 50 or Config.Reach
+	local d = target - origin
+	if d.Magnitude > reach then
+		target = origin + d.Unit * reach
+	end
+	if s.dungeon then
+		local y = s.dungeon.center.Y + 1.5
+		target = Vector3.new(target.X, y, target.Z)
+		origin = Vector3.new(origin.X, y, origin.Z)
+	end
+	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng)
+	local delay = SkillShapes.delay(sk.kind)
+	for _, other in Players:GetPlayers() do
+		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay)
+	end
+	local dmg = Balance.skillDamage(id, e, i)
+	local dungeon, mine, world = s.dungeon, s.mine, p.world
+	task.delay(delay, function()
+		if sessions[player] ~= s then
+			return
+		end
+		if dungeon then
+			if s.dungeon == dungeon then
+				dungeon:skill(shapes, dmg)
+			end
+		elseif not s.dungeon and p.world == world then
+			local out = {}
+			mine:damageShapes(shapes, dmg, out)
+			reward(player, out)
+		end
+	end)
+end
+
+function H.gate(player, s, p, k)
+	local c = s.mine:byKey(k)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if c and c.kind == "gate" and root and not s.dungeon and (s.mine:pos(c.x, c.y, c.z) - root.Position).Magnitude < Config.Reach + 10 then
+		startDungeon(player, c)
+	end
+end
+
+-- сломать данж, если не хочется в него идти
+function H.skip(player, s, p, k)
+	local c = s.mine:byKey(k)
+	if c and c.kind == "gate" and not s.dungeon then
+		s.mine:remove(c)
+	end
+end
+
+function H.leave(player, s)
+	if s.dungeon then
+		s.dungeon:finish(false)
+	end
+end
+
+function H.equip(player, s, p, id)
+	if type(id) == "string" and p.heroes[id] and not s.dungeon then
+		p.equipped = id
+		publish(player)
+	end
+end
+
+function H.level(player, s, p, id, n)
+	local e = type(id) == "string" and p.heroes[id]
+	if not e or (n ~= 1 and n ~= 10 and n ~= 100) then
+		return
+	end
+	for _ = 1, n do
+		local cost = Balance.levelCost(id, e.l)
+		if e.l >= Balance.levelCap(p.unlocked) or p.coins < cost then
+			break
+		end
+		p.coins -= cost
+		e.l += 1
+	end
+	publish(player)
+end
+
+function H.craft(player, s, p, rid)
+	local r = type(rid) == "string" and Relics.ById[rid]
+	if not r or r.world > p.unlocked then
+		return
+	end
+	for _, c in r.cost do
+		if (p.ores[c.ore] or 0) < c.n then
+			return note(player, "Not enough ore!", "bad")
+		end
+	end
+	for _, c in r.cost do
+		p.ores[c.ore] -= c.n
+	end
+	p.relics[rid] = (p.relics[rid] or 0) + 1
+	note(player, "Crafted " .. r.name .. "!", "good")
+	-- сразу надеваем на текущего героя, если это лучше
+	local _, e = current(p)
+	if e then
+		local old = e.r[r.slot] and Relics.ById[e.r[r.slot]]
+		if not old or old.bonus < r.bonus then
+			if old then
+				p.relics[old.id] = (p.relics[old.id] or 0) + 1
+			end
+			e.r[r.slot] = rid
+			p.relics[rid] -= 1
+		end
+	end
+	publish(player)
+end
+
+-- надеть лучшее из сумки
+function H.best(player, s, p, id)
+	local e = type(id) == "string" and p.heroes[id]
+	if not e then
+		return
+	end
+	for _, slot in Relics.Slots do
+		local old = e.r[slot]
+		local best = old and Relics.ById[old]
+		for _, r in Relics.List do
+			if r.slot == slot and (p.relics[r.id] or 0) > 0 and (not best or r.bonus > best.bonus) then
+				best = r
+			end
+		end
+		if best and best.id ~= old then
+			if old then
+				p.relics[old] = (p.relics[old] or 0) + 1
+			end
+			p.relics[best.id] -= 1
+			e.r[slot] = best.id
+		end
+	end
+	publish(player)
+end
+
+function H.unslot(player, s, p, id, slot)
+	local e = type(id) == "string" and p.heroes[id]
+	if e and type(slot) == "string" and e.r[slot] then
+		p.relics[e.r[slot]] = (p.relics[e.r[slot]] or 0) + 1
+		e.r[slot] = nil
+		publish(player)
+	end
+end
+
+function H.sell(player, s, p, oid)
+	local ore = type(oid) == "string" and Worlds.Ores[oid]
+	local n = ore and p.ores[oid] or 0
+	if n > 0 then
+		local got = n * Balance.orePrice(ore)
+		p.ores[oid] = 0
+		p.coins += got
+		publish(player)
+	end
+end
+
+function H.world(player, s, p, w)
+	if type(w) ~= "number" or not Worlds.List[w] or w > p.unlocked or s.dungeon or os.clock() < (s.worldAt or 0) then
+		return
+	end
+	s.worldAt = os.clock() + 4
+	p.world = w
+	s.mine:setWorld(w)
+	teleport(player, s.mine:spawnCFrame())
+	publish(player)
+end
+
+function H.lift(player, s, p, i)
+	if s.dungeon or os.clock() < (s.liftAt or 0) then
+		return
+	end
+	s.liftAt = os.clock() + 1
+	if i == 0 then
+		teleport(player, s.mine:spawnCFrame())
+		return
+	end
+	local layer = type(i) == "number" and Worlds.List[p.world].layers[i]
+	if layer and p.best[p.world] >= layer.from then
+		teleport(player, s.mine:chamber(layer.from))
+	end
+end
+
+-- кнопка TEST, работает только в Roblox Studio
+function H.test(player, s, p, what)
+	if not RunService:IsStudio() then
+		return
+	end
+	if what == "coins" then
+		p.coins += 1000 + p.coins * 4
+		for _, o in Worlds.List[p.world].ores do
+			p.ores[o.id] = (p.ores[o.id] or 0) + 20
+		end
+	elseif what == "hero" then
+		local h = Heroes.List[rng:NextInteger(1, #Heroes.List)]
+		grant(player, h.id)
+		p.equipped = h.id
+	elseif what == "world" then
+		p.unlocked = #Worlds.List
+		for i in p.best do
+			p.best[i] = Config.Layers
+		end
+	elseif what == "gate" and not s.dungeon then
+		local h = Heroes.List[rng:NextInteger(1, #Heroes.List)]
+		startDungeon(player, { kind = "test", hero = h, y = p.best[p.world], k = -1 })
+	end
+	publish(player)
+end
+
+C2S.OnServerEvent:Connect(function(player, kind, ...)
+	local s, p = sessions[player], Data.get(player)
+	local fn = type(kind) == "string" and H[kind]
+	if s and p and fn then
+		fn(player, s, p, ...)
+	end
+end)
+
+-- прячем обычный аватар: клиент рисует вместо него модель героя
+local function onCharacter(player, ch)
+	local function hide(d)
+		if d:IsA("Accessory") then
+			task.defer(d.Destroy, d)
+		elseif d:IsA("BasePart") or d:IsA("Decal") then
+			d.Transparency = 1
+		end
+	end
+	ch.DescendantAdded:Connect(hide)
+	for _, d in ch:GetDescendants() do
+		hide(d)
+	end
+	local hum = ch:WaitForChild("Humanoid", 10)
+	local root = ch:WaitForChild("HumanoidRootPart", 10)
+	if not hum or not root then
+		return
+	end
+	local s = sessions[player]
+	if s then
+		if s.dungeon then
+			s.dungeon:finish(false)
+		end
+		task.wait(0.1)
+		teleport(player, s.mine:spawnCFrame())
+	end
+	hum.Died:Connect(function()
+		task.wait(2)
+		if player.Parent and sessions[player] then
+			player:LoadCharacter()
+		end
+	end)
+end
+
+local function onPlayer(player)
+	if sessions[player] then
+		return
+	end
+	local slot
+	for i = 1, Config.MaxPlots do
+		if not slots[i] then
+			slot = i
+			break
+		end
+	end
+	if not slot then
+		player:Kick("Server is full, try again!")
+		return
+	end
+	slots[slot] = player
+	local p = Data.load(player)
+	if not p then
+		slots[slot] = nil
+		player:Kick("Could not load your save. Please rejoin!")
+		return
+	end
+	if not player.Parent then
+		slots[slot] = nil
+		return
+	end
+	local stats = new("Folder", "leaderstats", player)
+	new("IntValue", "Depth", stats)
+	new("IntValue", "Heroes", stats)
+	local s = { slot = slot, passes = {}, cds = {} }
+	s.mine = Mine.new(player, slot, {
+		gateInfo = function()
+			return p.cleared, s.passes.Luck
+		end,
+	})
+	sessions[player] = s
+	if p.world ~= 1 then
+		s.mine:setWorld(p.world)
+	end
+	player.CharacterAdded:Connect(function(ch)
+		onCharacter(player, ch)
+	end)
+	publish(player)
+	player:LoadCharacter()
+	for key, pass in Config.Passes do
+		if pass.id ~= 0 then
+			task.spawn(function()
+				local ok, owns = pcall(function()
+					return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+				end)
+				if ok and owns then
+					s.passes[key] = true
+					Data.touch(player)
+				end
+			end)
+		end
+	end
+end
+
+local function onLeave(player)
+	local s = sessions[player]
+	sessions[player] = nil
+	if s then
+		if s.dungeon then
+			s.dungeon:destroy()
+		end
+		s.mine:destroy()
+		slots[s.slot] = nil
+	end
+	Data.release(player)
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
+	local s = sessions[player]
+	for key, pass in Config.Passes do
+		if bought and s and pass.id == id then
+			s.passes[key] = true
+			Data.touch(player)
+			note(player, pass.title .. " activated!", "good")
+		end
+	end
+end)
+
+Players.PlayerAdded:Connect(onPlayer)
+Players.PlayerRemoving:Connect(onLeave)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayer, player)
+end
+
+local acc = 0
+RunService.Heartbeat:Connect(function(dt)
+	for _, s in sessions do
+		if s.dungeon then
+			s.dungeon:step(dt)
+		end
+	end
+	acc += dt
+	if acc >= 0.15 then
+		acc = 0
+		for player in Data.dirty do
+			Data.dirty[player] = nil
+			sendState(player)
+		end
+		-- кто упал с острова, возвращается домой
+		for player, s in sessions do
+			local ch = player.Character
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			if root and root.Position.Y < Config.SurfaceY - (Config.Layers + 12) * Config.Cell then
+				teleport(player, s.mine:spawnCFrame())
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(Config.SaveEvery)
+		for player in sessions do
+			task.spawn(Data.save, player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	if RunService:IsStudio() then
+		return
+	end
+	local left = 0
+	for player in sessions do
+		left += 1
+		task.spawn(function()
+			Data.save(player)
+			left -= 1
+		end)
+	end
+	while left > 0 do
+		task.wait()
+	end
+end)

@@ -1,0 +1,830 @@
+-- Весь интерфейс. Собирается кодом.
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Heroes = require(Shared.Heroes)
+local Worlds = require(Shared.Worlds)
+local Relics = require(Shared.Relics)
+local Balance = require(Shared.Balance)
+local Rig = require(Shared.Rig)
+local fmt = require(Shared.Fmt)
+local Fx = require(script.Parent.Fx)
+
+local Ui = { open = nil, busy = false }
+local player = Players.LocalPlayer
+local send, state
+local hex = Color3.fromHex
+local P = {
+	bg = hex("1B1730"), card = hex("2B2548"), card2 = hex("3A3260"), line = hex("0D0A1A"), text = hex("FFFFFF"), dim = hex("B9B2DA"),
+	yellow = hex("FFC83D"), green = hex("4BD15F"), red = hex("FF4D5E"), blue = hex("3E9BFF"), purple = hex("9A5CFF"), orange = hex("FF8A3D"),
+}
+Ui.P = P
+
+local function make(class, props, kids)
+	local i = Instance.new(class)
+	local parent = props.Parent
+	props.Parent = nil
+	if i:IsA("GuiObject") then
+		i.BorderSizePixel = 0
+	end
+	for k, v in props do
+		i[k] = v
+	end
+	for _, kid in kids or {} do
+		kid.Parent = i
+	end
+	i.Parent = parent
+	return i
+end
+local function corner(r)
+	return make("UICorner", { CornerRadius = UDim.new(0, r) })
+end
+local function stroke(th, color, border)
+	return make("UIStroke", { Thickness = th, Color = color or P.line, ApplyStrokeMode = border and Enum.ApplyStrokeMode.Border or Enum.ApplyStrokeMode.Contextual })
+end
+local function off(x, y)
+	return UDim2.fromOffset(x, y)
+end
+
+local function label(parent, text, size, pos, box, color, align)
+	return make("TextLabel", {
+		Parent = parent, Text = text, TextSize = size, Position = pos, Size = box, BackgroundTransparency = 1, Font = Enum.Font.FredokaOne,
+		TextColor3 = color or P.text, TextXAlignment = align or Enum.TextXAlignment.Left, TextWrapped = true,
+	}, { stroke(2) })
+end
+local CENTER, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
+
+local function button(parent, text, color, pos, box, size, cb)
+	local b = make("TextButton", {
+		Parent = parent, Text = text, TextSize = size or 22, Position = pos, Size = box, BackgroundColor3 = color, Font = Enum.Font.FredokaOne,
+		TextColor3 = P.text, AutoButtonColor = true, TextWrapped = true,
+	}, { corner(12), stroke(2), make("UIStroke", { Thickness = 3, Color = P.line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+	b.Activated:Connect(function()
+		Fx.sound("ui")
+		cb(b)
+	end)
+	return b
+end
+
+local function setBtn(b, text, color, on)
+	b.Text = text
+	b.BackgroundColor3 = on and color or P.card2
+	b.TextColor3 = on and P.text or P.dim
+end
+
+local spinning = {} -- живые портреты
+local function clear(f)
+	for v in spinning do
+		if v:IsDescendantOf(f) then
+			spinning[v] = nil
+		end
+	end
+	for _, c in f:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+end
+
+-- картинка героя
+local function portrait(parent, id, pos, box, opts)
+	opts = opts or {}
+	local hero = Heroes.ById[id]
+	local dark = opts.dark
+	local v = make("ViewportFrame", {
+		Parent = parent, Position = pos, Size = box, BackgroundTransparency = 1,
+		Ambient = dark and Color3.new() or Color3.fromRGB(190, 190, 205), LightColor = dark and Color3.new() or Color3.fromRGB(255, 250, 235),
+		LightDirection = Vector3.new(-0.6, -1, 1),
+	})
+	if dark then
+		v.ImageColor3 = Color3.new(0, 0, 0)
+		v.ImageTransparency = 0.35
+	end
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 30
+	cam.CFrame = opts.bust and CFrame.lookAt(Vector3.new(2.2, 5.2, -8.2), Vector3.new(0, 4.5, 0)) or CFrame.lookAt(Vector3.new(3.4, 4.6, -13), Vector3.new(0, 3.3, 0))
+	cam.Parent = v
+	v.CurrentCamera = cam
+	local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+	rig.model.Parent = v
+	local function pose(dt)
+		local cfs = rig:step(dt, CFrame.new(), 0)
+		for i, p in rig.parts do
+			p.CFrame = cfs[i]
+		end
+	end
+	pose(0)
+	if opts.live then
+		spinning[v] = pose
+	end
+	return v, rig
+end
+
+-------------------------------------------------------------------------------
+local gui = make("ScreenGui", { Name = "DigUi", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 5 })
+local scale = make("UIScale", {})
+local root = make("Frame", { Parent = gui, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, { scale })
+
+local function rescale()
+	local cam = workspace.CurrentCamera
+	local s = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local k = math.clamp(math.min(s.X / 1180, s.Y / 690), 0.45, 1.7)
+	scale.Scale = k
+	root.Size = UDim2.fromScale(1 / k, 1 / k)
+end
+
+-------------------------------------------------------------------------------
+-- Верх: глубина
+local top = make("Frame", { Parent = root, Position = UDim2.new(0.5, 0, 0, 10), AnchorPoint = Vector2.new(0.5, 0), Size = off(460, 62), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1 }, { corner(16), stroke(3, nil, true) })
+local topWorld = label(top, "", 22, off(16, 6), off(260, 26))
+local topDepth = label(top, "", 24, off(250, 5), off(194, 28), P.yellow, RIGHT)
+local barBack = make("Frame", { Parent = top, Position = off(16, 38), Size = off(428, 14), BackgroundColor3 = P.line, ClipsDescendants = true }, { corner(7) })
+local barFill = make("Frame", { Parent = barBack, Size = UDim2.fromScale(0, 1), BackgroundColor3 = P.yellow, ZIndex = 2 }, { corner(7) })
+local goal = label(root, "", 22, UDim2.new(0.5, 0, 0, 80), off(700, 28), P.text, CENTER)
+goal.AnchorPoint = Vector2.new(0.5, 0)
+
+-- Слева: монеты и меню
+local left = make("Frame", { Parent = root, Position = UDim2.new(0, 14, 0.5, -20), AnchorPoint = Vector2.new(0, 0.5), Size = off(196, 300), BackgroundTransparency = 1 })
+local coinBox = make("Frame", { Parent = left, Size = off(188, 46), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1 }, { corner(14), stroke(3, nil, true) })
+label(coinBox, "💰", 26, off(10, 0), off(34, 46))
+local coinText = label(coinBox, "0", 26, off(50, 0), off(132, 46), P.yellow)
+local powerBox = make("Frame", { Parent = left, Position = off(0, 54), Size = off(188, 40), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1 }, { corner(14), stroke(3, nil, true) })
+label(powerBox, "💪", 22, off(11, 0), off(34, 40))
+local powerText = label(powerBox, "0", 22, off(50, 0), off(132, 40), hex("FF9A7A"))
+
+local badges = {}
+local function menuButton(i, icon, text, color, name)
+	local b = button(left, "", color, off(((i - 1) % 2) * 98, 106 + math.floor((i - 1) / 2) * 92), off(90, 84), 18, function()
+		Ui.toggle(name)
+	end)
+	label(b, icon, 36, off(0, 6), off(90, 44), nil, CENTER)
+	label(b, text, 18, off(0, 54), off(90, 24), nil, CENTER)
+	local dot = make("TextLabel", { Parent = b, Position = off(70, -8), Size = off(28, 28), BackgroundColor3 = P.red, Text = "!", Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = P.text, Visible = false }, { corner(14), stroke(2, nil, true) })
+	badges[name] = dot
+end
+menuButton(1, "🦸", "Heroes", P.blue, "heroes")
+menuButton(2, "⚒️", "Forge", P.orange, "forge")
+menuButton(3, "🌍", "Worlds", P.green, "worlds")
+menuButton(4, "🛒", "Shop", P.purple, "shop")
+
+-- Снизу: скиллы
+local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+local bar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -170, 1, -16) or UDim2.new(0.5, 0, 1, -16), Size = off(touch and 330 or 440, 96) })
+local skillBtns = {}
+local function skillButton(i, x)
+	local b = button(bar, "", P.card, off(x, 0), off(104, 96), 18, function()
+		Ui.onSkill(i)
+	end)
+	b.ClipsDescendants = false
+	local cool = make("Frame", { Parent = b, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = P.line, BackgroundTransparency = 0.35, ZIndex = 3 }, { corner(12) })
+	local key = label(b, i == 1 and "Q" or "E", 30, off(0, 8), off(104, 36), P.yellow, CENTER)
+	key.ZIndex = 4
+	local name = label(b, "", 16, off(4, 46), off(96, 44), nil, CENTER)
+	name.ZIndex = 4
+	skillBtns[i] = { b = b, cool = cool, name = name, key = key }
+end
+skillButton(1, 0)
+skillButton(2, 112)
+local autoBtn = button(bar, "AUTO\nOFF", P.card, off(224, 0), off(98, 96), 20, function()
+	Ui.onAuto()
+end)
+local upBtn = button(bar, "⬆️\nSurface", P.card, touch and off(224, -84) or off(330, 0), touch and off(98, 76) or off(98, 96), 20, function()
+	send("lift", 0)
+end)
+local hitBtn
+if touch then
+	hitBtn = make("TextButton", { Parent = root, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -186, 1, -206), Size = off(112, 112), BackgroundColor3 = P.red, Text = "👊", TextSize = 54, Font = Enum.Font.FredokaOne }, { corner(56), stroke(4, nil, true) })
+end
+Ui.hitButton = hitBtn
+
+-- Лента добычи справа
+local feed = make("Frame", { Parent = root, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -16, 0.4, 0), Size = off(260, 240), BackgroundTransparency = 1 }, {
+	make("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local feedN, feedLines = 0, {}
+function Ui.loot(id, text, color, n)
+	local l = feedLines[id]
+	feedN += 1
+	if l and l.o.Parent then
+		l.n += n
+	else
+		l = { n = n, o = label(feed, "", 22, off(0, 0), off(260, 26), color, RIGHT) }
+		feedLines[id] = l
+	end
+	l.o.LayoutOrder = feedN
+	l.o.Text = "+" .. fmt(l.n) .. " " .. text
+	l.t = os.clock()
+	local mine = l
+	task.delay(2.2, function()
+		if os.clock() - mine.t > 2.1 then
+			mine.o:Destroy()
+			if feedLines[id] == mine then
+				feedLines[id] = nil
+			end
+		end
+	end)
+end
+
+local toastBox = label(root, "", 30, UDim2.new(0.5, 0, 0.66, 0), off(800, 80), P.text, CENTER)
+toastBox.AnchorPoint = Vector2.new(0.5, 0.5)
+local toastId = 0
+function Ui.toast(text, color)
+	toastId += 1
+	local id = toastId
+	toastBox.Text = text
+	toastBox.TextColor3 = color == "bad" and P.red or color == "good" and P.green or typeof(color) == "Color3" and color or P.text
+	toastBox.TextTransparency = 0
+	task.delay(2.4, function()
+		if id == toastId then
+			toastBox.Text = ""
+		end
+	end)
+end
+
+-------------------------------------------------------------------------------
+-- Окна
+local panels = {}
+local function panel(name, title, color)
+	local f = make("Frame", { Parent = root, Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = off(860, 520), BackgroundColor3 = P.bg, Visible = false, ZIndex = 10, Active = true }, { corner(20), stroke(4, nil, true) })
+	local head = make("Frame", { Parent = f, Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = color }, { corner(20) })
+	make("Frame", { Parent = head, Position = UDim2.new(0, 0, 1, -20), Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = color })
+	label(head, title, 32, off(22, 0), off(600, 58))
+	button(f, "X", P.red, UDim2.new(1, -54, 0, 8), off(44, 42), 24, function()
+		Ui.toggle(nil)
+	end)
+	local body = make("Frame", { Parent = f, Position = off(16, 70), Size = off(828, 436), BackgroundTransparency = 1 })
+	panels[name] = { f = f, body = body }
+	return body
+end
+local function scroller(parent, pos, box, cell, pad)
+	return make("ScrollingFrame", { Parent = parent, Position = pos, Size = box, BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = P.dim, CanvasSize = off(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y }, {
+		make("UIGridLayout", { CellSize = cell, CellPadding = pad or off(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingBottom = UDim.new(0, 6) }),
+	})
+end
+
+function Ui.toggle(name)
+	if Ui.open == name then
+		name = nil
+	end
+	Ui.open = name
+	for n, p in panels do
+		p.f.Visible = n == name
+	end
+	goal.Visible = name == nil
+	bar.Visible = name == nil
+	if hitBtn then
+		hitBtn.Visible = name == nil
+	end
+	Ui.render()
+end
+
+-- ГЕРОИ
+local hBody = panel("heroes", "🦸 HEROES", P.blue)
+local hGrid = scroller(hBody, off(0, 0), off(476, 436), off(106, 128))
+local hInfo = make("Frame", { Parent = hBody, Position = off(486, 0), Size = off(342, 436), BackgroundColor3 = P.card }, { corner(16) })
+local picked, hSig, infoSig
+
+local function drawHeroGrid()
+	local sig = state.equipped .. (picked or "")
+	for _, h in Heroes.List do
+		local e = state.heroes[h.id]
+		sig ..= e and (e.l .. "," .. e.s) or "-"
+	end
+	if sig == hSig then
+		return
+	end
+	hSig = sig
+	clear(hGrid)
+	for i, h in Heroes.List do
+		local e = state.heroes[h.id]
+		local rar = Heroes.Rarities[h.rarity]
+		local b = make("TextButton", { Parent = hGrid, Text = "", LayoutOrder = i, BackgroundColor3 = e and rar.color:Lerp(P.card, 0.55) or P.card, AutoButtonColor = true }, {
+			corner(12), stroke(h.id == picked and 4 or 2, h.id == picked and P.yellow or rar.color, true),
+		})
+		portrait(b, h.id, off(3, 2), off(100, 92), { bust = true, dark = not e })
+		label(b, e and h.id or "???", 17, off(0, 88), off(106, 20), nil, CENTER)
+		label(b, e and ("Lv " .. e.l .. (e.s > 0 and " ★" .. e.s or "")) or rar.name, 14, off(0, 106), off(106, 18), e and P.yellow or rar.color, CENTER)
+		if h.id == state.equipped then
+			label(b, "✅", 20, off(78, 2), off(26, 24))
+		end
+		b.Activated:Connect(function()
+			Fx.sound("ui")
+			picked = h.id
+			Ui.render()
+		end)
+	end
+end
+
+local function drawHeroInfo()
+	local h = Heroes.ById[picked]
+	local e = state.heroes[picked]
+	local sig = picked .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") or "")
+	if sig == infoSig then
+		return
+	end
+	infoSig = sig
+	clear(hInfo)
+	local rar = Heroes.Rarities[h.rarity]
+	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil })
+	label(hInfo, e and h.id or "???", 30, off(144, 10), off(194, 34))
+	label(hInfo, rar.name, 20, off(144, 44), off(194, 24), rar.color)
+	label(hInfo, h.title, 17, off(144, 68), off(194, 22), P.dim)
+	if not e then
+		label(hInfo, "Find a " .. rar.name .. " dungeon underground and beat the boss to free this hero!", 22, off(20, 210), off(302, 120), P.dim, CENTER)
+		return
+	end
+	label(hInfo, "💪 " .. fmt(Balance.power(h.id, e)), 22, off(144, 94), off(194, 26), hex("FF9A7A"))
+	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e)), 20, off(144, 120), off(194, 24), P.red)
+	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
+	for i, sk in h.skills do
+		label(hInfo, (i == 1 and "Q  " or "E  ") .. sk.name .. "  x" .. sk.mult, 17, off(16, 166 + i * 21), off(310, 21), P.text)
+	end
+	for i, slot in Relics.Slots do
+		local info = Relics.SlotInfo[slot]
+		local r = e.r[slot] and Relics.ById[e.r[slot]]
+		local b = button(hInfo, "", r and r.color:Lerp(P.card, 0.5) or P.bg, off(12 + (i - 1) * 81, 238), off(74, 78), 14, function()
+			if r then
+				send("unslot", h.id, slot)
+			else
+				Ui.toggle("forge")
+			end
+		end)
+		label(b, info.icon, 28, off(0, 4), off(74, 34), nil, CENTER)
+		label(b, r and "+" .. r.bonus .. "%" or "empty", 16, off(0, 42), off(74, 20), r and P.yellow or P.dim, CENTER)
+	end
+	local cost = Balance.levelCost(h.id, e.l)
+	local maxed = e.l >= Balance.levelCap(state.unlocked)
+	local can = state.coins >= cost and not maxed
+	local b1 = button(hInfo, "", P.green, off(12, 326), off(154, 50), 18, function()
+		send("level", h.id, 1)
+	end)
+	setBtn(b1, maxed and (state.unlocked < #Worlds.List and "MAX! Open\nthe next world" or "MAX LEVEL") or "LEVEL UP\n💰 " .. fmt(cost), P.green, can)
+	local b2 = button(hInfo, "", P.green, off(174, 326), off(74, 50), 20, function()
+		send("level", h.id, 100)
+	end)
+	setBtn(b2, "MAX", P.green, can)
+	local b3 = button(hInfo, "", P.orange, off(256, 326), off(74, 50), 16, function()
+		send("best", h.id)
+	end)
+	setBtn(b3, "BEST\nGEAR", P.orange, true)
+	local on = state.equipped == h.id
+	local b4 = button(hInfo, "", P.blue, off(12, 384), off(318, 44), 22, function()
+		send("equip", h.id)
+	end)
+	setBtn(b4, on and "PLAYING NOW" or "PLAY AS " .. h.id:upper(), P.blue, not on)
+end
+
+-- КУЗНИЦА
+local fBody = panel("forge", "⚒️ FORGE", P.orange)
+local fGrid = scroller(fBody, off(0, 0), off(540, 436), off(258, 124))
+local oGrid = scroller(fBody, off(550, 30), off(278, 406), off(258, 44), off(6, 6))
+label(fBody, "Your ores (tap to sell)", 18, off(554, 0), off(270, 26), P.dim)
+local fSig
+
+local function canCraft(r)
+	for _, c in r.cost do
+		if (state.ores[c.ore] or 0) < c.n then
+			return false
+		end
+	end
+	return r.world <= state.unlocked
+end
+
+local function drawForge()
+	local sig = tostring(state.unlocked)
+	for id in Worlds.Ores do
+		sig ..= (state.ores[id] or 0) .. ","
+	end
+	for _, r in Relics.List do
+		sig ..= (state.relics[r.id] or 0) .. "."
+	end
+	if sig == fSig then
+		return
+	end
+	fSig = sig
+	clear(fGrid)
+	clear(oGrid)
+	for _, r in Relics.List do
+		if r.world <= state.unlocked then
+			local info = Relics.SlotInfo[r.slot]
+			local can = canCraft(r)
+			local c = make("Frame", { Parent = fGrid, BackgroundColor3 = P.card, LayoutOrder = (state.unlocked - r.world) * 10 }, { corner(12), stroke(2, r.color, true) })
+			label(c, info.icon, 30, off(8, 6), off(40, 40), nil, CENTER)
+			label(c, r.name .. ((state.relics[r.id] or 0) > 0 and "  x" .. state.relics[r.id] or ""), 19, off(54, 6), off(200, 22))
+			label(c, Relics.describe(r), 16, off(54, 28), off(200, 20), P.green)
+			for i, need in r.cost do
+				local ore = Worlds.Ores[need.ore]
+				local have = state.ores[need.ore] or 0
+				make("Frame", { Parent = c, Position = off(12, 58 + (i - 1) * 28), Size = off(16, 16), BackgroundColor3 = ore.color, Rotation = 45 }, { stroke(2, nil, true) })
+				label(c, have .. "/" .. need.n, 17, off(38, 53 + (i - 1) * 28), off(100, 26), have >= need.n and P.text or P.red)
+			end
+			local b = button(c, "", P.orange, off(140, 66), off(106, 46), 20, function()
+				send("craft", r.id)
+			end)
+			setBtn(b, "CRAFT", P.orange, can)
+		end
+	end
+	for wi, w in Worlds.List do
+		for _, ore in w.ores do
+			local n = state.ores[ore.id] or 0
+			if n > 0 then
+				local b = make("TextButton", { Parent = oGrid, Text = "", BackgroundColor3 = P.card, LayoutOrder = -wi * 10 + ore.tier }, { corner(10) })
+				make("Frame", { Parent = b, Position = off(14, 13), Size = off(18, 18), BackgroundColor3 = ore.color, Rotation = 45 }, { stroke(2, nil, true) })
+				label(b, ore.name .. " x" .. fmt(n), 17, off(44, 0), off(140, 44))
+				label(b, "💰" .. fmt(n * Balance.orePrice(ore)), 16, off(170, 0), off(82, 44), P.yellow, RIGHT)
+				b.Activated:Connect(function()
+					Fx.sound("ui")
+					send("sell", ore.id)
+				end)
+			end
+		end
+	end
+end
+
+-- МИРЫ
+local wBody = panel("worlds", "🌍 WORLDS", P.green)
+local wSig
+local function drawWorlds()
+	local sig = state.world .. ":" .. state.unlocked .. ":" .. table.concat(state.best, ",")
+	if sig == wSig then
+		return
+	end
+	wSig = sig
+	clear(wBody)
+	for i, w in Worlds.List do
+		local open = i <= state.unlocked
+		local c = make("Frame", { Parent = wBody, Position = off((i - 1) * 167, 0), Size = off(159, 208), BackgroundColor3 = open and w.ground:Lerp(P.card, 0.5) or P.card }, { corner(14), stroke(i == state.world and 4 or 2, i == state.world and P.yellow or P.line, true) })
+		label(c, open and w.icon or "🔒", 52, off(0, 10), off(159, 62), nil, CENTER)
+		label(c, w.name, 21, off(0, 76), off(159, 26), nil, CENTER)
+		label(c, open and (state.best[i] .. " / " .. Config.Layers .. " m") or "Break the core of\n" .. Worlds.List[i - 1].name, 15, off(4, 102), off(151, 38), open and P.yellow or P.dim, CENTER)
+		if open then
+			local b = button(c, "", P.green, off(14, 150), off(131, 46), 20, function()
+				send("world", i)
+				Ui.toggle(nil)
+			end)
+			setBtn(b, i == state.world and "NEW MINE" or "TRAVEL", P.green, true)
+		end
+	end
+	label(wBody, "🛗 Lift: go back to any layer you already reached", 20, off(4, 222), off(800, 28))
+	local w = Worlds.List[state.world]
+	for i, l in w.layers do
+		local got = state.best[state.world] >= l.from
+		local b = button(wBody, "", l.color:Lerp(Color3.new(1, 1, 1), 0.1), off(((i - 1) % 3) * 278, 258 + math.floor((i - 1) / 3) * 88), off(270, 78), 20, function()
+			if got then
+				send("lift", i == 1 and 0 or i)
+				Ui.toggle(nil)
+			end
+		end)
+		setBtn(b, (got and "" or "🔒 ") .. l.name .. "\n" .. l.from .. " m", l.color:Lerp(Color3.new(1, 1, 1), 0.12), got)
+	end
+end
+
+-- МАГАЗИН
+local sBody = panel("shop", "🛒 SHOP", P.purple)
+local sSig
+local function drawShop()
+	local sig = ""
+	for k in Config.Passes do
+		sig ..= state.passes[k] and "1" or "0"
+	end
+	if sig == sSig then
+		return
+	end
+	sSig = sig
+	clear(sBody)
+	for i, key in { "Coins", "Luck", "Skills" } do
+		local pass = Config.Passes[key]
+		local c = make("Frame", { Parent = sBody, Position = off((i - 1) * 278, 10), Size = off(270, 340), BackgroundColor3 = P.card }, { corner(18), stroke(3, P.purple, true) })
+		label(c, pass.icon, 84, off(0, 20), off(270, 100), nil, CENTER)
+		label(c, pass.title, 28, off(0, 130), off(270, 36), P.yellow, CENTER)
+		label(c, pass.desc, 19, off(20, 170), off(230, 76), P.dim, CENTER)
+		local owned = state.passes[key]
+		local b = button(c, "", P.green, off(30, 266), off(210, 54), 24, function()
+			if owned then
+				return
+			elseif pass.id == 0 then
+				Ui.toast("Put the game pass ID into Config first", "bad")
+			else
+				MarketplaceService:PromptGamePassPurchase(player, pass.id)
+			end
+		end)
+		setBtn(b, owned and "OWNED" or "BUY", P.green, not owned)
+	end
+end
+
+local draws = {
+	heroes = function()
+		picked = picked or state.equipped
+		if not Heroes.ById[picked] then
+			return
+		end
+		drawHeroGrid()
+		drawHeroInfo()
+	end,
+	forge = drawForge, worlds = drawWorlds, shop = drawShop,
+}
+
+-------------------------------------------------------------------------------
+-- Подсказка, что делать дальше
+local function nextGoal()
+	local e = state.heroes[state.equipped]
+	if not e then
+		return ""
+	end
+	local best = state.best[state.world]
+	if state.cleared == 0 then
+		if best < 2 then
+			return "👇 Jump on the field and HOLD CLICK to dig!"
+		elseif best >= 4 then
+			return "⚔️ Find the glowing DUNGEON block in the mine"
+		end
+		return "⛏️ Dig deeper! Press Q and E for hero skills"
+	end
+	if e.l < 5 and state.coins >= Balance.levelCost(state.equipped, e.l) then
+		return "🦸 Open Heroes and LEVEL UP!"
+	end
+	if next(state.relics) == nil and canCraft(Relics.ById["luck" .. state.world]) then
+		return "⚒️ Craft your first relic in the Forge!"
+	end
+	if state.unlocked == state.world then
+		return "🎯 Break the CORE at " .. Config.Layers .. " m" .. (Worlds.List[state.world + 1] and " to open " .. Worlds.List[state.world + 1].name or "")
+	end
+	return "🌍 " .. Worlds.List[state.unlocked].name .. " is open! Travel in Worlds"
+end
+
+function Ui.render()
+	if not state then
+		return
+	end
+	coinText.Text = fmt(state.coins)
+	local e = state.heroes[state.equipped]
+	if e then
+		powerText.Text = fmt(Balance.power(state.equipped, e))
+		for i, sk in Heroes.ById[state.equipped].skills do
+			skillBtns[i].name.Text = sk.name
+			skillBtns[i].b.BackgroundColor3 = Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
+		end
+		badges.heroes.Visible = state.coins >= Balance.levelCost(state.equipped, e.l) and e.l < Balance.levelCap(state.unlocked)
+	end
+	local craft = false
+	if e then
+		for _, r in Relics.List do
+			local on = e.r[r.slot] and Relics.ById[e.r[r.slot]]
+			if canCraft(r) and (not on or on.bonus < r.bonus) then
+				craft = true
+			end
+		end
+	end
+	badges.forge.Visible = craft
+	badges.worlds.Visible = state.unlocked > state.world
+	goal.Text = nextGoal()
+	if Ui.open and draws[Ui.open] then
+		draws[Ui.open]()
+	end
+end
+
+function Ui.setState(s)
+	state = s
+	Ui.state = s
+	Ui.render()
+end
+
+function Ui.setDepth(y)
+	if not state then
+		return
+	end
+	local w = Worlds.List[state.world]
+	local d = math.clamp(y, 0, Config.Layers)
+	local layer = Worlds.layerAt(state.world, d)
+	topWorld.Text = w.icon .. " " .. (y < 0 and w.name or layer.name)
+	topDepth.Text = y < 0 and "Surface" or d .. " / " .. Config.Layers .. " m"
+	barFill.Size = UDim2.fromScale(math.max(0.02, d / Config.Layers), 1)
+	barFill.BackgroundColor3 = layer.color:Lerp(Color3.new(1, 1, 1), 0.25)
+end
+
+function Ui.setAuto(on)
+	setBtn(autoBtn, on and "AUTO\nON" or "AUTO\nOFF", P.green, on)
+end
+
+function Ui.setCooldown(i, frac)
+	skillBtns[i].cool.Size = UDim2.fromScale(1, math.clamp(frac, 0, 1))
+end
+
+-------------------------------------------------------------------------------
+-- Появление героя
+local overlay = make("Frame", { Parent = root, Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("0B0816"), BackgroundTransparency = 0.12, Visible = false, ZIndex = 50, Active = true })
+local rays = make("Frame", { Parent = overlay, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = off(10, 10), BackgroundTransparency = 1 })
+for i = 1, 9 do
+	make("Frame", { Parent = rays, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = off(1500, 54), Rotation = i * 20, BackgroundTransparency = 0.82 })
+end
+local stage = make("Frame", { Parent = overlay, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = off(700, 600), BackgroundTransparency = 1, ZIndex = 2 })
+
+local function stageHero(id, dark)
+	clear(stage)
+	local h = Heroes.ById[id]
+	local rar = Heroes.Rarities[h.rarity]
+	for _, r in rays:GetChildren() do
+		r.BackgroundColor3 = rar.color
+	end
+	portrait(stage, id, off(180, 60), off(340, 340), { dark = dark, live = not dark })
+	return h, rar
+end
+
+function Ui.reveal(id, head, sub, btn, done)
+	Ui.busy = true
+	Ui.toggle(nil)
+	overlay.Visible = true
+	local h, rar = stageHero(id, false)
+	Fx.sound("win")
+	label(stage, head, 34, off(0, 4), off(700, 48), P.text, CENTER)
+	label(stage, h.id:upper(), 58, off(0, 396), off(700, 62), P.text, CENTER)
+	label(stage, rar.name .. "  ·  " .. h.title, 28, off(0, 456), off(700, 34), rar.color, CENTER)
+	label(stage, sub, 20, off(0, 490), off(700, 28), P.dim, CENTER)
+	button(stage, btn, P.green, off(220, 528), off(260, 60), 28, function()
+		overlay.Visible = false
+		Ui.busy = false
+		clear(stage)
+		if done then
+			done()
+		end
+	end)
+end
+
+-- первый призыв
+function Ui.askRoll()
+	if overlay.Visible then
+		return
+	end
+	Ui.busy = true
+	overlay.Visible = true
+	clear(stage)
+	label(stage, Config.GameName, 64, off(0, 90), off(700, 80), P.yellow, CENTER)
+	label(stage, "Dig deep. Beat dungeons. Free every hero.", 26, off(0, 176), off(700, 40), P.text, CENTER)
+	for i, r in Heroes.Rarities do
+		label(stage, r.name, 22, off(70 + ((i - 1) % 3) * 190, 240 + math.floor((i - 1) / 3) * 34), off(180, 30), r.color, CENTER)
+	end
+	button(stage, "SUMMON YOUR HERO", P.green, off(160, 390), off(380, 80), 32, function(b)
+		b.Active = false
+		b.Visible = false
+		send("roll")
+	end)
+end
+
+function Ui.playRoll(id)
+	Ui.busy = true
+	overlay.Visible = true
+	local wait = 0.05
+	for i = 1, 18 do
+		local h = Heroes.List[math.random(1, #Heroes.List)]
+		local _, rar = stageHero(h.id, true)
+		label(stage, rar.name, 44, off(0, 410), off(700, 60), rar.color, CENTER)
+		Fx.sound("ui", 0.8 + i * 0.05)
+		task.wait(wait)
+		wait *= 1.14
+	end
+	Ui.reveal(id, "YOUR FIRST HERO!", "Skills: " .. Heroes.ById[id].skills[1].name .. " and " .. Heroes.ById[id].skills[2].name, "START DIGGING")
+end
+
+function Ui.worldClear(w)
+	local nxt = Worlds.List[w + 1]
+	Ui.busy = true
+	Ui.toggle(nil)
+	overlay.Visible = true
+	clear(stage)
+	Fx.sound("win")
+	for _, r in rays:GetChildren() do
+		r.BackgroundColor3 = P.yellow
+	end
+	label(stage, "💥 CORE DESTROYED!", 52, off(0, 90), off(700, 70), P.yellow, CENTER)
+	label(stage, nxt and nxt.icon or "👑", 130, off(0, 170), off(700, 170), nil, CENTER)
+	label(stage, nxt and nxt.name .. " is open!" or "You dug through everything. Legend!", 38, off(0, 350), off(700, 50), P.text, CENTER)
+	local function close()
+		overlay.Visible = false
+		Ui.busy = false
+		clear(stage)
+	end
+	if nxt then
+		button(stage, "FLY THERE", P.green, off(110, 440), off(230, 66), 28, function()
+			close()
+			send("world", w + 1)
+		end)
+	end
+	button(stage, "STAY", P.blue, off(nxt and 360 or 235, 440), off(230, 66), 28, close)
+end
+
+-------------------------------------------------------------------------------
+-- Окно данжа
+local gate = make("Frame", { Parent = root, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = off(470, 290), BackgroundColor3 = P.bg, Visible = false, ZIndex = 8, Active = true }, { corner(20) })
+local gateStroke = stroke(4, nil, true)
+gateStroke.Parent = gate
+local gateKey
+function Ui.showGate(key, info, cb)
+	if gateKey == key then
+		return
+	end
+	gateKey = key
+	gate.Visible = key ~= nil
+	if not key then
+		return
+	end
+	clear(gate)
+	local rar
+	for _, r in Heroes.Rarities do
+		if r.name == info.rarity then
+			rar = r
+		end
+	end
+	gateStroke.Color = rar.color
+	label(gate, "⚔️ DUNGEON", 34, off(0, 14), off(470, 42), nil, CENTER)
+	label(gate, rar.name, 40, off(0, 58), off(470, 46), rar.color, CENTER)
+	label(gate, "Beat the waves and the boss to free a " .. rar.name .. " hero!", 19, off(30, 108), off(410, 48), P.dim, CENTER)
+	local ok = info.power >= info.need * 0.8
+	label(gate, "Your power " .. fmt(info.power) .. "   ·   Recommended " .. fmt(info.need), 18, off(0, 158), off(470, 26), ok and P.green or P.red, CENTER)
+	button(gate, "ENTER", P.green, off(24, 200), off(262, 68), 34, function()
+		cb("enter")
+	end)
+	button(gate, "BREAK IT", P.card2, off(298, 200), off(148, 68), 20, function()
+		cb("skip")
+	end)
+	button(gate, "X", P.red, off(418, 8), off(42, 40), 22, function()
+		cb("close")
+	end)
+end
+
+-- Полоски в данже
+local dHud = make("Frame", { Parent = root, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
+local function hpBar(anchor, pos, w, h, color)
+	local b = make("Frame", { Parent = dHud, AnchorPoint = anchor, Position = pos, Size = off(w, h), BackgroundColor3 = P.line }, { corner(h / 2), stroke(3, nil, true) })
+	local f = make("Frame", { Parent = b, Size = UDim2.fromScale(1, 1), BackgroundColor3 = color }, { corner(h / 2) })
+	local t = label(b, "", h * 0.72, off(0, 0), UDim2.fromScale(1, 1), nil, CENTER)
+	t.ZIndex = 3
+	return { b = b, f = f, t = t }
+end
+local myHp = hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, touch and -24 or -128), touch and 300 or 440, 30, P.green)
+local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 112), 620, 34, P.red)
+local waveText = label(dHud, "", 30, UDim2.new(0.5, 0, 0, 72), off(700, 36), P.yellow, CENTER)
+waveText.AnchorPoint = Vector2.new(0.5, 0)
+button(dHud, "LEAVE", P.red, UDim2.new(1, -126, 0, 64), off(110, 44), 20, function()
+	send("leave")
+end)
+
+function Ui.dungeon(on)
+	dHud.Visible = on
+	left.Visible = not on
+	top.Visible = not on
+	goal.Visible = not on
+	feed.Visible = not on
+	upBtn.Visible = not on
+	bossHp.b.Visible = false
+	waveText.Text = on and "Get ready!" or ""
+	Ui.toggle(nil)
+	goal.Visible = not on
+end
+function Ui.dungeonWave(i)
+	waveText.Text = i.boss and "" or "WAVE " .. i.wave .. " / " .. i.waves
+end
+function Ui.dungeonHp(hp, max)
+	local k = math.clamp(hp / max, 0, 1)
+	myHp.f.Size = UDim2.fromScale(k, 1)
+	myHp.f.BackgroundColor3 = P.red:Lerp(P.green, k)
+	myHp.t.Text = math.ceil(hp) .. " / " .. max
+end
+function Ui.bossBar(name, hp, max, color)
+	bossHp.b.Visible = hp > 0
+	bossHp.f.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
+	bossHp.f.BackgroundColor3 = color
+	bossHp.t.Text = name .. "   " .. fmt(hp)
+end
+
+-------------------------------------------------------------------------------
+if RunService:IsStudio() then
+	-- видно только в Studio: быстро проверить игру
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" } } do
+		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -20 - i * 42), off(100, 36), 16, function()
+			send("test", t[2])
+		end)
+	end
+end
+
+function Ui.step(dt)
+	for _, pose in spinning do
+		pose(dt)
+	end
+	if overlay.Visible then
+		rays.Rotation += dt * 14
+	end
+end
+
+function Ui.init(sender)
+	send = sender
+	gui.Parent = player:WaitForChild("PlayerGui")
+	rescale()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	Ui.setAuto(false)
+end
+
+return Ui

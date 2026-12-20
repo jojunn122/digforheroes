@@ -1,0 +1,298 @@
+-- Данж: 3 волны мобов и босс, который дерётся скиллами того героя, которого ты освобождаешь.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Heroes = require(Shared.Heroes)
+local SkillShapes = require(Shared.SkillShapes)
+local Mine = require(script.Parent.Mine)
+
+local Dungeon = {}
+Dungeon.__index = Dungeon
+
+local ARENA = 104
+local TICK = 0.1
+
+local function flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function buildArena(center, hero)
+	local el = Heroes.Elements[hero.element]
+	local f = Instance.new("Folder")
+	f.Name = "Arena"
+	local dark = el[1]:Lerp(Color3.fromHex("3A3850"), 0.8)
+	local block = Mine.block
+	block(f, Vector3.new(ARENA, 4, ARENA), CFrame.new(center - Vector3.new(0, 2, 0)), dark, Enum.Material.Slate)
+	-- узор на полу
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		local p = block(f, Vector3.new(8.2, 0.2, 0.7), CFrame.new(center + Vector3.new(math.cos(a) * 30, 0.02, math.sin(a) * 30)) * CFrame.Angles(0, -a + math.pi / 2, 0), el[1], Enum.Material.Neon)
+		p.CanCollide = false
+	end
+	local half = ARENA / 2
+	for _, s in { -1, 1 } do
+		block(f, Vector3.new(ARENA + 8, 26, 4), CFrame.new(center + Vector3.new(0, 11, s * (half + 2))), dark, Enum.Material.Cobblestone)
+		block(f, Vector3.new(4, 26, ARENA), CFrame.new(center + Vector3.new(s * (half + 2), 11, 0)), dark, Enum.Material.Cobblestone)
+		block(f, Vector3.new(ARENA, 0.6, 0.6), CFrame.new(center + Vector3.new(0, 22, s * (half - 0.2))), el[1], Enum.Material.Neon)
+		block(f, Vector3.new(0.6, 0.6, ARENA), CFrame.new(center + Vector3.new(s * (half - 0.2), 22, 0)), el[1], Enum.Material.Neon)
+		-- невидимые стены повыше, чтобы никто не выпрыгнул
+		for _, w in { { Vector3.new(ARENA + 8, 80, 4), Vector3.new(0, 64, s * (half + 2)) }, { Vector3.new(4, 80, ARENA), Vector3.new(s * (half + 2), 64, 0) } } do
+			block(f, w[1], CFrame.new(center + w[2]), dark).Transparency = 1
+		end
+		for _, t in { -1, 1 } do
+			for _, k in { 0.42, 0.9 } do
+				local pos = center + Vector3.new(s * half * 0.9, 0, t * half * k)
+				block(f, Vector3.new(5, 20, 5), CFrame.new(pos + Vector3.new(0, 10, 0)), dark:Lerp(Color3.new(1, 1, 1), 0.12), Enum.Material.Marble)
+				local orb = block(f, Vector3.new(3.4, 3.4, 3.4), CFrame.new(pos + Vector3.new(0, 22.5, 0)) * CFrame.Angles(0.6, 0.6, 0), el[1], Enum.Material.Neon)
+				local l = Instance.new("PointLight")
+				l.Range, l.Brightness, l.Color = 40, 1.6, el[1]
+				l.Parent = orb
+			end
+		end
+	end
+	f.Parent = workspace.Arenas
+	return f
+end
+
+-- opts: player, slot, hero, blockHp, worldIdx, maxHp, easy, send(type, ...), pos(list), finish(win)
+function Dungeon.new(opts)
+	local self = setmetatable({}, Dungeon)
+	self.o = opts
+	self.hero = opts.hero
+	self.center = Vector3.new(opts.slot * 500, 1400, 4000)
+	self.arena = buildArena(self.center, opts.hero)
+	self.mobs, self.nextId, self.wave = {}, 1, 0
+	self.waves = opts.easy and 2 or 3
+	self.hp, self.maxHp = opts.maxHp, opts.maxHp
+	self.rng = Random.new()
+	self.acc, self.wait, self.time = 0, 2, 0
+	self.pending = {}
+	return self
+end
+
+function Dungeon:entry()
+	return CFrame.lookAt(self.center + Vector3.new(0, 4, 40), self.center + Vector3.new(0, 4, 0))
+end
+
+function Dungeon:spawnMob(kind, pos, hp, dmg, speed, scale)
+	local m = {
+		id = self.nextId, kind = kind, pos = pos, hp = hp, max = hp, dmg = dmg, speed = speed, scale = scale,
+		cd = 1 + self.rng:NextNumber(), dir = Vector3.new(0, 0, 1), alive = true, turn = 1,
+	}
+	self.nextId += 1
+	self.mobs[m.id] = m
+	self.o.send("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale })
+	return m
+end
+
+function Dungeon:nextWave()
+	self.wave += 1
+	local rank = self.hero.rarity
+	local b = self.o.blockHp
+	local w = self.o.worldIdx
+	local easy = self.o.easy
+	local tough = 1 + 0.35 * (w - 1)
+	local boss = self.wave > self.waves
+	self.hp = math.min(self.maxHp, self.hp + self.maxHp * (self.wave == 1 and 1 or 0.35))
+	self.o.send("dWave", { wave = self.wave, waves = self.waves, boss = boss, hp = self.hp, max = self.maxHp })
+	if boss then
+		local hp = b * (easy and 6 or 13) * (1 + 0.3 * (rank - 1))
+		self.boss = self:spawnMob("boss", self.center + Vector3.new(0, 0, -30), hp, (easy and 11 or 16 + rank * 2) * tough, 11 + rank * 0.5, 2.1 + rank * 0.08)
+		self.boss.cd = 2.2
+	else
+		local n = (easy and 2 or 3) + self.wave
+		for i = 1, n do
+			local a = i / n * math.pi * 2 + self.rng:NextNumber()
+			local golem = self.wave >= 2 and i % 3 == 0
+			local pos = self.center + Vector3.new(math.cos(a) * 30, 0, math.sin(a) * 26 - 8)
+			self:spawnMob(golem and "golem" or (i % 2 == 0 and "imp" or "slime"), pos,
+				b * (golem and 2.3 or 0.9) * (easy and 0.7 or 1), (golem and 10 or 5) * tough, golem and 8 or 13, golem and 1.5 or 1)
+		end
+	end
+end
+
+function Dungeon:root()
+	local ch = self.o.player.Character
+	return ch and ch:FindFirstChild("HumanoidRootPart")
+end
+
+function Dungeon:hurtPlayer(dmg)
+	if self.done or self.hp <= 0 then
+		return
+	end
+	self.hp = math.max(0, self.hp - dmg)
+	self.o.send("dHp", self.hp, self.maxHp, dmg)
+	if self.hp <= 0 then
+		self:finish(false)
+	end
+end
+
+function Dungeon:hurtMob(m, dmg)
+	if not m.alive or self.done then
+		return
+	end
+	local crit = self.rng:NextNumber() < 0.1
+	if crit then
+		dmg *= 2
+	end
+	m.hp -= dmg
+	self.o.send("dHit", m.id, dmg, math.max(0, m.hp), crit)
+	if m.hp <= 0 then
+		m.alive = false
+		self.mobs[m.id] = nil
+		if m == self.boss then
+			self:finish(true)
+		elseif next(self.mobs) == nil then
+			self.wait = 1.6
+		end
+	end
+end
+
+-- обычный удар игрока: все рядом
+function Dungeon:melee(dmg)
+	local root = self:root()
+	if not root then
+		return
+	end
+	for _, m in table.clone(self.mobs) do
+		if flat(m.pos - root.Position).Magnitude < 9 + m.scale * 2 then
+			self:hurtMob(m, dmg)
+		end
+	end
+end
+
+function Dungeon:skill(shapes, dmg)
+	for _, m in table.clone(self.mobs) do
+		if SkillShapes.hits(shapes, m.pos, 1.5 * m.scale, true) then
+			self:hurtMob(m, dmg)
+		end
+	end
+end
+
+function Dungeon:later(t, fn)
+	table.insert(self.pending, { at = self.time + t, fn = fn })
+end
+
+function Dungeon:bossCast(m, target)
+	m.turn = 3 - m.turn
+	local sk = self.hero.skills[m.turn]
+	local radius = math.clamp(sk.radius, 9, 16)
+	local from = Vector3.new(m.pos.X, self.center.Y, m.pos.Z)
+	local to = Vector3.new(target.X, self.center.Y, target.Z)
+	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng)
+	if sk.kind == "beam" then
+		-- луч босса бьёт через всю арену
+		local d = flat(to - from)
+		d = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)
+		shapes = { { a = from, b = from + d * 80, r = math.min(radius * 0.5, 7) } }
+	end
+	local delay = 1.05
+	m.busy = self.time + delay + 0.4
+	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay)
+	self:later(delay, function()
+		if m.alive then
+			local root = self:root()
+			if root and SkillShapes.hits(shapes, root.Position, 0.5, true) then
+				self:hurtPlayer(m.dmg * (m.turn == 2 and 1.35 or 1))
+			end
+		end
+	end)
+end
+
+function Dungeon:step(dt)
+	self.acc += dt
+	if self.acc < TICK or self.done then
+		return
+	end
+	local step = math.min(self.acc, 0.3)
+	self.acc = 0
+	self.time += step
+	for i = #self.pending, 1, -1 do
+		local p = self.pending[i]
+		if self.time >= p.at then
+			table.remove(self.pending, i)
+			p.fn()
+			if self.done then
+				return
+			end
+		end
+	end
+	if self.wait then
+		self.wait -= step
+		if self.wait <= 0 then
+			self.wait = nil
+			self:nextWave()
+		end
+		return
+	end
+	local root = self:root()
+	if not root then
+		return
+	end
+	local target = root.Position
+	local half = ARENA / 2 - 4
+	local list = {}
+	for _, m in self.mobs do
+		local d = flat(target - m.pos)
+		local dist = d.Magnitude
+		if dist > 0.1 then
+			m.dir = d.Unit
+		end
+		m.cd -= step
+		local isBoss = m == self.boss
+		local near = isBoss and 8 or 4 + m.scale
+		if not m.busy or self.time >= m.busy then
+			m.busy = nil
+			if dist > near then
+				m.pos += m.dir * math.min(m.speed * step, dist - near + 0.1)
+			end
+			if m.cd <= 0 and (isBoss or dist < near + 2.5) then
+				if isBoss then
+					m.cd = 3.1 - self.hero.rarity * 0.1
+					self:bossCast(m, target)
+				else
+					m.cd = 1.5
+					m.busy = self.time + 0.5
+					self.o.send("dAtk", m.id)
+					self:later(0.35, function()
+						local r = self:root()
+						if m.alive and r and flat(r.Position - m.pos).Magnitude < near + 4 then
+							self:hurtPlayer(m.dmg)
+						end
+					end)
+				end
+			end
+		end
+		-- мобы не слипаются
+		for _, n in self.mobs do
+			if n ~= m then
+				local gap = flat(m.pos - n.pos)
+				local want = (m.scale + n.scale) * 1.7
+				if gap.Magnitude < want and gap.Magnitude > 0.01 then
+					m.pos += gap.Unit * (want - gap.Magnitude) * 0.4
+				end
+			end
+		end
+		local r = m.pos - self.center
+		m.pos = self.center + Vector3.new(math.clamp(r.X, -half, half), 0, math.clamp(r.Z, -half, half))
+		table.insert(list, m.id)
+		table.insert(list, math.floor(m.pos.X * 10) / 10)
+		table.insert(list, math.floor(m.pos.Z * 10) / 10)
+	end
+	if #list > 0 then
+		self.o.pos(list)
+	end
+end
+
+function Dungeon:finish(win)
+	if self.done then
+		return
+	end
+	self.done = true
+	self.o.finish(win)
+end
+
+function Dungeon:destroy()
+	self.done = true
+	self.arena:Destroy()
+end
+
+return Dungeon

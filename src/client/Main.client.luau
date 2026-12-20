@@ -1,0 +1,671 @@
+-- Главный клиентский скрипт: управление, модели героев, данж, атмосфера.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local StarterGui = game:GetService("StarterGui")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Heroes = require(Shared.Heroes)
+local Worlds = require(Shared.Worlds)
+local Balance = require(Shared.Balance)
+local Rig = require(Shared.Rig)
+local fmt = require(Shared.Fmt)
+local Fx = require(script.Parent.Fx)
+local Ui = require(script.Parent.Ui)
+
+local S2C = ReplicatedStorage:WaitForChild("S2C")
+local C2S = ReplicatedStorage:WaitForChild("C2S")
+local PosEvent = ReplicatedStorage:WaitForChild("Pos")
+local player = Players.LocalPlayer
+
+local function send(...)
+	C2S:FireServer(...)
+end
+Ui.init(send)
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
+
+local rigFolder = Instance.new("Folder")
+rigFolder.Name = "Rigs"
+rigFolder.Parent = workspace
+
+local state
+local dungeon -- { hero, center, mobs, boss }
+local rigs = {} -- [player] = { rig, hero }
+local holding, auto = false, false
+local cds = { 0, 0 }
+local cdLen = { 1, 1 }
+
+local function rootOf(p)
+	local ch = p.Character
+	return ch and ch:FindFirstChild("HumanoidRootPart"), ch and ch:FindFirstChildOfClass("Humanoid")
+end
+
+-------------------------------------------------------------------------------
+-- Атмосфера
+local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+atmo.Parent = Lighting
+local bloom = Instance.new("BloomEffect")
+bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 20, 1.4
+bloom.Parent = Lighting
+local ambienceKey
+local function ambience()
+	local key = dungeon and "d" .. dungeon.hero.id or state and "w" .. state.world
+	if not key or key == ambienceKey then
+		return
+	end
+	ambienceKey = key
+	local clock, ambient, haze, density
+	if dungeon then
+		local el = Heroes.Elements[dungeon.hero.element]
+		clock, ambient, haze, density = 0, el[1]:Lerp(Color3.fromRGB(170, 170, 190), 0.75), el[1]:Lerp(Color3.fromRGB(30, 26, 44), 0.7), 0.2
+	else
+		local s = Worlds.List[state.world].sky
+		clock, ambient, haze, density = s.clock, s.ambient, s.haze, s.density
+	end
+	Lighting.ClockTime = clock
+	Lighting.Ambient = ambient
+	Lighting.OutdoorAmbient = ambient
+	atmo.Color, atmo.Decay = haze, haze
+	atmo.Density = density
+end
+
+local lamp = Instance.new("PointLight")
+lamp.Range, lamp.Brightness, lamp.Color = 34, 1.5, Color3.fromRGB(255, 240, 214)
+
+if Config.MusicId ~= 0 then
+	local m = Instance.new("Sound")
+	m.SoundId = "rbxassetid://" .. Config.MusicId
+	m.Looped, m.Volume = true, 0.25
+	m.Parent = workspace
+	m:Play()
+end
+
+-------------------------------------------------------------------------------
+-- Моя делянка
+local function blocks()
+	local plots = workspace:FindFirstChild("Plots")
+	local plot = plots and state and plots:FindFirstChild("Plot" .. state.slot)
+	return plot and plot:FindFirstChild("Blocks")
+end
+
+local function cast(origin, dir)
+	local b = blocks()
+	if not b then
+		return nil
+	end
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { b }
+	return workspace:Raycast(origin, dir, rp)
+end
+
+local function mouseRay(screen)
+	local cam = workspace.CurrentCamera
+	local m = screen or UserInputService:GetMouseLocation()
+	local r = cam:ViewportPointToRay(m.X, m.Y)
+	return r.Origin, r.Direction * 400
+end
+
+local function blockOf(hit)
+	local p = hit and hit.Instance
+	while p and p:GetAttribute("k") == nil do
+		p = p.Parent
+		if p == workspace or p == nil then
+			return nil
+		end
+	end
+	return p
+end
+
+local function below(root)
+	return blockOf(cast(root.Position, Vector3.new(0, -14, 0)))
+end
+
+-- куда целимся: мышь, а если она не на блоке, то под ноги
+local function aim(screen, useMouse)
+	local root = rootOf(player)
+	if not root then
+		return nil
+	end
+	if useMouse then
+		local hit = cast(mouseRay(screen))
+		local b = blockOf(hit)
+		if b and (b.Position - root.Position).Magnitude <= Config.Reach then
+			return b, hit.Position
+		end
+	end
+	local b = below(root)
+	return b, b and root.Position - Vector3.new(0, 4, 0)
+end
+
+local box = Instance.new("SelectionBox")
+box.LineThickness, box.Color3, box.SurfaceTransparency = 0.08, Color3.new(1, 1, 1), 1
+box.Parent = workspace
+local tag = Instance.new("BillboardGui")
+tag.Size, tag.AlwaysOnTop, tag.StudsOffsetWorldSpace = UDim2.fromOffset(130, 40), true, Vector3.new(0, 4.4, 0)
+tag.ResetOnSpawn = false
+local tagText = Instance.new("TextLabel")
+tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 22), 1, Enum.Font.FredokaOne, 18
+tagText.TextColor3, tagText.TextStrokeTransparency = Color3.new(1, 1, 1), 0.2
+tagText.Parent = tag
+local tagBack = Instance.new("Frame")
+tagBack.Position, tagBack.Size, tagBack.BackgroundColor3, tagBack.BorderSizePixel = UDim2.fromOffset(10, 26), UDim2.new(1, -20, 0, 10), Color3.fromRGB(15, 12, 25), 0
+tagBack.Parent = tag
+local tagFill = Instance.new("Frame")
+tagFill.Size, tagFill.BackgroundColor3, tagFill.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(90, 230, 110), 0
+tagFill.Parent = tagBack
+tag.Parent = player:WaitForChild("PlayerGui")
+
+local function showTarget(b)
+	box.Adornee = b
+	tag.Adornee = b
+	tag.Enabled = b ~= nil
+	if b then
+		local ore = b:GetAttribute("ore")
+		local y = math.floor(b:GetAttribute("k") / (Config.Grid * Config.Grid))
+		tagText.Text = b:GetAttribute("gate") and "DUNGEON" or ore and Worlds.Ores[ore].name or y >= Config.Layers and "THE CORE" or Worlds.layerAt(state.world, y).name
+		tagText.TextColor3 = ore and Worlds.Ores[ore].color:Lerp(Color3.new(1, 1, 1), 0.55) or Color3.new(1, 1, 1)
+		tagFill.Size = UDim2.fromScale(b:GetAttribute("h") or 1, 1)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Удары и скиллы
+local function nearestMob(pos)
+	local best, dist
+	for _, m in dungeon and dungeon.mobs or {} do
+		local d = (m.pos - pos).Magnitude
+		if not dist or d < dist then
+			best, dist = m, d
+		end
+	end
+	return best, dist
+end
+
+local nextHit = 0
+local function hit(screen, useMouse)
+	if not state or Ui.busy or os.clock() < nextHit then
+		return
+	end
+	local mine = rigs[player]
+	if dungeon then
+		nextHit = os.clock() + Config.HitCooldown
+		if mine then
+			mine.rig:punch()
+		end
+		send("hit")
+		Fx.sound("slash", 1.5)
+		return
+	end
+	local b = aim(screen, useMouse)
+	if not b or b:GetAttribute("gate") then
+		return
+	end
+	nextHit = os.clock() + Config.HitCooldown
+	if mine then
+		mine.rig:punch()
+	end
+	send("hit", b:GetAttribute("k"))
+	local root = rootOf(player)
+	local dir = root and (root.Position - b.Position).Unit or Vector3.yAxis
+	Fx.chunks(b.Position + dir * 3, b.Color, 3, 18, b.Material, 0.7)
+	Fx.sound("hit")
+end
+
+local function skill(i)
+	if not state or Ui.busy or os.clock() < cds[i] then
+		return
+	end
+	local root = rootOf(player)
+	local hero = Heroes.ById[state.equipped]
+	if not root or not hero then
+		return
+	end
+	local target
+	if dungeon then
+		local m = nearestMob(root.Position)
+		target = m and m.pos or root.Position + root.CFrame.LookVector * 14
+	else
+		local _, p = aim(nil, not Ui.hitButton)
+		target = p or root.Position - Vector3.new(0, 3, 0)
+	end
+	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
+	cds[i], cdLen[i] = os.clock() + cd, cd
+	if rigs[player] then
+		rigs[player].rig:castSkill()
+	end
+	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
+	send("skill", i, target)
+end
+Ui.onSkill = skill
+function Ui.onAuto()
+	auto = not auto
+	Ui.setAuto(auto)
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		holding = true
+	elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
+		skill(1)
+	elseif input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonR1 then
+		skill(2)
+	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
+		holding = true
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2 then
+		holding = false
+	end
+end)
+UserInputService.TouchTapInWorld:Connect(function(pos, processed)
+	if not processed then
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		hit(pos + inset, true)
+	end
+end)
+if Ui.hitButton then
+	Ui.hitButton.InputBegan:Connect(function()
+		holding = true
+	end)
+	Ui.hitButton.InputEnded:Connect(function()
+		holding = false
+	end)
+end
+
+-------------------------------------------------------------------------------
+-- Модели героев у всех игроков
+local function dropRig(p)
+	if rigs[p] then
+		if p == player then
+			lamp.Parent = nil
+		end
+		rigs[p].rig:destroy()
+		rigs[p] = nil
+	end
+end
+Players.PlayerRemoving:Connect(dropRig)
+
+local function stepPlayers(dt, cam)
+	for _, p in Players:GetPlayers() do
+		local root, hum = rootOf(p)
+		local id = p:GetAttribute("Hero")
+		local hero = id and Heroes.ById[id]
+		local r = rigs[p]
+		if r and (not root or r.hero ~= id) then
+			dropRig(p)
+			r = nil
+		end
+		if root and hum and hero then
+			if not r then
+				r = { hero = id, rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1) }
+				rigs[p] = r
+				if p == player then
+					lamp.Parent = r.rig.parts[5]
+				end
+			end
+			local far = (root.Position - cam.CFrame.Position).Magnitude
+			local show = far < 350 and (p ~= player or far > 2.5)
+			r.rig.model.Parent = show and rigFolder or nil
+			if show then
+				local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight
+				local feet = root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
+				local v = root.AssemblyLinearVelocity
+				local cfs = r.rig:step(dt, feet, Vector3.new(v.X, 0, v.Z).Magnitude)
+				workspace:BulkMoveTo(r.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Данж
+local function mobLook(kind, hero)
+	local el = Heroes.Elements[hero.element]
+	local dark = el[1]:Lerp(Color3.fromHex("1A1622"), 0.55)
+	if kind == "slime" then
+		return { slime = true }
+	elseif kind == "golem" then
+		local stone = Color3.fromHex("6C7080"):Lerp(el[1], 0.25)
+		return { hair = "none", hc = dark, skin = stone, top = stone:Lerp(Color3.new(), 0.25), bot = dark, acc = el[1], evil = true, glow = true }
+	end
+	return { hair = "horns", hc = dark, skin = el[1]:Lerp(Color3.new(1, 1, 1), 0.15), top = dark, bot = dark, acc = el[2], evil = true }
+end
+
+local function addMob(info)
+	local hero = dungeon.hero
+	local boss = info.kind == "boss"
+	local rig = Rig.new(boss and hero.look or mobLook(info.kind, hero), Heroes.Elements[hero.element], info.scale)
+	rig.model.Parent = rigFolder
+	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = info.scale, boss = boss, face = Vector3.new(0, 0, 1) }
+	dungeon.mobs[info.id] = m
+	if boss then
+		dungeon.boss = m
+		Ui.bossBar(hero.id:upper() .. ", " .. hero.title, m.hp, m.max, Heroes.Rarities[hero.rarity].color)
+		Ui.toast("BOSS: " .. hero.id .. ", " .. hero.title, Heroes.Rarities[hero.rarity].color)
+		Fx.addShake(1)
+		Fx.sound("boom", 0.6)
+	else
+		local g = Instance.new("BillboardGui")
+		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(70, 9), true, Vector3.new(0, info.kind == "slime" and 3 or 4.4 * info.scale, 0)
+		local back = Instance.new("Frame")
+		back.Size, back.BackgroundColor3, back.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(15, 12, 25), 0
+		back.Parent = g
+		local fill = Instance.new("Frame")
+		fill.Size, fill.BackgroundColor3, fill.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(255, 77, 94), 0
+		fill.Parent = back
+		m.bar = fill
+		g.Parent = rig.parts[5] or rig.parts[1]
+	end
+	Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * info.scale } }, Heroes.Elements[hero.element], "smash")
+end
+
+local function dropMob(id, boom)
+	local m = dungeon and dungeon.mobs[id]
+	if m then
+		dungeon.mobs[id] = nil
+		if boom then
+			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * m.scale } }, Heroes.Elements[dungeon.hero.element], "smash")
+		end
+		m.rig:destroy()
+	end
+end
+
+local function stepMobs(dt)
+	if not dungeon then
+		return
+	end
+	local root = rootOf(player)
+	for _, m in dungeon.mobs do
+		local old = m.pos
+		m.pos = m.pos:Lerp(m.to, 1 - math.exp(-dt * 12))
+		local move = (m.pos - old).Magnitude / math.max(dt, 1e-3)
+		if root then
+			local d = root.Position - m.pos
+			d = Vector3.new(d.X, 0, d.Z)
+			if d.Magnitude > 0.5 then
+				local f = m.face:Lerp(d.Unit, 1 - math.exp(-dt * 9))
+				m.face = f.Magnitude > 0.01 and f or d.Unit
+			end
+		end
+		local cfs = m.rig:step(dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0)
+		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+local function clearDungeon()
+	if dungeon then
+		for id in table.clone(dungeon.mobs) do
+			dropMob(id, false)
+		end
+		dungeon = nil
+		Ui.dungeon(false)
+	end
+end
+
+PosEvent.OnClientEvent:Connect(function(list)
+	if not dungeon then
+		return
+	end
+	for i = 1, #list, 3 do
+		local m = dungeon.mobs[list[i]]
+		if m then
+			m.to = Vector3.new(list[i + 1], dungeon.center.Y, list[i + 2])
+		end
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- События с сервера
+local on = {}
+local closedGate -- данж, окно которого закрыли крестиком
+local rolling = false
+
+function on.state(s)
+	state = s
+	Ui.setState(s)
+	if not s.rolled and not rolling then
+		Ui.askRoll()
+	end
+end
+function on.rolled(id)
+	rolling = true
+	Ui.playRoll(id)
+	rolling = false
+end
+function on.note(text, color)
+	Ui.toast(text, color)
+	if color == "good" then
+		Fx.sound("good")
+	end
+end
+function on.act(userId, kind, pos)
+	local p = Players:GetPlayerByUserId(userId)
+	if p and rigs[p] then
+		rigs[p].rig:punch()
+	end
+end
+function on.fx(userId, shapes, element, kind, delay)
+	local cam = workspace.CurrentCamera
+	if (shapes[1].a - cam.CFrame.Position).Magnitude > 260 then
+		return
+	end
+	local p = Players:GetPlayerByUserId(userId)
+	if p and p ~= player and rigs[p] then
+		rigs[p].rig:castSkill()
+	end
+	local colors = Heroes.Elements[element]
+	if kind == "meteor" then
+		Fx.fall(shapes[1].a, shapes[1].r, colors, delay)
+	end
+	task.delay(delay, Fx.burst, shapes, colors, kind)
+end
+function on.broke(userId, list, coins)
+	local cam = workspace.CurrentCamera
+	local per = math.clamp(math.floor(40 / #list), 1, 6)
+	for _, b in list do
+		if (b[1] - cam.CFrame.Position).Magnitude < 140 then
+			Fx.chunks(b[1], b[2], per, 22)
+			if b[3] then
+				Fx.chunks(b[1], Worlds.Ores[b[3]].color, 3, 26, Enum.Material.Neon, 0.6)
+			end
+		end
+	end
+	if userId ~= player.UserId then
+		return
+	end
+	Fx.sound("crunch")
+	if coins then
+		Ui.loot("coins", "coins", Ui.P.yellow, coins)
+	end
+	for _, b in list do
+		if b[3] then
+			local ore = Worlds.Ores[b[3]]
+			Ui.loot(ore.id, ore.name, ore.color:Lerp(Color3.new(1, 1, 1), 0.55), b[4] or 1)
+			Fx.sound("good")
+		end
+	end
+end
+function on.worldClear(w)
+	auto = false
+	Ui.setAuto(false)
+	Ui.worldClear(w)
+end
+
+function on.dStart(info)
+	clearDungeon()
+	Ui.showGate(nil)
+	dungeon = { hero = Heroes.ById[info.hero], center = info.center, mobs = {} }
+	Ui.dungeon(true)
+	Ui.dungeonHp(info.hp, info.hp)
+	showTarget(nil)
+end
+function on.dSpawn(info)
+	if dungeon then
+		addMob(info)
+	end
+end
+function on.dWave(i)
+	if dungeon then
+		Ui.dungeonWave(i)
+		Ui.dungeonHp(i.hp, i.max)
+	end
+end
+function on.dHp(hp, max, dmg)
+	Ui.dungeonHp(hp, max)
+	Fx.addShake(0.6)
+	Fx.sound("hurt")
+	local root = rootOf(player)
+	if root then
+		Fx.text(root.Position + Vector3.new(0, 4, 0), "-" .. math.ceil(dmg), Color3.fromRGB(255, 70, 70), 26)
+	end
+end
+function on.dHit(id, dmg, hp, crit)
+	local m = dungeon and dungeon.mobs[id]
+	if not m then
+		return
+	end
+	m.hp = hp
+	Fx.text(m.pos + Vector3.new(0, 4.5 * m.scale, 0), fmt(dmg) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 200, 60) or Color3.new(1, 1, 1), crit and 36 or 25)
+	Fx.chunks(m.pos + Vector3.new(0, 2.5 * m.scale, 0), Heroes.Elements[dungeon.hero.element][2], 2, 20, Enum.Material.Neon, 0.5)
+	if m.boss then
+		Ui.bossBar(dungeon.hero.id:upper() .. ", " .. dungeon.hero.title, hp, m.max, Heroes.Rarities[dungeon.hero.rarity].color)
+	elseif m.bar then
+		m.bar.Size = UDim2.fromScale(math.clamp(hp / m.max, 0, 1), 1)
+	end
+	if hp <= 0 then
+		dropMob(id, true)
+	end
+end
+function on.dAtk(id)
+	local m = dungeon and dungeon.mobs[id]
+	if m then
+		m.rig:punch()
+	end
+end
+function on.dCast(id, shapes, element, kind, name, delay)
+	local d = dungeon
+	local m = d and d.mobs[id]
+	if not m then
+		return
+	end
+	Fx.warn(shapes, delay)
+	Fx.text(m.pos + Vector3.new(0, 6.4 * m.scale, 0), name .. "!", Heroes.Elements[element][2], 32)
+	if kind == "meteor" then
+		Fx.fall(shapes[1].a, shapes[1].r, Heroes.Elements[element], delay)
+	end
+	task.delay(delay - 0.3, function()
+		if dungeon == d then
+			m.rig:castSkill()
+		end
+	end)
+	task.delay(delay, function()
+		if dungeon == d and d.mobs[id] then
+			Fx.burst(shapes, Heroes.Elements[element], kind)
+		end
+	end)
+end
+function on.dEnd(win, id, kind, n)
+	if win then
+		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +30%" or "Max stars! You got " .. fmt(n) .. " coins"
+		task.wait(1)
+		Ui.reveal(id, "HERO FREED!", sub, "AWESOME")
+	else
+		Ui.toast("Defeated! Level up and try again", "bad")
+	end
+end
+function on.dGone()
+	clearDungeon()
+	closedGate = nil
+end
+
+S2C.OnClientEvent:Connect(function(kind, ...)
+	if on[kind] then
+		on[kind](...)
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- Подсказка данжа, когда стоишь рядом
+local function checkGate(root)
+	if dungeon or Ui.busy or Ui.open or not root then
+		return Ui.showGate(nil)
+	end
+	local b = blocks()
+	local near, dist
+	for _, p in b and b:GetChildren() or {} do
+		if p:GetAttribute("gate") then
+			local d = (p.Position - root.Position).Magnitude
+			if d < 11 and (not dist or d < dist) then
+				near, dist = p, d
+			end
+		end
+	end
+	if near ~= closedGate then
+		closedGate = nil
+	end
+	if not near or near == closedGate then
+		return Ui.showGate(nil)
+	end
+	local k = near:GetAttribute("k")
+	local y = math.floor(k / (Config.Grid * Config.Grid))
+	local e = state.heroes[state.equipped]
+	Ui.showGate(near, { rarity = near:GetAttribute("rarity"), power = Balance.power(state.equipped, e), need = Balance.recommendedFor(state.world, y, near:GetAttribute("rank")) }, function(what)
+		if what == "enter" then
+			send("gate", k)
+		elseif what == "skip" then
+			send("skip", k)
+		end
+		closedGate = near
+		Ui.showGate(nil)
+	end)
+end
+
+local slow = 0
+RunService.RenderStepped:Connect(function(dt)
+	local cam = workspace.CurrentCamera
+	local root = rootOf(player)
+	stepPlayers(dt, cam)
+	stepMobs(dt)
+	Ui.step(dt)
+	local shake = Fx.step(dt)
+	if shake then
+		cam.CFrame *= shake
+	end
+	if not state then
+		return
+	end
+	for i = 1, 2 do
+		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
+	end
+	if holding or auto then
+		hit(nil, holding and not Ui.hitButton)
+	end
+	slow += dt
+	if slow > 0.1 then
+		slow = 0
+		ambience()
+		if root and not dungeon then
+			local y = math.floor((Config.SurfaceY - (root.Position.Y - 3.2)) / Config.Cell)
+			Ui.setDepth(root.Position.Y - 3 > Config.SurfaceY - 1 and -1 or y)
+			showTarget(not Ui.busy and (aim(nil, not Ui.hitButton and not auto)) or nil)
+			checkGate(state.heroes[state.equipped] and root)
+		end
+	end
+end)
+
+-- просим состояние, пока сервер не ответит
+while not state do
+	send("ready")
+	task.wait(0.5)
+end
