@@ -17,15 +17,16 @@ end
 
 Worlds.List = {
 	{
-		name = "Earth", icon = "🌍", props = "trees",
-		ground = c("6BBF4B"), groundMat = M.Grass, core = c("FF7A1F"),
-		sky = { clock = 14, ambient = c("8890A0"), haze = c("CFE8FF"), density = 0.22 },
+		-- id руд не меняем (coal, iron...): по ним лежат руды в сохранениях
+		name = "Pirate Isles", icon = "🏝️", props = "palms", sea = c("1E9BD7"),
+		ground = c("EBD49A"), groundMat = M.Sand, core = c("FFB627"),
+		sky = { clock = 13.5, ambient = c("98A4B0"), haze = c("BFEAFF"), density = 0.2 },
 		layers = {
-			L(0, "Grass", "6BBF4B", M.Grass, 0.7), L(1, "Dirt", "8A5A38", M.Ground, 0.85), L(8, "Cobblestone", "8C9096", M.Cobblestone),
-			L(25, "Deepslate", "4A4E5C", M.Slate), L(45, "Obsidian", "2B1B40", M.Basalt), L(70, "Bedrock", "5B5F66", M.Rock),
+			L(0, "Beach Sand", "EBD49A", M.Sand, 0.7), L(1, "Packed Sand", "C9A46A", M.Sandstone, 0.85), L(8, "Coral Stone", "D98C7A", M.Limestone),
+			L(25, "Shipwreck Rock", "5E6B6E", M.Slate), L(45, "Abyss Basalt", "243447", M.Basalt), L(70, "Kraken Bedrock", "3B2F4A", M.Rock),
 		},
-		ores = { O("coal", "Coal", "1B1B1F", 2, 10, 2), O("iron", "Iron", "E5B48F", 8, 8, 4), O("gold", "Gold", "FFCF33", 22, 5, 8),
-			O("ruby", "Ruby", "FF2E4D", 42, 3.5, 14), O("diamond", "Diamond", "5CF2FF", 65, 2.5, 25) },
+		ores = { O("coal", "Driftwood", "8A6A45", 2, 10, 2), O("iron", "Rusty Coin", "C7783A", 8, 8, 4), O("gold", "Gold Doubloon", "FFCF33", 22, 5, 8),
+			O("ruby", "Siren Emerald", "2EE59D", 42, 3.5, 14), O("diamond", "Kraken Pearl", "F4E8FF", 65, 2.5, 25) },
 	},
 	{
 		name = "Kelp World", icon = "🌿", props = "kelp",

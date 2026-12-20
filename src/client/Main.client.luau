@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local StarterGui = game:GetService("StarterGui")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,6 +13,7 @@ local Heroes = require(Shared.Heroes)
 local Worlds = require(Shared.Worlds)
 local Balance = require(Shared.Balance)
 local Rig = require(Shared.Rig)
+local Npcs = require(Shared.Npcs)
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
@@ -38,6 +40,7 @@ local state
 local dungeon -- { hero, center, mobs, boss }
 local rigs = {} -- [player] = { rig, hero }
 local holding, auto = false, false
+local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
 local cds = { 0, 0 }
 local cdLen = { 1, 1 }
 
@@ -257,7 +260,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		holding = true
 	elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
 		skill(1)
-	elseif input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonR1 then
+	elseif (input.KeyCode == Enum.KeyCode.E and promptsShown == 0) or input.KeyCode == Enum.KeyCode.ButtonR1 then
 		skill(2)
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true
@@ -301,14 +304,19 @@ local function stepPlayers(dt, cam)
 		local root, hum = rootOf(p)
 		local id = p:GetAttribute("Hero")
 		local hero = id and Heroes.ById[id]
+		-- шляпа и кирка от торговца: другая вещь = новая модель
+		local key = id and id .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "")
 		local r = rigs[p]
-		if r and (not root or r.hero ~= id) then
+		if r and (not root or r.hero ~= key) then
 			dropRig(p)
 			r = nil
 		end
 		if root and hum and hero then
 			if not r then
-				r = { hero = id, rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1) }
+				local look = table.clone(hero.look)
+				look.hat = look.hat or p:GetAttribute("Hat") == true
+				look.pick = look.pick or p:GetAttribute("Pick") == true
+				r = { hero = key, rig = Rig.new(look, Heroes.Elements[hero.element], 1) }
 				rigs[p] = r
 				if p == player then
 					lamp.Parent = r.rig.parts[5]
@@ -325,6 +333,113 @@ local function stepPlayers(dt, cam)
 				workspace:BulkMoveTo(r.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- NPC у спавна: сервер ставит опору с ProximityPrompt, тут рисуем модель, фразу и «!»
+local npcRigs = {} -- ["Plot1/smith"] = { part, rig, npc, alert }
+
+
+ProximityPromptService.PromptShown:Connect(function()
+	promptsShown += 1
+end)
+ProximityPromptService.PromptHidden:Connect(function()
+	promptsShown = math.max(0, promptsShown - 1)
+end)
+
+local function say(part, text)
+	local old = part:FindFirstChild("Bubble")
+	if old then
+		old:Destroy()
+	end
+	local g = Instance.new("BillboardGui")
+	g.Name = "Bubble"
+	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 7.4, 0), 60
+	local f = Instance.new("TextLabel")
+	f.Size, f.BackgroundColor3, f.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0.05
+	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.FredokaOne, true, true, Color3.fromRGB(30, 26, 44)
+	f.Text = text
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 14)
+	c.Parent = f
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 4), UDim.new(0, 4)
+	pad.Parent = f
+	f.Parent = g
+	g.Parent = part
+	task.delay(3.5, function()
+		if g.Parent then
+			g:Destroy()
+		end
+	end)
+end
+
+local function addNpc(key, part)
+	local npc = Npcs.ById[part:GetAttribute("Npc")]
+	if not npc or npcRigs[key] then
+		return
+	end
+	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, 1) }
+	npcRigs[key] = r
+	local plot = part.Parent and part.Parent.Parent
+	local mine = plot and state and plot.Name == "Plot" .. state.slot
+	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		-- пользоваться можно только своими NPC: сервер всё равно проверяет делянку
+		prompt.Enabled = mine
+		prompt.Triggered:Connect(function()
+			if dungeon or Ui.busy then
+				return
+			end
+			r.rig:castSkill()
+			Fx.sound("ui")
+			say(part, npc.lines[math.random(1, #npc.lines)])
+			Ui.openNpc(npc.panel, part)
+		end)
+	end
+	local g = Instance.new("BillboardGui")
+	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 6.6, 0), 90, false
+	local t = Instance.new("TextLabel")
+	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
+	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
+	t.Parent = g
+	g.Parent = part
+	r.alert = mine and g or nil
+end
+
+local function stepNpcs(dt, cam)
+	local plots = workspace:FindFirstChild("Plots")
+	for _, plot in plots and plots:GetChildren() or {} do
+		local f = plot:FindFirstChild("Npcs")
+		for _, part in f and f:GetChildren() or {} do
+			local key = plot.Name .. "/" .. part.Name
+			if not npcRigs[key] and state then
+				addNpc(key, part)
+			end
+		end
+	end
+	for key, r in npcRigs do
+		local part = r.part
+		if not part.Parent then
+			r.rig:destroy()
+			npcRigs[key] = nil
+		else
+			local show = (part.CFrame.Position - cam.CFrame.Position).Magnitude < 160
+			r.rig.model.Parent = show and rigFolder or nil
+			if show then
+				local cfs = r.rig:step(dt, part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0), 0)
+				workspace:BulkMoveTo(r.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+			if r.alert then
+				r.alert.Enabled = Ui.alerts[r.npc.id] == true and Ui.open ~= r.npc.panel
+			end
+		end
+	end
+	-- отошёл от NPC: окно закрывается
+	local root = rootOf(player)
+	if Ui.npcPart and Ui.open and (not root or (root.Position - Ui.npcPart.CFrame.Position).Magnitude > Balance.NpcRange - 1) then
+		Ui.toggle(nil)
 	end
 end
 
@@ -354,7 +469,7 @@ local function addMob(info)
 		Ui.bossBar(hero.id:upper() .. ", " .. hero.title, m.hp, m.max, Heroes.Rarities[hero.rarity].color)
 		Ui.toast("BOSS: " .. hero.id .. ", " .. hero.title, Heroes.Rarities[hero.rarity].color)
 		Fx.addShake(1)
-		Fx.sound("boom", 0.6)
+		Fx.heroSound(hero.id, "summon")
 	else
 		local g = Instance.new("BillboardGui")
 		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(70, 9), true, Vector3.new(0, info.kind == "slime" and 3 or 4.4 * info.scale, 0)
@@ -432,6 +547,10 @@ local closedGate -- данж, окно которого закрыли крес�
 local rolling = false
 
 function on.state(s)
+	-- сменил героя: звучит его призыв (первый призыв озвучивает окно героя)
+	if state and state.equipped ~= "" and s.equipped ~= state.equipped then
+		Fx.heroSound(s.equipped, "summon")
+	end
 	state = s
 	Ui.setState(s)
 	if not s.rolled and not rolling then
@@ -455,7 +574,7 @@ function on.act(userId, kind, pos)
 		rigs[p].rig:punch()
 	end
 end
-function on.fx(userId, shapes, element, kind, delay)
+function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	local cam = workspace.CurrentCamera
 	if (shapes[1].a - cam.CFrame.Position).Magnitude > 260 then
 		return
@@ -468,7 +587,7 @@ function on.fx(userId, shapes, element, kind, delay)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, colors, delay)
 	end
-	task.delay(delay, Fx.burst, shapes, colors, kind)
+	task.delay(delay, Fx.burst, shapes, colors, kind, heroId, i == 2 and "s2" or "s1")
 end
 function on.broke(userId, list, coins)
 	local cam = workspace.CurrentCamera
@@ -553,7 +672,7 @@ function on.dAtk(id)
 		m.rig:punch()
 	end
 end
-function on.dCast(id, shapes, element, kind, name, delay)
+function on.dCast(id, shapes, element, kind, name, delay, turn)
 	local d = dungeon
 	local m = d and d.mobs[id]
 	if not m then
@@ -571,7 +690,7 @@ function on.dCast(id, shapes, element, kind, name, delay)
 	end)
 	task.delay(delay, function()
 		if dungeon == d and d.mobs[id] then
-			Fx.burst(shapes, Heroes.Elements[element], kind)
+			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero.id, turn == 2 and "s2" or "s1")
 		end
 	end)
 end
@@ -637,6 +756,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local root = rootOf(player)
 	stepPlayers(dt, cam)
 	stepMobs(dt)
+	stepNpcs(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(dt)
 	if shake then

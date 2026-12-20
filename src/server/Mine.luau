@@ -5,6 +5,7 @@ local Worlds = require(Shared.Worlds)
 local Heroes = require(Shared.Heroes)
 local Balance = require(Shared.Balance)
 local SkillShapes = require(Shared.SkillShapes)
+local Npcs = require(Shared.Npcs)
 
 local CELL, N, DEEP, TOP = Config.Cell, Config.Grid, Config.Layers, Config.SurfaceY
 local HALF = CELL * N / 2
@@ -72,8 +73,57 @@ function Mine.new(player, slot, hooks)
 	self.rng = Random.new()
 	self.folder = folder("Plot" .. slot, workspace.Plots)
 	self.folder:SetAttribute("Owner", player.UserId)
+	self:buildNpcs()
 	self:setWorld(1)
 	return self
+end
+
+-- NPC у спавна. Сервер ставит невидимую опору с ProximityPrompt и табличкой, модель рисует клиент через Rig.
+function Mine:buildNpcs()
+	local f = folder("Npcs", self.folder)
+	self.npcs = {}
+	for _, n in Npcs.List do
+		local feet = Npcs.feet(self.org, self.row, n)
+		local p = block(nil, Vector3.new(2.6, 5.4, 2.6), feet * CFrame.new(0, 2.7, 0), Color3.new(1, 1, 1))
+		p.Name = n.id
+		p.Transparency = 1
+		p.CastShadow = false
+		p:SetAttribute("Npc", n.id)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Talk"
+		prompt.ObjectText = n.name
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = p
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "Tag"
+		bb.Size = UDim2.fromOffset(200, 52)
+		bb.StudsOffset = Vector3.new(0, 4.6, 0)
+		bb.MaxDistance = 90
+		for i, text in { n.name, n.sub } do
+			local t = Instance.new("TextLabel")
+			t.BackgroundTransparency = 1
+			t.Position = UDim2.fromScale(0, i == 1 and 0 or 0.58)
+			t.Size = UDim2.fromScale(1, i == 1 and 0.58 or 0.42)
+			t.Font = Enum.Font.FredokaOne
+			t.TextScaled = true
+			t.TextColor3 = i == 1 and n.color or Color3.new(1, 1, 1)
+			t.TextStrokeTransparency = 0
+			t.Text = text
+			t.Parent = bb
+		end
+		bb.Parent = p
+		p.Parent = f
+		self.npcs[n.id] = p
+	end
+end
+
+-- стоит ли игрок рядом с NPC
+function Mine:nearNpc(id, pos, range)
+	local p = self.npcs[id]
+	return p ~= nil and (p.Position - pos).Magnitude <= range
 end
 
 function Mine:pos(x, y, z)
@@ -135,6 +185,9 @@ function Mine:buildIsland()
 		end
 	end
 	block(f, Vector3.new(HALF * 2 + 8, 6, HALF * 2 + 8), CFrame.new(o + Vector3.new(0, -(DEEP + 1) * CELL - 3, 0)), shade(w.core, 0.35), Enum.Material.DiamondPlate)
+	if w.sea then
+		self:buildSea(w)
+	end
 	-- табличка
 	local front = -self.row
 	local sign = block(f, Vector3.new(16, 5, 1), CFrame.new(o + Vector3.new(-18, 6, front * (mid + 3))), Color3.fromHex("2A2438"), Enum.Material.WoodPlanks)
@@ -159,6 +212,40 @@ function Mine:buildIsland()
 	self:buildProps(w)
 end
 
+-- море вокруг острова: сзади и по бокам, спереди дорога.
+-- Соседние делянки стоят через 100, поэтому море каждой занимает свою полосу и не перекрывается.
+function Mine:buildSea(w)
+	local f, o, back = self.deco, self.org, self.row
+	local edge = HALF + BORDER
+	local col = (self.slot - 1) % 4
+	local x0, x1 = -50 - (col == 0 and 250 or 0), 50 + (col == 3 and 250 or 0)
+	local depth = 220
+	local y = -1.7
+	local function water(a, b, z0, z1, color, tr)
+		local p = block(f, Vector3.new(b - a, 1, math.abs(z1 - z0)), CFrame.new(o + Vector3.new((a + b) / 2, y, (z0 + z1) / 2)), color, Enum.Material.Glass)
+		p.Transparency = tr
+		p.CastShadow = false
+		return p
+	end
+	water(x0, x1, back * edge, back * (edge + depth), w.sea, 0.2)
+	water(x0, -edge, -edge, edge, w.sea, 0.2)
+	water(edge, x1, -edge, edge, w.sea, 0.2)
+	-- пена у берега
+	local foam = Color3.fromHex("E8FBFF")
+	for _, s in { -1, 1 } do
+		local p = block(f, Vector3.new(2.5, 0.3, edge * 2), CFrame.new(o + Vector3.new(s * (edge + 1.25), y + 0.55, 0)), foam, Enum.Material.SmoothPlastic)
+		p.Transparency, p.CanCollide = 0.35, false
+	end
+	local p = block(f, Vector3.new(edge * 2 + 5, 0.3, 2.5), CFrame.new(o + Vector3.new(0, y + 0.55, back * (edge + 1.25))), foam, Enum.Material.SmoothPlastic)
+	p.Transparency, p.CanCollide = 0.35, false
+	-- лодка вдалеке
+	local boat = CFrame.new(o + Vector3.new(18, y + 1, back * (edge + 40))) * CFrame.Angles(0, 0.4, 0)
+	block(f, Vector3.new(5, 1.6, 12), boat, Color3.fromHex("7A4A26"), Enum.Material.WoodPlanks)
+	block(f, Vector3.new(0.6, 12, 0.6), boat * CFrame.new(0, 6.5, 0), Color3.fromHex("5A3A1E"), Enum.Material.Wood)
+	block(f, Vector3.new(0.3, 7, 6), boat * CFrame.new(0, 7.5, 0.6), Color3.fromHex("F4EBD8"), Enum.Material.Fabric)
+	block(f, Vector3.new(0.3, 1.2, 2), boat * CFrame.new(0, 12.6, 0), Color3.fromHex("1E1E24"), Enum.Material.Fabric)
+end
+
 function Mine:buildProps(w)
 	local f, o = self.deco, self.org
 	local rng = Random.new(self.slot * 100 + self.world)
@@ -172,7 +259,31 @@ function Mine:buildProps(w)
 	for _, s in spots do
 		local base = CFrame.new(o + s + Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2))) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
 		local k = rng:NextNumber(0.8, 1.25)
-		if w.props == "trees" then
+		if w.props == "palms" and rng:NextNumber() < 0.22 then
+			-- бочки и сундук
+			for j = 0, 1 do
+				local b = block(f, Vector3.new(3.2, 2.6, 2.6), base * CFrame.new(j * 3, 1.6, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromHex("8A5A32"), Enum.Material.WoodPlanks)
+				b.Shape = Enum.PartType.Cylinder
+			end
+			block(f, Vector3.new(3, 2, 2), base * CFrame.new(1.5, 1, 3), Color3.fromHex("6B3F1F"), Enum.Material.WoodPlanks)
+			block(f, Vector3.new(3.1, 0.6, 2.1), base * CFrame.new(1.5, 2.2, 3), Color3.fromHex("FFCF33"), Enum.Material.Metal)
+		elseif w.props == "palms" then
+			-- пальма: изогнутый ствол, листья, кокосы
+			local lean = rng:NextNumber(0.08, 0.2)
+			local cf = base
+			for j = 0, 4 do
+				block(f, Vector3.new(1.4 - j * 0.12, 2.6, 1.4 - j * 0.12) * k, cf * CFrame.new(0, 1.3 * k, 0), Color3.fromHex(j % 2 == 0 and "9C7444" or "7E5A32"), Enum.Material.Wood)
+				cf = cf * CFrame.new(0, 2.5 * k, 0) * CFrame.Angles(lean, 0, 0)
+			end
+			for j = 0, 5 do
+				local leaf = cf * CFrame.Angles(0, j * math.pi / 3, 0) * CFrame.Angles(-0.35, 0, 0) * CFrame.new(0, 0, -2.6 * k)
+				block(f, Vector3.new(1.6, 0.25, 5.4) * k, leaf, Color3.fromHex(j % 2 == 0 and "3FAE45" or "2E8F3A"), Enum.Material.Grass)
+			end
+			for j = 0, 2 do
+				local nut = block(f, Vector3.one * 0.9 * k, cf * CFrame.Angles(0, j * 2.1, 0) * CFrame.new(0, -0.5, -0.6), Color3.fromHex("5A3B1E"), Enum.Material.Wood)
+				nut.Shape = Enum.PartType.Ball
+			end
+		elseif w.props == "trees" then
 			block(f, Vector3.new(1.6, 7, 1.6) * k, base * CFrame.new(0, 3.5 * k, 0), Color3.fromHex("7A5230"), Enum.Material.Wood)
 			block(f, Vector3.new(7, 4, 7) * k, base * CFrame.new(0, 8 * k, 0), Color3.fromHex("4FA63E"), Enum.Material.Grass)
 			block(f, Vector3.new(4.6, 3, 4.6) * k, base * CFrame.new(0, 11 * k, 0) * CFrame.Angles(0, 0.6, 0), Color3.fromHex("66C04E"), Enum.Material.Grass)

@@ -55,6 +55,30 @@ function Fx.sound(name, pitch)
 	Debris:AddItem(s, 4)
 end
 
+-- звук героя: key = s1 | s2 | summon. pos: где звучит (тише вдали)
+local Heroes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Heroes)
+function Fx.heroSound(id, key, pos)
+	local hero = Heroes.ById[id]
+	local d = hero and hero.sfx and hero.sfx[key]
+	if not d then
+		return
+	end
+	local vol = d.vol
+	local cam = workspace.CurrentCamera
+	if pos and cam then
+		vol *= math.clamp(1.15 - (cam.CFrame.Position - pos).Magnitude / 160, 0, 1)
+		if vol < 0.02 then
+			return
+		end
+	end
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume = Heroes.soundId(d), vol
+	s.PlaybackSpeed = d.speed * rng:NextNumber(0.97, 1.03)
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, 2.5)
+end
+
 function Fx.addShake(k, pos)
 	local cam = workspace.CurrentCamera
 	if pos and cam then
@@ -135,7 +159,8 @@ local function flash(pos, color, r)
 	Debris:AddItem(p, 0.5)
 end
 
-function Fx.burst(shapes, colors, kind)
+-- heroId, key: чей это скилл; тогда звучит звук героя вместо общего
+function Fx.burst(shapes, colors, kind, heroId, key)
 	local c1, c2 = colors[1], colors[2]
 	for i, s in shapes do
 		task.delay(kind == "storm" and (i - 1) * 0.05 or 0, function()
@@ -156,7 +181,11 @@ function Fx.burst(shapes, colors, kind)
 	end
 	flash(shapes[1].a, c1, shapes[1].r * 2)
 	Fx.addShake(0.45 + shapes[1].r * 0.03, shapes[1].a)
-	Fx.sound(kind == "slash" and "slash" or kind == "beam" and "beam" or "boom")
+	if heroId then
+		Fx.heroSound(heroId, key, shapes[1].a)
+	else
+		Fx.sound(kind == "slash" and "slash" or kind == "beam" and "beam" or "boom")
+	end
 end
 
 -- летящий вниз метеор перед взрывом

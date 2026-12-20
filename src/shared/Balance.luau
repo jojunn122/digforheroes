@@ -83,6 +83,21 @@ function B.dungeonHp(world, y)
 	return B.recommended(world, y) * 5
 end
 
+-- NPC и торговец
+B.NpcRange = 16 -- дальше этого окно NPC закрывается, и сервер не принимает покупки
+B.PotionTime = 300 -- зелье действует 5 минут
+B.SpeedBoost = 1.5 -- зелье скорости
+B.WalkSpeed = 16
+B.PotionPrice = { speed = 300, luck = 1200 } -- в первом мире, дальше в 15 раз дороже за каждый открытый мир
+B.WearPrice = { trail = 2500, hat = 6000, pick = 20000 }
+
+function B.shopPrice(id, unlocked)
+	if B.PotionPrice[id] then
+		return math.ceil(B.PotionPrice[id] * 15 ^ (unlocked - 1))
+	end
+	return B.WearPrice[id]
+end
+
 -- самая высокая редкость в данжах мира
 function B.maxRarity(world)
 	return math.min(4 + world, #Heroes.Rarities)

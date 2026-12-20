@@ -18,10 +18,10 @@ local bonus = {
 	luck = { 25, 60, 110, 180, 280 },
 }
 local names = {
-	atk = { "Iron Fang", "Tide Blade", "Meteor Edge", "Moon Reaper", "Godslayer" },
-	hp = { "Ruby Plate", "Pearl Guard", "Mars Shell", "Lunar Aegis", "Null Armor" },
-	skill = { "Gold Ring", "Aqua Ring", "Opal Ring", "Star Ring", "Infinity Ring" },
-	luck = { "Coal Charm", "Shell Charm", "Rust Charm", "Dream Charm", "Fate Charm" },
+	atk = { "Rusty Cutlass", "Tide Blade", "Meteor Edge", "Moon Reaper", "Godslayer" },
+	hp = { "Captain's Coat", "Pearl Guard", "Mars Shell", "Lunar Aegis", "Null Armor" },
+	skill = { "Doubloon Ring", "Aqua Ring", "Opal Ring", "Star Ring", "Infinity Ring" },
+	luck = { "Driftwood Charm", "Shell Charm", "Rust Charm", "Dream Charm", "Fate Charm" },
 }
 -- { номер руды в мире, сколько }
 local recipe = {

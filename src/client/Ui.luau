@@ -10,10 +10,11 @@ local Worlds = require(Shared.Worlds)
 local Relics = require(Shared.Relics)
 local Balance = require(Shared.Balance)
 local Rig = require(Shared.Rig)
+local Npcs = require(Shared.Npcs)
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 
-local Ui = { open = nil, busy = false }
+local Ui = { open = nil, busy = false, alerts = {} }
 local player = Players.LocalPlayer
 local send, state
 local hex = Color3.fromHex
@@ -166,9 +167,10 @@ local function menuButton(i, icon, text, color, name)
 	badges[name] = dot
 end
 menuButton(1, "🦸", "Heroes", P.blue, "heroes")
-menuButton(2, "⚒️", "Forge", P.orange, "forge")
-menuButton(3, "🌍", "Worlds", P.green, "worlds")
-menuButton(4, "🛒", "Shop", P.purple, "shop")
+menuButton(2, "🛒", "Shop", P.purple, "shop")
+-- активные зелья под кнопками
+local boostText = label(left, "", 20, off(4, 198), off(190, 56), P.green)
+local boostAt = 0 -- когда пришло состояние: от него считаем оставшееся время
 
 -- Снизу: скиллы
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
@@ -271,6 +273,9 @@ function Ui.toggle(name)
 		name = nil
 	end
 	Ui.open = name
+	if not name then
+		Ui.npcPart = nil
+	end
 	for n, p in panels do
 		p.f.Visible = n == name
 	end
@@ -280,6 +285,17 @@ function Ui.toggle(name)
 		hitBtn.Visible = name == nil
 	end
 	Ui.render()
+end
+
+-- окно открыл NPC: оно закроется, если отойти от part
+function Ui.openNpc(name, part)
+	if Ui.busy then
+		return
+	end
+	if Ui.open ~= name then
+		Ui.toggle(name)
+	end
+	Ui.npcPart = part
 end
 
 -- ГЕРОИ
@@ -350,7 +366,7 @@ local function drawHeroInfo()
 			if r then
 				send("unslot", h.id, slot)
 			else
-				Ui.toggle("forge")
+				Ui.toast("Visit the Relic Smith at spawn to craft relics")
 			end
 		end)
 		label(b, info.icon, 28, off(0, 4), off(74, 34), nil, CENTER)
@@ -379,7 +395,7 @@ local function drawHeroInfo()
 end
 
 -- КУЗНИЦА
-local fBody = panel("forge", "⚒️ FORGE", P.orange)
+local fBody = panel("forge", "⚒️ RELIC SMITH", P.orange)
 local fGrid = scroller(fBody, off(0, 0), off(540, 436), off(258, 124))
 local oGrid = scroller(fBody, off(550, 30), off(278, 406), off(258, 44), off(6, 6))
 label(fBody, "Your ores (tap to sell)", 18, off(554, 0), off(270, 26), P.dim)
@@ -446,7 +462,7 @@ local function drawForge()
 end
 
 -- МИРЫ
-local wBody = panel("worlds", "🌍 WORLDS", P.green)
+local wBody = panel("worlds", "🧭 NAVIGATOR", P.green)
 local wSig
 local function drawWorlds()
 	local sig = state.world .. ":" .. state.unlocked .. ":" .. table.concat(state.best, ",")
@@ -516,6 +532,57 @@ local function drawShop()
 	end
 end
 
+-- ТОРГОВЕЦ: вещи за монеты
+local mBody = panel("merchant", "🛍️ MERCHANT", P.yellow)
+local mSig
+
+local function boostLeft(id)
+	local t = state.boosts and state.boosts[id]
+	return t and math.max(0, math.floor(t - (os.clock() - boostAt))) or 0
+end
+
+local function clock(sec)
+	return string.format("%d:%02d", sec // 60, sec % 60)
+end
+
+local function drawMerchant()
+	local sig = math.floor(state.coins) .. ":" .. state.unlocked
+	for _, it in Npcs.Items do
+		sig ..= (state.shop[it.id] and "1" or "0") .. (state.wear[it.id] and "1" or "0") .. boostLeft(it.id) .. ","
+	end
+	if sig == mSig then
+		return
+	end
+	mSig = sig
+	clear(mBody)
+	for i, it in Npcs.Items do
+		local price = Balance.shopPrice(it.id, state.unlocked)
+		local c = make("Frame", { Parent = mBody, Position = off((i - 1) * 166, 10), Size = off(158, 400), BackgroundColor3 = P.card }, { corner(16), stroke(3, P.yellow, true) })
+		label(c, it.icon, 64, off(0, 14), off(158, 80), nil, CENTER)
+		label(c, it.name, 21, off(4, 100), off(150, 50), P.yellow, CENTER)
+		label(c, it.desc, 16, off(8, 152), off(142, 90), P.dim, CENTER)
+		local owned = it.kind == "wear" and state.shop[it.id]
+		local t = boostLeft(it.id)
+		if t > 0 then
+			label(c, "Active " .. clock(t), 18, off(0, 248), off(158, 26), P.green, CENTER)
+		end
+		if owned then
+			local on = state.wear[it.id]
+			local b = button(c, "", P.green, off(14, 330), off(130, 54), 22, function()
+				send("wear", it.id, not on)
+			end)
+			setBtn(b, on and "TAKE OFF" or "PUT ON", on and P.card2 or P.green, true)
+			label(c, "Owned", 18, off(0, 290), off(158, 28), P.green, CENTER)
+		else
+			label(c, "💰 " .. fmt(price), 22, off(0, 286), off(158, 32), P.yellow, CENTER)
+			local b = button(c, "", P.green, off(14, 330), off(130, 54), 24, function()
+				send("buy", it.id)
+			end)
+			setBtn(b, t > 0 and "+5 MIN" or "BUY", P.green, state.coins >= price)
+		end
+	end
+end
+
 local draws = {
 	heroes = function()
 		picked = picked or state.equipped
@@ -525,7 +592,7 @@ local draws = {
 		drawHeroGrid()
 		drawHeroInfo()
 	end,
-	forge = drawForge, worlds = drawWorlds, shop = drawShop,
+	forge = drawForge, worlds = drawWorlds, shop = drawShop, merchant = drawMerchant,
 }
 
 -------------------------------------------------------------------------------
@@ -548,12 +615,12 @@ local function nextGoal()
 		return "🦸 Open Heroes and LEVEL UP!"
 	end
 	if next(state.relics) == nil and canCraft(Relics.ById["luck" .. state.world]) then
-		return "⚒️ Craft your first relic in the Forge!"
+		return "⚒️ Talk to the Relic Smith and craft your first relic!"
 	end
 	if state.unlocked == state.world then
 		return "🎯 Break the CORE at " .. Config.Layers .. " m" .. (Worlds.List[state.world + 1] and " to open " .. Worlds.List[state.world + 1].name or "")
 	end
-	return "🌍 " .. Worlds.List[state.unlocked].name .. " is open! Travel in Worlds"
+	return "🌍 " .. Worlds.List[state.unlocked].name .. " is open! Talk to the Navigator"
 end
 
 function Ui.render()
@@ -579,8 +646,9 @@ function Ui.render()
 			end
 		end
 	end
-	badges.forge.Visible = craft
-	badges.worlds.Visible = state.unlocked > state.world
+	-- «!» над NPC: можно скрафтить лучше или открыт новый мир
+	Ui.alerts.smith = craft
+	Ui.alerts.navigator = state.unlocked > state.world
 	goal.Text = nextGoal()
 	if Ui.open and draws[Ui.open] then
 		draws[Ui.open]()
@@ -590,6 +658,7 @@ end
 function Ui.setState(s)
 	state = s
 	Ui.state = s
+	boostAt = os.clock()
 	Ui.render()
 end
 
@@ -640,6 +709,7 @@ function Ui.reveal(id, head, sub, btn, done)
 	overlay.Visible = true
 	local h, rar = stageHero(id, false)
 	Fx.sound("win")
+	task.delay(0.35, Fx.heroSound, id, "summon")
 	label(stage, head, 34, off(0, 4), off(700, 48), P.text, CENTER)
 	label(stage, h.id:upper(), 58, off(0, 396), off(700, 62), P.text, CENTER)
 	label(stage, rar.name .. "  ·  " .. h.title, 28, off(0, 456), off(700, 34), rar.color, CENTER)
@@ -816,6 +886,21 @@ function Ui.step(dt)
 	end
 	if overlay.Visible then
 		rays.Rotation += dt * 14
+	end
+	if state and os.clock() - (Ui.tickAt or 0) > 1 then
+		Ui.tickAt = os.clock()
+		-- таймер зелий
+		local lines = {}
+		for _, it in Npcs.Items do
+			local t = boostLeft(it.id)
+			if t > 0 then
+				table.insert(lines, it.icon .. " " .. clock(t))
+			end
+		end
+		boostText.Text = table.concat(lines, "   ")
+		if Ui.open == "merchant" then
+			drawMerchant()
+		end
 	end
 end
 

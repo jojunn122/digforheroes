@@ -186,7 +186,7 @@ function Dungeon:bossCast(m, target)
 	end
 	local delay = 1.05
 	m.busy = self.time + delay + 0.4
-	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay)
+	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
 	self:later(delay, function()
 		if m.alive then
 			local root = self:root()

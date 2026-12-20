@@ -82,11 +82,18 @@ while E.now < LIMIT do
 			for id, e in s.heroes do local p = H.rarity(id).base * (1 + 0.3 * e.s) * (id == eq and 1.7 or 1); if p > bp then bestId, bp = id, p end end
 			if bestId ~= eq then S.C2S:FireServer("equip", bestId) end
 			S.C2S:FireServer("level", bestId, 100); S.C2S:FireServer("best", bestId)
+			-- крафт только у Кузнеца: бот подходит к нему на миг и возвращается
+			local want = {}
 			for _, r in R.List do
 				local ok = r.world <= s.unlocked
 				for _, c in r.cost do if (s.ores[c.ore] or 0) < c.n then ok = false end end
 				local e = s.heroes[bestId]; local cur = e.r[r.slot] and R.ById[e.r[r.slot]].bonus or 0
-				if ok and r.bonus > cur then S.C2S:FireServer("craft", r.id) end
+				if ok and r.bonus > cur then table.insert(want, r.id) end
+			end
+			if #want > 0 then
+				local back = root.CFrame; root.CFrame = game.Workspace.Plots.Plot1.Npcs.smith.CFrame + V3.new(0, 0, 3)
+				for _, id in want do S.C2S:FireServer("craft", id) end
+				run(0.2); root.CFrame = back
 			end
 		end
 		if not inD and not Ui.open and E.now > (dbg or 0) then dbg = E.now + 1 end

@@ -166,6 +166,24 @@ function Rig.new(look, colors, scale)
 	end
 	add(self, "head", V(0.3, 0.07, 0.05), CF(0, -0.47, -0.71), "7A3B35")
 	hairs[look.hair or "none"](self, look.hc, look)
+	if look.hat then
+		-- пиратская треуголка
+		local dark, gold = "1E1A22", "FFCF33"
+		add(self, "head", V(2.3, 0.18, 2.1), CF(0, 0.92, 0.05), dark, { shadow = true })
+		add(self, "head", V(1.6, 0.75, 1.5), CF(0, 1.35, 0.05), dark)
+		add(self, "head", V(1.64, 0.14, 1.54), CF(0, 1.05, 0.05), gold, { mat = Enum.Material.Metal })
+		for _, a in { 0, 120, 240 } do
+			add(self, "head", V(1.7, 0.55, 0.14), CFrame.Angles(0, rad(a), 0) * CF(0, 1.15, -1.0) * CFrame.Angles(rad(-25), 0, 0), dark)
+		end
+		add(self, "head", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
+	end
+	if look.pick then
+		-- кирка в правой руке, смотрит вперёд
+		add(self, "armR", V(0.24, 2.6, 0.24), CF(0, -1.45, -0.75) * CFrame.Angles(rad(90), 0, 0), "7A4A26", { mat = Enum.Material.Wood })
+		add(self, "armR", V(0.34, 2.1, 0.42), CF(0, -1.45, -2.0), "FFCF33", { mat = Enum.Material.Metal })
+		add(self, "armR", V(0.2, 0.5, 0.3), CF(0, -0.3, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+		add(self, "armR", V(0.2, 0.5, 0.3), CF(0, -2.6, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+	end
 	if look.cape then
 		add(self, "cape", V(2, 2.9, 0.14), CF(0, -1.45, 0), acc, { shadow = true })
 		add(self, "torso", V(2.3, 0.35, 1.2), CF(0, 0.95, 0), acc)

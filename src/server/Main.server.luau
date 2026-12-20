@@ -11,6 +11,7 @@ local Worlds = require(Shared.Worlds)
 local Relics = require(Shared.Relics)
 local Balance = require(Shared.Balance)
 local SkillShapes = require(Shared.SkillShapes)
+local Npcs = require(Shared.Npcs)
 local Data = require(script.Parent.Data)
 local Mine = require(script.Parent.Mine)
 local Dungeon = require(script.Parent.Dungeon)
@@ -39,12 +40,61 @@ local function note(player, text, color)
 	S2C:FireClient(player, "note", text, color)
 end
 
+-- зелья: в профиле лежит os.time(), до которого действует
+local function boosted(p, id)
+	return (p.boosts[id] or 0) > os.time()
+end
+
+local function boostsLeft(p)
+	local out = {}
+	for id, t in p.boosts do
+		if t > os.time() then
+			out[id] = t - os.time()
+		end
+	end
+	return out
+end
+
+-- купленное у торговца: шляпа и кирка видны на модели героя, след висит на персонаже
+local function applyLooks(player, p)
+	player:SetAttribute("Hat", p.wear.hat == true)
+	player:SetAttribute("Pick", p.wear.pick == true)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local trail = root:FindFirstChild("ShopTrail")
+	if p.wear.trail and not trail then
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Name, a1.Name = "TrailA", "TrailB"
+		a0.Position, a1.Position = Vector3.new(0, 0.6, 0.4), Vector3.new(0, -2.2, 0.4)
+		a0.Parent, a1.Parent = root, root
+		trail = Instance.new("Trail")
+		trail.Name = "ShopTrail"
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime = 0.6
+		trail.LightEmission = 0.8
+		trail.Color = ColorSequence.new(Color3.fromHex("7FE3FF"), Color3.fromHex("FFFFFF"))
+		trail.Transparency = NumberSequence.new(0.2, 1)
+		trail.Parent = root
+	elseif not p.wear.trail and trail then
+		trail:Destroy()
+		for _, n in { "TrailA", "TrailB" } do
+			local a = root:FindFirstChild(n)
+			if a then
+				a:Destroy()
+			end
+		end
+	end
+end
+
 local function sendState(player)
 	local p, s = Data.get(player), sessions[player]
 	if p and s then
 		S2C:FireClient(player, "state", {
 			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
 			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
+			shop = p.shop, wear = p.wear, boosts = boostsLeft(p),
 		})
 	end
 end
@@ -55,6 +105,7 @@ local function publish(player)
 		return
 	end
 	player:SetAttribute("Hero", p.equipped)
+	applyLooks(player, p)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		local deepest = 0
@@ -143,6 +194,7 @@ local function reward(player, broken)
 	if coreBroken and p.unlocked == w then
 		if Worlds.List[w + 1] then
 			p.unlocked = w + 1
+			s.flyTo = w + 1
 			S2C:FireClient(player, "worldClear", w)
 		elseif not p.won then
 			p.won = true
@@ -225,6 +277,12 @@ end
 
 local H = {}
 
+-- окна NPC работают, только когда игрок стоит рядом с этим NPC на своей делянке
+local function near(player, s, id)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and not s.dungeon and s.mine:nearNpc(id, root.Position, Balance.NpcRange)
+end
+
 function H.ready(player, s)
 	s.ready = true
 	sendState(player)
@@ -297,7 +355,7 @@ function H.skill(player, s, p, i, target)
 	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng)
 	local delay = SkillShapes.delay(sk.kind)
 	for _, other in Players:GetPlayers() do
-		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay)
+		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay, id, i)
 	end
 	local dmg = Balance.skillDamage(id, e, i)
 	local dungeon, mine, world = s.dungeon, s.mine, p.world
@@ -364,7 +422,7 @@ end
 
 function H.craft(player, s, p, rid)
 	local r = type(rid) == "string" and Relics.ById[rid]
-	if not r or r.world > p.unlocked then
+	if not r or r.world > p.unlocked or not near(player, s, "smith") then
 		return
 	end
 	for _, c in r.cost do
@@ -429,7 +487,7 @@ end
 function H.sell(player, s, p, oid)
 	local ore = type(oid) == "string" and Worlds.Ores[oid]
 	local n = ore and p.ores[oid] or 0
-	if n > 0 then
+	if n > 0 and near(player, s, "smith") then
 		local got = n * Balance.orePrice(ore)
 		p.ores[oid] = 0
 		p.coins += got
@@ -441,6 +499,11 @@ function H.world(player, s, p, w)
 	if type(w) ~= "number" or not Worlds.List[w] or w > p.unlocked or s.dungeon or os.clock() < (s.worldAt or 0) then
 		return
 	end
+	-- лететь можно от Навигатора или сразу после ядра (кнопка FLY THERE)
+	if w ~= s.flyTo and not near(player, s, "navigator") then
+		return
+	end
+	s.flyTo = nil
 	s.worldAt = os.clock() + 4
 	p.world = w
 	s.mine:setWorld(w)
@@ -458,8 +521,41 @@ function H.lift(player, s, p, i)
 		return
 	end
 	local layer = type(i) == "number" and Worlds.List[p.world].layers[i]
-	if layer and p.best[p.world] >= layer.from then
+	if layer and p.best[p.world] >= layer.from and near(player, s, "navigator") then
 		teleport(player, s.mine:chamber(layer.from))
+	end
+end
+
+-- торговец: покупка за монеты. Цену и правила считает сервер.
+function H.buy(player, s, p, id)
+	local item = type(id) == "string" and Npcs.ItemById[id]
+	if not item or not near(player, s, "merchant") then
+		return
+	end
+	if item.kind == "wear" and p.shop[id] then
+		return
+	end
+	local price = Balance.shopPrice(id, p.unlocked)
+	if p.coins < price then
+		return note(player, "Not enough coins!", "bad")
+	end
+	p.coins -= price
+	if item.kind == "potion" then
+		p.boosts[id] = math.max(p.boosts[id] or 0, os.time()) + Balance.PotionTime
+	else
+		p.shop[id] = true
+		p.wear[id] = true
+	end
+	note(player, "Bought " .. item.name .. "!", "good")
+	publish(player)
+end
+
+-- надеть или снять купленную вещь
+function H.wear(player, s, p, id, on)
+	local item = type(id) == "string" and Npcs.ItemById[id]
+	if item and item.kind == "wear" and p.shop[id] and type(on) == "boolean" then
+		p.wear[id] = on or nil
+		publish(player)
 	end
 end
 
@@ -523,6 +619,10 @@ local function onCharacter(player, ch)
 		task.wait(0.1)
 		teleport(player, s.mine:spawnCFrame())
 	end
+	local p = Data.get(player)
+	if p then
+		applyLooks(player, p)
+	end
 	hum.Died:Connect(function()
 		task.wait(2)
 		if player.Parent and sessions[player] then
@@ -563,7 +663,7 @@ local function onPlayer(player)
 	local s = { slot = slot, passes = {}, cds = {} }
 	s.mine = Mine.new(player, slot, {
 		gateInfo = function()
-			return p.cleared, s.passes.Luck
+			return p.cleared, s.passes.Luck or boosted(p, "luck")
 		end,
 	})
 	sessions[player] = s
@@ -640,6 +740,22 @@ RunService.Heartbeat:Connect(function(dt)
 			local root = ch and ch:FindFirstChild("HumanoidRootPart")
 			if root and root.Position.Y < Config.SurfaceY - (Config.Layers + 12) * Config.Cell then
 				teleport(player, s.mine:spawnCFrame())
+			end
+			-- зелья: скорость и конец действия
+			local p = Data.get(player)
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			if p then
+				for id, t in p.boosts do
+					if t <= os.time() then
+						p.boosts[id] = nil
+						note(player, Npcs.ItemById[id] and Npcs.ItemById[id].name .. " wore off" or "Potion wore off")
+						Data.touch(player)
+					end
+				end
+				local speed = Balance.WalkSpeed * (boosted(p, "speed") and Balance.SpeedBoost or 1)
+				if hum and hum.WalkSpeed ~= speed then
+					hum.WalkSpeed = speed
+				end
 			end
 		end
 	end

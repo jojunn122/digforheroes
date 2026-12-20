@@ -22,6 +22,8 @@ local function template()
 	return {
 		coins = 0, ores = {}, relics = {}, heroes = {}, equipped = "",
 		rolled = false, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,
+		-- торговец: shop = купленные вещи, wear = что надето, boosts = до какого os.time() действует зелье
+		shop = {}, wear = {}, boosts = {},
 	}
 end
 

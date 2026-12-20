@@ -60,6 +60,7 @@ for class, names in {
 	UserInputService = { "InputBegan", "InputEnded", "TouchTapInWorld" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
+	ProximityPrompt = { "Triggered", "PromptShown", "PromptHidden" }, ProximityPromptService = { "PromptShown", "PromptHidden", "PromptTriggered" },
 } do for _, n in names do implSig(class, n) end end
 
 local sv = {} -- доп. свойства

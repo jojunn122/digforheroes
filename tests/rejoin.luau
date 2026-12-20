@@ -15,6 +15,13 @@ local id = p.equipped
 -- нормальные и мусорные запросы
 S.C2S:FireServer("level", id, 100); S.C2S:FireServer("craft", "atk1"); S.C2S:FireServer("craft", "hp1"); S.C2S:FireServer("sell", "coal"); run(1)
 S.C2S:FireServer("unslot", id, "atk"); run(0.3); S.C2S:FireServer("best", id); run(0.3)
+-- торговец: издалека нельзя, рядом можно
+S.C2S:FireServer("buy", "pick"); run(0.3)
+local far = p.shop.pick
+local hrp = E.player.Character:FindFirstChild("HumanoidRootPart"); local back = hrp.CFrame
+hrp.CFrame = game.Workspace.Plots.Plot1.Npcs.merchant.CFrame + E.CF.new(0, 0, 3).Position
+S.C2S:FireServer("buy", "hat"); S.C2S:FireServer("buy", "speed"); S.C2S:FireServer("buy", "nope"); S.C2S:FireServer("wear", "hat", "x"); run(0.5); hrp.CFrame = back
+print("shop far", far, "hat", p.shop.hat, p.wear.hat, "speed", p.boosts.speed ~= nil)
 for _, bad in { { "level", id, -5 }, { "level", id, 0/0 }, { "craft", "atk5" }, { "world", 3 }, { "world", "x" }, { "hit", 0/0 }, { "hit", -1 }, { "hit", 1e9 }, { "skill", 3, 1 }, { "skill", 1, "a" }, { "lift", 99 }, { "lift", 5 }, { "sell", "nope" }, { "gate", 5 }, { "skip", "x" }, { "equip", "Eonix" }, { "nofn" }, { 5 } } do S.C2S:FireServer(table.unpack(bad)) end
 run(1)
 print("before", p.coins, p.heroes[id].l, p.heroes[id].r.atk, p.heroes[id].r.hp, p.equipped, p.world)
@@ -22,7 +29,7 @@ local PL = game:GetService("Players"); local old = E.player
 E.sig(PL, "PlayerRemoving"):Fire(old); old.Parent = nil; E.player = nil; run(1)
 print("plots left", #game.Workspace.Plots:GetChildren(), "saved", E.saved ~= nil)
 E.join(); run(2)
-local q = Data.get(E.player); print("after", q.coins, q.rolled, q.equipped, q.heroes[id] and q.heroes[id].l)
+local q = Data.get(E.player); print("after", q.coins, q.rolled, q.equipped, q.heroes[id] and q.heroes[id].l, "hat", q.shop.hat, "speed", q.boosts.speed ~= nil)
 E.studio = false; if E.onClose then E.onClose() end
 -- падение с острова
 E.freeze = true; local r = E.player.Character:FindFirstChild("HumanoidRootPart"); r.CFrame = E.CF.new(900, 100, 0); run(0.5); print("rescued to", r.CFrame.Position)
