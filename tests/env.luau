@@ -1,0 +1,259 @@
+-- Мини-движок для проверки: виртуальное время, события, сеть, физика падения
+local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local E = { now = 0, errors = {}, log = {} }
+local Inst, V3 = roblox.Instance, roblox.Vector3
+local RCF = roblox.CFrame
+local CF = { new = RCF.new, Angles = RCF.Angles, lookAt = function(a, b, up)
+	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
+	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
+end }
+E.CF = CF
+
+-- планировщик
+local queue = {}
+local function report(co, err)
+	local msg = tostring(err) .. "\n" .. debug.traceback(co)
+	if not E.errors[msg] then E.errors[msg] = 0; print("ERROR @" .. string.format("%.2f", E.now), msg) end
+	E.errors[msg] += 1
+end
+local function resume(co, ...)
+	local r = table.pack(coroutine.resume(co, ...))
+	if not r[1] then report(co, r[2]) end
+end
+local function asThread(f) return type(f) == "thread" and f or coroutine.create(f) end
+local T = {}
+function T.spawn(f, ...) local c = asThread(f); resume(c, ...); return c end
+function T.defer(f, ...) local c = asThread(f); table.insert(queue, { t = E.now, c = c, a = table.pack(...) }); return c end
+function T.delay(d, f, ...) local c = asThread(f); table.insert(queue, { t = E.now + (d or 0), c = c, a = table.pack(...) }); return c end
+function T.wait(d) local s = E.now; table.insert(queue, { t = E.now + math.max(d or 0, 1/60), c = coroutine.running(), a = table.pack() }); coroutine.yield(); return E.now - s end
+E.task = T
+
+local function signal()
+	local s = { fns = {} }
+	function s:Connect(f) local c = { f = f, Connected = true }; table.insert(s.fns, c); function c:Disconnect() c.Connected = false; local i = table.find(s.fns, c); if i then table.remove(s.fns, i) end end; return c end
+	function s:Once(f) return s:Connect(f) end
+	function s:Fire(...) for _, c in table.clone(s.fns) do T.spawn(c.f, ...) end end
+	return s
+end
+E.signal = signal
+-- сигналы по объектам (ключ — объект; userdata сравниваются по ==, поэтому линейный поиск по id-атрибуту)
+local store = {}
+local ids = 0
+local function idOf(i)
+	local id = i:GetAttribute("__id")
+	if not id then ids += 1; id = ids; i:SetAttribute("__id", id) end
+	return id
+end
+E.idOf = idOf
+local function sig(i, name)
+	local id = idOf(i)
+	store[id] = store[id] or {}
+	store[id][name] = store[id][name] or signal()
+	return store[id][name]
+end
+E.sig = sig
+local function implSig(class, name) roblox.implementProperty(class, name, function(i) return sig(i, name) end) end
+for class, names in {
+	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped" },
+	UserInputService = { "InputBegan", "InputEnded", "TouchTapInWorld" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" },
+	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
+	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
+} do for _, n in names do implSig(class, n) end end
+
+local sv = {} -- доп. свойства
+local function implProp(class, name, default)
+	roblox.implementProperty(class, name, function(i) local v = sv[idOf(i)]; v = v and v[name]; if v == nil then return default end; return v end,
+		function(i, v) local id = idOf(i); sv[id] = sv[id] or {}; sv[id][name] = v end)
+end
+implProp("Player", "Character", nil); implProp("Player", "DisplayName", "Tester"); implProp("Player", "UserId", 123)
+implProp("Players", "LocalPlayer", nil); implProp("Workspace", "CurrentCamera", nil); implProp("Camera", "ViewportSize", roblox.Vector2.new(1280, 720))
+implProp("UserInputService", "TouchEnabled", E.touch or false); implProp("UserInputService", "MouseEnabled", true)
+implProp("ViewportFrame", "CurrentCamera", nil); implProp("BasePart", "AssemblyLinearVelocity", V3.zero)
+
+local function deepcopy(v) -- RemoteEvent копирует таблицы и проверяет их
+	if type(v) ~= "table" then
+		if type(v) == "function" then error("function through remote") end
+		return v
+	end
+	local out, n, hasStr, hasNum = {}, #v, false, false
+	for k, x in v do
+		if type(k) == "string" then hasStr = true elseif type(k) == "number" then hasNum = true else error("bad key type through remote: " .. type(k)) end
+		out[k] = deepcopy(x)
+	end
+	if hasStr and hasNum then error("mixed table through remote") end
+	return out
+end
+E.traffic = 0
+local function fire(i, name, ...)
+	local a = table.pack(...)
+	for k = 1, a.n do a[k] = deepcopy(a[k]) end
+	E.traffic += 1
+	T.delay(0.05, function() sig(i, name):Fire(table.unpack(a, 1, a.n)) end)
+end
+for _, c in { "RemoteEvent", "UnreliableRemoteEvent" } do
+	roblox.implementMethod(c, "FireClient", function(i, player, ...) fire(i, "OnClientEvent", ...) end)
+end
+roblox.implementMethod("RemoteEvent", "FireServer", function(i, ...) fire(i, "OnServerEvent", E.player, ...) end)
+roblox.implementMethod("Instance", "WaitForChild", function(i, n, t)
+	local s = E.now
+	while true do
+		local c = i:FindFirstChild(n); if c then return c end
+		if t and E.now - s > t then return nil end
+		if E.now - s > 20 then error("Infinite yield on " .. i:GetFullName() .. ":" .. n) end
+		T.wait(0.03)
+	end
+end)
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(i, n) return sig(i, "prop" .. n) end)
+roblox.implementMethod("Players", "GetPlayers", function() return E.player and { E.player } or {} end)
+roblox.implementMethod("Players", "GetPlayerByUserId", function() return E.player end)
+roblox.implementMethod("Player", "Kick", function(_, m) error("KICK " .. m) end)
+roblox.implementMethod("Player", "LoadCharacter", function(p)
+	if p.Character then p.Character:Destroy() end
+	local m = Inst.new("Model"); m.Name = "Char"
+	local r = Inst.new("Part"); r.Name = "HumanoidRootPart"; r.Size = V3.new(2, 2, 1); r.CFrame = CF.new(0, 1010, 0); r.Parent = m
+	local h = Inst.new("Humanoid"); h.HipHeight = 2; h.RigType = roblox.Enum.HumanoidRigType.R15; h.Parent = m
+	m.Parent = E.game:GetService("Workspace"); p.Character = m
+	sig(p, "CharacterAdded"):Fire(m)
+end)
+roblox.implementMethod("PVInstance", "PivotTo", function(i, cf) i:FindFirstChild("HumanoidRootPart").CFrame = cf end)
+roblox.implementMethod("RunService", "IsStudio", function() return E.studio ~= false end)
+roblox.implementMethod("DataStoreService", "GetDataStore", function() if E.noStore then error("must publish") end; return { GetAsync = function(_, k) return E.saved end, SetAsync = function(_, k, v) E.saved = deepcopy(v) end } end)
+roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function() return false end)
+roblox.implementMethod("MarketplaceService", "PromptGamePassPurchase", function() end)
+roblox.implementMethod("DataModel", "BindToClose", function(_, f) E.onClose = f end)
+roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
+roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vector2.new(0, 36) end)
+roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
+roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
+local tws = {}
+roblox.implementMethod("TweenService", "Create", function(_, o, info, props)
+	return { Play = function()
+		local st = {}
+		for k in props do st[k] = o[k] end
+		table.insert(tws, { o = o, st = st, to = props, t0 = E.now, t = info.t })
+	end }
+end)
+local function stepTweens()
+	for i = #tws, 1, -1 do
+		local w = tws[i]
+		local a = math.clamp((E.now - w.t0) / w.t, 0, 1)
+		local k = 1 - (1 - a) ^ 2
+		pcall(function() for p, v in w.to do local s0 = w.st[p]
+			w.o[p] = type(v) == "number" and s0 + (v - s0) * k or s0:Lerp(v, k) end end)
+		if a >= 1 then table.remove(tws, i) end
+	end
+end
+E.stepTweens = stepTweens
+roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) return { Origin = c.CFrame.Position, Direction = c.CFrame.LookVector } end)
+roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
+	assert(#parts == #cfs, "BulkMoveTo size mismatch")
+	if E.skipRigs then return end
+	for i, p in parts do p.CFrame = cfs[i] end
+end)
+roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
+	local best, bt
+	for _, f in rp.FilterDescendantsInstances do
+		if E.cacheT ~= E.now or E.cacheF ~= f then
+			E.cacheT, E.cacheF, E.cache = E.now, f, {}
+			for _, p in f:GetChildren() do local c = p.CFrame.Position; if math.abs(c.X - o.X) < 12 and math.abs(c.Z - o.Z) < 12 and math.abs(c.Y - o.Y) < 210 then table.insert(E.cache, { p, c, p.Size / 2 }) end end
+		end
+		for _, e in E.cache do
+			local p, c, h = e[1], e[2], e[3]
+			local t0, t1, ok = 0, 1, true
+			for _, ax in { "X", "Y", "Z" } do
+				local lo, hi = c[ax] - h[ax], c[ax] + h[ax]
+				if math.abs(d[ax]) < 1e-9 then if o[ax] < lo or o[ax] > hi then ok = false break end
+				else local a, b = (lo - o[ax]) / d[ax], (hi - o[ax]) / d[ax]; if a > b then a, b = b, a end; t0 = math.max(t0, a); t1 = math.min(t1, b); if t0 > t1 then ok = false break end end
+			end
+			if ok and t0 > 0 and (not bt or t0 < bt) and p.Parent then best, bt = p, t0 end
+		end
+	end
+	return best and { Instance = best, Position = o + d * bt, Distance = d.Magnitude * bt } or nil
+end)
+
+-- Random
+local RandomM = { new = function(seed)
+	local x = (seed or (ids * 7919 + 12345 + (E.seed or 0) * 104729)) % 2147483647; if x == 0 then x = 1 end
+	local r = {}
+	local function nx() x = (x * 48271) % 2147483647; return x / 2147483647 end
+	function r:NextNumber(a, b) local v = nx(); return a and a + (b - a) * v or v end
+	function r:NextInteger(a, b) return a + math.floor(nx() * (b - a + 1)) end
+	function r:NextUnitVector() local z, a = nx() * 2 - 1, nx() * 6.2832; local q = math.sqrt(1 - z * z); return V3.new(q * math.cos(a), q * math.sin(a), z) end
+	return r
+end }
+
+function E.load(path)
+	E.game = roblox.deserializePlace(fs.readFile(path))
+	local game = E.game
+	game:GetService("Workspace").CurrentCamera = Inst.new("Camera")
+	game:GetService("Workspace").CurrentCamera.CFrame = CF.new(0, 1030, 30)
+	local real = {}
+	local env
+	local function req(i)
+		local id = idOf(i)
+		if not real[id] then real[id] = { E.run(i) } end
+		return real[id][1]
+	end
+	function E.run(i)
+		local e = table.clone(env); e.script = i; e.__E = E
+		local src = i.Source
+		for _, w in { 'root', 'b', 'p', 'r', 'HumanoidRootPart' } do src = src:gsub('%f[%w]' .. w .. '%.Position', w .. '.CFrame.Position') end
+		src = src:gsub('box%.Adornee = b', 'if b then box.Adornee = b end'):gsub('	tag%.Adornee = b', '	if b then tag.Adornee = b end')
+		if i.Name == 'Main' and src:find('nearestMob') then src = src:gsub('local nextHit = 0', '__E.mobPos = function(p) local m = nearestMob(p); return m and m.pos end\nlocal nextHit = 0') end
+		local f = luau.load(src, { debugName = i.Name, environment = e, injectGlobals = true })
+		return f()
+	end
+	env = {
+		CFrame = CF, game = game, workspace = game:GetService("Workspace"), Enum = roblox.Enum, Instance = Inst, task = T, require = req, Random = RandomM, warn = function(...) print("WARN", ...) end,
+		TweenInfo = { new = function(t, s, d) return { t = t } end }, RaycastParams = { new = function() return {} end },
+		typeof = function(v) local t = typeof(v); if t == "userdata" then return tostring(v) end; return t end,
+		os = { clock = function() return E.now end, time = os.time },
+	}
+	for k, v in roblox do if env[k] == nil then env[k] = v end end
+	for _, k in { "print", "pcall", "error", "assert", "type", "tostring", "tonumber", "setmetatable", "getmetatable", "select", "next", "pairs", "ipairs", "unpack", "math", "string", "table", "coroutine", "debug", "bit32", "utf8", "rawget", "rawset" } do
+		env[k] = ({ print = print, pcall = pcall, error = error, assert = assert, type = type, tostring = tostring, tonumber = tonumber, setmetatable = setmetatable, getmetatable = getmetatable, select = select, next = next, pairs = pairs, ipairs = ipairs, unpack = unpack, math = math, string = string, table = table, coroutine = coroutine, debug = debug, bit32 = bit32, utf8 = utf8, rawget = rawget, rawset = rawset })[k]
+	end
+	E.env = env; E.req = req
+	local uis = game:GetService("UserInputService"); uis.TouchEnabled = E.touch or false; uis.MouseEnabled = not E.touch
+	game:GetService("Workspace").CurrentCamera.ViewportSize = E.view or roblox.Vector2.new(1280, 720)
+	return game
+end
+
+function E.join()
+	local P = E.game:GetService("Players")
+	local p = Inst.new("Player"); p.Name = "Tester"; p.UserId = 123; pcall(function() p.DisplayName = "Tester" end)
+	Inst.new("PlayerGui").Parent = p
+	p.Parent = P; P.LocalPlayer = p; E.player = p
+	sig(P, "PlayerAdded"):Fire(p)
+end
+
+E.q = queue; E.store = store
+function E.step(dt)
+	E.now += dt
+	local due = {}
+	for i = #queue, 1, -1 do if queue[i].t <= E.now then table.insert(due, table.remove(queue, i)) end end
+	table.sort(due, function(a, b) return a.t < b.t end)
+	for _, q in due do resume(q.c, table.unpack(q.a, 1, q.a.n)) end
+	local ws = E.game:GetService("Workspace")
+	local ch = E.player and E.player.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart")
+	if root and not E.freeze then
+		-- гравитация: падаем на ближайший блок
+		local pl = ws.Plots:FindFirstChildWhichIsA("Folder")
+		local pos = root.CFrame.Position
+		if pos.Y < 1300 and pl then
+			local h = ws:Raycast(pos, V3.new(0, -200, 0), { FilterDescendantsInstances = { pl.Blocks } })
+			local floor = h and h.Position.Y + 3 or pos.Y
+			root.CFrame = CF.new(pos.X, math.max(floor, pos.Y - 50 * dt), pos.Z)
+		end
+		if not E.camFixed then ws.CurrentCamera.CFrame = CF.lookAt(root.CFrame.Position + V3.new(0, 14, 12), root.CFrame.Position) end
+	end
+	E.stepTweens()
+	local RS = E.game:GetService("RunService")
+	sig(RS, "Heartbeat"):Fire(dt)
+	sig(RS, "RenderStepped"):Fire(dt)
+end
+return E

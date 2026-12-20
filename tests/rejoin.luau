@@ -1,0 +1,29 @@
+-- Сохранения, перезаход, мусорные запросы, падение с острова. Аргумент: store|nostore|live
+local process = require("@lune/process")
+local E = require("./env"); E.skipRigs = true; E.seed = 9; E.noStore = process.args[1] == "nostore"; E.studio = process.args[1] ~= "live"
+local game = E.load("DigForHeroes.rbxl")
+E.run(game.ServerScriptService.Server.Main); E.join()
+local C = game.StarterPlayer.StarterPlayerScripts.Client
+E.task.spawn(function() E.run(C.Main) end)
+local function run(t) for _ = 1, t / 0.1 do E.step(0.1) end end
+run(2)
+local S = game.ReplicatedStorage
+S.C2S:FireServer("roll"); run(1)
+local Data = E.req(game.ServerScriptService.Server.Data)
+local p = Data.get(E.player); p.coins = 5e5; p.ores = { coal = 99, iron = 99, gold = 99, ruby = 99, diamond = 99 }
+local id = p.equipped
+-- нормальные и мусорные запросы
+S.C2S:FireServer("level", id, 100); S.C2S:FireServer("craft", "atk1"); S.C2S:FireServer("craft", "hp1"); S.C2S:FireServer("sell", "coal"); run(1)
+S.C2S:FireServer("unslot", id, "atk"); run(0.3); S.C2S:FireServer("best", id); run(0.3)
+for _, bad in { { "level", id, -5 }, { "level", id, 0/0 }, { "craft", "atk5" }, { "world", 3 }, { "world", "x" }, { "hit", 0/0 }, { "hit", -1 }, { "hit", 1e9 }, { "skill", 3, 1 }, { "skill", 1, "a" }, { "lift", 99 }, { "lift", 5 }, { "sell", "nope" }, { "gate", 5 }, { "skip", "x" }, { "equip", "Eonix" }, { "nofn" }, { 5 } } do S.C2S:FireServer(table.unpack(bad)) end
+run(1)
+print("before", p.coins, p.heroes[id].l, p.heroes[id].r.atk, p.heroes[id].r.hp, p.equipped, p.world)
+local PL = game:GetService("Players"); local old = E.player
+E.sig(PL, "PlayerRemoving"):Fire(old); old.Parent = nil; E.player = nil; run(1)
+print("plots left", #game.Workspace.Plots:GetChildren(), "saved", E.saved ~= nil)
+E.join(); run(2)
+local q = Data.get(E.player); print("after", q.coins, q.rolled, q.equipped, q.heroes[id] and q.heroes[id].l)
+E.studio = false; if E.onClose then E.onClose() end
+-- падение с острова
+E.freeze = true; local r = E.player.Character:FindFirstChild("HumanoidRootPart"); r.CFrame = E.CF.new(900, 100, 0); run(0.5); print("rescued to", r.CFrame.Position)
+for e in E.errors do print("ERR", e) end
