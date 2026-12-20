@@ -115,6 +115,59 @@ end
 
 function hairs.none() end
 
+local outfits = {}
+
+function outfits.salvager(self, glow)
+	local copper, iron, canvas = "A86437", "2B3739", "E7CE9C"
+	local brim = CF(0, 0.88, -0.08) * CFrame.Angles(0, 0, math.pi / 2)
+	add(self, "head", V(0.34, 1.83, 1.75), brim, iron, { shape = Enum.PartType.Cylinder })
+	add(self, "head", V(1.04, 0.11, 0.57), CF(0, 0.76, -0.91), copper)
+	add(self, "torso", V(0.23, 1.95, 0.12), CF(0, 0, -0.57) * CFrame.Angles(0, 0, rad(-26)), canvas)
+	add(self, "torso", V(0.64, 0.74, 0.6), CF(-0.84, -0.55, 0.54), iron)
+	add(self, "torso", V(0.62, 0.12, 0.18), CF(-0.52, 0.3, -0.59), copper)
+	for _, joint in { "armL", "armR" } do
+		add(self, joint, V(1.12, 1.12, 1.14), CF(0, -1.12, -0.03), iron, { shadow = true })
+		add(self, joint, V(1.19, 0.25, 1.2), CF(0, -0.66, -0.03), copper)
+		add(self, joint, V(1.19, 0.33, 1.2), CF(0, -1.55, -0.03), copper)
+		for x = -1, 1 do
+			add(self, joint, V(0.13, 0.44, 0.08), CF(x * 0.29, -1.1, -0.63), glow, { mat = Enum.Material.Neon })
+		end
+	end
+end
+
+function outfits.sailcutter(self, glow)
+	local teal, linen, violet = "226F62", "E5EEE7", "563349"
+	add(self, "head", V(1.76, 0.19, 1.63), CF(0, 0.53, -0.02) * CFrame.Angles(0, 0, rad(-8)), teal)
+	add(self, "head", V(0.34, 1.0, 0.15), CF(0.73, 0.12, 0.75) * CFrame.Angles(rad(30), 0, rad(24)), teal)
+	add(self, "torso", V(1.0, 0.22, 1.22), CF(0, 0.82, 0.02), violet)
+	add(self, "torso", V(1.85, 0.26, 1.13), CF(0, -0.69, -0.03) * CFrame.Angles(0, 0, rad(-8)), teal)
+	add(self, "armL", V(1.12, 0.3, 1.02), CF(-0.03, 0.25, 0), linen, { shadow = true })
+	add(self, "armL", V(0.45, 1.45, 0.15), CF(-0.46, -0.72, 0.24) * CFrame.Angles(0, 0, rad(-18)), teal, { class = "WedgePart" })
+	add(self, "armR", V(0.83, 0.22, 0.43), CF(0.05, -1.42, -0.17), violet)
+	local blade = CF(0.26, -1.85, -0.18) * CFrame.Angles(0, 0, rad(24))
+	add(self, "armR", V(0.45, 1.45, 0.16), blade, linen, { class = "WedgePart", shadow = true })
+	add(self, "armR", V(0.1, 0.8, 0.19), blade * CF(0.12, 0.02, 0), glow, { mat = Enum.Material.Neon })
+end
+
+function outfits.diver(self, glow)
+	local brass, deep, cloth = "B9854B", "16364A", "90BDBA"
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	add(self, "head", V(1.8, 0.6, 1.62), CF(0, 0.63, 0.11), deep, { shadow = true })
+	add(self, "head", V(1.78, 0.18, 1.65), CF(0, 0.39, 0.1), brass)
+	add(self, "head", V(0.46, 0.54, 0.46), CF(0.88, 0.04, 0.26), brass, { shape = Enum.PartType.Ball })
+	add(self, "torso", V(0.24, 1.38, 1.27), CF(0, 0.9, 0) * upright, brass, { shape = Enum.PartType.Cylinder })
+	for _, x in { -0.52, 0.52 } do
+		add(self, "torso", V(1.65, 0.63, 0.63), CF(x, -0.02, 0.77) * upright, deep, { shape = Enum.PartType.Cylinder })
+		add(self, "torso", V(0.22, 0.7, 0.7), CF(x, 0.6, 0.77) * upright, brass, { shape = Enum.PartType.Cylinder })
+		add(self, "torso", V(0.21, 1.55, 0.12), CF(x, 0.02, -0.55), cloth)
+	end
+	add(self, "torso", V(0.55, 0.47, 0.2), CF(0, 0.18, -0.63), deep)
+	add(self, "torso", V(0.35, 0.1, 0.06), CF(0, 0.18, -0.75), glow, { mat = Enum.Material.Neon })
+	add(self, "armR", V(1.06, 0.8, 1.22), CF(0, -1.11, -0.08), deep)
+	add(self, "armR", V(0.18, 0.62, 0.62), CF(0, -1.11, -0.74) * CFrame.Angles(0, math.pi / 2, 0), brass, { shape = Enum.PartType.Cylinder })
+	add(self, "armR", V(0.28, 0.28, 0.09), CF(0, -1.11, -0.86), glow, { mat = Enum.Material.Neon })
+end
+
 -- look: см. Heroes.List; colors: { c1, c2 } стихии; scale: размер
 function Rig.new(look, colors, scale)
 	local self = setmetatable({}, Rig)
@@ -166,6 +219,10 @@ function Rig.new(look, colors, scale)
 	end
 	add(self, "head", V(0.3, 0.07, 0.05), CF(0, -0.47, -0.71), "7A3B35")
 	hairs[look.hair or "none"](self, look.hc, look)
+	local outfit = outfits[look.outfit]
+	if outfit then
+		outfit(self, c2)
+	end
 	if look.cape then
 		add(self, "cape", V(2, 2.9, 0.14), CF(0, -1.45, 0), acc, { shadow = true })
 		add(self, "torso", V(2.3, 0.35, 1.2), CF(0, 0.95, 0), acc)

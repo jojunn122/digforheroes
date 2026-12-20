@@ -38,7 +38,7 @@ Heroes.Elements = {
 	Time = { c("12E6A8"), c("FFF3A6") },
 }
 
--- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ)
+-- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), outfit (детали), cape (плащ)
 -- скиллы: kind = smash | beam | drill | storm | slash | meteor
 local function s(name, kind, radius, mult, cd)
 	return { name = name, kind = kind, radius = radius, mult = mult, cd = cd }
@@ -46,16 +46,16 @@ end
 
 Heroes.List = {
 	{ id = "Kenta", title = "Stone Fist", rarity = 1, element = "Earth",
-		look = { hair = "short", hc = "5A3B26", skin = "F2C9A1", top = "D9733A", bot = "3B3F4D", acc = "F5E6C8" },
+		look = { outfit = "salvager", hair = "short", hc = "49291E", skin = "D9A477", top = "913F27", bot = "202F34", acc = "CC9460" },
 		skills = { s("Rock Punch", "smash", 7, 3, 4), s("Ground Breaker", "drill", 8, 5, 11) } },
 	{ id = "Mimi", title = "Breeze Blade", rarity = 1, element = "Wind",
-		look = { hair = "twin", hc = "7BE0B0", skin = "FFE0C8", top = "F4F7F5", bot = "2F8F73", acc = "FFD25E" },
+		look = { outfit = "sailcutter", hair = "bob", hc = "442B43", skin = "F5C3A6", top = "E1EDE4", bot = "264D4B", acc = "3AB897" },
 		skills = { s("Gust Slash", "slash", 7, 3, 4), s("Spin Storm", "storm", 7, 4, 11) } },
 	{ id = "Toru", title = "Ember Kid", rarity = 2, element = "Fire",
 		look = { hair = "spiky", hc = "E23B22", skin = "F2C9A1", top = "2B2B33", bot = "B42B1E", acc = "FFC940" },
 		skills = { s("Flame Jab", "smash", 8, 3, 4), s("Fire Cannon", "beam", 8, 5, 10) } },
 	{ id = "Aoi", title = "Tide Caller", rarity = 2, element = "Water",
-		look = { hair = "long", hc = "2F6BE0", skin = "FFE0C8", top = "E8F3FF", bot = "1F3F8F", acc = "7FE3FF" },
+		look = { outfit = "diver", hair = "short", hc = "203648", skin = "C89068", top = "29516B", bot = "172D44", acc = "B9854B" },
 		skills = { s("Water Cutter", "beam", 7, 3, 4), s("Tidal Crash", "smash", 11, 5, 11) } },
 	{ id = "Raiko", title = "Thunder Step", rarity = 3, element = "Lightning",
 		look = { hair = "spiky", hc = "FFE45C", skin = "F2C9A1", top = "20356B", bot = "20356B", acc = "FFE45C" },

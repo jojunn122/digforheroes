@@ -468,7 +468,7 @@ function on.fx(userId, shapes, element, kind, delay)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, colors, delay)
 	end
-	task.delay(delay, Fx.burst, shapes, colors, kind)
+	task.delay(delay, Fx.burst, shapes, colors, kind, element)
 end
 function on.broke(userId, list, coins)
 	local cam = workspace.CurrentCamera
@@ -571,7 +571,7 @@ function on.dCast(id, shapes, element, kind, name, delay)
 	end)
 	task.delay(delay, function()
 		if dungeon == d and d.mobs[id] then
-			Fx.burst(shapes, Heroes.Elements[element], kind)
+			Fx.burst(shapes, Heroes.Elements[element], kind, element)
 		end
 	end)
 end

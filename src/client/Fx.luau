@@ -135,11 +135,83 @@ local function flash(pos, color, r)
 	Debris:AddItem(p, 0.5)
 end
 
-function Fx.burst(shapes, colors, kind)
+local seaEffects = {
+	Earth = { smash = true, drill = true },
+	Wind = { slash = true, storm = true },
+	Water = { beam = true, smash = true },
+}
+
+local function streak(a, b, width, height, color, duration)
+	local delta = b - a
+	if delta.Magnitude < 0.05 then
+		return
+	end
+	local up = math.abs(delta.Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
+	local size = Vector3.new(width, height, delta.Magnitude + 0.04)
+	local p = part(size, CFrame.lookAt((a + b) / 2, b, up), color, 0.08)
+	tween(p, duration, { Transparency = 1, Size = Vector3.new(width * 0.25, height, size.Z) })
+	Debris:AddItem(p, duration)
+end
+
+local function wake(s, c1, c2, element)
+	local count = element == "Wind" and 7 or 9
+	local rise = element == "Water" and 0.42 or 0.16
+	for i = 1, count do
+		local angle = i / count * math.pi * 2
+		local forward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local side = Vector3.new(-forward.Z, 0, forward.X)
+		local start = s.a + forward * s.r * 0.27
+		local foot = s.a + (forward * 0.72 + side * 0.33) * s.r
+		local crest = foot + Vector3.yAxis * s.r * rise * (i % 3 + 1) / 3
+		streak(start, crest, s.r * 0.17, 0.16, c1, 0.33)
+		streak(crest, foot + side * s.r * 0.18, s.r * 0.09, 0.1, c2, 0.29)
+	end
+end
+
+local function current(s, c1, c2, kind)
+	local axis = s.b - s.a
+	local up = math.abs(axis.Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
+	local frame = CFrame.lookAt(s.a, s.b, up)
+	local previous
+	for i = 0, 14 do
+		local t = i / 14
+		local turn = t * math.pi * (kind == "drill" and 7 or 4)
+		local r = s.r * (kind == "drill" and (0.76 - 0.42 * t) or (0.48 + 0.22 * math.sin(t * math.pi)))
+		local point = s.a + axis * t + (frame.RightVector * math.cos(turn) + frame.UpVector * math.sin(turn)) * r
+		if previous then
+			streak(previous, point, s.r * 0.22, s.r * 0.12, i % 3 == 0 and c2 or c1, 0.4)
+		end
+		previous = point
+	end
+	streak(s.a, s.b, s.r * 0.26, s.r * 0.16, c2, 0.28)
+end
+
+local function sailArc(shapes, c1, c2)
+	for i = 2, #shapes do
+		local a, b = shapes[i - 1], shapes[i]
+		local r = (a.r + b.r) / 2
+		local lift = Vector3.yAxis * r
+		streak(a.a + lift * 0.23, b.a + lift * 0.23, r * 0.58, r * 0.13, c1, 0.37)
+		streak(a.a + lift * 0.37, b.a + lift * 0.37, r * 0.38, r * 0.1, c2, 0.3)
+	end
+end
+
+function Fx.burst(shapes, colors, kind, element)
 	local c1, c2 = colors[1], colors[2]
+	local theme = seaEffects[element]
+	local useSeaEffect = theme and theme[kind]
+	if useSeaEffect and kind == "slash" then
+		sailArc(shapes, c1, c2)
+	end
 	for i, s in shapes do
 		task.delay(kind == "storm" and (i - 1) * 0.05 or 0, function()
-			if s.b then
+			if useSeaEffect then
+				if s.b then
+					current(s, c1, c2, kind)
+				elseif kind ~= "slash" then
+					wake(s, c1, c2, element)
+				end
+			elseif s.b then
 				capsule(s.a, s.b, s.r, c1, c2)
 			elseif kind == "slash" then
 				local p = part(Vector3.new(s.r * 0.35, 0.5, s.r * 2), CFrame.new(s.a) * CFrame.Angles(0, (i - 3) * 0.5 + math.pi / 2, 0), c2, 0)
@@ -154,7 +226,7 @@ function Fx.burst(shapes, colors, kind)
 			Fx.chunks(s.b and (s.a + s.b) / 2 or s.a, c2, 4, 34, NEON, 0.7)
 		end)
 	end
-	flash(shapes[1].a, c1, shapes[1].r * 2)
+	flash(shapes[1].a, c1, shapes[1].r * (useSeaEffect and 0.85 or 2))
 	Fx.addShake(0.45 + shapes[1].r * 0.03, shapes[1].a)
 	Fx.sound(kind == "slash" and "slash" or kind == "beam" and "beam" or "boom")
 end
