@@ -366,7 +366,7 @@ local function drawHeroInfo()
 			if r then
 				send("unslot", h.id, slot)
 			else
-				Ui.toast("Visit the Relic Smith at spawn to craft relics")
+				Ui.toast("Visit the Relic Smith at the start of the road to craft relics")
 			end
 		end)
 		label(b, info.icon, 28, off(0, 4), off(74, 34), nil, CENTER)
@@ -855,7 +855,7 @@ function Ui.dungeon(on)
 	goal.Visible = not on
 end
 function Ui.dungeonWave(i)
-	waveText.Text = i.boss and "" or "WAVE " .. i.wave .. " / " .. i.waves
+	waveText.Text = i.text or (i.boss and "" or "WAVE " .. i.wave .. " / " .. i.waves)
 end
 function Ui.dungeonHp(hp, max)
 	local k = math.clamp(hp / max, 0, 1)
@@ -873,7 +873,7 @@ end
 -------------------------------------------------------------------------------
 if RunService:IsStudio() then
 	-- видно только в Studio: быстро проверить игру
-	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" } } do
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST 🐙", "boss" } } do
 		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -20 - i * 42), off(100, 36), 16, function()
 			send("test", t[2])
 		end)

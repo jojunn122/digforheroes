@@ -10,28 +10,43 @@ function B.absDepth(world, y)
 	return (world - 1) * Config.Layers + y
 end
 
-B.BaseHp = 20
-B.Growth = 1.032 -- прочность растёт на 3.2% с каждым метром
+B.BaseHp = 40
+B.Growth = 1.036 -- прочность растёт на 3.6% с каждым метром: поздние миры заметно длиннее
 
 function B.rawHp(world, y)
 	return B.BaseHp * B.Growth ^ B.absDepth(world, y)
 end
 
+-- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет, поэтому это чистая длина мира:
+-- хочешь мир длиннее, увеличь его число. Первые ToughFrom метров первого мира обычные, к ToughFull метрам множитель полный.
+B.Tough = { 3.2, 2.7, 3.2, 3.5, 4 }
+B.ToughFrom = 5
+B.ToughFull = 30
+
+function B.tough(world, y)
+	local k = B.Tough[world]
+	if world > 1 then
+		return k
+	end
+	return 1 + (k - 1) * math.clamp((y - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
+end
+
 -- прочность блока
 function B.blockHp(world, y)
-	local hp = B.rawHp(world, y)
+	local hp = B.rawHp(world, y) * B.tough(world, y)
 	if y >= Config.Layers then
 		return hp * 8
 	end
 	return hp * Worlds.layerAt(world, y).hp
 end
 
-function B.blockCoins(hp)
-	return math.max(1, math.ceil(hp ^ 0.9 * 0.5))
+-- монеты за блок: hp - его полная прочность
+function B.blockCoins(hp, world, y)
+	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * 0.5))
 end
 
 function B.orePrice(ore)
-	return math.ceil(B.blockCoins(B.blockHp(ore.world, ore.from)) * ore.val)
+	return math.ceil(B.blockCoins(B.blockHp(ore.world, ore.from), ore.world, ore.from) * ore.val)
 end
 
 -- entry = { l = уровень, s = звёзды, r = { atk = "atk1", ... } }
@@ -60,7 +75,7 @@ function B.levelCap(unlocked)
 end
 
 function B.levelCost(id, l)
-	return math.ceil(20 * Heroes.ById[id].rarity ^ 1.3 * 1.098 ^ (l - 1))
+	return math.ceil(20 * Heroes.ById[id].rarity ^ 1.3 * 1.11 ^ (l - 1))
 end
 
 function B.luck(world, y, lucky)
@@ -103,4 +118,70 @@ function B.maxRarity(world)
 	return math.min(4 + world, #Heroes.Rarities)
 end
 
+
+-- МИРОВОЙ БОСС Coral Colossus. Урон босса считается долей от здоровья игрока, поэтому одинаково честен в любом мире.
+B.WB = {
+	Center = Vector3.new(0, 1000, 2600), -- где стоит арена Ironclad Fortress
+	Plaza = 64, -- радиус площади, по которой ходит босс
+	Every = 900, -- босс появляется раз в 15 минут после смерти
+	First = 900, -- первый раз через 15 минут после запуска сервера
+	Lobby = 60, -- за минуту до появления портал уже пускает на арену
+	-- здоровье: HpPerPower * сила * (игроков + 1)^HpScale. Сила: средняя у бойцов, но не меньше RefPower (герой в конце 1 мира).
+	-- «+1» делает одиночку заметно тяжелее группы: одному 1.7 доли, троим 3, шестерым 4.7
+	RefPower = 120,
+	HpPerPower = 600,
+	HpScale = 0.8,
+	Scale = 7, -- рост колосса в ростах героя
+	Speed = 7,
+	RageSpeed = 1.4, -- в ярости ходит и бьёт быстрее
+	Phase2 = 0.7,
+	Phase3 = 0.4,
+	Rage = 0.15,
+	Gap = { 3.0, 2.2, 1.6 }, -- пауза между атаками в фазах 1, 2, 3
+	RageGap = 1.2,
+	Combo = { 1, 2, 3 }, -- сколько скиллов подряд максимум
+	ComboChance = { 0, 0.35, 0.6 },
+	TeleMult = { 1, 0.9, 0.75 }, -- красная зона короче в поздних фазах
+	MinTele = 0.75, -- но никогда не короче этого, чтобы можно было увернуться
+	RageDebris = 0.8, -- в ярости обломки падают так часто
+	DebrisR = 6,
+	DebrisFrac = 0.1,
+	CrabHp = 0.006, -- краб: доля здоровья босса
+	CrabFrac = 0.04, -- удар краба: доля здоровья игрока
+	Reward = 5000, -- монеты за победу в 1 мире, дальше в 20 раз больше за каждый открытый мир (как растёт доход)
+	RewardGrowth = 20,
+	SurviveBonus = 0.3, -- доля награды за то, что дожил до конца
+	Out = 6, -- через столько секунд после победы всех возвращает домой
+	RegenDelay = 5, -- кто столько секунд не получал урона, лечится
+	Regen = 0.04, -- доля здоровья в секунду
+	JoinSafe = 3, -- первые секунды после входа на арену босс не бьёт
+}
+
+-- скиллы босса: tele = сколько горит красная зона, frac = урон долей здоровья игрока
+B.WBSkills = {
+	{ id = "anchor", name = "Anchor Slam", tele = 1.4, frac = 0.3, r = 14 },
+	{ id = "sweep", name = "Chain Sweep", tele = 1.3, frac = 0.22, r = 34, inner = 11 },
+	{ id = "wave", name = "Tidal Wave", tele = 1.5, frac = 0.25, r = 12, len = 130, push = 60 },
+	{ id = "cannon", name = "Cannon Barrage", tele = 1.2, frac = 0.15, r = 7, n = 7, step = 0.2 },
+	{ id = "spikes", name = "Coral Spikes", tele = 1.0, frac = 0.18, r = 6, n = 9, step = 0.1 },
+	{ id = "whirl", name = "Whirlpool", tele = 2.0, frac = 0.3, r = 13, pull = 35 },
+	{ id = "hook", name = "Chain Hook", tele = 1.1, frac = 0.12, r = 4, len = 90, pull = 70 },
+	{ id = "wreck", name = "Shipwreck Rain", tele = 1.8, frac = 0.2, r = 8, n = 10 },
+	{ id = "mines", name = "Sea Mines", tele = 3.0, frac = 0.25, r = 7, n = 6 },
+	{ id = "crabs", name = "Crab Swarm", tele = 1.0, n = 4 },
+	{ id = "ink", name = "Ink Cloud", tele = 1.6, frac = 0.15, r = 9, dur = 5 },
+	{ id = "roar", name = "Colossus Roar", tele = 1.6, frac = 0.2, r = 28, push = 70 },
+}
+B.WBPhaseSkills = { 5, 10, 12 } -- фаза 1: скиллы 1-5, фаза 2: 1-10, фаза 3: все
+
+function B.wbHp(players, power)
+	return B.WB.HpPerPower * math.max(B.WB.RefPower, power) * (math.max(1, players) + 1) ^ B.WB.HpScale
+end
+
+-- share: доля урона игрока, n: сколько бойцов, survived: дожил до конца
+function B.wbReward(unlocked, share, n, survived)
+	local base = B.WB.Reward * B.WB.RewardGrowth ^ (unlocked - 1)
+	local part = math.min(2, share * math.max(1, n)) * (1 - B.WB.SurviveBonus)
+	return math.ceil(base * (part + (survived and B.WB.SurviveBonus or 0)))
+end
 return B

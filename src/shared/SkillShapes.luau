@@ -6,7 +6,8 @@ local function flat(v)
 	return f.Magnitude > 0.05 and f.Unit or Vector3.new(0, 0, -1)
 end
 
--- возвращает список фигур: { a = точка, r = радиус } или { a =, b =, r = } (капсула)
+-- возвращает список фигур: { a = точка, r = радиус } (круг), { a =, b =, r = } (капсула)
+-- или { a =, r =, inner = } (кольцо: внутри inner безопасно)
 function S.make(kind, radius, origin, target, rng)
 	local out = {}
 	if kind == "beam" then
@@ -59,7 +60,8 @@ end
 -- pad: запас на размер цели
 function S.hits(shapes, p, pad, is2d)
 	for _, sh in shapes do
-		if dist(p, sh, is2d) <= sh.r + pad then
+		local d = dist(p, sh, is2d)
+		if d <= sh.r + pad and (not sh.inner or d >= sh.inner - pad) then
 			return true
 		end
 	end

@@ -58,17 +58,18 @@ bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 20, 1.4
 bloom.Parent = Lighting
 local ambienceKey
 local function ambience()
-	local key = dungeon and "d" .. dungeon.hero.id or state and "w" .. state.world
+	local key = dungeon and "d" .. dungeon.bossName or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
 	end
 	ambienceKey = key
 	local clock, ambient, haze, density
-	if dungeon then
-		local el = Heroes.Elements[dungeon.hero.element]
+	if dungeon and not dungeon.wb then
+		local el = dungeon.colors
 		clock, ambient, haze, density = 0, el[1]:Lerp(Color3.fromRGB(170, 170, 190), 0.75), el[1]:Lerp(Color3.fromRGB(30, 26, 44), 0.7), 0.2
 	else
-		local s = Worlds.List[state.world].sky
+		-- арена мирового босса: светлое морское небо первого мира
+		local s = Worlds.List[dungeon and 1 or state.world].sky
 		clock, ambient, haze, density = s.clock, s.ambient, s.haze, s.density
 	end
 	Lighting.ClockTime = clock
@@ -338,11 +339,18 @@ end
 
 -------------------------------------------------------------------------------
 -- NPC у спавна: сервер ставит опору с ProximityPrompt, тут рисуем модель, фразу и «!»
-local npcRigs = {} -- ["Plot1/smith"] = { part, rig, npc, alert }
+local npcRigs = {} -- ["smith"] = { part, rig, npc, alert }
 
 
 ProximityPromptService.PromptShown:Connect(function()
 	promptsShown += 1
+end)
+-- порталы: в подсказке записано, какую команду послать серверу
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	local v = prompt:GetAttribute("Send")
+	if type(v) == "string" and not Ui.busy then
+		send(v)
+	end
 end)
 ProximityPromptService.PromptHidden:Connect(function()
 	promptsShown = math.max(0, promptsShown - 1)
@@ -382,12 +390,10 @@ local function addNpc(key, part)
 	end
 	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, 1) }
 	npcRigs[key] = r
-	local plot = part.Parent and part.Parent.Parent
-	local mine = plot and state and plot.Name == "Plot" .. state.slot
 	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
-		-- пользоваться можно только своими NPC: сервер всё равно проверяет делянку
-		prompt.Enabled = mine
+		-- NPC общие: сервер всё равно проверяет расстояние
+		prompt.Enabled = true
 		prompt.Triggered:Connect(function()
 			if dungeon or Ui.busy then
 				return
@@ -399,24 +405,21 @@ local function addNpc(key, part)
 		end)
 	end
 	local g = Instance.new("BillboardGui")
-	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 6.6, 0), 90, false
+	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 9.6, 0), 200, false
 	local t = Instance.new("TextLabel")
 	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
 	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
 	t.Parent = g
 	g.Parent = part
-	r.alert = mine and g or nil
+	r.alert = g
 end
 
 local function stepNpcs(dt, cam)
-	local plots = workspace:FindFirstChild("Plots")
-	for _, plot in plots and plots:GetChildren() or {} do
-		local f = plot:FindFirstChild("Npcs")
-		for _, part in f and f:GetChildren() or {} do
-			local key = plot.Name .. "/" .. part.Name
-			if not npcRigs[key] and state then
-				addNpc(key, part)
-			end
+	local street = workspace:FindFirstChild("Street")
+	local f = street and street:FindFirstChild("Npcs")
+	for _, part in f and f:GetChildren() or {} do
+		if not npcRigs[part.Name] and state then
+			addNpc(part.Name, part)
 		end
 	end
 	for key, r in npcRigs do
@@ -459,17 +462,32 @@ end
 
 local function addMob(info)
 	local hero = dungeon.hero
-	local boss = info.kind == "boss"
-	local rig = Rig.new(boss and hero.look or mobLook(info.kind, hero), Heroes.Elements[hero.element], info.scale)
+	local boss = info.kind == "boss" or info.kind == "colossus"
+	local look
+	if info.kind == "colossus" then
+		look = { colossus = true }
+	elseif info.kind == "crab" then
+		look = { crab = true }
+	else
+		look = boss and hero.look or mobLook(info.kind, hero)
+	end
+	local rig = Rig.new(look, dungeon.colors, info.scale)
 	rig.model.Parent = rigFolder
 	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = info.scale, boss = boss, face = Vector3.new(0, 0, 1) }
 	dungeon.mobs[info.id] = m
 	if boss then
 		dungeon.boss = m
-		Ui.bossBar(hero.id:upper() .. ", " .. hero.title, m.hp, m.max, Heroes.Rarities[hero.rarity].color)
-		Ui.toast("BOSS: " .. hero.id .. ", " .. hero.title, Heroes.Rarities[hero.rarity].color)
+		Ui.bossBar(dungeon.bossName, m.hp, m.max, dungeon.bossColor)
+		Ui.toast("BOSS: " .. dungeon.bossName, dungeon.bossColor)
 		Fx.addShake(1)
-		Fx.heroSound(hero.id, "summon")
+		if hero then
+			Fx.heroSound(hero.id, "summon")
+		else
+			Fx.sound("roar")
+		end
+		if dungeon.wb then
+			rig:setCracks(dungeon.phase == 3 and Color3.fromRGB(255, 50, 40) or dungeon.colors[1])
+		end
 	else
 		local g = Instance.new("BillboardGui")
 		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(70, 9), true, Vector3.new(0, info.kind == "slime" and 3 or 4.4 * info.scale, 0)
@@ -482,7 +500,7 @@ local function addMob(info)
 		m.bar = fill
 		g.Parent = rig.parts[5] or rig.parts[1]
 	end
-	Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * info.scale } }, Heroes.Elements[hero.element], "smash")
+	Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * math.min(info.scale, 3) } }, dungeon.colors, "smash")
 end
 
 local function dropMob(id, boom)
@@ -490,7 +508,7 @@ local function dropMob(id, boom)
 	if m then
 		dungeon.mobs[id] = nil
 		if boom then
-			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * m.scale } }, Heroes.Elements[dungeon.hero.element], "smash")
+			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * math.min(m.scale, 3) } }, dungeon.colors, "smash")
 		end
 		m.rig:destroy()
 	end
@@ -564,7 +582,9 @@ function on.rolled(id)
 end
 function on.note(text, color)
 	Ui.toast(text, color)
-	if color == "good" then
+	if color == "good" and text:sub(1, 7) == "Bought " then
+		Fx.sound("buy")
+	elseif color == "good" then
 		Fx.sound("good")
 	end
 end
@@ -611,7 +631,7 @@ function on.broke(userId, list, coins)
 		if b[3] then
 			local ore = Worlds.Ores[b[3]]
 			Ui.loot(ore.id, ore.name, ore.color:Lerp(Color3.new(1, 1, 1), 0.55), b[4] or 1)
-			Fx.sound("good")
+			Fx.sound("ore")
 		end
 	end
 end
@@ -624,9 +644,23 @@ end
 function on.dStart(info)
 	clearDungeon()
 	Ui.showGate(nil)
-	dungeon = { hero = Heroes.ById[info.hero], center = info.center, mobs = {} }
+	local hero = info.hero and Heroes.ById[info.hero]
+	dungeon = { hero = hero, center = info.center, mobs = {}, wb = info.wb, phase = 1 }
+	if hero then
+		dungeon.colors = Heroes.Elements[hero.element]
+		dungeon.bossName = hero.id:upper() .. ", " .. hero.title
+		dungeon.bossColor = Heroes.Rarities[hero.rarity].color
+	else
+		dungeon.colors = { Color3.fromHex("1FC7B6"), Color3.fromHex("FF8A7A") }
+		dungeon.bossName = (info.name or "World Boss"):upper()
+		dungeon.bossColor = Color3.fromHex("1FC7B6")
+	end
 	Ui.dungeon(true)
+	Fx.sound("dungeon")
 	Ui.dungeonHp(info.hp, info.hp)
+	if info.wb then
+		Ui.dungeonWave({ text = "WORLD BOSS" })
+	end
 	showTarget(nil)
 end
 function on.dSpawn(info)
@@ -642,6 +676,9 @@ function on.dWave(i)
 end
 function on.dHp(hp, max, dmg)
 	Ui.dungeonHp(hp, max)
+	if not dmg or dmg <= 0 then
+		return
+	end
 	Fx.addShake(0.6)
 	Fx.sound("hurt")
 	local root = rootOf(player)
@@ -649,16 +686,17 @@ function on.dHp(hp, max, dmg)
 		Fx.text(root.Position + Vector3.new(0, 4, 0), "-" .. math.ceil(dmg), Color3.fromRGB(255, 70, 70), 26)
 	end
 end
-function on.dHit(id, dmg, hp, crit)
+function on.dHit(id, dmg, hp, crit, max)
 	local m = dungeon and dungeon.mobs[id]
 	if not m then
 		return
 	end
 	m.hp = hp
-	Fx.text(m.pos + Vector3.new(0, 4.5 * m.scale, 0), fmt(dmg) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 200, 60) or Color3.new(1, 1, 1), crit and 36 or 25)
-	Fx.chunks(m.pos + Vector3.new(0, 2.5 * m.scale, 0), Heroes.Elements[dungeon.hero.element][2], 2, 20, Enum.Material.Neon, 0.5)
+	m.max = max or m.max
+	if dmg > 0 then Fx.text(m.pos + Vector3.new(0, 4.5 * m.scale, 0), fmt(dmg) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 200, 60) or Color3.new(1, 1, 1), crit and 36 or 25) end
+	Fx.chunks(m.pos + Vector3.new(0, 2.5 * m.scale, 0), dungeon.colors[2], 2, 20, Enum.Material.Neon, 0.5)
 	if m.boss then
-		Ui.bossBar(dungeon.hero.id:upper() .. ", " .. dungeon.hero.title, hp, m.max, Heroes.Rarities[dungeon.hero.rarity].color)
+		Ui.bossBar(dungeon.bossName, hp, m.max, dungeon.bossColor)
 	elseif m.bar then
 		m.bar.Size = UDim2.fromScale(math.clamp(hp / m.max, 0, 1), 1)
 	end
@@ -679,7 +717,15 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 		return
 	end
 	Fx.warn(shapes, delay)
-	Fx.text(m.pos + Vector3.new(0, 6.4 * m.scale, 0), name .. "!", Heroes.Elements[element][2], 32)
+	if name ~= "" then
+		Fx.text(m.pos + Vector3.new(0, 6.4 * m.scale, 0), name .. "!", Heroes.Elements[element][2], 32)
+	end
+	if #shapes == 0 then
+		return m.rig:castSkill()
+	end
+	if d.wb and name ~= "" then
+		Fx.sound("warn")
+	end
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, Heroes.Elements[element], delay)
 	end
@@ -690,7 +736,7 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 	end)
 	task.delay(delay, function()
 		if dungeon == d and d.mobs[id] then
-			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero.id, turn == 2 and "s2" or "s1")
+			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero and d.hero.id, turn == 2 and "s2" or "s1")
 		end
 	end)
 end
@@ -703,9 +749,61 @@ function on.dEnd(win, id, kind, n)
 		Ui.toast("Defeated! Level up and try again", "bad")
 	end
 end
+
+-- мировой босс
+local inkFrame
+function on.wbPhase(phase, rage)
+	if not dungeon or not dungeon.wb then
+		return
+	end
+	local changed = dungeon.phase ~= phase
+	dungeon.phase = phase
+	local red = Color3.fromRGB(255, 50, 40)
+	if dungeon.boss then
+		dungeon.boss.rig:setCracks(phase == 3 and red or dungeon.colors[1])
+	end
+	Ui.dungeonWave({ text = rage and "RAGE!" or "PHASE " .. phase .. " / 3" })
+	if rage then
+		Ui.toast("The Colossus is enraged! Debris is falling!", "bad")
+		Fx.sound("roar", 0.8)
+	elseif changed and phase > 1 then
+		Ui.toast("PHASE " .. phase .. "! Faster attacks!", "bad")
+		Fx.sound("roar")
+		Fx.addShake(1)
+	end
+end
+function on.wbEnd(coins, share, survived)
+	Fx.sound("win")
+	Ui.toast("CORAL COLOSSUS DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
+end
+-- удар отбросил или подтянул игрока
+function on.push(v)
+	local root = rootOf(player)
+	if root and typeof(v) == "Vector3" then
+		root.AssemblyLinearVelocity = v
+	end
+end
+-- чернила: экран темнеет, красные зоны всё равно видно
+function on.ink(t)
+	if not inkFrame then
+		local g = Instance.new("ScreenGui")
+		g.Name, g.IgnoreGuiInset, g.DisplayOrder = "Ink", true, -1
+		inkFrame = Instance.new("Frame")
+		inkFrame.Size, inkFrame.BorderSizePixel = UDim2.fromScale(1, 1), 0
+		inkFrame.BackgroundColor3 = Color3.fromRGB(10, 8, 30)
+		inkFrame.BackgroundTransparency = 1
+		inkFrame.Parent = g
+		g.Parent = player:WaitForChild("PlayerGui")
+	end
+	inkFrame.BackgroundTransparency = 0.4
+	game:GetService("TweenService"):Create(inkFrame, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
+end
 function on.dGone()
 	clearDungeon()
 	closedGate = nil
+	if inkFrame then
+		inkFrame.BackgroundTransparency = 1
+	end
 end
 
 S2C.OnClientEvent:Connect(function(kind, ...)

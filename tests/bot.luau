@@ -1,10 +1,19 @@
--- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида
+-- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида, live
+-- live: грубая модель живого игрока. Числа в LIVE - это предположение, на людях их не мерили.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local V3, CF = roblox.Vector3, roblox.CFrame
 local E = require("./env")
 CF = E.CF
 local LIMIT, DODGE = tonumber(process.args[1]) or 600, process.args[2] ~= "nododge"
+local LIVE = process.args[5] == "live" and {
+	dig = 0.65, -- доля времени, когда игрок копает, а не ходит и не смотрит по сторонам
+	skill = 1.5, -- раз в столько секунд вспоминает про скиллы
+	think = 10, -- раз в столько секунд открывает прокачку
+	react = 0.4, -- через столько секунд замечает красную зону
+	pause = 10, -- смотрит награду после данжа
+	walk = 30, -- дорога к Кузнецу и обратно
+} or nil
 E.skipRigs = true
 E.seed = tonumber(process.args[4]) or 0
 local game = E.load("DigForHeroes.rbxl")
@@ -26,13 +35,17 @@ local function click(text)
 end
 assert(click("SUMMON YOUR HERO"), "no summon button"); run(12)
 assert(click("START DIGGING"), "no start button")
+local autoOn = false
+local setAuto = Ui.setAuto
+function Ui.setAuto(on) autoOn = on; setAuto(on) end
 Ui.onAuto()
+local restUntil, nextSkill = 0, 0
 local S = game.ReplicatedStorage
 local H, B, R = E.req(S.Shared.Heroes), E.req(S.Shared.Balance), E.req(S.Shared.Relics)
 local zones = {}
 E.sig(S.S2C, "OnClientEvent"):Connect(function(k, a, b, c, d, e, f)
-	if k == "dCast" then table.insert(zones, { b, E.now + f }) end
-	if k == "dEnd" then print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
+	if k == "dCast" then table.insert(zones, { b, E.now + f, E.now + (LIVE and LIVE.react or 0) }) end
+	if k == "dEnd" then if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
 	if k == "worldClear" then print(string.format("=== %.0fs (%.1f min) WORLD %d CLEAR", E.now, E.now / 60, a)) end
 end)
 local dbg
@@ -44,14 +57,21 @@ while E.now < LIMIT do
 	local s = Ui.state
 	local root = E.player.Character:FindFirstChild("HumanoidRootPart")
 	local inD = E.player:GetAttribute("InDungeon")
-	Ui.onSkill(1); Ui.onSkill(2)
+	if not LIVE then
+		Ui.onSkill(1); Ui.onSkill(2)
+	else
+		if E.now >= nextSkill and (inD or autoOn) then nextSkill = E.now + LIVE.skill; Ui.onSkill(1); Ui.onSkill(2) end
+		-- вне данжа копает часть каждых 20 секунд, остальное время ходит
+		local dig = E.now >= restUntil and E.now % 20 < 20 * LIVE.dig
+		if not Ui.busy and autoOn ~= (inD or dig) then Ui.onAuto() end
+	end
 	if inD then
 		local pos = root.CFrame.Position
 		local best, bd
 		for _, r in game.Workspace.Rigs:GetChildren() do end
 		local want
 		for i = #zones, 1, -1 do if zones[i][2] < E.now then table.remove(zones, i) end end
-		if DODGE and zones[1] then
+		if DODGE and zones[1] and E.now >= zones[1][3] then
 			local Sh = E.req(S.Shared.SkillShapes)
 			if Sh.hits(zones[1][1], pos, 1, true) then
 				local dd
@@ -67,16 +87,16 @@ while E.now < LIMIT do
 			if d.Magnitude > 0.5 then root.CFrame = CF.new(pos + d.Unit * math.min(22 * DT, d.Magnitude)) end
 		end
 	else zones = {}
-		if root.CFrame.Position.Y > 1001 then local m = E.player and game.Workspace.Plots.Plot1 ; root.CFrame = CF.new(-150 , 1006, -59) end
+		if root.CFrame.Position.Y > 1001 then local o = game.Workspace.Plots.Plot1:GetAttribute("Origin"); root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end
 	end
 	if E.now > nextThink then
-		nextThink = E.now + 1
+		nextThink = E.now + (LIVE and LIVE.think or 1)
 		if click("AWESOME") then run(0.3) end
 		if not inD then
 			local pw, need = B.power(s.equipped, s.heroes[s.equipped]), 0
 			for _, l in gui:GetDescendants() do if l:IsA("TextLabel") and l.Text:find("Recommended") and vis(l) then local n, u = l.Text:match("Recommended ([%d%.]+)(%a*)"); need = tonumber(n) * (({ K = 1e3, M = 1e6 })[u] or 1) end end
 			if pw < need * 0.45 and click("BREAK IT") then run(0.4) elseif need > 0 and click("ENTER") then run(0.4) end
-			if click("FLY THERE") then run(1); Ui.onAuto() end
+			if click("FLY THERE") then run(1); if not autoOn then Ui.onAuto() end end
 			local eq = s.equipped
 			local bestId, bp = eq, 0
 			for id, e in s.heroes do local p = H.rarity(id).base * (1 + 0.3 * e.s) * (id == eq and 1.7 or 1); if p > bp then bestId, bp = id, p end end
@@ -90,10 +110,12 @@ while E.now < LIMIT do
 				local e = s.heroes[bestId]; local cur = e.r[r.slot] and R.ById[e.r[r.slot]].bonus or 0
 				if ok and r.bonus > cur then table.insert(want, r.id) end
 			end
-			if #want > 0 then
-				local back = root.CFrame; root.CFrame = game.Workspace.Plots.Plot1.Npcs.smith.CFrame + V3.new(0, 0, 3)
+			if #want > 0 and not E.player:GetAttribute("InDungeon") then
+				local back = root.CFrame; root.CFrame = game.Workspace.Street.Npcs.smith.CFrame + V3.new(0, 0, 3)
 				for _, id in want do S.C2S:FireServer("craft", id) end
+				print(string.format("  %5.0fs craft %s", E.now, table.concat(want, ",")))
 				run(0.2); root.CFrame = back
+				if LIVE then restUntil = E.now + LIVE.walk end
 			end
 		end
 		if not inD and not Ui.open and E.now > (dbg or 0) then dbg = E.now + 1 end

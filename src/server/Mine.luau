@@ -41,28 +41,161 @@ local function folder(name, parent)
 	return f
 end
 
+-- Раскладка: дорога идёт вдоль X, начало (спавн, NPC, портал) на западном конце.
+-- Острова стоят по обе стороны дороги, по 4 с каждой, между островом и дорогой море и мостик.
+local ROAD = 18 -- половина ширины дороги
+local BRIDGE = 16 -- длина мостика
+local EDGE = HALF + BORDER -- от центра острова до края
+local ROAD_X0, ROAD_X1 = -310, 210 -- начало и конец дороги
+Mine.ROAD, Mine.BRIDGE, Mine.EDGE, Mine.HALF, Mine.ROAD_X0 = ROAD, BRIDGE, EDGE, HALF, ROAD_X0
+
+-- места выдаются парами от начала дороги: 1 и 2 ближе всех к спавну
 function Mine.origin(slot)
-	local col = (slot - 1) % 4
-	local row = slot <= 4 and -1 or 1
-	return Vector3.new((col - 1.5) * 100, TOP, row * (18 + BORDER + HALF)), row
+	local col = (slot - 1) // 2
+	local row = slot % 2 == 1 and -1 or 1
+	return Vector3.new(-150 + col * 100, TOP, row * (ROAD + BRIDGE + EDGE)), row
 end
 
+-- море вокруг островов: прямоугольники воды в обход всех 8 островов (в шахту вода не попадает)
+local patches = {}
+local npcParts = {}
+local buildNpcs -- ниже, рядом с NPC
+local function buildSea(f)
+	local color = Color3.fromHex("1E9BD7")
+	local X0, X1, Z = -420, 330, 330
+	local zIn, zOut = ROAD + BRIDGE, ROAD + BRIDGE + EDGE * 2
+	local function water(x0, x1, z0, z1)
+		local p = block(f, Vector3.new(x1 - x0, 1, z1 - z0), CFrame.new((x0 + x1) / 2, TOP - 1.7, (z0 + z1) / 2), color, Enum.Material.Glass)
+		p.Transparency, p.CastShadow, p.CanCollide, p.CanQuery = 0.2, false, false, false
+		p.Name = "Sea"
+		return p
+	end
+	water(X0, X1, -zIn, zIn)
+	-- заплатки на месте свободных островов: убираются, когда остров занят
+	for slot = 1, Config.MaxPlots do
+		local o = Mine.origin(slot)
+		patches[slot] = water(o.X - EDGE, o.X + EDGE, o.Z - EDGE, o.Z + EDGE)
+	end
+	for _, s in { -1, 1 } do
+		local a, b = math.min(s * zOut, s * Z), math.max(s * zOut, s * Z)
+		water(X0, X1, a, b)
+		local za, zb = math.min(s * zIn, s * zOut), math.max(s * zIn, s * zOut)
+		local x = X0
+		for col = 0, 3 do
+			local cx = -150 + col * 100
+			water(x, cx - EDGE, za, zb)
+			x = cx + EDGE
+		end
+		water(x, X1, za, zb)
+	end
+end
+
+
+-- портал к мировому боссу на площади в начале дороги. Таймер на табличке обновляет WorldBoss.
+local function buildPortal(parent)
+	local c = Vector3.new(ROAD_X0 + 30, TOP, 0)
+	local face = CFrame.lookAt(c, c + Vector3.new(1, 0, 0))
+	local ring, deep = Color3.fromHex("1FC7B6"), Color3.fromHex("0B3D4A")
+	block(parent, Vector3.new(26, 2, 6), face * CFrame.new(0, 1, 0), Color3.fromHex("5C6066"), Enum.Material.Slate)
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		local p = block(parent, Vector3.new(2, 3.4, 2), face * CFrame.new(math.cos(a) * 10, 13 + math.sin(a) * 10, 0) * CFrame.Angles(0, 0, a), i % 2 == 0 and ring or Color3.fromHex("FFCF33"), Enum.Material.Neon)
+		p.CanCollide = false
+	end
+	for _, x in { -11, 11 } do
+		block(parent, Vector3.new(3, 14, 3), face * CFrame.new(x, 7, 0), Color3.fromHex("8C8F94"), Enum.Material.Brick)
+	end
+	local core = block(parent, Vector3.new(18, 18, 0.6), face * CFrame.new(0, 13, 0), deep, Enum.Material.Neon)
+	core.Transparency, core.CanCollide = 0.35, false
+	core.Name = "Portal"
+	local light = Instance.new("PointLight")
+	light.Range, light.Brightness, light.Color = 40, 2, ring
+	light.Parent = core
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Enter"
+	prompt.ObjectText = "World Boss"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 18
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Send", "wb")
+	prompt.Parent = core
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "Tag"
+	bb.Size = UDim2.fromOffset(300, 90)
+	bb.StudsOffset = Vector3.new(0, 16, 0)
+	bb.MaxDistance = 400
+	bb.LightInfluence = 0
+	for i, info in { { "Title", "WORLD BOSS", Color3.fromHex("FF5A5A"), 0, 0.6 }, { "Timer", "Next in 15:00", Color3.new(1, 1, 1), 0.6, 0.4 } } do
+		local t = Instance.new("TextLabel")
+		t.Name = info[1]
+		t.BackgroundTransparency = 1
+		t.Position = UDim2.fromScale(0, info[4])
+		t.Size = UDim2.fromScale(1, info[5])
+		t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true
+		t.TextColor3 = info[3]
+		t.TextStrokeTransparency = 0
+		t.Text = info[2]
+		t.Parent = bb
+	end
+	bb.Parent = core
+end
 -- общая дорога между делянками
 function Mine.buildStreet()
 	local f = folder("Street", workspace)
-	block(f, Vector3.new(400, 6, 36), CFrame.new(0, TOP - 3, 0), Color3.fromHex("D9C9A3"), Enum.Material.Cobblestone)
-	for _, z in { -17, 17 } do
-		block(f, Vector3.new(400, 1, 2), CFrame.new(0, TOP + 0.3, z), Color3.fromHex("8B6B4A"), Enum.Material.WoodPlanks)
+	local len, mid = ROAD_X1 - ROAD_X0, (ROAD_X0 + ROAD_X1) / 2
+	block(f, Vector3.new(len, 6, ROAD * 2), CFrame.new(mid, TOP - 3, 0), Color3.fromHex("D9C9A3"), Enum.Material.Cobblestone)
+	-- площадь в начале дороги
+	block(f, Vector3.new(90, 6, 70), CFrame.new(ROAD_X0 + 45, TOP - 3.02, 0), Color3.fromHex("C9B48A"), Enum.Material.Cobblestone)
+	-- бортики с проходами к мостикам
+	for _, z in { -(ROAD - 1), ROAD - 1 } do
+		local x = ROAD_X0 + 90
+		for col = 0, 3 do
+			local cx = -150 + col * 100
+			block(f, Vector3.new(cx - 5 - x, 1, 2), CFrame.new((x + cx - 5) / 2, TOP + 0.3, z), Color3.fromHex("8B6B4A"), Enum.Material.WoodPlanks)
+			x = cx + 5
+		end
+		block(f, Vector3.new(ROAD_X1 - x, 1, 2), CFrame.new((x + ROAD_X1) / 2, TOP + 0.3, z), Color3.fromHex("8B6B4A"), Enum.Material.WoodPlanks)
 	end
-	for i = -4, 4 do
-		for _, z in { -13.5, 13.5 } do
-			local x = i * 44
+	-- фонари между мостиками, чтобы не загораживали проход
+	for x = -250, 200, 50 do
+		for _, z in (x + 150) % 100 ~= 0 and { -13.5, 13.5 } or {} do
 			block(f, Vector3.new(1, 10, 1), CFrame.new(x, TOP + 5, z), Color3.fromHex("3A3F4D"), Enum.Material.Metal)
 			local lamp = block(f, Vector3.new(2.2, 2.2, 2.2), CFrame.new(x, TOP + 11, z), Color3.fromHex("FFE7A0"), Enum.Material.Neon)
 			local l = Instance.new("PointLight")
 			l.Range, l.Brightness, l.Color = 22, 1, lamp.Color
 			l.Parent = lamp
 		end
+	end
+	buildSea(f)
+	buildNpcs(f)
+	buildPortal(f)
+end
+
+-- стоит ли точка над своим островом или в своей шахте
+function Mine:onIsland(p)
+	local r = p - self.org
+	return math.abs(r.X) <= EDGE + 1 and math.abs(r.Z) <= EDGE + 1
+end
+
+-- мостик от дороги до острова
+function Mine:buildBridge()
+	local f = folder("Bridge", self.folder)
+	local o, row = self.org, self.row
+	local z0, z1 = row * ROAD, row * (ROAD + BRIDGE)
+	local cz = (z0 + z1) / 2
+	local plank = Color3.fromHex("9C7444")
+	for i = 0, BRIDGE / 2 - 1 do
+		local z = z0 + row * (i * 2 + 1)
+		block(f, Vector3.new(8, 0.8, 1.8), CFrame.new(o.X, TOP - 0.4, z), i % 2 == 0 and plank or Color3.fromHex("8A6438"), Enum.Material.WoodPlanks)
+	end
+	for _, s in { -1, 1 } do
+		for _, z in { z0 + row * 0.5, cz, z1 - row * 0.5 } do
+			block(f, Vector3.new(0.6, 3.4, 0.6), CFrame.new(o.X + s * 4.2, TOP + 1.2, z), Color3.fromHex("5A3A1E"), Enum.Material.Wood)
+		end
+		local rope = block(f, Vector3.new(0.25, 0.25, BRIDGE), CFrame.new(o.X + s * 4.2, TOP + 2.6, cz), Color3.fromHex("D9C29A"), Enum.Material.Fabric)
+		rope.CanCollide = false
 	end
 end
 
@@ -73,17 +206,21 @@ function Mine.new(player, slot, hooks)
 	self.rng = Random.new()
 	self.folder = folder("Plot" .. slot, workspace.Plots)
 	self.folder:SetAttribute("Owner", player.UserId)
-	self:buildNpcs()
+	self.folder:SetAttribute("Origin", self.org)
+	if patches[slot] then
+		patches[slot].Parent = nil
+	end
+	self:buildBridge()
 	self:setWorld(1)
 	return self
 end
 
--- NPC у спавна. Сервер ставит невидимую опору с ProximityPrompt и табличкой, модель рисует клиент через Rig.
-function Mine:buildNpcs()
-	local f = folder("Npcs", self.folder)
-	self.npcs = {}
+-- NPC в начале дороги, общие для всех. Сервер ставит невидимую опору с ProximityPrompt и табличкой,
+-- модель рисует клиент через Rig. Над каждым навес, чтобы было видно издалека.
+function buildNpcs(parent)
+	local f = folder("Npcs", parent)
 	for _, n in Npcs.List do
-		local feet = Npcs.feet(self.org, self.row, n)
+		local feet = Npcs.feet(n, TOP)
 		local p = block(nil, Vector3.new(2.6, 5.4, 2.6), feet * CFrame.new(0, 2.7, 0), Color3.new(1, 1, 1))
 		p.Name = n.id
 		p.Transparency = 1
@@ -99,14 +236,15 @@ function Mine:buildNpcs()
 		prompt.Parent = p
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "Tag"
-		bb.Size = UDim2.fromOffset(200, 52)
-		bb.StudsOffset = Vector3.new(0, 4.6, 0)
-		bb.MaxDistance = 90
+		bb.Size = UDim2.fromOffset(240, 64)
+		bb.StudsOffset = Vector3.new(0, 7.4, 0)
+		bb.MaxDistance = 320
+		bb.LightInfluence = 0
 		for i, text in { n.name, n.sub } do
 			local t = Instance.new("TextLabel")
 			t.BackgroundTransparency = 1
-			t.Position = UDim2.fromScale(0, i == 1 and 0 or 0.58)
-			t.Size = UDim2.fromScale(1, i == 1 and 0.58 or 0.42)
+			t.Position = UDim2.fromScale(0, i == 1 and 0 or 0.6)
+			t.Size = UDim2.fromScale(1, i == 1 and 0.6 or 0.4)
 			t.Font = Enum.Font.FredokaOne
 			t.TextScaled = true
 			t.TextColor3 = i == 1 and n.color or Color3.new(1, 1, 1)
@@ -116,13 +254,20 @@ function Mine:buildNpcs()
 		end
 		bb.Parent = p
 		p.Parent = f
-		self.npcs[n.id] = p
+		npcParts[n.id] = p
+		-- навес за спиной NPC, у самого края дороги
+		local back = feet * CFrame.new(0, 0, 3.2)
+		for _, s in { -3, 3 } do
+			block(parent, Vector3.new(0.6, 8, 0.6), back * CFrame.new(s, 4, 0), Color3.fromHex("5A3A1E"), Enum.Material.Wood)
+		end
+		block(parent, Vector3.new(7.4, 0.5, 4.4), back * CFrame.new(0, 8.2, -1.6) * CFrame.Angles(math.rad(-12), 0, 0), n.colors[1], Enum.Material.Fabric)
+		block(parent, Vector3.new(6, 1.2, 1.6), back * CFrame.new(0, 0.6, 0), Color3.fromHex("8B6B4A"), Enum.Material.WoodPlanks)
 	end
 end
 
 -- стоит ли игрок рядом с NPC
-function Mine:nearNpc(id, pos, range)
-	local p = self.npcs[id]
+function Mine.nearNpc(id, pos, range)
+	local p = npcParts[id]
 	return p ~= nil and (p.Position - pos).Magnitude <= range
 end
 
@@ -190,9 +335,11 @@ function Mine:buildIsland()
 	end
 	-- табличка
 	local front = -self.row
-	local sign = block(f, Vector3.new(16, 5, 1), CFrame.new(o + Vector3.new(-18, 6, front * (mid + 3))), Color3.fromHex("2A2438"), Enum.Material.WoodPlanks)
-	for _, x in { -6, 6 } do
-		block(f, Vector3.new(1, 5, 1), CFrame.new(o + Vector3.new(-18 + x, 1.5, front * (mid + 3))), Color3.fromHex("6B4A2F"), Enum.Material.Wood)
+	-- у входа на мостик, со стороны дороги
+	local sz = front * (EDGE + BRIDGE + ROAD - 3)
+	local sign = block(f, Vector3.new(11, 4.4, 0.8), CFrame.new(o + Vector3.new(11, 4.6, sz)), Color3.fromHex("2A2438"), Enum.Material.WoodPlanks)
+	for _, x in { -4.5, 4.5 } do
+		block(f, Vector3.new(0.8, 3, 0.8), CFrame.new(o + Vector3.new(11 + x, 1.2, sz)), Color3.fromHex("6B4A2F"), Enum.Material.Wood)
 	end
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local g = Instance.new("SurfaceGui")
@@ -212,32 +359,21 @@ function Mine:buildIsland()
 	self:buildProps(w)
 end
 
--- море вокруг острова: сзади и по бокам, спереди дорога.
--- Соседние делянки стоят через 100, поэтому море каждой занимает свою полосу и не перекрывается.
+-- берег пиратского мира: пена и лодка. Сама вода общая, её строит buildStreet.
 function Mine:buildSea(w)
 	local f, o, back = self.deco, self.org, self.row
 	local edge = HALF + BORDER
-	local col = (self.slot - 1) % 4
-	local x0, x1 = -50 - (col == 0 and 250 or 0), 50 + (col == 3 and 250 or 0)
-	local depth = 220
 	local y = -1.7
-	local function water(a, b, z0, z1, color, tr)
-		local p = block(f, Vector3.new(b - a, 1, math.abs(z1 - z0)), CFrame.new(o + Vector3.new((a + b) / 2, y, (z0 + z1) / 2)), color, Enum.Material.Glass)
-		p.Transparency = tr
-		p.CastShadow = false
-		return p
-	end
-	water(x0, x1, back * edge, back * (edge + depth), w.sea, 0.2)
-	water(x0, -edge, -edge, edge, w.sea, 0.2)
-	water(edge, x1, -edge, edge, w.sea, 0.2)
 	-- пена у берега
 	local foam = Color3.fromHex("E8FBFF")
 	for _, s in { -1, 1 } do
 		local p = block(f, Vector3.new(2.5, 0.3, edge * 2), CFrame.new(o + Vector3.new(s * (edge + 1.25), y + 0.55, 0)), foam, Enum.Material.SmoothPlastic)
 		p.Transparency, p.CanCollide = 0.35, false
 	end
-	local p = block(f, Vector3.new(edge * 2 + 5, 0.3, 2.5), CFrame.new(o + Vector3.new(0, y + 0.55, back * (edge + 1.25))), foam, Enum.Material.SmoothPlastic)
-	p.Transparency, p.CanCollide = 0.35, false
+	for _, s in { -1, 1 } do
+		local p = block(f, Vector3.new(edge * 2 + 5, 0.3, 2.5), CFrame.new(o + Vector3.new(0, y + 0.55, s * back * (edge + 1.25))), foam, Enum.Material.SmoothPlastic)
+		p.Transparency, p.CanCollide = 0.35, false
+	end
 	-- лодка вдалеке
 	local boat = CFrame.new(o + Vector3.new(18, y + 1, back * (edge + 40))) * CFrame.Angles(0, 0.4, 0)
 	block(f, Vector3.new(5, 1.6, 12), boat, Color3.fromHex("7A4A26"), Enum.Material.WoodPlanks)
@@ -517,6 +653,10 @@ function Mine:spawnCFrame()
 end
 
 function Mine:destroy()
+	local patch = patches[self.slot]
+	if patch then
+		patch.Parent = workspace:FindFirstChild("Street")
+	end
 	self.folder:Destroy()
 end
 

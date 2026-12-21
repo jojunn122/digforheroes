@@ -29,37 +29,30 @@ local function tween(o, t, props, style, dir)
 	return tw
 end
 
-local sounds = {
-	hit = { "rbxasset://sounds/snap.mp3", 0.25, 0.7 },
-	crunch = { "rbxasset://sounds/collide.wav", 0.5, 0.9 },
-	boom = { "rbxasset://sounds/impact_explosion_03.mp3", 0.45, 1 },
-	slash = { "rbxasset://sounds/swordslash.wav", 0.35, 0.9 },
-	beam = { "rbxasset://sounds/Rocket shot.wav", 0.35, 1.2 },
-	ui = { "rbxasset://sounds/clickfast.wav", 0.4, 1 },
-	good = { "rbxasset://sounds/electronicpingshort.wav", 0.35, 1.2 },
-	win = { "rbxasset://sounds/victory.wav", 0.5, 1 },
-	hurt = { "rbxasset://sounds/uuhhh.mp3", 0.35, 1.2 },
-}
+-- все номера звуков лежат в Shared/Sounds
+local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Sounds)
 local last = {}
+local function play(d, vol, speed, life)
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume = Sounds.id(d), vol
+	s.PlaybackSpeed = speed
+	s.Parent = SoundService
+	s:Play()
+	Debris:AddItem(s, life)
+end
 function Fx.sound(name, pitch)
-	local d = sounds[name]
+	local d = Sounds.Game[name]
 	if not d or os.clock() - (last[name] or 0) < 0.05 then
 		return
 	end
 	last[name] = os.clock()
-	local s = Instance.new("Sound")
-	s.SoundId, s.Volume = d[1], d[2]
-	s.PlaybackSpeed = d[3] * (pitch or rng:NextNumber(0.9, 1.1))
-	s.Parent = SoundService
-	s:Play()
-	Debris:AddItem(s, 4)
+	play(d, d.vol, d.speed * (pitch or rng:NextNumber(0.9, 1.1)), 4)
 end
 
 -- звук героя: key = s1 | s2 | summon. pos: где звучит (тише вдали)
-local Heroes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Heroes)
 function Fx.heroSound(id, key, pos)
-	local hero = Heroes.ById[id]
-	local d = hero and hero.sfx and hero.sfx[key]
+	local set = Sounds.Hero[id]
+	local d = set and set[key]
 	if not d then
 		return
 	end
@@ -71,12 +64,7 @@ function Fx.heroSound(id, key, pos)
 			return
 		end
 	end
-	local s = Instance.new("Sound")
-	s.SoundId, s.Volume = Heroes.soundId(d), vol
-	s.PlaybackSpeed = d.speed * rng:NextNumber(0.97, 1.03)
-	s.Parent = SoundService
-	s:Play()
-	Debris:AddItem(s, 2.5)
+	play(d, vol, d.speed * rng:NextNumber(0.97, 1.03), 4)
 end
 
 function Fx.addShake(k, pos)
@@ -164,7 +152,12 @@ function Fx.burst(shapes, colors, kind, heroId, key)
 	local c1, c2 = colors[1], colors[2]
 	for i, s in shapes do
 		task.delay(kind == "storm" and (i - 1) * 0.05 or 0, function()
-			if s.b then
+			if s.inner then
+				for k = 1, 10 do
+					local ang = k / 10 * math.pi * 2
+					ball(s.a + Vector3.new(math.cos(ang), 0, math.sin(ang)) * (s.r + s.inner) / 2, (s.r - s.inner) * 0.4, c1, c2)
+				end
+			elseif s.b then
 				capsule(s.a, s.b, s.r, c1, c2)
 			elseif kind == "slash" then
 				local p = part(Vector3.new(s.r * 0.35, 0.5, s.r * 2), CFrame.new(s.a) * CFrame.Angles(0, (i - 3) * 0.5 + math.pi / 2, 0), c2, 0)
@@ -184,7 +177,7 @@ function Fx.burst(shapes, colors, kind, heroId, key)
 	if heroId then
 		Fx.heroSound(heroId, key, shapes[1].a)
 	else
-		Fx.sound(kind == "slash" and "slash" or kind == "beam" and "beam" or "boom")
+		Fx.sound(kind == "slash" and "slash" or kind == "beam" and "beam" or "heavy")
 	end
 end
 
@@ -204,6 +197,21 @@ function Fx.warn(shapes, t)
 	local red = Color3.fromRGB(255, 45, 45)
 	for _, s in shapes do
 		local size, cf
+		if s.inner then
+			-- кольцо: красные сегменты между inner и r, в центре безопасно
+			local n = 28
+			local w, mid = s.r - s.inner, (s.r + s.inner) / 2
+			for i = 1, n do
+				local ang = i / n * math.pi * 2
+				local cf = CFrame.new(s.a + Vector3.new(math.cos(ang) * mid, 0.25, math.sin(ang) * mid)) * CFrame.Angles(0, -ang, 0)
+				local p = part(Vector3.new(w, 0.2, mid * 2 * math.pi / n + 0.3), cf, red, 0.6)
+				local f = part(Vector3.new(0.2, 0.24, mid * 2 * math.pi / n + 0.3), cf * CFrame.new(-w / 2, 0, 0), red, 0.35)
+				tween(f, t, { Size = Vector3.new(w, 0.24, f.Size.Z), CFrame = cf }, Enum.EasingStyle.Linear)
+				Debris:AddItem(p, t)
+				Debris:AddItem(f, t)
+			end
+			continue
+		end
 		if s.b and (Vector3.new(s.b.X, 0, s.b.Z) - Vector3.new(s.a.X, 0, s.a.Z)).Magnitude > 1 then
 			local len = (s.b - s.a).Magnitude
 			cf = CFrame.lookAt((s.a + s.b) / 2 + Vector3.new(0, 0.25, 0), s.b + Vector3.new(0, 0.25, 0))

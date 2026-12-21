@@ -176,7 +176,7 @@ roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 end)
 
 -- Random
-local RandomM = { new = function(seed)
+local RandomM; RandomM = { new = function(seed)
 	local x = (seed or (ids * 7919 + 12345 + (E.seed or 0) * 104729)) % 2147483647; if x == 0 then x = 1 end
 	local r = {}
 	local function nx() x = (x * 48271) % 2147483647; return x / 2147483647 end
@@ -186,6 +186,7 @@ local RandomM = { new = function(seed)
 	return r
 end }
 
+E.Random = RandomM
 function E.load(path)
 	E.game = roblox.deserializePlace(fs.readFile(path))
 	local game = E.game

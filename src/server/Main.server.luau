@@ -88,6 +88,14 @@ local function applyLooks(player, p)
 	end
 end
 
+
+-- мировой босс: один на сервер
+local WorldBoss = require(script.Parent.WorldBoss)
+local boss
+local function rootPos(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root and root.Position
+end
 local function sendState(player)
 	local p, s = Data.get(player), sessions[player]
 	if p and s then
@@ -165,7 +173,7 @@ local function reward(player, broken)
 	local coins, show, coreBroken, deepest = 0, {}, false, 0
 	for _, b in broken do
 		local c = b.c
-		coins += Balance.blockCoins(c.max)
+		coins += Balance.blockCoins(c.max, p.world, c.y)
 		deepest = math.max(deepest, c.y + 1)
 		local n
 		if c.ore then
@@ -240,7 +248,7 @@ local function startDungeon(player, gate)
 	local id, e = current(p)
 	local ch = player.Character
 	local root = ch and ch:FindFirstChild("HumanoidRootPart")
-	if s.dungeon or not id or not root then
+	if s.dungeon or s.wb or not id or not root then
 		return
 	end
 	s.back = root.CFrame
@@ -263,6 +271,57 @@ local function startDungeon(player, gate)
 	teleport(player, s.dungeon:entry())
 end
 
+
+local function leaveBoss(player, s, text)
+	if s and s.wb then
+		s.wb = nil
+		player:SetAttribute("InBoss", false)
+		teleport(player, s.mine:spawnCFrame())
+		if text then
+			note(player, text, "bad")
+		end
+	end
+end
+
+boss = WorldBoss.new({
+	portal = workspace.Street:FindFirstChild("Portal", true),
+	pos = rootPos,
+	send = function(player, ...)
+		S2C:FireClient(player, ...)
+	end,
+	sendPos = function(player, list)
+		PosEvent:FireClient(player, list)
+	end,
+	push = function(player, v)
+		S2C:FireClient(player, "push", v)
+	end,
+	down = function(player)
+		leaveBoss(player, sessions[player], "Knocked out! Heal up and come back")
+	end,
+	out = function(player)
+		leaveBoss(player, sessions[player])
+	end,
+	maxHp = function(player)
+		local p = Data.get(player)
+		local id, e = current(p)
+		return id and Balance.maxHp(id, e) or 100
+	end,
+	power = function(player)
+		local p = Data.get(player)
+		local id, e = current(p)
+		return id and Balance.power(id, e) or 0
+	end,
+	reward = function(player, share, n, survived)
+		local p = Data.get(player)
+		if not p then
+			return
+		end
+		local coins = Balance.wbReward(p.unlocked, share, n, survived)
+		p.coins += coins
+		S2C:FireClient(player, "wbEnd", coins, math.floor(share * 100 + 0.5), survived)
+		publish(player)
+	end,
+})
 local function act(player, kind, pos)
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
@@ -280,7 +339,7 @@ local H = {}
 -- окна NPC работают, только когда игрок стоит рядом с этим NPC на своей делянке
 local function near(player, s, id)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and not s.dungeon and s.mine:nearNpc(id, root.Position, Balance.NpcRange)
+	return root ~= nil and not s.dungeon and not s.wb and Mine.nearNpc(id, root.Position, Balance.NpcRange)
 end
 
 function H.ready(player, s)
@@ -308,6 +367,11 @@ function H.hit(player, s, p, k)
 	end
 	s.hitAt = now + Config.HitCooldown * 0.85
 	local dmg = Balance.power(id, e)
+	if s.wb then
+		act(player, "hit")
+		boss:melee(player, rootPos(player), dmg)
+		return
+	end
 	if s.dungeon then
 		act(player, "hit")
 		s.dungeon:melee(dmg)
@@ -342,13 +406,14 @@ function H.skill(player, s, p, i, target)
 	end
 	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
 	local origin = root.Position
-	local reach = s.dungeon and 50 or Config.Reach
+	local arenaC = s.dungeon and s.dungeon.center or s.wb and boss.center
+	local reach = arenaC and 50 or Config.Reach
 	local d = target - origin
 	if d.Magnitude > reach then
 		target = origin + d.Unit * reach
 	end
-	if s.dungeon then
-		local y = s.dungeon.center.Y + 1.5
+	if arenaC then
+		local y = arenaC.Y + 1.5
 		target = Vector3.new(target.X, y, target.Z)
 		origin = Vector3.new(origin.X, y, origin.Z)
 	end
@@ -358,7 +423,7 @@ function H.skill(player, s, p, i, target)
 		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay, id, i)
 	end
 	local dmg = Balance.skillDamage(id, e, i)
-	local dungeon, mine, world = s.dungeon, s.mine, p.world
+	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
 	task.delay(delay, function()
 		if sessions[player] ~= s then
 			return
@@ -367,7 +432,11 @@ function H.skill(player, s, p, i, target)
 			if s.dungeon == dungeon then
 				dungeon:skill(shapes, dmg)
 			end
-		elseif not s.dungeon and p.world == world then
+		elseif inBoss then
+			if s.wb then
+				boss:skill(player, shapes, dmg)
+			end
+		elseif not s.dungeon and not s.wb and p.world == world then
 			local out = {}
 			mine:damageShapes(shapes, dmg, out)
 			reward(player, out)
@@ -378,7 +447,7 @@ end
 function H.gate(player, s, p, k)
 	local c = s.mine:byKey(k)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if c and c.kind == "gate" and root and not s.dungeon and (s.mine:pos(c.x, c.y, c.z) - root.Position).Magnitude < Config.Reach + 10 then
+	if c and c.kind == "gate" and root and not s.dungeon and not s.wb and (s.mine:pos(c.x, c.y, c.z) - root.Position).Magnitude < Config.Reach + 10 then
 		startDungeon(player, c)
 	end
 end
@@ -394,11 +463,30 @@ end
 function H.leave(player, s)
 	if s.dungeon then
 		s.dungeon:finish(false)
+	elseif s.wb then
+		boss:leave(player)
+		leaveBoss(player, s)
 	end
 end
 
+-- портал к мировому боссу на площади
+function H.wb(player, s, p)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local portal = boss.hooks.portal
+	if s.dungeon or s.wb or not root or not current(p) or not portal or (portal.Position - root.Position).Magnitude > 20 then
+		return
+	end
+	if not boss:join(player) then
+		local t = math.max(0, math.ceil(boss.timer - Balance.WB.Lobby))
+		return note(player, string.format("The portal opens in %d:%02d", t // 60, t % 60))
+	end
+	s.wb = true
+	player:SetAttribute("InBoss", true)
+	teleport(player, boss:entry())
+end
+
 function H.equip(player, s, p, id)
-	if type(id) == "string" and p.heroes[id] and not s.dungeon then
+	if type(id) == "string" and p.heroes[id] and not s.dungeon and not s.wb then
 		p.equipped = id
 		publish(player)
 	end
@@ -496,7 +584,7 @@ function H.sell(player, s, p, oid)
 end
 
 function H.world(player, s, p, w)
-	if type(w) ~= "number" or not Worlds.List[w] or w > p.unlocked or s.dungeon or os.clock() < (s.worldAt or 0) then
+	if type(w) ~= "number" or not Worlds.List[w] or w > p.unlocked or s.dungeon or s.wb or os.clock() < (s.worldAt or 0) then
 		return
 	end
 	-- лететь можно от Навигатора или сразу после ядра (кнопка FLY THERE)
@@ -512,7 +600,7 @@ function H.world(player, s, p, w)
 end
 
 function H.lift(player, s, p, i)
-	if s.dungeon or os.clock() < (s.liftAt or 0) then
+	if s.dungeon or s.wb or os.clock() < (s.liftAt or 0) then
 		return
 	end
 	s.liftAt = os.clock() + 1
@@ -578,7 +666,9 @@ function H.test(player, s, p, what)
 		for i in p.best do
 			p.best[i] = Config.Layers
 		end
-	elseif what == "gate" and not s.dungeon then
+	elseif what == "boss" then
+		boss:spawnNow()
+	elseif what == "gate" and not s.dungeon and not s.wb then
 		local h = Heroes.List[rng:NextInteger(1, #Heroes.List)]
 		startDungeon(player, { kind = "test", hero = h, y = p.best[p.world], k = -1 })
 	end
@@ -613,6 +703,11 @@ local function onCharacter(player, ch)
 	end
 	local s = sessions[player]
 	if s then
+		if s.wb then
+			boss:leave(player)
+			s.wb = nil
+			player:SetAttribute("InBoss", false)
+		end
 		if s.dungeon then
 			s.dungeon:finish(false)
 		end
@@ -693,6 +788,7 @@ end
 local function onLeave(player)
 	local s = sessions[player]
 	sessions[player] = nil
+	boss:leave(player)
 	if s then
 		if s.dungeon then
 			s.dungeon:destroy()
@@ -722,6 +818,7 @@ end
 
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
+	boss:step(dt)
 	for _, s in sessions do
 		if s.dungeon then
 			s.dungeon:step(dt)
@@ -738,7 +835,15 @@ RunService.Heartbeat:Connect(function(dt)
 		for player, s in sessions do
 			local ch = player.Character
 			local root = ch and ch:FindFirstChild("HumanoidRootPart")
-			if root and root.Position.Y < Config.SurfaceY - (Config.Layers + 12) * Config.Cell then
+			if root and s.wb then
+				-- упал с арены в море: обратно на площадь
+				if root.Position.Y < boss.center.Y - 12 then
+					teleport(player, boss:entry())
+				end
+			elseif root and root.Position.Y < Config.SurfaceY - (Config.Layers + 12) * Config.Cell then
+				teleport(player, s.mine:spawnCFrame())
+			elseif root and not s.dungeon and root.Position.Y < Config.SurfaceY - 3 and root.Position.Y > Config.SurfaceY - 80 and not s.mine:onIsland(root.Position) then
+				-- упал в море (или в чужую шахту): домой
 				teleport(player, s.mine:spawnCFrame())
 			end
 			-- зелья: скорость и конец действия
