@@ -734,8 +734,11 @@ function Ui.askRoll()
 	clear(stage)
 	label(stage, Config.GameName, 64, off(0, 90), off(700, 80), P.yellow, CENTER)
 	label(stage, "Dig deep. Beat dungeons. Free every hero.", 26, off(0, 176), off(700, 40), P.text, CENTER)
-	for i, r in Heroes.Rarities do
-		label(stage, r.name, 22, off(70 + ((i - 1) % 3) * 190, 240 + math.floor((i - 1) / 3) * 34), off(180, 30), r.color, CENTER)
+	-- показываем только тех, кто может выпасть в этом мире
+	for i, h in Heroes.ofWorld(state.world) do
+		if i <= 9 then
+			label(stage, h.id .. " · " .. Heroes.Rarities[h.rarity].name, 22, off(50 + ((i - 1) % 3) * 200, 240 + math.floor((i - 1) / 3) * 34), off(200, 30), Heroes.Rarities[h.rarity].color, CENTER)
+		end
 	end
 	button(stage, "SUMMON YOUR HERO", P.green, off(160, 390), off(380, 80), 32, function(b)
 		b.Active = false
@@ -749,7 +752,8 @@ function Ui.playRoll(id)
 	overlay.Visible = true
 	local wait = 0.05
 	for i = 1, 18 do
-		local h = Heroes.List[math.random(1, #Heroes.List)]
+		local pool = Heroes.ofWorld(state.world)
+		local h = pool[math.random(1, #pool)]
 		local _, rar = stageHero(h.id, true)
 		label(stage, rar.name, 44, off(0, 410), off(700, 60), rar.color, CENTER)
 		Fx.sound("ui", 0.8 + i * 0.05)

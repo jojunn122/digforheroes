@@ -27,6 +27,8 @@ Sounds.Lib = {
 	click = "rbxasset://sounds/clickfast.wav",
 	button = "rbxasset://sounds/button.wav",
 	ouch = "rbxasset://sounds/uuhhh.mp3",
+	smack = "rbxassetid://9113895614", -- Construction Cone Impact 9, шлепок резины (Pro Sound Effects)
+	quake = "rbxassetid://9114036511", -- Deep Impacts 7, глухой удар (Pro Sound Effects)
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость)
@@ -49,29 +51,13 @@ Sounds.Game = {
 	beam = s("flame", 1.2, 0.3), -- луч без героя
 	heavy = s("thud", 0.6, 0.55), -- тяжёлый удар без героя (вместо взрыва)
 	warn = s("swoosh", 0.6, 0.35), -- босс замахнулся
+	stretch = s("swoosh", 0.7, 0.4), -- рука или нога растягивается
 	roar = s("ghost", 0.5, 0.6), -- рёв босса
 }
 
 -- Звуки героев: s1 = удар скилла 1, s2 = удар скилла 2, summon = призыв
 Sounds.Hero = {
-	Kenta = { s1 = s("punch", 0.8, 0.5), s2 = s("thud", 0.55, 0.7), summon = s("land", 0.7, 0.6) }, -- земля
-	Mimi = { s1 = s("swoosh", 1.2, 0.45), s2 = s("swoosh", 0.75, 0.55), summon = s("zap", 1.4, 0.4) }, -- ветер
-	Toru = { s1 = s("punch", 1.1, 0.5), s2 = s("flame", 1.3, 0.45), summon = s("flame", 1.7, 0.35) }, -- огонь
-	Aoi = { s1 = s("splash", 1.2, 0.5), s2 = s("wave", 1, 0.55), summon = s("drip", 1, 0.5) }, -- вода
-	Raiko = { s1 = s("zap", 1.8, 0.4), s2 = s("thunder", 1.4, 0.5), summon = s("zap", 0.9, 0.5) }, -- молния
-	Hana = { s1 = s("swoosh", 1.4, 0.45), s2 = s("splat", 0.7, 0.6), summon = s("fanfare", 1.25, 0.35) }, -- природа
-	Kurogane = { s1 = s("slash", 0.85, 0.5), s2 = s("steel", 0.8, 0.6), summon = s("steel", 1, 0.55) }, -- металл
-	Shirase = { s1 = s("ice", 1.6, 0.35), s2 = s("ice", 0.9, 0.45), summon = s("zap", 1.2, 0.45) }, -- лёд
-	Enkai = { s1 = s("slash", 1.2, 0.45), s2 = s("flame", 0.8, 0.5), summon = s("fanfare", 1.1, 0.4) }, -- феникс
-	Dogan = { s1 = s("thud", 0.5, 0.7), s2 = s("bass", 0.5, 0.65), summon = s("bass", 0.6, 0.6) }, -- титан
-	Akumo = { s1 = s("slash", 0.7, 0.5), s2 = s("ghost", 1.2, 0.45), summon = s("ghost", 0.8, 0.45) }, -- тень
-	Seika = { s1 = s("ice", 2, 0.3), s2 = s("ice", 1.3, 0.4), summon = s("fanfare", 1.5, 0.35) }, -- кристалл
-	Nullo = { s1 = s("bass", 0.75, 0.6), s2 = s("ghost", 0.6, 0.5), summon = s("bass", 0.4, 0.6) }, -- пустота
-	Otone = { s1 = s("bass", 1.3, 0.55), s2 = s("bass", 1, 0.7), summon = s("zap", 0.7, 0.5) }, -- звук
-	Novara = { s1 = s("punch", 0.65, 0.6), s2 = s("thunder", 0.8, 0.5), summon = s("fanfare", 0.9, 0.45) }, -- звезда
-	Graviel = { s1 = s("thud", 0.8, 0.6), s2 = s("bass", 0.4, 0.7), summon = s("bass", 0.8, 0.6) }, -- гравитация
-	Solarius = { s1 = s("flame", 1.4, 0.4), s2 = s("flame", 0.6, 0.55), summon = s("fanfare", 1, 0.5) }, -- солнце
-	Eonix = { s1 = s("snap", 1.1, 0.5), s2 = s("zap", 0.6, 0.6), summon = s("fanfare", 0.8, 0.45) }, -- время
+	Bozzo = { s1 = s("smack", 0.8, 0.8), s2 = s("quake", 1, 0.8), summon = s("fanfare", 1.25, 0.4) }, -- резина
 }
 
 -- номер для записи: имя из Lib или сам номер

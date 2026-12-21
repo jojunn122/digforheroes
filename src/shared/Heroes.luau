@@ -1,4 +1,5 @@
--- Редкости и герои. Хочешь нового героя: скопируй строку, поменяй имя, цвета и скиллы.
+-- Редкости и герои. Хочешь нового героя: скопируй запись, поменяй имя, мир, вид и скиллы.
+-- Числа скиллов (урон, радиус, длина, кулдаун) лежат в Balance.HeroSkills, звуки в Sounds.Hero.
 local function c(h)
 	return Color3.fromHex(h)
 end
@@ -35,87 +36,19 @@ Heroes.Elements = {
 	Star = { c("6A7BFF"), c("FFF6C8") },
 	Gravity = { c("7A2BE0"), c("FF9DF5") },
 	Sun = { c("FFB300"), c("FFFBE0") },
+	Rubber = { c("2F7BE5"), c("FFFFFF") },
 	Time = { c("12E6A8"), c("FFF3A6") },
 }
 
--- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ)
--- скиллы: kind = smash | beam | drill | storm | slash | meteor
-local function s(name, kind, radius, mult, cd)
-	return { name = name, kind = kind, radius = radius, mult = mult, cd = cd }
-end
-
+-- world: в каком мире герой выпадает (призыв и данжи)
+-- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ),
+--   band (цвет банданы), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
+-- kind скилла: smash | beam | drill | storm | slash | meteor | cannon (линия) | stomp (круг перед собой)
 Heroes.List = {
-	{ id = "Kenta", title = "Stone Fist", rarity = 1, element = "Earth",
-		look = { hair = "short", hc = "5A3B26", skin = "F2C9A1", top = "D9733A", bot = "3B3F4D", acc = "F5E6C8" },
-		skills = { s("Rock Punch", "smash", 7, 3, 4), s("Ground Breaker", "drill", 8, 5, 11) },
-	},
-	{ id = "Mimi", title = "Breeze Blade", rarity = 1, element = "Wind",
-		look = { hair = "twin", hc = "7BE0B0", skin = "FFE0C8", top = "F4F7F5", bot = "2F8F73", acc = "FFD25E" },
-		skills = { s("Gust Slash", "slash", 7, 3, 4), s("Spin Storm", "storm", 7, 4, 11) },
-	},
-	{ id = "Toru", title = "Ember Kid", rarity = 2, element = "Fire",
-		look = { hair = "spiky", hc = "E23B22", skin = "F2C9A1", top = "2B2B33", bot = "B42B1E", acc = "FFC940" },
-		skills = { s("Flame Jab", "smash", 8, 3, 4), s("Fire Cannon", "beam", 8, 5, 10) },
-	},
-	{ id = "Aoi", title = "Tide Caller", rarity = 2, element = "Water",
-		look = { hair = "long", hc = "2F6BE0", skin = "FFE0C8", top = "E8F3FF", bot = "1F3F8F", acc = "7FE3FF" },
-		skills = { s("Water Cutter", "beam", 7, 3, 4), s("Tidal Crash", "smash", 11, 5, 11) },
-	},
-	{ id = "Raiko", title = "Thunder Step", rarity = 3, element = "Lightning",
-		look = { hair = "spiky", hc = "FFE45C", skin = "F2C9A1", top = "20356B", bot = "20356B", acc = "FFE45C" },
-		skills = { s("Bolt Rush", "storm", 8, 3.2, 4), s("Sky Spear", "drill", 10, 6, 11) },
-	},
-	{ id = "Hana", title = "Wild Bloom", rarity = 3, element = "Nature",
-		look = { hair = "bob", hc = "FF8FB8", skin = "FFE0C8", top = "4FA84A", bot = "F4F1DE", acc = "FF8FB8" },
-		skills = { s("Vine Whip", "slash", 8, 3.2, 4), s("Root Eruption", "storm", 10, 6, 11) },
-	},
-	{ id = "Kurogane", title = "Iron Ronin", rarity = 4, element = "Metal",
-		look = { hair = "long", hc = "20222B", skin = "E8BE98", top = "59657A", bot = "23262F", acc = "D8343F", cape = true },
-		skills = { s("Steel Arc", "slash", 9, 3.4, 4), s("Thousand Blades", "storm", 12, 6.5, 11) },
-	},
-	{ id = "Shirase", title = "Frost Queen", rarity = 4, element = "Ice",
-		look = { hair = "twin", hc = "DDF4FF", skin = "FFF0E6", top = "8FD6F7", bot = "F7FCFF", acc = "3C78C8", cape = true },
-		skills = { s("Ice Lance", "beam", 9, 3.4, 4), s("Absolute Winter", "smash", 14, 6.5, 12) },
-	},
-	{ id = "Enkai", title = "Phoenix Heir", rarity = 5, element = "Phoenix",
-		look = { hair = "flame", hc = "FF6A1F", skin = "F2C9A1", top = "8F1526", bot = "2A1015", acc = "FFC940", cape = true },
-		skills = { s("Wing Slash", "slash", 10, 3.6, 4), s("Phoenix Dive", "meteor", 14, 7.5, 12) },
-	},
-	{ id = "Dogan", title = "Walking Mountain", rarity = 5, element = "Titan",
-		look = { hair = "horns", hc = "6B3A20", skin = "C98E62", top = "4A3325", bot = "2B2119", acc = "FFB45E" },
-		skills = { s("Titan Fist", "smash", 12, 3.6, 4), s("Continental Drill", "drill", 15, 7.5, 12) },
-	},
-	{ id = "Akumo", title = "Night Sovereign", rarity = 6, element = "Shadow",
-		look = { hair = "flame", hc = "2A1440", skin = "E6D6E8", top = "17121F", bot = "17121F", acc = "C05CFF", cape = true },
-		skills = { s("Umbra Claw", "slash", 11, 4, 4), s("Midnight Ray", "beam", 14, 8.5, 12) },
-	},
-	{ id = "Seika", title = "Prism Dancer", rarity = 6, element = "Crystal",
-		look = { hair = "long", hc = "FF9BE6", skin = "FFE9DF", top = "FFFFFF", bot = "D94FB8", acc = "8CF4FF", cape = true },
-		skills = { s("Shard Rain", "storm", 12, 4, 4), s("Prism Comet", "meteor", 16, 8.5, 12) },
-	},
-	{ id = "Nullo", title = "The Forgotten", rarity = 7, element = "Void",
-		look = { hair = "short", hc = "FFFFFF", skin = "C9C3DB", top = "0E0A18", bot = "0E0A18", acc = "9B6BFF", cape = true },
-		skills = { s("Erase", "smash", 13, 4.4, 4), s("Black Horizon", "beam", 16, 9.5, 12) },
-	},
-	{ id = "Otone", title = "Silent Chorus", rarity = 7, element = "Sound",
-		look = { hair = "twin", hc = "19D3D3", skin = "FFE9DF", top = "1C2530", bot = "1C2530", acc = "FF4F9A", cape = true },
-		skills = { s("Bass Drop", "drill", 14, 4.4, 4), s("Final Encore", "storm", 17, 9.5, 12) },
-	},
-	{ id = "Novara", title = "Star Eater", rarity = 8, element = "Star",
-		look = { hair = "flame", hc = "8FA2FF", skin = "DCD4FF", top = "141B4D", bot = "0B0F2E", acc = "FFF0A0", cape = true, glow = true },
-		skills = { s("Star Breaker", "smash", 15, 5, 4), s("Supernova", "meteor", 20, 11, 12) },
-	},
-	{ id = "Graviel", title = "Orbit Tyrant", rarity = 8, element = "Gravity",
-		look = { hair = "horns", hc = "E7C8FF", skin = "BFA3E0", top = "2E0F57", bot = "1B0836", acc = "FF7DF0", cape = true, glow = true },
-		skills = { s("Orbit Crush", "storm", 15, 5, 4), s("Singularity Drill", "drill", 20, 11, 12) },
-	},
-	{ id = "Solarius", title = "God of the Sun", rarity = 9, element = "Sun",
-		look = { hair = "flame", hc = "FFF1A8", skin = "FFD9A8", top = "FFFFFF", bot = "E0A020", acc = "FFC400", cape = true, glow = true, halo = true },
-		skills = { s("Dawn Strike", "smash", 17, 6, 4), s("Falling Sun", "meteor", 24, 14, 12) },
-	},
-	{ id = "Eonix", title = "God of Time", rarity = 9, element = "Time",
-		look = { hair = "long", hc = "E8FFF6", skin = "F7E6D4", top = "0F3D38", bot = "F2E6B8", acc = "12E6A8", cape = true, glow = true, halo = true },
-		skills = { s("Second Zero", "slash", 17, 6, 4), s("End of Eras", "beam", 21, 14, 12) },
+	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
+		look = { hair = "bandana", hc = "6B4526", skin = "F2C9A1", top = "FFFFFF", bot = "7A5232", acc = "5A3A1E",
+			band = "2F6FD6", sleeve = { "2F6FD6", "FFFFFF" }, shorts = true, smile = true },
+		skills = { { name = "Twin Spring Cannon", kind = "cannon" }, { name = "Heel Quake", kind = "stomp" } },
 	},
 }
 
@@ -139,27 +72,50 @@ function Heroes.weights(luck)
 	return out, total
 end
 
-function Heroes.roll(rng, luck, maxRarity)
-	local w, total = Heroes.weights(luck)
-	local x = rng:NextNumber() * total
-	local rar = 1
-	for i, v in w do
-		x -= v
-		if x <= 0 then
-			rar = i
-			break
+-- герои этого мира. Если для мира их ещё не придумали, берём ближайший мир раньше, где герои есть.
+function Heroes.ofWorld(world)
+	for w = world, 1, -1 do
+		local out = {}
+		for _, h in Heroes.List do
+			if h.world == w then
+				table.insert(out, h)
+			end
+		end
+		if #out > 0 then
+			return out
 		end
 	end
-	if maxRarity then
-		rar = math.min(rar, maxRarity)
-	end
-	local pool = {}
-	for _, h in Heroes.List do
-		if h.rarity == rar then
+	return Heroes.List
+end
+
+-- случайный герой мира: шанс зависит от редкости, но только среди тех редкостей, что есть в этом мире
+function Heroes.roll(rng, luck, maxRarity, world)
+	local w = Heroes.weights(luck)
+	local pool, count, total = {}, {}, 0
+	local all = Heroes.ofWorld(world or 1)
+	for _, h in all do
+		if h.rarity <= (maxRarity or #Heroes.Rarities) then
 			table.insert(pool, h)
+			count[h.rarity] = (count[h.rarity] or 0) + 1
 		end
 	end
-	return pool[rng:NextInteger(1, #pool)]
+	if #pool == 0 then
+		pool = all
+		for _, h in pool do
+			count[h.rarity] = (count[h.rarity] or 0) + 1
+		end
+	end
+	for r in count do
+		total += w[r]
+	end
+	local x = rng:NextNumber() * total
+	for _, h in pool do
+		x -= w[h.rarity] / count[h.rarity]
+		if x <= 0 then
+			return h
+		end
+	end
+	return pool[#pool]
 end
 
 return Heroes

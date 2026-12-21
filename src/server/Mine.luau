@@ -6,6 +6,8 @@ local Heroes = require(Shared.Heroes)
 local Balance = require(Shared.Balance)
 local SkillShapes = require(Shared.SkillShapes)
 local Npcs = require(Shared.Npcs)
+local Booths = require(script.Parent.Booths)
+local Signs = require(script.Parent.Signs)
 
 local CELL, N, DEEP, TOP = Config.Cell, Config.Grid, Config.Layers, Config.SurfaceY
 local HALF = CELL * N / 2
@@ -54,6 +56,47 @@ function Mine.origin(slot)
 	local col = (slot - 1) // 2
 	local row = slot % 2 == 1 and -1 or 1
 	return Vector3.new(-150 + col * 100, TOP, row * (ROAD + BRIDGE + EDGE)), row
+end
+
+-- НЕВИДИМЫЕ СТЕНЫ. Стоят только по краю суши, внутрь шахты не заходят.
+local GAP = 4.7 -- половина прохода на мостик
+local WALL = 60 -- высота стен
+local gates = {} -- [slot] = заслонка на дороге, пока остров свободен и мостика нет
+local function barrier(parent, x0, x1, z0, z1)
+	local p = block(parent, Vector3.new(math.max(1, x1 - x0), WALL, math.max(1, z1 - z0)), CFrame.new((x0 + x1) / 2, TOP - 4 + WALL / 2, (z0 + z1) / 2), Color3.new(1, 1, 1))
+	p.Name = "Barrier"
+	p.Transparency = 1
+	p.CastShadow, p.CanTouch, p.CanQuery = false, false, false
+	return p
+end
+
+-- стены вдоль дороги и площади с проходами к мостикам
+local function buildRoadBarriers(parent)
+	local f = folder("Barriers", parent)
+	local px, pz = ROAD_X0 + 90, 35 -- правый край площади и её половина ширины
+	barrier(f, ROAD_X0 - 1, ROAD_X0, -pz, pz)
+	barrier(f, ROAD_X1, ROAD_X1 + 1, -ROAD, ROAD)
+	for _, s in { -1, 1 } do
+		local function z(a, b)
+			return math.min(s * a, s * b), math.max(s * a, s * b)
+		end
+		barrier(f, ROAD_X0, px, z(pz, pz + 1))
+		barrier(f, px, px + 1, z(ROAD, pz))
+		local x = px
+		for col = 0, 3 do
+			local cx = -150 + col * 100
+			barrier(f, x, cx - GAP, z(ROAD, ROAD + 1))
+			local slot = col * 2 + (s < 0 and 1 or 2)
+			gates[slot] = barrier(f, cx - GAP, cx + GAP, z(ROAD, ROAD + 1))
+			x = cx + GAP
+		end
+		barrier(f, x, ROAD_X1, z(ROAD, ROAD + 1))
+	end
+end
+
+-- точка на карте (острова, дорога, площадь), с запасом
+function Mine.inMap(p)
+	return p.X > ROAD_X0 - 10 and p.X < ROAD_X1 + 10 and math.abs(p.Z) < ROAD + BRIDGE + EDGE * 2 + 10 and p.Y < TOP + 150
 end
 
 -- море вокруг островов: прямоугольники воды в обход всех 8 островов (в шахту вода не попадает)
@@ -160,7 +203,8 @@ function Mine.buildStreet()
 	end
 	-- фонари между мостиками, чтобы не загораживали проход
 	for x = -250, 200, 50 do
-		for _, z in (x + 150) % 100 ~= 0 and { -13.5, 13.5 } or {} do
+		-- на x = -200 стоят будки NPC
+		for _, z in (x + 150) % 100 ~= 0 and x ~= -200 and { -13.5, 13.5 } or {} do
 			block(f, Vector3.new(1, 10, 1), CFrame.new(x, TOP + 5, z), Color3.fromHex("3A3F4D"), Enum.Material.Metal)
 			local lamp = block(f, Vector3.new(2.2, 2.2, 2.2), CFrame.new(x, TOP + 11, z), Color3.fromHex("FFE7A0"), Enum.Material.Neon)
 			local l = Instance.new("PointLight")
@@ -171,6 +215,13 @@ function Mine.buildStreet()
 	buildSea(f)
 	buildNpcs(f)
 	buildPortal(f)
+	buildRoadBarriers(f)
+	local signs = folder("Signs", f)
+	for slot = 1, Config.MaxPlots do
+		local o, row = Mine.origin(slot)
+		local at = Vector3.new(o.X, TOP, row * (ROAD - 0.9))
+		Signs.build(signs, slot, CFrame.lookAt(at, at - Vector3.new(0, 0, row)))
+	end
 end
 
 -- стоит ли точка над своим островом или в своей шахте
@@ -196,7 +247,20 @@ function Mine:buildBridge()
 		end
 		local rope = block(f, Vector3.new(0.25, 0.25, BRIDGE), CFrame.new(o.X + s * 4.2, TOP + 2.6, cz), Color3.fromHex("D9C29A"), Enum.Material.Fabric)
 		rope.CanCollide = false
+		-- невидимые перила
+		barrier(f, o.X + s * GAP - 0.5, o.X + s * GAP + 0.5, math.min(z0, z1), math.max(z0, z1))
 	end
+end
+
+-- стены по краю острова, проход только на мостик
+function Mine:buildBarrier()
+	local f = folder("Barriers", self.folder)
+	local o = self.org
+	for _, s in { -1, 1 } do
+		barrier(f, o.X + s * EDGE - 0.5, o.X + s * EDGE + 0.5, o.Z - EDGE, o.Z + EDGE)
+		barrier(f, o.X + math.min(s * GAP, s * EDGE), o.X + math.max(s * GAP, s * EDGE), o.Z - self.row * EDGE - 0.5, o.Z - self.row * EDGE + 0.5)
+	end
+	barrier(f, o.X - EDGE, o.X + EDGE, o.Z + self.row * EDGE - 0.5, o.Z + self.row * EDGE + 0.5)
 end
 
 function Mine.new(player, slot, hooks)
@@ -210,15 +274,19 @@ function Mine.new(player, slot, hooks)
 	if patches[slot] then
 		patches[slot].Parent = nil
 	end
+	gates[slot].Parent = nil
 	self:buildBridge()
+	self:buildBarrier()
+	Signs.set(slot, player)
 	self:setWorld(1)
 	return self
 end
 
 -- NPC в начале дороги, общие для всех. Сервер ставит невидимую опору с ProximityPrompt и табличкой,
--- модель рисует клиент через Rig. Над каждым навес, чтобы было видно издалека.
+-- модель рисует клиент через Rig. Вокруг каждого своя будка (Booths).
 function buildNpcs(parent)
 	local f = folder("Npcs", parent)
+	local booths = folder("Booths", parent)
 	for _, n in Npcs.List do
 		local feet = Npcs.feet(n, TOP)
 		local p = block(nil, Vector3.new(2.6, 5.4, 2.6), feet * CFrame.new(0, 2.7, 0), Color3.new(1, 1, 1))
@@ -237,7 +305,7 @@ function buildNpcs(parent)
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "Tag"
 		bb.Size = UDim2.fromOffset(240, 64)
-		bb.StudsOffset = Vector3.new(0, 7.4, 0)
+		bb.StudsOffset = Vector3.new(0, 11.4, 0) -- над крышей будки
 		bb.MaxDistance = 320
 		bb.LightInfluence = 0
 		for i, text in { n.name, n.sub } do
@@ -255,13 +323,7 @@ function buildNpcs(parent)
 		bb.Parent = p
 		p.Parent = f
 		npcParts[n.id] = p
-		-- навес за спиной NPC, у самого края дороги
-		local back = feet * CFrame.new(0, 0, 3.2)
-		for _, s in { -3, 3 } do
-			block(parent, Vector3.new(0.6, 8, 0.6), back * CFrame.new(s, 4, 0), Color3.fromHex("5A3A1E"), Enum.Material.Wood)
-		end
-		block(parent, Vector3.new(7.4, 0.5, 4.4), back * CFrame.new(0, 8.2, -1.6) * CFrame.Angles(math.rad(-12), 0, 0), n.colors[1], Enum.Material.Fabric)
-		block(parent, Vector3.new(6, 1.2, 1.6), back * CFrame.new(0, 0.6, 0), Color3.fromHex("8B6B4A"), Enum.Material.WoodPlanks)
+		Booths.build(booths, n, feet)
 	end
 end
 
@@ -332,29 +394,6 @@ function Mine:buildIsland()
 	block(f, Vector3.new(HALF * 2 + 8, 6, HALF * 2 + 8), CFrame.new(o + Vector3.new(0, -(DEEP + 1) * CELL - 3, 0)), shade(w.core, 0.35), Enum.Material.DiamondPlate)
 	if w.sea then
 		self:buildSea(w)
-	end
-	-- табличка
-	local front = -self.row
-	-- у входа на мостик, со стороны дороги
-	local sz = front * (EDGE + BRIDGE + ROAD - 3)
-	local sign = block(f, Vector3.new(11, 4.4, 0.8), CFrame.new(o + Vector3.new(11, 4.6, sz)), Color3.fromHex("2A2438"), Enum.Material.WoodPlanks)
-	for _, x in { -4.5, 4.5 } do
-		block(f, Vector3.new(0.8, 3, 0.8), CFrame.new(o + Vector3.new(11 + x, 1.2, sz)), Color3.fromHex("6B4A2F"), Enum.Material.Wood)
-	end
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local g = Instance.new("SurfaceGui")
-		g.Face = face
-		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		g.PixelsPerStud = 30
-		local t = Instance.new("TextLabel")
-		t.Size = UDim2.fromScale(1, 1)
-		t.BackgroundTransparency = 1
-		t.Font = Enum.Font.FredokaOne
-		t.TextScaled = true
-		t.TextColor3 = Color3.new(1, 1, 1)
-		t.Text = self.player.DisplayName .. "\n" .. w.icon .. " " .. w.name
-		t.Parent = g
-		g.Parent = sign
 	end
 	self:buildProps(w)
 end
@@ -467,7 +506,7 @@ function Mine:get(x, y, z)
 			self.sinceGate = 0
 			self.gotFirst = true
 			c.kind = "gate"
-			c.hero = Heroes.roll(rng, Balance.luck(self.world, y, lucky), cleared == 0 and 1 or Balance.maxRarity(self.world))
+			c.hero = Heroes.roll(rng, Balance.luck(self.world, y, lucky), cleared == 0 and 1 or Balance.maxRarity(self.world), self.world)
 		elseif rng:NextNumber() < 0.13 then
 			local pool, total = {}, 0
 			for _, o in Worlds.List[self.world].ores do
@@ -657,6 +696,8 @@ function Mine:destroy()
 	if patch then
 		patch.Parent = workspace:FindFirstChild("Street")
 	end
+	gates[self.slot].Parent = workspace:FindFirstChild("Street") and workspace.Street:FindFirstChild("Barriers")
+	Signs.set(self.slot, nil)
 	self.folder:Destroy()
 end
 

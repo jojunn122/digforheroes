@@ -178,7 +178,9 @@ function Dungeon:bossCast(m, target)
 	local from = Vector3.new(m.pos.X, self.center.Y, m.pos.Z)
 	local to = Vector3.new(target.X, self.center.Y, target.Z)
 	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng)
-	if sk.kind == "beam" then
+	if sk.kind == "cannon" then
+		shapes = { SkillShapes.make("cannon", 5.5, from, to, self.rng, 60)[1] }
+	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)
 		d = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)

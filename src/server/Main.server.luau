@@ -351,7 +351,7 @@ function H.roll(player, s, p)
 	if p.rolled then
 		return
 	end
-	local hero = Heroes.roll(rng, 1)
+	local hero = Heroes.roll(rng, 1, nil, p.world)
 	p.rolled = true
 	p.heroes[hero.id] = { l = 1, s = 0, r = {} }
 	p.equipped = hero.id
@@ -417,7 +417,7 @@ function H.skill(player, s, p, i, target)
 		target = Vector3.new(target.X, y, target.Z)
 		origin = Vector3.new(origin.X, y, origin.Z)
 	end
-	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng)
+	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng, sk.len)
 	local delay = SkillShapes.delay(sk.kind)
 	for _, other in Players:GetPlayers() do
 		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay, id, i)
@@ -669,7 +669,7 @@ function H.test(player, s, p, what)
 	elseif what == "boss" then
 		boss:spawnNow()
 	elseif what == "gate" and not s.dungeon and not s.wb then
-		local h = Heroes.List[rng:NextInteger(1, #Heroes.List)]
+		local h = Heroes.roll(rng, 5, nil, p.world)
 		startDungeon(player, { kind = "test", hero = h, y = p.best[p.world], k = -1 })
 	end
 	publish(player)
@@ -840,9 +840,14 @@ RunService.Heartbeat:Connect(function(dt)
 				if root.Position.Y < boss.center.Y - 12 then
 					teleport(player, boss:entry())
 				end
-			elseif root and root.Position.Y < Config.SurfaceY - (Config.Layers + 12) * Config.Cell then
+			elseif root and s.dungeon then
+				-- выпал из арены данжа: обратно ко входу
+				if root.Position.Y < s.dungeon.center.Y - 12 then
+					teleport(player, s.dungeon:entry())
+				end
+			elseif root and (root.Position.Y < Config.SurfaceY - (Config.Layers + 12) * Config.Cell or not Mine.inMap(root.Position)) then
 				teleport(player, s.mine:spawnCFrame())
-			elseif root and not s.dungeon and root.Position.Y < Config.SurfaceY - 3 and root.Position.Y > Config.SurfaceY - 80 and not s.mine:onIsland(root.Position) then
+			elseif root and root.Position.Y < Config.SurfaceY - 3 and not s.mine:onIsland(root.Position) then
 				-- упал в море (или в чужую шахту): домой
 				teleport(player, s.mine:spawnCFrame())
 			end

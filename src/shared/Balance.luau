@@ -6,6 +6,22 @@ local Worlds = require(script.Parent.Worlds)
 
 local B = {}
 
+-- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp: как далеко от себя),
+-- mult: урон в силах героя, cd: перезарядка в секундах
+B.HeroSkills = {
+	Bozzo = {
+		{ radius = 4, len = 32, mult = 3, cd = 4 }, -- Twin Spring Cannon
+		{ radius = 9, len = 14, mult = 5, cd = 11 }, -- Heel Quake
+	},
+}
+for id, list in B.HeroSkills do
+	for i, numbers in list do
+		for k, v in numbers do
+			Heroes.ById[id].skills[i][k] = v
+		end
+	end
+end
+
 function B.absDepth(world, y)
 	return (world - 1) * Config.Layers + y
 end

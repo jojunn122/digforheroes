@@ -113,6 +113,20 @@ function hairs.horns(self, c, look)
 	end
 end
 
+-- бандана с узлом сзади, из-под неё торчит чёлка
+function hairs.bandana(self, c, look)
+	bangs(self, c)
+	cap(self, look.band)
+	add(self, "head", V(1.7, 0.3, 1.7), CF(0, 0.45, 0), look.band)
+	for _, x in { -0.5, 0, 0.5 } do
+		add(self, "head", V(0.2, 0.2, 0.05), CF(x, 0.66 + (x == 0 and 0.08 or 0), -0.82) * CFrame.Angles(0, 0, rad(45)), "FFFFFF")
+	end
+	add(self, "head", V(0.45, 0.4, 0.4), CF(0, 0.3, 1.0), look.band)
+	for _, x in { -1, 1 } do
+		add(self, "head", V(0.35, 0.95, 0.15), CF(x * 0.3, -0.1, 1.15) * CFrame.Angles(rad(-20), 0, rad(x * 25)), look.band)
+	end
+end
+
 function hairs.none() end
 
 -- look: см. Heroes.List; colors: { c1, c2 } стихии; scale: размер
@@ -226,16 +240,36 @@ function Rig.new(look, colors, scale)
 	local skin, top, bot, acc = look.skin, look.top, look.bot, look.acc
 	-- ноги
 	for _, side in { { "legL", -1 }, { "legR", 1 } } do
-		add(self, side[1], V(0.92, 1.5, 0.95), CF(0, -0.75, 0), bot, { shadow = true })
-		add(self, side[1], V(1, 0.5, 1.2), CF(0, -1.75, -0.1), acc)
+		if look.shorts then
+			add(self, side[1], V(0.98, 0.95, 1), CF(0, -0.45, 0), bot, { shadow = true })
+			add(self, side[1], V(0.7, 0.8, 0.72), CF(0, -1.25, 0), skin)
+			add(self, side[1], V(0.8, 0.25, 1.15), CF(0, -1.7, -0.12), skin)
+			add(self, side[1], V(0.94, 0.18, 1.3), CF(0, -1.91, -0.12), acc)
+			add(self, side[1], V(0.86, 0.1, 0.3), CF(0, -1.55, -0.3), acc)
+		else
+			add(self, side[1], V(0.92, 1.5, 0.95), CF(0, -0.75, 0), bot, { shadow = true })
+			add(self, side[1], V(1, 0.5, 1.2), CF(0, -1.75, -0.1), acc)
+		end
 	end
 	-- тело
 	add(self, "torso", V(1.95, 1.9, 1), CF(0, 0, 0), top, { shadow = true })
 	add(self, "torso", V(2.02, 0.3, 1.07), CF(0, -0.78, 0), acc)
-	add(self, "torso", V(0.32, 1.15, 0.1), CF(-0.28, 0.4, -0.5) * CFrame.Angles(0, 0, rad(24)), acc)
-	add(self, "torso", V(0.32, 1.15, 0.1), CF(0.28, 0.4, -0.5) * CFrame.Angles(0, 0, rad(-24)), acc)
+	if look.sleeve then
+		-- расстёгнутый ворот
+		add(self, "torso", V(0.55, 0.55, 0.1), CF(0, 0.85, -0.47) * CFrame.Angles(0, 0, rad(45)), skin)
+	else
+		add(self, "torso", V(0.32, 1.15, 0.1), CF(-0.28, 0.4, -0.5) * CFrame.Angles(0, 0, rad(24)), acc)
+		add(self, "torso", V(0.32, 1.15, 0.1), CF(0.28, 0.4, -0.5) * CFrame.Angles(0, 0, rad(-24)), acc)
+	end
 	-- руки
 	for _, side in { { "armL", -1 }, { "armR", 1 } } do
+		if look.sleeve then
+			for i = 0, 3 do
+				add(self, side[1], V(0.8, 0.32, 0.85), CF(0, 0.12 - i * 0.32, 0), look.sleeve[i % 2 + 1])
+			end
+			add(self, side[1], V(0.72, 0.6, 0.76), CF(0, -1.3, 0), skin)
+			continue
+		end
 		add(self, side[1], V(0.8, 0.95, 0.85), CF(0, -0.2, 0), top, { shadow = true })
 		add(self, side[1], V(0.72, 0.7, 0.75), CF(0, -0.95, 0), skin)
 		add(self, side[1], V(0.9, 0.5, 0.92), CF(0, -1.42, 0), look.glow and c2 or acc, { mat = look.glow and neon or nil })
@@ -249,7 +283,15 @@ function Rig.new(look, colors, scale)
 		add(self, "head", V(0.1, 0.1, 0.06), CF(x - 0.06, 0.02, -0.77), "FFFFFF", { mat = neon })
 		add(self, "head", V(0.42, 0.09, 0.08), CF(x, 0.25, -0.73) * CFrame.Angles(0, 0, rad(x > 0 and 12 or -12)), look.hc)
 	end
-	add(self, "head", V(0.3, 0.07, 0.05), CF(0, -0.47, -0.71), "7A3B35")
+	if look.smile then
+		add(self, "head", V(0.9, 0.3, 0.05), CF(0, -0.48, -0.71), "5A2320")
+		add(self, "head", V(0.8, 0.17, 0.06), CF(0, -0.44, -0.72), "FFFFFF")
+		for _, x in { -1, 1 } do
+			add(self, "head", V(0.12, 0.2, 0.05), CF(x * 0.48, -0.36, -0.71) * CFrame.Angles(0, 0, rad(x * -30)), "5A2320")
+		end
+	else
+		add(self, "head", V(0.3, 0.07, 0.05), CF(0, -0.47, -0.71), "7A3B35")
+	end
 	hairs[look.hair or "none"](self, look.hc, look)
 	if look.hat then
 		-- пиратская треуголка
@@ -289,6 +331,15 @@ end
 function Rig:setCracks(color)
 	for _, p in self.cracks or {} do
 		p.Color = color
+	end
+end
+
+-- спрятать часть тела, пока вместо неё Fx рисует растянутую
+function Rig:hide(joint, on)
+	for i, p in self.parts do
+		if self.joints[i] == joint then
+			p.Transparency = on and 1 or 0
+		end
 	end
 end
 
@@ -350,6 +401,7 @@ function Rig:step(dt, feet, speed)
 end
 
 function Rig:destroy()
+	self.dead = true
 	self.model:Destroy()
 end
 

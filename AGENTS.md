@@ -60,6 +60,7 @@ rojo build -o DigForHeroes.rbxl
 lune run tests/rejoin.luau store
 lune run tests/rejoin.luau nostore
 lune run tests/rejoin.luau live
+lune run tests/heroes.luau
 lune run tests/bot.luau 1500 dodge x 1
 ```
 

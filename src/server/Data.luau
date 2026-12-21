@@ -3,6 +3,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Heroes = require(Shared.Heroes)
 
 local Data = { profiles = {}, dirty = {} }
 
@@ -36,6 +37,39 @@ local function fill(t, def)
 	return t
 end
 
+-- Героев иногда убирают из игры. Вместо пропавших игрок получает героя своего мира:
+-- лучший уровень и звёзды переходят к нему, надетые реликвии возвращаются в сумку.
+function Data.fixHeroes(p)
+	local lost, level, stars = false, 1, 0
+	for id, e in table.clone(p.heroes) do
+		if not Heroes.ById[id] then
+			lost = true
+			if type(e) == "table" then
+				level = math.max(level, tonumber(e.l) or 1)
+				stars = math.max(stars, tonumber(e.s) or 0)
+				for _, relic in type(e.r) == "table" and e.r or {} do
+					p.relics[relic] = (p.relics[relic] or 0) + 1
+				end
+			end
+			p.heroes[id] = nil
+		end
+	end
+	if not lost and (not p.rolled or p.heroes[p.equipped]) then
+		return
+	end
+	local id = Heroes.ofWorld(p.world)[1].id
+	local e = p.heroes[id]
+	if e then
+		e.l, e.s = math.max(e.l, level), math.max(e.s, stars)
+	else
+		p.heroes[id] = { l = level, s = stars, r = {} }
+	end
+	p.rolled = true
+	if not p.heroes[p.equipped] then
+		p.equipped = id
+	end
+end
+
 -- возвращает профиль или nil, если данные не загрузились на живом сервере
 function Data.load(player)
 	local profile
@@ -60,6 +94,7 @@ function Data.load(player)
 		end
 	end
 	profile = profile or template()
+	Data.fixHeroes(profile)
 	if player.Parent then
 		Data.profiles[player] = profile
 	end

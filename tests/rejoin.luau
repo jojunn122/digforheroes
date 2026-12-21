@@ -22,7 +22,7 @@ local hrp = E.player.Character:FindFirstChild("HumanoidRootPart"); local back = 
 hrp.CFrame = game.Workspace.Street.Npcs.merchant.CFrame + E.CF.new(0, 0, 3).Position
 S.C2S:FireServer("buy", "hat"); S.C2S:FireServer("buy", "speed"); S.C2S:FireServer("buy", "nope"); S.C2S:FireServer("wear", "hat", "x"); run(0.5); hrp.CFrame = back
 print("shop far", far, "hat", p.shop.hat, p.wear.hat, "speed", p.boosts.speed ~= nil)
-for _, bad in { { "level", id, -5 }, { "level", id, 0/0 }, { "craft", "atk5" }, { "world", 3 }, { "world", "x" }, { "hit", 0/0 }, { "hit", -1 }, { "hit", 1e9 }, { "skill", 3, 1 }, { "skill", 1, "a" }, { "lift", 99 }, { "lift", 5 }, { "sell", "nope" }, { "gate", 5 }, { "skip", "x" }, { "equip", "Eonix" }, { "nofn" }, { 5 } } do S.C2S:FireServer(table.unpack(bad)) end
+for _, bad in { { "level", id, -5 }, { "level", id, 0/0 }, { "craft", "atk5" }, { "world", 3 }, { "world", "x" }, { "hit", 0/0 }, { "hit", -1 }, { "hit", 1e9 }, { "skill", 3, 1 }, { "skill", 1, "a" }, { "lift", 99 }, { "lift", 5 }, { "sell", "nope" }, { "gate", 5 }, { "skip", "x" }, { "equip", "Eonix" }, { "equip", "Bozzo2" }, { "nofn" }, { 5 } } do S.C2S:FireServer(table.unpack(bad)) end
 run(1)
 print("before", p.coins, p.heroes[id].l, p.heroes[id].r.atk, p.heroes[id].r.hp, p.equipped, p.world)
 local PL = game:GetService("Players"); local old = E.player

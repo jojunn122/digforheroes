@@ -8,12 +8,23 @@ end
 
 -- возвращает список фигур: { a = точка, r = радиус } (круг), { a =, b =, r = } (капсула)
 -- или { a =, r =, inner = } (кольцо: внутри inner безопасно)
-function S.make(kind, radius, origin, target, rng)
+-- len: дальность для cannon и stomp
+function S.make(kind, radius, origin, target, rng, len)
 	local out = {}
 	if kind == "beam" then
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		table.insert(out, { a = origin, b = origin + d * radius * 3.4, r = radius * 0.5 })
+	elseif kind == "cannon" then
+		-- узкая длинная линия от себя
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		table.insert(out, { a = origin, b = origin + d * (len or radius * 7), r = radius })
+	elseif kind == "stomp" then
+		-- круг перед собой, не дальше len
+		local d = target - origin
+		local far = len or radius * 1.5
+		table.insert(out, { a = d.Magnitude > far and origin + d.Unit * far or target, r = radius })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -38,7 +49,8 @@ function S.make(kind, radius, origin, target, rng)
 end
 
 function S.delay(kind)
-	return kind == "meteor" and 0.55 or 0.12
+	-- cannon и stomp: время, пока тянутся руки или нога
+	return kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 local function dist(p, shape, is2d)

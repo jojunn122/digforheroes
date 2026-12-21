@@ -241,7 +241,7 @@ local function skill(i)
 	end
 	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
-	if rigs[player] then
+	if rigs[player] and hero.skills[i].kind ~= "cannon" and hero.skills[i].kind ~= "stomp" then
 		rigs[player].rig:castSkill()
 	end
 	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
@@ -363,7 +363,8 @@ local function say(part, text)
 	end
 	local g = Instance.new("BillboardGui")
 	g.Name = "Bubble"
-	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 7.4, 0), 60
+	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 5, 0), 60
+	g.AlwaysOnTop = true -- иначе фразу закроет крыша будки
 	local f = Instance.new("TextLabel")
 	f.Size, f.BackgroundColor3, f.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0.05
 	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.FredokaOne, true, true, Color3.fromRGB(30, 26, 44)
@@ -405,13 +406,76 @@ local function addNpc(key, part)
 		end)
 	end
 	local g = Instance.new("BillboardGui")
-	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 9.6, 0), 200, false
+	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 14, 0), 200, false
 	local t = Instance.new("TextLabel")
 	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
 	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
 	t.Parent = g
 	g.Parent = part
 	r.alert = g
+end
+
+-- гирлянды на будках: раз в BLINK секунд цвета сдвигаются на один огонёк
+local LIGHTS = { Color3.fromHex("FF4B4B"), Color3.fromHex("FFD23F"), Color3.fromHex("4BE36B"), Color3.fromHex("4BB8FF") }
+local BLINK = 0.8
+local blinkAt, blinkTurn = 0, 0
+local function stepLights(cam)
+	if os.clock() < blinkAt then
+		return
+	end
+	blinkAt = os.clock() + BLINK
+	blinkTurn += 1
+	local street = workspace:FindFirstChild("Street")
+	local booths = street and street:FindFirstChild("Booths")
+	for _, booth in booths and booths:GetChildren() or {} do
+		local bulbs = booth:FindFirstChild("Bulbs")
+		local list = bulbs and bulbs:GetChildren() or {}
+		if list[1] and (list[1].CFrame.Position - cam.CFrame.Position).Magnitude < 180 then
+			for _, b in list do
+				local i = tonumber(b.Name) or 0
+				b.Color = LIGHTS[(i + blinkTurn) % 4 + 1]
+				b.Transparency = (i + blinkTurn) % 2 == 0 and 0 or 0.35
+			end
+		end
+	end
+end
+
+-- свой остров: зелёная рамка и стрелка. Видит только хозяин.
+local function markSigns()
+	local street = workspace:FindFirstChild("Street")
+	local signs = street and street:FindFirstChild("Signs")
+	for _, f in signs and signs:GetChildren() or {} do
+		local mine = f:GetAttribute("Owner") == player.UserId
+		local board = f:FindFirstChild("Board")
+		local mark = board and board:FindFirstChild("Mine")
+		if board and mine and not mark then
+			mark = Instance.new("BillboardGui")
+			mark.Name = "Mine"
+			mark.Size, mark.StudsOffsetWorldSpace, mark.MaxDistance, mark.LightInfluence = UDim2.fromOffset(210, 84), Vector3.new(0, 7, 0), 600, 0
+			for i, text in { "YOUR ISLAND", "⬇" } do
+				local t = Instance.new("TextLabel")
+				t.Position, t.Size = UDim2.fromScale(0, i == 1 and 0 or 0.5), UDim2.fromScale(1, 0.5)
+				t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.FredokaOne, true
+				t.TextColor3, t.TextStrokeTransparency, t.Text = Color3.fromRGB(90, 255, 120), 0, text
+				t.Parent = mark
+			end
+			mark.Parent = board
+		elseif mark and not mine then
+			mark:Destroy()
+		else
+			continue
+		end
+		local color = mine and Color3.fromRGB(70, 255, 110) or Color3.fromHex("FFD98A")
+		for _, p in f:GetChildren() do
+			if p.Name == "Glow" then
+				p.Color = color
+			end
+		end
+		local light = board:FindFirstChildOfClass("PointLight")
+		if light then
+			light.Color = color
+		end
+	end
 end
 
 local function stepNpcs(dt, cam)
@@ -600,8 +664,13 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		return
 	end
 	local p = Players:GetPlayerByUserId(userId)
-	if p and p ~= player and rigs[p] then
-		rigs[p].rig:castSkill()
+	local hero = Heroes.ById[heroId]
+	if p and rigs[p] then
+		if hero and (kind == "cannon" or kind == "stomp") then
+			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
+		elseif p ~= player then
+			rigs[p].rig:castSkill()
+		end
 	end
 	local colors = Heroes.Elements[element]
 	if kind == "meteor" then
@@ -729,8 +798,11 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, Heroes.Elements[element], delay)
 	end
-	task.delay(delay - 0.3, function()
-		if dungeon == d then
+	local stretch = d.hero and (kind == "cannon" or kind == "stomp")
+	task.delay(delay - (stretch and 0.6 or 0.3), function()
+		if dungeon == d and d.mobs[id] and stretch then
+			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], 0.6)
+		elseif dungeon == d then
 			m.rig:castSkill()
 		end
 	end)
@@ -855,6 +927,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepPlayers(dt, cam)
 	stepMobs(dt)
 	stepNpcs(dt, cam)
+	stepLights(cam)
 	Ui.step(dt)
 	local shake = Fx.step(dt)
 	if shake then
@@ -873,6 +946,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if slow > 0.1 then
 		slow = 0
 		ambience()
+		markSigns()
 		if root and not dungeon then
 			local y = math.floor((Config.SurfaceY - (root.Position.Y - 3.2)) / Config.Cell)
 			Ui.setDepth(root.Position.Y - 3 > Config.SurfaceY - 1 and -1 or y)

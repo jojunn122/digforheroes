@@ -1,5 +1,5 @@
 -- Бой с мировым боссом ботами. Аргументы: игроков, сила, герой, реакция (сек), сид
--- Пример: lune run tests/boss.luau 3 120 Raiko 0.25 1
+-- Пример: lune run tests/boss.luau 3 120 Bozzo 0.25 1
 -- Бот видит красные зоны с задержкой реакции и бежит из них со скоростью игрока, остальное время бьёт босса.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -7,7 +7,7 @@ local V3 = roblox.Vector3
 local E = require("./env")
 local N = tonumber(process.args[1]) or 3
 local POWER = tonumber(process.args[2]) or 120
-local HERO = process.args[3] or "Raiko"
+local HERO = process.args[3] or "Bozzo"
 local REACT = tonumber(process.args[4]) or 0.25
 E.skipRigs = true
 E.seed = tonumber(process.args[5]) or 1
@@ -104,7 +104,7 @@ while now < LIMIT and not done do
 					local t = V3.new(m.pos.X, C.Y + 1.5, m.pos.Z)
 					local d = t - o
 					if d.Magnitude > 50 then t = o + d.Unit * 50 end
-					local shapes = Sh.make(sk.kind, sk.radius, o, t, rng)
+					local shapes = Sh.make(sk.kind, sk.radius, o, t, rng, sk.len)
 					local dmg = POWER * sk.mult
 					local kk = k
 					E.task.delay(Sh.delay(sk.kind), function() if kk.alive then wb:skill(kk, shapes, dmg) end end)

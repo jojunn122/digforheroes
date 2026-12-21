@@ -75,6 +75,134 @@ function Fx.addShake(k, pos)
 	Fx.shake = math.min(1.2, math.max(Fx.shake, k))
 end
 
+-- РЕЗИНОВЫЕ УДАРЫ. Настоящую руку или ногу модели прячем и рисуем вместо неё длинную из кусочков.
+-- cannon: обе ладони уходят назад и бьют вперёд. stomp: нога тянется вверх и падает пяткой.
+local limbs = {}
+local SEGMENTS = 8
+
+local function dropLimb(l)
+	for _, a in l.arms do
+		for _, p in a.parts do
+			p:Destroy()
+		end
+		for _, p in a.tip do
+			p:Destroy()
+		end
+		if not l.rig.dead then
+			l.rig:hide(a.joint, false)
+		end
+	end
+end
+
+function Fx.stretch(rig, look, kind, shape, wind)
+	for i = #limbs, 1, -1 do
+		if limbs[i].rig == rig then
+			dropLimb(limbs[i])
+			table.remove(limbs, i)
+		end
+	end
+	local skin = Color3.fromHex(look.skin)
+	local l = { rig = rig, kind = kind, shape = shape, wind = wind, t = 0, arms = {} }
+	local mat = Enum.Material.SmoothPlastic
+	for _, side in kind == "cannon" and { -1, 1 } or { 1 } do
+		local a = { side = side, joint = kind == "stomp" and "legR" or side < 0 and "armL" or "armR", parts = {}, tip = {} }
+		for i = 1, SEGMENTS do
+			local c = kind == "stomp" and (i <= 2 and Color3.fromHex(look.bot) or skin) or look.sleeve and Color3.fromHex(look.sleeve[i % 2 + 1]) or skin
+			a.parts[i] = part(Vector3.one, CFrame.new(shape.a), c, 1, Enum.PartType.Cylinder, mat)
+		end
+		-- ладонь с большим пальцем или ступня с подошвой
+		a.tip[1] = part(Vector3.one, CFrame.new(shape.a), skin, 1, nil, mat)
+		a.tip[2] = part(Vector3.one, CFrame.new(shape.a), kind == "stomp" and Color3.fromHex(look.acc) or skin, 1, nil, mat)
+		rig:hide(a.joint, true)
+		table.insert(l.arms, a)
+	end
+	table.insert(limbs, l)
+	Fx.sound("stretch")
+end
+
+local HIT, BACK = 0.1, 0.32 -- удар и возврат, секунды
+local function stepLimbs(dt)
+	for n = #limbs, 1, -1 do
+		local l = limbs[n]
+		l.t += dt
+		local t, s = l.t, l.rig.scale
+		if l.rig.dead or t > l.wind + HIT + BACK then
+			dropLimb(l)
+			table.remove(limbs, n)
+			continue
+		end
+		for _, a in l.arms do
+			local joint = l.rig.frames[a.joint]
+			local root = l.rig.frames.root
+			if not joint or not root then
+				continue
+			end
+			local base = joint.Position
+			local fwd = root.LookVector
+			local rest, high, goal, aim
+			if l.kind == "cannon" then
+				aim = (l.shape.b - l.shape.a).Unit
+				local shift = root.RightVector * a.side * 0.9 * s
+				rest = base + aim * 1.4 * s
+				high = base - fwd * 6 * s + shift + Vector3.new(0, 0.8 * s, 0)
+				goal = l.shape.b + shift
+			else
+				aim = Vector3.new(0, -1, 0)
+				rest = base - Vector3.new(0, 1.7 * s, 0)
+				high = base + Vector3.new(0, 11 * s, 0) + fwd * 1.5 * s
+				goal = l.shape.a
+			end
+			local tip, wave, big = nil, 0, 1
+			if t < l.wind then
+				local k = 1 - (1 - t / l.wind) ^ 2
+				tip = rest:Lerp(high, k)
+				if l.kind == "stomp" then
+					tip += fwd * math.sin(k * math.pi) * 3 * s -- нога идёт дугой, а не сквозь тело
+				end
+				big = 1 + k * 0.4
+			elseif t < l.wind + HIT then
+				local k = ((t - l.wind) / HIT) ^ 2
+				tip = high:Lerp(goal, k) + (l.kind == "stomp" and fwd * math.sin(k * math.pi) * 4 * s or Vector3.zero)
+				big = 1.4 + k * 1.2
+			else
+				local k = (t - l.wind - HIT) / BACK
+				tip = goal:Lerp(rest, k * k)
+				wave = math.sin(k * math.pi) * 1.1 * s -- на обратном пути дрожит, как пружина
+				big = 2.6 - k * 1.6
+			end
+			local len = (tip - base).Magnitude
+			local dir = len > 0.05 and (tip - base).Unit or aim
+			local up = math.abs(dir.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
+			local side = dir:Cross(up).Unit
+			local width = 0.8 * s * math.clamp(1.1 - len / (90 * s), 0.55, 1)
+			local prev = base
+			for i, p in a.parts do
+				local k = i / SEGMENTS
+				local at = base:Lerp(tip, k) + side * math.sin(k * math.pi * 4) * wave * (1 - k)
+				local d = (at - prev).Magnitude
+				if d > 0.02 then
+					p.Size = Vector3.new(d + 0.15 * s, width, width)
+					p.CFrame = CFrame.lookAt((prev + at) / 2, at, math.abs((at - prev).Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * CFrame.Angles(0, math.pi / 2, 0)
+				end
+				p.Transparency = 0
+				prev = at
+			end
+			local k = big * s
+			local cf
+			if l.kind == "cannon" then
+				cf = CFrame.lookAt(tip, tip + aim, math.abs(aim.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis)
+				a.tip[1].Size, a.tip[1].CFrame = Vector3.new(0.9, 1.2, 0.4) * k, cf
+				a.tip[2].Size, a.tip[2].CFrame = Vector3.new(0.3, 0.7, 0.35) * k, cf * CFrame.new(-a.side * 0.55 * k, -0.2 * k, 0) * CFrame.Angles(0, 0, a.side * 0.6)
+			else
+				cf = CFrame.lookAt(tip, tip + fwd)
+				a.tip[1].Size, a.tip[1].CFrame = Vector3.new(0.85, 0.4, 1.4) * k, cf * CFrame.new(0, 0.35 * k, -0.3 * k)
+				a.tip[2].Size, a.tip[2].CFrame = Vector3.new(1, 0.2, 1.55) * k, cf * CFrame.new(0, 0.1 * k, -0.3 * k)
+			end
+			a.tip[1].Transparency, a.tip[2].Transparency = 0, 0
+		end
+	end
+end
+
 -- осколки летят по дуге без физики
 local chunks = {}
 function Fx.chunks(pos, color, n, power, mat, size)
@@ -90,6 +218,7 @@ function Fx.chunks(pos, color, n, power, mat, size)
 end
 
 function Fx.step(dt)
+	stepLimbs(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -157,6 +286,25 @@ function Fx.burst(shapes, colors, kind, heroId, key)
 					local ang = k / 10 * math.pi * 2
 					ball(s.a + Vector3.new(math.cos(ang), 0, math.sin(ang)) * (s.r + s.inner) / 2, (s.r - s.inner) * 0.4, c1, c2)
 				end
+			elseif kind == "cannon" and s.b then
+				-- воздушные кольца вдоль удара
+				local up = math.abs((s.b - s.a).Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis
+				local cf = CFrame.lookAt(s.a, s.b, up) * CFrame.Angles(0, math.pi / 2, 0)
+				for k = 1, 5 do
+					local at = CFrame.new(s.a:Lerp(s.b, k / 5)) * cf.Rotation
+					local ring = part(Vector3.new(0.3, s.r * 0.6, s.r * 0.6), at, k % 2 == 0 and c1 or c2, 0.3, Enum.PartType.Cylinder)
+					tween(ring, 0.25 + k * 0.05, { Size = Vector3.new(0.1, s.r * 2.2, s.r * 2.2), Transparency = 1 })
+					Debris:AddItem(ring, 0.6)
+				end
+			elseif kind == "stomp" then
+				-- волна по земле и камни
+				for k = 1, 2 do
+					local ring = part(Vector3.new(0.5, s.r * 0.5, s.r * 0.5), CFrame.new(s.a + Vector3.new(0, 0.3 * k, 0)) * CFrame.Angles(0, 0, math.pi / 2), k == 1 and c2 or c1, 0.25, Enum.PartType.Cylinder)
+					tween(ring, 0.3 + k * 0.12, { Size = Vector3.new(0.1, s.r * 2, s.r * 2), Transparency = 1 })
+					Debris:AddItem(ring, 0.6)
+				end
+				Fx.chunks(s.a, Color3.fromHex("B08A5A"), 14, 40, Enum.Material.Slate, 1.2)
+				Fx.addShake(1.1, s.a)
 			elseif s.b then
 				capsule(s.a, s.b, s.r, c1, c2)
 			elseif kind == "slash" then
