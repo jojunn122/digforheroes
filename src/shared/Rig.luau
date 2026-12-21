@@ -127,7 +127,43 @@ function hairs.bandana(self, c, look)
 	end
 end
 
+-- короткие растрёпанные волосы и повязка из старой тряпки
+function hairs.messy(self, c, look)
+	cap(self, c)
+	bangs(self, c)
+	for i, o in { { -0.55, -0.35, 35, 25 }, { -0.15, -0.2, -30, 8 }, { 0.35, -0.3, -20, -30 }, { 0.6, 0.2, 10, -45 }, { -0.6, 0.35, 25, 50 }, { 0.1, 0.45, 45, -12 } } do
+		spike(self, o[1], 0.72, o[2], o[3], 0, o[4], 0.5, 0.55 + i % 3 * 0.15, c)
+	end
+	for _, x in { -1, 1 } do
+		spike(self, x * 0.72, 0.1, 0.55, 80, 0, x * -30, 0.4, 0.55, c)
+	end
+	-- повязка с узлом сбоку
+	add(self, "head", V(1.74, 0.28, 1.74), CF(0, 0.42, 0) * CFrame.Angles(0, 0, rad(3)), look.band, { mat = Enum.Material.Fabric })
+	add(self, "head", V(0.45, 0.26, 0.05), CF(0.35, 0.44, -0.89) * CFrame.Angles(0, 0, rad(-8)), "7F735C")
+	add(self, "head", V(0.3, 0.34, 0.34), CF(0.7, 0.4, 0.9), look.band, { mat = Enum.Material.Fabric })
+	add(self, "head", V(0.24, 0.8, 0.1), CF(0.62, -0.05, 1.05) * CFrame.Angles(rad(-18), 0, rad(14)), look.band)
+	add(self, "head", V(0.22, 0.6, 0.1), CF(0.86, 0.02, 1.0) * CFrame.Angles(rad(-12), 0, rad(34)), look.band)
+end
+
 function hairs.none() end
+
+-- меч: лезвие смотрит в -Z от рукояти. steel: рисовать лезвие (в ножнах его не видно)
+local function sword(self, joint, at, len, steel)
+	local metal, wood, brass = Enum.Material.Metal, Enum.Material.Wood, "A9834B"
+	add(self, joint, V(0.2, 0.24, 0.8), at * CF(0, 0, 0.3), "3B2A1F", { mat = wood })
+	add(self, joint, V(0.23, 0.27, 0.12), at * CF(0, 0, 0.18), "8C7A5E")
+	add(self, joint, V(0.23, 0.27, 0.12), at * CF(0, 0, 0.44), "8C7A5E")
+	add(self, joint, V(0.28, 0.32, 0.18), at * CF(0, 0, 0.76), brass, { mat = metal })
+	add(self, joint, V(0.3, 0.86, 0.14), at * CF(0, 0, -0.16), brass, { mat = metal })
+	if not steel then
+		return nil
+	end
+	return {
+		add(self, joint, V(0.1, 0.36, len), at * CF(0, 0, -0.2 - len / 2), "C9D1D9", { mat = metal }),
+		add(self, joint, V(0.1, 0.36, 0.55), at * CF(0, 0, -0.2 - len - 0.27), "C9D1D9", { mat = metal, class = "WedgePart" }),
+		add(self, joint, V(0.13, 0.08, len * 0.85), at * CF(0, 0.04, -0.2 - len * 0.43), "7E8A96", { mat = metal }),
+	}
+end
 
 -- look: см. Heroes.List; colors: { c1, c2 } стихии; scale: размер
 function Rig.new(look, colors, scale)
@@ -253,8 +289,23 @@ function Rig.new(look, colors, scale)
 	end
 	-- тело
 	add(self, "torso", V(1.95, 1.9, 1), CF(0, 0, 0), top, { shadow = true })
-	add(self, "torso", V(2.02, 0.3, 1.07), CF(0, -0.78, 0), acc)
-	if look.sleeve then
+	if look.ragged then
+		-- верёвка вместо пояса, ворот рубахи, заплатка
+		local rope = "C8A871"
+		for i = 0, 1 do
+			add(self, "torso", V(2.04, 0.12, 1.09), CF(0, -0.72 - i * 0.15, 0) * CFrame.Angles(0, 0, rad(i * 4 - 2)), rope, { mat = Enum.Material.Fabric })
+		end
+		add(self, "torso", V(0.3, 0.3, 0.2), CF(0.35, -0.78, -0.58), rope)
+		add(self, "torso", V(0.1, 0.7, 0.1), CF(0.28, -1.15, -0.6) * CFrame.Angles(0, 0, rad(8)), rope)
+		add(self, "torso", V(0.1, 0.5, 0.1), CF(0.46, -1.05, -0.6) * CFrame.Angles(0, 0, rad(-12)), rope)
+		add(self, "torso", V(0.5, 0.5, 0.06), CF(0, 0.82, -0.49) * CFrame.Angles(0, 0, rad(45)), skin)
+		add(self, "torso", V(0.5, 0.42, 0.06), CF(-0.5, -0.1, -0.5) * CFrame.Angles(0, 0, rad(7)), "6A6D73")
+	else
+		add(self, "torso", V(2.02, 0.3, 1.07), CF(0, -0.78, 0), acc)
+	end
+	if look.ragged then
+		-- ремней на груди нет
+	elseif look.sleeve then
 		-- расстёгнутый ворот
 		add(self, "torso", V(0.55, 0.55, 0.1), CF(0, 0.85, -0.47) * CFrame.Angles(0, 0, rad(45)), skin)
 	else
@@ -271,6 +322,15 @@ function Rig.new(look, colors, scale)
 			continue
 		end
 		add(self, side[1], V(0.8, 0.95, 0.85), CF(0, -0.2, 0), top, { shadow = true })
+		if look.ragged then
+			-- обмотки от локтя до кисти
+			add(self, side[1], V(0.7, 0.75, 0.74), CF(0, -0.98, 0), "D8CBB0", { mat = Enum.Material.Fabric })
+			for i = 0, 2 do
+				add(self, side[1], V(0.76, 0.08, 0.8), CF(0, -0.78 - i * 0.22, 0) * CFrame.Angles(0, 0, rad(i % 2 * 16 - 8)), "A8997A")
+			end
+			add(self, side[1], V(0.74, 0.36, 0.78), CF(0, -1.48, 0), skin)
+			continue
+		end
 		add(self, side[1], V(0.72, 0.7, 0.75), CF(0, -0.95, 0), skin)
 		add(self, side[1], V(0.9, 0.5, 0.92), CF(0, -1.42, 0), look.glow and c2 or acc, { mat = look.glow and neon or nil })
 	end
@@ -304,16 +364,42 @@ function Rig.new(look, colors, scale)
 		end
 		add(self, "head", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
 	end
+	if look.swords then
+		-- длинный меч висит на плаще, короткий на левом боку. Копии в руках видны только в ударе.
+		local back = CFrame.lookAt(V(0.85, 0.45, 0.34), V(-0.75, -2.5, 0.34), Vector3.zAxis)
+		sword(self, "back", back, 3)
+		add(self, "cape", V(0.24, 0.5, 3.2), back * CF(0, 0, -1.85), "3A2C22", { mat = Enum.Material.Wood, shadow = true })
+		add(self, "cape", V(0.28, 0.54, 0.2), back * CF(0, 0, -1), "A9834B", { mat = Enum.Material.Metal })
+		local hip = CFrame.lookAt(V(-1.12, -0.5, -0.65), V(-1.16, -1.2, 1), Vector3.yAxis)
+		sword(self, "hip", hip, 1.7)
+		add(self, "torso", V(0.22, 0.44, 1.7), hip * CF(0, 0, -1.05), "4A3322", { mat = Enum.Material.Wood })
+		self.blades = { R = sword(self, "handR", CF(0, 0, 0), 3, true), L = sword(self, "handL", CF(0, 0, 0), 1.8, true) }
+		self:draw(nil)
+	end
 	if look.pick then
 		-- кирка в правой руке, смотрит вперёд
-		add(self, "armR", V(0.24, 2.6, 0.24), CF(0, -1.45, -0.75) * CFrame.Angles(rad(90), 0, 0), "7A4A26", { mat = Enum.Material.Wood })
-		add(self, "armR", V(0.34, 2.1, 0.42), CF(0, -1.45, -2.0), "FFCF33", { mat = Enum.Material.Metal })
-		add(self, "armR", V(0.2, 0.5, 0.3), CF(0, -0.3, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
-		add(self, "armR", V(0.2, 0.5, 0.3), CF(0, -2.6, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+		add(self, "pick", V(0.24, 2.6, 0.24), CF(0, -1.45, -0.75) * CFrame.Angles(rad(90), 0, 0), "7A4A26", { mat = Enum.Material.Wood })
+		add(self, "pick", V(0.34, 2.1, 0.42), CF(0, -1.45, -2.0), "FFCF33", { mat = Enum.Material.Metal })
+		add(self, "pick", V(0.2, 0.5, 0.3), CF(0, -0.3, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+		add(self, "pick", V(0.2, 0.5, 0.3), CF(0, -2.6, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
 	end
 	if look.cape then
 		add(self, "cape", V(2, 2.9, 0.14), CF(0, -1.45, 0), acc, { shadow = true })
 		add(self, "torso", V(2.3, 0.35, 1.2), CF(0, 0.95, 0), acc)
+	end
+	if look.cloak then
+		-- потёртый плащ: рваный край и заплатки
+		local cloth = { shadow = true, mat = Enum.Material.Fabric }
+		add(self, "torso", V(2.3, 0.4, 1.25), CF(0, 0.95, 0.02), look.cloak, cloth)
+		add(self, "cape", V(2.15, 2.3, 0.14), CF(0, -1.15, 0), look.cloak, cloth)
+		for i, h in { 0.75, 0.4, 0.9, 0.55 } do
+			add(self, "cape", V(0.5, h, 0.13), CF(-1.34 + i * 0.535, -2.28 - h / 2, 0), look.cloak, { mat = Enum.Material.Fabric })
+		end
+		for _, o in { { 0.6, -1.5, 0.6, "8E6E48", 8 }, { -0.6, -0.7, 0.5, "57606B", -12 }, { -0.35, -2, 0.42, "9A7F55", 20 } } do
+			local at = CF(o[1], o[2], 0.09) * CFrame.Angles(0, 0, rad(o[5]))
+			add(self, "cape", V(o[3], o[3], 0.05), at, o[4], { mat = Enum.Material.Fabric })
+			add(self, "cape", V(0.05, o[3] * 0.7, 0.07), at * CF(o[3] / 2, 0, 0), "D8CBB0")
+		end
 	end
 	if look.halo then
 		for i = 0, 11 do
@@ -343,6 +429,79 @@ function Rig:hide(joint, on)
 	end
 end
 
+-- достать мечи: nil = оба в ножнах, "crescent" = длинный, "cross" = оба
+function Rig:draw(kind)
+	self:hide("handR", not kind)
+	self:hide("back", kind ~= nil)
+	self:hide("handL", kind ~= "cross")
+	self:hide("hip", kind == "cross")
+	self:hide("pick", kind ~= nil)
+end
+
+-- лезвия светятся цветом; nil = снова сталь
+function Rig:glow(color)
+	for _, list in self.blades or {} do
+		for i, p in list do
+			p.Color = color or hex(i == 3 and "7E8A96" or "C9D1D9")
+			p.Material = color and Enum.Material.Neon or Enum.Material.Metal
+		end
+	end
+end
+
+-- позы удара мечом. tw: поворот тела, lean: наклон, y и p: куда смотрит рука (вбок и вверх),
+-- w: кисть (-1.57 = меч продолжает руку), t: наклон меча вбок, roll: поворот лезвия, leg: выпад
+local REST = { tw = 0, lean = 0, ry = 0, rp = 0, rw = -0.4, rt = 0, ly = 0, lp = 0, lw = -0.4, lt = 0, roll = 0, leg = 0 }
+local POSES = {
+	crescent = {
+		{ tw = -0.75, lean = 0.08, ry = -1.25, rp = 1.5, rw = -1.4, rt = 0, ly = -0.5, lp = 1.1, lw = -0.4, lt = 0, roll = 1.57, leg = -0.35 },
+		{ tw = 0.85, lean = -0.22, ry = 1.15, rp = 1.4, rw = -1.45, rt = 0, ly = 0.5, lp = -0.7, lw = -0.4, lt = 0, roll = 1.57, leg = 0.6 },
+	},
+	cross = {
+		{ tw = 0, lean = -0.12, ry = 0.75, rp = 1.35, rw = 0, rt = 0.75, ly = -0.75, lp = 1.35, lw = 0, lt = -0.75, roll = 0, leg = -0.3 },
+		{ tw = 0, lean = -0.4, ry = -0.95, rp = 0.75, rw = -1.3, rt = 0, ly = 0.95, lp = 0.75, lw = -1.3, lt = 0, roll = 0, leg = 0.8 },
+	},
+}
+local CUT, HOLD, SHEATHE = 0.1, 0.16, 0.2 -- взмах, задержка, меч обратно
+
+-- dir: куда бьём, герой на время удара поворачивается туда
+function Rig:slash(kind, wind, dir)
+	if not self.blades then
+		return self:castSkill()
+	end
+	self.swing = { kind = kind, wind = wind, t = 0, dir = dir and dir.Magnitude > 0.2 and dir.Unit or nil }
+	self:draw(kind)
+end
+
+-- текущая поза удара или nil
+function Rig:swingPose(dt)
+	local w = self.swing
+	if not w then
+		return nil
+	end
+	w.t += dt
+	local wind, cut = POSES[w.kind][1], POSES[w.kind][2]
+	local t = w.t - w.wind
+	local a, b, k
+	if t < 0 then
+		a, b, k = REST, wind, 1 - (-t / w.wind) ^ 3
+	elseif t < CUT then
+		a, b, k = wind, cut, (t / CUT) ^ 1.5
+	elseif t < CUT + HOLD then
+		a, b, k = cut, cut, 1
+	elseif t < CUT + HOLD + SHEATHE then
+		a, b, k = cut, REST, (t - CUT - HOLD) / SHEATHE
+	else
+		self.swing = nil
+		self:draw(nil)
+		return nil
+	end
+	local out = {}
+	for name, v in a do
+		out[name] = v + (b[name] - v) * k
+	end
+	return out
+end
+
 function Rig:punch()
 	self.attack = 0
 	self.side = -self.side
@@ -359,6 +518,10 @@ function Rig:step(dt, feet, speed)
 	self.cast = math.min(1, self.cast + dt / 0.6)
 	self.phase += dt * (speed > 0.5 and 4 + speed * 0.42 / math.sqrt(s) or 2)
 	local J = self.frames
+	local pose = self:swingPose(dt)
+	if pose and self.swing.dir then
+		feet = CFrame.lookAt(feet.Position, feet.Position + self.swing.dir)
+	end
 	local ph = self.phase
 	if self.slime then
 		local b = math.abs(math.sin(ph * (speed > 0.5 and 1 or 0.6)))
@@ -372,7 +535,11 @@ function Rig:step(dt, feet, speed)
 		local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
 		local root = feet * CF(0, bob * s, 0)
 		local lean = (moving and -0.16 or 0) - hit * 0.22
-		local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(lean, self.side * hit * 0.45, 0) * CF(0, 0.95 * s, 0)
+		local twist = self.side * hit * 0.45
+		if pose then
+			lean, twist, hit, sw = pose.lean, pose.tw, 0, -pose.leg
+		end
+		local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(lean, twist, 0) * CF(0, 0.95 * s, 0)
 		J.root = root
 		J.torso = torso
 		J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles(-lean * 0.6 + cast * 0.2, -self.side * hit * 0.35, 0)
@@ -390,7 +557,18 @@ function Rig:step(dt, feet, speed)
 		r += cast * 2.7
 		J.armL = torso * CF(-1.4 * s, 0.6 * s, 0) * CFrame.Angles(l, 0, -0.1 - cast * 0.3)
 		J.armR = torso * CF(1.4 * s, 0.6 * s, 0) * CFrame.Angles(r, 0, 0.1 + cast * 0.3)
-		J.cape = torso * CF(0, 0.95 * s, 0.62 * s) * CFrame.Angles(0.12 + (moving and 0.6 or 0) + math.sin(ph * 0.7) * 0.06, 0, 0)
+		if pose then
+			J.armR = torso * CF(1.4 * s, 0.6 * s, 0) * CFrame.Angles(0, pose.ry, 0) * CFrame.Angles(pose.rp, 0, 0)
+			J.armL = torso * CF(-1.4 * s, 0.6 * s, 0) * CFrame.Angles(0, pose.ly, 0) * CFrame.Angles(pose.lp, 0, 0)
+		end
+		J.cape = torso * CF(0, 0.95 * s, 0.62 * s) * CFrame.Angles(0.12 + (moving and (self.blades and 0.3 or 0.6) or 0) + math.sin(ph * 0.7) * 0.06, 0, 0)
+		J.pick = J.armR
+		if self.blades then
+			local q = pose or REST
+			J.back, J.hip = J.cape, torso
+			J.handR = J.armR * CF(0, -1.5 * s, 0) * CFrame.Angles(0, q.rt, 0) * CFrame.Angles(q.rw, 0, 0) * CFrame.Angles(0, 0, q.roll)
+			J.handL = J.armL * CF(0, -1.5 * s, 0) * CFrame.Angles(0, q.lt, 0) * CFrame.Angles(q.lw, 0, 0)
+		end
 	end
 	local cfs = self.cfs or {}
 	self.cfs = cfs

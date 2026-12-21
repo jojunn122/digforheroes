@@ -6,12 +6,18 @@ local Worlds = require(script.Parent.Worlds)
 
 local B = {}
 
--- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp: как далеко от себя),
+-- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp и cross: как далеко от себя),
+-- crescent: radius = половина ширины волны,
 -- mult: урон в силах героя, cd: перезарядка в секундах
 B.HeroSkills = {
 	Bozzo = {
 		{ radius = 4, len = 32, mult = 3, cd = 4 }, -- Twin Spring Cannon
 		{ radius = 9, len = 14, mult = 5, cd = 11 }, -- Heel Quake
+	},
+	-- Bozzo бьёт по площади, Tazo сильнее по одной линии и вплотную
+	Tazo = {
+		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
+		{ radius = 4.5, len = 10, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
 	},
 }
 for id, list in B.HeroSkills do

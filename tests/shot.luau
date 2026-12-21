@@ -1,0 +1,195 @@
+-- Рисует кадры героя и его скиллов в PNG без Studio: lune run tests/shot.luau Tazo папка
+-- Ещё два аргумента по желанию: model, 1 или 2 (что рисовать) и размер босса.
+-- Это простая отрисовка деталей: без частиц, лент Trail, Beam, света и текстур. Для проверки позы, модели и формы.
+local fs, process, serde = require("@lune/fs"), require("@lune/process"), require("@lune/serde")
+local E = require("./env")
+local HERO, OUT = process.args[1] or "Tazo", process.args[2] or "."
+local game = E.load("DigForHeroes.rbxl")
+local BOSS = tonumber(process.args[4]) -- размер босса: тогда формы как в данже
+E.join()
+E.camFixed = true
+local V3, CF = E.env.Vector3, E.CF
+local S = game.ReplicatedStorage.Shared
+local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
+E.req(S.Balance)
+game.Workspace.CurrentCamera.CFrame = CF.new(0, 1010, 20)
+local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+local hero = Heroes.ById[HERO]
+local W, H = 480, 300
+-- высота пола для борозды и трещин
+E.floorY = 1000
+
+-- картинка в PNG
+local crcT = {}
+for i = 0, 255 do
+	local c = i
+	for _ = 1, 8 do c = bit32.band(c, 1) == 1 and bit32.bxor(0xEDB88320, bit32.rshift(c, 1)) or bit32.rshift(c, 1) end
+	crcT[i] = c
+end
+local function chunk(kind, data)
+	local s, c = kind .. data, 0xFFFFFFFF
+	for i = 1, #s do c = bit32.bxor(crcT[bit32.band(bit32.bxor(c, s:byte(i)), 255)], bit32.rshift(c, 8)) end
+	return string.pack(">I4", #data) .. s .. string.pack(">I4", bit32.bxor(c, 0xFFFFFFFF))
+end
+local function png(path, w, h, raw)
+	fs.writeFile(path, "\137PNG\r\n\26\n" .. chunk("IHDR", string.pack(">I4I4BBBBB", w, h, 8, 2, 0, 0, 0)) .. chunk("IDAT", serde.compress("zlib", raw)) .. chunk("IEND", ""))
+end
+
+-- рисуем детали лучами. eye и at: камера
+local SUN = V3.new(0.4, 0.8, -0.5).Unit
+local function render(list, eye, at, fov)
+	local cam = CF.lookAt(eye, at)
+	local f = H / 2 / math.tan(math.rad(fov or 40) / 2)
+	local hits = table.create(W * H, false)
+	for _, p in list do
+		local tr = p.Transparency
+		if tr < 0.98 then
+			local cf, sz = p.CFrame, p.Size / 2
+			local name = p.ClassName == "WedgePart" and "wedge" or p.Shape.Name
+			local o = cf:PointToObjectSpace(eye)
+			local rel = cam:PointToObjectSpace(cf.Position)
+			local rad = sz.Magnitude
+			local x0, x1, y0, y1 = 0, W - 1, 0, H - 1
+			if -rel.Z > rad + 0.5 then
+				local k = f / (-rel.Z - rad)
+				local cx, cy = W / 2 + rel.X * f / -rel.Z, H / 2 - rel.Y * f / -rel.Z
+				local q = rad * k * 1.3 + 2
+				x0, x1, y0, y1 = math.max(0, math.floor(cx - q)), math.min(W - 1, math.ceil(cx + q)), math.max(0, math.floor(cy - q)), math.min(H - 1, math.ceil(cy + q))
+			end
+			local R, U, L = cf:VectorToObjectSpace(cam.RightVector), cf:VectorToObjectSpace(cam.UpVector), cf:VectorToObjectSpace(cam.LookVector)
+			local sun = cf:VectorToObjectSpace(SUN)
+			local neon = p.Material.Name == "Neon"
+			local c = p.Color
+			local ox, oy, oz, hx, hy, hz = o.X, o.Y, o.Z, sz.X, sz.Y, sz.Z
+			for y = y0, y1 do
+				local v = (H / 2 - y) / f
+				for x = x0, x1 do
+					local u = (x - W / 2) / f
+					local dx, dy, dz = L.X + R.X * u + U.X * v, L.Y + R.Y * u + U.Y * v, L.Z + R.Z * u + U.Z * v
+					local t0, t1, nx, ny, nz = 0.05, 1e9, 0, 0, 0
+					-- плоскость n*p <= h
+					local function cut(ax, ay, az, h)
+						local den, num = dx * ax + dy * ay + dz * az, h - (ox * ax + oy * ay + oz * az)
+						if math.abs(den) < 1e-9 then if num < 0 then t1 = -1 end
+						elseif den < 0 then local t = num / den; if t > t0 then t0, nx, ny, nz = t, ax, ay, az end
+						else t1 = math.min(t1, num / den) end
+					end
+					if name == "Ball" then
+						local a, b, q = dx * dx + dy * dy + dz * dz, ox * dx + oy * dy + oz * dz, ox * ox + oy * oy + oz * oz - hx * hx
+						local D = b * b - a * q
+						if D < 0 then t1 = -1 else t0 = (-b - math.sqrt(D)) / a; nx, ny, nz = (ox + dx * t0) / hx, (oy + dy * t0) / hx, (oz + dz * t0) / hx end
+					else
+						cut(1, 0, 0, hx); cut(-1, 0, 0, hx)
+						if name == "Cylinder" then
+							local a, b, q = dy * dy + dz * dz, oy * dy + oz * dz, oy * oy + oz * oz - hy * hy
+							local D = b * b - a * q
+							if D < 0 or a < 1e-9 then t1 = -1 else
+								local t = (-b - math.sqrt(D)) / a
+								t1 = math.min(t1, (-b + math.sqrt(D)) / a)
+								if t > t0 then t0, nx, ny, nz = t, 0, (oy + dy * t) / hy, (oz + dz * t) / hy end
+							end
+						else
+							cut(0, 1, 0, hy); cut(0, -1, 0, hy); cut(0, 0, 1, hz); cut(0, 0, -1, hz)
+							if name == "wedge" then
+								local l = math.sqrt(hy * hy + hz * hz)
+								cut(0, hz / l, -hy / l, 0)
+							end
+						end
+					end
+					if t1 > t0 and t0 > 0.05 then
+						local shade = neon and 1.15 or 0.45 + 0.55 * math.max(0, nx * sun.X + ny * sun.Y + nz * sun.Z)
+						local i = y * W + x + 1
+						hits[i] = hits[i] or {}
+						table.insert(hits[i], { t0, c.R * shade, c.G * shade, c.B * shade, 1 - tr })
+					end
+				end
+			end
+		end
+	end
+	return hits
+end
+local function save(name, frames)
+	-- несколько кадров друг под другом
+	local rows = {}
+	for _, hits in frames do
+		for y = 0, H - 1 do
+			local row = table.create(W * 3)
+			for x = 0, W - 1 do
+				local r, g, b, left = 0, 0, 0, 1
+				local l = hits[y * W + x + 1]
+				if l then
+					table.sort(l, function(p, q) return p[1] < q[1] end)
+					for _, e in l do
+						local a = e[5] * left
+						r += e[2] * a; g += e[3] * a; b += e[4] * a; left -= a
+						if left < 0.02 then break end
+					end
+				end
+				r += 0.36 * left; g += 0.5 * left; b += 0.6 * left
+				for _, v in { r, g, b } do table.insert(row, string.char(math.clamp(math.floor(v * 255), 0, 255))) end
+			end
+			table.insert(rows, "\0" .. table.concat(row))
+		end
+	end
+	png(OUT .. "/" .. name .. ".png", W, H * #frames, table.concat(rows))
+	print("saved", name)
+end
+
+local base = V3.new(0, 1000, 0)
+local floor = E.env.Instance.new("Part")
+floor.Size, floor.CFrame, floor.Color = V3.new(90, 1, 90), CF.new(0, 999.5, 0), E.env.Color3.fromHex("8C7B5A")
+local rig
+local function scene()
+	local list = { floor }
+	for _, p in rig.parts do table.insert(list, p) end
+	for _, p in game.Workspace.Fx:GetDescendants() do if p:IsA("BasePart") then table.insert(list, p) end end
+	return list
+end
+local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
+local function tick(dt)
+	E.now += dt
+	local due = {}
+	for i = #E.q, 1, -1 do if E.q[i].t <= E.now then table.insert(due, table.remove(E.q, i)) end end
+	for _, q in due do coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n)) end
+	local cfs = rig:step(E.now < Fx.stopUntil and 0 or dt, feet, 0)
+	for i, p in rig.parts do p.CFrame = cfs[i] end
+	Fx.step(dt)
+	E.stepTweens()
+end
+local function fresh()
+	rig = Rig.new(hero.look, Heroes.Elements[hero.element], BOSS or 1)
+	rig.model.Parent = game.Workspace
+	tick(0.01)
+end
+
+fresh()
+print("parts", #rig.parts)
+if process.args[3] == "model" or not process.args[3] then
+	save(HERO .. "_model", { render(scene(), V3.new(3.5, 1005, -9), V3.new(0, 1003.2, 0)), render(scene(), V3.new(-4, 1005, 9), V3.new(0, 1003.2, 0)) })
+end
+local origin = base + V3.new(0, 1.5, 0)
+for i, sk in hero.skills do
+	if process.args[3] and process.args[3] ~= tostring(i) then continue end
+	fresh()
+	local shapes = Shapes.make(sk.kind, sk.radius, origin, origin + V3.new(0, 0, -12), E.Random.new(3), sk.len)
+	if BOSS and sk.kind == "crescent" then shapes = { Shapes.make("crescent", 6.5, origin, origin + V3.new(0, 0, -12), nil, 60)[1] }; shapes[1].r = 6.5 end
+	if BOSS and sk.kind == "cross" then shapes = Shapes.make("cross", 9, origin, origin + V3.new(0, 0, -16), nil, 26) end
+	local wind = Shapes.delay(sk.kind)
+	if Shapes.Anim[sk.kind] == "blade" then Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i) else Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) end
+	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
+	local t0, frames, most = E.now, {}, 0
+	for _, at in { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
+		while E.now - t0 < at do
+			if sk.kind == "cross" and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
+			tick(1 / 60)
+			most = math.max(most, #game.Workspace.Fx:GetChildren())
+		end
+		table.insert(frames, render(scene(), V3.new(15, 1011, 9) + V3.new(8, 8, 6) * (BOSS and 1 or 0), V3.new(0, 1002.5, -9), 50))
+	end
+	save(HERO .. (BOSS and "_boss" or "_skill") .. i, frames)
+	for _ = 1, 150 do tick(1 / 60) end
+	print("skill", i, "most fx parts", most, "left after 2.5 s", #game.Workspace.Fx:GetChildren())
+	feet = CF.lookAt(base, base + V3.new(0, 0, -1))
+	rig:destroy()
+end
+for e in E.errors do print("ERR", e) end

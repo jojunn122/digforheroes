@@ -29,6 +29,9 @@ Sounds.Lib = {
 	ouch = "rbxasset://sounds/uuhhh.mp3",
 	smack = "rbxassetid://9113895614", -- Construction Cone Impact 9, шлепок резины (Pro Sound Effects)
 	quake = "rbxassetid://9114036511", -- Deep Impacts 7, глухой удар (Pro Sound Effects)
+	swish = "rbxassetid://9126283592", -- Wood Swish 17, быстрый свист (Pro Sound Effects)
+	scrape = "rbxassetid://9113453966", -- Blade Scrape 1, звон лезвия (Pro Sound Effects)
+	clang = "rbxassetid://9113224751", -- Axe Clang Twice 1, тяжёлый удар по металлу (Pro Sound Effects)
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость)
@@ -55,9 +58,19 @@ Sounds.Game = {
 	roar = s("ghost", 0.5, 0.6), -- рёв босса
 }
 
--- Звуки героев: s1 = удар скилла 1, s2 = удар скилла 2, summon = призыв
+-- Звуки героев: s1 = удар скилла 1, s2 = удар скилла 2, summon = призыв.
+-- w1, w2 = замах, h1, h2 = попадание (по желанию). Вместо одного звука можно дать список: сыграют вместе.
 Sounds.Hero = {
 	Bozzo = { s1 = s("smack", 0.8, 0.8), s2 = s("quake", 1, 0.8), summon = s("fanfare", 1.25, 0.4) }, -- резина
+	Tazo = { -- мечи
+		w1 = { s("swish", 0.7, 0.6), s("scrape", 1.3, 0.3) },
+		s1 = { s("slash", 0.8, 0.5), s("swish", 0.9, 0.8) },
+		h1 = s("quake", 1.35, 0.55),
+		w2 = { s("steel", 1.2, 0.45), s("scrape", 1.6, 0.25) },
+		s2 = { s("slash", 1.15, 0.5), s("swish", 1.3, 0.8) },
+		h2 = { s("quake", 0.95, 0.8), s("clang", 0.9, 0.35) },
+		summon = s("steel", 0.9, 0.5),
+	},
 }
 
 -- номер для записи: имя из Lib или сам номер

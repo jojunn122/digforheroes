@@ -14,6 +14,7 @@ local Worlds = require(Shared.Worlds)
 local Balance = require(Shared.Balance)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
+local Anim = require(Shared.SkillShapes).Anim
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
@@ -241,7 +242,7 @@ local function skill(i)
 	end
 	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
-	if rigs[player] and hero.skills[i].kind ~= "cannon" and hero.skills[i].kind ~= "stomp" then
+	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()
 	end
 	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
@@ -658,6 +659,31 @@ function on.act(userId, kind, pos)
 		rigs[p].rig:punch()
 	end
 end
+-- рывок своего героя: толкаем скоростью, поэтому сквозь стены не пройти
+local DASH_SPEED, DASH_MAX = 85, 9
+local dash
+local function startDash(shape, delay)
+	local root = rootOf(player)
+	local d = root and shape.a - root.Position
+	d = d and Vector3.new(d.X, 0, d.Z)
+	if d and d.Magnitude > 4 then
+		local at = os.clock() + delay - 0.1
+		dash = { v = d.Unit * DASH_SPEED, from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX) / DASH_SPEED }
+	end
+end
+local function stepDash(root)
+	if not dash or os.clock() < dash.from then
+		return
+	end
+	local over = os.clock() > dash.to
+	if root then
+		local v = over and Vector3.zero or dash.v
+		root.AssemblyLinearVelocity = Vector3.new(v.X, root.AssemblyLinearVelocity.Y, v.Z)
+	end
+	if over then
+		dash = nil
+	end
+end
 function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	local cam = workspace.CurrentCamera
 	if (shapes[1].a - cam.CFrame.Position).Magnitude > 260 then
@@ -666,8 +692,13 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	local p = Players:GetPlayerByUserId(userId)
 	local hero = Heroes.ById[heroId]
 	if p and rigs[p] then
-		if hero and (kind == "cannon" or kind == "stomp") then
+		if hero and Anim[kind] == "stretch" then
 			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
+		elseif hero and Anim[kind] == "blade" then
+			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, i == 2 and "w2" or "w1")
+			if p == player and kind == "cross" then
+				startDash(shapes[1], delay)
+			end
 		elseif p ~= player then
 			rigs[p].rig:castSkill()
 		end
@@ -676,7 +707,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, colors, delay)
 	end
-	task.delay(delay, Fx.burst, shapes, colors, kind, heroId, i == 2 and "s2" or "s1")
+	task.delay(delay, Fx.burst, shapes, colors, kind, heroId, i == 2 and "s2" or "s1", p == player)
 end
 function on.broke(userId, list, coins)
 	local cam = workspace.CurrentCamera
@@ -798,17 +829,20 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, Heroes.Elements[element], delay)
 	end
-	local stretch = d.hero and (kind == "cannon" or kind == "stomp")
-	task.delay(delay - (stretch and 0.6 or 0.3), function()
-		if dungeon == d and d.mobs[id] and stretch then
-			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], 0.6)
+	local anim = d.hero and Anim[kind]
+	local wind = anim and 0.6 or 0.3
+	task.delay(delay - wind, function()
+		if dungeon == d and d.mobs[id] and anim == "stretch" then
+			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], wind)
+		elseif dungeon == d and d.mobs[id] and anim == "blade" then
+			Fx.blade(m.rig, kind, shapes, wind, d.hero.id, turn == 2 and "w2" or "w1")
 		elseif dungeon == d then
 			m.rig:castSkill()
 		end
 	end)
 	task.delay(delay, function()
 		if dungeon == d and d.mobs[id] then
-			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero and d.hero.id, turn == 2 and "s2" or "s1")
+			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero and d.hero.id, turn == 2 and "s2" or "s1", true)
 		end
 	end)
 end
@@ -924,12 +958,14 @@ local slow = 0
 RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
 	local root = rootOf(player)
-	stepPlayers(dt, cam)
-	stepMobs(dt)
+	stepDash(root)
+	local move = os.clock() < Fx.stopUntil and 0 or dt -- пауза на попадании
+	stepPlayers(move, cam)
+	stepMobs(move)
 	stepNpcs(dt, cam)
 	stepLights(cam)
 	Ui.step(dt)
-	local shake = Fx.step(dt)
+	local shake = Fx.step(move)
 	if shake then
 		cam.CFrame *= shake
 	end

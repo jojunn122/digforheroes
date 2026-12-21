@@ -3,7 +3,8 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
 
-local Fx = { shake = 0 }
+-- stopUntil: до этого времени модели замерли (короткая пауза на попадании)
+local Fx = { shake = 0, stopUntil = 0 }
 
 local folder = Instance.new("Folder")
 folder.Name = "Fx"
@@ -56,15 +57,17 @@ function Fx.heroSound(id, key, pos)
 	if not d then
 		return
 	end
-	local vol = d.vol
+	local far = 1
 	local cam = workspace.CurrentCamera
 	if pos and cam then
-		vol *= math.clamp(1.15 - (cam.CFrame.Position - pos).Magnitude / 160, 0, 1)
-		if vol < 0.02 then
+		far = math.clamp(1.15 - (cam.CFrame.Position - pos).Magnitude / 160, 0, 1)
+		if far < 0.04 then
 			return
 		end
 	end
-	play(d, vol, d.speed * rng:NextNumber(0.97, 1.03), 4)
+	for _, one in d.id and { d } or d do
+		play(one, one.vol * far, one.speed * rng:NextNumber(0.97, 1.03), 4)
+	end
 end
 
 function Fx.addShake(k, pos)
@@ -217,8 +220,17 @@ function Fx.chunks(pos, color, n, power, mat, size)
 	end
 end
 
+local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
+
+-- замах мечом. key: "w1" | "w2"
+function Fx.blade(rig, kind, shapes, wind, heroId, key)
+	Blade.swing(rig, kind, shapes[1], wind)
+	Fx.heroSound(heroId, key, shapes[1].a)
+end
+
 function Fx.step(dt)
 	stepLimbs(dt)
+	Blade.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -277,7 +289,14 @@ local function flash(pos, color, r)
 end
 
 -- heroId, key: чей это скилл; тогда звучит звук героя вместо общего
-function Fx.burst(shapes, colors, kind, heroId, key)
+-- focus: удар свой или направлен в нас
+function Fx.burst(shapes, colors, kind, heroId, key, focus)
+	if kind == "crescent" or kind == "cross" then
+		Blade.burst(shapes, kind, focus)
+		Fx.heroSound(heroId, key, shapes[1].a)
+		task.delay(kind == "crescent" and 0.16 or 0.07, Fx.heroSound, heroId, key == "s2" and "h2" or "h1", shapes[1].a)
+		return
+	end
 	local c1, c2 = colors[1], colors[2]
 	for i, s in shapes do
 		task.delay(kind == "storm" and (i - 1) * 0.05 or 0, function()

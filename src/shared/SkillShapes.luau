@@ -1,6 +1,9 @@
 -- Форма удара. Одни и те же формы бьют по земле, по мобам и по игроку (когда скилл юзает босс).
 local S = {}
 
+-- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade
+S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "blade", cross = "blade" }
+
 local function flat(v)
 	local f = Vector3.new(v.X, 0, v.Z)
 	return f.Magnitude > 0.05 and f.Unit or Vector3.new(0, 0, -1)
@@ -25,6 +28,21 @@ function S.make(kind, radius, origin, target, rng, len)
 		local d = target - origin
 		local far = len or radius * 1.5
 		table.insert(out, { a = d.Magnitude > far and origin + d.Unit * far or target, r = radius })
+	elseif kind == "crescent" then
+		-- широкая плоская волна: три линии рядом, первая по центру. w: половина ширины, d: направление
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local side = d:Cross(math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis).Unit
+		local r = radius / 2
+		for _, k in { 0, -1, 1 } do
+			local a = origin + side * k * r
+			table.insert(out, { a = a, b = a + d * (len or radius * 7), r = r, w = radius, d = d })
+		end
+	elseif kind == "cross" then
+		-- круг перед собой, не дальше len. d: куда рывок
+		local d = target - origin
+		local far = len or radius * 2
+		table.insert(out, { a = d.Magnitude > far and origin + d.Unit * far or target, r = radius, d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0) })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -49,8 +67,8 @@ function S.make(kind, radius, origin, target, rng, len)
 end
 
 function S.delay(kind)
-	-- cannon и stomp: время, пока тянутся руки или нога
-	return kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
+	return kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 local function dist(p, shape, is2d)

@@ -1,4 +1,4 @@
--- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида, live
+-- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида, live|x, герой (по желанию: в игре остаётся только он)
 -- live: грубая модель живого игрока. Числа в LIVE - это предположение, на людях их не мерили.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -17,6 +17,10 @@ local LIVE = process.args[5] == "live" and {
 E.skipRigs = true
 E.seed = tonumber(process.args[4]) or 0
 local game = E.load("DigForHeroes.rbxl")
+if process.args[6] then
+	local L = E.req(game.ReplicatedStorage.Shared.Heroes).List
+	for i = #L, 1, -1 do if L[i].id ~= process.args[6] then table.remove(L, i) end end
+end
 E.run(game.ServerScriptService.Server.Main)
 E.join()
 local C = game.StarterPlayer.StarterPlayerScripts.Client

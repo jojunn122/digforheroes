@@ -37,18 +37,26 @@ Heroes.Elements = {
 	Gravity = { c("7A2BE0"), c("FF9DF5") },
 	Sun = { c("FFB300"), c("FFFBE0") },
 	Rubber = { c("2F7BE5"), c("FFFFFF") },
+	Blade = { c("FF8A1E"), c("FFE3A6") },
 	Time = { c("12E6A8"), c("FFF3A6") },
 }
 
 -- world: в каком мире герой выпадает (призыв и данжи)
 -- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ),
---   band (цвет банданы), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
+--   ragged (бродяга: верёвка, обмотки, заплатка), cloak (рваный плащ), swords (длинный меч за спиной, короткий на поясе),
+--   band (цвет банданы или повязки), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
 -- kind скилла: smash | beam | drill | storm | slash | meteor | cannon (линия) | stomp (круг перед собой)
+--   | crescent (широкая летящая линия) | cross (рывок и круг вплотную)
 Heroes.List = {
 	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
 		look = { hair = "bandana", hc = "6B4526", skin = "F2C9A1", top = "FFFFFF", bot = "7A5232", acc = "5A3A1E",
 			band = "2F6FD6", sleeve = { "2F6FD6", "FFFFFF" }, shorts = true, smile = true },
 		skills = { { name = "Twin Spring Cannon", kind = "cannon" }, { name = "Heel Quake", kind = "stomp" } },
+	},
+	{ id = "Tazo", title = "Ragged Wanderer", world = 1, rarity = 1, element = "Blade",
+		look = { hair = "messy", hc = "7A2E18", skin = "E3B48C", top = "85888E", bot = "4B4640", acc = "4A3020",
+			band = "A3957A", cloak = "6B4A2E", ragged = true, swords = true },
+		skills = { { name = "Gale Crescent", kind = "crescent" }, { name = "Twin Cross Cut", kind = "cross" } },
 	},
 }
 

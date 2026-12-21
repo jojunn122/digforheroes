@@ -180,6 +180,14 @@ function Dungeon:bossCast(m, target)
 	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng)
 	if sk.kind == "cannon" then
 		shapes = { SkillShapes.make("cannon", 5.5, from, to, self.rng, 60)[1] }
+	elseif sk.kind == "crescent" then
+		-- у босса одна широкая линия, чтобы красная зона была цельной
+		local s = SkillShapes.make("crescent", 6.5, from, to, self.rng, 60)[1]
+		s.r = s.w
+		shapes = { s }
+	elseif sk.kind == "cross" then
+		-- босс рывком достаёт дальше героя
+		shapes = SkillShapes.make("cross", 9, from, to, self.rng, 26)
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)
@@ -189,6 +197,14 @@ function Dungeon:bossCast(m, target)
 	local delay = 1.05
 	m.busy = self.time + delay + 0.4
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
+	if sk.kind == "cross" then
+		self:later(delay - 0.1, function()
+			local d = flat(shapes[1].a - m.pos)
+			if m.alive and d.Magnitude > 5 then
+				m.pos += d.Unit * (d.Magnitude - 5)
+			end
+		end)
+	end
 	self:later(delay, function()
 		if m.alive then
 			local root = self:root()

@@ -128,6 +128,7 @@ roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
 roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vector2.new(0, 36) end)
 roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
 roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
 local tws = {}
 roblox.implementMethod("TweenService", "Create", function(_, o, info, props)
@@ -155,6 +156,8 @@ roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 	for i, p in parts do p.CFrame = cfs[i] end
 end)
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
+	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
+	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then return { Position = V3.new(o.X, E.floorY or o.Y - 5, o.Z) } end
 	local best, bt
 	for _, f in rp.FilterDescendantsInstances do
 		if E.cacheT ~= E.now or E.cacheF ~= f then
