@@ -88,6 +88,50 @@ local function applyLooks(player, p)
 	end
 end
 
+-- СКИН ИГРОКА. Обычно видно его собственный персонаж. Если на героя надета его модель (costume), персонаж прячем,
+-- а модель рисует клиент. Прежняя прозрачность лежит в атрибуте самой детали, чтобы вернуть всё как было
+local looks = {} -- [игрок] = { ch, hidden }
+local function hidePart(d)
+	if (d:IsA("BasePart") or d:IsA("Decal")) and d:GetAttribute("SkinT") == nil then
+		d:SetAttribute("SkinT", d.Transparency)
+		d.Transparency = 1
+	end
+end
+local function dress(player, p)
+	local ch = player.Character
+	if not ch then
+		return
+	end
+	local look = looks[player]
+	if not look or look.ch ~= ch then
+		look = { ch = ch, hidden = false }
+		looks[player] = look
+		-- одежда и волосы приходят не сразу
+		ch.DescendantAdded:Connect(function(d)
+			if look.hidden then
+				hidePart(d)
+			end
+		end)
+	end
+	local want = p.costume[p.equipped] == true
+	if want == look.hidden then
+		return
+	end
+	look.hidden = want
+	if want then
+		for _, d in ch:GetDescendants() do
+			hidePart(d)
+		end
+	else
+		for _, d in ch:GetDescendants() do
+			local tr = d:GetAttribute("SkinT")
+			if tr ~= nil then
+				d.Transparency = tr
+				d:SetAttribute("SkinT", nil)
+			end
+		end
+	end
+end
 
 -- мировой босс: один на сервер
 local WorldBoss = require(script.Parent.WorldBoss)
@@ -102,7 +146,7 @@ local function sendState(player)
 		S2C:FireClient(player, "state", {
 			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
 			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
-			shop = p.shop, wear = p.wear, boosts = boostsLeft(p),
+			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume,
 		})
 	end
 end
@@ -113,7 +157,9 @@ local function publish(player)
 		return
 	end
 	player:SetAttribute("Hero", p.equipped)
+	player:SetAttribute("Costume", p.costume[p.equipped] == true)
 	applyLooks(player, p)
+	dress(player, p)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		local deepest = 0
@@ -212,6 +258,20 @@ local function reward(player, broken)
 	publish(player)
 end
 
+-- Drifting Skerry закончился без удара: сменил героя, ушёл в данж или на другую делянку
+local function stopRide(player, s)
+	local ride = s and s.ride
+	if ride then
+		s.ride = nil
+		if ride.dungeon then
+			ride.dungeon.lifted = nil
+		end
+		for _, other in Players:GetPlayers() do
+			S2C:FireClient(other, "ride", player.UserId, false)
+		end
+	end
+end
+
 local function endDungeon(player, win)
 	local s, p = sessions[player], Data.get(player)
 	local d = s and s.dungeon
@@ -232,6 +292,7 @@ local function endDungeon(player, win)
 	task.delay(win and 2.2 or 1.2, function()
 		d:destroy()
 		if sessions[player] == s and s.dungeon == d then
+			stopRide(player, s)
 			s.dungeon, s.gate = nil, nil
 			player:SetAttribute("InDungeon", false)
 			teleport(player, s.back or s.mine:spawnCFrame())
@@ -251,6 +312,7 @@ local function startDungeon(player, gate)
 	if s.dungeon or s.wb or not id or not root then
 		return
 	end
+	stopRide(player, s)
 	s.back = root.CFrame
 	s.gate = gate
 	s.dungeon = Dungeon.new({
@@ -274,6 +336,7 @@ end
 
 local function leaveBoss(player, s, text)
 	if s and s.wb then
+		stopRide(player, s)
 		s.wb = nil
 		player:SetAttribute("InBoss", false)
 		teleport(player, s.mine:spawnCFrame())
@@ -409,7 +472,7 @@ local function reachOf(s, root, target)
 	return origin, target, arenaC
 end
 
--- Thousand Pip Storm: пока идёт очередь, клиент присылает новый прицел, и сервер бьёт уже туда
+-- Thousand Pip Storm, Dozen Cinders, Undertow Throw: пока идёт очередь, клиент присылает новый прицел, и сервер бьёт уже туда
 function H.aim(player, s, p, target)
 	local v = s.pips
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -437,7 +500,16 @@ function H.skill(player, s, p, i, target)
 		return
 	end
 	local now = os.clock()
-	-- во время Worldforge и Molten Crawl другие скиллы ждут
+	-- герой летает на скале: второе нажатие роняет её. Из других скиллов в воздухе работает только бросок глыбы
+	if s.ride then
+		if s.ride.i == i and now > s.ride.from then
+			s.ride.land()
+		end
+		if sk.kind ~= "shoal" then
+			return
+		end
+	end
+	-- во время Worldforge, Moonfall и Molten Crawl другие скиллы ждут
 	if now < (s.cds[i] or 0) or now < (s.lock or 0) then
 		return
 	end
@@ -504,7 +576,7 @@ function H.skill(player, s, p, i, target)
 	end
 	-- очередь семян: каждое бьёт туда, куда игрок целится сейчас (тот же разброс вокруг нового прицела)
 	local pips
-	if sk.kind == "pips" or sk.kind == "rain" then
+	if sk.kind == "pips" or sk.kind == "rain" or sk.kind == "shoal" then
 		pips = { aim = target, base = target, last = 0, stop = now + delay + shapes[#shapes].t + 0.1 }
 		s.pips = pips
 	end
@@ -522,15 +594,50 @@ function H.skill(player, s, p, i, target)
 	if sk.kind == "crawl" then
 		s.lock = now + delay + shapes[#shapes].t
 		s.crawl = s.lock
-	elseif sk.kind == "forge" then
+	elseif SkillShapes.Finale[sk.kind] then
 		-- удар уже не отменить, поэтому до конца катсцены герой стоит на месте и неуязвим
-		s.lock = now + delay + 0.2
+		local last = delay + SkillShapes.Finale[sk.kind]
+		local safe = last + (sk.kind == "forge" and Balance.ForgeSafe or Balance.MoonSafe)
+		s.lock = now + last + 0.2
 		s.still = s.lock
 		if dungeon then
-			dungeon.safeUntil = now + delay + Balance.ForgeSafe
+			dungeon.safeUntil = now + safe
 		elseif inBoss then
-			boss:protect(player, delay + Balance.ForgeSafe)
+			boss:protect(player, safe)
 		end
+	elseif sk.kind == "skerry" then
+		-- скала держит героя, пока он не нажмёт ещё раз или не выйдет время. Удар там, где он окажется
+		local fall = shapes[#shapes]
+		local ride = { i = i, from = now + delay + 0.35, dungeon = dungeon }
+		s.ride = ride
+		if dungeon then
+			dungeon.lifted = true -- обычные мобы до него не достают
+		end
+		function ride.land()
+			if s.ride ~= ride or ride.down then
+				return
+			end
+			ride.down = true
+			for _, other in Players:GetPlayers() do
+				S2C:FireClient(other, "ride", player.UserId, fall.r)
+			end
+			task.delay(SkillShapes.RideFall, function()
+				if s.ride ~= ride then
+					return
+				end
+				s.ride = nil
+				if dungeon then
+					dungeon.lifted = nil
+				end
+				local at = rootPos(player)
+				if not at or current(p) ~= id then
+					return
+				end
+				at = arenaC and Vector3.new(at.X, arenaC.Y + 1.5, at.Z) or mine:floorAt(at)
+				strike({ { a = at, r = fall.r } }, dmg * fall.m, tally)
+			end)
+		end
+		task.delay(delay + SkillShapes.RideMax, ride.land)
 	end
 	-- на делянке огонь и лужи лежат на земле: блок под ними сломали, значит они уже ниже
 	local function settle(list)
@@ -567,6 +674,10 @@ function H.skill(player, s, p, i, target)
 		task.delay(delay + one.t, function()
 			local list = one.shapes
 			local first = list[1]
+			-- падение скалы считает ride.land
+			if first.ride then
+				return
+			end
 			-- пожар, торнадо и лужи гаснут, если игрок сменил героя
 			if (first.burn or first.spin or first.crawl or first.rise) and current(p) ~= id then
 				return
@@ -659,6 +770,7 @@ function H.wb(player, s, p)
 		local t = math.max(0, math.ceil(boss.timer - Balance.WB.Lobby))
 		return note(player, string.format("The portal opens in %d:%02d", t // 60, t % 60))
 	end
+	stopRide(player, s)
 	s.wb = true
 	player:SetAttribute("InBoss", true)
 	teleport(player, boss:entry())
@@ -666,7 +778,18 @@ end
 
 function H.equip(player, s, p, id)
 	if type(id) == "string" and p.heroes[id] and not s.dungeon and not s.wb then
+		if id ~= p.equipped then
+			stopRide(player, s)
+		end
 		p.equipped = id
+		publish(player)
+	end
+end
+
+-- надеть модель героя или вернуть свой скин. У каждого героя свой выбор, на силу не влияет
+function H.costume(player, s, p, id, on)
+	if type(id) == "string" and p.heroes[id] and type(on) == "boolean" then
+		p.costume[id] = on or nil
 		publish(player)
 	end
 end
@@ -771,6 +894,7 @@ function H.world(player, s, p, w)
 		return
 	end
 	s.flyTo = nil
+	stopRide(player, s)
 	s.worldAt = os.clock() + 4
 	p.world = w
 	s.mine:setWorld(w)
@@ -783,6 +907,7 @@ function H.lift(player, s, p, i)
 		return
 	end
 	s.liftAt = os.clock() + 1
+	stopRide(player, s)
 	if i == 0 then
 		teleport(player, s.mine:spawnCFrame())
 		return
@@ -864,18 +989,10 @@ C2S.OnServerEvent:Connect(function(player, kind, ...)
 	end
 end)
 
--- прячем обычный аватар: клиент рисует вместо него модель героя
 local function onCharacter(player, ch)
-	local function hide(d)
-		if d:IsA("Accessory") then
-			task.defer(d.Destroy, d)
-		elseif d:IsA("BasePart") or d:IsA("Decal") then
-			d.Transparency = 1
-		end
-	end
-	ch.DescendantAdded:Connect(hide)
-	for _, d in ch:GetDescendants() do
-		hide(d)
+	local look = Data.get(player)
+	if look then
+		dress(player, look)
 	end
 	local hum = ch:WaitForChild("Humanoid", 10)
 	local root = ch:WaitForChild("HumanoidRootPart", 10)
@@ -884,6 +1001,7 @@ local function onCharacter(player, ch)
 	end
 	local s = sessions[player]
 	if s then
+		stopRide(player, s)
 		if s.wb then
 			boss:leave(player)
 			s.wb = nil
@@ -968,7 +1086,7 @@ end
 
 local function onLeave(player)
 	local s = sessions[player]
-	sessions[player] = nil
+	sessions[player], looks[player] = nil, nil
 	boss:leave(player)
 	if s then
 		if s.dungeon then
@@ -1046,6 +1164,7 @@ RunService.Heartbeat:Connect(function(dt)
 				local speed = Balance.WalkSpeed * (boosted(p, "speed") and Balance.SpeedBoost or 1)
 				-- лужа ползёт быстрее, а с молотом в небе герой стоит
 				speed *= os.clock() < (s.crawl or 0) and Balance.CrawlSpeed or 1
+				speed *= s.ride and Balance.RideSpeed or 1
 				speed *= os.clock() < (s.still or 0) and 0 or 1
 				if hum and hum.WalkSpeed ~= speed then
 					hum.WalkSpeed = speed

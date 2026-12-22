@@ -45,7 +45,7 @@ local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
 local cds = { 0, 0, 0, 0 }
 local cdLen = { 1, 1, 1, 1 }
-local lockUntil = 0 -- Molten Crawl и Worldforge: пока идут, другие скиллы ждут (как на сервере)
+local lockUntil = 0 -- Molten Crawl, Worldforge и Moonfall: пока идут, другие скиллы ждут (как на сервере)
 
 local function rootOf(p)
 	local ch = p.Character
@@ -132,7 +132,8 @@ local function blockOf(hit)
 end
 
 local function below(root)
-	return blockOf(cast(root.Position, Vector3.new(0, -14, 0)))
+	-- на летающей скале до земли дальше
+	return blockOf(cast(root.Position, Vector3.new(0, -14 - Fx.Tide.height(rigs[player] and rigs[player].rig), 0)))
 end
 
 -- куда целимся: мышь, а если она не на блоке, то под ноги
@@ -237,12 +238,24 @@ local function skillTarget(root)
 end
 
 local function skill(i)
-	if not state or Ui.busy or Fx.Scene.active or os.clock() < math.max(cds[i], lockUntil) then
+	if not state or Ui.busy or Fx.Scene.active then
 		return
 	end
 	local root = rootOf(player)
 	local hero = Heroes.ById[state.equipped]
 	if not root or not hero or not hero.skills[i] then
+		return
+	end
+	-- Drifting Skerry: второе нажатие роняет скалу. Остальное в воздухе ждёт, работает только бросок глыбы
+	if Fx.Tide.riding(rigs[player] and rigs[player].rig) then
+		if hero.skills[i].kind == "skerry" then
+			send("skill", i, root.Position)
+		end
+		if hero.skills[i].kind ~= "shoal" then
+			return
+		end
+	end
+	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
 	local target = skillTarget(root)
@@ -258,12 +271,14 @@ local function skill(i)
 		lockUntil = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick + 0.35
 	elseif sk.kind == "forge" then
 		lockUntil = os.clock() + Shapes.delay("forge") + 0.35
+	elseif sk.kind == "moonfall" then
+		lockUntil = os.clock() + Shapes.delay("moonfall") + Shapes.MoonHit + 0.35
 	end
-	if sk.kind == "pips" or sk.kind == "rain" then
+	if sk.kind == "pips" or sk.kind == "rain" or sk.kind == "shoal" then
 		-- очередь можно вести: в данже за ближайшим мобом, в шахте за мышью (на телефоне прицел остаётся прежним)
 		local follow = dungeon ~= nil or not Ui.hitButton
 		task.spawn(function()
-			local stop = os.clock() + Shapes.delay(sk.kind) + 2.6
+			local stop = os.clock() + Shapes.delay(sk.kind) + (sk.kind == "shoal" and Shapes.ShoalHold or 2.6)
 			while follow and os.clock() < stop and state do
 				task.wait(0.1)
 				local r = rootOf(player)
@@ -328,11 +343,16 @@ if Ui.hitButton then
 end
 
 -------------------------------------------------------------------------------
--- Модели героев у всех игроков
+-- Модели героев у всех игроков. Обычно видно собственный скин игрока: модель невидима (bare), она считает позы,
+-- а Avatar переносит их на скин. Если на героя надета его модель (кнопка в окне HEROES), сервер прячет скин и видно модель
+local Avatar = Fx.Avatar
 local function dropRig(p)
 	if rigs[p] then
 		if p == player then
 			lamp.Parent = nil
+		end
+		if rigs[p].skin then
+			Avatar.vanish(rigs[p].skin, false)
 		end
 		rigs[p].rig:destroy()
 		rigs[p] = nil
@@ -340,13 +360,52 @@ local function dropRig(p)
 end
 Players.PlayerRemoving:Connect(dropRig)
 
+local REBIND = 2 -- одежда и суставы скина приходят не сразу: раз в столько секунд смотрим заново
+local function bindSkin(r, ch)
+	local gone = r.rig.gone
+	if r.skin and r.skin.ch ~= ch then
+		Avatar.vanish(r.skin, false)
+	end
+	r.skin = Avatar.bind(ch)
+	r.rig.follow = Avatar.follow(r.skin)
+	if gone then
+		Avatar.vanish(r.skin, true)
+	end
+end
+-- земля под ступнями скина. Высоту скалы сюда не считаем: персонаж уже поднят вместе с ней
+-- обычная высота корня. Рост скина может прийти позже персонажа, поэтому запоминаем её только в начале полёта
+local function hipOf(hum)
+	return hum:GetAttribute("Hip0") or hum.HipHeight
+end
+local function feetOf(root, hum)
+	local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hipOf(hum)
+	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
+end
+-- свой персонаж держится выше земли, пока под ним скала
+local function stepRide(hum, rig)
+	if not hum then
+		return
+	end
+	local up, base = Fx.Tide.height(rig), hum:GetAttribute("Hip0")
+	if up > 0.01 then
+		if not base then
+			base = hum.HipHeight
+			hum:SetAttribute("Hip0", base)
+		end
+		hum.HipHeight = base + up
+	elseif base then
+		hum.HipHeight = base
+		hum:SetAttribute("Hip0", nil)
+	end
+end
+
 local function stepPlayers(dt, cam)
 	for _, p in Players:GetPlayers() do
 		local root, hum = rootOf(p)
 		local id = p:GetAttribute("Hero")
 		local hero = id and Heroes.ById[id]
 		-- шляпа и кирка от торговца: другая вещь = новая модель
-		local key = id and id .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "")
+		local key = id and id .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "")
 		local r = rigs[p]
 		if r and (not root or r.hero ~= key) then
 			dropRig(p)
@@ -359,16 +418,39 @@ local function stepPlayers(dt, cam)
 				look.pick = look.pick or p:GetAttribute("Pick") == true
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], 1) }
 				rigs[p] = r
+				r.rig.human = true
+				if not p:GetAttribute("Costume") then
+					r.rig:setBare()
+					bindSkin(r, p.Character)
+					r.rig.realBody = function()
+						return Avatar.body(r.skin)
+					end
+					r.rig.onHide = function(joint, on)
+						Avatar.hide(r.skin, joint, on)
+					end
+					r.rig.onGone = function(gone)
+						Avatar.vanish(r.skin, gone)
+					end
+					r.rig.tone = function()
+						return Avatar.tone(r.skin) or Color3.fromHex(look.skin)
+					end
+				end
 				if p == player then
 					lamp.Parent = r.rig.parts[5]
 				end
+			end
+			if r.skin and (r.skin.ch ~= p.Character or os.clock() - r.skin.at > REBIND) then
+				bindSkin(r, p.Character)
+			end
+			if p == player then
+				stepRide(hum, r.rig)
 			end
 			local far = (root.Position - cam.CFrame.Position).Magnitude
 			local show = far < 350 and (p ~= player or far > 2.5) or p == player and Fx.Scene.active
 			r.rig.model.Parent = show and rigFolder or nil
 			if show then
-				local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight
-				local feet = root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
+				local feet = feetOf(root, hum)
+				r.feet = feet
 				local v = root.AssemblyLinearVelocity
 				local cfs = r.rig:step(dt, feet, Vector3.new(v.X, 0, v.Z).Magnitude)
 				workspace:BulkMoveTo(r.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
@@ -376,6 +458,15 @@ local function stepPlayers(dt, cam)
 		end
 	end
 end
+
+-- позы на скин: после анимаций Roblox и до физики, иначе их перезапишет обычная ходьба
+RunService.Stepped:Connect(function(_, dt)
+	for _, r in rigs do
+		if r.skin and r.feet and r.rig.model.Parent and r.skin.root and r.skin.root.Parent then
+			Avatar.pose(r.skin, r.rig, dt or 1 / 60, r.feet)
+		end
+	end
+end)
 
 -------------------------------------------------------------------------------
 -- NPC у спавна: сервер ставит опору с ProximityPrompt, тут рисуем модель, фразу и «!»
@@ -723,6 +814,16 @@ local function stepDash(root)
 		dash = nil
 	end
 end
+-- скала пошла вниз (r: радиус удара) или пропала без удара (false)
+function on.ride(userId, r)
+	local p = Players:GetPlayerByUserId(userId)
+	local rig = p and rigs[p] and rigs[p].rig
+	if rig and r then
+		Fx.Tide.drop(rig, r)
+	elseif rig then
+		Fx.Tide.cancel(rig)
+	end
+end
 -- другой игрок ведёт очередь семян
 function on.aim(userId, target)
 	local p = Players:GetPlayerByUserId(userId)
@@ -741,7 +842,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	-- у своего игрока самый сильный скилл идёт катсценой, остальные видят удар в мире
 	if mine and rigs[p] and hero and Fx.Scene.has(kind) then
 		Ui.hide(true)
-		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, onEnd = function()
+		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, ch = rigs[p].skin and p.Character or nil, onEnd = function()
 			Ui.hide(false)
 		end })
 	end
@@ -1032,8 +1133,15 @@ RunService.RenderStepped:Connect(function(dt)
 	if not state then
 		return
 	end
+	local air
+	if Fx.Tide.riding(rigs[player] and rigs[player].rig) then
+		for i, sk in Heroes.ById[state.equipped].skills do
+			air = sk.kind == "skerry" and i or air
+		end
+	end
+	Ui.setDrop(air)
 	for i = 1, #cds do
-		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
+		Ui.setCooldown(i, i == air and 0 or (cds[i] - os.clock()) / cdLen[i])
 	end
 	if holding or auto then
 		hit(nil, holding and not Ui.hitButton)

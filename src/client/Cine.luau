@@ -18,6 +18,7 @@ return function(Fx)
 	local base, last
 	local shot -- { t0, k }
 	local cc, gui, lines, bar
+	local sq, sqWant, edges = 0, 0, nil -- экран стягивается к середине
 	local dim, dimmer -- затемнение: { t0, k, sec }
 	local barK, barTill, linesTill = 0, 0, 0
 
@@ -55,6 +56,18 @@ return function(Fx)
 			f.AnchorPoint, f.Position = Vector2.new(0, i - 1), UDim2.fromScale(0, i - 1)
 			f.Parent = gui
 			bar[i] = f
+		end
+		-- тёмные края для стягивания: четыре градиента к середине
+		edges = {}
+		for i, o in { { 0, 0, 1, 0.42, 90 }, { 0, 0.58, 1, 0.42, 270 }, { 0, 0, 0.36, 1, 0 }, { 0.64, 0, 0.36, 1, 180 } } do
+			local f = Instance.new("Frame")
+			f.BorderSizePixel, f.BackgroundColor3, f.BackgroundTransparency = 0, Color3.fromHex("04110F"), 1
+			f.Position, f.Size, f.ZIndex = UDim2.fromScale(o[1], o[2]), UDim2.fromScale(o[3], o[4]), 0
+			local g = Instance.new("UIGradient")
+			g.Rotation, g.Transparency = o[5], NumberSequence.new(0, 1)
+			g.Parent = f
+			f.Parent = gui
+			edges[i] = f
 		end
 		gui.Parent = pg
 		return true
@@ -105,6 +118,13 @@ return function(Fx)
 		end
 		dim = { t0 = os.clock(), k = calm() and k * 0.4 or k, sec = sec }
 	end
+	-- гравитация тянет экран внутрь: угол обзора сжимается, края темнеют. Зовут каждый кадр, пока тянет. k: 0..1
+	function Cine.squeeze(k)
+		sqWant = math.max(sqWant, calm() and 0 or k)
+		if sqWant > 0 then
+			screen()
+		end
+	end
 	-- k: сила 0..1
 	function Cine.impact(k)
 		shot = { t0 = os.clock(), k = calm() and k * 0.35 or k }
@@ -129,7 +149,16 @@ return function(Fx)
 		if goal == 0 and math.abs(x) < 0.02 and math.abs(vel) < 0.2 then
 			x, vel = 0, 0
 		end
-		local sum = x
+		-- стягивается за долю секунды, отпускает мягче
+		sq += (sqWant - sq) * math.min(1, dt * (sqWant > sq and 26 or 9))
+		if sqWant == 0 and sq < 0.004 then
+			sq = 0
+		end
+		sqWant = 0
+		for _, f in edges or {} do
+			f.BackgroundTransparency = 1 - 0.8 * sq
+		end
+		local sum = x - 17 * sq
 		for _, v in Fx.fov do
 			sum += v
 		end
@@ -196,7 +225,7 @@ return function(Fx)
 
 	-- всё ли вернулось к обычному (для тестов)
 	function Cine.idle()
-		return x == 0 and tilt == 0 and not shot and not dim and barK == 0 and base == nil and (not cc or not cc.Enabled)
+		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and barK == 0 and base == nil and (not cc or not cc.Enabled)
 	end
 
 	return Cine

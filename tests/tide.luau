@@ -1,0 +1,275 @@
+-- Selka и свой скин игрока. Три части, их можно запускать одновременно:
+-- lune run tests/tide.luau fx      эффекты: всё убирается, иглы и трещины падают вместе с землёй, скала держит и роняет, катсцена и SKIP
+-- lune run tests/tide.luau server  сервер: полёт на скале и второе нажатие, бросок за прицелом, ульта, модель героя надеть и снять
+-- lune run tests/tide.luau skin    клиент и сервер вместе, персонаж R15: позы на суставах, высота полёта, копия скина в катсцене
+local process = require("@lune/process")
+local E = require("./env"); local MODE = process.args[1] or "fx"
+E.skipRigs = MODE == "server"; E.seed = 3
+E.touch = process.env.TOUCH ~= nil
+if MODE ~= "fx" then E.body = E.r15 end
+local game = E.load("DigForHeroes.rbxl")
+local bad = 0
+local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
+local S = game.ReplicatedStorage.Shared
+local V3, CF = E.env.Vector3, E.CF
+
+if MODE == "fx" then
+	E.join()
+	E.camFixed = true
+	local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
+	E.req(S.Balance)
+	local cam = game.Workspace.CurrentCamera
+	cam.CFrame = CF.new(0, 1010, 20)
+	local HIGH, LOWER = 1000, 970
+	E.floorY = HIGH
+	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+	local FOV, base, rig = cam.FieldOfView, V3.new(0, HIGH, 0), nil
+	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
+	local hero = Heroes.ById.Selka
+	local function tick(dt)
+		E.now += dt
+		local due = {}
+		for i = #E.q, 1, -1 do if E.q[i].t <= E.now then table.insert(due, table.remove(E.q, i)) end end
+		for _, q in due do
+			local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n))
+			if not ok then bad += 1; print("ERR", err) end
+		end
+		if rig then
+			local cfs = rig:step(dt, feet, 0)
+			for i, p in rig.parts do p.CFrame = cfs[i] end
+		end
+		Fx.step(dt)
+		E.stepTweens()
+	end
+	local function visible()
+		local n = 0
+		for _, p in game.Workspace.Fx:GetChildren() do if p.Transparency < 0.98 then n += 1 end end
+		return n
+	end
+	local function hanging()
+		local n = 0
+		for _, p in game.Workspace.Fx:GetChildren() do
+			local y = p.CFrame.Position.Y
+			if p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 then n += 1 end
+		end
+		return n
+	end
+	local LIMIT = E.touch and 560 or 1100
+	local function cast(i, len, dropAt, lookAt, during)
+		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
+		rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+		rig.model.Parent = game.Workspace
+		tick(0.01)
+		local sk, o = hero.skills[i], base + V3.new(0, 2.5, 0)
+		local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -2.5, -12), E.Random.new(3), sk.len, sk)
+		local wind, t0, most = Shapes.delay(sk.kind), E.now, 0
+		Fx.blade(rig, sk.kind, shapes, wind, "Selka", "w" .. i, true)
+		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Selka", "s" .. i, true)
+		local fell = false
+		while E.now - t0 < len do
+			tick(1 / 30)
+			most = math.max(most, visible())
+			local t = E.now - t0 - wind
+			if during then during(t) end
+			if dropAt and t >= dropAt and E.floorY == HIGH then
+				check(sk.name .. ": lies on the ground before", hanging() > 0)
+				E.floorY = LOWER
+				feet += V3.new(0, LOWER - HIGH, 0)
+			end
+			if lookAt and not fell and t >= lookAt then
+				fell = true
+				check(sk.name .. ": nothing hangs in the air (" .. hanging() .. ")", hanging() == 0)
+			end
+		end
+		check(string.format("%s: most visible parts %d of %d", sk.name, most, LIMIT), most <= LIMIT)
+		check(sk.name .. ": all gone, " .. visible() .. " left", visible() == 0 and Fx.Drop.count() == 0 and Fx.Tide.count() == 0)
+		check(sk.name .. ": camera and colour back", Fx.Cine.idle() and cam.FieldOfView == FOV)
+		rig:destroy()
+		rig = nil
+	end
+	cast(1, 9, 2.1, 3.3)
+	cast(2, 8, 1.5, 2.7)
+	cast(3, 15)
+	-- живой игрок: скала держит, пока её не уронят
+	local top, held = 0, nil
+	cast(3, 9, nil, nil, function(t)
+		if t < 0 then rig.human = true end
+		top = math.max(top, Fx.Tide.height(rig))
+		if t > 2 and held == nil then
+			held = Fx.Tide.riding(rig)
+			Fx.Tide.drop(rig, 9)
+		end
+	end)
+	check(string.format("ride: up to %.1f, held until the second press", top), held == true and top > 9 and top < 14)
+	cast(4, 16)
+
+	local ended = 0
+	local wind = Shapes.delay("moonfall")
+	local cf0, type0 = cam.CFrame, cam.CameraType
+	local function play() Fx.Scene.play({ hero = hero, i = 4, wind = wind, onEnd = function() ended += 1 end }) end
+	play()
+	local t0 = E.now
+	local most = 0
+	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
+	local len = E.now - t0
+	check(string.format("scene lasts %.1f s (9-10)", len), len >= 9 and len <= 10)
+	check(string.format("scene: most visible parts %d of %d", most, LIMIT), most <= LIMIT)
+	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
+	for _ = 1, 240 do tick(1 / 30) end
+	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
+	for _, at in { 1.2, 4.6, 6.5 } do
+		local n = ended
+		play()
+		for _ = 1, at * 30 do tick(1 / 30) end
+		Fx.Scene.skip()
+		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0)
+		for _ = 1, 270 do tick(1 / 30) end
+		check("after skip: no effects left (" .. visible() .. ")", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
+	end
+else
+	E.saved = {
+		coins = 0, ores = {}, relics = {}, equipped = "Selka", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,
+		heroes = { Rukko = { l = 40, s = 0, r = {} }, Selka = { l = 40, s = 0, r = {} } },
+	}
+	E.run(game.ServerScriptService.Server.Main); E.join()
+	if MODE == "skin" then E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end) end
+	for _ = 1, 40 do E.step(0.1) end
+	local B, Sh, H = E.req(S.Balance), E.req(S.SkillShapes), E.req(S.Heroes)
+	local Mine = E.req(game.ServerScriptService.Server.Mine)
+	local Dungeon = E.req(game.ServerScriptService.Server.Dungeon)
+	local p = E.req(game.ServerScriptService.Server.Data).get(E.player)
+	local ch = E.player.Character
+	local root, hum = ch.HumanoidRootPart, ch.Humanoid
+	local C2S = game.ReplicatedStorage.C2S
+	local log, sent, rideMsg, mine = {}, 0, 0, nil
+	local shapes0 = Mine.damageShapes
+	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); return shapes0(self, shapes, ...) end
+	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 elseif k == "ride" then rideMsg += 1 end end)
+	local home = CF.new(-150, 1004, -75)
+	root.CFrame = home
+	local spot = V3.new(-150, 1000, -75)
+	local DT = MODE == "skin" and 1 / 30 or 0.05
+	local function run(sec, fn) for _ = 1, math.ceil(sec / DT) do E.step(DT); if fn then fn() end end end
+	run(0.5)
+	local hair, arm = ch.Hair.Handle, ch.RightUpperArm
+
+	-- свой скин по умолчанию, модель героя по желанию
+	check("own skin is visible by default", arm.Transparency == 0 and hair.Transparency == 0 and E.player:GetAttribute("Costume") == false)
+	for _, v in { { "Selka", "x" }, { "Nobody", true }, { 5, true }, { "Bozzo", true }, {} } do C2S:FireServer("costume", table.unpack(v)) end
+	run(0.3)
+	check("junk costume requests ignored", next(p.costume) == nil and arm.Transparency == 0)
+	C2S:FireServer("costume", "Selka", true); run(0.4)
+	check("hero look on: skin hidden", arm.Transparency == 1 and hair.Transparency == 1 and E.player:GetAttribute("Costume") == true)
+	local late = E.env.Instance.new("Part"); late.Parent = ch; E.sig(ch, "DescendantAdded"):Fire(late); run(0.1)
+	check("late clothes are hidden too", late.Transparency == 1)
+	C2S:FireServer("equip", "Rukko"); run(0.4)
+	check("each hero has its own choice", arm.Transparency == 0 and E.player:GetAttribute("Costume") == false)
+	C2S:FireServer("equip", "Selka"); run(0.4)
+	check("choice is remembered", arm.Transparency == 1)
+	C2S:FireServer("costume", "Selka", false); run(0.4)
+	check("hero look off: skin back as it was", arm.Transparency == 0 and hair.Transparency == 0 and late.Transparency == 0 and root.Transparency == 1)
+	late:Destroy()
+
+	if MODE == "server" then
+		-- Undertow Throw летит за прицелом
+		log = {}
+		C2S:FireServer("skill", 2, spot); run(0.3)
+		local aim = spot + V3.new(10, 0, 0)
+		for _ = 1, 9 do C2S:FireServer("aim", aim); run(0.1) end
+		run(2)
+		check("throw: two hits, the rock follows the mouse", #log == 2 and log[2].shapes[1].a.X > spot.X + 7)
+
+		-- Drifting Skerry: держит, ускоряет, второе нажатие роняет там, где игрок сейчас
+		root.CFrame = home; run(11); log = {}
+		local n0 = sent
+		C2S:FireServer("skill", 3, spot); run(1.5)
+		check("ride: faster", math.abs(hum.WalkSpeed - B.WalkSpeed * B.RideSpeed) < 0.01)
+		C2S:FireServer("skill", 1, spot); C2S:FireServer("skill", 4, spot); run(0.3)
+		check("ride: other skills wait", sent == n0 + 1)
+		C2S:FireServer("skill", 2, spot); run(2)
+		check("ride: the throw works in the air", sent == n0 + 2)
+		root.CFrame += V3.new(8, 0, 0); log = {}
+		C2S:FireServer("skill", 3, spot); C2S:FireServer("skill", 3, spot); run(1)
+		check(string.format("ride: one drop, under the player (%d hits, %d messages, x %.1f of %.1f)", #log, rideMsg, log[1] and log[1].shapes[1].a.X or 0, root.CFrame.Position.X), #log == 1 and rideMsg == 1 and math.abs(log[1].shapes[1].a.X - root.CFrame.Position.X) < 0.5)
+		check("ride: speed back", hum.WalkSpeed == B.WalkSpeed)
+		run(14); root.CFrame = home; log = {}
+		C2S:FireServer("skill", 3, spot); run(Sh.delay("skerry") + Sh.RideMax + 1.5)
+		check("ride: falls by itself", #log == 2 and hum.WalkSpeed == B.WalkSpeed)
+		run(10); root.CFrame = home; log = {}
+		C2S:FireServer("skill", 3, spot); run(2); C2S:FireServer("equip", "Rukko"); run(12)
+		check("ride: another hero ends it without a hit", #log == 1 and hum.WalkSpeed == B.WalkSpeed)
+		C2S:FireServer("equip", "Selka"); run(1)
+
+		-- Moonfall
+		root.CFrame = home; log = {}; n0 = sent
+		C2S:FireServer("skill", 4, spot); run(3)
+		C2S:FireServer("skill", 1, spot); run(1)
+		check("moonfall: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
+		run(6)
+		check("moonfall: 7 hits, walks again (" .. #log .. ")", #log == 7 and hum.WalkSpeed == B.WalkSpeed)
+		run(56)
+		local made; local new0 = Dungeon.new
+		Dungeon.new = function(o) made = new0(o); return made end
+		for _, c in mine.cells do
+			if c and c.kind == "gate" then
+				root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0)); run(0.2)
+				C2S:FireServer("gate", c.k); run(1)
+				break
+			end
+		end
+		check("dungeon opened", made ~= nil)
+		if made then
+			local hp = made.hp
+			C2S:FireServer("skill", 4, made.center); run(0.3)
+			for _, t in { 0.1, 4, 4.5 } do run(t); made:hurtPlayer(1) end
+			check("moonfall: no damage until the scene ends", made.hp == hp)
+			run(2.5); made:hurtPlayer(1)
+			check("damage works again later", made.hp < hp or made.done)
+		end
+	else
+		local Ui = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Ui)
+		local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+		local shoulder, hip0 = arm.RightUpperArmJoint, hum.HipHeight
+		local function bent() local _, a = shoulder.Transform:ToAxisAngle(); return math.abs(a) end
+		for i, name in { "Needle Tide", "Undertow Throw" } do
+			root.CFrame = home; run(0.3)
+			shoulder.Transform = CF.new(0, 0, 0)
+			Ui.onSkill(i)
+			local most = 0
+			run(3, function() most = math.max(most, bent()) end)
+			check(string.format("%s: the skin plays the pose (arm turns %.1f)", name, most), most > 0.8)
+			run(2); shoulder.Transform = CF.new(0, 0, 0); run(0.3)
+			check(name .. ": then Roblox animations play again", bent() < 0.05)
+		end
+		Ui.onSkill(3)
+		local top, low = 0, 1e9
+		run(2.5, function() top = math.max(top, hum.HipHeight) end)
+		check(string.format("ride: the character is lifted (%.1f)", top - hip0), top - hip0 > 8)
+		Ui.onSkill(3); run(1.2, function() low = math.min(low, hum.HipHeight) end)
+		check(string.format("ride: second press puts it down (%.1f, messages %d)", hum.HipHeight - hip0, rideMsg), math.abs(hum.HipHeight - hip0) < 0.05)
+		run(1)
+		root.CFrame = home
+		Ui.onSkill(4)
+		local double, moved
+		run(3, function()
+			local st = game.Workspace:FindFirstChild("Stage")
+			double = double or st and st:FindFirstChild("Double")
+			if double and double.Parent and double:FindFirstChild("RightUpperArm") then moved = double.RightUpperArm.CFrame.Position end
+		end)
+		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5008)
+		check("the copy has hair in place", double and (double.Hair.Handle.CFrame.Position - double.Head.CFrame.Position).Magnitude < 1.2)
+		run(9)
+		check("scene over", not Fx.Scene.active and game.Workspace:FindFirstChild("Stage") == nil and arm.Transparency == 0)
+		-- лужа Brannok и растянутые руки Bozzo прячут скин и возвращают его
+		for _, id in { "Brannok", "Bozzo", "Tazo" } do
+			p.heroes[id] = { l = 5, s = 0, r = {} }
+			root.CFrame = home
+			C2S:FireServer("equip", id); run(1)
+			local hid = false
+			for i = 1, 2 do Ui.onSkill(i); run(6, function() hid = hid or arm.Transparency == 1 end); run(6) end
+			check(id .. ": skin " .. (id == "Tazo" and "stays" or "hides and comes back"), (id == "Tazo") ~= hid and arm.Transparency == 0 and ch.Head.Transparency == 0)
+		end
+	end
+end
+for e in E.errors do bad += 1; print("ERR", e) end
+print("tide test", MODE, bad == 0 and "PASS" or "FAIL")

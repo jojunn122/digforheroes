@@ -1,10 +1,11 @@
 -- Физика луж и огня + герой Brannok. Две части, их можно запускать одновременно:
 -- lune run tests/magma.luau fx      эффекты: лужи, пожар и торнадо падают, когда земля ушла вниз; всё убирается; катсцена и SKIP
 -- lune run tests/magma.luau server  сервер: урон падает вместе с огнём, лужа-герой, 12 кусков по прицелу, неуязвимость в Worldforge
--- lune run tests/magma.luau boss    Brannok как босс данжа: все 4 скилла, клиент и сервер вместе
+-- lune run tests/magma.luau boss [герой]   Brannok (или другой герой) как босс данжа: все 4 скилла, клиент и сервер вместе
 local process = require("@lune/process")
 local E = require("./env"); E.skipRigs = process.args[1] ~= "fx"; E.seed = 3
 local MODE = process.args[1] or "fx"
+local BOSS = process.args[2] or "Brannok"
 E.touch = process.env.TOUCH ~= nil
 local game = E.load("DigForHeroes.rbxl")
 local bad = 0
@@ -121,14 +122,14 @@ if MODE == "fx" then
 	check("after skip: no effects left", visible() == 0 and Fx.Magma.count() == 0 and cam.FieldOfView == FOV)
 elseif MODE == "boss" then
 	E.saved = {
-		coins = 0, ores = {}, relics = {}, equipped = "Brannok", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,
-		heroes = { Brannok = { l = 40, s = 0, r = {} } },
+		coins = 0, ores = {}, relics = {}, equipped = BOSS, rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,
+		heroes = { [BOSS] = { l = 40, s = 0, r = {} } },
 	}
 	E.run(game.ServerScriptService.Server.Main); E.join()
 	E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
 	for _ = 1, 40 do E.step(0.1) end
 	local Dungeon, Mine = E.req(game.ServerScriptService.Server.Dungeon), E.req(game.ServerScriptService.Server.Mine)
-	local hero = E.req(S.Heroes).ById.Brannok
+	local hero = E.req(S.Heroes).ById[BOSS]
 	local root, C2S = E.player.Character.HumanoidRootPart, game.ReplicatedStorage.C2S
 	local made, mine
 	local new0, shapes0 = Dungeon.new, Mine.damageShapes
@@ -145,7 +146,7 @@ elseif MODE == "boss" then
 	end
 	local kinds, hurt = {}, 0
 	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, _, shapes, _, kind) if k == "dCast" and #shapes > 0 then kinds[kind] = (kinds[kind] or 0) + 1 end end)
-	for t = 1, 1100 do
+	for t = 1, 1300 do
 		E.step(0.1)
 		if made and not made.done then
 			-- герой стоит на месте и не умирает, волны убираем сразу, босс живёт

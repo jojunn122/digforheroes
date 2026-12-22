@@ -355,7 +355,7 @@ end
 local function drawHeroInfo()
 	local h = Heroes.ById[picked]
 	local e = state.heroes[picked]
-	local sig = picked .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") or "")
+	local sig = picked .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") or "") .. (state.costume and state.costume[picked] and "c" or "")
 	if sig == infoSig then
 		return
 	end
@@ -411,10 +411,16 @@ local function drawHeroInfo()
 	end)
 	setBtn(b3, "BEST\nGEAR", P.orange, true)
 	local on = state.equipped == h.id
-	local b4 = button(hInfo, "", P.blue, off(12, 384), off(318, 44), 22, function()
+	local b4 = button(hInfo, "", P.blue, off(12, 384), off(154, 44), 17, function()
 		send("equip", h.id)
 	end)
-	setBtn(b4, on and "PLAYING NOW" or "PLAY AS " .. h.id:upper(), P.blue, not on)
+	setBtn(b4, on and "PLAYING NOW" or "PLAY AS\n" .. h.id:upper(), P.blue, not on)
+	-- как выглядеть с этим героем: обычно свой скин Roblox, модель героя надевают по желанию
+	local worn = state.costume and state.costume[h.id] == true
+	local b5 = button(hInfo, "", P.purple, off(174, 384), off(156, 44), 17, function()
+		send("costume", h.id, not worn)
+	end)
+	setBtn(b5, worn and "TAKE OFF\nHERO LOOK" or "WEAR\nHERO LOOK", worn and P.orange or P.purple, true)
 end
 
 -- КУЗНИЦА
@@ -701,6 +707,21 @@ end
 
 function Ui.setAuto(on)
 	setBtn(autoBtn, on and "AUTO\nON" or "AUTO\nOFF", P.green, on)
+end
+
+-- пока герой летит на скале, та же кнопка роняет её
+local dropping
+function Ui.setDrop(i)
+	if i == dropping then
+		return
+	end
+	if dropping and state then
+		skillBtns[dropping].name.Text = (Heroes.ById[state.equipped].skills[dropping] or {}).name or ""
+	end
+	dropping = i
+	if i then
+		skillBtns[i].name.Text = "DROP!"
+	end
 end
 
 function Ui.setCooldown(i, frac)

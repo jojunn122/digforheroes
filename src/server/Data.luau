@@ -25,6 +25,8 @@ local function template()
 		rolled = false, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,
 		-- торговец: shop = купленные вещи, wear = что надето, boosts = до какого os.time() действует зелье
 		shop = {}, wear = {}, boosts = {},
+		-- costume[герой] = true: игрок надел модель этого героя. Обычно её нет, и видно его собственный скин Roblox
+		costume = {},
 	}
 end
 

@@ -585,7 +585,7 @@ function Rig.new(look, colors, scale)
 		end
 	elseif look.forge then
 		-- грудь, фартук и пояс: Rig:forger
-	elseif look.ragged or look.wanderer then
+	elseif look.ragged or look.wanderer or look.tidal then
 		-- ремней на груди нет
 	elseif look.sleeve then
 		-- расстёгнутый ворот
@@ -733,16 +733,19 @@ function Rig.new(look, colors, scale)
 	if look.forge then
 		self:forger(look)
 	end
+	if look.tidal then
+		self:tidal(look)
+	end
 	if look.hat and not look.gardener then
 		-- пиратская треуголка
 		local dark, gold = "1E1A22", "FFCF33"
-		add(self, "head", V(2.3, 0.18, 2.1), CF(0, 0.92, 0.05), dark, { shadow = true })
-		add(self, "head", V(1.6, 0.75, 1.5), CF(0, 1.35, 0.05), dark)
-		add(self, "head", V(1.64, 0.14, 1.54), CF(0, 1.05, 0.05), gold, { mat = Enum.Material.Metal })
+		add(self, "hat", V(2.3, 0.18, 2.1), CF(0, 0.92, 0.05), dark, { shadow = true })
+		add(self, "hat", V(1.6, 0.75, 1.5), CF(0, 1.35, 0.05), dark)
+		add(self, "hat", V(1.64, 0.14, 1.54), CF(0, 1.05, 0.05), gold, { mat = Enum.Material.Metal })
 		for _, a in { 0, 120, 240 } do
-			add(self, "head", V(1.7, 0.55, 0.14), CFrame.Angles(0, rad(a), 0) * CF(0, 1.15, -1.0) * CFrame.Angles(rad(-25), 0, 0), dark)
+			add(self, "hat", V(1.7, 0.55, 0.14), CFrame.Angles(0, rad(a), 0) * CF(0, 1.15, -1.0) * CFrame.Angles(rad(-25), 0, 0), dark)
 		end
-		add(self, "head", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
+		add(self, "hat", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
 	end
 	if look.swords and look.wanderer then
 		-- длинный меч в лаковых ножнах на левом боку (выхват снизу), короткий заткнут за пояс сзади справа.
@@ -1147,6 +1150,189 @@ function Rig:forgeStep(dt, P)
 	end
 end
 
+-- SELKA, астроном приливов. Фиолетовый плащ со светлой картой звёзд, по подолу яркая волна. Серебряная коса до пояса.
+-- За спиной латунная армиллярная сфера: два кольца крутятся, по ним ходят три маленькие луны. На бедре меч-стрелка компаса
+function Rig:tidal(look)
+	local neon, ball, cyl = Enum.Material.Neon, Enum.PartType.Ball, Enum.PartType.Cylinder
+	local cloth, metal = { mat = Enum.Material.Fabric }, { mat = Enum.Material.Metal }
+	local violet, orchid, steel, night, deep, silver = "A24BFF", "E27BFF", look.acc, look.top, "1A0D33", look.hc
+	self.glows = {}
+	local function glow(joint, size, at, color, shape)
+		table.insert(self.glows, add(self, joint, size, at, color or violet, { mat = neon, shape = shape }))
+	end
+	-- высокий ворот с латунным краем и застёжка-полумесяц
+	add(self, "torso", V(1.5, 0.5, 1.16), CF(0, 0.98, 0.04), deep, cloth)
+	add(self, "torso", V(1.56, 0.08, 1.22), CF(0, 1.22, 0.04), steel, metal)
+	for k = 0, 5 do
+		local a = rad(200 + k * 28)
+		add(self, "torso", V(0.16, 0.09, 0.06), CF(math.cos(a) * 0.2, 0.62 + math.sin(a) * 0.2, -0.56) * CFrame.Angles(0, 0, a + math.pi / 2), orchid, metal)
+	end
+	glow("torso", V(0.15, 0.15, 0.15), CF(0.03, 0.66, -0.55), nil, ball)
+	-- планка плаща, пуговицы и созвездие: точки, соединённые тонкими золотыми линиями
+	add(self, "torso", V(0.12, 1.5, 0.06), CF(0, -0.2, -0.52), steel, metal)
+	local stars = { V(-0.75, 0.55, 0), V(-0.45, 0.2, 0), V(-0.7, -0.15, 0), V(-0.35, -0.42, 0), V(0.4, 0.4, 0), V(0.72, 0.1, 0), V(0.42, -0.25, 0) }
+	for i, p in stars do
+		glow("torso", V(0.1, 0.1, 0.07), CF(p.X, p.Y, -0.52) * CFrame.Angles(0, 0, rad(45)), i % 3 == 0 and violet or orchid)
+		local q = stars[i + 1]
+		if q and i ~= 4 then
+			local d = q - p
+			add(self, "torso", V(d.Magnitude, 0.025, 0.03), CF((p.X + q.X) / 2, (p.Y + q.Y) / 2, -0.515) * CFrame.Angles(0, 0, math.atan2(d.Y, d.X)), "C08BFF", metal)
+		end
+	end
+	-- пояс: латунная пряжка-циферблат, на ней стрелка
+	add(self, "torso", V(2.06, 0.34, 1.12), CF(0, -0.78, 0), deep, { mat = Enum.Material.Leather })
+	add(self, "torso", V(0.12, 0.5, 0.5), CF(0, -0.78, -0.58) * CFrame.Angles(0, rad(90), 0), steel, { shape = cyl, mat = Enum.Material.Metal })
+	glow("torso", V(0.05, 0.36, 0.05), CF(0, -0.78, -0.66) * CFrame.Angles(0, 0, rad(35)))
+	-- наплечники-ракушки: три сиреневые пластины, под ними яркая кромка
+	for _, side in { { "armL", -1 }, { "armR", 1 } } do
+		local j, x = side[1], side[2]
+		for k = 0, 2 do
+			add(self, j, V(1.1 - k * 0.12, 0.16, 1.08 - k * 0.1), CF(x * (0.02 + k * 0.06), 0.36 - k * 0.16, 0) * CFrame.Angles(0, 0, rad(-x * (10 + k * 9))), k == 1 and "C7B5EE" or steel, metal)
+		end
+		glow(j, V(0.92, 0.05, 0.94), CF(x * 0.04, -0.06, 0) * CFrame.Angles(0, 0, rad(-x * 16)))
+		-- отворот рукава и перчатка с кольцом
+		add(self, j, V(0.94, 0.34, 0.98), CF(0, -0.6, 0), deep, cloth)
+		add(self, j, V(0.97, 0.06, 1.01), CF(0, -0.78, 0), steel, metal)
+		add(self, j, V(0.94, 0.52, 0.96), CF(0, -1.42, 0), "4A2C82", cloth)
+		glow(j, V(0.97, 0.06, 0.99), CF(0, -1.2, 0))
+	end
+	-- сапоги: яркая волна по голенищу
+	for _, j in { "legL", "legR" } do
+		add(self, j, V(1.02, 0.12, 1.06), CF(0, -1.18, 0), steel, metal)
+		for k = -1, 1 do
+			glow(j, V(0.26, 0.06, 0.05), CF(k * 0.26, -1.42 + (k == 0 and 0.06 or 0), -0.5) * CFrame.Angles(0, 0, rad(k * 24)))
+		end
+		add(self, j, V(1.0, 0.72, 1.02), CF(0, -1.5, 0), "331C5E", cloth)
+	end
+	-- лицо: латунный монокль-линза на цепочке, серьга-луна
+	add(self, "head", V(0.08, 0.5, 0.5), CF(0.34, -0.06, -0.78) * CFrame.Angles(0, rad(90), 0), steel, { shape = cyl, mat = Enum.Material.Metal })
+	add(self, "head", V(0.09, 0.4, 0.4), CF(0.34, -0.06, -0.79) * CFrame.Angles(0, rad(90), 0), "D9B8FF", { shape = cyl, mat = Enum.Material.Glass, tr = 0.35 })
+	for k = 1, 4 do
+		add(self, "head", V(0.05, 0.13, 0.05), CF(0.58 + k * 0.045, -0.12 - k * 0.1, -0.74 + k * 0.1), "C7B5EE", metal)
+	end
+	glow("head", V(0.18, 0.18, 0.18), CF(-0.82, -0.42, -0.05), orchid, ball)
+	-- волосы: гладкие, зачёсаны назад волнами, спереди две пряди и обруч с полумесяцем
+	add(self, "head", V(1.62, 0.5, 1.6), CF(0, 0.62, 0.05), silver, { shadow = true })
+	add(self, "head", V(1.62, 1.15, 0.45), CF(0, 0.15, 0.64), silver)
+	for _, x in { -1, 1 } do
+		add(self, "head", V(0.26, 0.9, 1.05), CF(x * 0.74, 0.22, 0.25), silver)
+		add(self, "head", V(0.2, 1.0, 0.2), CF(x * 0.7, -0.08, -0.68) * CFrame.Angles(0, 0, rad(x * 7)), "F3EBFF")
+		for k = 0, 2 do
+			add(self, "head", V(0.62 - k * 0.1, 0.3, 0.6), CF(x * (0.36 - k * 0.05), 0.86 + k * 0.03, -0.45 + k * 0.48) * CFrame.Angles(rad(-14), rad(x * 18), rad(x * -10)), k == 1 and "F3EBFF" or silver, { class = "WedgePart" })
+		end
+	end
+	add(self, "head", V(1.68, 0.1, 1.66), CF(0, 0.46, 0.02), steel, metal)
+	for k = 0, 6 do
+		local a = rad(180 + k * 30)
+		add(self, "head", V(0.17, 0.1, 0.07), CF(math.cos(a) * 0.25, 0.7 + math.sin(a) * 0.25, -0.84) * CFrame.Angles(0, 0, a + math.pi / 2), orchid, metal)
+	end
+	glow("head", V(0.16, 0.16, 0.16), CF(0, 0.72, -0.84), nil, ball)
+	-- армиллярная сфера за спиной: кольцо из дуг, второе наклонено, на ободе деления
+	for i = 0, 17 do
+		local a = i / 18 * math.pi * 2
+		add(self, "ringA", V(0.56, 0.12, 0.14), CFrame.Angles(0, 0, a) * CF(0, 1.5, 0), i % 2 == 0 and steel or "C7B5EE", metal)
+		if i % 3 == 0 then
+			glow("ringA", V(0.06, 0.26, 0.08), CFrame.Angles(0, 0, a) * CF(0, 1.66, 0))
+		end
+	end
+	for i = 0, 13 do
+		local a = i / 14 * math.pi * 2
+		add(self, "ringB", V(0.52, 0.08, 0.1), CFrame.Angles(0, 0, a) * CF(0, 1.12, 0), "C7B5EE", metal)
+	end
+	for i, o in { { 0.42, "E4D6FF" }, { 0.3, violet }, { 0.24, orchid } } do
+		add(self, "moon" .. i, V(o[1], o[1], o[1]), CF(), o[2], { shape = ball, mat = neon })
+	end
+	-- меч-стрелка на левом боку: видны ножны и кольцо-гарда
+	local hip = CFrame.lookAt(V(-1.08, -0.62, -0.62), V(-1.3, -1.5, 1.6), Vector3.yAxis)
+	add(self, "torso", V(0.2, 0.36, 2.9), hip * CF(0, 0, -1.4), deep, { shadow = true, mat = Enum.Material.Leather })
+	for _, z in { -0.1, -1.4, -2.8 } do
+		add(self, "torso", V(0.25, 0.42, 0.14), hip * CF(0, 0, z), steel, metal)
+	end
+	add(self, "torso", V(0.16, 0.18, 0.7), hip * CF(0, 0, 0.42), "4A2C82", cloth)
+	add(self, "torso", V(0.1, 0.62, 0.62), hip * CF(0, 0, 0.06) * CFrame.Angles(0, rad(90), 0), "C7B5EE", { shape = cyl, mat = Enum.Material.Metal })
+	-- коса и две полы плаща: цепочки с инерцией
+	local braid = { n = 7, len = 0.36, damp = 0.88, grav = 36, joints = {}, p = {}, o = {} }
+	for i = 1, 6 do
+		braid.joints[i] = "selkaB" .. i
+		add(self, braid.joints[i], V(0.44 - i * 0.03, 0.4 - i * 0.025, 0.4), CF(), i % 2 == 0 and silver or "F3EBFF")
+		if i % 2 == 0 then
+			add(self, braid.joints[i], V(0.46 - i * 0.03, 0.42 - i * 0.025, 0.08), CF(0, 0, 0.1), steel, metal)
+		end
+	end
+	glow("selkaB6", V(0.16, 0.16, 0.3), CF(0, 0, -0.28))
+	self.chains = { braid = braid }
+	for _, side in { { "L", -1 }, { "R", 1 } } do
+		local tail = { n = 4, len = 0.56, damp = 0.86, grav = 32, joints = {}, p = {}, o = {}, x = side[2] }
+		for i = 1, 3 do
+			local j = "selka" .. side[1] .. i
+			tail.joints[i] = j
+			add(self, j, V(0.98 + i * 0.05, 0.1, 0.62), CF(), night, { shadow = i == 1, mat = Enum.Material.Fabric })
+			glow(j, V(0.07, 0.12, 0.07), CF((i * 0.5) % 0.6 - 0.3, 0, 0.1), orchid)
+		end
+		-- волна по подолу
+		for k = -1, 1 do
+			glow(tail.joints[3], V(0.32, 0.12, 0.08), CF(k * 0.34, 0, -0.26 - (k == 0 and 0.06 or 0)) * CFrame.Angles(0, rad(k * 22), 0))
+		end
+		self.chains["tail" .. side[1]] = tail
+	end
+	self.dancerOn, self.tidalOn, self.heat = true, true, 0
+end
+function Rig:tidalStep(dt, P)
+	local s, J, ph = self.scale, self.frames, self.phase
+	local torso = J.torso
+	local goal = math.max(P.heat or 0, self.heatGoal or 0, 0.15)
+	self.heat += (goal - self.heat) * math.min(1, dt * 6)
+	-- кольца крутятся быстрее, когда скилл набирает силу
+	self.ringT = (self.ringT or 0) + dt * (0.5 + 5 * self.heat * self.heat)
+	local r = self.ringT
+	local hub = torso * CF(0, 0.55 * s, 1.0 * s)
+	J.ringA = hub * CFrame.Angles(0.12, 0, r)
+	J.ringB = hub * CFrame.Angles(0.5 * math.sin(r * 0.7), 0.9 + r * 0.6, -r * 0.8)
+	for i = 1, 3 do
+		local a = r * (1.5 - i * 0.25) + i * math.pi * 2 / 3
+		J["moon" .. i] = hub * CFrame.Angles(0.35 * i, 0.3 * i, 0) * CF(math.cos(a) * (1.5 - i * 0.12) * s, math.sin(a) * (1.5 - i * 0.12) * s, 0)
+	end
+	local cold, hot = Color3.fromHex("5B1FB8"), Color3.fromHex("EBD4FF")
+	-- розоватые детали не меняются, фиолетовые дышат. Какие из них какие, запоминаем один раз
+	if not self.breath then
+		self.breath = {}
+		for i, p in self.glows do
+			self.breath[i] = p.Color.R < 0.75
+		end
+	end
+	for i, p in self.glows do
+		if self.breath[i] then
+			p.Color = cold:Lerp(hot, math.clamp(0.35 + 0.6 * self.heat + 0.12 * math.sin(ph * 2 + i), 0, 1))
+		end
+	end
+	local function behind(z)
+		return function(p)
+			local q = torso:PointToObjectSpace(p)
+			if q.Z < z * s and q.Y > -3.4 * s and q.Y < 1.4 * s and math.abs(q.X) < 1.3 * s then
+				return torso * V(q.X, q.Y, z * s)
+			end
+			return p
+		end
+	end
+	local C = self.chains
+	for _, v in {
+		{ C.braid, (J.head * CF(0, -0.2 * s, 0.88 * s)).Position, behind(0.66), torso.UpVector },
+		{ C.tailL, (torso * CF(-0.52 * s, -0.86 * s, 0.56 * s)).Position, behind(0.56), torso.LookVector },
+		{ C.tailR, (torso * CF(0.52 * s, -0.86 * s, 0.56 * s)).Position, behind(0.56), torso.LookVector },
+	} do
+		local c = v[1]
+		local pts = chainStep(c, v[2], math.min(dt, 1 / 30), c.len * s, v[3])
+		for i, j in c.joints do
+			local a, b = pts[i], pts[i + 1]
+			local up = v[4]
+			if math.abs((b - a).Unit:Dot(up)) > 0.97 then
+				up = torso.UpVector
+			end
+			J[j] = CFrame.lookAt((a + b) / 2, b, up)
+		end
+	end
+end
+
 -- TAZO: два длинных конца пояса от узла справа и задняя пола халата. Это цепочки точек, как у Rukko:
 -- в рывке и выхвате они летят следом за телом и мягко догоняют
 function Rig:wanderer(look)
@@ -1184,8 +1370,46 @@ function Rig:setCracks(color)
 	end
 end
 
+-- СВОЙ СКИН. bare: тело модели не видно, вместо него обычный персонаж игрока (позу на него переносит client/Avatar).
+-- Видны только вещи, без которых скилл не понять: меч в руке, посох, рогатка, фонарь, кирка и шляпа
+local GEAR = { handR = true, handL = true, staff = true, storm = true, vane = true, sling = true, pouch = true, bandL = true, bandR = true, lantern = true, pick = true, hat = true }
+function Rig:setBare()
+	self.bare = true
+	for i, p in self.parts do
+		if not GEAR[self.joints[i]] then
+			p.Transparency, p.CastShadow = 1, false
+		end
+	end
+end
+-- идёт ли сейчас поза: upper = руки и корпус, lower = ноги. Если нет, у скина играет обычная анимация Roblox
+function Rig:acting()
+	if self.dancing or self.swing or self.riding or (self.fadeOut or 1) < 1 then
+		return 1, 1
+	end
+	return (self.attack < 1 or self.cast < 1) and 1 or 0, 0
+end
+-- крупные части тела для силуэтов: у скина это его собственные части
+function Rig:body()
+	if self.bare then
+		return self.realBody and self.realBody() or {}
+	end
+	local out = {}
+	for _, p in self.parts do
+		if p.CastShadow and p.Transparency < 1 then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 -- спрятать часть тела, пока вместо неё Fx рисует растянутую
 function Rig:hide(joint, on)
+	if self.bare and not GEAR[joint] then
+		if self.onHide then
+			self.onHide(joint, on)
+		end
+		return
+	end
 	for i, p in self.parts do
 		if self.joints[i] == joint then
 			p.Transparency = on and 1 or 0
@@ -1387,11 +1611,12 @@ end
 
 -------------------------------------------------------------------------------
 -- ТАНЕЦ RUKKO. Поза = числа: y (подъём), z (вперёд), flip (сальто, + = назад), yaw (вращение), roll (колесо),
+-- eL/eR (сгиб локтя), kL/kR (сгиб колена): видны только на скине игрока, у модели руки и ноги цельные.
 -- lean (наклон вперёд), tw (поворот торса), head (кивок), lL/lR (нога вперёд), sL/sR (нога в сторону),
 -- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
 -- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
 local PI, TAU = math.pi, math.pi * 2
-local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat" }
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
 local function K(t, pose)
 	local out = table.clone(DSTAND)
@@ -1401,6 +1626,7 @@ local function K(t, pose)
 	return { t, out }
 end
 local Shapes = require(script.Parent.SkillShapes)
+local S0 = Shapes -- короче в длинных позах
 -- w: замах, e: когда торнадо раскрывается цветком (только cyclone)
 local DANCES = {
 	-- присел, поножи разгорелись, прыжок, сальто назад, нога рисует колесо и пяткой в землю
@@ -1533,7 +1759,133 @@ function DANCES.forge(w)
 	}
 end
 
--- kind: bonfire | cyclone | suns | slag | crawl | rain | forge, wind: замах, dir: куда смотреть, e: см. DANCES
+-- SELKA. needles: рука назад, заряд толчками, кулак в землю, потом ладонь ведёт камни вверх, сжимает и роняет иглы
+function DANCES.needles(w)
+	local keys = { K(0, {}), K(w * 0.16, { y = -0.3, lean = 0.12, tw = -0.6, aR = -0.7, oR = 0.75, eR = 1.2, aL = 1.0, oL = 0.35, eL = 0.5, lL = 0.4, lR = -0.4, sL = 0.2, sR = 0.25, heat = 0.6 }) }
+	-- три толчка: с каждым кулак уходит дальше назад, тело проседает
+	for i = 1, 3 do
+		local f = i / 3
+		table.insert(keys, K(w * (0.2 + 0.2 * i), { y = -0.34 - 0.1 * f, lean = -0.08 - 0.12 * f, tw = -0.7 - 0.25 * f, head = 0.05, aR = -1.0 - 0.5 * f, oR = 0.8, eR = 1.3 + 0.3 * f, aL = 1.2 + 0.25 * f, oL = 0.3, eL = 0.3, lL = 0.5 + 0.1 * f, lR = -0.45, sL = 0.25, sR = 0.3, heat = 0.7 + 0.3 * f }))
+	end
+	for _, k in {
+		K(w * 0.93, { y = 0.9, z = -0.5, lean = -0.3, tw = -0.5, head = -0.1, aR = 2.9, oR = 0.25, eR = 0.8, aL = 1.5, oL = 0.5, lL = 0.9, lR = -0.2, kL = 1.2, kR = 0.8, heat = 1 }),
+		K(w, { y = -0.6, z = -1.1, lean = 0.95, tw = 0.5, head = -0.35, aR = 0.95, oR = 0.05, aL = -1.0, oL = 0.8, lL = 1.0, lR = -0.75, sL = 0.2, sR = 0.25, heat = 1 }),
+		K(w + 0.2, { y = -0.6, z = -1.1, lean = 1.0, tw = 0.5, head = -0.3, aR = 0.9, oR = 0.05, aL = -1.1, oL = 0.85, lL = 1.0, lR = -0.75, sL = 0.2, sR = 0.25, heat = 1 }),
+		-- ладонь вверх: камни поднимаются за ней
+		K(w + S0.LiftUp, { y = -0.15, z = -0.7, lean = -0.12, head = 0.2, aR = 2.5, oR = 0.35, eR = 0.25, aL = 0.4, oL = 0.7, eL = 0.4, lL = 0.45, lR = -0.4, sL = 0.2, sR = 0.2, heat = 1 }),
+		-- сжал кулак
+		K(w + S0.LiftUp + S0.Crush, { y = -0.25, z = -0.7, lean = -0.05, head = 0.15, tw = -0.2, aR = 2.1, oR = 0.2, eR = 1.3, aL = 0.2, oL = 0.6, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.2, sR = 0.2, heat = 1 }),
+		K(w + S0.NeedleAt - 0.12, { y = 0.05, z = -0.7, lean = -0.22, head = 0.2, aR = 3.05, oR = 0.2, eR = 0.1, aL = 0.2, oL = 0.7, lL = 0.35, lR = -0.35, heat = 1 }),
+		-- рука вниз: иглы бьют в землю
+		K(w + S0.NeedleAt + 0.05, { y = -0.45, z = -0.8, lean = 0.5, head = -0.15, tw = 0.35, aR = 0.75, oR = 0.15, aL = -0.7, oL = 0.7, lL = 0.7, lR = -0.6, sL = 0.2, sR = 0.2, heat = 1 }),
+		K(w + S0.NeedleAt + 0.85, { y = -0.4, z = -0.8, lean = 0.42, head = -0.1, tw = 0.3, aR = 0.65, oR = 0.2, aL = -0.6, oL = 0.65, lL = 0.65, lR = -0.55, sL = 0.2, sR = 0.2, heat = 0.9 }),
+		K(w + S0.NeedleAt + 1.35, { heat = 0.4 }),
+	} do
+		table.insert(keys, k)
+	end
+	return keys
+end
+-- shoal: тянет камни к себе, поднимает глыбу над головой и швыряет
+function DANCES.shoal(w)
+	local a, b = w + S0.ShoalHold, w + S0.ShoalHold + S0.ShoalFly
+	return {
+		K(0, {}),
+		K(w * 0.75, { y = -0.2, lean = 0.3, tw = 0.35, aR = 1.6, oR = 0.05, aL = 0.5, oL = 0.6, eL = 0.7, lL = 0.45, lR = -0.35, sL = 0.2, sR = 0.2, heat = 0.7 }),
+		-- рывок на себя
+		K(w + 0.14, { y = -0.35, z = 0.3, lean = -0.28, tw = -0.55, head = 0.05, aR = 1.0, oR = 0.65, eR = 1.7, aL = 1.3, oL = 0.3, lL = 0.6, lR = -0.4, sL = 0.25, sR = 0.25, heat = 1 }),
+		K(w + 0.4, { y = -0.25, z = 0.3, lean = -0.2, tw = -0.4, head = 0.2, aR = 2.6, oR = 0.3, eR = 0.35, aL = 1.6, oL = 0.4, lL = 0.5, lR = -0.4, sL = 0.25, sR = 0.25, heat = 1 }),
+		K(a - 0.12, { y = -0.4, z = 0.5, lean = -0.42, tw = -0.6, head = 0.15, aR = 3.4, oR = 0.35, eR = 0.3, aL = 1.7, oL = 0.35, lL = 0.75, lR = -0.45, sL = 0.25, sR = 0.25, heat = 1 }),
+		K(a + 0.04, { y = -0.2, z = -0.7, lean = 0.6, tw = 0.6, head = -0.1, aR = 1.5, oR = 0.0, aL = -0.7, oL = 0.7, lL = 0.85, lR = -0.6, sL = 0.2, sR = 0.2, heat = 1 }),
+		K(b, { y = -0.45, z = -0.9, lean = 0.75, tw = 0.75, head = -0.2, aR = 0.9, oR = -0.1, aL = -0.9, oL = 0.75, lL = 0.9, lR = -0.65, sL = 0.2, sR = 0.2, heat = 1 }),
+		K(b + 0.4, { y = -0.3, z = -0.7, lean = 0.5, tw = 0.5, aR = 0.7, aL = -0.6, oL = 0.6, lL = 0.65, lR = -0.5, heat = 0.7 }),
+		K(b + 0.85, {}),
+	}
+end
+-- skerry: ладони тянут скалу вверх. Дальше стойка на скале (Rig.riding), падение отдельной позой skerrydrop
+function DANCES.skerry(w)
+	return {
+		K(0, {}),
+		K(w * 0.7, { y = -0.6, lean = 0.45, head = -0.1, aL = 0.25, aR = 0.25, oL = 0.5, oR = 0.5, eL = 0.2, eR = 0.2, sL = 0.35, sR = 0.35, heat = 0.8 }),
+		K(w + 0.12, { y = -0.5, lean = 0.2, aL = 0.9, aR = 0.9, oL = 0.6, oR = 0.6, eL = 1.0, eR = 1.0, sL = 0.35, sR = 0.35, heat = 1 }),
+		K(w + 0.5, { y = -0.15, lean = -0.15, head = 0.15, aL = 1.9, aR = 1.9, oL = 0.75, oR = 0.75, eL = 0.5, eR = 0.5, sL = 0.3, sR = 0.3, heat = 1 }),
+		K(w + 0.95, { y = -0.22, lean = 0.12, tw = -0.55, aL = 0.75, oL = 0.85, aR = -0.45, oR = 0.75, lL = 0.32, lR = -0.32, sL = 0.3, sR = 0.3, eL = 0.4, eR = 0.35, heat = 0.7 }),
+	}
+end
+function DANCES.skerrydrop(w)
+	return {
+		K(0, { y = -0.1, lean = -0.1, aL = 2.6, aR = 2.6, oL = 0.5, oR = 0.5, sL = 0.3, sR = 0.3, heat = 1 }),
+		K(w, { y = -0.6, lean = 0.8, head = -0.3, tw = 0.2, aR = 0.95, oR = 0.1, aL = -1.0, oL = 0.8, lL = 0.95, lR = -0.7, sL = 0.25, sR = 0.25, heat = 1 }),
+		K(w + 0.45, { y = -0.6, lean = 0.75, head = -0.2, tw = 0.2, aR = 0.9, oR = 0.1, aL = -0.9, oL = 0.8, lL = 0.95, lR = -0.7, sL = 0.25, sR = 0.25, heat = 1 }),
+		K(w + 0.95, { heat = 0.5 }),
+	}
+end
+-- moonfall: четыре уверенных шага вперёд, рука вверх, из света выходит меч, выпад с разрезом, меч в ножны,
+-- разворот и четыре шага назад. Луна падает у него за спиной, он не оборачивается
+function DANCES.moonfall(w)
+	local STEP, keys = 1.35, { K(0, {}) }
+	table.insert(keys, K(w * 0.5, { lean = -0.06, head = -0.28, aL = 0.05, aR = 0.05, oL = 0.2, oR = 0.2, heat = 0.6 }))
+	for k = 1, 4 do
+		local t, left = w + (k - 1) * S0.MoonStep, k % 2 == 1
+		local z = -STEP * k
+		-- нога поднята
+		local up = { y = 0.1, z = z + STEP * 0.55, lean = -0.04, head = -0.12, tw = left and 0.12 or -0.12, oL = 0.2, oR = 0.2, heat = 0.8 }
+		up[left and "lL" or "lR"], up[left and "kL" or "kR"] = 1.05, 1.25
+		up[left and "lR" or "lL"] = -0.12
+		up[left and "aR" or "aL"], up[left and "aL" or "aR"] = 0.55, -0.45
+		up[left and "eR" or "eL"] = 0.5
+		table.insert(keys, K(t - 0.2, up))
+		-- удар ногой: тело чуть проседает и замирает
+		local down = { y = -0.16, z = z, lean = 0.06, head = -0.1, tw = left and 0.16 or -0.16, oL = 0.26, oR = 0.26, heat = 1 }
+		down[left and "lL" or "lR"], down[left and "lR" or "lL"] = 0.42, -0.42
+		down[left and "aR" or "aL"], down[left and "aL" or "aR"] = 0.4, -0.35
+		table.insert(keys, K(t, down))
+		local rest = table.clone(down)
+		rest.y, rest.lean = -0.08, 0
+		table.insert(keys, K(t + 0.2, rest))
+	end
+	local z = -STEP * 4
+	local cut, sheath = w + S0.MoonCut, w + S0.MoonSheath
+	for _, k in {
+		-- рука медленно вверх, ладонь раскрыта
+		K(w + S0.MoonDraw - 0.2, { y = 0.05, z = z, lean = -0.12, head = 0.32, aR = 3.0, oR = 0.14, aL = -0.15, oL = 0.4, sL = 0.12, sR = 0.12, heat = 1 }),
+		K(w + S0.MoonDraw + 0.12, { y = 0.08, z = z, lean = -0.14, head = 0.3, aR = 3.1, oR = 0.1, aL = -0.2, oL = 0.45, sL = 0.12, sR = 0.12, heat = 1 }),
+		-- замах через плечо, выпад на камеру
+		K(cut - 0.3, { y = -0.5, z = z + 0.5, lean = -0.2, tw = -1.0, head = 0, aR = 2.5, oR = 0.9, eR = 0.9, aL = 1.3, oL = 0.2, lL = 0.6, lR = -0.55, sL = 0.25, sR = 0.3, heat = 1 }),
+		K(cut - 0.1, { y = -0.5, z = z + 0.6, lean = -0.24, tw = -1.15, head = 0, aR = 2.7, oR = 1.0, eR = 1.0, aL = 1.4, oL = 0.2, lL = 0.65, lR = -0.6, sL = 0.25, sR = 0.3, heat = 1 }),
+		K(cut + 0.03, { y = -0.5, z = z - 2.6, lean = 0.55, tw = 1.0, head = -0.2, aR = 1.1, oR = -0.5, aL = -0.9, oL = 0.9, lL = 1.0, lR = -0.85, sL = 0.15, sR = 0.2, heat = 1 }),
+		K(cut + 0.5, { y = -0.52, z = z - 2.7, lean = 0.5, tw = 1.12, head = -0.2, aR = 1.0, oR = -0.6, aL = -0.95, oL = 0.95, lL = 1.0, lR = -0.85, sL = 0.15, sR = 0.2, heat = 1 }),
+		-- выпрямился, меч уходит к левому бедру
+		K(sheath - 0.2, { y = -0.05, z = z - 2.2, lean = 0.05, tw = 0.45, head = -0.3, aR = 1.0, oR = -0.55, eR = 0.9, aL = 0.35, oL = 0.25, eL = 0.6, lL = 0.2, lR = -0.2, heat = 1 }),
+		K(sheath, { y = -0.08, z = z - 2.2, lean = 0.1, tw = 0.6, head = -0.35, aR = 0.65, oR = -0.6, eR = 0.9, aL = 0.4, oL = 0.2, eL = 0.7, lL = 0.15, lR = -0.15, heat = 1 }),
+		K(sheath + 0.2, { y = 0, z = z - 2.2, yaw = PI * 0.45, tw = 0.2, head = -0.2, aR = 0.2, oR = 0.15, aL = 0.1, oL = 0.2, lL = 0.2, lR = -0.2, heat = 0.9 }),
+	} do
+		table.insert(keys, k)
+	end
+	-- обратно: лицом от удара, шаг ровный
+	local z0 = z - 2.2
+	local BACK = -z0 / 4
+	for k = 1, 4 do
+		local t, left = w + S0.MoonBack + (k - 1) * S0.MoonBackStep, k % 2 == 1
+		local up = { y = 0.06, z = z0 + BACK * (k - 0.45), yaw = PI, lean = 0.02, head = -0.12, tw = left and 0.08 or -0.08, oL = 0.18, oR = 0.18, heat = 0.8 }
+		up[left and "lL" or "lR"], up[left and "kL" or "kR"] = 0.75, 0.8
+		up[left and "lR" or "lL"] = -0.25
+		up[left and "aR" or "aL"], up[left and "aL" or "aR"] = 0.4, -0.35
+		table.insert(keys, K(t - 0.2, up))
+		local down = { y = -0.07, z = z0 + BACK * k, yaw = PI, lean = 0.03, head = -0.12, tw = left and 0.12 or -0.12, oL = 0.2, oR = 0.2, heat = 0.8 }
+		down[left and "lL" or "lR"], down[left and "lR" or "lL"] = 0.42, -0.42
+		down[left and "aR" or "aL"], down[left and "aL" or "aR"] = 0.35, -0.3
+		table.insert(keys, K(t, down))
+	end
+	local hit = w + S0.MoonHit
+	-- волна от луны толкает в спину: качнулся, но не обернулся
+	table.insert(keys, K(hit + 0.2, { y = -0.16, yaw = PI, lean = 0.26, head = -0.2, aL = 0.35, aR = 0.3, oL = 0.45, oR = 0.45, lL = 0.35, lR = -0.35, sL = 0.12, sR = 0.12, heat = 1 }))
+	table.insert(keys, K(hit + 0.9, { y = 0, yaw = PI, lean = -0.05, head = -0.1, aL = 0.05, aR = 0.1, oL = 0.25, oR = 0.25, heat = 0.8 }))
+	table.insert(keys, K(hit + 1.9, { yaw = PI, lean = -0.05, head = 0.05, oL = 0.22, oR = 0.22, heat = 0.6 }))
+	table.insert(keys, K(hit + 2.3, { yaw = TAU, heat = 0.4 }))
+	return keys
+end
+
+-- kind: bonfire | cyclone | suns | slag | crawl | rain | forge | needles | shoal | skerry | skerrydrop | moonfall, wind: замах, dir: куда смотреть, e: см. DANCES
 function Rig:dance(kind, wind, dir, e)
 	local make = DANCES[kind]
 	if not make or not self.dancerOn then
@@ -1636,8 +1988,17 @@ function Rig:dancerStep(dt, feet, speed)
 		-- тяжёлая стойка: ноги широко, кулаки внизу, грудь медленно дышит
 		idle = { y = 0.03 * math.sin(ph) - 0.06, lean = 0.1 + 0.03 * math.sin(ph), head = -0.05, aL = 0.15, aR = 0.1, oL = 0.3, oR = 0.24, sL = 0.16, sR = 0.16, tw = 0.04 * math.sin(ph * 0.5) }
 	end
+	if self.tidalOn then
+		-- спокойная стойка: спина прямая, одна рука за спиной, чуть парит на вдохе. На скале ноги шире и колени мягкие
+		idle = { y = 0.05 * math.sin(ph) + 0.02, lean = -0.05, head = 0.02 * math.sin(ph * 0.7), aL = -0.35, oL = 0.16, aR = 0.12 + 0.05 * math.sin(ph), oR = 0.24, sL = 0.08, sR = 0.08, tw = 0.05 * math.sin(ph * 0.5) }
+	end
+	if self.riding then
+		local r = 0.06 * math.sin(ph * 1.4)
+		idle = { y = -0.22 + 0.06 * math.sin(ph * 1.1), lean = 0.12 + r * 0.5, tw = -0.55, roll = r, head = -0.05, aL = 0.75 + r, oL = 0.85, aR = -0.45 - r, oR = 0.75, lL = 0.32, lR = -0.32, sL = 0.3, sR = 0.3, eL = 0.4, eR = 0.35, heat = 0.7 }
+	end
 	local walk = { y = math.abs(math.cos(ph)) * 0.18, lean = 0.16, lL = sw * 0.8, lR = -sw * 0.8, aL = -sw * 0.75, aR = sw * 0.75, oL = 0.15, oR = 0.15, tw = 0.1 * sw }
-	local base = mix(idle, walk, self.walkW)
+	-- на скале ноги стоят, едет сама скала
+	local base = mix(idle, walk, self.riding and 0 or self.walkW)
 	-- удар по блоку: рука вперёд, поворот плеч
 	local hit = math.sin(self.attack * math.pi)
 	local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
@@ -1693,8 +2054,12 @@ function Rig:dancerStep(dt, feet, speed)
 	J.armL = torso * CF(-1.4 * s, 0.6 * s, 0) * CFrame.Angles(P.aL or 0, 0, -(P.oL or 0))
 	J.armR = torso * CF(1.4 * s, 0.6 * s, 0) * CFrame.Angles(P.aR or 0, 0, P.oR or 0)
 	J.cape, J.pick = torso, J.armR
+	J.bend = P
 	if self.forgeOn then
 		self:forgeStep(dt, P)
+		return root, torso
+	elseif self.tidalOn then
+		self:tidalStep(dt, P)
 		return root, torso
 	end
 	-- жар поножей: из танца или от Fx, плавно, с мерцанием
@@ -1813,8 +2178,13 @@ function Rig:wandererStep(dt, root, torso, pose)
 end
 
 -- feet: CFrame точки между ступнями, лицо смотрит в LookVector
+-- lift: на сколько героя подняла скала (Drifting Skerry). У живого игрока поднят сам персонаж, поэтому там lift нет
 function Rig:step(dt, feet, speed)
 	local s = self.scale
+	if self.lift then
+		feet += V(0, self.lift, 0)
+	end
+	self.feetAt = feet.Position
 	self.attack = math.min(1, self.attack + dt / 0.24)
 	self.cast = math.min(1, self.cast + dt / 0.6)
 	self.phase += dt * (speed > 0.5 and 4 + speed * 0.42 / math.sqrt(s) or 2)
@@ -1871,7 +2241,15 @@ function Rig:step(dt, feet, speed)
 		J.pick = J.armR
 		if self.dancerOn then
 			root, torso = self:dancerStep(dt, feet, speed)
+		else
+			J.bend = nil
 		end
+		-- скин стоит или идёт сам: вещи держатся за его настоящие руки и голову
+		if self.follow and self:acting() == 0 then
+			self.follow(J)
+			torso, J.pick = J.torso, J.armR
+		end
+		J.hat = J.head
 		if self.gardenerOn then
 			-- присел: ноги расставлены шире
 			local cr = pose and pose.crouch or 0
@@ -1953,6 +2331,9 @@ function Rig:step(dt, feet, speed)
 				self.solid[i] = p.Transparency
 			end
 			p.Transparency = gone and 1 or self.solid[i]
+		end
+		if self.onGone then
+			self.onGone(gone)
 		end
 	end
 	return cfs

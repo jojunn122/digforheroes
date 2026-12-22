@@ -35,6 +35,7 @@ Heroes.Elements = {
 	Void = { c("2A1052"), c("9B6BFF") },
 	Sound = { c("19E0E0"), c("FFFFFF") },
 	Star = { c("6A7BFF"), c("FFF6C8") },
+	Tide = { c("8F3BFF"), c("DDB8FF") },
 	Gravity = { c("7A2BE0"), c("FF9DF5") },
 	Sun = { c("FFB300"), c("FFFBE0") },
 	Rubber = { c("2F7BE5"), c("FFFFFF") },
@@ -59,6 +60,9 @@ Heroes.Elements = {
 --   forge (Brannok: кузнец вулкана, каменное тело с трещинами лавы, борода из магмы, горн в груди, базальтовая корона)
 --   | slag (сгусток магмы, взрыв и лужи) | crawl (сам становится лужей и ползёт) | rain (12 кусков магмы вверх, падают в прицел)
 --   | forge (взлёт и удар огромным молотом из магмы, у своего игрока это катсцена client/Scene)
+--   tidal (Selka: фиолетовый плащ с картой звёзд, серебряная коса, за спиной сиреневое кольцо с тремя лунами, меч-стрелка компаса)
+--   | needles (удар в землю, блоки взлетают, сжимаются в частицы и падают иглами) | shoal (высосал камни в руку и швырнул)
+--   | skerry (летает на камне, второе нажатие роняет его) | moonfall (4 шага, разрез, падает луна; у своего игрока катсцена)
 --   | bonfire (сальто и пятка в землю, потом пожар) | cyclone (стойка на руках, огненное торнадо вокруг себя) | suns (завис в воздухе, три фаербола)
 -- Скиллов может быть от двух до четырёх: третий на клавише R, четвёртый на F.
 Heroes.List = {
@@ -97,6 +101,12 @@ Heroes.List = {
 		look = { hair = "none", hc = "2A1B18", skin = "4A3A36", top = "3A2C29", bot = "33261F", acc = "8A5A2C",
 			forge = true },
 		skills = { { name = "Slag Shot", kind = "slag" }, { name = "Molten Crawl", kind = "crawl" }, { name = "Dozen Cinders", kind = "rain" }, { name = "Worldforge", kind = "forge" } },
+	},
+	{ id = "Selka", title = "Tide Astronomer", world = 1, rarity = 5, element = "Tide",
+		-- свой герой: гравитация здесь это притяжение луны и прилив
+		look = { hair = "none", hc = "E2D6F5", skin = "9A6B4F", top = "2E1757", bot = "40246F", acc = "9A86C8",
+			tidal = true },
+		skills = { { name = "Needle Tide", kind = "needles" }, { name = "Undertow Throw", kind = "shoal" }, { name = "Drifting Skerry", kind = "skerry" }, { name = "Moonfall", kind = "moonfall" } },
 	},
 }
 

@@ -56,7 +56,7 @@ end
 E.sig = sig
 local function implSig(class, name) roblox.implementProperty(class, name, function(i) return sig(i, name) end) end
 for class, names in {
-	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped" },
+	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped", "Stepped" },
 	UserInputService = { "InputBegan", "InputEnded", "TouchTapInWorld" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
@@ -72,6 +72,33 @@ implProp("Player", "Character", nil); implProp("Player", "DisplayName", "Tester"
 implProp("Players", "LocalPlayer", nil); implProp("Workspace", "CurrentCamera", nil); implProp("Camera", "ViewportSize", roblox.Vector2.new(1280, 720))
 implProp("UserInputService", "TouchEnabled", E.touch or false); implProp("UserInputService", "MouseEnabled", true)
 implProp("ViewportFrame", "CurrentCamera", nil); implProp("BasePart", "AssemblyLinearVelocity", V3.zero)
+
+-- E.body = E.r15: персонаж с телом R15, суставами Motor6D и волосами, как у живого игрока
+function E.r15(m, root)
+	local made = { HumanoidRootPart = root }
+	local function limb(name, size, from, c0, c1)
+		local p = Inst.new("Part"); p.Name, p.Size, p.Color = name, size, roblox.Color3.fromHex("C08A60"); p.Parent = m
+		p.CFrame = made[from].CFrame * c0 * c1:Inverse()
+		made[name] = p
+		local j = Inst.new("Motor6D"); j.Name, j.Part0, j.Part1, j.C0, j.C1 = name .. "Joint", made[from], p, c0, c1; j.Parent = p; j.Transform = CF.new(0, 0, 0)
+	end
+	local at = CF.new
+	limb("LowerTorso", V3.new(2, 0.4, 1), "HumanoidRootPart", at(0, -1, 0), at(0, -0.2, 0))
+	limb("UpperTorso", V3.new(2, 1.6, 1), "LowerTorso", at(0, 0.2, 0), at(0, -0.8, 0))
+	limb("Head", V3.new(1.2, 1.2, 1.2), "UpperTorso", at(0, 0.8, 0), at(0, -0.6, 0))
+	for side, x in { Left = -1, Right = 1 } do
+		limb(side .. "UpperArm", V3.new(1, 1.2, 1), "UpperTorso", at(x, 0.56, 0), at(-x * 0.5, 0.4, 0))
+		limb(side .. "LowerArm", V3.new(1, 1, 1), side .. "UpperArm", at(0, -0.33, 0), at(0, 0.26, 0))
+		limb(side .. "Hand", V3.new(1, 0.3, 1), side .. "LowerArm", at(0, -0.5, 0), at(0, 0.12, 0))
+		limb(side .. "UpperLeg", V3.new(1, 1.2, 1), "LowerTorso", at(x * 0.5, -0.2, 0), at(0, 0.42, 0))
+		limb(side .. "LowerLeg", V3.new(1, 1.2, 1), side .. "UpperLeg", at(0, -0.4, 0), at(0, 0.38, 0))
+		limb(side .. "Foot", V3.new(1, 0.3, 1), side .. "LowerLeg", at(0, -0.55, 0), at(0, 0.1, 0))
+	end
+	local a = Inst.new("Accessory"); a.Name = "Hair"; a.Parent = m
+	local h = Inst.new("Part"); h.Name, h.Size, h.Color = "Handle", V3.new(1.4, 0.7, 1.4), roblox.Color3.fromHex("4A2A18"); h.CFrame = made.Head.CFrame * at(0, 0.6, 0); h.Parent = a
+	local w = Inst.new("Weld"); w.Part0, w.Part1, w.C0, w.C1 = h, made.Head, at(0, 0, 0), at(0, 0.6, 0); w.Parent = h
+	root.Transparency = 1
+end
 
 local function deepcopy(v) -- RemoteEvent копирует таблицы и проверяет их
 	if type(v) ~= "table" then
@@ -115,6 +142,7 @@ roblox.implementMethod("Player", "LoadCharacter", function(p)
 	local m = Inst.new("Model"); m.Name = "Char"
 	local r = Inst.new("Part"); r.Name = "HumanoidRootPart"; r.Size = V3.new(2, 2, 1); r.CFrame = CF.new(0, 1010, 0); r.Parent = m
 	local h = Inst.new("Humanoid"); h.HipHeight = 2; h.RigType = roblox.Enum.HumanoidRigType.R15; h.Parent = m
+	if E.body then E.body(m, r) end
 	m.Parent = E.game:GetService("Workspace"); p.Character = m
 	sig(p, "CharacterAdded"):Fire(m)
 end)
@@ -211,6 +239,8 @@ function E.load(path)
 	function E.run(i)
 		local e = table.clone(env); e.script = i; e.__E = E
 		local src = i.Source
+		-- в Roblox игрок всегда один и тот же объект (годится как ключ таблицы), а Lune отдаёт каждый раз новую обёртку
+		src = src:gsub('Players%.LocalPlayer', '__E.player')
 		for _, w in { 'root', 'b', 'p', 'r', 'HumanoidRootPart' } do src = src:gsub('%f[%w]' .. w .. '%.Position', w .. '.CFrame.Position') end
 		src = src:gsub('box%.Adornee = b', 'if b then box.Adornee = b end'):gsub('	tag%.Adornee = b', '	if b then tag.Adornee = b end')
 		if i.Name == 'Main' and src:find('nearestMob') then src = src:gsub('local nextHit = 0', '__E.mobPos = function(p) local m = nearestMob(p); return m and m.pos end\nlocal nextHit = 0') end
@@ -264,6 +294,7 @@ function E.step(dt)
 	end
 	E.stepTweens()
 	local RS = E.game:GetService("RunService")
+	sig(RS, "Stepped"):Fire(E.now, dt)
 	sig(RS, "Heartbeat"):Fire(dt)
 	sig(RS, "RenderStepped"):Fire(dt)
 end

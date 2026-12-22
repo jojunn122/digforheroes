@@ -4,6 +4,7 @@
 local fs, process, serde = require("@lune/fs"), require("@lune/process"), require("@lune/serde")
 local E = require("./env")
 E.touch = process.env.TOUCH ~= nil -- TOUCH=1: как на телефоне
+if process.env.SKIN then E.body = E.r15 end -- SKIN=1: вместо модели героя обычный персонаж R15 в тех же позах
 local HERO, OUT = process.args[1] or "Tazo", process.args[2] or "."
 local game = E.load("DigForHeroes.rbxl")
 local BOSS = tonumber(process.args[4]) -- размер босса: тогда формы как в данже
@@ -17,6 +18,7 @@ game.Workspace.CurrentCamera.CFrame = CF.new(0, 1010, 20)
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
 local W, H = 480, 300
+if process.env.SMALL then W, H = 288, 180 end -- SMALL=1: мелко, зато втрое быстрее
 -- высота пола для борозды и трещин
 E.floorY = 1000
 
@@ -60,6 +62,7 @@ local function render(list, eye, at, fov)
 			local R, U, L = cf:VectorToObjectSpace(cam.RightVector), cf:VectorToObjectSpace(cam.UpVector), cf:VectorToObjectSpace(cam.LookVector)
 			local sun = cf:VectorToObjectSpace(SUN)
 			local neon = p.Material.Name == "Neon"
+			local field = p.Material.Name == "ForceField" -- видны только края
 			local c = p.Color
 			local ox, oy, oz, hx, hy, hz = o.X, o.Y, o.Z, sz.X, sz.Y, sz.Z
 			for y = y0, y1 do
@@ -117,7 +120,12 @@ local function render(list, eye, at, fov)
 						local shade = neon and 1.15 or 0.45 + 0.55 * math.max(0, nx * sun.X + ny * sun.Y + nz * sun.Z)
 						local i = y * W + x + 1
 						hits[i] = hits[i] or {}
-						table.insert(hits[i], { t0, c.R * shade, c.G * shade, c.B * shade, 1 - tr })
+						local alpha = 1 - tr
+						if field then
+							shade = 1.1
+							alpha *= (1 - math.min(1, math.abs(nx * dx + ny * dy + nz * dz) / math.sqrt(dx * dx + dy * dy + dz * dz))) ^ 2.5
+						end
+						table.insert(hits[i], { t0, c.R * shade, c.G * shade, c.B * shade, alpha })
 					end
 				end
 			end
@@ -155,10 +163,21 @@ end
 local base = V3.new(0, 1000, 0)
 local floor = E.env.Instance.new("Part")
 floor.Size, floor.CFrame, floor.Color = V3.new(90, 1, 90), CF.new(0, 999.5, 0), E.env.Color3.fromHex("8C7B5A")
-local rig
+local rig, skin
+local char
+if E.body then
+	E.player:LoadCharacter()
+	char = E.player.Character
+	local R, L = "2E63C8", "3A3F4A"
+	for _, p in char:GetChildren() do if p:IsA("BasePart") then local n = p.Name; p.Color = E.env.Color3.fromHex((n:find("Leg") or n:find("Foot") or n == "LowerTorso") and L or n:find("UpperTorso") and R or "E3B58F") end end
+	-- лицо, чтобы видеть, куда смотрит
+	local f = E.env.Instance.new("Part"); f.Name, f.Size, f.Color = "Face", V3.new(0.8, 0.2, 0.1), E.env.Color3.new(); f.Parent = char
+	local w = E.env.Instance.new("Weld"); w.Part0, w.Part1, w.C0, w.C1 = char.Head, f, CF.new(0, 0.1, -0.6), CF.new(0, 0, 0); w.Parent = f
+end
 local function scene()
 	local list = { floor }
 	for _, p in rig.parts do table.insert(list, p) end
+	for _, p in skin and skin.parts or {} do table.insert(list, p) end
 	local plots = game.Workspace:FindFirstChild("Plots")
 	for _, p in plots and plots:GetDescendants() or {} do if p:IsA("BasePart") then table.insert(list, p) end end
 	for _, p in game.Workspace.Fx:GetDescendants() do if p:IsA("BasePart") then table.insert(list, p) end end
@@ -172,12 +191,20 @@ local function tick(dt)
 	for _, q in due do coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n)) end
 	local cfs = rig:step(E.now < Fx.stopUntil and 0 or dt, feet, 0)
 	for i, p in rig.parts do p.CFrame = cfs[i] end
+	if skin then Fx.Avatar.place(skin, rig.frames, feet * CF.new(0, rig.lift or 0, 0)) end
 	Fx.step(dt)
 	E.stepTweens()
 end
 local function fresh()
 	rig = Rig.new(hero.look, Heroes.Elements[hero.element], BOSS or 1)
 	rig.model.Parent = game.Workspace
+	if char then
+		rig:setBare()
+		skin = Fx.Avatar.clone(char)
+		rig.realBody = function() return Fx.Avatar.body(skin) end
+		rig.onHide = function(joint, on) Fx.Avatar.hide(skin, joint, on) end
+		rig.onGone = function(gone) Fx.Avatar.vanish(skin, gone) end
+	end
 	tick(0.01)
 end
 
@@ -187,8 +214,9 @@ print("parts", #rig.parts)
 if process.args[3] == "scene" then
 	local i = #hero.skills
 	local wind, cam = Shapes.delay(hero.skills[i].kind), game.Workspace.CurrentCamera
-	Fx.Scene.play({ hero = hero, i = i, wind = wind })
-	local want = { 0.12, 0.7, wind * 0.42, wind * 0.6, wind * 0.86, wind * 0.97, wind + 0.07, wind + 0.3, wind + 0.75, wind + 1.35 }
+	Fx.Scene.play({ hero = hero, i = i, wind = wind, ch = char })
+	local M = wind
+	local want = hero.skills[i].kind == "moonfall" and { 0.15, M + 0.08, M + 0.75, M + 1.45, M + 1.95, M + 2.65, M + 2.8, M + 3.2, M + 3.5, M + 3.9, M + 4.4, M + 5, M + 5.8, M + 6.4, M + 6.7, M + 7.1, M + 7.5, M + 8.2, M + 8.8 } or { 0.12, 0.7, wind * 0.42, wind * 0.6, wind * 0.86, wind * 0.97, wind + 0.07, wind + 0.3, wind + 0.75, wind + 1.35 }
 	local part, parts, t0 = tonumber(process.args[4]) or 1, tonumber(process.args[5]) or 1, E.now
 	for n, at in want do
 		while E.now - t0 < at do tick(1 / 60) end
@@ -264,6 +292,14 @@ for i, sk in hero.skills do
 	TIMES.forge = { wind * 0.35, wind * 0.6, wind * 0.85, wind * 0.96, wind + 0.06, wind + 0.3, wind + 0.8, wind + 2.5 }
 	TIMES.crescent = { wind * 0.45, wind - 0.04, wind + 0.06, wind + 0.13, wind + 0.24, wind + 0.42, wind + 0.95 }
 	TIMES.cross = { wind * 0.5, wind - 0.02, wind + 0.06, wind + 0.18, wind + 0.47, wind + 0.75 }
+	if sk.kind == "needles" then eye, look = V3.new(15, 1010, 9), V3.new(0, 1004, -7) end
+	if sk.kind == "shoal" then eye, look = V3.new(19, 1011, 8), V3.new(0, 1004.5, -7) end
+	if sk.kind == "skerry" then eye, look = V3.new(16, 1012, -19), V3.new(0, 1006.5, 0) end
+	if sk.kind == "moonfall" then eye, look = V3.new(34, 1024, 24), V3.new(0, 1010, -10) end
+	TIMES.needles = { wind * 0.3, wind * 0.9, wind + 0.08, wind + 0.4, wind + 0.75, wind + 1.05, wind + 1.5, wind + 1.95, wind + 2.15, wind + 2.6 }
+	TIMES.shoal = { wind * 0.8, wind + 0.1, wind + 0.35, wind + 0.7, wind + 0.95, wind + 1.13, wind + 1.35, wind + 2 }
+	TIMES.skerry = { wind * 0.8, wind + 0.15, wind + 0.5, wind + 1.2, wind + 2.4, wind + 8.95, wind + 9.05, wind + 9.3 }
+	TIMES.moonfall = { wind * 0.8, wind + 0.12, wind + 0.75, wind + 2, wind + 2.9, wind + 3.5, wind + 4.4, wind + 5.8, wind + 6.45, wind + 6.65, wind + 6.95, wind + 7.8 }
 	-- пятый аргумент film: 15 кадров в секунду, шестой и седьмой: какая часть из скольки (чтобы рисовать параллельно)
 	if process.args[5] == "film" then
 		local list, part, parts = {}, tonumber(process.args[6]) or 1, tonumber(process.args[7]) or 1

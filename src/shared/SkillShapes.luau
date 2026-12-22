@@ -5,7 +5,8 @@ local S = {}
 S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "gale", lunge = "frost", spikes = "frost", wail = "frost",
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
 	bonfire = "fire", cyclone = "fire", suns = "fire",
-	slag = "magma", crawl = "magma", rain = "magma", forge = "magma" }
+	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
+	needles = "tide", shoal = "tide", skerry = "tide", moonfall = "tide" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
 
 local function flat(v)
@@ -320,6 +321,52 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		table.insert(out, { a = c, r = radius, t = 0, m = big / sum, slam = true, d = flat(d) })
 		table.insert(out, { a = c, r = radius * 1.45, inner = radius * 0.75, t = S.WaveLag, m = wave / sum, wave = true })
 		puddles(out, c, o.pools or 7, radius * 0.75, o.pool or radius * 0.35, n, 0.7, 1 / sum, rng)
+	elseif kind == "needles" then
+		-- удар в землю, потом n игл падают по кругу. Последняя самая большая и в середину. needle = номер
+		local d = target - origin
+		local far = len or 9
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local n, big, slam = o.n or 14, o.lastM or 4, o.slamM or 5
+		local sum = slam + n - 1 + big
+		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = flat(d) })
+		local turn = rng:NextNumber(0, math.pi * 2)
+		for i = 1, n do
+			local last = i == n
+			local a, dist = turn + i * 2.4, last and 0 or radius * 1.35 * math.sqrt(i / n) * rng:NextNumber(0.9, 1.1)
+			table.insert(out, { a = c + Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist), r = last and radius * 0.75 or o.needle or 2.8,
+				t = S.NeedleAt + (i - 1) * S.NeedleGap + (last and 0.16 or 0), m = (last and big or 1) / sum, needle = i, last = last, sink = true })
+		end
+	elseif kind == "shoal" then
+		-- рывок: камни вокруг цели летят в руку, мелких мобов стягивает. Потом глыба летит туда, куда сейчас целится герой.
+		-- off: сдвиг от прицела (как у очереди семян, сервер ведёт удар за прицелом)
+		local d = target - origin
+		local far = len or 26
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local big = o.boomM or 3
+		table.insert(out, { a = c, off = Vector3.zero, r = radius, t = 0, m = 1 / (1 + big), pull = o.pull, gather = true, d = flat(d) })
+		table.insert(out, { a = c, off = Vector3.zero, r = o.boom or radius * 1.15, go = S.ShoalHold, t = S.ShoalHold + S.ShoalFly, m = big / (1 + big), boom = true, d = flat(d) })
+	elseif kind == "skerry" then
+		-- скала вырывается из земли под героем, потом падает. У живого игрока место и время падения решает сервер (второе нажатие),
+		-- здесь стоит самый поздний срок. Босс (hold) летит hold секунд и падает в target
+		local base = origin - Vector3.new(0, 2.5, 0)
+		local big = o.landM or 4
+		table.insert(out, { a = base, r = o.rise or radius * 0.55, t = 0, m = 1 / (1 + big), torn = true })
+		table.insert(out, { a = o.hold and target or base, r = radius, t = o.hold or S.RideMax, m = big / (1 + big), ride = true })
+	elseif kind == "moonfall" then
+		-- 4 шага: волна от каждого шире прошлой (step = номер), разрез по линии, потом луна и волна от неё
+		local base = origin - Vector3.new(0, 2.5, 0)
+		local d = target - origin
+		local far = len or 13
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local f = flat(d)
+		local cut, moon, ring = o.cutM or 3, o.moonM or 14, o.ringM or 3
+		local sum = 4 + cut + moon + ring
+		for k = 1, 4 do
+			table.insert(out, { a = base, r = (o.step or 9) + (k - 1) * (o.stepUp or 4), t = (k - 1) * S.MoonStep, m = 1 / sum, step = k, d = f, sink = true })
+		end
+		table.insert(out, { a = base + f * 2, b = base + f * (o.cut or 30), r = 3.5, t = S.MoonCut, m = cut / sum, cut = true, d = f })
+		table.insert(out, { a = c, r = radius, t = S.MoonHit, m = moon / sum, moon = true, d = f, sink = true })
+		table.insert(out, { a = c, r = radius * 1.4, inner = radius * 0.75, t = S.MoonHit + S.WaveLag, m = ring / sum, wave = true, sink = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -345,15 +392,15 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
@@ -373,6 +420,18 @@ S.ForgeWind = 2.75 -- от нажатия до удара молота (стол
 function S.slagFly(dist)
 	return 0.08 + dist / 62
 end
+-- ВРЕМЯ СКИЛЛОВ SELKA (секунды после замаха)
+S.LiftUp, S.Crush = 0.5, 0.3 -- блоки взлетают, сжимаются в точку
+S.NeedleAt, S.NeedleGap = 1.2, 0.045 -- первая игла в земле, шаг между иглами
+S.ShoalHold, S.ShoalFly = 0.8, 0.3 -- глыба собирается над рукой, летит до земли
+S.RideMax, S.RideFall, S.RideHigh = 9, 0.3, 11 -- сколько можно летать на скале, сколько она падает, высота полёта
+S.MoonWind = 0.95 -- от нажатия до первого шага (начало катсцены)
+S.MoonStep = 0.62 -- шаг ритма: удары ног
+S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился в поднятой руке, разрез, меч убран
+S.MoonBack, S.MoonBackStep = 4.85, 0.5 -- пошёл обратно: первый шаг и ритм
+S.MoonHit = 6.6 -- луна упала
+-- когда случается последний удар долгой ульты (секунды после замаха): до этого герой стоит и неуязвим
+S.Finale = { forge = 0, moonfall = S.MoonHit }
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
 
 -- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)

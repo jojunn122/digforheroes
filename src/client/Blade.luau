@@ -87,6 +87,15 @@ return function(Fx, folder, part, tween)
 		local h = cast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -(depth or 14), 0))
 		return h and h.Position
 	end
+	-- цвет и материал блока под точкой: из него вырываем камни
+	local function stuff(pos)
+		local h = cast(pos + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0))
+		local p = h and h.Instance
+		if p and p:IsA("BasePart") and p.Transparency < 0.5 then
+			return p.Color, p.Material
+		end
+		return hex("A08A66"), Enum.Material.Slate
+	end
 	-- сколько свободного места над точкой, не больше max
 	local function room(pos, max)
 		local h = cast(pos, Vector3.new(0, max, 0))
@@ -121,12 +130,10 @@ return function(Fx, folder, part, tween)
 	-- остаточный силуэт: только крупные детали модели
 	local function ghost(rig, c1, c2, life)
 		life = life or 0.35
-		for _, p in rig.parts do
-			if p.CastShadow and p.Transparency < 1 then
-				local g = part(p.Size, p.CFrame, c1 or BLUE, 0.45)
-				tween(g, life, { Transparency = 1, Color = c2 or WHITE })
-				Debris:AddItem(g, life + 0.05)
-			end
+		for _, p in rig:body() do
+			local g = part(p.Size, p.CFrame, c1 or BLUE, 0.45)
+			tween(g, life, { Transparency = 1, Color = c2 or WHITE })
+			Debris:AddItem(g, life + 0.05)
 		end
 	end
 
@@ -412,7 +419,7 @@ return function(Fx, folder, part, tween)
 
 	Blade.kit = {
 		gather = gather,
-		look = look, fade = fade, emitter = emitter, puff = puff, light = light, trail = trail, ground = ground, room = room, groove = groove,
+		look = look, fade = fade, emitter = emitter, puff = puff, light = light, trail = trail, ground = ground, stuff = stuff, room = room, groove = groove,
 		QUALITY = QUALITY, PUFF = PUFF, SPARK = SPARK,
 	}
 	return Blade

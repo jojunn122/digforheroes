@@ -66,6 +66,18 @@ B.HeroSkills = {
 		-- radius: удар молота, len: как далеко от себя, ringM: доля кольца, pools, pool, ticks: лужи в кратере
 		{ radius = 12, len = 9, slamM = 9, ringM = 3, pools = 7, pool = 4, ticks = 6, cap = 0.7, mult = 24, cd = 45 }, -- Worldforge
 	},
+	-- Selka: Legendary, как Brannok. mult на весь скилл, cap: доля скилла на одну цель
+	Selka = {
+		-- radius: удар в землю, len: как далеко от себя, n: сколько игл, needle: радиус одной, slamM: доля удара, lastM: доля последней, большой
+		{ radius = 6.5, len = 9, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
+		-- radius: откуда высасывает камни, pull: на сколько студов тянет мелкого моба, boom: взрыв глыбы, boomM: его доля против рывка
+		{ radius = 6.5, len = 26, pull = 5, boom = 7.5, boomM = 3, cap = 0.8, mult = 8, cd = 11 }, -- Undertow Throw
+		-- radius: удар упавшей скалы, rise: радиус места, откуда она вырвана, landM: доля падения против взлёта
+		{ radius = 9, rise = 5, landM = 4, cap = 0.8, mult = 8, cd = 16 }, -- Drifting Skerry
+		-- radius: падение луны, len: как далеко от себя, step: радиус волны первого шага (каждая следующая шире на stepUp),
+		-- cutM, moonM, ringM: доли разреза, луны и волны против одного шага
+		{ radius = 17, len = 13, step = 9, stepUp = 4, cutM = 3, moonM = 14, ringM = 3, cap = 0.75, mult = 32, cd = 60 }, -- Moonfall
+	},
 }
 -- ПОЖАР (Falling Bonfire): max = сколько пожаров одного игрока горит сразу (старый гаснет),
 -- gap = одна цель горит не чаще раза в столько секунд, даже если пожары перекрылись
@@ -73,6 +85,9 @@ B.Burn = { max = 2, gap = 0.4 }
 -- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
 B.CrawlSpeed = 1.6
 B.ForgeSafe = 1.8
+-- Moonfall: столько секунд после падения луны герой ещё неуязвим. Drifting Skerry: во сколько раз быстрее на камне
+B.MoonSafe = 2.2
+B.RideSpeed = 1.5
 
 for id, list in B.HeroSkills do
 	for i, numbers in list do

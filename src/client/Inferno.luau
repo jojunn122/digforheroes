@@ -209,8 +209,8 @@ return function(part, kit, pal, Drop)
 	local ghosts = {}
 	function Inferno.ghost(rig, life)
 		local n = 0
-		for _, q in rig.parts do
-			if q.CastShadow and q.Transparency < 1 and q.Size.Magnitude > 0.9 * rig.scale then
+		for _, q in rig:body() do
+			if q.Size.Magnitude > 0.9 * rig.scale then
 				n += 1
 				if n > (LOW and 8 or 16) then
 					return

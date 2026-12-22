@@ -168,13 +168,14 @@ function Fx.stretch(rig, look, kind, shape, wind)
 			table.remove(limbs, i)
 		end
 	end
-	local skin = Color3.fromHex(look.skin)
+	-- у обычного скина рука тянется его цветом
+	local skin = rig.tone and rig.tone() or Color3.fromHex(look.skin)
 	local l = { rig = rig, kind = kind, shape = shape, wind = wind, t = 0, arms = {} }
 	local mat = Enum.Material.SmoothPlastic
 	for _, side in kind == "cannon" and { -1, 1 } or { 1 } do
 		local a = { side = side, joint = kind == "stomp" and "legR" or side < 0 and "armL" or "armR", parts = {}, tip = {} }
 		for i = 1, SEGMENTS do
-			local c = kind == "stomp" and (i <= 2 and Color3.fromHex(look.bot) or skin) or look.sleeve and Color3.fromHex(look.sleeve[i % 2 + 1]) or skin
+			local c = rig.bare and skin or kind == "stomp" and (i <= 2 and Color3.fromHex(look.bot) or skin) or look.sleeve and Color3.fromHex(look.sleeve[i % 2 + 1]) or skin
 			a.parts[i] = part(Vector3.one, CFrame.new(shape.a), c, 1, Enum.PartType.Cylinder, mat)
 		end
 		-- ладонь с большим пальцем или ступня с подошвой
@@ -296,7 +297,10 @@ Fx.Drop = Drop
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
 local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
 local Magma = require(script.Parent.Magma)(Fx, part, tween, Blade)
-local Mods = { magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
+local Tide = require(script.Parent.Tide)(Fx, part, tween, Blade)
+Fx.Tide = Tide
+Fx.Avatar = require(script.Parent.Avatar)()
+local Mods = { tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire
 Fx.kit = Blade.kit
 Fx.Magma = Magma
@@ -332,6 +336,7 @@ function Fx.step(dt)
 	stepGlow(dt)
 	Gale.step(dt)
 	Magma.step(dt)
+	Tide.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt

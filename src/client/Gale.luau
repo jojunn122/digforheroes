@@ -173,12 +173,10 @@ return function(Fx, part, tween, Blade)
 	end
 	-- тающий силуэт героя из пула: только крупные детали
 	local function ghost(rig, color, life)
-		for _, q in rig.parts do
-			if q.CastShadow and q.Transparency < 1 then
-				local g = take("solid", newSolid)
-				g.Size, g.CFrame, g.Color, g.Material, g.Transparency = q.Size, q.CFrame, color, NEON, 0.5
-				melt("solid", g, life, { Color = NIGHT })
-			end
+		for _, q in rig:body() do
+			local g = take("solid", newSolid)
+			g.Size, g.CFrame, g.Color, g.Material, g.Transparency = q.Size, q.CFrame, color, NEON, 0.5
+			melt("solid", g, life, { Color = NIGHT })
 		end
 	end
 	local function hipOf(rig)
