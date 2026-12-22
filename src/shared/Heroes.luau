@@ -64,8 +64,9 @@ Heroes.List = {
 		skills = { { name = "Twin Spring Cannon", kind = "cannon" }, { name = "Heel Quake", kind = "stomp" } },
 	},
 	{ id = "Tazo", title = "Ragged Wanderer", world = 1, rarity = 1, element = "Blade",
-		look = { hair = "messy", hc = "7A2E18", skin = "E3B48C", top = "85888E", bot = "4B4640", acc = "4A3020",
-			band = "A3957A", cloak = "6B4A2E", ragged = true, swords = true },
+		-- бродячий мечник: халат индиго без левого рукава, тёмно-красный пояс, бинты и железный наплечник, два меча
+		look = { hair = "messy", hc = "7A2E18", skin = "E3B48C", top = "2D3B7C", bot = "3E4147", acc = "8E1F24",
+			band = "2A2F4A", wanderer = true, swords = true },
 		skills = { { name = "Gale Crescent", kind = "crescent" }, { name = "Twin Cross Cut", kind = "cross" } },
 	},
 	{ id = "Skarn", title = "Icebound Lookout", world = 1, rarity = 2, element = "Ice",

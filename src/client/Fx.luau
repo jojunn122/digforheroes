@@ -265,7 +265,8 @@ local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
-local Mods = { frost = Frost, storm = Storm, garden = Garden, fire = Bonfire }
+local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
+local Mods = { frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire
 
 -- новый прицел игрока во время очереди (Thousand Pip Storm)
@@ -290,6 +291,7 @@ function Fx.step(dt)
 	Storm.step(dt)
 	Garden.step(dt)
 	Bonfire.step(dt)
+	Gale.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -353,12 +355,6 @@ function Fx.burst(shapes, colors, kind, heroId, key, focus)
 	if Mods[Anim[kind]] then
 		Fx.heroSound(heroId, key, shapes[1].a)
 		return Mods[Anim[kind]].burst(shapes, kind, heroId, focus)
-	end
-	if kind == "crescent" or kind == "cross" then
-		Blade.burst(shapes, kind, focus)
-		Fx.heroSound(heroId, key, shapes[1].a)
-		task.delay(kind == "crescent" and 0.16 or 0.07, Fx.heroSound, heroId, key == "s2" and "h2" or "h1", shapes[1].a)
-		return
 	end
 	local c1, c2 = colors[1], colors[2]
 	for i, s in shapes do

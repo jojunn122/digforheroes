@@ -2,7 +2,7 @@
 local S = {}
 
 -- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade, frost рисует client/Frost
-S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "blade", cross = "blade", lunge = "frost", spikes = "frost", wail = "frost",
+S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "gale", lunge = "frost", spikes = "frost", wail = "frost",
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
 	bonfire = "fire", cyclone = "fire", suns = "fire" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
@@ -43,7 +43,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local r = radius / 2
 		for _, k in { 0, -1, 1 } do
 			local a = origin + side * k * r
-			table.insert(out, { a = a, b = a + d * (len or radius * 7), r = r, w = radius, d = d })
+			table.insert(out, { a = a, b = a + d * (len or radius * 7), r = r, w = radius, d = d, t = S.CutT })
 		end
 	elseif kind == "cross" then
 		-- круг перед собой, не дальше len. d: куда рывок
@@ -285,6 +285,9 @@ function S.bossWind(kind)
 	return (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
+-- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
+-- и только потом они ломаются: так удар совпадает с тем, что видно
+S.CutT = 0.14
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара

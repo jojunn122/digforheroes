@@ -53,6 +53,10 @@ Sounds.Lib = {
 	fireblast = "rbxassetid://9114444052", -- Fire Whoosh 5, плотный удар огня (Pro Sound Effects)
 	sear = "rbxassetid://9114439212", -- Fire Whoosh 1, долгий шипящий выдох огня (Pro Sound Effects)
 	roar = "rbxassetid://9112780561", -- Fire Whoosh 1 Loop, гул пламени по кругу (Pro Sound Effects)
+	breath = "rbxassetid://9125629904", -- Lung Wind Whoosh Breathy Blasts Arctic Chill 2, вдох ветра (Pro Sound Effects)
+	draw = "rbxassetid://9119744718", -- Sword Draw Clang Unsheathing Two Sabers 30, звонкий выхват (Pro Sound Effects)
+	sharp = "rbxassetid://9126013644", -- Swish Med High End Sharp Swords Fast Punches 13, свист разреза (Pro Sound Effects)
+	sheath = "rbxassetid://9119748925", -- Sword Slide Into Scabbard 2, меч в ножны (Pro Sound Effects)
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
@@ -83,14 +87,17 @@ Sounds.Game = {
 -- w1, w2, w3 = замах, h1, h2, h3 = попадание, c1 = щелчок сабли, g2 = рост шипов (по желанию). Вместо одного звука можно дать список: сыграют вместе.
 Sounds.Hero = {
 	Bozzo = { s1 = s("smack", 0.8, 0.8), s2 = s("quake", 1, 0.8), summon = s("fanfare", 1.25, 0.4) }, -- резина
-	Tazo = { -- мечи
-		w1 = { s("swish", 0.7, 0.6), s("scrape", 1.3, 0.3) },
-		s1 = { s("slash", 0.8, 0.5), s("swish", 0.9, 0.8) },
-		h1 = s("quake", 1.35, 0.55),
-		w2 = { s("steel", 1.2, 0.45), s("scrape", 1.6, 0.25) },
-		s2 = { s("slash", 1.15, 0.5), s("swish", 1.3, 0.8) },
-		h2 = { s("quake", 0.95, 0.8), s("clang", 0.9, 0.35) },
-		summon = s("steel", 0.9, 0.5),
+	Tazo = { -- ветер и мечи. w = вдох ветра на замахе, s = звонкий выхват и свист разреза, h1 = треск камня, когда блоки раскалываются,
+		-- k1 = тихий щелчок ножен, x2 = второй разрез креста, h2 = крест в перекрестье
+		w1 = { s("breath", 1.35, 0.4, 0.55), s("scrape", 1.4, 0.12) },
+		s1 = { s("draw", 1.1, 0.45), s("sharp", 1.05, 0.55) },
+		h1 = { s("rock", 1.3, 0.45, 0.8), s("pebble", 1.1, 0.35) },
+		k1 = s("sheath", 1.6, 0.25, 0.35),
+		w2 = { s("breath", 1.6, 0.3, 0.4), s("draw", 1.25, 0.35) },
+		s2 = s("sharp", 1.15, 0.55),
+		x2 = s("sharp", 0.9, 0.5),
+		h2 = { s("rock", 1.05, 0.5, 0.9), s("quake", 1.2, 0.35), s("clang", 1.3, 0.15) },
+		summon = { s("draw", 1, 0.5), s("breath", 1.2, 0.25, 0.8) },
 	},
 	Tilda = { -- вода и гроза. b2 = одна молния, t2 = гром в конце, l2 = хихиканье тучи (играет несколько раз подряд)
 		w1 = { s("swoosh", 1.35, 0.45), s("dribble", 1.2, 0.4, 0.6) },
