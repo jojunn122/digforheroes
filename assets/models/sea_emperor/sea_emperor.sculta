@@ -1,0 +1,339 @@
+# Морской император: рейд-босс в 2.5 раза больше игрока. Модель для Sculta (github.com/wrong-nebula/sculta).
+# 1 единица = 1 стад. Z вверх, лицом в -Y, левая рука героя в +X. Рост 13, ступни на z=0.
+# Имя каждой оболочки: Деталь__Краска__что. По нему build.py раскладывает модель на детали для Roblox.
+# Имена с "_" вспомогательные, в экспорт не попадают.
+
+# ---------- формы ----------
+def sqm(a, t) = (1 - t) + t / sqrt(sqrt(cos(a) * cos(a) * cos(a) * cos(a) + sin(a) * sin(a) * sin(a) * sin(a)))
+# кольцо для loft: центр (cx, cy), полуоси, t: 0 овал, 1 почти квадрат, w и k: глубина и число складок
+def ring(rx, ry, cy=0, n=16, t=0.35, w=0, k=5, ph=0, cx=0) = [(cx + rx * cos(2 * pi * (i + 0.5) / n) * ((1 - t) + t / sqrt(sqrt(cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) + sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n)))) * (1 + w * cos(k * 2 * pi * (i + 0.5) / n + ph)), cy + ry * sin(2 * pi * (i + 0.5) / n) * ((1 - t) + t / sqrt(sqrt(cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) + sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n)))) * (1 + w * cos(k * 2 * pi * (i + 0.5) / n + ph))) for i in range(n)]
+def ball(rx, ry, rz, s=12, r=7) = sphere(1, segs=s, rings=r) | scale(rx, ry, rz)
+def lens(l, w) = [(-l, 0), (-l * 0.3, -w), (l * 0.35, -w * 0.8), (l, 0), (l * 0.3, w), (-l * 0.35, w * 0.8)]
+
+# ---------- краски (для просмотра в Sculta; игровые цвета лежат в build.py) ----------
+def skin(m) = m | mat("Skin", color=(0.90, 0.67, 0.53), roughness=0.7)
+def scar(m) = m | mat("Scar", color=(0.72, 0.38, 0.32), roughness=0.7)
+def hair(m) = m | mat("Hair", color=(0.95, 0.95, 0.93), roughness=0.7)
+def white(m) = m | mat("White", color=(0.92, 0.92, 0.90), roughness=0.85)
+def wine(m) = m | mat("Burgundy", color=(0.42, 0.10, 0.18), roughness=0.85)
+def gold(m) = m | mat("Gold", color=(0.86, 0.64, 0.22), metallic=0.8, roughness=0.35)
+def navy(m) = m | mat("Navy", color=(0.13, 0.18, 0.27), roughness=0.8)
+def khaki(m) = m | mat("Khaki", color=(0.66, 0.58, 0.41), roughness=0.9)
+def boot(m) = m | mat("Boot", color=(0.30, 0.18, 0.12), roughness=0.7)
+def sole(m) = m | mat("Sole", color=(0.16, 0.10, 0.08), roughness=0.9)
+def lea(m) = m | mat("Leather", color=(0.42, 0.25, 0.14), roughness=0.65)
+def wood(m) = m | mat("Wood", color=(0.33, 0.17, 0.10), roughness=0.75)
+def wrap(m) = m | mat("Wrap", color=(0.50, 0.29, 0.17), roughness=0.85)
+def steel(m) = m | mat("Steel", color=(0.62, 0.68, 0.74), metallic=0.75, roughness=0.35)
+def edge(m) = m | mat("SteelEdge", color=(0.88, 0.92, 0.95), metallic=0.75, roughness=0.25)
+def teal(m) = m | mat("Teal", color=(0.16, 0.45, 0.50), metallic=0.4, roughness=0.4)
+def gem(m) = m | mat("Gem", color=(0.20, 0.95, 1.0), roughness=0.1, emissive=(0.1, 0.8, 0.95))
+def bone(m) = m | mat("Bone", color=(0.62, 0.67, 0.69), roughness=0.8)
+def dark(m) = m | mat("Dark", color=(0.07, 0.08, 0.11), roughness=0.6)
+
+# ---------- суставы ----------
+sh_x = 3.15
+sh_y = -0.1
+sh_z = 9.2
+ta = 12 * pi / 180
+el_x = sh_x + 2.35 * sin(ta)
+el_z = sh_z - 2.35 * cos(ta)
+fx = 10 * pi / 180
+fy = 5 * pi / 180
+wr_x = el_x + 2.0 * cos(fx) * sin(fy)
+wr_y = sh_y - 2.0 * sin(fx)
+wr_z = el_z - 2.0 * cos(fx) * cos(fy)
+hip_x = 1.3
+def arm_up(m) = m | rot(0, -12, 0) | move(sh_x, sh_y, sh_z)
+def arm_lo(m) = m | rot(-10, 0, 0) | rot(0, -5, 0) | move(el_x, sh_y, el_z)
+def arm_ha(m) = m | rot(-6, 0, 0) | rot(0, -2, 0) | move(wr_x, wr_y, wr_z)
+def flip(m) = m | scale(-1, 1, 1)
+
+# ---------- торс ----------
+# o: насколько раздуть тело. Раздутое тело, обрезанное ремнём или шрамом, ложится точно по мышцам
+def trunk(o) = loft([(5.6, ring(2.05 + o, 1.2 + o, 0, 14)), (6.6, ring(2.12 + o, 1.28 + o, -0.05, 14)), (7.6, ring(2.45 + o, 1.38 + o, -0.05, 14)), (8.6, ring(2.85 + o, 1.45 + o, 0, 14)), (9.35, ring(2.8 + o, 1.35 + o, 0.05, 14)), (9.95, ring(2.15 + o, 1.1 + o, 0.12, 14))])
+def pec(o, sx) = ball(1.32 + o, 0.62 + o, 0.86 + o, 10, 6) | rot(0, sx * 12, sx * 9) | move(sx * 1.22, -1.12, 8.78)
+def ab(sx, z, w, h) = loft([(0, rect2d(2 * w, 2 * h)), (0.42, rect2d(2 * w, 2 * h)), (0.53, rect2d(1.5 * w, 1.4 * h))], segs=8, exact=true) | rot(90, 0, 0) | rot(0, 0, sx * 8) | move(sx * 0.47, -0.93, z)
+def bust(o) = trunk(o) | add(pec(o, 1)) | add(pec(o, -1))
+
+UpperTorso__Skin__trunk = skin(trunk(0))
+UpperTorso__Skin__pec_l = skin(pec(0, 1))
+UpperTorso__Skin__pec_r = skin(pec(0, -1))
+UpperTorso__Skin__abs = skin(union([ab(sx, 7.6, 0.41, 0.31) for sx in [-1, 1]]))
+UpperTorso__Skin__abs2 = skin(union([ab(sx, 6.91, 0.4, 0.3) for sx in [-1, 1]]))
+UpperTorso__Skin__abs3 = skin(union([ab(sx, 6.24, 0.38, 0.29) for sx in [-1, 1]]))
+UpperTorso__Skin__trap_l = skin(ball(1.25, 0.72, 0.55, 7, 4) | rot(0, 24, 0) | move(1.25, 0.15, 9.98))
+UpperTorso__Skin__trap_r = flip(UpperTorso__Skin__trap_l)
+UpperTorso__Skin__neck = skin(loft([(9.8, ring(1.0, 0.95, 0.08, 9)), (10.8, ring(0.82, 0.82, -0.05, 9))]))
+
+def slash(l, w, a, px, pz) = extrude2d(lens(l, w), 0.95, 3) | rot(90, 0, 0) | rot(0, a, 0) | move(px, 0, pz)
+_flesh = bust(0.035)
+UpperTorso__Scar__x1 = scar(_flesh | intersect(slash(0.95, 0.065, 48, 1.55, 8.95)))
+UpperTorso__Scar__x2 = scar(_flesh | intersect(slash(0.7, 0.06, -44, 1.6, 8.98)))
+UpperTorso__Scar__c1 = scar(_flesh | intersect(slash(0.55, 0.055, -35, -1.6, 8.45)))
+UpperTorso__Scar__c2 = scar(_flesh | intersect(slash(0.6, 0.05, 28, -1.35, 7.15)))
+UpperTorso__Scar__c3 = scar(_flesh | intersect(slash(0.42, 0.05, -40, -1.4, 7.15)))
+UpperTorso__Scar__c4 = scar(_flesh | intersect(slash(0.5, 0.05, 55, 1.6, 7.0)))
+
+# ремень через грудь: от правого плеча к левому бедру
+_b1 = bust(0.1)
+ChestStrap__Leather__belt = lea(_b1 | intersect(box(14, 9, 0.62) | rot(0, 42, 0) | move(0.35, 0, 8.2)))
+_buckle = rect2d(0.82, 0.92, r=0.14, segs=2) | cut2d(rect2d(0.5, 0.56)) | extrude2d(0, 0.16)
+ChestStrap__Gold__buckle = gold(_buckle | rot(90, 0, 0) | rot(0, 42, 0) | rot(-6, 0, 0) | move(0.02, -1.68, 8.42))
+ChestStrap__Gold__pin = gold(box(0.62, 0.1, 0.1) | rot(0, 42, 0) | move(0.02, -1.84, 8.42))
+
+# ---------- таз и кушак ----------
+LowerTorso__Khaki__hips = khaki(loft([(3.7, ring(0.9, 0.85, 0, 12, 0.5)), (4.15, ring(1.95, 1.25, 0, 12, 0.45)), (4.6, ring(2.36, 1.42, 0, 12, 0.4)), (5.2, ring(2.38, 1.42, 0, 12, 0.4)), (6.0, ring(2.1, 1.25, 0, 12))]))
+def band(z, h, o, tx, ty) = loft([(-h, ring(2.3 + o, 1.38 + o, 0, 12)), (-h * 0.45, ring(2.44 + o, 1.52 + o, 0, 12)), (h * 0.45, ring(2.42 + o, 1.5 + o, 0, 12)), (h, ring(2.26 + o, 1.34 + o, 0, 12))]) | rot(tx, ty, 0) | move(0, 0, z)
+WaistSash__Burgundy__low = wine(band(5.0, 0.36, 0.02, 0, 3))
+WaistSash__Burgundy__mid = wine(band(5.52, 0.36, 0.08, 1, -4))
+WaistSash__Burgundy__top = wine(band(5.98, 0.3, -0.04, -1, 3))
+WaistSash__Burgundy__knot = wine(ball(0.52, 0.36, 0.48, 7, 4) | rot(0, 25, 0) | move(1.35, -1.78, 5.45))
+WaistSash__Burgundy__bow = wine(ball(0.64, 0.2, 0.32, 6, 4) | rot(0, 38, 0) | move(1.85, -1.7, 5.75))
+def tail(x0, x1, y0, y1, z0, z1, w) = sheet([[(x0 + (x1 - x0) * i / 4 + (j - 1.5) * (0.17 + (w - 0.17) * min(1, i / 2)), y0 + (y1 - y0) * i / 4 + 0.09 * (1 - 2 * (j % 2)) * min(1, i / 2), z0 + (z1 - z0) * i / 4 - 0.05 * j) for j in range(4)] for i in range(5)], t=0.1)
+WaistSash__Burgundy__tail1 = wine(tail(1.35, 1.2, -1.85, -1.95, 5.4, 3.25, 0.32))
+WaistSash__Burgundy__tail2 = wine(tail(1.45, 1.95, -1.75, -1.72, 5.4, 3.65, 0.27))
+def hem(x, y, z, w) = sweep(rect2d(0.16, 0.1), [(x + (j - 1.5) * w, y + 0.09 * (1 - 2 * (j % 2)), z - 0.05 * j) for j in range(4)])
+WaistSash__Gold__hem1 = gold(hem(1.2, -1.95, 3.25, 0.33))
+WaistSash__Gold__hem2 = gold(hem(1.95, -1.72, 3.65, 0.28))
+
+# ---------- ноги ----------
+LeftUpperLeg__Khaki__thigh = khaki(loft([(2.75, ring(1.2, 1.2, 0, 11, 0.3, 0.03, 6)), (3.05, ring(1.36, 1.38, -0.02, 11, 0.3, 0.035, 6)), (3.7, ring(1.36, 1.4, -0.03, 11, 0.3, 0.025, 5, 1)), (4.4, ring(1.24, 1.34, 0, 11, 0.3)), (4.95, ring(0.95, 1.1, 0, 11, 0.3))]) | rot(0, 0, 8) | move(hip_x, 0, 0))
+LeftLowerLeg__Khaki__shin = khaki(loft([(1.6, ring(0.9, 0.9, 0, 11, 0.25)), (1.72, ring(1.24, 1.26, -0.02, 11, 0.25, 0.05, 7)), (2.1, ring(1.44, 1.46, -0.04, 11, 0.25, 0.05, 7, 0.6)), (2.6, ring(1.4, 1.42, -0.04, 11, 0.25, 0.04, 6, 1.5)), (3.0, ring(1.15, 1.18, 0, 11, 0.3))]) | move(hip_x + 0.08, 0, 0))
+LeftLowerLeg__Leather__cuff = lea(loft([(1.1, ring(0.96, 0.98, 0, 12, 0.25)), (1.24, ring(1.24, 1.26, 0, 12, 0.25, 0.04, 7)), (1.86, ring(1.12, 1.14, 0, 12, 0.25))]) | move(hip_x + 0.1, 0, 0))
+LeftFoot__Sole__sole = sole(loft([(0, ring(1.08, 1.6, -0.45, 11, 0.45)), (0.24, ring(1.12, 1.66, -0.46, 11, 0.45))]) | rot(0, 0, 9) | move(hip_x + 0.1, 0, 0))
+LeftFoot__Boot__foot = boot(loft([(0.2, ring(1.04, 1.56, -0.45, 11, 0.4)), (0.6, ring(1.06, 1.55, -0.46, 11, 0.4)), (0.88, ring(1.0, 1.32, -0.3, 11, 0.35)), (1.12, ring(0.94, 1.0, 0, 11, 0.3)), (1.3, ring(0.86, 0.9, 0.05, 11, 0.25))]) | rot(0, 0, 9) | move(hip_x + 0.1, 0, 0))
+LeftFoot__Leather__strap = lea(loft([(-0.13, ring(1.04, 1.13, 0, 12, 0.3)), (0.13, ring(1.0, 1.09, 0, 12, 0.3))]) | rot(20, 0, 0) | rot(0, 0, 9) | move(hip_x + 0.12, -0.12, 1.0))
+LeftFoot__Gold__buckle = gold(box(0.34, 0.12, 0.34) | rot(20, 0, 9) | move(hip_x + 0.31, -1.27, 0.66))
+RightUpperLeg__Khaki__thigh = flip(LeftUpperLeg__Khaki__thigh)
+RightLowerLeg__Khaki__shin = flip(LeftLowerLeg__Khaki__shin)
+RightLowerLeg__Leather__cuff = flip(LeftLowerLeg__Leather__cuff)
+RightFoot__Sole__sole = flip(LeftFoot__Sole__sole)
+RightFoot__Boot__foot = flip(LeftFoot__Boot__foot)
+RightFoot__Leather__strap = flip(LeftFoot__Leather__strap)
+RightFoot__Gold__buckle = flip(LeftFoot__Gold__buckle)
+
+# ---------- руки ----------
+def delt(o) = ball(1.06 + o, 1.08 + o, 1.12 + o, 9, 5) | move(0.02, 0, -0.28)
+def bic(o) = loft([(-2.6, ring(0.66 + o, 0.68 + o, 0, 10, 0.2)), (-2.0, ring(0.82 + o, 0.86 + o, -0.04, 10, 0.2)), (-1.3, ring(0.93 + o, 1.02 + o, -0.06, 10, 0.2)), (-0.6, ring(0.9 + o, 0.94 + o, 0, 10, 0.2)), (0.1, ring(0.7 + o, 0.7 + o, 0, 10, 0.2))])
+def fore(o) = loft([(-2.2, ring(0.56 + o, 0.52 + o, 0, 10, 0.3)), (-1.7, ring(0.68 + o, 0.64 + o, 0, 10, 0.25)), (-1.0, ring(0.92 + o, 0.88 + o, 0, 10, 0.2)), (-0.4, ring(0.98 + o, 0.94 + o, 0, 10, 0.2)), (0.25, ring(0.74 + o, 0.74 + o, 0, 10, 0.2))])
+LeftUpperArm__Skin__delt = skin(arm_up(delt(0)))
+LeftUpperArm__Skin__upper = skin(arm_up(bic(0)))
+LeftUpperArm__Skin__biceps = skin(arm_up(ball(0.62, 0.46, 0.82, 7, 4) | move(-0.05, -0.62, -1.42)))
+LeftLowerArm__Skin__fore = skin(arm_lo(fore(0)))
+LeftLowerArm__Skin__brach = skin(arm_lo(ball(0.42, 0.56, 0.95, 7, 4) | rot(0, 8, 0) | move(0.58, -0.22, -0.55)))
+# кулак: ладонь, четыре согнутых пальца, большой палец поверх них
+_finger = [(0.6, -0.55), (0.66, -1.0), (0.48, -1.32), (-0.3, -1.36), (-0.6, -1.14), (-0.66, -0.66), (-0.5, -0.46), (0, -0.5)]
+def finger(y, w, s) = extrude2d(_finger, -w / 2, w / 2) | scale(s, s, 1) | rot(90, 0, 0) | move(0, y, 0)
+LeftHand__Skin__palm = skin(arm_ha(loft([(-1.05, ring(0.56, 0.68, -0.02, 8, 0.7)), (-0.6, ring(0.62, 0.74, -0.02, 8, 0.7)), (-0.15, ring(0.56, 0.6, 0, 8, 0.5)), (0.12, ring(0.5, 0.48, 0, 8, 0.3))])))
+LeftHand__Skin__f1 = skin(arm_ha(finger(-0.56, 0.37, 1.0)))
+LeftHand__Skin__f2 = skin(arm_ha(finger(-0.185, 0.36, 1.06)))
+LeftHand__Skin__f3 = skin(arm_ha(finger(0.185, 0.36, 1.03)))
+LeftHand__Skin__f4 = skin(arm_ha(finger(0.55, 0.34, 0.95)))
+LeftHand__Skin__thumb = skin(arm_ha(sweep(circle2d(0.26, segs=6), [(0.22, -0.5, -0.12), (0.1, -0.82, -0.5), (-0.28, -0.88, -0.86), (-0.66, -0.6, -0.96)], scales=[0.8, 1.05, 1.0, 0.65])))
+LeftUpperArm__Scar__s1 = scar(arm_up(delt(0.03) | intersect(extrude2d(lens(0.6, 0.055), 0.3, 3) | rot(90, 0, 35) | rot(0, 50, 0) | move(0, 0, -0.35))))
+LeftUpperArm__Scar__s2 = scar(arm_up(bic(0.03) | intersect(extrude2d(lens(0.5, 0.05), 0.2, 3) | rot(0, 90, 0) | rot(40, 0, 0) | move(0, -0.1, -1.6))))
+LeftLowerArm__Scar__s1 = scar(arm_lo(fore(0.03) | intersect(extrude2d(lens(0.62, 0.05), 0.2, 3) | rot(90, 0, 0) | rot(0, 48, 0) | move(0, 0, -0.9))))
+LeftLowerArm__Scar__s2 = scar(arm_lo(fore(0.03) | intersect(extrude2d(lens(0.42, 0.05), 0.2, 3) | rot(90, 0, 0) | rot(0, 48, 0) | move(-0.18, 0, -1.25))))
+RightUpperArm__Skin__delt = flip(LeftUpperArm__Skin__delt)
+RightUpperArm__Skin__upper = flip(LeftUpperArm__Skin__upper)
+RightUpperArm__Skin__biceps = flip(LeftUpperArm__Skin__biceps)
+RightLowerArm__Skin__fore = flip(LeftLowerArm__Skin__fore)
+RightLowerArm__Skin__brach = flip(LeftLowerArm__Skin__brach)
+RightHand__Skin__palm = flip(LeftHand__Skin__palm)
+RightHand__Skin__f1 = flip(LeftHand__Skin__f1)
+RightHand__Skin__f2 = flip(LeftHand__Skin__f2)
+RightHand__Skin__f3 = flip(LeftHand__Skin__f3)
+RightHand__Skin__f4 = flip(LeftHand__Skin__f4)
+RightHand__Skin__thumb = flip(LeftHand__Skin__thumb)
+_rup = arm_up(bic(0.03) | intersect(extrude2d(lens(0.55, 0.05), 0.2, 3) | rot(90, 0, 0) | rot(0, -40, 0) | move(0, 0, -1.55)))
+RightUpperArm__Scar__s1 = scar(flip(_rup))
+_rlo = arm_lo(fore(0.03) | intersect(extrude2d(lens(0.6, 0.05), 0.2, 3) | rot(90, 0, 0) | rot(0, -45, 0) | move(0.1, 0, -0.95)))
+RightLowerArm__Scar__s1 = scar(flip(_rlo))
+_rlo2 = arm_lo(fore(0.03) | intersect(extrude2d(lens(0.45, 0.05), 0.2, 3) | rot(90, 0, 0) | rot(0, 42, 0) | move(0.1, 0, -0.95)))
+RightLowerArm__Scar__s2 = scar(flip(_rlo2))
+
+# ---------- голова ----------
+# hd: вся голова крупнее в 1.12 раза, макушка остаётся на 13
+def hd(m) = m | move(0, 0, -13) | scale(1.12, 1.12, 1.12) | move(0, 0, 13)
+Head__Skin__skull = skin(hd(loft([(10.42, ring(0.7, 0.72, -0.25, 12, 0.5)), (10.75, ring(0.96, 0.96, -0.2, 12, 0.5)), (11.3, ring(1.08, 1.08, -0.15, 12, 0.5)), (12.0, ring(1.1, 1.12, -0.12, 12, 0.5)), (12.6, ring(0.9, 0.95, -0.05, 12, 0.4))])))
+Head__Skin__brow = skin(hd(loft([(11.78, ring(0.78, 0.2, -1.2, 10, 0.6)), (11.95, ring(0.9, 0.28, -1.18, 10, 0.6)), (12.15, ring(0.86, 0.16, -1.12, 10, 0.6))])))
+Head__Skin__nose = skin(hd(loft([(11.16, ring(0.3, 0.2, -1.42, 8, 0.4)), (11.28, ring(0.33, 0.3, -1.42, 8, 0.4)), (11.5, ring(0.2, 0.2, -1.36, 8, 0.4)), (11.95, ring(0.15, 0.12, -1.28, 8, 0.4))])))
+def eyeshape(o) = [(0.14 - o, -0.1 - o), (0.62 + o, -0.12 - o), (0.72 + o, 0.03), (0.66 + o, 0.17 + o), (0.14 - o, 0.0 + o)]
+def eye(m) = m | rot(90, 0, 0) | move(0, 0, 11.7)
+Head__Dark__eyerim_l = dark(hd(eye(extrude2d(eyeshape(0.05), 1.0, 1.3))))
+Head__Hair__eye_l = hair(hd(eye(extrude2d(eyeshape(0), 1.0, 1.325))))
+Head__Navy__iris_l = navy(hd(eye(regpoly2d(6, 0.125, at=(0.42, -0.0)) | extrude2d(1.0, 1.35))))
+Head__Hair__brow_l = hair(hd(extrude2d([(0.1, 0), (0.75, 0.24), (1.02, 0.2), (0.86, 0.5), (0.45, 0.42), (0.08, 0.2)], 1.2, 1.56) | rot(90, 0, 0) | move(0, 0, 11.78)))
+Head__Skin__ear_l = skin(hd(ball(0.16, 0.28, 0.38, 6, 4) | rot(0, 10, 0) | move(1.14, 0.05, 11.55)))
+Head__Skin__cheek_l = skin(hd(ball(0.36, 0.2, 0.22, 7, 4) | rot(0, 18, 0) | move(0.62, -1.12, 11.4)))
+Head__Dark__eyerim_r = flip(Head__Dark__eyerim_l)
+Head__Hair__eye_r = flip(Head__Hair__eye_l)
+Head__Navy__iris_r = flip(Head__Navy__iris_l)
+Head__Hair__brow_r = flip(Head__Hair__brow_l)
+Head__Skin__ear_r = flip(Head__Skin__ear_l)
+Head__Skin__cheek_r = flip(Head__Skin__cheek_l)
+
+# ---------- бандана, усы, борода ----------
+HeadAccessory__Navy__cap = navy(hd(loft([(12.02, ring(1.2, 1.22, -0.1, 12, 0.4)), (12.3, ring(1.22, 1.24, -0.08, 12, 0.4, 0.008, 7)), (12.65, ring(1.08, 1.12, -0.04, 12, 0.35, 0.015, 7)), (12.88, ring(0.72, 0.76, 0, 12, 0.3, 0.02, 7)), (13.0, ring(0.25, 0.28, 0, 12, 0.2))])))
+HeadAccessory__Navy__hem = navy(hd(loft([(-0.13, ring(1.24, 1.28, 0, 12, 0.4)), (0.0, ring(1.31, 1.35, 0, 12, 0.4)), (0.15, ring(1.2, 1.24, 0, 12, 0.4))]) | rot(-4, 0, 0) | move(0, -0.1, 12.12)))
+HeadAccessory__Navy__knot = navy(hd(ball(0.36, 0.26, 0.3, 7, 4) | move(0, 1.26, 12.0)))
+HeadAccessory__Navy__loop_l = navy(hd(ball(0.44, 0.17, 0.24, 6, 4) | rot(0, -24, 0) | move(0.5, 1.28, 12.14)))
+HeadAccessory__Navy__loop_r = flip(HeadAccessory__Navy__loop_l)
+def rag(sx, l) = sheet([[(sx * (0.12 + 0.13 * i) + (j - 1) * (0.12 + 0.05 * i), 1.3 + 0.14 * i + 0.05 * (1 - abs(j - 1)), 11.95 - l * i / 4) for j in range(3)] for i in range(5)], t=0.08)
+HeadAccessory__Navy__tail_l = navy(hd(rag(1, 1.35)))
+HeadAccessory__Navy__tail_r = navy(hd(rag(-1, 1.1)))
+# якорь: знак на бандане и на спине
+def fluke(s, sx) = sweep(circle2d(0.1 * s, segs=4), bezier([(0, -0.62 * s, 0.05 * s), (sx * 0.42 * s, -0.6 * s, 0.05 * s), (sx * 0.66 * s, -0.36 * s, 0.05 * s), (sx * 0.7 * s, -0.02 * s, 0.05 * s)], segs=4), scale_end=0.6)
+def barb(s, sx) = extrude2d([(0.42 * s, -0.08 * s), (0.72 * s, 0.24 * s), (0.92 * s, -0.16 * s), (0.7 * s, -0.12 * s)], 0, 0.14 * s)
+def badge(m) = m | rot(90, 0, 0) | rot(-9, 0, 0) | move(0, -1.31, 12.5)
+_s = 0.36
+HeadAccessory__Gold__shank = gold(hd(badge(box(0.06, 0.46, 0.09, at=(0, 0, 0.02)))))
+HeadAccessory__Gold__stock = gold(hd(badge(box(0.28, 0.055, 0.09, at=(0, 0.13, 0.03)))))
+HeadAccessory__Gold__eye = gold(hd(badge(torus(0.065, 0.026, segs=6, rings=3) | move(0, 0.27, 0.05))))
+HeadAccessory__Gold__fl = gold(hd(badge(fluke(_s, 1))))
+HeadAccessory__Gold__fr = gold(hd(badge(fluke(_s, -1))))
+HeadAccessory__Gold__bl = gold(hd(badge(barb(_s, 1))))
+HeadAccessory__Gold__br = flip(HeadAccessory__Gold__bl)
+HeadAccessory__Hair__stache_l = hair(hd(sweep(ellipse2d(0.36, 0.27, segs=7), bezier([(-0.04, -1.5, 11.16), (0.75, -1.72, 10.72), (1.95, -1.7, 10.7), (2.08, -1.28, 12.3)], segs=7), scales=[0.62, 1.0, 1.06, 0.9, 0.5, 0], up=(0, 0, 1))))
+HeadAccessory__Hair__stache_r = flip(HeadAccessory__Hair__stache_l)
+HeadAccessory__Hair__beard = hair(hd(loft([(9.7, ring(0.1, 0.08, -1.2, 12)), (9.98, ring(0.48, 0.34, -1.1, 12, 0.2, 0.1, 5)), (10.4, ring(0.86, 0.54, -0.95, 12, 0.3, 0.07, 7)), (10.85, ring(1.06, 0.64, -0.78, 12, 0.4, 0.04, 7)), (11.2, ring(1.1, 0.6, -0.72, 12, 0.4))])))
+def tuft(x, y, z, dx, dy, dz, r) = sweep(circle2d(r, segs=6), [(x, y, z), (x + dx * 0.55 + 0.03, y + dy * 0.75, z + dz * 0.5), (x + dx, y + dy, z + dz)], scales=[1.0, 0.85, 0])
+HeadAccessory__Hair__t1 = hair(hd(tuft(0.34, -1.2, 10.5, 0.14, -0.12, -0.88, 0.26)))
+HeadAccessory__Hair__t2 = hair(hd(tuft(0.68, -1.0, 10.7, 0.32, -0.08, -0.8, 0.27)))
+HeadAccessory__Hair__t3 = hair(hd(tuft(0.95, -0.62, 11.0, 0.32, 0.0, -0.75, 0.26)))
+HeadAccessory__Hair__t4 = flip(HeadAccessory__Hair__t1)
+HeadAccessory__Hair__t5 = flip(HeadAccessory__Hair__t2)
+HeadAccessory__Hair__t6 = flip(HeadAccessory__Hair__t3)
+HeadAccessory__Hair__side_l = hair(hd(loft([(10.9, ring(0.14, 0.36, -0.3, 8)), (11.5, ring(0.13, 0.3, -0.38, 8)), (12.08, ring(0.1, 0.32, -0.3, 8))]) | move(1.1, 0, 0)))
+HeadAccessory__Hair__side_r = flip(HeadAccessory__Hair__side_l)
+HeadAccessory__Hair__nape = hair(hd(loft([(11.05, ring(0.8, 0.14, 0.92, 12, 0.4, 0.06, 7)), (11.5, ring(1.0, 0.3, 0.84, 12, 0.5)), (12.1, ring(1.0, 0.3, 0.86, 12, 0.5))])))
+
+# ---------- капитанский плащ ----------
+# половина плаща: ряды сверху вниз, точки от середины спины к передней кромке. Спина при |x| < 2.2 плоская: под знак или декаль
+def bk(z) = 1.85 + (9.3 - z) * 0.13
+_c0 = [(0, 1.2, 10.5), (0.85, 1.05, 10.48), (1.28, 0.66, 10.45), (1.42, 0.2, 10.4), (1.42, -0.25, 10.32), (1.34, -0.65, 10.2), (1.22, -1.0, 10.0)]
+_c1 = [(0, 1.62, 10.05), (1.45, 1.55, 10.12), (2.3, 1.15, 10.24), (2.75, 0.5, 10.32), (2.78, -0.2, 10.3), (2.5, -0.9, 10.06), (2.05, -1.5, 9.7)]
+_c2 = [(0, bk(9.3), 9.3), (2.2, bk(9.3), 9.35), (3.25, 1.62, 9.6), (4.1, 0.95, 9.95), (4.4, 0.05, 9.95), (4.2, -0.85, 9.66), (3.5, -1.55, 9.1)]
+_c3 = [(0, bk(8.2), 8.2), (2.2, bk(8.2), 8.2), (3.3, 1.88, 8.3), (4.15, 1.5, 8.5), (4.62, 0.95, 8.65), (4.7, 0.45, 8.75), (4.62, 0.1, 8.75)]
+_c4 = [(0, bk(6.2), 6.2), (2.2, bk(6.2), 6.2), (3.35, 2.2, 6.2), (4.15, 1.85, 6.2), (4.6, 1.45, 6.2), (4.75, 1.05, 6.2), (4.68, 0.75, 6.2)]
+_c5 = [(0, bk(4.0), 4.0), (2.2, bk(4.0), 4.0), (3.5, 2.6, 4.0), (4.35, 2.0, 4.0), (4.85, 1.3, 4.0), (4.95, 0.6, 4.0), (4.75, 0.0, 4.0)]
+_c6 = [(0, bk(2.1), 2.1), (2.2, bk(2.1), 2.1), (3.55, 3.05, 2.1), (4.5, 2.2, 2.1), (5.15, 1.35, 2.1), (5.15, 0.3, 2.1), (4.7, -0.65, 2.1)]
+_c7 = [(0, bk(0.55), 0.45), (2.2, bk(0.55), 0.45), (3.6, 3.2, 0.6), (4.7, 2.5, 0.42), (5.4, 1.35, 0.6), (5.35, 0.1, 0.42), (4.65, -1.05, 0.55)]
+_rows = [_c0, _c1, _c2, _c3, _c4, _c5, _c6, _c7]
+def full(r) = [(-r[6 - i][0], r[6 - i][1], r[6 - i][2]) for i in range(6)] + r
+# порядок граней у sheet: лицо, изнанка, лицо, изнанка, потом кромка. build.py красит их в эти три краски
+CaptainCoat__White_Burgundy_Gold__body = white(sheet([full(r) for r in _rows], t=0.13))
+# золотая тесьма: по кромке полы и по подолу
+def trim(path, w=0.13) = sweep(rect2d(w * 1.7, w * 1.7), path)
+CaptainCoat__Gold__edge_l = gold(trim([r[6] for r in _rows]))
+CaptainCoat__Gold__edge_r = flip(CaptainCoat__Gold__edge_l)
+CaptainCoat__Gold__hem = gold(trim(full(_c7)))
+# стоячий воротник и бордовые отвороты
+_k0 = [(0, 1.18, 10.4), (0.9, 1.05, 10.4), (1.32, 0.62, 10.38), (1.45, 0.15, 10.3), (1.42, -0.35, 10.2), (1.3, -0.8, 10.0)]
+_k1 = [(0, 1.62, 11.15), (1.1, 1.5, 11.26), (1.75, 0.95, 11.35), (1.95, 0.35, 11.3), (1.98, -0.3, 11.1), (1.95, -0.95, 10.75)]
+def kfull(r) = [(-r[5 - i][0], r[5 - i][1], r[5 - i][2]) for i in range(5)] + r
+CaptainCoat__White_Burgundy_Gold__collar = white(sheet([kfull(_k1), kfull(_k0)], t=0.14))
+CaptainCoat__Gold__collar_edge = gold(trim(kfull(_k1), 0.1))
+CaptainCoat__Burgundy__lapel_l = wine(sheet([[(1.1, -0.92, 10.12), (1.5, -0.98, 10.32), (2.0, -0.98, 10.3)], [(1.55, -1.5, 9.72), (2.1, -1.55, 10.0), (2.85, -1.32, 9.98)], [(2.4, -1.86, 9.2), (3.0, -1.82, 9.5), (3.6, -1.42, 9.6)], [(3.3, -1.78, 8.75), (3.75, -1.62, 8.95), (4.1, -1.25, 9.2)]], t=0.14))
+CaptainCoat__Gold__lapel_edge_l = gold(trim([(1.1, -0.92, 10.12), (1.55, -1.5, 9.72), (2.4, -1.86, 9.2), (3.3, -1.78, 8.75), (3.75, -1.62, 8.95), (4.1, -1.25, 9.2)], 0.09))
+CaptainCoat__Burgundy__lapel_r = flip(CaptainCoat__Burgundy__lapel_l)
+CaptainCoat__Gold__lapel_edge_r = flip(CaptainCoat__Gold__lapel_edge_l)
+# пуговицы и петли вдоль передней кромки
+def button(x, y, z, a) = cyl(0.19, 0.14, segs=6) | rot(90, 0, 0) | rot(0, 0, a) | move(x, y, z)
+CaptainCoat__Gold__btn_l = gold(union([button(5.12, 0.02, 3.4, 62), button(5.14, -0.18, 2.5, 60), button(5.12, -0.42, 1.6, 58)]))
+CaptainCoat__Gold__btn_r = flip(CaptainCoat__Gold__btn_l)
+
+# погоны: бордовая подушка в золотой оправе, по внешнему краю бахрома
+def epa(m) = m | rot(0, 12, 0) | move(3.42, -0.05, 10.16)
+CaptainCoat__Gold__epa_base_l = gold(epa(loft([(-0.14, ring(1.3, 1.02, 0, 12, 0.35)), (0.06, ring(1.38, 1.1, 0, 12, 0.35)), (0.2, ring(1.24, 0.96, 0, 12, 0.35))])))
+CaptainCoat__Burgundy__epa_pad_l = wine(epa(loft([(0.1, ring(1.1, 0.82, 0, 12, 0.35)), (0.42, ring(0.62, 0.42, 0, 12, 0.35))])))
+CaptainCoat__Gold__epa_knob_l = gold(epa(ball(0.2, 0.2, 0.14, 7, 4) | move(-0.6, 0, 0.42)))
+def fringe(a) = loft([(-1.12, rect2d(0.26, 0.62)), (0.0, rect2d(0.2, 0.56))], segs=8, exact=true) | rot(0, 0, a * 180 / pi) | rot(9 * sin(a), -9 * cos(a), 0) | move(1.24 * cos(a) * sqm(a, 0.35), 0.98 * sin(a) * sqm(a, 0.35), 0)
+CaptainCoat__Gold__fringe_a_l = gold(epa(union([fringe((-116 + 58 * i) * pi / 180) for i in range(5)])))
+CaptainCoat__Gold__fringe_b_l = gold(epa(union([fringe((-87 + 58 * i) * pi / 180) for i in range(4)])))
+CaptainCoat__Gold__epa_base_r = flip(CaptainCoat__Gold__epa_base_l)
+CaptainCoat__Burgundy__epa_pad_r = flip(CaptainCoat__Burgundy__epa_pad_l)
+CaptainCoat__Gold__epa_knob_r = flip(CaptainCoat__Gold__epa_knob_l)
+CaptainCoat__Gold__fringe_a_r = flip(CaptainCoat__Gold__fringe_a_l)
+CaptainCoat__Gold__fringe_b_r = flip(CaptainCoat__Gold__fringe_b_l)
+
+# пустые рукава висят снаружи рук
+_sl = [(3.9, 1.0, 9.55), (4.55, 1.35, 8.4), (4.92, 1.45, 7.0), (5.1, 1.35, 5.7), (5.17, 1.15, 4.85)]
+CoatSleeveL__White__sleeve = white(sweep(ellipse2d(0.62, 0.78, segs=8), _sl, scales=[0.75, 1.0, 1.02, 0.98, 0.84]))
+def cuffat(m) = m | rot(11, -5, 0) | move(5.22, 1.08, 4.4)
+CoatSleeveL__Burgundy__cuff = wine(cuffat(pipe(1.0, 0.82, 1.15, segs=8) | scale(0.86, 1.04, 1)))
+CoatSleeveL__Gold__ring_top = gold(cuffat(cyl(1.08, 0.13, segs=8) | scale(0.86, 1.04, 1) | move(0, 0, 0.58)))
+CoatSleeveL__Gold__ring_low = gold(cuffat(pipe(1.08, 0.8, 0.13, segs=8) | scale(0.86, 1.04, 1) | move(0, 0, -0.58)))
+CoatSleeveL__Gold__tab = gold(cuffat(union([box(0.16, 0.36, 1.1) | move(0.84, -0.15, 0), cyl(0.18, 0.2, segs=6, axis=x) | move(0.94, -0.15, 0.1)])))
+CoatSleeveR__White__sleeve = flip(CoatSleeveL__White__sleeve)
+CoatSleeveR__Burgundy__cuff = flip(CoatSleeveL__Burgundy__cuff)
+CoatSleeveR__Gold__ring_top = flip(CoatSleeveL__Gold__ring_top)
+CoatSleeveR__Gold__ring_low = flip(CoatSleeveL__Gold__ring_low)
+CoatSleeveR__Gold__tab = flip(CoatSleeveL__Gold__tab)
+
+# ---------- знак на спине: череп-осьминог, якорь, скрещённые трезубцы, корона ----------
+# рисуется в плоскости XY, наружу смотрит +Z, потом ложится на плоскую спину плаща
+def crest(m) = m | rot(90, 0, 180) | rot(7.4, 0, 0) | move(0, bk(6.3) + 0.05, 6.3)
+CoatEmblem__Navy__shank = navy(crest(box(0.24, 2.3, 0.12, at=(0, -0.95, 0.06))))
+CoatEmblem__Navy__arc = navy(crest(sheet([[(1.55 * cos((200 + 20 * i) * pi / 180) * k, -0.55 + 1.62 * sin((200 + 20 * i) * pi / 180) * (1 - (1 - k) * (0.75 + 0.6 * abs(i - 3.5) / 3.5)), 0.06) for i in range(8)] for k in [1.0, 0.78]], t=0.12)))
+CoatEmblem__Navy__barb_l = navy(crest(extrude2d([(1.0, -0.98), (1.42, -0.28), (1.98, -1.02), (1.5, -0.95)], 0, 0.14)))
+CoatEmblem__Navy__barb_r = flip(CoatEmblem__Navy__barb_l)
+CoatEmblem__Navy__tip = navy(crest(extrude2d([(-0.3, -2.0), (0.3, -2.0), (0, -2.5)], 0, 0.14)))
+def tri(m) = m | rot(0, 0, -40) | move(0, -0.1, 0)
+def fork(m) = tri(m | move(0, 1.95, 0))
+CoatEmblem__Gold__staff_l = gold(crest(tri(box(0.13, 4.3, 0.12, at=(0, -0.15, 0.13)))))
+CoatEmblem__Gold__prong_l = gold(crest(fork(extrude2d([(-0.06, 0), (-0.42, 0.05), (-0.5, 0.75), (-0.32, 0.28), (-0.07, 0.24), (0, 0.98), (0.07, 0.24), (0.32, 0.28), (0.5, 0.75), (0.42, 0.05), (0.06, 0)], 0.04, 0.2))))
+CoatEmblem__Gold__butt_l = gold(crest(tri(box(0.24, 0.2, 0.18, at=(0, -2.3, 0.12)))))
+CoatEmblem__Gold__staff_r = flip(CoatEmblem__Gold__staff_l)
+CoatEmblem__Gold__prong_r = flip(CoatEmblem__Gold__prong_l)
+CoatEmblem__Gold__butt_r = flip(CoatEmblem__Gold__butt_l)
+# щупальца: с каждой стороны четыре завитка
+# щупальце: от черепа к точке (mx, my), дальше спираль вокруг (cx, cy)
+def tent(sx, sy, mx, my, cx, cy, r, a0, z) = sweep(circle2d(0.15, segs=4), [(sx, sy, z), (mx, my, z)] + [(cx + r * (1 - 0.085 * i) * cos((a0 + 52 * i) * pi / 180), cy + r * (1 - 0.085 * i) * sin((a0 + 52 * i) * pi / 180), z) for i in range(7)], scale_end=0.4)
+CoatEmblem__Bone__t1 = bone(crest(tent(0.35, -0.15, 1.0, -0.3, 1.8, 0.45, 0.45, -110, 0.14)))
+CoatEmblem__Bone__t2 = bone(crest(tent(0.3, -0.35, 1.2, -0.85, 2.1, -0.45, 0.42, -115, 0.16)))
+CoatEmblem__Bone__t3 = bone(crest(tent(0.2, -0.5, 0.65, -1.15, 1.35, -1.25, 0.37, -140, 0.18)))
+CoatEmblem__Bone__t4 = bone(crest(tent(0.1, -0.5, 0.2, -1.3, 0.62, -1.8, 0.32, -160, 0.2)))
+CoatEmblem__Bone__t5 = flip(CoatEmblem__Bone__t1)
+CoatEmblem__Bone__t6 = flip(CoatEmblem__Bone__t2)
+CoatEmblem__Bone__t7 = flip(CoatEmblem__Bone__t3)
+CoatEmblem__Bone__t8 = flip(CoatEmblem__Bone__t4)
+_sk = [(-0.34, -0.62), (0.34, -0.62), (0.42, -0.25), (0.74, -0.02), (0.84, 0.45), (0.7, 0.95), (0.38, 1.24), (0, 1.32), (-0.38, 1.24), (-0.7, 0.95), (-0.84, 0.45), (-0.74, -0.02), (-0.42, -0.25)]
+CoatEmblem__Navy__skull_rim = navy(crest(offset2d(_sk, 0.09) | extrude2d(0, 0.2)))
+CoatEmblem__White__skull = white(crest(loft([(0.05, _sk), (0.26, _sk), (0.4, [(p[0] * 0.8, 0.3 + (p[1] - 0.3) * 0.8) for p in _sk])])))
+CoatEmblem__Dark__socket_l = dark(crest(extrude2d([(0.1, 0.06), (0.38, 0.0), (0.6, 0.22), (0.58, 0.5), (0.16, 0.28)], 0.2, 0.43)))
+CoatEmblem__Dark__socket_r = flip(CoatEmblem__Dark__socket_l)
+CoatEmblem__Dark__nose = dark(crest(extrude2d([(-0.1, -0.16), (0.1, -0.16), (0, 0.06)], 0.2, 0.43)))
+CoatEmblem__Dark__teeth = dark(crest(union([box(0.05, 0.26, 0.26, at=(-0.17 + 0.17 * i, -0.45, 0.3)) for i in range(3)])))
+CoatEmblem__Gold__crown = gold(crest(extrude2d([(-0.6, 1.4), (0.6, 1.4), (0.78, 2.05), (0.4, 1.76), (0, 2.25), (-0.4, 1.76), (-0.78, 2.05)], 0, 0.2)))
+CoatEmblem__Gold__crown_band = gold(crest(box(1.28, 0.18, 0.24, at=(0, 1.44, 0.13))))
+
+# ---------- бисенто ----------
+# вдоль Z, хват в нуле; стоит рядом с боссом, справа от него
+wp_x = -7.6
+wp_z = 5.2
+def wp(m) = m | move(wp_x, 0, wp_z)
+TitanBisento__Wood__shaft = wood(wp(cyl(0.21, 9.2, segs=8, at=(0, 0, 0))))
+TitanBisento__Wrap__grip = wrap(wp(union([cyl(0.28, 0.6, segs=8, at=(0, 0, -2.4 + 0.8 * i)) for i in range(3)])))
+TitanBisento__Wrap__grip2 = wrap(wp(union([cyl(0.28, 0.6, segs=8, at=(0, 0, 2.5 + 0.8 * i)) for i in range(2)])))
+TitanBisento__Gold__pommel = gold(wp(revolve([(0, -5.2), (0.3, -5.05), (0.38, -4.84), (0.22, -4.6), (0.33, -4.5), (0.3, -4.24), (0, -4.24)], segs=8)))
+TitanBisento__Gold__mid = gold(wp(revolve([(0, 0.72), (0.29, 0.72), (0.37, 0.95), (0.29, 1.18), (0, 1.18)], segs=8)))
+TitanBisento__Gold__collar = gold(wp(loft([(4.1, ring(0.28, 0.28, 0, 8)), (4.25, ring(0.4, 0.38, 0, 8)), (4.45, ring(0.4, 0.38, 0, 8)), (4.6, ring(0.32, 0.3, 0, 8)), (5.5, ring(0.62, 0.36, 0, 8, 0.8)), (5.6, ring(0.72, 0.4, 0, 8, 0.8))])))
+TitanBisento__Gold__guard = gold(wp(loft([(5.55, ring(1.05, 0.44, 0, 8, 0.7)), (5.7, ring(1.18, 0.5, 0, 8, 0.7)), (5.95, ring(1.1, 0.46, 0, 8, 0.7)), (6.05, ring(0.9, 0.34, 0, 8, 0.7))])))
+TitanBisento__Gold__horn_l = gold(wp(sweep(circle2d(0.18, segs=5), [(0.95, 0, 5.8), (1.4, 0, 5.95), (1.55, 0, 6.4)], scales=[1, 0.8, 0])))
+TitanBisento__Gold__horn_r = gold(wp(sweep(circle2d(0.18, segs=5), [(-0.95, 0, 5.8), (-1.35, 0, 5.75), (-1.55, 0, 5.4)], scales=[1, 0.8, 0])))
+TitanBisento__Gold__mount = gold(wp(loft([(-0.5, ring(0.3, 0.4, 0, 8, 0)), (0.5, ring(0.3, 0.4, 0, 8, 0))]) | rot(90, 0, 0) | move(wp_x * 0, 0, 5.1)))
+TitanBisento_Gem__Gem__stone = gem(wp(loft([(-0.66, ring(0.08, 0.12, 0, 8, 0)), (-0.48, ring(0.21, 0.3, 0, 8, 0)), (0.48, ring(0.21, 0.3, 0, 8, 0)), (0.66, ring(0.08, 0.12, 0, 8, 0))]) | rot(90, 0, 0) | move(0, 0, 5.1)))
+# клинок: сечения снизу вверх (z, обух, лезвие), изгиб назад у острия
+_bl = [(5.95, -0.5, 0.55, 0.13), (6.6, -0.55, 0.8, 0.14), (7.6, -0.52, 1.08, 0.14), (8.6, -0.44, 1.2, 0.13), (9.5, -0.42, 1.08, 0.11), (10.2, -0.55, 0.7, 0.09), (10.8, -0.85, 0.15, 0.06), (11.25, -1.25, -0.45, 0.04)]
+def cut6(a, b, t) = [(a, -t * 0.5), (a + (b - a) * 0.4, -t), (b, -t * 0.55), (b, t * 0.55), (a + (b - a) * 0.4, t), (a, t * 0.5)]
+TitanBisento__Steel__blade = steel(wp(loft([(s[0], cut6(s[1], s[1] + (s[2] - s[1]) * 0.74, s[3])) for s in _bl] + [(11.5, cut6(-1.6, -1.45, 0.015))], segs=8, exact=true)))
+TitanBisento__SteelEdge__edge = edge(wp(loft([(s[0], [(s[1] + (s[2] - s[1]) * 0.7, -s[3] * 0.62), (s[2], -0.008), (s[2], 0.008), (s[1] + (s[2] - s[1]) * 0.7, s[3] * 0.62)]) for s in _bl] + [(11.5, [(-1.5, -0.01), (-1.4, -0.004), (-1.4, 0.004), (-1.5, 0.01)])], segs=8, exact=true)))
+_inlay = [(6.15, -0.3, 0.42), (7.0, -0.36, 0.56), (8.2, -0.3, 0.66), (9.2, -0.24, 0.55), (9.9, -0.3, 0.12)]
+TitanBisento__Teal__inlay = teal(wp(loft([(s[0], [(s[1], -0.17), (s[2], -0.165), (s[2], 0.165), (s[1], 0.17)]) for s in _inlay], segs=8, exact=true)))
+def swirl(y, sx) = sweep(circle2d(0.07, segs=3), [(0.09 + 0.05 * i / 8 + sx * 0.2 * sin(i * 1.05), y, 6.35 + 0.38 * i) for i in range(9)], scale_end=0.4)
+TitanBisento__Gold__swirl_f1 = gold(wp(swirl(-0.17, 1)))
+TitanBisento__Gold__swirl_f2 = gold(wp(swirl(-0.165, -1)))
+TitanBisento__Gold__swirl_b1 = gold(wp(swirl(0.17, 1)))
+TitanBisento__Gold__swirl_b2 = gold(wp(swirl(0.165, -1)))
