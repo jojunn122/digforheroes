@@ -39,6 +39,15 @@ Sounds.Lib = {
 	splash2 = "rbxassetid://9117940939", -- Puddle Impact Big Puddle Splash 7, сочный шлепок (Pro Sound Effects)
 	dribble = "rbxassetid://9120548809", -- Water Exit Light Dribble Drip 2, капли (Pro Sound Effects)
 	clang = "rbxassetid://9113224751", -- Axe Clang Twice 1, тяжёлый удар по металлу (Pro Sound Effects)
+	bow = "rbxassetid://9125405903", -- Bow Stretches Wood Creaking 9, натяжение резинки (Pro Sound Effects)
+	sling = "rbxassetid://9119215650", -- Slingshot Firing Snap 1 (Pro Sound Effects)
+	foliage = "rbxassetid://9114518386", -- Foliage Movement 4, шорох листьев (Pro Sound Effects)
+	pod = "rbxassetid://9116146300", -- Kelp Impact Small 401, мягкий «пуф» (Pro Sound Effects)
+	woodcrack = "rbxassetid://9126240826", -- Wood Crack Thick Splintering Bursts Creaking 4, треск корней (Pro Sound Effects)
+	rock = "rbxassetid://9118614058", -- Rock Impact 23, тяжёлый удар камня с обломками (Pro Sound Effects)
+	pebble = "rbxassetid://9118624415", -- Rock Impacts 2, мелкий камешек (Pro Sound Effects)
+	dirt = "rbxassetid://9118680950", -- Rocks Dirt Impacts In Ground 13, удар в землю (Pro Sound Effects)
+	sand = "rbxassetid://9118770617", -- Sand Silt 2, осыпается земля (Pro Sound Effects)
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
@@ -90,6 +99,29 @@ Sounds.Hero = {
 		s3 = { s("quake", 1.6, 0.5), s("wave", 0.9, 0.4, 1.1) },
 		h3 = { s("splash2", 1.05, 0.65, 1), s("splat", 0.9, 0.3) },
 		summon = { s("dribble", 1, 0.5, 1.2), s("swoosh", 0.6, 0.45) },
+	},
+	Bramble = { -- рогатка и сад. g1 = рост растения, p1 = выстрел бутона, r1 = треск корней, f1 = цветы и лепестки,
+		-- c2 = огромная рогатка растёт из земли, h2 = попадание ядра, p3 = один выстрел очереди, h3 = попадание семени (играют не каждое, иначе шум)
+		w1 = s("bow", 1.3, 0.55, 0.5),
+		s1 = { s("snap", 1.3, 0.5), s("swish", 1.4, 0.45) },
+		h1 = { s("dirt", 1, 0.55), s("pod", 1.2, 0.4, 0.5) },
+		g1 = { s("foliage", 0.85, 0.7, 1.2), s("sand", 1.2, 0.3, 1) },
+		p1 = { s("pod", 0.9, 0.55, 0.5), s("snap", 1.8, 0.25) },
+		r1 = s("woodcrack", 1.1, 0.6, 1.6),
+		f1 = { s("foliage", 1.35, 0.5, 1), s("drip", 2.2, 0.2) },
+		w2 = s("swish", 0.6, 0.5),
+		k2 = { s("quake", 1.1, 0.7), s("dirt", 0.8, 0.5) }, -- кулак в землю
+		c2 = { s("woodcrack", 0.8, 0.45, 1), s("bow", 0.75, 0.7, 0.6), s("sling", 0.8, 0.35, 0.9) },
+		l2 = s("dirt", 0.8, 0.4), -- ядро пробивает блоки по пути
+		s2 = { s("snap", 0.75, 0.7), s("swish", 0.7, 0.8), s("bass", 0.9, 0.3) },
+		h2 = { s("rock", 0.95, 0.85, 2), s("quake", 0.8, 0.6) },
+		w3 = { s("bow", 1.6, 0.45, 0.6), s("click", 1.4, 0.35) },
+		s3 = s("swish", 1.5, 0.35),
+		p3 = s("snap", 2, 0.22),
+		h3 = s("pebble", 1.3, 0.28),
+		x3 = { s("rock", 1.25, 0.55, 1.2), s("foliage", 1.2, 0.5, 1) }, -- последнее золотое семя
+		z1 = s("sand", 1.4, 0.35, 1), -- цветы рассыпаются
+		summon = { s("foliage", 1, 0.6, 1.4), s("bow", 1, 0.4, 0.6) },
 	},
 	Skarn = { -- лёд и дух из фонаря
 		w1 = s("swish", 0.8, 0.5),

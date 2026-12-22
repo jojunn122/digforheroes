@@ -207,6 +207,15 @@ function Dungeon:bossCast(m, target)
 		shapes = SkillShapes.make("cloud", 13, from, to, self.rng, 60, { n = 8, bolt = 3.4, aim = 3 }, { to, to, to })
 	elseif sk.kind == "skyfall" then
 		shapes = SkillShapes.make("skyfall", 20, from, to, self.rng, nil, { n = 12, drop = 0.28 })
+	elseif sk.kind == "seedling" then
+		-- семя падает у игрока, растение бьёт вокруг, корни расходятся: от каждой красной зоны можно отойти
+		shapes = SkillShapes.make("seedling", 3.2, from, to, self.rng, 60, { n = 6, root = 14, roots = 8 })
+	elseif sk.kind == "harbor" then
+		-- ядро шире, чем у героя, взрыв в конце линии
+		shapes = SkillShapes.make("harbor", 4.5, from, to, self.rng, 70, { boom = 11, boomM = 4 })
+	elseif sk.kind == "pips" then
+		-- у босса меньше семян, но крупнее: каждую зону видно отдельно
+		shapes = SkillShapes.make("pips", 3, from, to, self.rng, nil, { n = 12, spread = 9, last = 6, lastM = 3 })
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)

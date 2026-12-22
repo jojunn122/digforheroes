@@ -230,12 +230,18 @@ end
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
-local Mods = { frost = Frost, storm = Storm }
+local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
+local Mods = { frost = Frost, storm = Storm, garden = Garden }
 
--- замах мечом или саблей. key: "w1" | "w2" | "w3"
-function Fx.blade(rig, kind, shapes, wind, heroId, key)
+-- новый прицел игрока во время очереди (Thousand Pip Storm)
+function Fx.aimAt(rig, target)
+	rig.aim, rig.aimT = target, os.clock()
+end
+
+-- замах мечом или саблей. key: "w1" | "w2" | "w3". focus: свой скилл
+function Fx.blade(rig, kind, shapes, wind, heroId, key, focus)
 	if Mods[Anim[kind]] then
-		Mods[Anim[kind]].swing(rig, kind, shapes, wind)
+		Mods[Anim[kind]].swing(rig, kind, shapes, wind, heroId, focus)
 	else
 		Blade.swing(rig, kind, shapes[1], wind)
 	end
@@ -247,6 +253,7 @@ function Fx.step(dt)
 	Blade.step(dt)
 	Frost.step(dt)
 	Storm.step(dt)
+	Garden.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt

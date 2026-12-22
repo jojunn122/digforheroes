@@ -36,6 +36,15 @@ B.HeroSkills = {
 		-- radius: круг, n: пузырей, drop: радиус пузыря долей круга (последний в 1.7 раза больше)
 		{ radius = 16, n = 13, drop = 0.3, cap = 0.27, mult = 36, cd = 22 }, -- Skyfall Suds
 	},
+	-- Epic: base 21 против 8 у Rare, поэтому mult ниже, чем у Rare. mult на весь залп, cap: доля залпа на одну цель
+	Bramble = {
+		-- radius: хлопок семени, len: куда долетает семя рогатки, n: выстрелов растения, root: длина корней, roots: сколько корней
+		{ radius = 2.6, len = 30, n = 7, root = 10, roots = 8, cap = 0.3, mult = 14, cd = 6 }, -- Seedling Siege
+		-- radius: толщина линии ядра, len: дальность, boom: радиус взрыва, boomM: доля взрыва против одного куска линии
+		{ radius = 3, len = 42, boom = 8, boomM = 4, cap = 0.6, mult = 12, cd = 13 }, -- Harbor Breaker
+		-- radius: одно семя, n: выстрелов, spread: разброс вокруг прицела, last: радиус последнего, lastM: его доля против одного
+		{ radius = 1.7, n = 30, spread = 4.5, last = 4.5, lastM = 5, cap = 0.4, mult = 20, cd = 20 }, -- Thousand Pip Storm
+	},
 }
 for id, list in B.HeroSkills do
 	for i, numbers in list do

@@ -195,13 +195,16 @@ for i, sk in hero.skills do
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
 	local t0, frames, most = E.now, {}, 0
 	-- у льда и демона свои важные моменты
-	local TIMES = { bubbles = { wind * 0.8, wind + 0.3, wind + 0.65, wind + 1.0 }, cloud = { wind * 0.95, wind + 0.4, wind + 0.88, wind + 1.6, wind + 2.3 }, skyfall = { wind * 0.6, wind + 0.55, wind + 1.05, wind + 1.6, wind + 2.6 }, lunge = { wind * 0.9, wind + 0.1, wind + 0.45, wind + 0.56 }, spikes = { wind * 0.9, wind + 0.12, wind + 0.35, wind + 0.75 }, wail = { wind * 0.55, wind * 0.95, wind + 0.35, wind + 1.0, wind + 1.6 } }
+	local TIMES = { seedling = { wind * 0.8, wind + 0.25, wind + 0.85, wind + 1.45, wind + 2.65, wind + 3.25, wind + 3.85 }, harbor = { 0.25, 0.5, 0.85, wind + 0.06, wind + 0.24, wind + 0.55, wind + 1.1 }, pips = { wind * 0.7, wind + 0.35, wind + 1.0, wind + 1.8, wind + 2.33, wind + 2.7 }, bubbles = { wind * 0.8, wind + 0.3, wind + 0.65, wind + 1.0 }, cloud = { wind * 0.95, wind + 0.4, wind + 0.88, wind + 1.6, wind + 2.3 }, skyfall = { wind * 0.6, wind + 0.55, wind + 1.05, wind + 1.6, wind + 2.6 }, lunge = { wind * 0.9, wind + 0.1, wind + 0.45, wind + 0.56 }, spikes = { wind * 0.9, wind + 0.12, wind + 0.35, wind + 0.75 }, wail = { wind * 0.55, wind * 0.95, wind + 0.35, wind + 1.0, wind + 1.6 } }
 	local eye, look = V3.new(15, 1011, 9), V3.new(0, 1002.5, -9)
 	if sk.kind == "wail" then eye, look = V3.new(24, 1016, -42), V3.new(0, 1010, 0) end
 	if sk.kind == "cloud" then eye, look = V3.new(22, 1016, 20), V3.new(0, 1007, -12) end
 	if sk.kind == "skyfall" then eye, look = V3.new(28, 1018, 26), V3.new(0, 1004, 0) end
 	if sk.kind == "bubbles" then eye, look = V3.new(18, 1012, 10), V3.new(0, 1003, -14) end
 	if sk.kind == "spikes" then eye, look = V3.new(17, 1013, -17), V3.new(0, 1002, 0) end
+	if sk.kind == "seedling" then eye, look = V3.new(22, 1014, 8), V3.new(0, 1003, -12) end
+	if sk.kind == "harbor" then eye, look = V3.new(-17, 1013, -21), V3.new(0, 1003, -6) end
+	if sk.kind == "pips" then eye, look = V3.new(11, 1008, -19), V3.new(0, 1002.5, -5) end
 	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
 			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end

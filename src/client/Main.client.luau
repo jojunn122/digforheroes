@@ -224,6 +224,16 @@ local function hit(screen, useMouse)
 	Fx.sound("hit")
 end
 
+-- куда бьёт скилл: в данже ближайший моб, в шахте блок под мышью
+local function skillTarget(root)
+	if dungeon then
+		local m = nearestMob(root.Position)
+		return m and m.pos or root.Position + root.CFrame.LookVector * 14
+	end
+	local _, p = aim(nil, not Ui.hitButton)
+	return p or root.Position - Vector3.new(0, 3, 0)
+end
+
 local function skill(i)
 	if not state or Ui.busy or os.clock() < cds[i] then
 		return
@@ -233,14 +243,7 @@ local function skill(i)
 	if not root or not hero or not hero.skills[i] then
 		return
 	end
-	local target
-	if dungeon then
-		local m = nearestMob(root.Position)
-		target = m and m.pos or root.Position + root.CFrame.LookVector * 14
-	else
-		local _, p = aim(nil, not Ui.hitButton)
-		target = p or root.Position - Vector3.new(0, 3, 0)
-	end
+	local target = skillTarget(root)
 	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
@@ -248,6 +251,24 @@ local function skill(i)
 	end
 	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
 	send("skill", i, target)
+	if hero.skills[i].kind == "pips" then
+		-- очередь можно вести: в данже за ближайшим мобом, в шахте за мышью (на телефоне прицел остаётся прежним)
+		local follow = dungeon ~= nil or not Ui.hitButton
+		task.spawn(function()
+			local stop = os.clock() + Shapes.delay("pips") + 2.6
+			while follow and os.clock() < stop and state do
+				task.wait(0.1)
+				local r = rootOf(player)
+				local to = r and skillTarget(r)
+				if to then
+					send("aim", to)
+					if rigs[player] then
+						Fx.aimAt(rigs[player].rig, to)
+					end
+				end
+			end
+		end)
+	end
 end
 Ui.onSkill = skill
 function Ui.onAuto()
@@ -687,6 +708,13 @@ local function stepDash(root)
 		dash = nil
 	end
 end
+-- другой игрок ведёт очередь семян
+function on.aim(userId, target)
+	local p = Players:GetPlayerByUserId(userId)
+	if p and p ~= player and rigs[p] and typeof(target) == "Vector3" then
+		Fx.aimAt(rigs[p].rig, target)
+	end
+end
 function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	local cam = workspace.CurrentCamera
 	if (shapes[1].a - cam.CFrame.Position).Magnitude > 260 then
@@ -698,7 +726,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		if hero and Anim[kind] == "stretch" then
 			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
 		elseif hero and Anim[kind] then
-			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i)
+			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, p == player)
 			if p == player and DASH_MAX[kind] then
 				startDash(kind, shapes[1], delay)
 			end

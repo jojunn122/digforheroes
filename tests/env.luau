@@ -129,6 +129,7 @@ roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vec
 roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function() end)
+roblox.implementMethod("Trail", "Clear", function() end)
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
 local tws = {}
 roblox.implementMethod("TweenService", "Create", function(_, o, info, props)

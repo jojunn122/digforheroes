@@ -392,6 +392,41 @@ function H.hit(player, s, p, k)
 	reward(player, out)
 end
 
+-- прицел не дальше, чем достаёт герой. В арене всё на высоте пола
+local function reachOf(s, root, target)
+	local origin = root.Position
+	local arenaC = s.dungeon and s.dungeon.center or s.wb and boss.center
+	local reach = arenaC and 50 or Config.Reach
+	local d = target - origin
+	if d.Magnitude > reach then
+		target = origin + d.Unit * reach
+	end
+	if arenaC then
+		local y = arenaC.Y + 1.5
+		target = Vector3.new(target.X, y, target.Z)
+		origin = Vector3.new(origin.X, y, origin.Z)
+	end
+	return origin, target, arenaC
+end
+
+-- Thousand Pip Storm: пока идёт очередь, клиент присылает новый прицел, и сервер бьёт уже туда
+function H.aim(player, s, p, target)
+	local v = s.pips
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local now = os.clock()
+	if not v or now > v.stop or not isVec(target) or not root or now - v.last < 0.05 then
+		return
+	end
+	v.last = now
+	local _, to = reachOf(s, root, target)
+	v.aim = to
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			S2C:FireClient(other, "aim", player.UserId, to)
+		end
+	end
+end
+
 function H.skill(player, s, p, i, target)
 	local id, e = current(p)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -406,18 +441,8 @@ function H.skill(player, s, p, i, target)
 		return
 	end
 	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
-	local origin = root.Position
-	local arenaC = s.dungeon and s.dungeon.center or s.wb and boss.center
-	local reach = arenaC and 50 or Config.Reach
-	local d = target - origin
-	if d.Magnitude > reach then
-		target = origin + d.Unit * reach
-	end
-	if arenaC then
-		local y = arenaC.Y + 1.5
-		target = Vector3.new(target.X, y, target.Z)
-		origin = Vector3.new(origin.X, y, origin.Z)
-	end
+	local origin, arenaC
+	origin, target, arenaC = reachOf(s, root, target)
 	-- мобы рядом с целью: на них наводятся молнии тучи, об них лопаются пузыри
 	local mobs = s.dungeon and s.dungeon.mobs or s.wb and boss.mobs or {}
 	local aims = {}
@@ -476,8 +501,23 @@ function H.skill(player, s, p, i, target)
 			reward(player, out)
 		end
 	end
+	-- очередь семян: каждое бьёт туда, куда игрок целится сейчас (тот же разброс вокруг нового прицела)
+	local pips
+	if sk.kind == "pips" then
+		pips = { aim = target, base = target, last = 0, stop = now + delay + shapes[#shapes].t + 0.1 }
+		s.pips = pips
+	end
 	for _, one in SkillShapes.strikes(shapes) do
-		task.delay(delay + one.t, strike, one.shapes, dmg * one.m)
+		task.delay(delay + one.t, function()
+			local list = one.shapes
+			if pips and pips.aim ~= pips.base then
+				list = {}
+				for _, sh in one.shapes do
+					table.insert(list, { a = pips.aim + sh.off, r = sh.r })
+				end
+			end
+			strike(list, dmg * one.m)
+		end)
 	end
 end
 

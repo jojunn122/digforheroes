@@ -50,7 +50,10 @@ Heroes.Elements = {
 --   | crescent (широкая летящая линия) | cross (рывок и круг вплотную)
 --   | lunge (рывок по линии) | spikes (круг вокруг себя) | wail (волны вокруг себя, одна за другой)
 --   | bubbles (веер пузырей, каждый лопается там, где упёрся) | cloud (туча бьёт молниями по точкам) | skyfall (пузыри падают кругом)
+--   | seedling (семя вырастает в растение-пушку, потом корни) | harbor (огромная рогатка, ядро по линии и взрыв)
+--   | pips (очередь семян из рогатки, прицел можно вести)
 --   staff (жёлтый посох всегда в руке), coat (дождевик с капюшоном, сапоги, барометр)
+--   gardener (Bramble: борода в косах, шляпа-лист, камзол, деревянная нога, теплица за спиной, рогатка)
 -- Скиллов может быть два или три: третий на клавише R.
 Heroes.List = {
 	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
@@ -72,6 +75,11 @@ Heroes.List = {
 		look = { hair = "bob", hc = "E4EBF0", skin = "F3D3B5", top = "6E2A5C", bot = "3E2D4C", acc = "1FB5A6",
 			coat = true, staff = true },
 		skills = { { name = "Bubble Barrage", kind = "bubbles" }, { name = "Grumble Cloud", kind = "cloud" }, { name = "Skyfall Suds", kind = "skyfall" } },
+	},
+	{ id = "Bramble", title = "Shipwreck Gardener", world = 1, rarity = 4, element = "Nature",
+		look = { hair = "none", hc = "C0662B", skin = "E9B98F", top = "1E9C8F", bot = "4E3B2A", acc = "B87333",
+			gardener = true },
+		skills = { { name = "Seedling Siege", kind = "seedling" }, { name = "Harbor Breaker", kind = "harbor" }, { name = "Thousand Pip Storm", kind = "pips" } },
 	},
 }
 

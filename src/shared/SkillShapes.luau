@@ -3,7 +3,7 @@ local S = {}
 
 -- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade, frost рисует client/Frost
 S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "blade", cross = "blade", lunge = "frost", spikes = "frost", wail = "frost",
-	bubbles = "storm", cloud = "storm", skyfall = "storm" }
+	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
 
 local function flat(v)
@@ -123,6 +123,83 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 			at += gap
 			gap *= 0.9
 		end
+	elseif kind == "seedling" then
+		-- семя летит дугой в точку c и вырастает в растение. Оно стреляет n раз (сначала по мобам),
+		-- потом ныряет в землю, и корни расходятся от c: каждый кусок корня бьёт чуть позже, на концах цветы
+		local c = target
+		local d = target - origin
+		local far = len or 30
+		if d.Magnitude > far then
+			c = origin + d.Unit * far
+		end
+		local R, n, k = o.root or 10, o.n or 7, o.roots or 8
+		local sum = 1 + n * 2 + 3 * 3 + 3
+		table.insert(out, { a = c, r = radius * 0.9, t = S.SeedFly, m = 1 / sum, seed = true })
+		local pts = {}
+		for _, q in aims or {} do
+			if #pts < n and Vector3.new(q.X - c.X, 0, q.Z - c.Z).Magnitude < R * 1.6 then
+				table.insert(pts, Vector3.new(q.X, c.Y, q.Z))
+			end
+		end
+		local turn = rng:NextNumber(0, math.pi * 2)
+		while #pts < n do
+			local ang = turn + #pts * 2.4 + rng:NextNumber(-0.3, 0.3)
+			local dist = R * rng:NextNumber(0.35, 0.85)
+			table.insert(pts, c + Vector3.new(math.cos(ang) * dist, 0, math.sin(ang) * dist))
+		end
+		for i, q in pts do
+			local go = S.PodFirst + (i - 1) * S.PodStep
+			table.insert(out, { a = q, r = radius, go = go, t = go + S.PodFly, m = 2 / sum, pod = i, c = c })
+		end
+		-- корни: одинаковое t у всех кусков одной волны, тогда это один удар (одна цель получает его один раз)
+		local start = S.PodFirst + (n - 1) * S.PodStep + S.PodFly + S.Dive
+		local dirs = {}
+		for j = 1, k do
+			local ang = turn + (j + 0.5) / k * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+			dirs[j] = { Vector3.new(math.cos(ang), 0, math.sin(ang)), R * rng:NextNumber(0.85, 1.05) }
+		end
+		for q = 1, 3 do
+			for j, v in dirs do
+				table.insert(out, { a = c + v[1] * v[2] * (q - 1) / 3, b = c + v[1] * v[2] * q / 3, r = radius * 0.65, t = start + q * S.RootStep, m = 3 / sum, root = j, q = q, c = c })
+			end
+		end
+		for j, v in dirs do
+			table.insert(out, { a = c + v[1] * v[2], r = radius * 1.05, t = start + 3 * S.RootStep + S.Bloom, m = 3 / sum, bloom = j, c = c })
+		end
+	elseif kind == "harbor" then
+		-- ядро огромной рогатки: летит по линии и пробивает всё насквозь, в конце большой взрыв
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local far = math.clamp((target - origin).Magnitude * 1.4, 16, len or 42)
+		local fly = far / S.CoreSpeed
+		local n, big = 5, o.boomM or 4
+		local sum = n + big
+		for i = 1, n do
+			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = radius, t = fly * i / n, m = 1 / sum, line = i })
+		end
+		table.insert(out, { a = origin + d * far, r = o.boom or 8, t = fly + 0.03, m = big / sum, boom = true, d = d })
+	elseif kind == "pips" then
+		-- очередь: n семян всё чаще вокруг прицела, последнее крупное. off: сдвиг от прицела, по нему сервер ведёт очередь за новым прицелом
+		local n, spread = o.n or 30, o.spread or 2.6
+		local gap, at = S.PipGap, 0
+		local big = o.lastM or 5
+		local sum = n - 1 + big
+		for i = 1, n do
+			local last = i == n
+			local off = Vector3.zero
+			if last then
+				at += S.PipLast
+			else
+				local ang = rng:NextNumber(0, math.pi * 2)
+				off = Vector3.new(math.cos(ang), 0, math.sin(ang)) * spread * math.sqrt(rng:NextNumber(0.05, 1))
+			end
+			local dist = (target + off - origin).Magnitude
+			table.insert(out, { a = target + off, off = off, r = last and (o.last or radius * 2.6) or radius, go = at, t = at + dist / S.PipSpeed, m = (last and big or 1) / sum, pip = i, last = last })
+			if not last then
+				at += gap
+				gap *= S.PipFaster
+			end
+		end
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -148,16 +225,23 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "wail" and 1.5 or 1.05
+	return (kind == "wail" or kind == "harbor") and 1.5 or 1.05
 end
 function S.bossWind(kind)
-	return (kind == "wail" or kind == "skyfall") and 1 or S.Anim[kind] and 0.6 or 0.3
+	return (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or S.Anim[kind] and 0.6 or 0.3
 end
+
+-- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)
+S.SeedFly = 0.4 -- семя рогатки летит до земли
+S.PodFirst, S.PodStep, S.PodFly = 1.05, 0.22, 0.2 -- первый выстрел растения, шаг, полёт семени
+S.Dive, S.RootStep, S.Bloom = 0.3, 0.16, 0.12 -- растение ныряет, корень растёт на треть, цветы на концах
+S.CoreSpeed = 95 -- ядро Harbor Breaker, студов в секунду
+S.PipGap, S.PipFaster, S.PipLast, S.PipSpeed = 0.16, 0.93, 0.22, 170 -- первая пауза очереди, во сколько раз короче каждая следующая, пауза перед последним, скорость семени
 
 -- ВРЕМЯ ПУЗЫРЕЙ И МОЛНИЙ: его видит клиент, по нему же бьёт сервер
 S.BubbleSpread = 0.8 -- залп пузырей длится столько

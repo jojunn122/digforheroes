@@ -297,7 +297,27 @@ function Rig.new(look, colors, scale)
 	local skin, top, bot, acc = look.skin, look.top, look.bot, look.acc
 	-- ноги
 	for _, side in { { "legL", -1 }, { "legR", 1 } } do
-		if look.shorts then
+		if look.gardener then
+			-- левая нога в сапоге, правая деревянная: из неё растёт живая веточка
+			local wood, boot = { mat = Enum.Material.Wood }, "3B2A1E"
+			if side[2] < 0 then
+				add(self, "legL", V(0.98, 1.0, 1), CF(0, -0.5, 0), bot, { shadow = true, mat = Enum.Material.Fabric })
+				add(self, "legL", V(1.06, 0.16, 1.08), CF(0, -1.02, 0), acc, { mat = Enum.Material.Metal })
+				add(self, "legL", V(1.0, 0.7, 1.04), CF(0, -1.4, 0), boot)
+				add(self, "legL", V(1.0, 0.34, 1.32), CF(0, -1.83, -0.14), boot)
+			else
+				add(self, "legR", V(0.98, 0.95, 1), CF(0, -0.47, 0), bot, { shadow = true, mat = Enum.Material.Fabric })
+				add(self, "legR", V(1.04, 0.2, 1.06), CF(0, -0.98, 0), "5E4A35", { mat = Enum.Material.Fabric })
+				add(self, "legR", V(0.2, 0.62, 0.62), CF(0, -1.12, 0) * CFrame.Angles(0, 0, rad(90)), acc, { shape = Enum.PartType.Cylinder, mat = Enum.Material.Metal })
+				add(self, "legR", V(0.9, 0.44, 0.44), CF(0, -1.55, 0) * CFrame.Angles(0, 0, rad(90)), "9A6A3A", { shape = Enum.PartType.Cylinder, mat = wood.mat })
+				add(self, "legR", V(0.14, 0.52, 0.52), CF(0, -1.95, 0) * CFrame.Angles(0, 0, rad(90)), "5A3A20", { shape = Enum.PartType.Cylinder, mat = wood.mat })
+				local twig = CF(0.18, -1.45, -0.16) * CFrame.Angles(rad(-35), 0, rad(-30))
+				add(self, "legR", V(0.08, 0.6, 0.08), twig * CF(0, 0.3, 0), "4E8F3A")
+				add(self, "legR", V(0.3, 0.05, 0.18), twig * CF(0.1, 0.5, 0) * CFrame.Angles(0, rad(20), rad(-25)), "6BCB4E")
+				add(self, "legR", V(0.24, 0.05, 0.15), twig * CF(-0.1, 0.36, 0) * CFrame.Angles(0, rad(-30), rad(30)), "8FDB6A")
+				add(self, "legR", V(0.2, 0.05, 0.13), twig * CF(0.02, 0.62, 0) * CFrame.Angles(rad(40), 0, 0), "6BCB4E")
+			end
+		elseif look.shorts then
 			add(self, side[1], V(0.98, 0.95, 1), CF(0, -0.45, 0), bot, { shadow = true })
 			add(self, side[1], V(0.7, 0.8, 0.72), CF(0, -1.25, 0), skin)
 			add(self, side[1], V(0.8, 0.25, 1.15), CF(0, -1.7, -0.12), skin)
@@ -344,6 +364,30 @@ function Rig.new(look, colors, scale)
 		add(self, "torso", V(0.14, 0.68, 0.68), face, brass, { shape = Enum.PartType.Cylinder, mat = Enum.Material.Metal })
 		add(self, "torso", V(0.06, 0.52, 0.52), face * CF(-0.06, 0, 0), "F4F1E6", { shape = Enum.PartType.Cylinder })
 		add(self, "torso", V(0.04, 0.05, 0.26), CF(0.47, 0.25, -0.64) * CFrame.Angles(0, 0, rad(35)), "2A2230")
+	elseif look.gardener then
+		-- коренастый: камзол шире книзу, кремовая рубаха, двубортные медные пуговицы, ремень с пряжкой, рваные полы
+		local dark, cream, brass = "157568", "F2E6C8", { mat = Enum.Material.Metal }
+		add(self, "torso", V(2.2, 0.95, 1.16), CF(0, -0.55, 0), top, { shadow = true })
+		add(self, "torso", V(0.72, 1.35, 0.06), CF(0, 0.28, -0.52), cream, { mat = Enum.Material.Fabric })
+		add(self, "torso", V(0.55, 0.34, 0.1), CF(0, 0.82, -0.54) * CFrame.Angles(0, 0, rad(45)), cream)
+		for _, x in { -1, 1 } do
+			add(self, "torso", V(0.36, 1.15, 0.08), CF(x * 0.45, 0.38, -0.55) * CFrame.Angles(0, 0, rad(x * 10)), dark)
+			for _, y in { 0.45, 0.05, -0.35 } do
+				add(self, "torso", V(0.15, 0.15, 0.08), CF(x * 0.72, y, -0.6), acc, brass)
+			end
+		end
+		add(self, "torso", V(2.26, 0.24, 1.2), CF(0, -0.74, 0), "3B2A1E")
+		add(self, "torso", V(0.38, 0.32, 0.1), CF(0, -0.74, -0.62), acc, brass)
+		add(self, "torso", V(0.2, 0.16, 0.12), CF(0, -0.74, -0.63), "3B2A1E")
+		-- рваные полы камзола спереди по бокам и сзади
+		for i, o in { { -0.78, -0.58, 0.75 }, { 0.78, -0.58, 0.6 }, { -0.55, 0.56, 0.95 }, { 0, 0.58, 0.7 }, { 0.55, 0.56, 1.0 } } do
+			add(self, "torso", V(0.6, o[3], 0.1), CF(o[1], -1.05 - o[3] / 2, o[2]) * CFrame.Angles(0, 0, rad((i % 2) * 6 - 3)), i % 2 == 0 and top or dark, { mat = Enum.Material.Fabric })
+		end
+		add(self, "torso", V(0.42, 0.4, 0.06), CF(-0.62, -0.4, -0.6) * CFrame.Angles(0, 0, rad(8)), "C9A34E", { mat = Enum.Material.Fabric })
+		-- ремни теплицы на плечах
+		for _, x in { -0.55, 0.55 } do
+			add(self, "torso", V(0.24, 0.1, 1.15), CF(x, 0.97, 0.15), "5A3A20")
+		end
 	elseif look.skull then
 		-- белый ворот, куртка распахнута, видны рёбра
 		add(self, "torso", V(2.15, 0.4, 1.25), CF(0, 0.92, 0), "F2F6F7", { mat = Enum.Material.Fabric })
@@ -367,6 +411,15 @@ function Rig.new(look, colors, scale)
 				add(self, side[1], V(0.8, 0.32, 0.85), CF(0, 0.12 - i * 0.32, 0), look.sleeve[i % 2 + 1])
 			end
 			add(self, side[1], V(0.72, 0.6, 0.76), CF(0, -1.3, 0), skin)
+			continue
+		end
+		if look.gardener then
+			-- рукав камзола с отворотом и медной пуговкой
+			add(self, side[1], V(0.84, 1.15, 0.88), CF(0, -0.3, 0), top, { shadow = true })
+			add(self, side[1], V(0.92, 0.12, 0.95), CF(0, 0.32, 0), acc, { mat = Enum.Material.Metal })
+			add(self, side[1], V(0.92, 0.3, 0.96), CF(0, -0.98, 0), "157568")
+			add(self, side[1], V(0.13, 0.13, 0.06), CF(0, -0.98, -0.5), acc, { mat = Enum.Material.Metal })
+			add(self, side[1], V(0.72, 0.55, 0.75), CF(0, -1.38, 0), skin)
 			continue
 		end
 		add(self, side[1], V(0.8, 0.95, 0.85), CF(0, -0.2, 0), top, { shadow = true })
@@ -411,7 +464,10 @@ function Rig.new(look, colors, scale)
 		add(self, "head", V(0.3, 0.07, 0.05), CF(0, -0.47, -0.71), "7A3B35")
 	end
 	hairs[look.hair or "none"](self, look.hc, look)
-	if look.hat then
+	if look.gardener then
+		self:gardener(look)
+	end
+	if look.hat and not look.gardener then
 		-- пиратская треуголка
 		local dark, gold = "1E1A22", "FFCF33"
 		add(self, "head", V(2.3, 0.18, 2.1), CF(0, 0.92, 0.05), dark, { shadow = true })
@@ -505,6 +561,107 @@ function Rig.new(look, colors, scale)
 	return self
 end
 
+-- BRAMBLE: медная борода в двух косах с цветами, треуголка из листа, теплица за спиной, рогатка из коряги
+local FLOWERS = { "FF8FB8", "FFF2A6", "C9A2FF", "FF8FB8" }
+function Rig:gardener(look)
+	local hc, skin, acc = look.hc, look.skin, look.acc
+	local metal, wood = { mat = Enum.Material.Metal }, { mat = Enum.Material.Wood }
+	local neon = Enum.Material.Neon
+	-- лицо: густые брови, короткий круглый нос, румянец
+	for _, x in { -1, 1 } do
+		add(self, "head", V(0.52, 0.17, 0.12), CF(x * 0.35, 0.3, -0.74) * CFrame.Angles(0, 0, rad(x * -8)), hc)
+		add(self, "head", V(0.22, 0.13, 0.04), CF(x * 0.53, -0.26, -0.71), "E8907A")
+	end
+	add(self, "head", V(0.34, 0.3, 0.24), CF(0, -0.2, -0.8), "D99E76")
+	-- волосы на затылке и над ушами, из-под шляпы
+	add(self, "head", V(1.58, 1.0, 0.32), CF(0, 0.05, 0.62), hc)
+	for _, x in { -1, 1 } do
+		add(self, "head", V(0.3, 0.55, 1.0), CF(x * 0.74, 0.32, 0.25), hc)
+	end
+	-- усы и борода
+	for _, x in { -1, 1 } do
+		add(self, "head", V(0.52, 0.2, 0.16), CF(x * 0.25, -0.4, -0.78) * CFrame.Angles(0, 0, rad(x * -16)), hc)
+		add(self, "head", V(0.26, 0.85, 0.62), CF(x * 0.72, -0.28, -0.3), hc)
+	end
+	add(self, "head", V(1.36, 0.55, 0.5), CF(0, -0.72, -0.52), hc, { shadow = true })
+	add(self, "head", V(1.05, 0.5, 0.46), CF(0, -1.05, -0.56), hc)
+	-- две косы с медными кольцами
+	for _, x in { -1, 1 } do
+		for k = 0, 2 do
+			add(self, "head", V(0.3 - k * 0.03, 0.4, 0.3 - k * 0.03), CF(x * (0.28 + k * 0.03), -1.38 - k * 0.36, -0.6 + k * 0.04) * CFrame.Angles(0, 0, rad(x * (k % 2 * 14 - 7))), k == 1 and "A85521" or hc)
+		end
+		add(self, "head", V(0.36, 0.12, 0.36), CF(x * 0.31, -1.56, -0.58), acc, metal)
+		add(self, "head", V(0.3, 0.12, 0.3), CF(x * 0.36, -2.08, -0.52), acc, metal)
+		add(self, "head", V(0.24, 0.3, 0.24), CF(x * 0.37, -2.3, -0.5), "E08A4A", { class = "WedgePart" })
+	end
+	-- мелкие цветы в бороде
+	for i, o in { { -0.45, -0.75, -0.8 }, { 0.3, -0.95, -0.82 }, { -0.1, -1.15, -0.8 }, { 0.56, -0.55, -0.76 } } do
+		add(self, "head", V(0.22, 0.22, 0.08), CF(o[1], o[2], o[3]) * CFrame.Angles(0, 0, rad(i * 30)), FLOWERS[i])
+		add(self, "head", V(0.1, 0.1, 0.06), CF(o[1], o[2], o[3] - 0.05), "FFC233", { mat = neon })
+	end
+	-- треуголка из огромного листа: поля, тулья, загнутые края, светлые прожилки и черенок
+	local leaf, leaf2, vein = "3FA34D", "2E8B3E", "9BE07A"
+	add(self, "head", V(2.3, 0.14, 2.1), CF(0, 0.92, 0.05), leaf, { shadow = true })
+	add(self, "head", V(1.55, 0.72, 1.45), CF(0, 1.33, 0.05), leaf2)
+	add(self, "head", V(1.6, 0.12, 1.5), CF(0, 1.02, 0.05), "6E4A2A")
+	for k, a in { 0, 120, 240 } do
+		local wall = CFrame.Angles(0, rad(a), 0) * CF(0, 1.15, -1.02) * CFrame.Angles(rad(-28), 0, 0)
+		add(self, "head", V(1.9, 0.6, 0.12), wall, k == 1 and leaf or leaf2)
+		add(self, "head", V(1.6, 0.07, 0.14), wall * CF(0, 0.05, 0), vein)
+		add(self, "head", V(0.12, 0.45, 0.55), wall * CF(0.95, 0.08, 0) * CFrame.Angles(0, rad(90), 0), leaf, { class = "WedgePart" })
+	end
+	add(self, "head", V(0.12, 0.6, 0.12), CF(0.1, 1.85, -0.25) * CFrame.Angles(rad(-25), 0, rad(-20)), "6B4A2F", wood)
+	add(self, "head", V(0.1, 0.1, 0.3), CF(0.22, 2.12, -0.42) * CFrame.Angles(rad(30), 0, 0), "6B4A2F", wood)
+	-- стеклянная теплица-рюкзак в медной раме, внутри светится росток
+	local glass = { mat = Enum.Material.Glass, tr = 0.55 }
+	for _, x in { -0.72, 0.72 } do
+		for _, z in { 0.56, 1.36 } do
+			add(self, "torso", V(0.1, 1.75, 0.1), CF(x, 0.12, z), acc, metal)
+		end
+		add(self, "torso", V(0.1, 0.1, 0.9), CF(x, 1.0, 0.96), acc, metal)
+		add(self, "torso", V(0.04, 1.6, 0.78), CF(x, 0.12, 0.96), "CFF5EA", glass)
+	end
+	add(self, "torso", V(1.44, 1.6, 0.04), CF(0, 0.12, 1.37), "CFF5EA", glass)
+	add(self, "torso", V(1.6, 0.26, 0.96), CF(0, -0.72, 0.96), "8A5A32", wood)
+	add(self, "torso", V(1.4, 0.08, 0.76), CF(0, -0.56, 0.96), "3B2A1E")
+	for _, x in { -1, 1 } do
+		add(self, "torso", V(0.86, 0.05, 0.96), CF(x * 0.37, 1.24, 0.96) * CFrame.Angles(0, 0, rad(x * -34)), "CFF5EA", glass)
+	end
+	add(self, "torso", V(0.1, 0.1, 0.98), CF(0, 1.48, 0.96), acc, metal)
+	add(self, "torso", V(0.1, 0.85, 0.1), CF(0, -0.12, 0.96), "5FD35A", { mat = neon })
+	for _, x in { -1, 1 } do
+		add(self, "torso", V(0.42, 0.05, 0.22), CF(x * 0.2, 0.08 + x * 0.08, 0.96) * CFrame.Angles(0, 0, rad(x * 28)), "9BFF6A", { mat = neon })
+	end
+	self.sprout = add(self, "torso", V(0.26, 0.26, 0.26), CF(0, 0.36, 0.96), "FFB43B", { mat = neon, shape = Enum.PartType.Ball })
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness = Color3.fromHex("9BFF6A"), 7 * self.scale, 1.2
+	glow.Parent = self.sprout
+	-- рогатка в левой руке. Вилка смотрит вверх (+Y), резинку тянут назад (+Z)
+	local drift = "8C6B4A"
+	add(self, "sling", V(0.24, 0.95, 0.24), CF(0, -0.1, 0), drift, wood)
+	add(self, "sling", V(0.36, 0.32, 0.32), CF(0, 0.42, 0), "7A5A3C", wood)
+	for _, x in { -1, 1 } do
+		add(self, "sling", V(0.2, 0.9, 0.2), CF(x * 0.22, 0.85, 0) * CFrame.Angles(0, 0, rad(-x * 24)), drift, wood)
+		add(self, "sling", V(0.25, 0.2, 0.25), CF(x * 0.41, 1.27, 0), acc, metal)
+	end
+	for k, y in { -0.38, -0.12, 0.14 } do
+		add(self, "sling", V(0.29, 0.07, 0.29), CF(0, y, 0) * CFrame.Angles(0, 0, rad(k * 9 - 9)), "4E9B3A")
+	end
+	add(self, "sling", V(0.06, 0.75, 0.06), CF(0.3, 0.82, -0.1) * CFrame.Angles(0, 0, rad(-24)), "4E9B3A")
+	add(self, "sling", V(0.26, 0.04, 0.16), CF(-0.42, 1.02, -0.1) * CFrame.Angles(0, rad(30), rad(20)), "6BCB4E")
+	self.pouch = add(self, "pouch", V(0.38, 0.26, 0.18), CF(0, 0, 0), "5A3A20")
+	self.bands = {
+		add(self, "bandL", V(0.09, 0.09, 1), CF(0, 0, 0), "FFB43B", { mat = neon }),
+		add(self, "bandR", V(0.09, 0.09, 1), CF(0, 0, 0), "FFB43B", { mat = neon }),
+	}
+	self.gardenerOn, self.kick = true, 1
+end
+
+-- выстрел очереди: резинка щёлкает вперёд и тут же снова натянута
+function Rig:kickSling()
+	self.kick = 0
+end
+
 -- трещины колосса: бирюзовые, в третьей фазе красные
 function Rig:setCracks(color)
 	for _, p in self.cracks or {} do
@@ -544,8 +701,29 @@ end
 -- позы удара мечом. tw: поворот тела, lean: наклон, y и p: куда смотрит рука (вбок и вверх),
 -- w: кисть (-1.57 = меч продолжает руку), t: наклон меча вбок, roll: поворот лезвия, leg: выпад,
 -- up: фонарь в левой руке (0 = на поясе). grip: наклон посоха в кулаке, spin: скорость кручения посоха. Третья таблица: взмах, задержка, возврат в секундах
-local REST = { tw = 0, lean = 0, ry = 0, rp = 0, rw = -0.4, rt = 0, ly = 0, lp = 0, lw = -0.4, lt = 0, roll = 0, leg = 0, up = 0, grip = 0, spin = 0 }
+-- рогатка Bramble: sg = наклон рогатки в кулаке, pull = насколько натянута резинка (0..1), crouch = присел, jit = дрожь рук.
+-- pre = { поза, секунды }: первая часть замаха (удар рукой в землю перед большой рогаткой)
+local REST = { tw = 0, lean = 0, ry = 0, rp = 0, rw = -0.4, rt = 0, ly = 0, lp = 0, lw = -0.4, lt = 0, roll = 0, leg = 0, up = 0, grip = 0, spin = 0, sg = -0.5, pull = 0, crouch = 0, jit = 0 }
 local POSES = {
+	-- натянул рогатку и выстрелил: отдача откидывает назад
+	seedling = {
+		{ tw = -0.3, lean = -0.12, ry = 0.75, rp = 1.5, rw = 0, rt = 0, ly = -0.35, lp = 1.6, lw = 0, lt = 0, roll = 0, leg = -0.35, sg = 0, pull = 1, crouch = 0.2, jit = 0.5 },
+		{ tw = -0.15, lean = -0.32, ry = 0.2, rp = 0.5, rw = 0, rt = 0, ly = -0.3, lp = 1.85, lw = 0, lt = 0, roll = 0, leg = 0.25, sg = 0.15, pull = 0, crouch = 0, jit = 0 },
+		{ 0.06, 0.3, 0.3 },
+	},
+	-- удар кулаком в землю, потом упёрся ногами и тянет огромную резинку обеими руками, выстрел с отдачей
+	harbor = {
+		{ tw = 0, lean = -0.42, ry = 0.25, rp = 1.35, rw = 0, rt = 0, ly = -0.25, lp = 1.35, lw = 0, lt = 0, roll = 0, leg = -0.75, sg = -0.9, pull = 0, crouch = 0.7, jit = 1 },
+		{ tw = 0, lean = -0.55, ry = -0.6, rp = 2.3, rw = 0, rt = 0, ly = 0.6, lp = 2.3, lw = 0, lt = 0, roll = 0, leg = 0.5, sg = -0.5, pull = 0, crouch = 0, jit = 0 },
+		{ 0.08, 0.35, 0.45 },
+		pre = { { tw = 0, lean = 0.6, ry = 0, rp = 0.45, rw = 0, rt = 0, ly = 0, lp = 0.35, lw = 0, lt = 0, roll = 0, leg = 0.55, sg = -0.9, pull = 0, crouch = 0.8, jit = 0 }, 0.3 },
+	},
+	-- присел и прицелился, потом очередь: резинка ходит туда-сюда на каждом выстреле
+	pips = {
+		{ tw = -0.3, lean = 0.1, ry = 0.75, rp = 1.5, rw = 0, rt = 0, ly = -0.35, lp = 1.6, lw = 0, lt = 0, roll = 0, leg = -0.45, sg = 0, pull = 1, crouch = 0.6, jit = 1 },
+		{ tw = -0.3, lean = 0.05, ry = 0.75, rp = 1.5, rw = 0, rt = 0, ly = -0.35, lp = 1.6, lw = 0, lt = 0, roll = 0, leg = -0.45, sg = 0, pull = 1, crouch = 0.55, jit = 0.3 },
+		{ 0.05, 2.45, 0.35 },
+	},
 	crescent = {
 		{ tw = -0.75, lean = 0.08, ry = -1.25, rp = 1.5, rw = -1.4, rt = 0, ly = -0.5, lp = 1.1, lw = -0.4, lt = 0, roll = 1.57, leg = -0.35 },
 		{ tw = 0.85, lean = -0.22, ry = 1.15, rp = 1.4, rw = -1.45, rt = 0, ly = 0.5, lp = -0.7, lw = -0.4, lt = 0, roll = 1.57, leg = 0.6 },
@@ -592,7 +770,7 @@ local CUT, HOLD, SHEATHE = 0.1, 0.16, 0.2 -- взмах, задержка, ме�
 
 -- dir: куда бьём, герой на время удара поворачивается туда
 function Rig:slash(kind, wind, dir)
-	if not self.blades and not self.staff then
+	if not self.blades and not self.staff and not self.gardenerOn then
 		return self:castSkill()
 	end
 	self.swing = { kind = kind, wind = wind, t = 0, dir = dir and dir.Magnitude > 0.2 and dir.Unit or nil }
@@ -614,7 +792,12 @@ function Rig:swingPose(dt)
 	if time then
 		CUT, HOLD, SHEATHE = time[1], time[2], time[3]
 	end
-	if t < 0 then
+	local pre = POSES[w.kind].pre
+	if t < 0 and pre and w.t < pre[2] then
+		a, b, k = REST, pre[1], 1 - (1 - w.t / pre[2]) ^ 3
+	elseif t < 0 and pre then
+		a, b, k = pre[1], wind, 1 - (-t / math.max(0.05, w.wind - pre[2])) ^ 3
+	elseif t < 0 then
 		a, b, k = REST, wind, 1 - (-t / w.wind) ^ 3
 	elseif t < CUT then
 		a, b, k = wind, cut, (t / CUT) ^ 1.5
@@ -665,7 +848,7 @@ function Rig:step(dt, feet, speed)
 		local bob = moving and math.abs(math.cos(ph)) * 0.18 or math.sin(ph) * 0.05
 		local hit = math.sin(self.attack * math.pi)
 		local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
-		local root = feet * CF(0, bob * s, 0)
+		local root = feet * CF(0, (bob - (pose and pose.crouch or 0) * 0.35) * s, 0)
 		local lean = (moving and -0.16 or 0) - hit * 0.22
 		local twist = self.side * hit * 0.45
 		if pose then
@@ -695,6 +878,37 @@ function Rig:step(dt, feet, speed)
 		end
 		J.cape = torso * CF(0, 0.95 * s, 0.62 * s) * CFrame.Angles(0.12 + (moving and (self.blades and 0.3 or 0.6) or 0) + math.sin(ph * 0.7) * 0.06, 0, 0)
 		J.pick = J.armR
+		if self.gardenerOn then
+			-- присел: ноги расставлены шире
+			local cr = pose and pose.crouch or 0
+			J.legL *= CFrame.Angles(0, 0, -0.3 * cr)
+			J.legR *= CFrame.Angles(0, 0, 0.3 * cr)
+			local q = pose or REST
+			self.kick = math.min(1, self.kick + dt / 0.07)
+			local jit = (q.jit or 0) * 0.05
+			local shake = jit > 0 and CFrame.Angles(math.sin(ph * 41) * jit, 0, math.cos(ph * 37) * jit) or CF()
+			J.sling = J.armL * CF(0, -1.55 * s, 0) * CFrame.Angles(-math.pi / 2 + (q.sg or REST.sg), 0, 0) * shake
+			-- резинка: от концов вилки к кожаному кармашку. Натянута: кармашек в правой руке
+			local tipL, tipR = (J.sling * CF(-0.41 * s, 1.3 * s, 0)).Position, (J.sling * CF(0.41 * s, 1.3 * s, 0)).Position
+			local rest = (J.sling * CF(0, 1.2 * s, 0.3 * s)).Position
+			local hand = (J.armR * CF(0, -1.5 * s, 0)).Position
+			local pull = (q.pull or 0) * math.sqrt(self.kick)
+			local at = rest:Lerp(hand, pull)
+			J.pouch = CFrame.lookAt(at, at + (tipL + tipR) / 2 - at)
+			for i, tip in { tipL, tipR } do
+				local len = math.max(0.05, (at - tip).Magnitude)
+				self.bands[i].Size = V(0.09 * s, 0.09 * s, len)
+				J[i == 1 and "bandL" or "bandR"] = CFrame.lookAt((tip + at) / 2, at)
+			end
+			-- резинка светится тем ярче, чем сильнее натянута
+			local glow = 0.15 + 0.85 * pull
+			for _, b in self.bands do
+				b.Color = Color3.fromHex("8A5A20"):Lerp(Color3.fromHex("FFC34D"), glow)
+			end
+			if self.sprout then
+				self.sprout.Size = Vector3.one * 0.26 * s * (1 + 0.12 * math.sin(ph * 1.3))
+			end
+		end
 		if self.staff then
 			-- крутим посох вокруг руки, а потом мягко доводим до ближайшего целого оборота
 			local q = pose or REST
