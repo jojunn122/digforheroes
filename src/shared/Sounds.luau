@@ -48,6 +48,11 @@ Sounds.Lib = {
 	pebble = "rbxassetid://9118624415", -- Rock Impacts 2, мелкий камешек (Pro Sound Effects)
 	dirt = "rbxassetid://9118680950", -- Rocks Dirt Impacts In Ground 13, удар в землю (Pro Sound Effects)
 	sand = "rbxassetid://9118770617", -- Sand Silt 2, осыпается земля (Pro Sound Effects)
+	crackle = "rbxassetid://9112780462", -- Fireplace Constant Burning Flame 4, треск огня по кругу (Pro Sound Effects)
+	torch = "rbxassetid://9114446852", -- Fire Whoosh 15, короткая вспышка пламени (Pro Sound Effects)
+	fireblast = "rbxassetid://9114444052", -- Fire Whoosh 5, плотный удар огня (Pro Sound Effects)
+	sear = "rbxassetid://9114439212", -- Fire Whoosh 1, долгий шипящий выдох огня (Pro Sound Effects)
+	roar = "rbxassetid://9112780561", -- Fire Whoosh 1 Loop, гул пламени по кругу (Pro Sound Effects)
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
@@ -122,6 +127,24 @@ Sounds.Hero = {
 		x3 = { s("rock", 1.25, 0.55, 1.2), s("foliage", 1.2, 0.5, 1) }, -- последнее золотое семя
 		z1 = s("sand", 1.4, 0.35, 1), -- цветы рассыпаются
 		summon = { s("foliage", 1, 0.6, 1.4), s("bow", 1, 0.4, 0.6) },
+	},
+	Rukko = { -- огонь и танец. b1 = пожар (по кругу, гаснет плавно), g2 = гул торнадо (по кругу, растёт вместе с вихрем),
+		-- h2 = удар торнадо (играет через раз), k3 = удар ногой и запуск фаербола, h3 = взрыв первых двух, x3 = третий: ниже и мощнее
+		w1 = { s("torch", 1.3, 0.5), s("crackle", 1.6, 0.25, 0.4) }, -- поножи вспыхнули
+		s1 = { s("swoosh", 1.25, 0.5), s("torch", 0.95, 0.35) }, -- сальто
+		h1 = { s("quake", 1.05, 0.75), s("fireblast", 0.85, 0.6, 1.1), s("rock", 1.15, 0.4, 1) }, -- пятка в землю
+		b1 = s("crackle", 1, 0.32),
+		w2 = s("swish", 0.9, 0.45), -- колесо
+		s2 = { s("swoosh", 1.5, 0.4), s("swish", 1.3, 0.3) }, -- ноги раскручиваются
+		g2 = s("roar", 0.8, 0.55),
+		h2 = s("torch", 1.4, 0.22),
+		f2 = { s("fireblast", 1, 0.7, 1.1), s("bass", 1.1, 0.3) }, -- огненный цветок
+		w3 = s("sear", 0.9, 0.55, 1.3), -- столб огня
+		p3 = s("torch", 0.8, 0.45),
+		k3 = { s("fireblast", 1.3, 0.45, 0.9), s("swish", 1.3, 0.3) },
+		h3 = { s("quake", 1.15, 0.6), s("fireblast", 0.95, 0.5, 1), s("rock", 1.25, 0.35, 0.9) },
+		x3 = { s("quake", 0.72, 0.9), s("rock", 0.8, 0.6, 1.6), s("bass", 0.75, 0.45), s("sear", 0.7, 0.5, 1.6) },
+		summon = { s("torch", 1, 0.55), s("crackle", 1.2, 0.35, 1.4) },
 	},
 	Skarn = { -- лёд и дух из фонаря
 		w1 = s("swish", 0.8, 0.5),

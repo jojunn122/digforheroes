@@ -54,6 +54,8 @@ Heroes.Elements = {
 --   | pips (очередь семян из рогатки, прицел можно вести)
 --   staff (жёлтый посох всегда в руке), coat (дождевик с капюшоном, сапоги, барометр)
 --   gardener (Bramble: борода в косах, шляпа-лист, камзол, деревянная нога, теплица за спиной, рогатка)
+--   dancer (Rukko: длинная коса с тлеющим кончиком, накидка из лоскутов на одно плечо, полосатые штаны, кушак с маской солнца, поножи-печки)
+--   | bonfire (сальто и пятка в землю, потом пожар) | cyclone (стойка на руках, огненное торнадо вокруг себя) | suns (завис в воздухе, три фаербола)
 -- Скиллов может быть два или три: третий на клавише R.
 Heroes.List = {
 	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
@@ -80,6 +82,11 @@ Heroes.List = {
 		look = { hair = "none", hc = "C0662B", skin = "E9B98F", top = "1E9C8F", bot = "4E3B2A", acc = "B87333",
 			gardener = true },
 		skills = { { name = "Seedling Siege", kind = "seedling" }, { name = "Harbor Breaker", kind = "harbor" }, { name = "Thousand Pip Storm", kind = "pips" } },
+	},
+	{ id = "Rukko", title = "Bonfire Dancer", world = 1, rarity = 4, element = "Fire",
+		look = { hair = "none", hc = "241612", skin = "8A5536", top = "6B2A57", bot = "EAD9B8", acc = "C98A3A",
+			dancer = true },
+		skills = { { name = "Falling Bonfire", kind = "bonfire" }, { name = "Carnival Cyclone", kind = "cyclone" }, { name = "Three Suns", kind = "suns" } },
 	},
 }
 

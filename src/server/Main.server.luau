@@ -483,7 +483,7 @@ function H.skill(player, s, p, i, target)
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
 	-- cap: сколько урона залпа может получить одна цель
 	local tally = sk.cap and { got = {}, cap = sk.cap * dmg } or nil
-	local function strike(shapes, dmg)
+	local function strike(shapes, dmg, tally)
 		if sessions[player] ~= s then
 			return
 		end
@@ -507,16 +507,49 @@ function H.skill(player, s, p, i, target)
 		pips = { aim = target, base = target, last = 0, stop = now + delay + shapes[#shapes].t + 0.1 }
 		s.pips = pips
 	end
+	-- пожар Falling Bonfire: у игрока горит не больше Balance.Burn.max пожаров, самый старый гаснет
+	local burn
+	if shapes[#shapes].burn then
+		burn = { on = true }
+		s.burns = s.burns or {}
+		s.burnSeen = s.burnSeen or {}
+		table.insert(s.burns, burn)
+		while #s.burns > Balance.Burn.max do
+			table.remove(s.burns, 1).on = false
+		end
+		task.delay(delay + shapes[#shapes].till, function()
+			burn.on = false
+			local at = table.find(s.burns, burn)
+			if at then
+				table.remove(s.burns, at)
+			end
+		end)
+	end
 	for _, one in SkillShapes.strikes(shapes) do
 		task.delay(delay + one.t, function()
 			local list = one.shapes
+			local first = list[1]
+			-- пожар и торнадо гаснут, если игрок сменил героя
+			if (first.burn or first.spin) and current(p) ~= id then
+				return
+			end
+			if first.burn then
+				if not burn.on then
+					return
+				end
+				-- одна цель горит не чаще раза в Burn.gap, даже если пожары перекрылись. Общий cap скилла тот же
+				return strike(list, dmg * one.m, {
+					got = tally and tally.got or {}, cap = tally and tally.cap or math.huge,
+					seen = s.burnSeen, now = os.clock(), gap = Balance.Burn.gap,
+				})
+			end
 			if pips and pips.aim ~= pips.base then
 				list = {}
 				for _, sh in one.shapes do
 					table.insert(list, { a = pips.aim + sh.off, r = sh.r })
 				end
 			end
-			strike(list, dmg * one.m)
+			strike(list, dmg * one.m, tally)
 		end)
 	end
 end

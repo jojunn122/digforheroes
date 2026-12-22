@@ -385,6 +385,10 @@ function WB:skill(key, shapes, dmg, tally)
 		if d > 0 then
 			self:hurtMob(key, m, d)
 		end
+		local to = m.alive and SkillShapes.pull(shapes, m, self.boss)
+		if to then
+			m.pos = to
+		end
 	end
 end
 

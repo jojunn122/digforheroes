@@ -295,8 +295,41 @@ function Rig.new(look, colors, scale)
 	end
 
 	local skin, top, bot, acc = look.skin, look.top, look.bot, look.acc
+	if look.dancer then
+		-- у танцора голый торс: top (сливовый) идёт на накидку
+		top = skin
+	end
 	-- ноги
 	for _, side in { { "legL", -1 }, { "legR", 1 } } do
+		if look.dancer then
+			-- широкие полосатые штаны, бронзовые поножи-печки: в прорезях видно пламя. Сандалия с ремешком
+			local j, x = side[1], side[2]
+			local fabric, metal = { mat = Enum.Material.Fabric }, { mat = Enum.Material.Metal }
+			add(self, j, V(1.12, 1.2, 1.14), CF(0, -0.55, 0), bot, { shadow = true, mat = Enum.Material.Fabric })
+			for k, y in { -0.18, -0.55, -0.92 } do
+				add(self, j, V(1.16, 0.12, 1.18), CF(0, y, 0), k == 2 and "6B2A57" or "C8452F", fabric)
+			end
+			add(self, j, V(1.24, 0.22, 1.24), CF(0, -1.12, 0), bot, fabric)
+			add(self, j, V(0.94, 0.6, 0.96), CF(0, -1.5, 0), "A66A2E", { shadow = true, mat = Enum.Material.Metal })
+			add(self, j, V(1.02, 0.09, 1.04), CF(0, -1.22, 0), "D29A4A", metal)
+			add(self, j, V(1.0, 0.08, 1.02), CF(0, -1.79, 0), "6E421C", metal)
+			self.stoves = self.stoves or {}
+			for _, y in { -1.38, -1.5, -1.62 } do
+				table.insert(self.stoves, add(self, j, V(0.56, 0.055, 0.05), CF(0, y, -0.485), "FF8A2E", { mat = neon }))
+			end
+			for _, z in { -0.18, 0.18 } do
+				table.insert(self.stoves, add(self, j, V(0.05, 0.34, 0.1), CF(x * 0.475, -1.5, z), "FF8A2E", { mat = neon }))
+			end
+			for _, sx in { -0.36, 0.36 } do
+				add(self, j, V(0.1, 0.1, 0.1), CF(sx, -1.3, -0.49), "D29A4A", { shape = Enum.PartType.Ball, mat = Enum.Material.Metal })
+			end
+			add(self, j, V(0.32, 0.17, 0.17), CF(x * 0.36, -1.22, 0.4) * CFrame.Angles(0, 0, rad(90)), "6E421C", { shape = Enum.PartType.Cylinder, mat = Enum.Material.Metal })
+			add(self, j, V(0.8, 0.22, 1.22), CF(0, -1.88, -0.14), skin)
+			self.feet = self.feet or {}
+			self.feet[x < 0 and "L" or "R"] = add(self, j, V(0.86, 0.08, 1.3), CF(0, -1.97, -0.14), "5A2E1E")
+			add(self, j, V(0.84, 0.07, 0.2), CF(0, -1.8, -0.5), "C9963A", fabric)
+			continue
+		end
 		if look.gardener then
 			-- левая нога в сапоге, правая деревянная: из неё растёт живая веточка
 			local wood, boot = { mat = Enum.Material.Wood }, "3B2A1E"
@@ -388,6 +421,49 @@ function Rig.new(look, colors, scale)
 		for _, x in { -0.55, 0.55 } do
 			add(self, "torso", V(0.24, 0.1, 1.15), CF(x, 0.97, 0.15), "5A3A20")
 		end
+	elseif look.dancer then
+		-- голый торс с узорами углём. Накидка из лоскутов на левое плечо: спереди наискось до бедра, сзади полы (они на цепочке,
+		-- двигаются сами в Rig:dancerStep). Широкий золотой кушак с узлом и маской солнца
+		local plum, plum2, plum3, coral, ochre = look.top, "8E3B72", "4A1C3C", "B8503F", "C9963A"
+		local coal, gold, gold2 = "2B2220", "E2A93B", "B07A22"
+		local fabric, metal = { mat = Enum.Material.Fabric }, { mat = Enum.Material.Metal }
+		for _, x in { -1, 1 } do
+			add(self, "torso", V(0.78, 0.5, 0.06), CF(x * 0.47, 0.38, -0.5), "7C4A2E")
+		end
+		add(self, "torso", V(0.07, 0.95, 0.05), CF(0, -0.15, -0.51), "7C4A2E")
+		-- угольные узоры на правой стороне груди и на животе
+		for _, o in { { 0.56, 0.05, 26, 0.6 }, { 0.78, 0.18, -22, 0.45 }, { 0.32, -0.35, 60, 0.5 }, { 0.62, -0.42, -55, 0.36 } } do
+			add(self, "torso", V(0.07, o[4], 0.05), CF(o[1], o[2], -0.53) * CFrame.Angles(0, 0, rad(o[3])), coal)
+		end
+		-- накидка спереди: три лоскута наискось, золотая застёжка на плече, кайма
+		for i, o in { { -0.55, 0.55, plum, 0.75 }, { -0.18, 0.05, plum2, 0.66 }, { 0.12, -0.38, coral, 0.5 } } do
+			add(self, "torso", V(0.66, o[4], 0.08), CF(o[1], o[2], -0.54) * CFrame.Angles(0, 0, rad(-38)), o[3], fabric)
+			if i < 3 then
+				add(self, "torso", V(0.05, o[4] * 0.8, 0.09), CF(o[1] + 0.3, o[2] + 0.08, -0.55) * CFrame.Angles(0, 0, rad(-38)), ochre, fabric)
+			end
+		end
+		add(self, "torso", V(1.0, 0.36, 1.2), CF(-0.62, 0.9, 0.02) * CFrame.Angles(0, 0, rad(10)), plum, { shadow = true, mat = Enum.Material.Fabric })
+		add(self, "torso", V(0.6, 0.18, 1.24), CF(-0.95, 0.72, 0.02) * CFrame.Angles(0, 0, rad(28)), plum3, fabric)
+		add(self, "torso", V(0.3, 0.3, 0.3), CF(-0.3, 0.78, -0.6), gold, { shape = Enum.PartType.Ball, mat = Enum.Material.Metal })
+		add(self, "torso", V(0.14, 0.14, 0.14), CF(-0.3, 0.78, -0.76), "FF8A2E", { shape = Enum.PartType.Ball, mat = neon })
+		-- кушак: широкая лента, две тёмные полосы, узел на правом боку
+		add(self, "torso", V(2.12, 0.5, 1.14), CF(0, -0.74, 0), gold, { mat = Enum.Material.Fabric })
+		for _, y in { -0.53, -0.95 } do
+			add(self, "torso", V(2.15, 0.07, 1.17), CF(0, y, 0), gold2, fabric)
+		end
+		add(self, "torso", V(0.44, 0.44, 0.44), CF(0.82, -0.78, -0.42), gold2, { shape = Enum.PartType.Ball, mat = Enum.Material.Fabric })
+		-- маска солнца на кушаке: диск, восемь лучей, глаза и улыбка
+		local mask = CF(0, -0.74, -0.62)
+		add(self, "torso", V(0.08, 0.6, 0.6), mask * CFrame.Angles(0, rad(90), 0), "F2C14E", { shape = Enum.PartType.Cylinder, mat = Enum.Material.Metal })
+		for i = 0, 7 do
+			local a = i / 8 * math.pi * 2
+			add(self, "torso", V(0.11, 0.2, 0.05), mask * CF(math.cos(a) * 0.4, math.sin(a) * 0.4, 0.01) * CFrame.Angles(0, 0, a - math.pi / 2), "FFD86B", metal)
+		end
+		for _, x in { -0.1, 0.1 } do
+			add(self, "torso", V(0.11, 0.045, 0.04), mask * CF(x, 0.06, -0.05) * CFrame.Angles(0, 0, rad(x > 0 and -15 or 15)), "5A2A12")
+			add(self, "torso", V(0.07, 0.07, 0.04), mask * CF(x * 1.6, -0.06, -0.045), "E0683A")
+		end
+		add(self, "torso", V(0.2, 0.045, 0.04), mask * CF(0, -0.12, -0.05), "5A2A12")
 	elseif look.skull then
 		-- белый ворот, куртка распахнута, видны рёбра
 		add(self, "torso", V(2.15, 0.4, 1.25), CF(0, 0.92, 0), "F2F6F7", { mat = Enum.Material.Fabric })
@@ -411,6 +487,20 @@ function Rig.new(look, colors, scale)
 				add(self, side[1], V(0.8, 0.32, 0.85), CF(0, 0.12 - i * 0.32, 0), look.sleeve[i % 2 + 1])
 			end
 			add(self, side[1], V(0.72, 0.6, 0.76), CF(0, -1.3, 0), skin)
+			continue
+		end
+		if look.dancer then
+			-- голые руки с узорами углём, три латунных кольца на запястье
+			local j, x = side[1], side[2]
+			add(self, j, V(0.78, 1.32, 0.8), CF(0, -0.46, 0), skin, { shadow = true })
+			add(self, j, V(0.05, 0.5, 0.1), CF(x * 0.39, -0.28, -0.1) * CFrame.Angles(0, 0, rad(x * 12)), "2B2220")
+			add(self, j, V(0.05, 0.36, 0.1), CF(x * 0.39, -0.74, 0.14) * CFrame.Angles(0, 0, rad(-x * 16)), "2B2220")
+			add(self, j, V(0.56, 0.05, 0.05), CF(0, -0.58, -0.41) * CFrame.Angles(0, 0, rad(20)), "2B2220")
+			add(self, j, V(0.4, 0.05, 0.05), CF(0, -0.82, -0.41) * CFrame.Angles(0, 0, rad(-20)), "2B2220")
+			for k, y in { -1.08, -1.22, -1.36 } do
+				add(self, j, V(0.84, 0.08, 0.86), CF(0, y, 0) * CFrame.Angles(0, 0, rad((k - 2) * 6)), "D8B04A", { mat = Enum.Material.Metal })
+			end
+			add(self, j, V(0.72, 0.5, 0.75), CF(0, -1.6, 0), skin)
 			continue
 		end
 		if look.gardener then
@@ -466,6 +556,9 @@ function Rig.new(look, colors, scale)
 	hairs[look.hair or "none"](self, look.hc, look)
 	if look.gardener then
 		self:gardener(look)
+	end
+	if look.dancer then
+		self:dancer(look)
 	end
 	if look.hat and not look.gardener then
 		-- пиратская треуголка
@@ -662,6 +755,69 @@ function Rig:kickSling()
 	self.kick = 0
 end
 
+-- RUKKO: гладко зачёсанные тёмные волосы, длинная коса до пояса с тлеющим кончиком, серьги-кольца, угольные штрихи на щеках.
+-- Коса, полы накидки и концы кушака: цепочки точек (self.chains), они тянутся за телом с запозданием
+function Rig:dancer(look)
+	local hc = look.hc
+	local neon = Enum.Material.Neon
+	local gold = { mat = Enum.Material.Metal }
+	add(self, "head", V(1.56, 0.36, 1.48), CF(0, 0.6, 0.02), hc)
+	add(self, "head", V(1.56, 1.0, 0.3), CF(0, 0.12, 0.62), hc)
+	add(self, "head", V(1.5, 0.16, 0.32), CF(0, 0.7, -0.58), hc)
+	for _, x in { -1, 1 } do
+		add(self, "head", V(0.16, 0.62, 1.05), CF(x * 0.76, 0.24, 0.18), hc)
+		add(self, "head", V(0.05, 0.24, 0.24), CF(x * 0.79, -0.32, -0.02), "E2A93B", { shape = Enum.PartType.Cylinder, mat = Enum.Material.Metal })
+		add(self, "head", V(0.22, 0.05, 0.04), CF(x * 0.5, -0.3, -0.71) * CFrame.Angles(0, 0, rad(x * 10)), "2B2220")
+	end
+	add(self, "head", V(0.22, 0.3, 0.16), CF(0, -0.18, -0.78), "7A4A2E")
+	add(self, "head", V(0.42, 0.3, 0.3), CF(0, 0.05, 0.82), "E2A93B", gold) -- золотое кольцо у основания косы
+	-- коса: 6 кусков, у каждого второй слой под углом, чтобы читалось плетение
+	local braid = { n = 7, len = 0.5, damp = 0.9, grav = 46, joints = {}, p = {}, o = {} }
+	for i = 1, 6 do
+		local j = "braid" .. i
+		local w = 0.38 - i * 0.025
+		braid.joints[i] = j
+		add(self, j, V(w, w, 0.54), CF(), hc)
+		add(self, j, V(w * 0.8, w * 1.12, 0.36), CF(0, 0, 0.06) * CFrame.Angles(0, 0, rad(45)), "3A2419")
+		if i == 3 or i == 5 then
+			add(self, j, V(w + 0.08, w + 0.08, 0.1), CF(0, 0, 0.12), "E2A93B", gold)
+		end
+	end
+	-- кончик тлеет, как уголь
+	add(self, "braidTip", V(0.3, 0.3, 0.3), CF(), "3A2A22", { shape = Enum.PartType.Ball })
+	self.ember = add(self, "braidTip", V(0.24, 0.24, 0.24), CF(0, 0, 0.1), "FF6A1E", { shape = Enum.PartType.Ball, mat = neon })
+	-- полы накидки сзади: 3 куска по два лоскута, по краю бахрома
+	local cloth = { mat = Enum.Material.Fabric }
+	local mantle = { n = 4, len = 0.72, damp = 0.88, grav = 34, joints = {}, p = {}, o = {}, wide = true }
+	local patches = { { look.top, "8E3B72" }, { "4A1C3C", "B8503F" }, { "8E3B72", look.top } }
+	for i = 1, 3 do
+		local j = "mantle" .. i
+		mantle.joints[i] = j
+		add(self, j, V(0.66, 0.1, 0.8), CF(-0.32, 0, 0), patches[i][1], { shadow = i == 1, mat = Enum.Material.Fabric })
+		add(self, j, V(0.62, 0.1, 0.78), CF(0.3, 0, 0.02), patches[i][2], cloth)
+		add(self, j, V(0.04, 0.12, 0.7), CF(-0.01, 0, 0), "C9963A", cloth)
+	end
+	for _, x in { -0.45, -0.15, 0.15, 0.45 } do
+		add(self, "mantle3", V(0.12, 0.08, 0.3), CF(x, 0, 0.5), "C9963A", cloth)
+	end
+	-- два конца кушака на правом боку
+	local sashA = { n = 3, len = 0.44, damp = 0.86, grav = 40, joints = { "sashA1", "sashA2" }, p = {}, o = {} }
+	local sashB = { n = 3, len = 0.36, damp = 0.86, grav = 40, joints = { "sashB1", "sashB2" }, p = {}, o = {} }
+	for _, c in { sashA, sashB } do
+		for i, j in c.joints do
+			add(self, j, V(0.3, 0.08, c.len + 0.06), CF(), i == 1 and "E2A93B" or "B07A22", cloth)
+		end
+	end
+	add(self, "sashA2", V(0.34, 0.1, 0.12), CF(0, 0, 0.24), "F2C14E", gold)
+	self.chains = { braid = braid, mantle = mantle, sashA = sashA, sashB = sashB }
+	self.dancerOn, self.heat = true, 0
+end
+
+-- огонь в поножах: 0 = тлеет, 1 = раскалились. Fx ставит цель, модель плавно доводит
+function Rig:setHeat(k)
+	self.heatGoal = k
+end
+
 -- трещины колосса: бирюзовые, в третьей фазе красные
 function Rig:setCracks(color)
 	for _, p in self.cracks or {} do
@@ -826,6 +982,298 @@ function Rig:castSkill()
 	self.cast = 0
 end
 
+-------------------------------------------------------------------------------
+-- ТАНЕЦ RUKKO. Поза = числа: y (подъём), z (вперёд), flip (сальто, + = назад), yaw (вращение), roll (колесо),
+-- lean (наклон вперёд), tw (поворот торса), head (кивок), lL/lR (нога вперёд), sL/sR (нога в сторону),
+-- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
+-- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
+local PI, TAU = math.pi, math.pi * 2
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat" }
+local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
+local function K(t, pose)
+	local out = table.clone(DSTAND)
+	for k, v in pose do
+		out[k] = v
+	end
+	return { t, out }
+end
+local Shapes = require(script.Parent.SkillShapes)
+-- w: замах, e: когда торнадо раскрывается цветком (только cyclone)
+local DANCES = {
+	-- присел, поножи разгорелись, прыжок, сальто назад, нога рисует колесо и пяткой в землю
+	bonfire = function(w)
+		local hit = w + Shapes.FlipUp + Shapes.FlipDown
+		local up = w + Shapes.FlipUp
+		return {
+			K(0, {}),
+			K(w * 0.75, { y = -0.55, lean = 0.42, aL = -0.7, aR = -0.7, oL = 0.35, oR = 0.35, lL = 0.25, lR = 0.25, sL = 0.22, sR = 0.22, heat = 1 }),
+			K(w + 0.06, { y = 1.3, flip = 0.5, lean = -0.1, aL = 2.7, aR = 2.7, oL = 0.25, oR = 0.25, lL = -0.15, lR = -0.15, heat = 1 }),
+			K(w + Shapes.FlipUp * 0.55, { y = 4.7, flip = PI, aL = 1.3, aR = 1.3, oL = 0.6, oR = 0.6, lL = 1.9, lR = 1.7, heat = 1 }),
+			K(up, { y = 4.3, flip = TAU - 0.35, lR = 2.5, lL = -0.1, aL = 0.6, aR = -0.4, oL = 1.0, oR = 0.9, heat = 1 }),
+			K(hit, { y = 0.05, flip = TAU - 0.45, lean = 0.35, lR = 0.95, lL = -0.55, aL = -0.9, aR = -0.9, oL = 0.9, oR = 0.9, sL = 0.25, heat = 1 }),
+			K(hit + 0.3, { y = -0.4, flip = TAU - 0.35, lean = 0.3, lR = 0.8, lL = -0.6, aL = -0.7, aR = -0.6, oL = 0.8, oR = 0.8, heat = 0.8 }),
+			K(hit + 0.85, { flip = TAU, heat = 0.4 }),
+		}
+	end,
+	-- колесо, встал на руки, ноги раскручиваются, в конце резко в стороны и мягко на ноги
+	cyclone = function(w, e)
+		local t0, t1 = w + 0.15, e - 0.08
+		local revs = math.max(3, math.floor((t1 - t0) * 3.6 + 0.5))
+		local keys = {
+			K(0, {}),
+			K(w * 0.35, { roll = -0.9, y = 0.35, oL = 1.5, oR = 1.5, sL = 0.5, sR = 0.5, lean = 0.1 }),
+			K(w * 0.75, { roll = -2.3, y = 1.1, oL = 2.8, oR = 2.8, sL = 0.75, sR = 0.75, heat = 0.6 }),
+			K(t0, { roll = -PI, y = 1.35, oL = PI - 0.2, oR = PI - 0.2, sL = 0.95, sR = 0.95, aL = 0, aR = 0, heat = 0.9 }),
+		}
+		-- скорость растёт плавно: угол как степень времени, кадры часто, поэтому без рывков на стыке кругов
+		for i = 1, 6 do
+			local f = i / 6
+			table.insert(keys, K(t0 + (t1 - t0) * f, { roll = -PI, y = 1.35 + 0.08 * math.sin(i * 1.7), yaw = TAU * revs * f ^ 1.5, oL = PI - 0.2, oR = PI - 0.2,
+				sL = 0.95 + 0.3 * f, sR = 0.95 + 0.3 * f, lL = 0.25 * math.sin(i * 2.1), lR = -0.25 * math.sin(i * 2.1), aL = 0, aR = 0, heat = 1 }))
+		end
+		table.insert(keys, K(e, { roll = -PI, y = 1.3, yaw = TAU * revs + 1.2, oL = PI - 0.3, oR = PI - 0.3, sL = 1.6, sR = 1.6, aL = 0, aR = 0, heat = 1 }))
+		table.insert(keys, K(e + 0.28, { roll = -1.6 * PI, y = 1.0, yaw = TAU * revs + 2.6, oL = 2.0, oR = 2.0, sL = 0.8, sR = 0.8, heat = 0.8 }))
+		table.insert(keys, K(e + 0.55, { roll = -TAU, y = -0.2, yaw = TAU * (revs + 1), lean = 0.25, oL = 0.8, oR = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }))
+		table.insert(keys, K(e + 0.9, { roll = -TAU, yaw = TAU * (revs + 1), heat = 0.4 }))
+		return keys
+	end,
+	-- взлёт на столбе огня, три удара ногами в воздухе: с разворота, с сальто, двумя сразу. Потом плавно вниз
+	suns = function(w)
+		local L1 = w + Shapes.SunGo
+		local L2, L3 = L1 + Shapes.SunGap, L1 + 2 * Shapes.SunGap
+		local H = Shapes.Hover - 0.5
+		return {
+			K(0, {}),
+			K(w * 0.4, { y = -0.45, lean = 0.35, aL = -0.6, aR = -0.6, oL = 0.4, oR = 0.4, heat = 1 }),
+			K(w, { y = H - 0.8, lean = -0.05, aL = 0.5, aR = 0.5, oL = 1.3, oR = 1.3, lL = 0.25, lR = -0.25, heat = 1 }),
+			K(L1 - 0.16, { y = H, yaw = -1.0, lR = -0.5, lL = 0.3, oL = 1.4, oR = 1.1, heat = 1 }),
+			K(L1, { y = H + 0.2, yaw = TAU - 0.3, lR = 1.7, sR = 0.9, lean = -0.25, oL = 1.5, oR = 0.8, heat = 1 }),
+			K(L1 + 0.22, { y = H, yaw = TAU, lR = 0.3, sR = 0.2, oL = 1.2, oR = 1.2, heat = 1 }),
+			K(L2 - 0.2, { y = H + 0.3, yaw = TAU, lL = 0.6, lR = 0.6, heat = 1 }),
+			K(L2 - 0.1, { y = H + 0.6, yaw = TAU, flip = -PI, lL = 1.7, lR = 1.7, aL = 1.0, aR = 1.0, heat = 1 }),
+			K(L2, { y = H + 0.3, yaw = TAU, flip = -TAU + 0.55, lR = 2.1, lL = 0.2, aL = -0.5, aR = -0.5, oL = 1, oR = 1, heat = 1 }),
+			K(L2 + 0.22, { y = H, yaw = TAU, flip = -TAU, lR = 0.3, lL = 0.1, heat = 1 }),
+			K(L3 - 0.2, { y = H + 0.8, yaw = TAU, flip = -TAU, lL = 1.5, lR = 1.5, lean = 0.3, aL = 2.5, aR = 2.5, oL = 0.4, oR = 0.4, heat = 1 }),
+			K(L3, { y = H, yaw = TAU, flip = -TAU, lL = -0.15, lR = -0.15, sL = 0.15, sR = 0.15, lean = -0.15, aL = -0.7, aR = -0.7, oL = 1.0, oR = 1.0, heat = 1 }),
+			K(L3 + 0.3, { y = H + 0.1, yaw = TAU, flip = -TAU, oL = 1.2, oR = 1.2, heat = 0.9 }),
+			K(L3 + 0.9, { y = H * 0.5, yaw = TAU, flip = -TAU, oL = 0.9, oR = 0.9, lL = 0.2, lR = -0.1, heat = 0.7 }),
+			K(L3 + 1.4, { y = -0.3, yaw = TAU, flip = -TAU, lean = 0.25, heat = 0.6 }),
+			K(L3 + 1.75, { yaw = TAU, flip = -TAU, heat = 0.4 }),
+		}
+	end,
+}
+
+-- kind: bonfire | cyclone | suns, wind: замах, dir: куда смотреть, e: см. DANCES
+function Rig:dance(kind, wind, dir, e)
+	local make = DANCES[kind]
+	if not make or not self.dancerOn then
+		return self:castSkill()
+	end
+	local keys = make(wind, e)
+	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and dir.Magnitude > 0.2 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
+end
+
+-- поза в момент t
+local function sample(keys, t)
+	local n = #keys
+	if t <= keys[1][1] then
+		return keys[1][2]
+	elseif t >= keys[n][1] then
+		return keys[n][2]
+	end
+	local i = 1
+	while keys[i + 1][1] < t do
+		i += 1
+	end
+	local k0, k1, k2, k3 = keys[i - 1], keys[i], keys[i + 1], keys[i + 2]
+	local t1, t2 = k1[1], k2[1]
+	local h = t2 - t1
+	local u = (t - t1) / h
+	local u2, u3 = u * u, u * u * u
+	local a, b, c, d = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2
+	local out = {}
+	for _, f in DFIELDS do
+		local v1, v2 = k1[2][f] or 0, k2[2][f] or 0
+		local m1 = k0 and ((v2 - (k0[2][f] or 0)) / (t2 - k0[1])) or 0
+		local m2 = k3 and (((k3[2][f] or 0) - v1) / (k3[1] - t1)) or 0
+		out[f] = a * v1 + b * h * m1 + c * v2 + d * h * m2
+	end
+	return out
+end
+
+local function mix(p, q, k)
+	if k <= 0 then
+		return p
+	elseif k >= 1 then
+		return q
+	end
+	local out = {}
+	for _, f in DFIELDS do
+		local a, b = p[f] or 0, q[f] or 0
+		out[f] = a + (b - a) * k
+	end
+	return out
+end
+
+-- цепочка точек за anchor: инерция, тяжесть, длина звена. keep(p): не пускает внутрь тела
+local function chainStep(c, anchor, dt, len, keep)
+	local pts, old = c.p, c.o
+	if not pts[1] or (pts[1] - anchor).Magnitude > 25 then
+		for i = 1, c.n do
+			pts[i] = anchor - V(0, len * (i - 1), 0)
+			old[i] = pts[i]
+		end
+	end
+	pts[1], old[1] = anchor, anchor
+	if dt <= 0 then
+		return pts
+	end
+	local g = V(0, -c.grav * len * dt * dt, 0)
+	for i = 2, c.n do
+		local p = pts[i]
+		local v = (p - old[i]) * c.damp
+		old[i] = p
+		pts[i] = p + v + g
+	end
+	for _ = 1, 2 do
+		for i = 2, c.n do
+			local d = pts[i] - pts[i - 1]
+			local m = d.Magnitude
+			if m > 1e-4 then
+				pts[i] = pts[i - 1] + d * (len / m)
+			end
+			if keep then
+				pts[i] = keep(pts[i])
+			end
+		end
+	end
+	return pts
+end
+
+-- поза танцора: стойка, шаг, удар по блоку и танец скилла плавно перетекают друг в друга
+function Rig:dancerStep(dt, feet, speed)
+	local s, J, ph = self.scale, self.frames, self.phase
+	local moving = speed > 0.5
+	self.walkW = (self.walkW or 0) + ((moving and 1 or 0) - (self.walkW or 0)) * math.min(1, dt * 8)
+	local sw = math.sin(ph)
+	-- танцующая стойка: качается с ноги на ногу, руки ведут
+	local idle = {
+		y = 0.05 * math.sin(ph * 2) - 0.05, tw = 0.16 * sw, roll = 0.05 * sw, lean = 0.04, head = -0.05 * sw,
+		aL = 0.35 + 0.12 * math.sin(ph + 1), aR = -0.2 + 0.12 * sw, oL = 0.45, oR = 0.55 + 0.1 * math.sin(ph * 2),
+		lL = 0.12 * sw, lR = -0.12 * sw, sL = 0.14, sR = 0.14,
+	}
+	local walk = { y = math.abs(math.cos(ph)) * 0.18, lean = 0.16, lL = sw * 0.8, lR = -sw * 0.8, aL = -sw * 0.75, aR = sw * 0.75, oL = 0.15, oR = 0.15, tw = 0.1 * sw }
+	local base = mix(idle, walk, self.walkW)
+	-- удар по блоку: рука вперёд, поворот плеч
+	local hit = math.sin(self.attack * math.pi)
+	local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
+	if hit > 0 or cast > 0 then
+		base = table.clone(base)
+		base.tw += self.side * hit * 0.45
+		base.lean += hit * 0.22
+		if self.side > 0 then
+			base.aR += hit * 1.9
+		else
+			base.aL += hit * 1.9
+		end
+		base.aL += cast * 2.7
+		base.aR += cast * 2.7
+	end
+	local d = self.dancing
+	local P = base
+	if d then
+		d.t += dt
+		local q = sample(d.keys, d.t)
+		self.lastDance = q
+		P = mix(base, q, math.min(1, d.t / 0.12))
+		if d.dir then
+			feet = CFrame.lookAt(feet.Position, feet.Position + d.dir)
+			self.danceDir = d.dir
+		end
+		if d.t >= d.stop then
+			self.dancing, self.fadeOut = nil, 0
+		end
+	elseif self.lastDance and (self.fadeOut or 1) < 1 then
+		-- после танца плавно возвращаемся в стойку (углы в кадрах кратны полному обороту: тот же вид)
+		self.fadeOut += dt / 0.25
+		local last = table.clone(self.lastDance)
+		for _, f in { "flip", "yaw", "roll" } do
+			last[f] = ((last[f] or 0) + PI) % TAU - PI
+		end
+		P = mix(last, base, self.fadeOut)
+		if self.danceDir then
+			local k = math.clamp(self.fadeOut, 0, 1)
+			local dir = feet.LookVector:Lerp(self.danceDir, 1 - k)
+			if dir.Magnitude > 0.1 then
+				feet = CFrame.lookAt(feet.Position, feet.Position + dir)
+			end
+		end
+	end
+	local h = 2 * s
+	local root = feet * CF(0, math.max(P.y or 0, -0.6) * s + h, (P.z or 0) * s) * CFrame.Angles(0, P.yaw or 0, 0) * CFrame.Angles(P.flip or 0, 0, 0) * CFrame.Angles(0, 0, P.roll or 0) * CF(0, -h, 0)
+	local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(-(P.lean or 0), P.tw or 0, 0) * CF(0, 0.95 * s, 0)
+	J.root, J.torso = root, torso
+	J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles((P.head or 0) + (P.lean or 0) * 0.4, -(P.tw or 0) * 0.4, 0)
+	J.legL = root * CF(-0.5 * s, 2 * s, 0) * CFrame.Angles(P.lL or 0, 0, -(P.sL or 0))
+	J.legR = root * CF(0.5 * s, 2 * s, 0) * CFrame.Angles(P.lR or 0, 0, P.sR or 0)
+	J.armL = torso * CF(-1.4 * s, 0.6 * s, 0) * CFrame.Angles(P.aL or 0, 0, -(P.oL or 0))
+	J.armR = torso * CF(1.4 * s, 0.6 * s, 0) * CFrame.Angles(P.aR or 0, 0, P.oR or 0)
+	J.cape, J.pick = torso, J.armR
+	-- жар поножей: из танца или от Fx, плавно, с мерцанием
+	local goal = math.max(P.heat or 0, self.heatGoal or 0, 0.18)
+	self.heat += (goal - self.heat) * math.min(1, dt * 6)
+	local fl = 0.85 + 0.15 * math.sin(ph * 13 + math.sin(ph * 7))
+	local hot = Color3.fromHex("6E2A10"):Lerp(Color3.fromHex("FFC24A"), math.clamp(self.heat * fl, 0, 1))
+	for _, p in self.stoves do
+		p.Color = hot
+	end
+	self.ember.Color = Color3.fromHex("C2183F"):Lerp(Color3.fromHex("FFB347"), 0.5 + 0.5 * math.sin(ph * 5 + math.sin(ph * 3)))
+	-- коса, полы накидки и концы кушака
+	local function behind(z)
+		return function(p)
+			local r = torso:PointToObjectSpace(p)
+			if r.Z < z * s and r.Y > -2.6 * s and r.Y < 1.4 * s and math.abs(r.X) < 1.2 * s then
+				return torso * V(r.X, r.Y, z * s)
+			end
+			return p
+		end
+	end
+	local function outside(x)
+		return function(p)
+			local r = torso:PointToObjectSpace(p)
+			if r.X < x * s and r.Y < -0.6 * s then
+				return torso * V(x * s, r.Y, r.Z)
+			end
+			return p
+		end
+	end
+	local C = self.chains
+	local list = {
+		{ C.braid, (J.head * CF(0, 0.05 * s, 0.9 * s)).Position, behind(0.62), torso.UpVector },
+		{ C.mantle, (torso * CF(-0.3 * s, 0.88 * s, 0.64 * s)).Position, behind(0.62), torso.LookVector },
+		{ C.sashA, (torso * CF(1.04 * s, -0.86 * s, -0.3 * s)).Position, outside(1.04), torso.RightVector },
+		{ C.sashB, (torso * CF(0.98 * s, -0.9 * s, -0.52 * s)).Position, outside(0.98), torso.RightVector },
+	}
+	local step = math.min(dt, 1 / 30)
+	for _, v in list do
+		local c = v[1]
+		local pts = chainStep(c, v[2], step, c.len * s, v[3])
+		for i, j in c.joints do
+			local a, b = pts[i], pts[i + 1]
+			local up = v[4]
+			if math.abs((b - a).Unit:Dot(up)) > 0.97 then
+				up = torso.LookVector
+			end
+			J[j] = CFrame.lookAt((a + b) / 2, b, up)
+		end
+		if c == C.braid then
+			local a, b = pts[#pts - 1], pts[#pts]
+			J.braidTip = CFrame.lookAt(b, b + (b - a), torso.UpVector)
+		end
+	end
+	return root, torso
+end
+
 -- feet: CFrame точки между ступнями, лицо смотрит в LookVector
 function Rig:step(dt, feet, speed)
 	local s = self.scale
@@ -878,6 +1326,9 @@ function Rig:step(dt, feet, speed)
 		end
 		J.cape = torso * CF(0, 0.95 * s, 0.62 * s) * CFrame.Angles(0.12 + (moving and (self.blades and 0.3 or 0.6) or 0) + math.sin(ph * 0.7) * 0.06, 0, 0)
 		J.pick = J.armR
+		if self.dancerOn then
+			root, torso = self:dancerStep(dt, feet, speed)
+		end
 		if self.gardenerOn then
 			-- присел: ноги расставлены шире
 			local cr = pose and pose.crouch or 0

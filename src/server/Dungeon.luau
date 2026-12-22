@@ -166,6 +166,10 @@ function Dungeon:skill(shapes, dmg, tally)
 		if d > 0 then
 			self:hurtMob(m, d)
 		end
+		local to = m.alive and SkillShapes.pull(shapes, m, self.boss)
+		if to then
+			m.pos = to
+		end
 	end
 end
 
@@ -216,6 +220,15 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "pips" then
 		-- у босса меньше семян, но крупнее: каждую зону видно отдельно
 		shapes = SkillShapes.make("pips", 3, from, to, self.rng, nil, { n = 12, spread = 9, last = 6, lastM = 3 })
+	elseif sk.kind == "bonfire" then
+		-- босс прыгает к игроку, пятка в землю. Пожар намного меньше арены: из него можно выйти
+		shapes = SkillShapes.make("bonfire", 7, from, to, self.rng, 40, { ticks = 8, burn = 1.2, slamM = 4, ringM = 2 })
+	elseif sk.kind == "cyclone" then
+		-- торнадо вокруг босса. Игрока не тянет: от края можно отойти
+		shapes = SkillShapes.make("cyclone", 11, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 8, bloom = 1.4, lastM = 3 })
+	elseif sk.kind == "suns" then
+		-- три фаербола крупнее, чем у героя. Место падения видно заранее
+		shapes = SkillShapes.make("suns", 6, from, to, self.rng, 60, { big = 9, side = 9, lastM = 2, emberM = 0.6 })
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)
@@ -226,7 +239,7 @@ function Dungeon:bossCast(m, target)
 	local strikes = SkillShapes.strikes(shapes)
 	m.busy = self.time + delay + strikes[#strikes].t + 0.4
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
-	if sk.kind == "cross" or sk.kind == "lunge" then
+	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" then
 		self:later(delay - 0.1, function()
 			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
 			if m.alive and d.Magnitude > 5 then

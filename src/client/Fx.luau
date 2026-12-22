@@ -77,6 +77,39 @@ function Fx.heroSound(id, key, pos, pitch)
 	end
 end
 
+-- долгий звук героя (пожар, гул торнадо): играет по кругу, пока скилл сам его плавно не погасит через Fx.fadeLoop.
+-- На всякий случай он сам исчезнет через 12 секунд, чтобы не зависнуть
+function Fx.heroLoop(id, key, pos)
+	local set = Sounds.Hero[id]
+	local d = set and set[key]
+	local out = {}
+	if not d then
+		return out
+	end
+	local far = 1
+	local cam = workspace.CurrentCamera
+	if pos and cam then
+		far = math.clamp(1.15 - (cam.CFrame.Position - pos).Magnitude / 160, 0, 1)
+	end
+	for _, one in d.id and { d } or d do
+		local s = Instance.new("Sound")
+		s.SoundId, s.PlaybackSpeed, s.Looped = Sounds.id(one), one.speed, true
+		s.Volume = one.vol * far
+		s:SetAttribute("vol", one.vol * far)
+		s.Parent = SoundService
+		s:Play()
+		Debris:AddItem(s, 12)
+		table.insert(out, s)
+	end
+	return out
+end
+function Fx.fadeLoop(list, t)
+	for _, s in list do
+		tween(s, t, { Volume = 0 })
+		Debris:AddItem(s, t + 0.1)
+	end
+end
+
 function Fx.addShake(k, pos)
 	local cam = workspace.CurrentCamera
 	if pos and cam then
@@ -231,7 +264,9 @@ local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
-local Mods = { frost = Frost, storm = Storm, garden = Garden }
+local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
+local Mods = { frost = Frost, storm = Storm, garden = Garden, fire = Bonfire }
+Fx.Bonfire = Bonfire
 
 -- новый прицел игрока во время очереди (Thousand Pip Storm)
 function Fx.aimAt(rig, target)
@@ -254,6 +289,7 @@ function Fx.step(dt)
 	Frost.step(dt)
 	Storm.step(dt)
 	Garden.step(dt)
+	Bonfire.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -391,7 +427,12 @@ function Fx.warn(shapes, delay)
 	local red = Color3.fromRGB(255, 45, 45)
 	for i, s in shapes do
 		local size, cf
+		-- пожар и торнадо бьют много раз в одном месте: одна зона, она горит до конца (till)
+		if (s.burn and s.burn > 1) or (s.spin and s.spin > 1) then
+			continue
+		end
 		local t = delay + (s.t or 0) -- поздние волны горят дольше
+		local hold = s.till and delay + s.till or t
 		if s.inner then
 			-- кольцо: красные сегменты между inner и r, в центре безопасно
 			local n = 28
@@ -422,8 +463,8 @@ function Fx.warn(shapes, delay)
 			local p = part(Vector3.new(0.2, s.r * 2, s.r * 2), cf, red, 0.65, Enum.PartType.Cylinder)
 			local f = part(Vector3.new(0.24, 0.2, 0.2), cf, red, 0.35, Enum.PartType.Cylinder)
 			tween(f, t, { Size = Vector3.new(0.24, s.r * 2, s.r * 2) }, Enum.EasingStyle.Linear)
-			Debris:AddItem(p, t)
-			Debris:AddItem(f, t)
+			Debris:AddItem(p, hold)
+			Debris:AddItem(f, hold)
 		end
 	end
 end

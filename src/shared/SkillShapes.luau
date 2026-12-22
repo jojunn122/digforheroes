@@ -3,7 +3,8 @@ local S = {}
 
 -- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade, frost рисует client/Frost
 S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "blade", cross = "blade", lunge = "frost", spikes = "frost", wail = "frost",
-	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden" }
+	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
+	bonfire = "fire", cyclone = "fire", suns = "fire" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
 
 local function flat(v)
@@ -200,6 +201,54 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 				gap *= S.PipFaster
 			end
 		end
+	elseif kind == "bonfire" then
+		-- прыжок с сальто, пятка в землю в точке c, кольцо огня, потом пожар: тик раз в S.BurnTick.
+		-- burn = номер тика, till = когда пожар погас (все тики одного пожара в одном месте)
+		local d = target - origin
+		local far = len or 8
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local n, big, wave = o.ticks or 9, o.slamM or 4, o.ringM or 2
+		local sum = big + wave + n
+		local hit = S.FlipUp + S.FlipDown
+		table.insert(out, { a = c, r = radius, t = hit, m = big / sum, slam = true, d = flat(d) })
+		table.insert(out, { a = c, r = radius * 1.8, inner = radius * 0.7, t = hit + S.WaveLag, m = wave / sum, wave = true })
+		local till = hit + S.BurnStart + (n - 1) * S.BurnTick + S.BurnFade
+		for k = 1, n do
+			table.insert(out, { a = c, r = radius * (o.burn or 1.15), t = hit + S.BurnStart + (k - 1) * S.BurnTick, m = 1 / sum, burn = k, till = till })
+		end
+	elseif kind == "cyclone" then
+		-- стойка на руках и вращение: торнадо вокруг себя бьёт n раз, потом раскрывается цветком.
+		-- spin = номер удара, pull = насколько тянет мелких мобов к центру за удар
+		local base = origin - Vector3.new(0, 2.5, 0)
+		local n, fin = o.n or 10, o.lastM or 4
+		local sum = n + fin
+		local till = S.SpinUp + (n - 1) * S.SpinTick + 0.1
+		for k = 1, n do
+			table.insert(out, { a = base, r = radius, t = S.SpinUp + (k - 1) * S.SpinTick, m = 1 / sum, spin = k, pull = o.pull, till = till })
+		end
+		table.insert(out, { a = base, r = radius * (o.bloom or 1.5), t = S.SpinUp + n * S.SpinTick + 0.05, m = fin / sum, bloom = true })
+	elseif kind == "suns" then
+		-- завис над землёй и тремя ударами ног отправил вниз три фаербола: два по бокам, третий в прицел и самый большой.
+		-- src = откуда летит, go = когда вылетел, sun = номер. В конце кольцо углей вокруг третьего
+		local d = flat(target - origin)
+		local side = Vector3.new(-d.Z, 0, d.X)
+		local c = target
+		local far = len or 30
+		if (target - origin).Magnitude > far then
+			c = origin + (target - origin).Unit * far
+		end
+		local src = origin + Vector3.new(0, S.Hover, 0)
+		local big, ember = o.lastM or 3, o.emberM or 0.6
+		local sum = 2 + big + ember
+		local w = o.side or radius * 0.9
+		local pts = { c - d * radius * 0.5 + side * w, c - d * radius * 0.25 - side * w, c }
+		for i, p in pts do
+			local go = S.SunGo + (i - 1) * S.SunGap
+			local last = i == 3
+			table.insert(out, { src = src, a = p, r = last and (o.big or radius * 1.5) or radius, go = go, t = go + S.SunFly, m = (last and big or 1) / sum, sun = i })
+		end
+		local r3 = o.big or radius * 1.5
+		table.insert(out, { a = c, r = r3 * 1.7, inner = r3 * 0.9, t = S.SunGo + 2 * S.SunGap + S.SunFly + S.WaveLag, m = ember / sum, ember = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -225,16 +274,24 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return (kind == "wail" or kind == "harbor") and 1.5 or 1.05
+	return (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or S.Anim[kind] and 0.6 or 0.3
+	return (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
+
+-- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
+S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
+S.WaveLag = 0.12 -- кольцо огня бежит позже удара
+S.BurnStart, S.BurnTick, S.BurnFade = 0.35, 0.5, 0.45 -- пожар: первый тик после удара, шаг тиков, сколько гаснет после последнего
+S.SpinUp, S.SpinTick = 0.5, 0.25 -- торнадо: раскрутка до первого удара, шаг ударов
+S.SunGo, S.SunGap, S.SunFly = 0.3, 0.55, 0.42 -- первый фаербол, пауза между ними, полёт до земли
+S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
 
 -- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)
 S.SeedFly = 0.4 -- семя рогатки летит до земли
@@ -256,9 +313,17 @@ function S.capped(tally, key, dmg)
 	if not tally then
 		return dmg
 	end
+	-- seen: пожар. Одна цель горит не чаще раза в gap секунд, даже если два пожара перекрылись
+	local seen = tally.seen
+	if seen and seen[key] and tally.now - seen[key] < tally.gap then
+		return 0
+	end
 	local got = tally.got[key] or 0
 	dmg = math.min(dmg, tally.cap - got)
 	tally.got[key] = got + math.max(0, dmg)
+	if seen and dmg > 0 then
+		seen[key] = tally.now
+	end
 	return dmg
 end
 
@@ -309,6 +374,23 @@ local function dist(p, shape, is2d)
 	local len2 = ab:Dot(ab)
 	local t = len2 > 1e-6 and math.clamp((p - a):Dot(ab) / len2, 0, 1) or 0
 	return (p - (a + ab * t)).Magnitude
+end
+
+-- торнадо тянет мелкого моба к центру: новая позиция или nil. Босса и крупных не тянет
+function S.pull(shapes, m, boss)
+	if m == boss or m.scale >= 1.6 then
+		return nil
+	end
+	for _, sh in shapes do
+		if sh.pull then
+			local g = Vector3.new(sh.a.X - m.pos.X, 0, sh.a.Z - m.pos.Z)
+			local d = g.Magnitude
+			if d > 2.5 and d <= sh.r + 1.5 * m.scale then
+				return m.pos + g.Unit * math.min(sh.pull, d - 2.5)
+			end
+		end
+	end
+	return nil
 end
 
 -- pad: запас на размер цели

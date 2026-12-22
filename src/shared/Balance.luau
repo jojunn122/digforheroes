@@ -45,7 +45,21 @@ B.HeroSkills = {
 		-- radius: одно семя, n: выстрелов, spread: разброс вокруг прицела, last: радиус последнего, lastM: его доля против одного
 		{ radius = 1.7, n = 30, spread = 4.5, last = 4.5, lastM = 5, cap = 0.4, mult = 20, cd = 20 }, -- Thousand Pip Storm
 	},
+	-- Rukko: Epic, как Bramble. mult на весь скилл вместе с тиками пожара и ударами торнадо, cap: доля скилла на одну цель
+	Rukko = {
+		-- radius: удар пяткой, len: как далеко от себя, ticks: тиков пожара, burn: радиус пожара долей radius,
+		-- slamM, ringM: доли удара и кольца огня против одного тика
+		{ radius = 6, len = 8, ticks = 9, burn = 1.15, slamM = 4, ringM = 2, cap = 0.5, mult = 10.5, cd = 7 }, -- Falling Bonfire
+		-- radius: торнадо вокруг себя, n: ударов за 2.5 с, pull: на сколько студов тянет мелкого моба за удар, bloom: радиус цветка долей radius
+		{ radius = 8, n = 10, pull = 1.2, bloom = 1.5, lastM = 4, cap = 0.45, mult = 10.5, cd = 12 }, -- Carnival Cyclone
+		-- radius: взрыв фаербола, big: радиус третьего, side: как далеко в стороны падают первые два, lastM: доля третьего, emberM: кольцо углей
+		{ radius = 5, len = 30, big = 7.5, side = 5.5, lastM = 3, emberM = 0.6, cap = 0.6, mult = 17, cd = 18 }, -- Three Suns
+	},
 }
+-- ПОЖАР (Falling Bonfire): max = сколько пожаров одного игрока горит сразу (старый гаснет),
+-- gap = одна цель горит не чаще раза в столько секунд, даже если пожары перекрылись
+B.Burn = { max = 2, gap = 0.4 }
+
 for id, list in B.HeroSkills do
 	for i, numbers in list do
 		for k, v in numbers do

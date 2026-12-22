@@ -205,6 +205,13 @@ for i, sk in hero.skills do
 	if sk.kind == "seedling" then eye, look = V3.new(22, 1014, 8), V3.new(0, 1003, -12) end
 	if sk.kind == "harbor" then eye, look = V3.new(-17, 1013, -21), V3.new(0, 1003, -6) end
 	if sk.kind == "pips" then eye, look = V3.new(11, 1008, -19), V3.new(0, 1002.5, -5) end
+	if sk.kind == "bonfire" then eye, look = V3.new(17, 1011, 6), V3.new(0, 1003.5, -6) end
+	if sk.kind == "cyclone" then eye, look = V3.new(19, 1012, 15), V3.new(0, 1003.5, 0) end
+	if sk.kind == "suns" then eye, look = V3.new(9, 1014, 24), V3.new(0, 1005, -7) end
+	local hit = Shapes.FlipUp + Shapes.FlipDown
+	TIMES.bonfire = { wind * 0.8, wind + 0.22, wind + 0.5, wind + hit + 0.03, wind + hit + 0.3, wind + hit + 1.8, wind + hit + 4.6 }
+	TIMES.cyclone = { 0.3, wind + 0.3, wind + 1.2, wind + 2.4, wind + 3.07, wind + 3.45 }
+	TIMES.suns = { 0.5, wind + 0.3, wind + 0.55, wind + 0.88, wind + 1.4, wind + 1.86, wind + 2.9 }
 	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
 			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
