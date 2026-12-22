@@ -9,6 +9,7 @@ return function(Fx, part, tween, Blade)
 	local kit = Blade.kit
 	local Shapes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Balance)
+	local Sprites = require(script.Parent.Sprites)(part, tween, kit) -- огонь картинками (пока только у Q)
 	local rng = Random.new()
 	local hex = Color3.fromHex
 	local V, CF = Vector3.new, CFrame.new
@@ -371,7 +372,8 @@ return function(Fx, part, tween, Blade)
 			owner = o.rig, c = o.c, r = o.r, t = 0, till = o.till, tongues = {}, tint = {}, heroId = o.heroId,
 		}
 		local n = math.ceil((LOW and 8 or 16) * math.clamp(o.r / 6, 0.7, 1.6))
-		for i = 1, n do
+		local pics = Sprites.ready()
+		for i = 1, pics and 0 or n do
 			local ang = i / n * TAU + rng:NextNumber(-0.25, 0.25)
 			local d = o.r * math.sqrt(rng:NextNumber(0.05, 0.85))
 			local at = ground(o.c + V(math.cos(ang) * d, 0, math.sin(ang) * d))
@@ -401,6 +403,18 @@ return function(Fx, part, tween, Blade)
 		f.spark.Shape = Enum.ParticleEmitterShape.Disc
 		f.holder.Size = V(o.r * 1.6, 0.2, o.r * 1.6)
 		f.smoke = kit.emitter(f.holder, { texture = kit.PUFF, color = SMOKE, color2 = ASH, size = 1.4 * s, size2 = 3.2 * s, tr = 0.72, life = 2.2, speed = 2.5, rate = 4, up = 3 })
+		if pics then
+			-- пламя картинками: в середине высокое, по краям ниже
+			f.smoke:Destroy()
+			f.smoke = Sprites.emitter(f.holder, "smoke", { color = SMOKE, size = 5 * s, from = 0.5, tr = 0.45, life = 2, speed = 2, rate = 3, up = 4, tilt = 180, spin = 25, lit = 0.6, flat = true })
+			f.pics = {}
+			for _, l in { { 7 * s, 0.9, 9 }, { 4.4 * s, 1.75, 15 } } do
+				local base = part(V(o.r * l[2], 0.2, o.r * l[2]), CF(ground(o.c) + V(0, l[1] * 0.34, 0)), CORAL, 1)
+				local rate = l[3] * math.clamp(o.r / 6, 0.7, 1.6)
+				local e = Sprites.emitter(base, "flame", { size = l[1], life = 0.95, speed = 0.8, up = 1.5, rate = rate, loop = true, tilt = 7, glow = 0.55, flat = true })
+				table.insert(f.pics, { base = base, e = e, rate = rate })
+			end
+		end
 		f.light = Instance.new("PointLight")
 		f.light.Color, f.light.Range, f.light.Brightness, f.light.Shadows = CORAL, o.r * 3.2, 0, false
 		f.light.Parent = f.holder
@@ -430,9 +444,14 @@ return function(Fx, part, tween, Blade)
 		end
 		local ang, d = rng:NextNumber(0, TAU), f.r * math.sqrt(rng:NextNumber()) * 0.8
 		local at = ground(f.c + V(math.cos(ang) * d, 0, math.sin(ang) * d))
-		tongue(at, rng:NextNumber(2.5, 3.8), rng:NextNumber(0.7, 1), 0.55)
+		local pics = Sprites.ready()
+		if pics then
+			Sprites.flame(at, f.r * rng:NextNumber(0.9, 1.25), 0.6)
+		else
+			tongue(at, rng:NextNumber(2.5, 3.8), rng:NextNumber(0.7, 1), 0.55)
+		end
 		sparks(at + V(0, 0.8, 0), 8, 14, 0.3)
-		if k % 3 == 0 then
+		if k % 3 == 0 and not pics then
 			cracks(at, 4, f.r * 0.5, 1.6)
 		end
 		if k % 2 == 1 and not LOW then
@@ -461,7 +480,10 @@ return function(Fx, part, tween, Blade)
 			f.light.Brightness = (2.2 + 0.6 * math.sin(f.t * 11) + 0.4 * math.sin(f.t * 23)) * warm
 			f.glow.Transparency = 1 - 0.32 * warm
 			f.spark.Rate = 26 * Q * fade
-			f.smoke.Rate = (4 + 3 * (1 - fade)) * Q * math.min(1, f.t * 2)
+			f.smoke.Rate = (f.pics and 3 or 4 + 3 * (1 - fade)) * Q * math.min(1, f.t * 2)
+			for _, l in f.pics or {} do
+				l.e.Rate = l.rate * Q * fade
+			end
 			for _, q in f.coals do
 				q.Color = CRIM:Lerp(EMBER, 0.4 + 0.6 * fade * (0.8 + 0.2 * math.sin(f.t * 7 + q.Size.X * 10)))
 			end
@@ -483,8 +505,16 @@ return function(Fx, part, tween, Blade)
 				end
 				Fx.fadeLoop(f.sound, 0.8)
 				-- остаётся лёгкий дымок, угли тускнеют
-				smoke(ground(f.c) + V(0, 0.8, 0), 4, 1.2, 2.4, 0.75)
+				if not f.pics then
+					smoke(ground(f.c) + V(0, 0.8, 0), 4, 1.2, 2.4, 0.75)
+				end
 				f.spark.Enabled, f.smoke.Enabled = false, false
+				for _, l in f.pics or {} do
+					l.e.Enabled = false
+					task.delay(1.1, function()
+						l.base:Destroy()
+					end)
+				end
 				for _, q in f.coals do
 					tween(q, 0.9, { Color = ASH, Transparency = 1 })
 					task.delay(0.95, give, "rock", q)
@@ -919,20 +949,30 @@ return function(Fx, part, tween, Blade)
 		local k = math.clamp(slam.r / 6, 0.8, 2.2)
 		local g = ground(slam.a)
 		task.delay(slam.t, function()
-			-- пятка в землю: вспышка, купол, кольцо огня, раскалённые трещины, обломки
-			dome(g + V(0, 0.6, 0), slam.r * 0.9, 0.45)
-			ring(groundCF(g), 0.8, slam.r * 1.6, 0.5, CORAL, 24, 1.6 * k)
-			ring(groundCF(g + V(0, 0.2, 0)), 0.5, slam.r * 1.1, 0.32, GOLD, 18, 1.1 * k)
-			cracks(g, 10, slam.r * 1.15, 2.4)
-			mark(g, slam.r * 1.1, SCORCH, 0.1, 2.5)
+			-- пятка в землю: вспышка, взрыв, волна огня, раскалённые трещины, обломки
+			if Sprites.ready() then
+				local up = V(0, slam.r * 0.45, 0)
+				Sprites.emit(g + up, 1, "flare", { size = slam.r * 3.4, from = 0.4, life = 0.16, tilt = 180, glow = 1, z = 3 })
+				Sprites.emit(g + up, 1, "burst", { size = slam.r * 2.7, life = 0.75, tilt = 180, glow = 0.25, z = 2 })
+				Sprites.emit(g + up * 0.7, LOW and 2 or 5, "burst", { size = slam.r * 1.3, life = 0.65, speed = 26 * k, up = 6, tilt = 180, spin = 40, glow = 0.25, z = 1 })
+				Sprites.emit(g + up * 0.5, LOW and 3 or 6, "smoke", { color = SMOKE, size = slam.r * 1.1, from = 0.5, life = 1.3, speed = 20 * k, up = 5, tr = 0.2, tilt = 180, spin = 30, lit = 0.6 })
+				Sprites.ground("cracks", g, { r0 = slam.r * 0.5, r1 = slam.r * 1.55, grow = 0.14, hold = 1.6, fade = 1.4, lift = 0.1, glow = 1.6 })
+				Sprites.ground("ring", g, { r0 = slam.r * 0.3, r1 = slam.r * 1.9, grow = 0.5, hold = 0.14, fade = 0.36, lift = 0.2, glow = 2 })
+			else
+				dome(g + V(0, 0.6, 0), slam.r * 0.9, 0.45)
+				ring(groundCF(g), 0.8, slam.r * 1.6, 0.5, CORAL, 24, 1.6 * k)
+				ring(groundCF(g + V(0, 0.2, 0)), 0.5, slam.r * 1.1, 0.32, GOLD, 18, 1.1 * k)
+				cracks(g, 10, slam.r * 1.15, 2.4)
+				mark(g, slam.r * 1.1, SCORCH, 0.1, 2.5)
+				smoke(g + V(0, 1, 0), 6, 1.6 * k, 1.3, 0.6)
+				for j = 1, LOW and 4 or 8 do
+					local a = j / 8 * TAU
+					tongue(g + V(math.cos(a), 0, math.sin(a)) * slam.r * 0.45, 4 * k, 1.1 * k, 0.5, { up = 6 })
+				end
+			end
 			hotRocks(g + V(0, 0.8, 0), 9, 36 * math.sqrt(k), 0.7 * k)
 			Fx.chunks(g + V(0, 0.8, 0), ROCK, LOW and 5 or 10, 38, SLATE, 0.9 * k)
 			sparks(g + V(0, 1, 0), 34, 30, 0.45)
-			smoke(g + V(0, 1, 0), 6, 1.6 * k, 1.3, 0.6)
-			for j = 1, LOW and 4 or 8 do
-				local a = j / 8 * TAU
-				tongue(g + V(math.cos(a), 0, math.sin(a)) * slam.r * 0.45, 4 * k, 1.1 * k, 0.5, { up = 6 })
-			end
 			kit.light(g + V(0, 3, 0), CORAL, 46 * k, 6, 0.6)
 			impactFeel(g, 1.0 * math.min(k, 1.2), 0.07, 0.28, focus)
 			Fx.heroSound(heroId, "h1", g)
@@ -943,9 +983,17 @@ return function(Fx, part, tween, Blade)
 			for j = 1, n do
 				local a = j / n * TAU
 				local at = ground(g + V(math.cos(a), 0, math.sin(a)) * wave.r * 0.85)
-				tongue(at, 2.4 * k, 0.9 * k, 0.45, { grow = 0.06 })
+				if Sprites.ready() then
+					Sprites.flame(at, 4.6 * k, 0.5)
+				else
+					tongue(at, 2.4 * k, 0.9 * k, 0.45, { grow = 0.06 })
+				end
 			end
-			ring(groundCF(g), slam.r * 0.6, wave.r * 1.1, 0.45, CRIM, 26, 1.4 * k)
+			if Sprites.ready() then
+				Sprites.ground("ring", g, { r0 = slam.r * 0.6, r1 = wave.r * 1.25, grow = 0.45, hold = 0.1, fade = 0.35, lift = 0.25, glow = 2 })
+			else
+				ring(groundCF(g), slam.r * 0.6, wave.r * 1.1, 0.45, CRIM, 26, 1.4 * k)
+			end
 		end)
 		-- пожар: горит до till, каждый тик вспыхивает
 		local first

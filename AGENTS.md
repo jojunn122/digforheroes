@@ -39,6 +39,7 @@
 - `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
 - `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты).
+- `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
 - `tests`: имитация Roblox на Lune и бот.
 - `DigForHeroes.rbxl`: готовая сборка. Руками не правится.
 
@@ -69,6 +70,7 @@ lune run tests/rejoin.luau store
 lune run tests/rejoin.luau nostore
 lune run tests/rejoin.luau live
 lune run tests/heroes.luau
+lune run tests/sprites.luau
 lune run tests/bot.luau 1500 dodge x 1
 ```
 
