@@ -1,4 +1,5 @@
 -- Картинки в ударе Q у Rukko: с номерами и без них нет ошибок, картинки появляются и убираются.
+-- Заодно Bloom: от удара Fx.glow растёт и потом возвращается к нулю.
 -- Саму картинку имитация не показывает. lune run tests/sprites.luau
 local E = require("./env")
 local game = E.load("DigForHeroes.rbxl")
@@ -38,7 +39,7 @@ local function cast(scale)
 	local wind, t0 = Shapes.delay(sk.kind), E.now
 	Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w1")
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s1", true)
-	local seen, most = {}, 0
+	local seen, most, peak = {}, 0, 0
 	local function scan()
 		local now = {}
 		for _, d in game.Workspace.Fx:GetDescendants() do
@@ -56,13 +57,15 @@ local function cast(scale)
 		most = math.max(most, vis)
 		return now, vis
 	end
-	while E.now - t0 < 9 do tick(1 / 60); scan() end
+	while E.now - t0 < 9 do tick(1 / 60); peak = math.max(peak, Fx.glow); scan() end
+	check("glow rises, stays in 0..1, returns to 0", peak > 0.3 and peak <= 1 and Fx.glow == 0)
 	local left, vis = scan()
 	rig:destroy()
 	return seen, most, left, vis
 end
 local function count(t) local n = 0; for _ in t do n += 1 end; return n end
 
+for k in Tex.Lib do Tex.Lib[k] = "" end -- номера могут быть уже вписаны, а проверяем и без них
 check("no ids: not ready", not Tex.ready())
 local seen, old, _, vis = cast(1)
 check("no ids: old effect, no pictures", count(seen) == 0 and old > 0)

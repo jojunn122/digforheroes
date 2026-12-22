@@ -4,7 +4,8 @@ local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
 
 -- stopUntil: до этого времени модели замерли (короткая пауза на попадании)
-local Fx = { shake = 0, stopUntil = 0 }
+-- glow: насколько сейчас усилен Bloom, 0..1 (ставит Main.client)
+local Fx = { shake = 0, stopUntil = 0, glow = 0 }
 
 local folder = Instance.new("Folder")
 folder.Name = "Fx"
@@ -116,6 +117,29 @@ function Fx.addShake(k, pos)
 		k *= math.clamp(1 - (cam.CFrame.Position - pos).Magnitude / 90, 0, 1)
 	end
 	Fx.shake = math.min(1.2, math.max(Fx.shake, k))
+end
+
+-- СВЕЧЕНИЕ ЭКРАНА (Bloom). addGlow: вспышка от удара, быстро гаснет. keepGlow: зовут каждый кадр, пока рядом горит
+local flashGlow, keep = 0, 0
+local function near(k, pos)
+	local cam = workspace.CurrentCamera
+	return cam and k * math.clamp(1 - (cam.CFrame.Position - pos).Magnitude / 90, 0, 1) or 0
+end
+function Fx.addGlow(k, pos)
+	flashGlow = math.min(1, math.max(flashGlow, near(k, pos)))
+end
+function Fx.keepGlow(k, pos)
+	keep = math.max(keep, near(k, pos))
+end
+local function stepGlow(dt)
+	flashGlow = math.max(0, flashGlow - dt * 2.2)
+	-- к новому уровню идёт плавно, вспышка видна сразу
+	local want = math.max(flashGlow, keep)
+	Fx.glow = want > Fx.glow and flashGlow >= keep and want or Fx.glow + (want - Fx.glow) * math.min(1, dt * 8)
+	if want == 0 and Fx.glow < 0.005 then
+		Fx.glow = 0
+	end
+	keep = 0
 end
 
 -- РЕЗИНОВЫЕ УДАРЫ. Настоящую руку или ногу модели прячем и рисуем вместо неё длинную из кусочков.
@@ -290,6 +314,7 @@ function Fx.step(dt)
 	Storm.step(dt)
 	Garden.step(dt)
 	Bonfire.step(dt)
+	stepGlow(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt

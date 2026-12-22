@@ -78,6 +78,16 @@ return function(Fx, part, tween, Blade)
 		local k = math.clamp((t - a) / (b - a), 0, 1)
 		return k * k * (3 - 2 * k)
 	end
+	-- ШУМ: огонь дёргается неровно, а не по синусу. n1: число -1..1, seed у каждого языка свой
+	local gustT = 0 -- время ветра, стоит на паузе вместе с огнём
+	local function n1(seed, t)
+		return math.clamp(math.noise(seed + 0.37, t, 0.61) * 1.8, -1, 1)
+	end
+	-- порыв ветра в точке: соседние языки клонятся вместе, волна идёт через весь пожар
+	local function gust(pos)
+		local x, z = pos.X * 0.11, pos.Z * 0.11
+		return math.clamp(math.noise(x, z, gustT * 1.1) * 1.8, -1, 1), math.clamp(math.noise(x + 31.7, z + 5.3, gustT * 1.1) * 1.8, -1, 1)
+	end
 	local function ground(pos)
 		return kit.ground(pos + V(0, 3, 0)) or pos
 	end
@@ -137,14 +147,17 @@ return function(Fx, part, tween, Blade)
 			local grow = ss(0, o.grow or 0.12, o.t)
 			local fade = o.life and 1 - ss(o.life * 0.55, o.life, o.t) or 1
 			local k = grow * fade * o.k
-			local fl = 1 + 0.18 * math.sin(o.t * 17 + o.ph) + 0.1 * math.sin(o.t * 29 + o.ph * 2)
+			-- высота: медленные всплески и мелкая дрожь
+			local fl = 1 + 0.3 * n1(o.ph, o.t * 3.6) + 0.14 * n1(o.ph + 20, o.t * 10)
 			local h, w = o.h * k * fl, o.w * math.max(0.2, k) * (2 - fl) * 0.9
 			if o.up then
 				o.pos += V(0, o.up * dt, 0)
 			end
-			local sway = V(math.sin(o.t * 6 + o.ph) * 0.12 * o.w, 0, math.cos(o.t * 5 + o.ph) * 0.12 * o.w)
+			-- основание стоит на месте, верхушку клонит ветром и немного своей дрожью
+			local gx, gz = gust(o.pos)
+			local lx, lz = gx * 0.42 + n1(o.ph + 40, o.t * 4) * 0.1, gz * 0.42 + n1(o.ph + 60, o.t * 4) * 0.1
 			o.q.Size = V(w, math.max(0.05, h), w)
-			o.q.CFrame = CF(o.pos + V(0, h * 0.42, 0) + sway)
+			o.q.CFrame = CF(o.pos) * CFrame.Angles(lz, 0, -lx) * CF(0, h * 0.42, 0)
 			o.q.Transparency = 1 - (1 - (o.tr or 0)) * math.clamp(k * 1.4, 0, 1)
 		end
 	end
@@ -321,6 +334,7 @@ return function(Fx, part, tween, Blade)
 	end
 	local function impactFeel(pos, shake, stop, edge, focus)
 		Fx.addShake(shake, pos)
+		Fx.addGlow(shake * 0.8, pos)
 		if focus then
 			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + stop)
 			glowEdges(edge)
@@ -477,15 +491,18 @@ return function(Fx, part, tween, Blade)
 			for _, t in f.tongues do
 				t.k = 0.25 + 0.75 * fade
 			end
-			f.light.Brightness = (2.2 + 0.6 * math.sin(f.t * 11) + 0.4 * math.sin(f.t * 23)) * warm
-			f.glow.Transparency = 1 - 0.32 * warm
+			f.light.Brightness = (2.2 + 0.9 * n1(f.c.X, f.t * 5) + 0.4 * n1(f.c.Z + 9, f.t * 13)) * warm
+			Fx.keepGlow(0.28 * warm, f.c)
+			f.glow.Transparency = 1 - (0.32 + 0.08 * n1(f.c.X, f.t * 5)) * warm
 			f.spark.Rate = 26 * Q * fade
 			f.smoke.Rate = (f.pics and 3 or 4 + 3 * (1 - fade)) * Q * math.min(1, f.t * 2)
+			local gx, gz = gust(f.c)
 			for _, l in f.pics or {} do
 				l.e.Rate = l.rate * Q * fade
+				l.e.Acceleration = V(gx * 5, 1.5, gz * 5)
 			end
 			for _, q in f.coals do
-				q.Color = CRIM:Lerp(EMBER, 0.4 + 0.6 * fade * (0.8 + 0.2 * math.sin(f.t * 7 + q.Size.X * 10)))
+				q.Color = CRIM:Lerp(EMBER, 0.4 + 0.6 * fade * (0.75 + 0.25 * n1(q.Size.X * 50, f.t * 2.5)))
 			end
 			-- блоки в огне наливаются красным, потом остывают
 			for q, c0 in f.tint do
@@ -611,6 +628,11 @@ return function(Fx, part, tween, Blade)
 			local spd = 0.25 + 0.75 * grow
 			v.ang = (v.ang or 0) + dt * spd
 			local H = v.h * (0.35 + 0.65 * grow) * (1 - 0.6 * open)
+			-- столб изгибается, низ стоит на месте: чем выше, тем сильнее уводит
+			local function bend(f)
+				local b = v.r * 0.42 * f * grow
+				return V(n1(f * 0.9, v.t * 1.3) * b, 0, n1(f * 0.9 + 50, v.t * 1.3) * b)
+			end
 			for _, layer in v.layers do
 				local L = layer.L
 				for _, e in layer.parts do
@@ -618,7 +640,9 @@ return function(Fx, part, tween, Blade)
 					local function at(f)
 						local rad = v.r * (L.r0 + (L.r1 - L.r0) * f) * (0.45 + 0.55 * f ^ 0.8) * (0.4 + 0.6 * grow) * (1 + 2.6 * open)
 						local a = v.ang * L.speed + e.a / L.arms * TAU + f * L.twist * TAU * 2.2
-						return v.c + V(math.cos(a) * rad, f * H + 0.3, math.sin(a) * rad)
+						-- край рваный: каждую ленту то втягивает, то выбрасывает
+						rad *= 1 + 0.2 * n1(e.a * 7 + L.speed, f * 2.5 - v.t * 2.2)
+						return v.c + bend(f) + V(math.cos(a) * rad, f * H + 0.3, math.sin(a) * rad)
 					end
 					local a, b = at(f0), at(f1)
 					beam(e.q, a, b, 0.22 + L.w * 0.15, L.w * (0.9 + 1.1 * f1) * (0.5 + 0.5 * grow))
@@ -629,7 +653,7 @@ return function(Fx, part, tween, Blade)
 				rk.ang += dt * rk.sp * spd
 				local hh = rk.hk * H
 				local rad = v.r * rk.rk * (0.5 + 0.5 * rk.hk) * (1 + 2 * open)
-				rk.q.CFrame = CF(v.c + V(math.cos(rk.ang) * rad, hh + 0.3, math.sin(rk.ang) * rad)) * CFrame.Angles(rk.ang * 2, rk.ang, 0)
+				rk.q.CFrame = CF(v.c + bend(rk.hk) + V(math.cos(rk.ang) * rad, hh + 0.3, math.sin(rk.ang) * rad)) * CFrame.Angles(rk.ang * 2, rk.ang, 0)
 				rk.q.Transparency = 1 - math.min(1, grow * 2) * (1 - open)
 			end
 			v.glow.Size, v.glow.CFrame = V(0.05, v.r * 2.2 * (0.6 + 0.4 * grow), v.r * 2.2 * (0.6 + 0.4 * grow)), flatAt(v.c + V(0, 0.07, 0))
@@ -637,7 +661,8 @@ return function(Fx, part, tween, Blade)
 			v.holder.CFrame = CF(v.c + V(0, H * 0.4, 0))
 			v.spark.Rate = 45 * Q * grow * (1 - open)
 			v.dust.Rate = 10 * Q * grow * (1 - open)
-			v.light.Brightness = (2 + math.sin(v.t * 13)) * grow * (1 - open)
+			v.light.Brightness = (2 + 1.1 * n1(v.c.X, v.t * 6)) * grow * (1 - open)
+			Fx.keepGlow(0.4 * grow * (1 - open), v.c)
 			-- гул нарастает вместе с вихрем и выше по тону
 			for _, snd in v.sound do
 				snd.Volume = v.vol * grow * (1 - open)
@@ -1146,6 +1171,7 @@ return function(Fx, part, tween, Blade)
 	end
 
 	function Bonfire.step(dt)
+		gustT += dt
 		stepFollowers()
 		stepFlames(dt)
 		-- языки цветка разлетаются наружу

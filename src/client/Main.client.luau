@@ -56,7 +56,8 @@ end
 local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 atmo.Parent = Lighting
 local bloom = Instance.new("BloomEffect")
-bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 20, 1.4
+local BLOOM = { 0.5, 20, 1.4 } -- обычные Intensity, Size, Threshold
+bloom.Intensity, bloom.Size, bloom.Threshold = BLOOM[1], BLOOM[2], BLOOM[3]
 bloom.Parent = Lighting
 local ambienceKey
 local function ambience()
@@ -997,6 +998,9 @@ RunService.RenderStepped:Connect(function(dt)
 	stepLights(cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
+	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило
+	local g = Fx.glow
+	bloom.Intensity, bloom.Size, bloom.Threshold = BLOOM[1] + 0.6 * g, BLOOM[2] + 14 * g, BLOOM[3] - 0.35 * g
 	if shake then
 		cam.CFrame *= shake
 	end
