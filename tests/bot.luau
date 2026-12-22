@@ -115,7 +115,7 @@ while E.now < LIMIT do
 			local bestId, bp = eq, 0
 			for id, e in s.heroes do local p = H.rarity(id).base * (1 + 0.3 * e.s) * (id == eq and 1.7 or 1); if p > bp then bestId, bp = id, p end end
 			if bestId ~= eq then S.C2S:FireServer("equip", bestId) end
-			S.C2S:FireServer("level", bestId, 100); S.C2S:FireServer("best", bestId)
+			S.C2S:FireServer("level", bestId, "max"); S.C2S:FireServer("best", bestId)
 			-- крафт только у Кузнеца: бот подходит к нему на миг и возвращается
 			local want = {}
 			for _, r in R.List do

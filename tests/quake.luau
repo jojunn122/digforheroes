@@ -26,6 +26,7 @@ if MODE == "fx" then
 	local FOV, base, rig = cam.FieldOfView, V3.new(0, HIGH, 0), nil
 	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
 	local hero = Heroes.ById.Hodrek
+	local jolt, rocked = 0, 0 -- самый сильный сдвиг камеры и сколько секунд её трясло
 	local function tick(dt)
 		E.now += dt
 		local due = {}
@@ -38,7 +39,8 @@ if MODE == "fx" then
 			local cfs = rig:step(dt, feet, 0)
 			for i, p in rig.parts do p.CFrame = cfs[i] end
 		end
-		Fx.step(dt)
+		local sh = Fx.step(dt)
+		if sh then jolt = math.max(jolt, sh.Position.Magnitude); rocked += dt end
 		E.stepTweens()
 	end
 	local function visible()
@@ -55,6 +57,8 @@ if MODE == "fx" then
 		return n
 	end
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
+	-- владелец просил почти убрать тряску на Q и R и ослабить на E и F: { студов, секунд }
+	local CALM = { { 0.2, 1.5 }, { 0.4, 5 }, { 0.2, 1.5 }, { 0.6, 7 } }
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
@@ -66,6 +70,7 @@ if MODE == "fx" then
 		Fx.blade(rig, sk.kind, shapes, wind, "Hodrek", "w" .. i, true)
 		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Hodrek", "s" .. i, true)
 		local fell = false
+		jolt, rocked = 0, 0
 		while E.now - t0 < len do
 			tick(1 / 30)
 			most = math.max(most, visible())
@@ -82,6 +87,7 @@ if MODE == "fx" then
 		end
 		local lim = i == 4 and WAVES or LIMIT
 		check(string.format("%s: most visible parts %d of %d", sk.name, most, lim), most <= lim)
+		check(string.format("%s: camera moves up to %.2f studs, shaken for %.1f s", sk.name, jolt, rocked), jolt <= CALM[i][1] and rocked <= CALM[i][2])
 		check(sk.name .. ": all gone, " .. visible() .. " left", visible() == 0 and Fx.Drop.count() == 0 and Fx.Tide.count() == 0)
 		check(sk.name .. ": the bisento is back in the hand", rig.bisMode == "hold" and rig.bisK == 1 and (rig.frames.bis.Position - rig.frames.gripR).Magnitude < 2.5 * rig.scale)
 		check(sk.name .. ": camera and colour back", Fx.Cine.idle() and cam.FieldOfView == FOV)

@@ -19,6 +19,17 @@ check("one hero, equipped", n == 1 and e ~= nil)
 check("level and stars kept", e and e.l == 41 and e.s == 5)
 check("relics back in the bag", p.relics.atk1 == 2 and p.relics.hp2 == 1)
 check("coins and world kept", p.coins == 777 and p.world == 3 and p.unlocked == 3)
+-- MAX качает до потолка одним нажатием, а без монет останавливается и в минус не уходит
+do
+	local B, id, l0, un = E.req(S.Balance), p.equipped, e.l, p.unlocked
+	local function press(l, coins, n) e.l, p.coins = l, coins; game.ReplicatedStorage.C2S:FireServer("level", id, n); E.step(0.1); return e.l end
+	p.unlocked = 5
+	check("MAX: one press goes to the cap " .. B.levelCap(5), press(1, 1e18, "max") == B.levelCap(5) and B.levelCap(5) == 130)
+	local some = B.levelCost(id, 1) + B.levelCost(id, 2) + 1
+	check("MAX: stops when coins run out", press(1, some, "max") == 3 and p.coins == 1)
+	check("one level per press on LEVEL UP", press(1, 1e18, 1) == 2)
+	e.l, p.coins, p.unlocked = l0, 777, un
+end
 -- призыв в каждом мире, даже если героев там ещё нет
 local rng = E.Random.new(7)
 for w = 1, 5 do

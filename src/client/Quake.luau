@@ -140,16 +140,24 @@ return function(Fx, part, lib)
 			end
 		end)
 	end
+	-- СКОЛЬКО ТРЯСКИ ОСТАВИТЬ. Владельцу её было слишком много: на Q и R только короткий лёгкий толчок в сам удар, на E и F вдвое слабее.
+	-- Катсцену это не меняет: там всегда 1
+	local SOFT = { airbreak = 0.15, maelstrom = 0.5, tremor = 0.15, tsunami = 0.5 }
+	-- сдвиг камеры растёт как квадрат силы, поэтому корень: доля относится к самому сдвигу
+	local function jolt(k, pos, soft)
+		Fx.addShake(k * math.sqrt(soft), pos)
+	end
 	-- экран: тряска всем рядом, остальное только своему
-	local function feel(pos, shake, stop, focus)
-		Fx.addShake(shake, pos)
+	-- soft: какую долю тряски оставить (SOFT ниже). Свет и стоп-кадр от неё не зависят
+	local function feel(pos, shake, stop, focus, soft)
+		jolt(shake, pos, soft)
 		Fx.addGlow(shake * 0.55, pos)
 		if focus then
 			if stop > 0 then
 				Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + stop)
 			end
 			Cine.impact(math.min(1, shake * 0.8))
-			Cine.punch(5 * shake)
+			Cine.punch(5 * shake * math.sqrt(soft))
 		end
 	end
 	-- кого обводит кадр тушью: модель с оружием и живой скин
@@ -559,7 +567,7 @@ return function(Fx, part, lib)
 		kit.light(pos, ICE, 60, 8, 0.5)
 	end
 	-- ВОТКНУЛ БИСЕНТО: звон, кольцо, трещины, земля подпрыгнула
-	local function plant(rig, g, k, heroId, focus)
+	local function plant(rig, g, k, heroId, focus, soft)
 		local at = rig.bisCf and ground(V(rig.bisCf.Position.X, g.Y + 1, rig.bisCf.Position.Z)) or g
 		flash(at + V(0, 0.4, 0), 1.7 * k, 0.24)
 		ring(at, 0.4, 6 * k, 0.45, WHITE, { h = 0.7, w = 0.7, n = 12 })
@@ -569,15 +577,15 @@ return function(Fx, part, lib)
 		burstRocks(at, 9, 20, 0.7 * k)
 		dust(at + V(0, 0.6, 0), 6, 1.5 * k)
 		Fx.heroSound(heroId, "pl", at)
-		Fx.addShake(0.62, at)
+		jolt(0.62, at, soft)
 		if focus then
-			Cine.punch(3)
+			Cine.punch(3 * math.sqrt(soft))
 		end
 	end
-	local function plantAt(c, t, k, heroId, focus)
+	local function plantAt(c, t, k, heroId, focus, soft)
 		task.delay(t, function()
 			if alive(c.rig) then
-				plant(c.rig, ground(feetOf(c.rig)), k, heroId, focus)
+				plant(c.rig, ground(feetOf(c.rig)), k, heroId, focus, soft)
 			end
 		end)
 	end
@@ -765,7 +773,7 @@ return function(Fx, part, lib)
 				end
 			end
 			Fx.keepGlow(0.22 * pow, g)
-			Fx.addShake(0.2 + 0.16 * pow, g)
+			jolt(0.2 + 0.16 * pow, g, SOFT.maelstrom)
 		end, function()
 			for _, set in { bands, streaks } do
 				for _, b in set do
@@ -1038,7 +1046,7 @@ return function(Fx, part, lib)
 			end
 		end
 		if kind == "airbreak" then
-			plantAt(c, S.PlantAt, k, heroId, focus)
+			plantAt(c, S.PlantAt, k, heroId, focus, SOFT[kind])
 			-- пузырь растёт вокруг левого кулака, воздух втягивается
 			hover(feet, 5 * k, wind + 0.1, 16, 2.4 * k)
 			local t1 = S.PlantAt + 0.08
@@ -1069,7 +1077,7 @@ return function(Fx, part, lib)
 				Cine.hold(9, wind + S.MaelUp + 12 * S.MaelTick + 0.4)
 			end
 		elseif kind == "tremor" then
-			plantAt(c, S.PlantAt, k, heroId, focus)
+			plantAt(c, S.PlantAt, k, heroId, focus, SOFT[kind])
 			-- СЖИМАЕТ: каждый толчок сердца сильнее, земля под ним проседает и трескается, камни висят, свет стягивается в кулаки
 			hover(feet, 9 * k, wind, 34, 4.2 * k)
 			for _, side in { "L", "R" } do
@@ -1100,10 +1108,8 @@ return function(Fx, part, lib)
 						local d = V(math.cos(a), 0, math.sin(a))
 						shatter(CFrame.lookAt(feet + d * 4 * k + V(0, rng:NextNumber(2, 5) * k, 0), feet + d * 9 * k + V(0, 4, 0)), 1.7 * k, { thin = true, hold = 0.3, n = 8 })
 					end
-					Fx.addShake(0.2 + 0.4 * f, feet)
 					Fx.heroSound(heroId, "g3", feet, 0.8 + 0.12 * i)
 					if focus then
-						Cine.quake(0.35 * f, 0.4)
 						act(0.3, function(_, u)
 							Cine.squeeze((0.3 + 0.5 * f) * math.sin(u * PI))
 						end)
@@ -1114,7 +1120,7 @@ return function(Fx, part, lib)
 				Cine.hold(-7, wind - 0.15)
 			end
 		elseif not lite then
-			plantAt(c, wind - 0.02, k, heroId, focus)
+			plantAt(c, wind - 0.02, k, heroId, focus, s.stage and 1 or SOFT[kind])
 			hover(feet, 9 * k, wind + 2.4, 26, 2.2)
 		end
 	end
@@ -1136,7 +1142,7 @@ return function(Fx, part, lib)
 		if focus and alive(rig) then
 			Cine.ink(bodies(rig), 0.085, feetOf(rig))
 			Cine.crack(0.62, 0.75, 0.5, 0.42)
-			Cine.quake(1, 1.1)
+			Cine.quake(SOFT.airbreak, 0.35)
 			Cine.hold(8, 0.5)
 		end
 		shatter(face, s1.r * 2.3, { hold = 0.42 })
@@ -1151,7 +1157,7 @@ return function(Fx, part, lib)
 		crown(g, s1.r * 0.9, 8, 1.1 * k, 1.6)
 		burstRocks(g, 16, 28, 1.1 * k, { r = 2 })
 		dust(g + V(0, 1, 0), 10, 2)
-		feel(at, 1.2, 0.1, focus)
+		feel(at, 1.2, 0.1, focus, SOFT.airbreak)
 		kit.light(at, ICE, 50, 8, 0.4)
 		-- шар летит
 		local boom = shapes[#shapes]
@@ -1203,7 +1209,6 @@ return function(Fx, part, lib)
 					end
 					dust(gp + V(0, 0.6, 0), 2, 1.6, 1.1)
 				end
-				Fx.addShake(0.35, pos)
 				return f < 1 and pos or nil, r * (0.6 + 0.9 * ss(0, 0.4, t))
 			end, span + 0.05, nil, true)
 		end)
@@ -1211,9 +1216,9 @@ return function(Fx, part, lib)
 			Fx.fadeLoop(loop, 0.12)
 			local gb = ground(boom.a)
 			airboom(V(boom.a.X, math.max(boom.a.Y, gb.Y + r * 0.6), boom.a.Z), gb, boom.r, 1.35)
-			feel(gb, 1.2, 0.08, focus)
+			feel(gb, 1.2, 0.08, focus, SOFT.airbreak)
 			if focus then
-				Cine.quake(1.2, 1.3)
+				Cine.quake(1.2 * SOFT.airbreak, 0.35)
 			end
 			Fx.heroSound(heroId, "h1", gb)
 		end)
@@ -1236,7 +1241,7 @@ return function(Fx, part, lib)
 		flash(fixed + V(0, 3, 0), R * 0.6, 0.35)
 		ring(fixed, 1, R * 1.9, 0.6, ICE, { h = 1, w = 1 })
 		dust(fixed + V(0, 1, 0), 16, 2.6)
-		feel(fixed, 0.8, 0.03, focus)
+		feel(fixed, 0.8, 0.03, focus, SOFT.maelstrom)
 		tornado(function(t)
 			if t > 0.4 and rig and not alive(rig) then
 				over = true
@@ -1260,7 +1265,7 @@ return function(Fx, part, lib)
 					local g = spot()
 					ring(g, R * 1.5, R * 0.55, 0.42, s.spin % 4 == 1 and ICE or SEA, { h = 0.45, w = 0.8, tr = 0.2 })
 					burstRocks(g, 4, 20, 0.9 * k, { r = R * 0.7 })
-					Fx.addShake(0.42, g)
+					jolt(0.42, g, SOFT.maelstrom)
 				end)
 			end
 		end
@@ -1283,9 +1288,9 @@ return function(Fx, part, lib)
 			burstRocks(g, 40, 44, 1.7 * k, { r = r * 0.5, life = 2.4, up = 0.8 })
 			dust(g + V(0, 2, 0), 22, 3.2, 2)
 			sparks(g + V(0, 4, 0), 34, 46, 0.5)
-			feel(g, 1.2, 0.08, focus)
+			feel(g, 1.2, 0.08, focus, SOFT.maelstrom)
 			if focus then
-				Cine.quake(1, 0.9)
+				Cine.quake(SOFT.maelstrom, 0.6)
 			end
 			Fx.heroSound(heroId, "h2", g)
 		end)
@@ -1308,7 +1313,7 @@ return function(Fx, part, lib)
 		if focus and alive(rig) then
 			Cine.ink(bodies(rig), 0.12, feetOf(rig))
 			Cine.crack(0.85, 1.1, 0.5, 0.62)
-			Cine.quake(2, total + 1)
+			Cine.quake(2 * SOFT.tremor, 0.4)
 			Cine.hold(9, total + 0.3)
 		end
 		-- УДАР
@@ -1322,8 +1327,7 @@ return function(Fx, part, lib)
 		dust(g + V(0, 2, 0), 24, 3.4, 2.4)
 		sparks(g + V(0, 2, 0), 40, 50, 0.5)
 		kit.light(g + V(0, 5, 0), ICE, 60, 10, 0.8)
-		feel(g, 1.2, 0.14, focus)
-		Fx.addShake(1.2, g)
+		feel(g, 1.2, 0.14, focus, SOFT.tremor)
 		-- ТРИ СЕКУНДЫ: плиты ходят волнами, из трещин бьёт свет
 		local function beat(t)
 			local b = math.max(0, 1 - t / 0.4)
@@ -1359,7 +1363,7 @@ return function(Fx, part, lib)
 					if focus then
 						Cine.crack(1, 1.2, 0.5, 0.5)
 					end
-					feel(at, 1.2, 0.12, focus)
+					feel(at, 1.2, 0.12, focus, SOFT.tremor)
 					Fx.heroSound(heroId, "h3", at)
 					Fx.fadeLoop(loop, 0.8)
 					return
@@ -1379,11 +1383,8 @@ return function(Fx, part, lib)
 						dust(p + V(0, 1, 0), 3, 1.9)
 					end)
 				end
-				Fx.addShake(0.75 + 0.35 * f, at)
+				-- камеру толчки не трогают: силу показывают плиты, свет и кольца
 				Fx.addGlow(0.45, at)
-				if focus then
-					Cine.punch(3 + 2 * f)
-				end
 				Fx.heroSound(heroId, "b3", at, 0.85 + 0.03 * s.pulse)
 			end)
 		end
@@ -1395,6 +1396,7 @@ return function(Fx, part, lib)
 		local rig = c and c.rig
 		local k = c and c.k or 1
 		local stage = shapes[1].stage
+		local soft = stage and 1 or SOFT.tsunami
 		local function quiet()
 			return shapes[1].off or lite and Fx.Scene.active
 		end
@@ -1436,7 +1438,7 @@ return function(Fx, part, lib)
 			ring(g, 0.6, 12 * k, 0.55, WHITE, { h = 0.9, w = 1 })
 			seismo(g, 1, 11 * k, 0.8, 2)
 			dust(g + V(0, 0.6, 0), 8, 1.8)
-			feel(p, 0.75, stage and 0 or 0.05, focus)
+			feel(p, 0.75, stage and 0 or 0.05, focus, soft)
 			Fx.heroSound(heroId, "t4", p)
 		end)
 		-- сжимает кулаки
@@ -1458,7 +1460,7 @@ return function(Fx, part, lib)
 			end
 			Fx.heroSound(heroId, "g3", g, 0.8)
 			act(span, function(t, f)
-				Fx.addShake(0.15 + 0.35 * f, g)
+				jolt(0.15 + 0.35 * f, g, soft)
 				if focus and not stage then
 					Cine.squeeze(0.7 * f * (1 - ss(0.92, 1, f)))
 				end
@@ -1488,9 +1490,9 @@ return function(Fx, part, lib)
 			crown(g, 5 * k, 11, 2 * k, 2.6)
 			burstRocks(g, 24, 34, 1.4 * k, { r = 3 })
 			dust(g + V(0, 1, 0), 14, 2.4)
-			feel(g, 1.2, stage and 0.06 or 0.1, focus)
+			feel(g, 1.2, stage and 0.06 or 0.1, focus, soft)
 			if focus then
-				Cine.quake(1.3, 1.6)
+				Cine.quake(1.3 * soft, 1.6)
 				if not stage then
 					Cine.ink(bodies(rig), 0.09, feetOf(rig))
 				end
@@ -1533,7 +1535,7 @@ return function(Fx, part, lib)
 						spray(V(p.X, w.y, p.Z) - side * x * h * 0.9 + fwd * crash.r * rng:NextNumber(-0.9, 0.9) + V(0, 1, 0), 2, 2.2, 14)
 					end
 				end
-				Fx.addShake(0.25 + 0.4 * up, g0)
+				jolt(0.25 + 0.4 * up, g0, soft)
 				Fx.keepGlow(0.15, g0)
 			end, function()
 				for _, w in list or {} do
@@ -1550,7 +1552,7 @@ return function(Fx, part, lib)
 					end
 					local p = ground((s.a + s.b) / 2)
 					burstRocks(p, 6, 26, 1.4, { r = 8 })
-					Fx.addShake(0.6, p)
+					jolt(0.6, p, soft)
 				end)
 			end
 		end
@@ -1568,9 +1570,9 @@ return function(Fx, part, lib)
 			crown(g, crash.r * 0.75, 18, crash.r * 0.3, 3.4)
 			cracks(g, 14, crash.r * 1.3, 4, SEA)
 			burstRocks(g, 40, 48, 2, { r = crash.r * 0.5, life = 2.6 })
-			feel(g, 1.2, 0.1, focus)
+			feel(g, 1.2, 0.1, focus, soft)
 			if focus then
-				Cine.quake(1.6, 1.8)
+				Cine.quake(1.6 * soft, 1.8)
 				Cine.crack(0.9, 1, 0.5, 0.5)
 			end
 			Fx.heroSound(heroId, "h4", g)

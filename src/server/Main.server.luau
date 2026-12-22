@@ -807,10 +807,11 @@ end
 
 function H.level(player, s, p, id, n)
 	local e = type(id) == "string" and p.heroes[id]
-	if not e or (n ~= 1 and n ~= 10 and n ~= 100) then
+	if not e or (n ~= 1 and n ~= "max") then
 		return
 	end
-	for _ = 1, n do
+	-- "max": сразу до потолка или пока хватает монет
+	for _ = 1, n == "max" and Balance.levelCap(p.unlocked) or 1 do
 		local cost = Balance.levelCost(id, e.l)
 		if e.l >= Balance.levelCap(p.unlocked) or p.coins < cost then
 			break
