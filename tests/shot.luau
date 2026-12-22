@@ -158,6 +158,8 @@ local rig
 local function scene()
 	local list = { floor }
 	for _, p in rig.parts do table.insert(list, p) end
+	local plots = game.Workspace:FindFirstChild("Plots")
+	for _, p in plots and plots:GetDescendants() or {} do if p:IsA("BasePart") then table.insert(list, p) end end
 	for _, p in game.Workspace.Fx:GetDescendants() do if p:IsA("BasePart") then table.insert(list, p) end end
 	return list
 end
@@ -191,6 +193,26 @@ for i, sk in hero.skills do
 	if BOSS and sk.kind == "crescent" then shapes = { Shapes.make("crescent", 6.5, origin, origin + V3.new(0, 0, -12), nil, 60)[1] }; shapes[1].r = 6.5 end
 	if BOSS and sk.kind == "cross" then shapes = Shapes.make("cross", 9, origin, origin + V3.new(0, 0, -16), nil, 26) end
 	local wind = Shapes.delay(sk.kind)
+	-- полумесяц: ряд блоков на пути. Сервер ломает их через t фигуры, здесь это делает таймер (плюс 0.03 с на сеть)
+	local old = game.Workspace:FindFirstChild("Plots")
+	if old then old:Destroy() end
+	E.floorY = 1000
+	if sk.kind == "crescent" and not BOSS then
+		E.floorY = 1004 -- эффекты ищут пол лучом: здесь это верх блоков
+		local plots = E.env.Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = game.Workspace
+		local plot = E.env.Instance.new("Folder"); plot.Name = "Test"; plot.Parent = plots
+		local blocks = E.env.Instance.new("Folder"); blocks.Name = "Blocks"; blocks.Parent = plot
+		local hit = {}
+		for z = -6, -30, -4 do
+			for _, x in { -4, 0, 4 } do
+				local b = E.env.Instance.new("Part")
+				b.Size, b.CFrame, b.Color = V3.new(4, 4, 4), CF.new(x, 1002, z), E.env.Color3.fromHex(z % 8 == 2 and "A68A5B" or "93774C")
+				b.Parent = blocks
+				if Shapes.hits(shapes, b.CFrame.Position, 1, false) then table.insert(hit, b) end
+			end
+		end
+		E.task.delay(wind + (shapes[1].t or 0) + 0.03, function() for _, b in hit do b:Destroy() end end)
+	end
 	if Shapes.Anim[sk.kind] ~= "stretch" then Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i) else Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) end
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
 	local t0, frames, most = E.now, {}, 0
@@ -206,12 +228,15 @@ for i, sk in hero.skills do
 	if sk.kind == "harbor" then eye, look = V3.new(-17, 1013, -21), V3.new(0, 1003, -6) end
 	if sk.kind == "pips" then eye, look = V3.new(11, 1008, -19), V3.new(0, 1002.5, -5) end
 	if sk.kind == "bonfire" then eye, look = V3.new(17, 1011, 6), V3.new(0, 1003.5, -6) end
+	if sk.kind == "crescent" then eye, look = V3.new(13, 1019, 11), V3.new(0, 1003, -13) end
 	if sk.kind == "cyclone" then eye, look = V3.new(19, 1012, 15), V3.new(0, 1003.5, 0) end
 	if sk.kind == "suns" then eye, look = V3.new(9, 1014, 24), V3.new(0, 1005, -7) end
 	local hit = Shapes.FlipUp + Shapes.FlipDown
 	TIMES.bonfire = { wind * 0.8, wind + 0.22, wind + 0.5, wind + hit + 0.03, wind + hit + 0.3, wind + hit + 1.8, wind + hit + 4.6 }
 	TIMES.cyclone = { 0.3, wind + 0.3, wind + 1.2, wind + 2.4, wind + 3.07, wind + 3.45 }
 	TIMES.suns = { 0.5, wind + 0.3, wind + 0.55, wind + 0.88, wind + 1.4, wind + 1.86, wind + 2.9 }
+	TIMES.crescent = { wind * 0.45, wind - 0.04, wind + 0.06, wind + 0.13, wind + 0.24, wind + 0.42, wind + 0.95 }
+	TIMES.cross = { wind * 0.5, wind - 0.02, wind + 0.06, wind + 0.18, wind + 0.47, wind + 0.75 }
 	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
 			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end

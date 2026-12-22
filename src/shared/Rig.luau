@@ -186,6 +186,44 @@ local function sword(self, joint, at, len, steel)
 	}
 end
 
+-- меч странника (Tazo): обмотка рукояти с красными ромбами. long: волнистая гарда, иначе овальная гарда и красная кисть.
+-- Лезвие смотрит в -Z. steel: рисовать лезвие. Возвращает лезвие { сталь, кончик, светлая кромка } для Rig:glow
+local function katana(self, joint, at, len, steel, long)
+	local metal = { mat = Enum.Material.Metal }
+	local grip = long and 0.95 or 0.7
+	add(self, joint, V(0.2, 0.25, grip), at * CF(0, 0, grip / 2 - 0.05), "1C1C22", { mat = Enum.Material.Fabric })
+	for k = 0, long and 3 or 2 do
+		add(self, joint, V(0.13, 0.04, 0.13), at * CF(0, 0.13, 0.12 + k * 0.22) * CFrame.Angles(0, rad(45), 0), "A8262D")
+		add(self, joint, V(0.13, 0.04, 0.13), at * CF(0, -0.13, 0.12 + k * 0.22) * CFrame.Angles(0, rad(45), 0), "A8262D")
+	end
+	add(self, joint, V(0.24, 0.29, 0.1), at * CF(0, 0, grip - 0.02), "8C8F96", metal)
+	if long then
+		-- волнистая гарда: восемь лепестков через один шире, по кругу
+		add(self, joint, V(0.42, 0.42, 0.07), at * CF(0, 0, -0.08), "2B2A2E", metal)
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			local r = k % 2 == 0 and 0.27 or 0.2
+			add(self, joint, V(0.2, 0.2, 0.08), at * CF(math.cos(a) * r, math.sin(a) * r, -0.08), k % 2 == 0 and "B89A5A" or "8A7444", { shape = Enum.PartType.Ball, mat = Enum.Material.Metal })
+		end
+	else
+		add(self, joint, V(0.3, 0.42, 0.08), at * CF(0, 0, -0.08), "8A7444", metal)
+		-- красная кисть на навершии
+		add(self, joint, V(0.12, 0.12, 0.12), at * CF(0, -0.08, grip + 0.06), "C8323A", { shape = Enum.PartType.Ball })
+		for k = -1, 1 do
+			add(self, joint, V(0.05, 0.46, 0.05), at * CF(k * 0.04, -0.32, grip + 0.08 + math.abs(k) * 0.02) * CFrame.Angles(rad(-14), 0, rad(k * 12)), k == 0 and "E0434B" or "A8262D", { mat = Enum.Material.Fabric })
+		end
+	end
+	add(self, joint, V(0.16, 0.3, 0.12), at * CF(0, 0, -0.16), "C9D3E0", metal)
+	if not steel then
+		return nil
+	end
+	return {
+		add(self, joint, V(0.09, 0.32, len), at * CF(0, 0, -0.22 - len / 2), "C9D1D9", metal),
+		add(self, joint, V(0.09, 0.32, 0.5), at * CF(0, 0, -0.22 - len - 0.25), "C9D1D9", { mat = Enum.Material.Metal, class = "WedgePart" }),
+		add(self, joint, V(0.11, 0.07, len * 0.9), at * CF(0, -0.13, -0.22 - len * 0.47), "E8EEF4", metal),
+	}
+end
+
 -- look: см. Heroes.List; colors: { c1, c2 } стихии; scale: размер
 function Rig.new(look, colors, scale)
 	local self = setmetatable({}, Rig)
@@ -301,6 +339,30 @@ function Rig.new(look, colors, scale)
 	end
 	-- ноги
 	for _, side in { { "legL", -1 }, { "legR", 1 } } do
+		if look.wanderer then
+			-- свободные тёмно-серые штаны, поверх них полы индиго-халата с серебряной вышивкой,
+			-- обмотки на голенях крест-накрест и тканевые сапоги
+			local j, x = side[1], side[2]
+			local fabric = { mat = Enum.Material.Fabric }
+			add(self, j, V(1.08, 1.15, 1.08), CF(0, -0.55, 0), bot, { shadow = true, mat = Enum.Material.Fabric })
+			add(self, j, V(1.12, 0.16, 1.12), CF(0, -1.08, 0), "34373D", fabric)
+			-- пола халата: спереди и сбоку, до колена
+			add(self, j, V(1.14, 0.95, 0.12), CF(0, -0.45, -0.58), top, fabric)
+			add(self, j, V(0.12, 0.95, 1.06), CF(x * 0.58, -0.45, 0.02), top, fabric)
+			add(self, j, V(1.16, 0.1, 0.14), CF(0, -0.92, -0.6), "1E2A5E", fabric)
+			-- серебряный порыв ветра на поле: изогнутые штрихи
+			for k, o in { { -0.22, -0.62, 18 }, { 0.05, -0.7, -10 }, { 0.28, -0.6, -34 } } do
+				add(self, j, V(0.34 - k * 0.04, 0.05, 0.04), CF(o[1] * x, o[2], -0.65) * CFrame.Angles(0, 0, rad(o[3] * x)), "C9D3E0", { mat = Enum.Material.Metal })
+			end
+			add(self, j, V(0.9, 0.62, 0.92), CF(0, -1.45, 0), "D2C6AC", fabric)
+			for k, y in { -1.24, -1.42, -1.6 } do
+				add(self, j, V(0.95, 0.07, 0.97), CF(0, y, 0) * CFrame.Angles(0, 0, rad((k % 2 * 2 - 1) * 14)), "9C8E72", fabric)
+			end
+			add(self, j, V(0.96, 0.3, 1.3), CF(0, -1.86, -0.14), "2A2B31", fabric)
+			add(self, j, V(0.98, 0.06, 1.32), CF(0, -1.99, -0.14), "17181C")
+			add(self, j, V(0.4, 0.24, 0.12), CF(-0.2 * x, -1.84, -0.8), "34363D", fabric)
+			continue
+		end
 		if look.dancer then
 			-- широкие полосатые штаны, бронзовые поножи-печки: в прорезях видно пламя. Сандалия с ремешком
 			local j, x = side[1], side[2]
@@ -369,7 +431,41 @@ function Rig.new(look, colors, scale)
 	end
 	-- тело
 	add(self, "torso", V(1.95, 1.9, 1), CF(0, 0, 0), top, { shadow = true })
-	if look.ragged then
+	if look.wanderer then
+		-- запашной халат индиго: левый рукав снят, левое плечо и грудь открыты
+		local fabric, silver = { mat = Enum.Material.Fabric }, { mat = Enum.Material.Metal }
+		add(self, "torso", V(0.9, 0.95, 0.08), CF(-0.53, 0.5, -0.5), skin)
+		add(self, "torso", V(0.42, 0.95, 0.9), CF(-0.79, 0.5, 0.02), skin)
+		add(self, "torso", V(0.6, 0.06, 0.05), CF(-0.55, 0.42, -0.55) * CFrame.Angles(0, 0, rad(-6)), "C49A76")
+		-- край халата идёт от правого плеча к левому боку, по нему серебряная вышивка
+		local lap = CF(-0.1, 0.32, -0.53) * CFrame.Angles(0, 0, rad(-38))
+		add(self, "torso", V(0.34, 1.75, 0.08), lap, "1E2A5E", fabric)
+		for k = -2, 2 do
+			add(self, "torso", V(0.07, 0.22, 0.04), lap * CF(0.02, k * 0.32, -0.05) * CFrame.Angles(0, 0, rad(k % 2 * 50 - 25)), "C9D3E0", silver)
+		end
+		-- снятый рукав завязан на поясе
+		add(self, "torso", V(0.5, 0.36, 1.06), CF(-0.86, -0.42, 0) * CFrame.Angles(0, 0, rad(12)), top, fabric)
+		-- широкий тёмно-красный пояс, узел справа
+		add(self, "torso", V(2.06, 0.46, 1.1), CF(0, -0.72, 0), acc, fabric)
+		add(self, "torso", V(2.08, 0.07, 1.12), CF(0, -0.5, 0), "5E1218", fabric)
+		add(self, "torso", V(2.08, 0.07, 1.12), CF(0, -0.94, 0), "5E1218", fabric)
+		add(self, "torso", V(0.42, 0.42, 0.3), CF(0.72, -0.72, -0.62), acc, fabric)
+		for _, a in { -1, 1 } do
+			add(self, "torso", V(0.5, 0.3, 0.24), CF(0.72 + a * 0.36, -0.68, -0.64) * CFrame.Angles(0, 0, rad(a * 28)), "A8262D", fabric)
+		end
+		-- на спине: серебряный полумесяц в вихре
+		local emb = CF(0, 0.25, 0.52)
+		for k = 0, 6 do
+			local a = rad(-120 + k * 40)
+			local r = 0.42 - math.abs(k - 3) * 0.02
+			add(self, "torso", V(0.24, 0.15 - math.abs(k - 3) * 0.03, 0.05), emb * CF(math.cos(a) * r, math.sin(a) * r, 0) * CFrame.Angles(0, 0, a + math.pi / 2), "D7E0EA", silver)
+		end
+		for k = 0, 7 do
+			local a = rad(30 + k * 38)
+			local r = 0.22 + k * 0.05
+			add(self, "torso", V(0.17, 0.05, 0.04), emb * CF(math.cos(a) * r + 0.06, math.sin(a) * r, 0.01) * CFrame.Angles(0, 0, a + math.pi / 2), "6F84A8", silver)
+		end
+	elseif look.ragged then
 		-- верёвка вместо пояса, ворот рубахи, заплатка
 		local rope = "C8A871"
 		for i = 0, 1 do
@@ -471,7 +567,7 @@ function Rig.new(look, colors, scale)
 		for i = 0, 2 do
 			add(self, "torso", V(0.85 - i * 0.12, 0.17, 0.1), CF(0, 0.45 - i * 0.34, -0.54), skin)
 		end
-	elseif look.ragged then
+	elseif look.ragged or look.wanderer then
 		-- ремней на груди нет
 	elseif look.sleeve then
 		-- расстёгнутый ворот
@@ -501,6 +597,36 @@ function Rig.new(look, colors, scale)
 				add(self, j, V(0.84, 0.08, 0.86), CF(0, y, 0) * CFrame.Angles(0, 0, rad((k - 2) * 6)), "D8B04A", { mat = Enum.Material.Metal })
 			end
 			add(self, j, V(0.72, 0.5, 0.75), CF(0, -1.6, 0), skin)
+			continue
+		end
+		if look.wanderer then
+			local j, x = side[1], side[2]
+			local fabric = { mat = Enum.Material.Fabric }
+			if x < 0 then
+				-- открытая рука: бинты и потёртый железный наплечник
+				add(self, j, V(0.78, 1.25, 0.8), CF(0, -0.42, 0), skin, { shadow = true })
+				for k = 0, 4 do
+					add(self, j, V(0.84, 0.13, 0.86), CF(0, -0.55 - k * 0.2, 0) * CFrame.Angles(0, 0, rad((k % 2 * 2 - 1) * 9)), k % 2 == 0 and "D9CDB4" or "BBAE92", fabric)
+				end
+				add(self, j, V(1.02, 0.34, 1.0), CF(-0.04, 0.2, 0) * CFrame.Angles(0, 0, rad(14)), "5C6168", { shadow = true, mat = Enum.Material.Metal })
+				add(self, j, V(0.94, 0.26, 0.92), CF(-0.1, -0.06, 0) * CFrame.Angles(0, 0, rad(22)), "6E737A", { mat = Enum.Material.Metal })
+				add(self, j, V(1.04, 0.06, 1.02), CF(-0.04, 0.38, 0) * CFrame.Angles(0, 0, rad(14)), "3D4146", { mat = Enum.Material.Metal })
+				for _, z in { -0.36, 0.36 } do
+					add(self, j, V(0.1, 0.1, 0.1), CF(-0.5, 0.12, z), "A3A8AE", { shape = Enum.PartType.Ball, mat = Enum.Material.Metal })
+				end
+				add(self, j, V(0.08, 0.3, 0.04), CF(-0.2, 0.18, -0.51) * CFrame.Angles(0, 0, rad(40)), "8A8F96", { mat = Enum.Material.Metal }) -- царапина
+				add(self, j, V(0.74, 0.42, 0.76), CF(0, -1.5, 0), skin)
+			else
+				-- широкий рукав индиго, по краю серебряный порыв ветра
+				add(self, j, V(0.92, 1.05, 0.94), CF(0, -0.28, 0), top, { shadow = true, mat = Enum.Material.Fabric })
+				add(self, j, V(1.08, 0.55, 1.1), CF(0, -1.02, 0.04), top, fabric)
+				add(self, j, V(1.1, 0.1, 1.12), CF(0, -1.27, 0.04), "1E2A5E", fabric)
+				for k, o in { { -0.25, -0.98, 20 }, { 0.05, -1.08, -12 }, { 0.3, -0.96, -30 } } do
+					add(self, j, V(0.3, 0.05, 0.04), CF(o[1], o[2], -0.56) * CFrame.Angles(0, 0, rad(o[3])), "C9D3E0", { mat = Enum.Material.Metal })
+				end
+				add(self, j, V(0.68, 0.3, 0.7), CF(0, -1.34, 0), "D9CDB4", fabric)
+				add(self, j, V(0.72, 0.36, 0.74), CF(0, -1.55, 0), skin)
+			end
 			continue
 		end
 		if look.gardener then
@@ -571,7 +697,25 @@ function Rig.new(look, colors, scale)
 		end
 		add(self, "head", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
 	end
-	if look.swords then
+	if look.swords and look.wanderer then
+		-- длинный меч в лаковых ножнах на левом боку (выхват снизу), короткий заткнут за пояс сзади справа.
+		-- Ножны всегда видны, рукояти в ножнах на суставах hip и back прячутся, когда меч в руке
+		local lacquer, metal = "1A1F33", { mat = Enum.Material.Metal }
+		local hip = CFrame.lookAt(V(-0.78, -0.62, -0.78), V(-1.05, -1.0, 1.2), Vector3.yAxis)
+		add(self, "torso", V(0.26, 0.4, 3.0), hip * CF(0, 0, -1.7), lacquer, { shadow = true })
+		add(self, "torso", V(0.3, 0.44, 0.16), hip * CF(0, 0, -0.26), "C9D3E0", metal)
+		add(self, "torso", V(0.3, 0.44, 0.2), hip * CF(0, 0, -3.15), "C9D3E0", metal)
+		add(self, "torso", V(0.08, 0.1, 2.4), hip * CF(0, 0.21, -1.7), "3A4BA8")
+		katana(self, "hip", hip, 3, false, true)
+		local back = CFrame.lookAt(V(0.7, -0.66, 0.7), V(-0.9, -0.2, 0.9), Vector3.yAxis)
+		add(self, "torso", V(0.22, 0.34, 1.75), back * CF(0, 0, -1.1), lacquer)
+		add(self, "torso", V(0.26, 0.38, 0.14), back * CF(0, 0, -1.95), "C9D3E0", metal)
+		katana(self, "back", back, 1.8, false, false)
+		self.blades = { R = katana(self, "handR", CF(0, 0, 0), 3, true, true), L = katana(self, "handL", CF(0, 0, 0), 1.8, true, false) }
+		self.wandererOn = true
+		self:wanderer(look)
+		self:draw(nil)
+	elseif look.swords then
 		-- длинный меч висит на плаще, короткий на левом боку. Копии в руках видны только в ударе.
 		local back = CFrame.lookAt(V(0.85, 0.45, 0.34), V(-0.75, -2.5, 0.34), Vector3.zAxis)
 		sword(self, "back", back, 3)
@@ -813,6 +957,31 @@ function Rig:dancer(look)
 	self.dancerOn, self.heat = true, 0
 end
 
+-- TAZO: два длинных конца пояса от узла справа и задняя пола халата. Это цепочки точек, как у Rukko:
+-- в рывке и выхвате они летят следом за телом и мягко догоняют
+function Rig:wanderer(look)
+	local cloth = { mat = Enum.Material.Fabric }
+	local sashA = { n = 4, len = 0.5, damp = 0.88, grav = 38, joints = { "tazoA1", "tazoA2", "tazoA3" }, p = {}, o = {} }
+	local sashB = { n = 4, len = 0.42, damp = 0.88, grav = 38, joints = { "tazoB1", "tazoB2", "tazoB3" }, p = {}, o = {} }
+	for _, c in { sashA, sashB } do
+		for i, j in c.joints do
+			add(self, j, V(0.32 - i * 0.03, 0.08, c.len + 0.08), CF(), i % 2 == 1 and look.acc or "A8262D", cloth)
+		end
+	end
+	add(self, "tazoA3", V(0.36, 0.1, 0.08), CF(0, 0, 0.26), "5E1218", cloth)
+	add(self, "tazoB3", V(0.3, 0.1, 0.08), CF(0, 0, 0.22), "5E1218", cloth)
+	-- задняя пола халата: широкая, по краю серебряный порыв ветра
+	local hem = { n = 4, len = 0.5, damp = 0.86, grav = 34, joints = { "tazoH1", "tazoH2", "tazoH3" }, p = {}, o = {} }
+	for i, j in hem.joints do
+		add(self, j, V(1.9 - i * 0.06, 0.1, 0.56), CF(), look.top, { shadow = i == 1, mat = Enum.Material.Fabric })
+	end
+	add(self, "tazoH3", V(1.8, 0.12, 0.1), CF(0, 0, 0.26), "1E2A5E", cloth)
+	for k, x in { -0.55, -0.15, 0.3, 0.65 } do
+		add(self, "tazoH3", V(0.3, 0.13, 0.05), CF(x, 0, 0.12) * CFrame.Angles(0, rad(k % 2 * 40 - 20), 0), "C9D3E0", { mat = Enum.Material.Metal })
+	end
+	self.chains = { sashA = sashA, sashB = sashB, hem = hem }
+end
+
 -- огонь в поножах: 0 = тлеет, 1 = раскалились. Fx ставит цель, модель плавно доводит
 function Rig:setHeat(k)
 	self.heatGoal = k
@@ -836,6 +1005,15 @@ end
 
 -- достать мечи: nil = оба в ножнах, "crescent" = длинный, "cross" = оба, "wail" = сабля остаётся в ножнах
 function Rig:draw(kind)
+	if self.wandererOn then
+		-- длинный в правой руке в обоих скиллах, короткий в левой только в кресте. Рукоять в ножнах прячется, когда меч в руке
+		self:hide("handR", not kind)
+		self:hide("hip", kind ~= nil)
+		self:hide("handL", kind ~= "cross")
+		self:hide("back", kind == "cross")
+		self.drawn = kind
+		return
+	end
 	self:hide("handR", not kind or kind == "wail")
 	self:hide("back", kind ~= nil)
 	self:hide("handL", kind ~= "cross")
@@ -880,13 +1058,18 @@ local POSES = {
 		{ tw = -0.3, lean = 0.05, ry = 0.75, rp = 1.5, rw = 0, rt = 0, ly = -0.35, lp = 1.6, lw = 0, lt = 0, roll = 0, leg = -0.45, sg = 0, pull = 1, crouch = 0.55, jit = 0.3 },
 		{ 0.05, 2.45, 0.35 },
 	},
+	-- выхват снизу: низко присел, правая рука на рукояти у левого бедра, левая держит ножны.
+	-- Рывок клинка с поворотом корпуса слева направо, меч по инерции чуть уходит дальше и мягко возвращается в ножны
 	crescent = {
-		{ tw = -0.75, lean = 0.08, ry = -1.25, rp = 1.5, rw = -1.4, rt = 0, ly = -0.5, lp = 1.1, lw = -0.4, lt = 0, roll = 1.57, leg = -0.35 },
-		{ tw = 0.85, lean = -0.22, ry = 1.15, rp = 1.4, rw = -1.45, rt = 0, ly = 0.5, lp = -0.7, lw = -0.4, lt = 0, roll = 1.57, leg = 0.6 },
+		{ tw = 0.55, lean = 0.34, ry = 1.3, rp = 1.0, rw = -0.4, rt = 0, ly = 0.4, lp = 0.5, lw = -0.4, lt = 0, roll = 1.57, leg = -0.55, crouch = 1 },
+		{ tw = -0.8, lean = -0.12, ry = -0.45, rp = 1.5, rw = -1.45, rt = 0, ly = 0.55, lp = -0.5, lw = -0.4, lt = 0, roll = 1.57, leg = 0.65, crouch = 0.45 },
+		{ 0.08, 0.26, 0.45, soft = true },
+		pre = { { tw = 0.4, lean = 0.3, ry = 1.25, rp = 0.95, rw = -0.3, rt = 0, ly = 0.35, lp = 0.45, lw = -0.4, lt = 0, roll = 0, leg = -0.5, crouch = 0.9 }, 0.18 },
 	},
 	cross = {
-		{ tw = 0, lean = -0.12, ry = 0.75, rp = 1.35, rw = 0, rt = 0.75, ly = -0.75, lp = 1.35, lw = 0, lt = -0.75, roll = 0, leg = -0.3 },
-		{ tw = 0, lean = -0.4, ry = -0.95, rp = 0.75, rw = -1.3, rt = 0, ly = 0.95, lp = 0.75, lw = -1.3, lt = 0, roll = 0, leg = 0.8 },
+		{ tw = 0, lean = -0.12, ry = 0.75, rp = 1.35, rw = 0, rt = 0.75, ly = -0.75, lp = 1.35, lw = 0, lt = -0.75, roll = 0, leg = -0.3, crouch = 0.3 },
+		{ tw = 0, lean = -0.4, ry = -0.95, rp = 0.75, rw = -1.3, rt = 0, ly = 0.95, lp = 0.75, lw = -1.3, lt = 0, roll = 0, leg = 0.8, crouch = 0.5 },
+		{ 0.08, 0.3, 0.45, soft = true },
 	},
 	lunge = {
 		{ tw = -0.9, lean = -0.18, ry = -0.35, rp = -1.15, rw = -1.5, rt = 0, ly = -0.2, lp = 1.2, lw = 0, lt = 0, roll = 0, leg = -0.5 },
@@ -949,6 +1132,36 @@ function Rig:swingPose(dt)
 		CUT, HOLD, SHEATHE = time[1], time[2], time[3]
 	end
 	local pre = POSES[w.kind].pre
+	if time and time.soft then
+		-- мягкие переходы: замах плавно разгоняется и тормозит, удар резко начинается и гаснет по инерции,
+		-- меч немного уходит дальше позы удара, возврат в стойку тоже плавный
+		local function ss(x)
+			x = math.clamp(x, 0, 1)
+			return x * x * (3 - 2 * x)
+		end
+		if t < 0 and pre and w.t < pre[2] then
+			a, b, k = REST, pre[1], ss(w.t / pre[2])
+		elseif t < 0 and pre then
+			a, b, k = pre[1], wind, ss((w.t - pre[2]) / math.max(0.05, w.wind - pre[2]))
+		elseif t < 0 then
+			a, b, k = REST, wind, ss(w.t / math.max(0.05, w.wind))
+		elseif t < CUT then
+			a, b, k = wind, cut, 1 - (1 - t / CUT) ^ 3
+		elseif t < CUT + HOLD then
+			a, b, k = wind, cut, 1 + 0.08 * math.sin((t - CUT) / HOLD * math.pi)
+		elseif t < CUT + HOLD + SHEATHE then
+			a, b, k = cut, REST, ss((t - CUT - HOLD) / SHEATHE)
+		else
+			self.swing = nil
+			self:draw(nil)
+			return nil
+		end
+		local out = {}
+		for name, v in a do
+			out[name] = v + ((b[name] or 0) - v) * k
+		end
+		return out
+	end
 	if t < 0 and pre and w.t < pre[2] then
 		a, b, k = REST, pre[1], 1 - (1 - w.t / pre[2]) ^ 3
 	elseif t < 0 and pre then
@@ -1274,6 +1487,66 @@ function Rig:dancerStep(dt, feet, speed)
 	return root, torso
 end
 
+-- TAZO: меч выходит из ножен только в момент удара, ноги в приседе расставлены, пояс и пола халата летят следом
+function Rig:wandererStep(dt, root, torso, pose)
+	local s, J = self.scale, self.frames
+	local w = self.swing
+	-- выхват снизу: пока рука на рукояти, меч ещё в ножнах. После удара он возвращается в ножны чуть раньше конца позы
+	if w and w.kind == "crescent" then
+		local inHand = w.t >= w.wind - 0.02 and w.t < w.wind + 0.08 + 0.26 + 0.45 * 0.8
+		if inHand ~= self.inHand then
+			self.inHand = inHand
+			self:hide("handR", not inHand)
+			self:hide("hip", inHand)
+		end
+	elseif self.inHand ~= nil then
+		self.inHand = nil
+		self:draw(self.drawn)
+	end
+	local cr = pose and pose.crouch or 0
+	J.legL *= CFrame.Angles(-0.25 * cr, 0, -0.28 * cr)
+	J.legR *= CFrame.Angles(0.35 * cr, 0, 0.28 * cr)
+	J.hip, J.back = torso, torso
+	-- концы пояса держатся снаружи правого бока, пола халата позади ног
+	local function outside(x)
+		return function(p)
+			local r = torso:PointToObjectSpace(p)
+			if r.X < x * s and r.Y < -0.5 * s and r.Y > -3.2 * s and math.abs(r.Z) < 0.8 * s then
+				return torso * V(x * s, r.Y, r.Z)
+			end
+			return p
+		end
+	end
+	local function behind(z)
+		return function(p)
+			local r = torso:PointToObjectSpace(p)
+			if r.Z < z * s and r.Y > -3.4 * s then
+				return torso * V(r.X, r.Y, z * s)
+			end
+			return p
+		end
+	end
+	local C = self.chains
+	local list = {
+		{ C.sashA, (torso * CF(1.0 * s, -0.8 * s, -0.5 * s)).Position, outside(1.05), torso.RightVector },
+		{ C.sashB, (torso * CF(0.95 * s, -0.86 * s, -0.7 * s)).Position, outside(1.0), torso.RightVector },
+		{ C.hem, (torso * CF(0, -0.95 * s, 0.56 * s)).Position, behind(0.56), torso.LookVector },
+	}
+	local step = math.min(dt, 1 / 30)
+	for _, v in list do
+		local c = v[1]
+		local pts = chainStep(c, v[2], step, c.len * s, v[3])
+		for i, j in c.joints do
+			local a, b = pts[i], pts[i + 1]
+			local up = v[4]
+			if math.abs((b - a).Unit:Dot(up)) > 0.97 then
+				up = torso.UpVector
+			end
+			J[j] = CFrame.lookAt((a + b) / 2, b, up)
+		end
+	end
+end
+
 -- feet: CFrame точки между ступнями, лицо смотрит в LookVector
 function Rig:step(dt, feet, speed)
 	local s = self.scale
@@ -1282,7 +1555,12 @@ function Rig:step(dt, feet, speed)
 	self.phase += dt * (speed > 0.5 and 4 + speed * 0.42 / math.sqrt(s) or 2)
 	local J = self.frames
 	local pose = self:swingPose(dt)
-	if pose and self.swing.dir then
+	if self.wandererOn then
+		-- Tazo поворачивается к цели плавно, а не скачком
+		local goal = pose and self.swing.dir and CFrame.lookAt(feet.Position, feet.Position + self.swing.dir) or feet
+		self.face = self.face and self.face:Lerp(goal.Rotation, math.min(1, dt * 22)) or goal.Rotation
+		feet = CF(feet.Position) * self.face
+	elseif pose and self.swing.dir then
 		feet = CFrame.lookAt(feet.Position, feet.Position + self.swing.dir)
 	end
 	local ph = self.phase
@@ -1382,6 +1660,9 @@ function Rig:step(dt, feet, speed)
 			J.back, J.hip = J.cape, torso
 			J.handR = J.armR * CF(0, -1.5 * s, 0) * CFrame.Angles(0, q.rt, 0) * CFrame.Angles(q.rw, 0, 0) * CFrame.Angles(0, 0, q.roll)
 			J.handL = J.armL * CF(0, -1.5 * s, 0) * CFrame.Angles(0, q.lt, 0) * CFrame.Angles(q.lw, 0, 0)
+		end
+		if self.wandererOn then
+			self:wandererStep(dt, root, torso, pose)
 		end
 	end
 	local cfs = self.cfs or {}
