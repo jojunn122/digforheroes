@@ -106,8 +106,11 @@ function Fx.heroLoop(id, key, pos)
 end
 function Fx.fadeLoop(list, t)
 	for _, s in list do
-		tween(s, t, { Volume = 0 })
-		Debris:AddItem(s, t + 0.1)
+		-- звук старше 12 секунд Debris уже убрал
+		if s.Parent then
+			tween(s, t, { Volume = 0 })
+			Debris:AddItem(s, t + 0.1)
+		end
 	end
 end
 

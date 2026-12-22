@@ -46,9 +46,16 @@ Ui.onAuto()
 local restUntil, nextSkill = 0, 0
 local S = game.ReplicatedStorage
 local H, B, R = E.req(S.Shared.Heroes), E.req(S.Shared.Balance), E.req(S.Shared.Relics)
+-- арена данжа: бот двигается записью CFrame, стен для него нет, поэтому держим его внутри сами (1 студ: половина тела)
+local EDGE, arena = E.req(game.ServerScriptService.Server.Dungeon).ARENA / 2 - 1, nil
+local function inside(q)
+	if not arena then return q end
+	return V3.new(math.clamp(q.X, arena.X - EDGE, arena.X + EDGE), q.Y, math.clamp(q.Z, arena.Z - EDGE, arena.Z + EDGE))
+end
 local zones = {}
 E.sig(S.S2C, "OnClientEvent"):Connect(function(k, a, b, c, d, e, f)
 	if k == "dCast" then local last = 0; for _, sh in b do last = math.max(last, sh.t or 0) end; table.insert(zones, { b, E.now + f + last, E.now + (LIVE and LIVE.react or 0) }) end
+	if k == "dStart" then arena = a.center end
 	if k == "dEnd" then if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
 	if k == "worldClear" then print(string.format("=== %.0fs (%.1f min) WORLD %d CLEAR", E.now, E.now / 60, a)) end
 end)
@@ -80,7 +87,7 @@ while E.now < LIMIT do
 			if Sh.hits(zones[1][1], pos, 1, true) then
 				local dd
 				for a = 0, 15 do for _, r in { 6, 12, 18, 24 } do
-					local q = pos + V3.new(math.cos(a / 8 * math.pi) * r, 0, math.sin(a / 8 * math.pi) * r)
+					local q = inside(pos + V3.new(math.cos(a / 8 * math.pi) * r, 0, math.sin(a / 8 * math.pi) * r))
 					if not Sh.hits(zones[1][1], q, 1.5, true) and (not dd or r < dd) then want, dd = q, r end
 				end end
 			else want = pos end
@@ -88,7 +95,7 @@ while E.now < LIMIT do
 		if not want and E.mobPos then want = E.mobPos(pos) end
 		if want then
 			local d = want - pos; d = V3.new(d.X, 0, d.Z)
-			if d.Magnitude > 0.5 then root.CFrame = CF.new(pos + d.Unit * math.min(22 * DT, d.Magnitude)) end
+			if d.Magnitude > 0.5 then root.CFrame = CF.new(inside(pos + d.Unit * math.min(22 * DT, d.Magnitude))) end
 		end
 	else zones = {}
 		if root.CFrame.Position.Y > 1001 then local o = game.Workspace.Plots.Plot1:GetAttribute("Origin"); root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end

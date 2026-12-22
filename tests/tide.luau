@@ -247,7 +247,15 @@ else
 		check(string.format("ride: the character is lifted (%.1f)", top - hip0), top - hip0 > 8)
 		Ui.onSkill(3); run(1.2, function() low = math.min(low, hum.HipHeight) end)
 		check(string.format("ride: second press puts it down (%.1f, messages %d)", hum.HipHeight - hip0, rideMsg), math.abs(hum.HipHeight - hip0) < 0.05)
-		run(1)
+		-- сервер отменил полёт ещё во время замаха (данж кончился): скала не появляется и не держит игрока
+		run(16); root.CFrame = home
+		local fx0, S2C = sent, game.ReplicatedStorage.S2C
+		Ui.onSkill(3); run(0.25)
+		S2C:FireClient(E.player, "ride", E.player.UserId, false)
+		local after = 0
+		run(3, function() after = math.max(after, hum.HipHeight - hip0) end)
+		check(string.format("ride: cancelled during the wind-up, never lifts (%.1f, casts %d)", after, sent - fx0), sent == fx0 + 1 and after < 0.05)
+		run(10)
 		root.CFrame = home
 		Ui.onSkill(4)
 		local double, moved

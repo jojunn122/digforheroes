@@ -8,6 +8,7 @@ local Dungeon = {}
 Dungeon.__index = Dungeon
 
 local ARENA = 104
+Dungeon.ARENA = ARENA -- нужна боту в tests/bot.luau
 local TICK = 0.1
 
 local function flat(v)
