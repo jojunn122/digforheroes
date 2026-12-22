@@ -159,7 +159,11 @@ end)
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 then return nil end
-	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then return { Position = V3.new(o.X, E.floorY or o.Y - 5, o.Z) } end
+	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then
+		-- сцена катсцены: пол на высоте 5000. E.floorAt: тест сам говорит, где земля (nil = пусто)
+		local y = o.Y > 4000 and 5000 or E.floorAt and E.floorAt(o) or not E.floorAt and (E.floorY or o.Y - 5) or nil
+		return y and { Position = V3.new(o.X, y, o.Z) } or nil
+	end
 	local best, bt
 	for _, f in rp.FilterDescendantsInstances do
 		if E.cacheT ~= E.now or E.cacheF ~= f then

@@ -18,6 +18,7 @@ return function(Fx)
 	local base, last
 	local shot -- { t0, k }
 	local cc, gui, lines, bar
+	local dim, dimmer -- затемнение: { t0, k, sec }
 	local barK, barTill, linesTill = 0, 0, 0
 
 	local function calm()
@@ -95,6 +96,15 @@ return function(Fx)
 			barTill = os.clock() + seconds
 		end
 	end
+	-- затемнение вокруг: огонь и неон остаются яркими. Длится sec секунд, само гаснет
+	function Cine.dim(k, sec)
+		if not dimmer then
+			dimmer = Instance.new("ColorCorrectionEffect")
+			dimmer.Name = "CineDim"
+			dimmer.Parent = Lighting
+		end
+		dim = { t0 = os.clock(), k = calm() and k * 0.4 or k, sec = sec }
+	end
 	-- k: сила 0..1
 	function Cine.impact(k)
 		shot = { t0 = os.clock(), k = calm() and k * 0.35 or k }
@@ -152,6 +162,15 @@ return function(Fx)
 				cc.Enabled, shot = false, nil
 			end
 		end
+		if dim then
+			local t = now - dim.t0
+			local f = math.clamp(t / 0.12, 0, 1) * math.clamp((dim.sec - t) / 0.2, 0, 1) * dim.k
+			dimmer.Enabled = t < dim.sec
+			dimmer.Brightness, dimmer.Contrast, dimmer.Saturation = -0.22 * f, 0.25 * f, 0.15 * f
+			if t >= dim.sec then
+				dim = nil
+			end
+		end
 		if gui then
 			local f = math.clamp((linesTill - now) / 0.24, 0, 1)
 			for _, l in lines do
@@ -177,7 +196,7 @@ return function(Fx)
 
 	-- всё ли вернулось к обычному (для тестов)
 	function Cine.idle()
-		return x == 0 and tilt == 0 and not shot and barK == 0 and base == nil and (not cc or not cc.Enabled)
+		return x == 0 and tilt == 0 and not shot and not dim and barK == 0 and base == nil and (not cc or not cc.Enabled)
 	end
 
 	return Cine

@@ -62,9 +62,9 @@ while E.now < LIMIT do
 	local root = E.player.Character:FindFirstChild("HumanoidRootPart")
 	local inD = E.player:GetAttribute("InDungeon")
 	if not LIVE then
-		for i = 1, 3 do Ui.onSkill(i) end
+		for i = 1, 4 do Ui.onSkill(i) end
 	else
-		if E.now >= nextSkill and (inD or autoOn) then nextSkill = E.now + LIVE.skill; for i = 1, 3 do Ui.onSkill(i) end end
+		if E.now >= nextSkill and (inD or autoOn) then nextSkill = E.now + LIVE.skill; for i = 1, 4 do Ui.onSkill(i) end end
 		-- вне данжа копает часть каждых 20 секунд, остальное время ходит
 		local dig = E.now >= restUntil and E.now % 20 < 20 * LIVE.dig
 		if not Ui.busy and autoOn ~= (inD or dig) then Ui.onAuto() end

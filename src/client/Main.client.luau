@@ -43,8 +43,9 @@ local dungeon -- { hero, center, mobs, boss }
 local rigs = {} -- [player] = { rig, hero }
 local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
-local cds = { 0, 0, 0 }
-local cdLen = { 1, 1, 1 }
+local cds = { 0, 0, 0, 0 }
+local cdLen = { 1, 1, 1, 1 }
+local lockUntil = 0 -- Molten Crawl и Worldforge: пока идут, другие скиллы ждут (как на сервере)
 
 local function rootOf(p)
 	local ch = p.Character
@@ -197,7 +198,7 @@ end
 
 local nextHit = 0
 local function hit(screen, useMouse)
-	if not state or Ui.busy or os.clock() < nextHit then
+	if not state or Ui.busy or Fx.Scene.active or os.clock() < nextHit then
 		return
 	end
 	local mine = rigs[player]
@@ -236,7 +237,7 @@ local function skillTarget(root)
 end
 
 local function skill(i)
-	if not state or Ui.busy or os.clock() < cds[i] then
+	if not state or Ui.busy or Fx.Scene.active or os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
 	local root = rootOf(player)
@@ -252,11 +253,17 @@ local function skill(i)
 	end
 	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
 	send("skill", i, target)
-	if hero.skills[i].kind == "pips" then
+	local sk = hero.skills[i]
+	if sk.kind == "crawl" then
+		lockUntil = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick + 0.35
+	elseif sk.kind == "forge" then
+		lockUntil = os.clock() + Shapes.delay("forge") + 0.35
+	end
+	if sk.kind == "pips" or sk.kind == "rain" then
 		-- очередь можно вести: в данже за ближайшим мобом, в шахте за мышью (на телефоне прицел остаётся прежним)
 		local follow = dungeon ~= nil or not Ui.hitButton
 		task.spawn(function()
-			local stop = os.clock() + Shapes.delay("pips") + 2.6
+			local stop = os.clock() + Shapes.delay(sk.kind) + 2.6
 			while follow and os.clock() < stop and state do
 				task.wait(0.1)
 				local r = rootOf(player)
@@ -289,6 +296,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		skill(2)
 	elseif input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonL2 then
 		skill(3)
+	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY then
+		-- во время катсцены та же кнопка её пропускает
+		if Fx.Scene.active then
+			Fx.Scene.skip()
+		else
+			skill(4)
+		end
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true
 	end
@@ -343,14 +357,14 @@ local function stepPlayers(dt, cam)
 				local look = table.clone(hero.look)
 				look.hat = look.hat or p:GetAttribute("Hat") == true
 				look.pick = look.pick or p:GetAttribute("Pick") == true
-				r = { hero = key, rig = Rig.new(look, Heroes.Elements[hero.element], 1) }
+				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], 1) }
 				rigs[p] = r
 				if p == player then
 					lamp.Parent = r.rig.parts[5]
 				end
 			end
 			local far = (root.Position - cam.CFrame.Position).Magnitude
-			local show = far < 350 and (p ~= player or far > 2.5)
+			local show = far < 350 and (p ~= player or far > 2.5) or p == player and Fx.Scene.active
 			r.rig.model.Parent = show and rigFolder or nil
 			if show then
 				local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight
@@ -723,11 +737,19 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	end
 	local p = Players:GetPlayerByUserId(userId)
 	local hero = Heroes.ById[heroId]
+	local mine = p == player
+	-- у своего игрока самый сильный скилл идёт катсценой, остальные видят удар в мире
+	if mine and rigs[p] and hero and Fx.Scene.has(kind) then
+		Ui.hide(true)
+		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, onEnd = function()
+			Ui.hide(false)
+		end })
+	end
 	if p and rigs[p] then
 		if hero and Anim[kind] == "stretch" then
 			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
 		elseif hero and Anim[kind] then
-			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, p == player)
+			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, mine, Fx.Scene.active and mine)
 			if p == player and DASH_MAX[kind] then
 				startDash(kind, shapes[1], delay)
 			end
@@ -739,7 +761,10 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, colors, delay)
 	end
-	task.delay(delay, Fx.burst, shapes, colors, kind, heroId, "s" .. i, p == player)
+	task.delay(delay, function()
+		-- катсцену могли уже пропустить: тогда взрыв в мире полный
+		Fx.burst(shapes, colors, kind, heroId, "s" .. i, mine, Fx.Scene.active and mine)
+	end)
 end
 function on.broke(userId, list, coins)
 	local cam = workspace.CurrentCamera

@@ -1,13 +1,17 @@
 -- ФОРМЫ ОГНЯ для Rukko: огненный разрез за ногой, венец языков, лотос, столб, разлом в земле, крылья, силуэты.
 -- Всё собрано из вытянутых неоновых шаров: концы сходят на нет, стыков не видно. Детали из пула.
 -- Движение: быстро вырастает, чуть зависает, медленно тает и рвётся шумом.
-return function(part, kit)
+-- pal: свои цвета (Brannok): core, gold, coral, crim, wine. Drop: разлом падает вместе с землёй
+return function(part, kit, pal, Drop)
 	local Inferno = {}
 	local rng = Random.new()
 	local hex = Color3.fromHex
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON = Enum.Material.Neon
 	local CORE, GOLD, CORAL, CRIM, WINE = hex("FFF0B8"), hex("FFC23D"), hex("FF7A4D"), hex("C2183F"), hex("5E0F2E")
+	if pal then
+		CORE, GOLD, CORAL, CRIM, WINE = pal.core, pal.gold, pal.coral, pal.crim, pal.wine
+	end
 	local LOW = kit.QUALITY < 1
 	local HIDE = CF(0, 1e4, 0)
 	local PI, TAU = math.pi, math.pi * 2
@@ -179,12 +183,23 @@ return function(part, kit)
 			local to = ground(pos + dir * len * f + side * (i % 2 == 0 and 1 or -1) * len * 0.05 * rng:NextNumber(0.5, 1.2)) + V(0, 0.08, 0)
 			local d = (to - from).Magnitude
 			local mid = CFrame.lookAt((from + to) / 2, to)
+			local made = #leaves
 			local wide = h * 0.2 * (1.15 - 0.8 * f)
 			-- сама щель: тёмный край и раскалённая середина. Лежит на земле, поэтому растёт вдоль Z
 			for _, L in { { WINE, 1.7, 0 }, { GOLD, 0.8, 0.03 } } do
 				leaf({ c0 = mid * CF(0, L[3], d * 0.62) * ANG(-PI / 2, 0, 0), c1 = mid * CF(0, L[3], d * 0.62) * ANG(-PI / 2, 0, 0), w = wide * L[2], h = d * 1.35, flat = 0.12, color = L[1], delay = i * 0.022, grow = 0.06, life = 1.7 })
 			end
 			blade({ c0 = CF(to), c1 = CFrame.lookAt(to, to + dir) * ANG(-0.3, 0, rng:NextNumber(-0.25, 0.25)), w = h * 0.27 * (1.15 - 0.5 * f), h = h * (1.1 - 0.55 * f), delay = 0.03 + i * 0.03, grow = 0.14, life = 0.75, over = true })
+			if Drop then
+				-- кусок трещины и пламя над ним падают вместе
+				local mine = table.move(leaves, made + 1, #leaves, 1, {})
+				Drop.add({ pos = to, life = 1.7, move = function(dy)
+					for _, o in mine do
+						o.c0 += V(0, dy, 0)
+						o.c1 += V(0, dy, 0)
+					end
+				end })
+			end
 			from = to
 		end
 	end

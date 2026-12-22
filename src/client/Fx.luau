@@ -290,10 +290,17 @@ local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
+-- падение на землю: лужи, огонь и трещины не висят в воздухе, когда блок под ними сломали
+local Drop = require(script.Parent.Drop)(Blade.kit)
+Fx.Drop = Drop
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
 local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
-local Mods = { frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
+local Magma = require(script.Parent.Magma)(Fx, part, tween, Blade)
+local Mods = { magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire
+Fx.kit = Blade.kit
+Fx.Magma = Magma
+Fx.Scene = require(script.Parent.Scene)(Fx, part)
 
 -- новый прицел игрока во время очереди (Thousand Pip Storm)
 function Fx.aimAt(rig, target)
@@ -301,17 +308,22 @@ function Fx.aimAt(rig, target)
 end
 
 -- замах мечом или саблей. key: "w1" | "w2" | "w3". focus: свой скилл
-function Fx.blade(rig, kind, shapes, wind, heroId, key, focus)
+-- lite: у нас сейчас идёт катсцена, в мире хватит самого главного
+function Fx.blade(rig, kind, shapes, wind, heroId, key, focus, lite)
 	if Mods[Anim[kind]] then
-		Mods[Anim[kind]].swing(rig, kind, shapes, wind, heroId, focus)
+		Mods[Anim[kind]].swing(rig, kind, shapes, wind, heroId, focus, lite)
 	else
 		Blade.swing(rig, kind, shapes[1], wind)
 	end
-	Fx.heroSound(heroId, key, shapes[1].a)
+	if not lite then
+		Fx.heroSound(heroId, key, shapes[1].a)
+	end
 end
 
 function Fx.step(dt)
+	Fx.Scene.step(dt)
 	stepLimbs(dt)
+	Drop.step(dt)
 	Blade.step(dt)
 	Frost.step(dt)
 	Storm.step(dt)
@@ -319,6 +331,7 @@ function Fx.step(dt)
 	Bonfire.step(dt)
 	stepGlow(dt)
 	Gale.step(dt)
+	Magma.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -382,10 +395,12 @@ end
 
 -- heroId, key: чей это скилл; тогда звучит звук героя вместо общего
 -- focus: удар свой или направлен в нас
-function Fx.burst(shapes, colors, kind, heroId, key, focus)
+function Fx.burst(shapes, colors, kind, heroId, key, focus, lite)
 	if Mods[Anim[kind]] then
-		Fx.heroSound(heroId, key, shapes[1].a)
-		return Mods[Anim[kind]].burst(shapes, kind, heroId, focus)
+		if not lite then
+			Fx.heroSound(heroId, key, shapes[1].a)
+		end
+		return Mods[Anim[kind]].burst(shapes, kind, heroId, focus, lite)
 	end
 	local c1, c2 = colors[1], colors[2]
 	for i, s in shapes do

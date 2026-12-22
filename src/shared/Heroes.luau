@@ -28,6 +28,7 @@ Heroes.Elements = {
 	Metal = { c("8A97AD"), c("FFFFFF") },
 	Ice = { c("7FD8FF"), c("FFFFFF") },
 	Phoenix = { c("FF3A2E"), c("FFC34A") },
+	Magma = { c("FF4A12"), c("FFC14A") },
 	Titan = { c("B0552C"), c("FFB45E") },
 	Shadow = { c("5B2A9E"), c("D08CFF") },
 	Crystal = { c("FF6FD8"), c("FFE3FB") },
@@ -55,8 +56,11 @@ Heroes.Elements = {
 --   staff (жёлтый посох всегда в руке), coat (дождевик с капюшоном, сапоги, барометр)
 --   gardener (Bramble: борода в косах, шляпа-лист, камзол, деревянная нога, теплица за спиной, рогатка)
 --   dancer (Rukko: длинная коса с тлеющим кончиком, накидка из лоскутов на одно плечо, полосатые штаны, кушак с маской солнца, поножи-печки)
+--   forge (Brannok: кузнец вулкана, каменное тело с трещинами лавы, борода из магмы, горн в груди, базальтовая корона)
+--   | slag (сгусток магмы, взрыв и лужи) | crawl (сам становится лужей и ползёт) | rain (12 кусков магмы вверх, падают в прицел)
+--   | forge (взлёт и удар огромным молотом из магмы, у своего игрока это катсцена client/Scene)
 --   | bonfire (сальто и пятка в землю, потом пожар) | cyclone (стойка на руках, огненное торнадо вокруг себя) | suns (завис в воздухе, три фаербола)
--- Скиллов может быть два или три: третий на клавише R.
+-- Скиллов может быть от двух до четырёх: третий на клавише R, четвёртый на F.
 Heroes.List = {
 	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
 		look = { hair = "bandana", hc = "6B4526", skin = "F2C9A1", top = "FFFFFF", bot = "7A5232", acc = "5A3A1E",
@@ -88,6 +92,11 @@ Heroes.List = {
 		look = { hair = "none", hc = "241612", skin = "8A5536", top = "6B2A57", bot = "EAD9B8", acc = "C98A3A",
 			dancer = true },
 		skills = { { name = "Falling Bonfire", kind = "bonfire" }, { name = "Carnival Cyclone", kind = "cyclone" }, { name = "Three Suns", kind = "suns" } },
+	},
+	{ id = "Brannok", title = "Volcano Smith", world = 1, rarity = 5, element = "Magma",
+		look = { hair = "none", hc = "2A1B18", skin = "4A3A36", top = "3A2C29", bot = "33261F", acc = "8A5A2C",
+			forge = true },
+		skills = { { name = "Slag Shot", kind = "slag" }, { name = "Molten Crawl", kind = "crawl" }, { name = "Dozen Cinders", kind = "rain" }, { name = "Worldforge", kind = "forge" } },
 	},
 }
 

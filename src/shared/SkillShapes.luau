@@ -4,12 +4,28 @@ local S = {}
 -- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade, frost рисует client/Frost
 S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "gale", lunge = "frost", spikes = "frost", wail = "frost",
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
-	bonfire = "fire", cyclone = "fire", suns = "fire" }
+	bonfire = "fire", cyclone = "fire", suns = "fire",
+	slag = "magma", crawl = "magma", rain = "magma", forge = "magma" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
 
 local function flat(v)
 	local f = Vector3.new(v.X, 0, v.Z)
 	return f.Magnitude > 0.05 and f.Unit or Vector3.new(0, 0, -1)
+end
+
+-- лужи магмы: одна в середине, остальные кругом. Все лужи одного тика бьют вместе. till = когда лужа остыла
+local function puddles(out, c, count, wide, r, ticks, from, m, rng)
+	local pts, turn = {}, rng:NextNumber(0, math.pi * 2)
+	for i = 1, count do
+		local a = turn + i / math.max(1, count - 1) * math.pi * 2
+		local dist = i == 1 and 0 or wide * rng:NextNumber(0.75, 1.15)
+		pts[i] = { c + Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist), r * (i == 1 and 1.25 or rng:NextNumber(0.8, 1.1)) }
+	end
+	for k = 1, ticks do
+		for i, p in pts do
+			table.insert(out, { a = p[1], r = p[2], t = from + (k - 1) * S.BurnTick, m = m, burn = k, pool = i, till = from + (ticks - 1) * S.BurnTick + S.BurnFade })
+		end
+	end
 end
 
 -- возвращает список фигур: { a = точка, r = радиус } (круг), { a =, b =, r = } (капсула)
@@ -226,7 +242,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		for k = 1, n do
 			table.insert(out, { a = base, r = radius, t = S.SpinUp + (k - 1) * S.SpinTick, m = 1 / sum, spin = k, pull = o.pull, till = till })
 		end
-		table.insert(out, { a = base, r = radius * (o.bloom or 1.5), t = S.SpinUp + n * S.SpinTick + 0.05, m = fin / sum, bloom = true })
+		table.insert(out, { a = base, r = radius * (o.bloom or 1.5), t = S.SpinUp + n * S.SpinTick + 0.05, m = fin / sum, bloom = true, sink = true })
 	elseif kind == "suns" then
 		-- завис над землёй и тремя ударами ног отправил вниз три фаербола: два по бокам, третий в прицел и самый большой.
 		-- src = откуда летит, go = когда вылетел, sun = номер. В конце кольцо углей вокруг третьего
@@ -245,10 +261,65 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		for i, p in pts do
 			local go = S.SunGo + (i - 1) * S.SunGap
 			local last = i == 3
-			table.insert(out, { src = src, a = p, r = last and (o.big or radius * 1.5) or radius, go = go, t = go + S.SunFly, m = (last and big or 1) / sum, sun = i })
+			table.insert(out, { src = src, a = p, r = last and (o.big or radius * 1.5) or radius, go = go, t = go + S.SunFly, m = (last and big or 1) / sum, sun = i, sink = true })
 		end
 		local r3 = o.big or radius * 1.5
-		table.insert(out, { a = c, r = r3 * 1.7, inner = r3 * 0.9, t = S.SunGo + 2 * S.SunGap + S.SunFly + S.WaveLag, m = ember / sum, ember = true })
+		table.insert(out, { a = c, r = r3 * 1.7, inner = r3 * 0.9, t = S.SunGo + 2 * S.SunGap + S.SunFly + S.WaveLag, m = ember / sum, ember = true, sink = true })
+	elseif kind == "slag" then
+		-- сгусток летит из руки в точку c, взрывается, капли разлетаются и становятся лужами. burn = номер тика луж
+		local d = target - origin
+		local far = len or 32
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local n, big, P = o.ticks or 8, o.boomM or 6, o.pools or 5
+		local sum = big + n
+		local fly = S.slagFly((c - origin).Magnitude)
+		table.insert(out, { a = c, r = radius, t = fly, m = big / sum, boom = true, d = flat(d) })
+		puddles(out, c, P, radius, o.pool or radius * 0.55, n, fly + S.PoolStart, 1 / sum, rng)
+	elseif kind == "crawl" then
+		-- герой-лужа ползёт и жжёт всё под собой. Здесь путь прямой (так ползёт босс),
+		-- а за живым игроком сервер идёт сам: он подставляет настоящее место (Main.server)
+		local base = origin - Vector3.new(0, 2.5, 0)
+		local d = flat(target - origin)
+		local n, fin, far = o.n or 14, o.lastM or 5, len or 26
+		local sum = n + fin
+		local till = S.CrawlIn + (n - 1) * S.CrawlTick + 0.2
+		for k = 1, n do
+			table.insert(out, { a = base + d * far * (k - 1) / n, b = base + d * far * k / n, r = radius, t = S.CrawlIn + (k - 1) * S.CrawlTick, m = 1 / sum, crawl = k, till = till })
+		end
+		table.insert(out, { a = base + d * far, r = radius * (o.rise or 2), t = till, m = fin / sum, rise = true })
+	elseif kind == "rain" then
+		-- куски магмы по одному улетают вверх и падают вокруг прицела, последний самый большой.
+		-- off: сдвиг от прицела, lob: номер, go: когда вылетел, fall: когда начал падать (тут прицел запоминается)
+		local n, spread, big = o.n or 12, o.spread or 8, o.lastM or 3
+		local ticks = o.ticks or 5
+		local sum = n - 1 + big + ticks
+		local turn, lastT = rng:NextNumber(0, math.pi * 2), 0
+		local offs = {}
+		for i = 1, n do
+			local last = i == n
+			local a, dist = turn + i * 2.4, spread * math.sqrt((i - 0.5) / n) * rng:NextNumber(0.85, 1.1)
+			offs[i] = last and Vector3.zero or Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist)
+			local go = (i - 1) * S.LobGap
+			local fall = go + S.LobUp + (last and 0.25 or 0)
+			lastT = fall + S.LobFall
+			table.insert(out, { a = target + offs[i], off = offs[i], r = last and (o.last or radius * 1.6) or radius, go = go, fall = fall, t = lastT, m = (last and big or 1) / sum, lob = i, last = last })
+		end
+		local t0 = lastT + S.PoolStart
+		for k = 1, ticks do
+			for i = 1, n do
+				table.insert(out, { a = target + offs[i], off = offs[i], r = o.pool or radius * 0.65, t = t0 + (k - 1) * S.BurnTick, m = 1 / sum, burn = k, lob = i, till = t0 + (ticks - 1) * S.BurnTick + S.BurnFade })
+			end
+		end
+	elseif kind == "forge" then
+		-- удар огромным молотом с неба, ударная волна лавы и кратер с лужами
+		local d = target - origin
+		local far = len or 9
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local n, big, wave = o.ticks or 6, o.slamM or 9, o.ringM or 3
+		local sum = big + wave + n
+		table.insert(out, { a = c, r = radius, t = 0, m = big / sum, slam = true, d = flat(d) })
+		table.insert(out, { a = c, r = radius * 1.45, inner = radius * 0.75, t = S.WaveLag, m = wave / sum, wave = true })
+		puddles(out, c, o.pools or 7, radius * 0.75, o.pool or radius * 0.35, n, 0.7, 1 / sum, rng)
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -274,15 +345,15 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
@@ -294,6 +365,14 @@ S.WaveLag = 0.12 -- кольцо огня бежит позже удара
 S.BurnStart, S.BurnTick, S.BurnFade = 0.35, 0.5, 0.45 -- пожар: первый тик после удара, шаг тиков, сколько гаснет после последнего
 S.SpinUp, S.SpinTick = 0.5, 0.25 -- торнадо: раскрутка до первого удара, шаг ударов
 S.SunGo, S.SunGap, S.SunFly = 0.3, 0.55, 0.42 -- первый фаербол, пауза между ними, полёт до земли
+-- ВРЕМЯ СКИЛЛОВ BRANNOK (секунды после замаха)
+S.PoolStart = 0.45 -- капли долетели и растеклись, лужа начинает жечь
+S.CrawlIn, S.CrawlTick = 0.15, 0.25 -- растёкся в лужу, шаг ударов
+S.LobGap, S.LobUp, S.LobFall = 0.11, 0.85, 0.5 -- пауза между кусками, полёт вверх, падение
+S.ForgeWind = 2.75 -- от нажатия до удара молота (столько идёт начало катсцены)
+function S.slagFly(dist)
+	return 0.08 + dist / 62
+end
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
 
 -- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)

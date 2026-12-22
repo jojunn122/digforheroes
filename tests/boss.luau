@@ -41,7 +41,7 @@ wb = WB.new({
 })
 local C = wb.center
 for i = 1, N do
-	table.insert(bots, { name = "bot" .. i, pos = C + V3.new(rng:NextNumber(-20, 20), 3, B.WB.Plaza - 8), alive = true, zones = {}, cd = { 0, 0, 0 }, hitAt = 0 })
+	table.insert(bots, { name = "bot" .. i, pos = C + V3.new(rng:NextNumber(-20, 20), 3, B.WB.Plaza - 8), alive = true, zones = {}, cd = { 0, 0, 0, 0 }, hitAt = 0 })
 end
 wb.timer = 1
 for _, k in bots do assert(wb:join(k), "join") end

@@ -176,7 +176,7 @@ local boostAt = 0 -- когда пришло состояние: от него �
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local bar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -170, 1, -16) or UDim2.new(0.5, 0, 1, -16), Size = off(touch and 330 or 440, 96) })
 local skillBtns = {}
-local KEYS = { "Q", "E", "R" }
+local KEYS = { "Q", "E", "R", "F" }
 local function skillButton(i, x)
 	local b = button(bar, "", P.card, off(x, 0), off(104, 96), 18, function()
 		Ui.onSkill(i)
@@ -192,13 +192,14 @@ end
 skillButton(1, 0)
 skillButton(2, 112)
 skillButton(3, 224)
+skillButton(4, 336)
 local autoBtn = button(bar, "AUTO\nOFF", P.card, off(224, 0), off(98, 96), 20, function()
 	Ui.onAuto()
 end)
 local upBtn = button(bar, "⬆️\nSurface", P.card, touch and off(224, -84) or off(330, 0), touch and off(98, 76) or off(98, 96), 20, function()
 	send("lift", 0)
 end)
--- третья кнопка есть только у героев с тремя скиллами: остальные кнопки сдвигаются
+-- третья и четвёртая кнопки есть только у героев с тремя и четырьмя скиллами: остальные кнопки сдвигаются
 local barN
 local function layoutBar(n)
 	if barN == n then
@@ -206,7 +207,7 @@ local function layoutBar(n)
 	end
 	barN = n
 	local x = n * 112
-	skillBtns[3].b.Visible = n > 2
+	skillBtns[3].b.Visible, skillBtns[4].b.Visible = n > 2, n > 3
 	bar.Size = off(x + (touch and 106 or 216), 96)
 	autoBtn.Position = off(x, 0)
 	upBtn.Position = touch and off(x, -84) or off(x + 106, 0)
@@ -373,6 +374,11 @@ local function drawHeroInfo()
 	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e)), 20, off(144, 120), off(194, 24), P.red)
 	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
 	for i, sk in h.skills do
+		if #h.skills > 3 then
+			-- четыре скилла: два столбца по два
+			label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, 14, off(12 + (i - 1) % 2 * 160, i > 2 and 210 or 186), off(158, 20), P.text)
+			continue
+		end
 		local three = #h.skills > 2
 		label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, three and 15 or 17, off(16, three and 167 + i * 17 or 166 + i * 21), off(310, three and 17 or 21), P.text)
 	end
@@ -904,6 +910,11 @@ if RunService:IsStudio() then
 			send("test", t[2])
 		end)
 	end
+end
+
+-- на время катсцены кнопки и полоски прячутся
+function Ui.hide(on)
+	root.Visible = not on
 end
 
 function Ui.step(dt)

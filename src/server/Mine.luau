@@ -347,6 +347,20 @@ local function key(x, y, z)
 end
 Mine.key = key
 
+-- земля под точкой: верх первого целого блока. По ней падают пожар и лужи, когда блок под ними сломан
+function Mine:floorAt(p)
+	local x, y, z = self:cellAt(p + Vector3.new(0, 0.3, 0))
+	if x < 0 or z < 0 or x >= N or z >= N then
+		return p
+	end
+	for i = math.max(y, 0), DEEP do
+		-- false: сломан. nil: до блока ещё не докопали, значит он цел
+		if self.cells[key(x, i, z)] ~= false then
+			return i > y and Vector3.new(p.X, self.org.Y - i * CELL, p.Z) or p
+		end
+	end
+	return p
+end
 function Mine:setWorld(world)
 	self.world = world
 	self.cells, self.parts, self.sinceGate = {}, {}, 0

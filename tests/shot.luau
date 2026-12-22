@@ -183,6 +183,24 @@ end
 
 fresh()
 print("parts", #rig.parts)
+-- scene [часть] [частей]: катсцена так, как её видит игрок (без экрана: названия, полос и вспышек тут нет)
+if process.args[3] == "scene" then
+	local i = #hero.skills
+	local wind, cam = Shapes.delay(hero.skills[i].kind), game.Workspace.CurrentCamera
+	Fx.Scene.play({ hero = hero, i = i, wind = wind })
+	local want = { 0.12, 0.7, wind * 0.42, wind * 0.6, wind * 0.86, wind * 0.97, wind + 0.07, wind + 0.3, wind + 0.75, wind + 1.35 }
+	local part, parts, t0 = tonumber(process.args[4]) or 1, tonumber(process.args[5]) or 1, E.now
+	for n, at in want do
+		while E.now - t0 < at do tick(1 / 60) end
+		if (n - 1) % parts ~= part - 1 then continue end
+		local list = {}
+		for _, f in { game.Workspace.Stage, game.Workspace.Fx } do for _, q in f:GetDescendants() do if q:IsA("BasePart") then table.insert(list, q) end end end
+		local cf = cam.CFrame
+		save(string.format("%s_scene%02d", HERO, n), { render(list, cf.Position, cf.Position + cf.LookVector * 10, cam.FieldOfView) })
+	end
+	for e in E.errors do print("ERR", e) end
+	return
+end
 if process.args[3] == "model" or not process.args[3] then
 	save(HERO .. "_model", { render(scene(), V3.new(3.5, 1005, -9), V3.new(0, 1003.2, 0)), render(scene(), V3.new(-4, 1005, 9), V3.new(0, 1003.2, 0)) })
 end
@@ -236,6 +254,14 @@ for i, sk in hero.skills do
 	TIMES.bonfire = { wind * 0.8, wind + 0.22, wind + 0.5, wind + hit + 0.03, wind + hit + 0.3, wind + hit + 1.8, wind + hit + 4.6 }
 	TIMES.cyclone = { 0.3, wind + 0.3, wind + 1.2, wind + 2.4, wind + 3.07, wind + 3.45 }
 	TIMES.suns = { 0.5, wind + 0.3, wind + 0.55, wind + 0.88, wind + 1.4, wind + 1.86, wind + 2.9 }
+	if sk.kind == "slag" then eye, look = V3.new(15, 1009, 4), V3.new(0, 1002.5, -8) end
+	if sk.kind == "crawl" then eye, look = V3.new(14, 1011, 9), V3.new(0, 1001.5, -7) end
+	if sk.kind == "rain" then eye, look = V3.new(24, 1020, 20), V3.new(0, 1007, -9) end
+	if sk.kind == "forge" then eye, look = V3.new(26, 1014, 14), V3.new(0, 1008, -5) end
+	TIMES.slag = { wind * 0.5, wind * 0.85, wind + 0.15, wind + shapes[1].t + 0.05, wind + shapes[1].t + 0.25, wind + 1.6, wind + 3.4 }
+	TIMES.crawl = { wind * 0.8, wind + 0.35, wind + 1.2, wind + 2.6, wind + 3.68, wind + 3.95, wind + 4.4 }
+	TIMES.rain = { wind * 0.9, wind + 0.4, wind + 0.95, wind + 1.6, wind + 2.2, wind + 2.72, wind + 3.4 }
+	TIMES.forge = { wind * 0.35, wind * 0.6, wind * 0.85, wind * 0.96, wind + 0.06, wind + 0.3, wind + 0.8, wind + 2.5 }
 	TIMES.crescent = { wind * 0.45, wind - 0.04, wind + 0.06, wind + 0.13, wind + 0.24, wind + 0.42, wind + 0.95 }
 	TIMES.cross = { wind * 0.5, wind - 0.02, wind + 0.06, wind + 0.18, wind + 0.47, wind + 0.75 }
 	-- пятый аргумент film: 15 кадров в секунду, шестой и седьмой: какая часть из скольки (чтобы рисовать параллельно)
@@ -250,6 +276,8 @@ for i, sk in hero.skills do
 	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
 			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
+			-- герой-лужа ползёт вперёд
+			if sk.kind == "crawl" and E.now - t0 > wind and E.now - t0 < wind + 3 then feet += V3.new(0, 0, -0.12) end
 			tick(1 / 60)
 			local seen = 0; for _, q in game.Workspace.Fx:GetChildren() do if q.Transparency < 0.98 then seen += 1 end end
 			most = math.max(most, seen)

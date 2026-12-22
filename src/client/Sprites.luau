@@ -2,7 +2,7 @@
 -- Номера лежат в Shared/Textures. Если Sprites.ready() == false, вызывающий рисует по-старому.
 local Debris = game:GetService("Debris")
 
-return function(part, tween, kit)
+return function(part, tween, kit, Drop)
 	local Sprites = {}
 	local Textures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Textures)
 	local WHITE = Color3.new(1, 1, 1)
@@ -79,6 +79,9 @@ return function(part, tween, kit)
 		d.p.Size = Vector3.new(o.r0 * 2, 0.05, o.r0 * 2)
 		d.p.CFrame = CFrame.new(pos + Vector3.new(0, o.lift or 0.1, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
 		tween(d.p, o.grow, { Size = Vector3.new(o.r1 * 2, 0.05, o.r1 * 2) })
+		if Drop then
+			Drop.part(d.p, o.hold + o.fade)
+		end
 		task.delay(o.hold, tween, d.i, o.fade, { ImageTransparency = 1 })
 		task.delay(o.hold + o.fade + 0.05, function()
 			d.p.CFrame = CFrame.new(0, 1e4, 0)

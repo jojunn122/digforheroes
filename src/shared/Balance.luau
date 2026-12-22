@@ -55,10 +55,24 @@ B.HeroSkills = {
 		-- radius: взрыв фаербола, big: радиус третьего, side: как далеко в стороны падают первые два, lastM: доля третьего, emberM: кольцо углей
 		{ radius = 5, len = 30, big = 7.5, side = 5.5, lastM = 3, emberM = 0.6, cap = 0.6, mult = 17, cd = 18 }, -- Three Suns
 	},
+	-- Brannok: Legendary, base 34 против 21 у Epic. mult на весь скилл вместе с лужами, cap: доля скилла на одну цель
+	Brannok = {
+		-- radius: взрыв сгустка, len: дальность, pools: сколько луж, pool: радиус лужи, ticks: сколько раз она жжёт, boomM: доля взрыва против одного тика
+		{ radius = 5.5, len = 32, pools = 5, pool = 3, ticks = 8, boomM = 6, cap = 0.6, mult = 9, cd = 7 }, -- Slag Shot
+		-- radius: лужа-герой, n: сколько раз жжёт (раз в S.CrawlTick), rise: радиус взрыва в конце долей radius, lastM: его доля
+		{ radius = 4, len = 26, n = 14, rise = 2, lastM = 5, cap = 0.5, mult = 11, cd = 14 }, -- Molten Crawl
+		-- radius: один кусок, n: сколько, spread: разброс вокруг прицела, last: радиус последнего, lastM: его доля, ticks: тиков от луж
+		{ radius = 4, n = 12, spread = 8, last = 6.5, lastM = 3, ticks = 5, pool = 2.6, cap = 0.45, mult = 16, cd = 18 }, -- Dozen Cinders
+		-- radius: удар молота, len: как далеко от себя, ringM: доля кольца, pools, pool, ticks: лужи в кратере
+		{ radius = 12, len = 9, slamM = 9, ringM = 3, pools = 7, pool = 4, ticks = 6, cap = 0.7, mult = 24, cd = 45 }, -- Worldforge
+	},
 }
 -- ПОЖАР (Falling Bonfire): max = сколько пожаров одного игрока горит сразу (старый гаснет),
 -- gap = одна цель горит не чаще раза в столько секунд, даже если пожары перекрылись
 B.Burn = { max = 2, gap = 0.4 }
+-- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
+B.CrawlSpeed = 1.6
+B.ForgeSafe = 1.8
 
 for id, list in B.HeroSkills do
 	for i, numbers in list do

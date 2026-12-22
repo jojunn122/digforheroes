@@ -229,6 +229,7 @@ return function(Fx, part, tween, Blade)
 				q.CFrame = CFrame.lookAt((at + to) / 2, to)
 				q.Size = V(w, 0.06, 0.1)
 				tween(q, 0.1 + 0.06 * k, { Size = V(w, 0.06, l) })
+				Fx.Drop.part(q, life) -- блок сломали: трещина падает вместе с землёй
 				task.delay(life * 0.6, tween, q, life * 0.4, { Transparency = 1 })
 				task.delay(life + 0.05, give, "seg", q)
 				at = to
@@ -241,6 +242,7 @@ return function(Fx, part, tween, Blade)
 		local d = take("disc", newDisc)
 		d.Color, d.Material, d.Size, d.CFrame, d.Transparency = color, mat or SMOOTH, V(0.06, r * 2, r * 2), flatAt(pos + V(0, 0.05, 0)), tr
 		tween(d, life, { Transparency = 1 })
+		Fx.Drop.part(d, life - 0.02)
 		task.delay(life, give, "disc", d)
 	end
 
@@ -785,6 +787,15 @@ return function(Fx, part, tween, Blade)
 			Fx.heroSound(heroId, "k2", B)
 			Fx.heroSound(heroId, "c2", B)
 		end)
+		-- землю под рогаткой сломали: она опускается целиком
+		v.drop = Fx.Drop.add({ pos = B, move = function(dy)
+			local d = V(0, dy, 0)
+			v.F += d
+			v.rest += d
+			v.tips[1] += d
+			v.tips[2] += d
+			v.pulled = v.pulled and v.pulled + d
+		end })
 		table.insert(slings, v)
 		return v
 	end
@@ -804,6 +815,7 @@ return function(Fx, part, tween, Blade)
 	end
 
 	local function dropSling(v)
+		v.drop.dead = true
 		for _, q in v.parts do
 			q:Destroy()
 		end
@@ -890,7 +902,11 @@ return function(Fx, part, tween, Blade)
 			local at = g + V(math.cos(a) * r * 0.8, sz * 0.15, math.sin(a) * r * 0.8)
 			q.CFrame = CF(at - V(0, sz, 0)) * CFrame.Angles(rng:NextNumber(0, 1), a, rng:NextNumber(0, 1))
 			tween(q, 0.18, { CFrame = q.CFrame + V(0, sz, 0) }, Enum.EasingStyle.Back)
-			task.delay(2.4, tween, q, 0.6, { CFrame = q.CFrame - V(0, sz * 0.6, 0) + V(0, sz, 0), Transparency = 1 })
+			-- поднялся из земли, дальше лежит и падает вместе с ней, потом уходит вниз
+			task.delay(0.2, Fx.Drop.part, q, 2.15)
+			task.delay(2.4, function()
+				tween(q, 0.6, { CFrame = q.CFrame - V(0, sz * 0.6, 0), Transparency = 1 })
+			end)
 			task.delay(3.05, give, "rock", q)
 		end
 		cracks(g, 11, r * 1.7, 2.6)

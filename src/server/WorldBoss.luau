@@ -320,6 +320,12 @@ end
 
 -------------------------------------------------------------------------------
 -- урон по игрокам
+function WB:protect(key, t)
+	local pl = self.players[key]
+	if pl then
+		pl.safe = math.max(pl.safe, self.time + t)
+	end
+end
 function WB:hurt(key, frac, push)
 	local pl = self.players[key]
 	if not pl or not pl.alive or self.time < pl.safe then

@@ -40,6 +40,7 @@
 - Камера и затемнение меняются только у того, кто применил скилл. Остальные видят сам удар в мире.
 - Все остальные скиллы, у героев любой редкости, идут без катсцены, но с теми же приёмами: замах, затемнение вокруг примерно на полсекунды, вспышка, тряска, лёгкий отъезд камеры.
 - Цвета, форма удара и название у каждого героя свои. Повторять чужих персонажей и их приёмы нельзя.
+- Всё, что лежит на земле (лужи, огонь, трещины, гарь), отдавай в `Fx.Drop`: блок сломали, и оно падает, а не висит. На сервере то же делает `Mine:floorAt`.
 - На телефоне частиц и деталей меньше, но сцена та же.
 
 ## Отчёты
@@ -50,7 +51,7 @@
 
 - `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
-- `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня).
+- `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Scene` (катсцена на отдельной сцене), `Drop` (всё, что лежит на земле, падает вместе с ней).
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
 - `tests`: имитация Roblox на Lune и бот.
 - `DigForHeroes.rbxl`: готовая сборка. Руками не правится.
@@ -91,6 +92,10 @@ lune run tests/rejoin.luau nostore
 lune run tests/rejoin.luau live
 lune run tests/heroes.luau
 lune run tests/sprites.luau
+lune run tests/burn.luau
+lune run tests/magma.luau fx
+lune run tests/magma.luau server
+lune run tests/magma.luau boss
 lune run tests/bot.luau 1500 dodge x 1
 ```
 

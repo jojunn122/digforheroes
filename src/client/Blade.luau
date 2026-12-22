@@ -83,8 +83,8 @@ return function(Fx, folder, part, tween)
 		return workspace:Raycast(pos, dir, rp)
 	end
 	-- земля под точкой
-	local function ground(pos)
-		local h = cast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -14, 0))
+	local function ground(pos, depth)
+		local h = cast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -(depth or 14), 0))
 		return h and h.Position
 	end
 	-- сколько свободного места над точкой, не больше max

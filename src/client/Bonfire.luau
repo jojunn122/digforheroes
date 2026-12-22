@@ -9,9 +9,9 @@ return function(Fx, part, tween, Blade)
 	local kit = Blade.kit
 	local Shapes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Balance)
-	local Cine = Fx.Cine
-	local Inferno = require(script.Parent.Inferno)(part, kit)
-	local Sprites = require(script.Parent.Sprites)(part, tween, kit) -- огонь картинками (пока только у Q)
+	local Cine, Drop = Fx.Cine, Fx.Drop
+	local Inferno = require(script.Parent.Inferno)(part, kit, nil, Fx.Drop)
+	local Sprites = require(script.Parent.Sprites)(part, tween, kit, Fx.Drop) -- огонь картинками (пока только у Q)
 	local rng = Random.new()
 	local hex = Color3.fromHex
 	local V, CF = Vector3.new, CFrame.new
@@ -230,6 +230,7 @@ return function(Fx, part, tween, Blade)
 				local w = w0 * (k == 1 and 1 or 0.6)
 				q.CFrame = CFrame.lookAt((at + to) / 2, to)
 				q.Size = V(w, 0.06, 0.1)
+				Drop.part(q, life)
 				tween(q, 0.1 + 0.06 * k, { Size = V(w, 0.06, l) })
 				task.delay(life * 0.35, tween, q, life * 0.3, { Color = CRIM })
 				task.delay(life * 0.65, tween, q, life * 0.35, { Transparency = 1 })
@@ -242,6 +243,7 @@ return function(Fx, part, tween, Blade)
 	local function mark(pos, r, color, tr, life, mat)
 		local d = take("disc", newDisc)
 		d.Color, d.Material, d.Size, d.CFrame, d.Transparency = color, mat or SMOOTH, V(0.06, r * 2, r * 2), flatAt(pos + V(0, 0.05, 0)), tr
+		Drop.part(d, life - 0.02)
 		tween(d, life, { Transparency = 1 })
 		task.delay(life, give, "disc", d)
 		return d
@@ -388,6 +390,11 @@ return function(Fx, part, tween, Blade)
 		local f = {
 			owner = o.rig, c = o.c, r = o.r, t = 0, till = o.till, tongues = {}, tint = {}, heroId = o.heroId,
 		}
+		-- всё в пожаре падает на землю само по себе: сломали блок под одним языком, упал только он
+		f.drops = {}
+		local function fall(at, move, land)
+			table.insert(f.drops, Drop.add({ pos = at, move = move, land = land }))
+		end
 		local n = math.ceil((LOW and 8 or 16) * math.clamp(o.r / 6, 0.7, 1.6))
 		local pics = Sprites.ready()
 		for i = 1, pics and 0 or n do
@@ -395,24 +402,51 @@ return function(Fx, part, tween, Blade)
 			local d = o.r * math.sqrt(rng:NextNumber(0.05, 0.85))
 			local at = ground(o.c + V(math.cos(ang) * d, 0, math.sin(ang) * d))
 			local big = 1 - d / o.r * 0.55
-			for _, t in tongue(at, rng:NextNumber(3.2, 4.8) * big * s, rng:NextNumber(1.1, 1.6) * big * s, nil, { grow = 0.25 + i * 0.03 }) do
+			local three = tongue(at, rng:NextNumber(3.2, 4.8) * big * s, rng:NextNumber(1.1, 1.6) * big * s, nil, { grow = 0.25 + i * 0.03 })
+			for _, t in three do
 				table.insert(f.tongues, t)
 			end
+			fall(at, function(dy)
+				for _, t in three do
+					t.pos += V(0, dy, 0)
+				end
+			end, function(v)
+				if v > 14 then
+					sparks(three[1].pos + V(0, 0.4, 0), 4, 10, 0.28)
+				end
+			end)
 		end
 		-- угли на земле, обожжённое пятно, тёплое свечение
-		f.scorch = take("disc", newDisc)
-		f.scorch.Color, f.scorch.Material, f.scorch.Transparency = SCORCH, SMOOTH, 0.15
-		f.scorch.Size, f.scorch.CFrame = V(0.05, o.r * 2.1, o.r * 2.1), flatAt(ground(o.c) + V(0, 0.04, 0))
-		f.glow = take("disc", newDisc)
-		f.glow.Color, f.glow.Material, f.glow.Transparency = CORAL, NEON, 0.7
-		f.glow.Size, f.glow.CFrame = V(0.05, o.r * 1.7, o.r * 1.7), flatAt(ground(o.c) + V(0, 0.08, 0))
+		-- пятно собрано из кусков: каждый лежит на своём блоке
+		f.scorch, f.glow = {}, {}
+		for i = 0, LOW and 5 or 8 do
+			local a = i / (LOW and 5 or 8) * TAU
+			local d = i == 0 and 0 or o.r * 0.62
+			local at = ground(o.c + V(math.cos(a) * d, 0, math.sin(a) * d))
+			local w = o.r * (i == 0 and 1.1 or 0.85)
+			local dark, warm = take("disc", newDisc), take("disc", newDisc)
+			dark.Color, dark.Material, dark.Transparency = SCORCH, SMOOTH, 0.05
+			dark.Size, dark.CFrame = V(0.05, w, w), flatAt(at + V(0, 0.04 + i * 0.004, 0))
+			warm.Color, warm.Material, warm.Transparency = CORAL, NEON, 0.7
+			warm.Size, warm.CFrame = V(0.05, w * 0.72, w * 0.72), flatAt(at + V(0, 0.09 + i * 0.004, 0))
+			table.insert(f.scorch, dark)
+			table.insert(f.glow, warm)
+			fall(at, function(dy)
+				dark.CFrame += V(0, dy, 0)
+				warm.CFrame += V(0, dy, 0)
+			end)
+		end
 		f.coals = {}
 		for i = 1, LOW and 5 or 10 do
 			local ang, d = rng:NextNumber(0, TAU), o.r * math.sqrt(rng:NextNumber())
 			local q = take("rock", newRock)
 			q.Size, q.Material, q.Color, q.Transparency = Vector3.one * rng:NextNumber(0.35, 0.7) * s, NEON, EMBER, 0
-			q.CFrame = CF(ground(o.c + V(math.cos(ang) * d, 0, math.sin(ang) * d)) + V(0, 0.15, 0)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0)
+			local at = ground(o.c + V(math.cos(ang) * d, 0, math.sin(ang) * d))
+			q.CFrame = CF(at + V(0, 0.15, 0)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0)
 			f.coals[i] = q
+			fall(at, function(dy)
+				q.CFrame += V(0, dy, 0)
+			end)
 		end
 		-- искры и дым идут сами, пока горит
 		f.holder = part(Vector3.one * 0.2, CF(ground(o.c) + V(0, 0.6, 0)), CORAL, 1)
@@ -435,6 +469,14 @@ return function(Fx, part, tween, Blade)
 		f.light = Instance.new("PointLight")
 		f.light.Color, f.light.Range, f.light.Brightness, f.light.Shadows = CORAL, o.r * 3.2, 0, false
 		f.light.Parent = f.holder
+		-- середина: свет, искры, дым и картинки
+		fall(ground(o.c), function(dy)
+			f.c += V(0, dy, 0)
+			f.holder.CFrame += V(0, dy, 0)
+			for _, l in f.pics or {} do
+				l.base.CFrame += V(0, dy, 0)
+			end
+		end)
 		f.sound = Fx.heroLoop(o.heroId, "b1", o.c)
 		for _, snd in f.sound do
 			snd.Volume = 0
@@ -496,7 +538,9 @@ return function(Fx, part, tween, Blade)
 			end
 			f.light.Brightness = (2.2 + 0.9 * n1(f.c.X, f.t * 5) + 0.4 * n1(f.c.Z + 9, f.t * 13)) * warm
 			Fx.keepGlow(0.28 * warm, f.c)
-			f.glow.Transparency = 1 - (0.32 + 0.08 * n1(f.c.X, f.t * 5)) * warm
+			for j, q in f.glow do
+				q.Transparency = 1 - (0.32 + 0.12 * n1(f.c.X + j * 3, f.t * 5)) * warm
+			end
 			f.spark.Rate = 26 * Q * fade
 			f.smoke.Rate = (f.pics and 3 or 4 + 3 * (1 - fade)) * Q * math.min(1, f.t * 2)
 			local gx, gz = gust(f.c)
@@ -515,6 +559,10 @@ return function(Fx, part, tween, Blade)
 			end
 			if left <= 0 and not f.out then
 				f.out = true
+				-- остывает ещё секунду с лишним и всё это время может падать
+				for _, d in f.drops do
+					d.till = os.clock() + 0.5
+				end
 				for _, t in f.tongues do
 					t.dead = true
 				end
@@ -539,10 +587,14 @@ return function(Fx, part, tween, Blade)
 					tween(q, 0.9, { Color = ASH, Transparency = 1 })
 					task.delay(0.95, give, "rock", q)
 				end
-				tween(f.scorch, 1.6, { Transparency = 1 })
-				tween(f.glow, 0.5, { Transparency = 1 })
-				task.delay(1.65, give, "disc", f.scorch)
-				task.delay(0.55, give, "disc", f.glow)
+				for _, q in f.scorch do
+					tween(q, 1.6, { Transparency = 1 })
+					task.delay(1.65, give, "disc", q)
+				end
+				for _, q in f.glow do
+					tween(q, 0.5, { Transparency = 1 })
+					task.delay(0.55, give, "disc", q)
+				end
 				task.delay(2.5, function()
 					f.holder:Destroy()
 				end)
@@ -591,10 +643,15 @@ return function(Fx, part, tween, Blade)
 			snd.Volume = 0
 		end
 		v.vol = v.sound[1] and (v.sound[1]:GetAttribute("vol") or 0.6) or 0
+		-- блок под вихрем сломали: он опускается на новое дно
+		v.drop = Drop.add({ pos = v.c, move = function(dy)
+			v.c += V(0, dy, 0)
+		end })
 		table.insert(twisters, v)
 		return v
 	end
 	local function dropTwister(v)
+		v.drop.dead = true
 		for _, layer in v.layers do
 			for _, e in layer.parts do
 				give("flame", e.q)
@@ -1125,6 +1182,7 @@ return function(Fx, part, tween, Blade)
 		for _, s in shapes do
 			if s.spin then
 				task.delay(s.t, function()
+					g = c.twister.c
 					local a = rng:NextNumber(0, TAU)
 					local at = g + V(math.cos(a) * s.r * 0.7, rng:NextNumber(1, 4), math.sin(a) * s.r * 0.7)
 					sparks(at, 8, 18, 0.3)
@@ -1142,7 +1200,8 @@ return function(Fx, part, tween, Blade)
 			end
 		end
 		task.delay(open.t, function()
-			-- торнадо раскрывается огненным цветком
+			-- торнадо раскрывается огненным цветком там, где сейчас его низ
+			g = c.twister.c
 			local n = LOW and 6 or 10
 			for j = 1, n do
 				local a = j / n * TAU

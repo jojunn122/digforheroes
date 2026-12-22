@@ -115,7 +115,7 @@ function Dungeon:root()
 end
 
 function Dungeon:hurtPlayer(dmg)
-	if self.done or self.hp <= 0 then
+	if self.done or self.hp <= 0 or os.clock() < (self.safeUntil or 0) then
 		return
 	end
 	self.hp = math.max(0, self.hp - dmg)
@@ -229,6 +229,17 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "suns" then
 		-- три фаербола крупнее, чем у героя. Место падения видно заранее
 		shapes = SkillShapes.make("suns", 6, from, to, self.rng, 60, { big = 9, side = 9, lastM = 2, emberM = 0.6 })
+	elseif sk.kind == "slag" then
+		-- лужи занимают малую часть арены: между ними и вокруг можно пройти
+		shapes = SkillShapes.make("slag", 6.5, from, to, self.rng, 60, { pools = 5, pool = 3.4, ticks = 6, boomM = 4 })
+	elseif sk.kind == "crawl" then
+		-- босс-лужа ползёт по прямой через место, где стоит игрок: уходить вбок
+		shapes = SkillShapes.make("crawl", 5, from + Vector3.new(0, 2.5, 0), to, self.rng, 46, { n = 10, rise = 1.8, lastM = 4 })
+	elseif sk.kind == "rain" then
+		shapes = SkillShapes.make("rain", 4.5, from, to, self.rng, nil, { n = 12, spread = 15, last = 7.5, lastM = 2.5, ticks = 3, pool = 3 })
+	elseif sk.kind == "forge" then
+		-- самый долгий красный круг: из него можно успеть выбежать
+		shapes = SkillShapes.make("forge", 14, from, to, self.rng, 60, { slamM = 5, ringM = 2, pools = 6, pool = 4, ticks = 5 })
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)
@@ -239,7 +250,7 @@ function Dungeon:bossCast(m, target)
 	local strikes = SkillShapes.strikes(shapes)
 	m.busy = self.time + delay + strikes[#strikes].t + 0.4
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
-	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" then
+	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
 		self:later(delay - 0.1, function()
 			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
 			if m.alive and d.Magnitude > 5 then
@@ -247,7 +258,19 @@ function Dungeon:bossCast(m, target)
 			end
 		end)
 	end
-	local dmg = m.dmg * ({ 1, 1.35, 1.6 })[m.turn]
+	if sk.kind == "crawl" then
+		-- босс сам едет вместе с лужей
+		for _, s in shapes do
+			if s.crawl then
+				self:later(delay + s.t, function()
+					if m.alive then
+						m.pos = Vector3.new(s.b.X, m.pos.Y, s.b.Z)
+					end
+				end)
+			end
+		end
+	end
+	local dmg = m.dmg * ({ 1, 1.35, 1.6, 1.9 })[m.turn]
 	for _, one in strikes do
 		self:later(delay + one.t, function()
 			local root = self:root()

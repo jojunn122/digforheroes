@@ -431,13 +431,14 @@ function H.skill(player, s, p, i, target)
 	local id, e = current(p)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local hero = id and Heroes.ById[id]
-	-- у героя два или три скилла
+	-- у героя от двух до четырёх скиллов
 	local sk = hero and type(i) == "number" and hero.skills[i]
 	if not sk or not isVec(target) or not root then
 		return
 	end
 	local now = os.clock()
-	if now < (s.cds[i] or 0) then
+	-- во время Worldforge и Molten Crawl другие скиллы ждут
+	if now < (s.cds[i] or 0) or now < (s.lock or 0) then
 		return
 	end
 	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
@@ -503,10 +504,47 @@ function H.skill(player, s, p, i, target)
 	end
 	-- очередь семян: каждое бьёт туда, куда игрок целится сейчас (тот же разброс вокруг нового прицела)
 	local pips
-	if sk.kind == "pips" then
+	if sk.kind == "pips" or sk.kind == "rain" then
 		pips = { aim = target, base = target, last = 0, stop = now + delay + shapes[#shapes].t + 0.1 }
 		s.pips = pips
 	end
+	-- куски магмы: прицел запоминается, когда кусок начал падать. Там же потом горит его лужа
+	local landed = {}
+	if sk.kind == "rain" then
+		for _, sh in shapes do
+			if sh.fall then
+				task.delay(delay + sh.fall, function()
+					landed[sh.lob] = pips.aim + sh.off
+				end)
+			end
+		end
+	end
+	if sk.kind == "crawl" then
+		s.lock = now + delay + shapes[#shapes].t
+		s.crawl = s.lock
+	elseif sk.kind == "forge" then
+		-- удар уже не отменить, поэтому до конца катсцены герой стоит на месте и неуязвим
+		s.lock = now + delay + 0.2
+		s.still = s.lock
+		if dungeon then
+			dungeon.safeUntil = now + delay + Balance.ForgeSafe
+		elseif inBoss then
+			boss:protect(player, delay + Balance.ForgeSafe)
+		end
+	end
+	-- на делянке огонь и лужи лежат на земле: блок под ними сломали, значит они уже ниже
+	local function settle(list)
+		if dungeon or inBoss then
+			return list
+		end
+		local out = {}
+		for k, sh in list do
+			out[k] = table.clone(sh)
+			out[k].a = mine:floorAt(sh.a)
+		end
+		return out
+	end
+	local trail = {}
 	-- пожар Falling Bonfire: у игрока горит не больше Balance.Burn.max пожаров, самый старый гаснет
 	local burn
 	if shapes[#shapes].burn then
@@ -529,9 +567,40 @@ function H.skill(player, s, p, i, target)
 		task.delay(delay + one.t, function()
 			local list = one.shapes
 			local first = list[1]
-			-- пожар и торнадо гаснут, если игрок сменил героя
-			if (first.burn or first.spin) and current(p) ~= id then
+			-- пожар, торнадо и лужи гаснут, если игрок сменил героя
+			if (first.burn or first.spin or first.crawl or first.rise) and current(p) ~= id then
 				return
+			end
+			if first.crawl or first.rise then
+				-- герой-лужа: бьём там, где игрок сейчас, и по свежему следу за ним
+				local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not r then
+					return
+				end
+				local at = r.Position - Vector3.new(0, 2.5, 0)
+				if arenaC then
+					at = Vector3.new(at.X, arenaC.Y + 1.5, at.Z)
+				end
+				if first.rise then
+					return strike({ { a = at, r = first.r } }, dmg * one.m, tally)
+				end
+				local from = trail[1] or at
+				table.insert(trail, 1, (from - at).Magnitude < 20 and at or from)
+				trail[7] = nil
+				list = {}
+				for k, q in trail do
+					table.insert(list, { a = trail[k + 1] or q, b = q, r = first.r * (k == 1 and 1 or 0.7) })
+				end
+				return strike(list, dmg * one.m, tally)
+			end
+			if first.lob then
+				list = {}
+				for k, sh in one.shapes do
+					list[k] = { a = landed[sh.lob] or sh.a, r = sh.r }
+				end
+			end
+			if first.burn or first.spin or first.sink or first.lob then
+				list = settle(list)
 			end
 			if first.burn then
 				if not burn.on then
@@ -543,7 +612,7 @@ function H.skill(player, s, p, i, target)
 					seen = s.burnSeen, now = os.clock(), gap = Balance.Burn.gap,
 				})
 			end
-			if pips and pips.aim ~= pips.base then
+			if pips and not first.lob and pips.aim ~= pips.base then
 				list = {}
 				for _, sh in one.shapes do
 					table.insert(list, { a = pips.aim + sh.off, r = sh.r })
@@ -975,6 +1044,9 @@ RunService.Heartbeat:Connect(function(dt)
 					end
 				end
 				local speed = Balance.WalkSpeed * (boosted(p, "speed") and Balance.SpeedBoost or 1)
+				-- лужа ползёт быстрее, а с молотом в небе герой стоит
+				speed *= os.clock() < (s.crawl or 0) and Balance.CrawlSpeed or 1
+				speed *= os.clock() < (s.still or 0) and 0 or 1
 				if hum and hum.WalkSpeed ~= speed then
 					hum.WalkSpeed = speed
 				end
