@@ -1,5 +1,6 @@
 -- Картинки в ударе Q у Rukko: с номерами и без них нет ошибок, картинки появляются и убираются.
 -- Заодно Bloom: от удара Fx.glow растёт и потом возвращается к нулю.
+-- Камера, цвет и полосы (Cine) после каждого скилла возвращаются к обычным, фигуры огня (Inferno) исчезают.
 -- Саму картинку имитация не показывает. lune run tests/sprites.luau
 local E = require("./env")
 local game = E.load("DigForHeroes.rbxl")
@@ -15,6 +16,7 @@ local hero, base = Heroes.ById.Rukko, V3.new(0, 1000, 0)
 local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
 local bad = 0
 local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
+local FOV = game.Workspace.CurrentCamera.FieldOfView
 local rig
 local function tick(dt)
 	E.now += dt
@@ -30,15 +32,16 @@ local function tick(dt)
 	E.stepTweens()
 end
 -- один удар; что было видно за всё время и что осталось в конце
-local function cast(scale)
+local function cast(scale, i)
+	i = i or 1
 	rig = Rig.new(hero.look, Heroes.Elements[hero.element], scale)
 	rig.model.Parent = game.Workspace
 	tick(0.01)
-	local sk, o = hero.skills[1], base + V3.new(0, 1.5, 0)
+	local sk, o = hero.skills[i], base + V3.new(0, 1.5, 0)
 	local shapes = Shapes.make(sk.kind, sk.radius * scale, o, o + V3.new(0, 0, -12), E.Random.new(3), sk.len, sk)
 	local wind, t0 = Shapes.delay(sk.kind), E.now
-	Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w1")
-	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s1", true)
+	Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true)
+	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
 	local seen, most, peak = {}, 0, 0
 	local function scan()
 		local now = {}
@@ -60,6 +63,8 @@ local function cast(scale)
 	while E.now - t0 < 9 do tick(1 / 60); peak = math.max(peak, Fx.glow); scan() end
 	check("glow rises, stays in 0..1, returns to 0", peak > 0.3 and peak <= 1 and Fx.glow == 0)
 	local left, vis = scan()
+	check("skill " .. i .. ": camera, colour and bars back to normal", Fx.Cine.idle() and game.Workspace.CurrentCamera.FieldOfView == FOV)
+	check("skill " .. i .. ": no fire shapes left", select(4, Fx.Bonfire.count()) == 0)
 	rig:destroy()
 	return seen, most, left, vis
 end
@@ -70,10 +75,18 @@ check("no ids: not ready", not Tex.ready())
 local seen, old, _, vis = cast(1)
 check("no ids: old effect, no pictures", count(seen) == 0 and old > 0)
 check("no ids: nothing visible left", vis == 0)
+for i = 2, 3 do
+	local _, _, _, vis = cast(1, i)
+	check("skill " .. i .. ": nothing visible left", vis == 0)
+end
 Tex.Lib.flame = "1"
 check("one id is not enough", not Tex.ready())
 for i, k in { "flame", "burst", "smoke", "ring", "cracks", "flare" } do Tex.Lib[k] = i % 2 == 0 and tostring(i) or "rbxassetid://" .. i end
 check("all ids: ready", Tex.ready())
+for i = 2, 3 do
+	local seen, _, left, vis = cast(1, i)
+	check("skill " .. i .. " with pictures: shown and gone", count(seen) >= 5 and count(left) == 0 and vis == 0)
+end
 for _, scale in { 1, 2 } do
 	local seen, most, left, vis = cast(scale)
 	check("scale " .. scale .. ": all 6 pictures shown", count(seen) == 6)

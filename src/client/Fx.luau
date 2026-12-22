@@ -284,6 +284,8 @@ function Fx.chunks(pos, color, n, power, mat, size)
 	end
 end
 
+local Cine = require(script.Parent.Cine)(Fx)
+Fx.Cine = Cine
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
@@ -332,7 +334,11 @@ function Fx.step(dt)
 	end
 	Fx.shake = math.max(0, Fx.shake - dt * 2.6)
 	local k = Fx.shake * Fx.shake * 0.9
-	return k > 0.001 and CFrame.new(rng:NextNumber(-k, k), rng:NextNumber(-k, k), 0) * CFrame.Angles(0, 0, rng:NextNumber(-k, k) * 0.03) or nil
+	local tilt = Cine.step()
+	if k <= 0.001 then
+		return tilt
+	end
+	return CFrame.new(rng:NextNumber(-k, k), rng:NextNumber(-k, k), 0) * CFrame.Angles(0, 0, rng:NextNumber(-k, k) * 0.03) * (tilt or CFrame.new())
 end
 
 local function ball(pos, r, c1, c2)

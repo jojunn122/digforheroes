@@ -281,24 +281,20 @@ return function(Fx, part, tween, Blade)
 	end
 
 	-- камера чуть приближается, пока целимся очередью
-	local zoom = { cur = 0, goal = 0, base = nil, stop = 0 }
+	local zoom = { cur = 0, goal = 0, stop = 0 }
 	local function stepZoom(dt)
-		local cam = workspace.CurrentCamera
 		if os.clock() > zoom.stop then
 			zoom.goal = 0
 		end
-		if not cam or (zoom.cur == 0 and zoom.goal == 0) then
+		if zoom.cur == 0 and zoom.goal == 0 then
 			return
 		end
-		zoom.base = zoom.base or cam.FieldOfView
 		zoom.cur += (zoom.goal - zoom.cur) * math.min(1, dt * 7)
 		if math.abs(zoom.cur - zoom.goal) < 0.003 then
 			zoom.cur = zoom.goal
 		end
-		cam.FieldOfView = zoom.base - 7 * zoom.cur
-		if zoom.cur == 0 then
-			zoom.base = nil
-		end
+		-- сам угол обзора ставит Cine: там складываются сдвиги от всех эффектов
+		Fx.fov.garden = zoom.cur ~= 0 and -7 * zoom.cur or nil
 	end
 
 	-- где сейчас кармашек рогатки

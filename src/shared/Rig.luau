@@ -1219,13 +1219,16 @@ local DANCES = {
 		local up = w + Shapes.FlipUp
 		return {
 			K(0, {}),
-			K(w * 0.75, { y = -0.55, lean = 0.42, aL = -0.7, aR = -0.7, oL = 0.35, oR = 0.35, lL = 0.25, lR = 0.25, sL = 0.22, sR = 0.22, heat = 1 }),
+			K(w * 0.8, { y = -0.6, lean = 0.7, head = -0.25, tw = -0.3, aL = -1.2, aR = -1.35, oL = 0.45, oR = 0.45, lL = 0.45, lR = -0.35, sL = 0.3, sR = 0.3, heat = 1 }),
 			K(w + 0.06, { y = 1.3, flip = 0.5, lean = -0.1, aL = 2.7, aR = 2.7, oL = 0.25, oR = 0.25, lL = -0.15, lR = -0.15, heat = 1 }),
 			K(w + Shapes.FlipUp * 0.55, { y = 4.7, flip = PI, aL = 1.3, aR = 1.3, oL = 0.6, oR = 0.6, lL = 1.9, lR = 1.7, heat = 1 }),
 			K(up, { y = 4.3, flip = TAU - 0.35, lR = 2.5, lL = -0.1, aL = 0.6, aR = -0.4, oL = 1.0, oR = 0.9, heat = 1 }),
 			K(hit, { y = 0.05, flip = TAU - 0.45, lean = 0.35, lR = 0.95, lL = -0.55, aL = -0.9, aR = -0.9, oL = 0.9, oR = 0.9, sL = 0.25, heat = 1 }),
-			K(hit + 0.3, { y = -0.4, flip = TAU - 0.35, lean = 0.3, lR = 0.8, lL = -0.6, aL = -0.7, aR = -0.6, oL = 0.8, oR = 0.8, heat = 0.8 }),
-			K(hit + 0.85, { flip = TAU, heat = 0.4 }),
+			-- приземлился на колено, кулак в землю, замер, медленно встал
+			K(hit + 0.12, { y = -0.6, flip = TAU, lean = 0.75, head = -0.3, tw = 0.25, lR = 1.2, lL = -0.95, sL = 0.2, sR = 0.2, aR = 1.0, oR = 0.15, aL = -1.4, oL = 1.0, heat = 1 }),
+			K(hit + 0.55, { y = -0.58, flip = TAU, lean = 0.66, head = -0.1, tw = 0.2, lR = 1.15, lL = -0.9, sL = 0.2, sR = 0.2, aR = 0.95, oR = 0.15, aL = -1.2, oL = 1.0, heat = 0.9 }),
+			K(hit + 1.05, { y = 0, flip = TAU, lean = -0.08, head = 0.1, aL = -0.3, aR = -0.3, oL = 0.75, oR = 0.75, heat = 0.5 }),
+			K(hit + 1.4, { flip = TAU, heat = 0.4 }),
 		}
 	end,
 	-- колесо, встал на руки, ноги раскручиваются, в конце резко в стороны и мягко на ноги
@@ -1247,7 +1250,9 @@ local DANCES = {
 		table.insert(keys, K(e, { roll = -PI, y = 1.3, yaw = TAU * revs + 1.2, oL = PI - 0.3, oR = PI - 0.3, sL = 1.6, sR = 1.6, aL = 0, aR = 0, heat = 1 }))
 		table.insert(keys, K(e + 0.28, { roll = -1.6 * PI, y = 1.0, yaw = TAU * revs + 2.6, oL = 2.0, oR = 2.0, sL = 0.8, sR = 0.8, heat = 0.8 }))
 		table.insert(keys, K(e + 0.55, { roll = -TAU, y = -0.2, yaw = TAU * (revs + 1), lean = 0.25, oL = 0.8, oR = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }))
-		table.insert(keys, K(e + 0.9, { roll = -TAU, yaw = TAU * (revs + 1), heat = 0.4 }))
+		-- поклон танцора: руки в стороны, грудь вперёд
+		table.insert(keys, K(e + 0.85, { roll = -TAU, yaw = TAU * (revs + 1), lean = -0.16, head = 0.12, aL = 0.3, aR = 0.3, oL = 1.35, oR = 1.35, sL = 0.2, sR = 0.2, heat = 0.7 }))
+		table.insert(keys, K(e + 1.3, { roll = -TAU, yaw = TAU * (revs + 1), heat = 0.4 }))
 		return keys
 	end,
 	-- взлёт на столбе огня, три удара ногами в воздухе: с разворота, с сальто, двумя сразу. Потом плавно вниз
@@ -1268,10 +1273,11 @@ local DANCES = {
 			K(L2 + 0.22, { y = H, yaw = TAU, flip = -TAU, lR = 0.3, lL = 0.1, heat = 1 }),
 			K(L3 - 0.2, { y = H + 0.8, yaw = TAU, flip = -TAU, lL = 1.5, lR = 1.5, lean = 0.3, aL = 2.5, aR = 2.5, oL = 0.4, oR = 0.4, heat = 1 }),
 			K(L3, { y = H, yaw = TAU, flip = -TAU, lL = -0.15, lR = -0.15, sL = 0.15, sR = 0.15, lean = -0.15, aL = -0.7, aR = -0.7, oL = 1.0, oR = 1.0, heat = 1 }),
-			K(L3 + 0.3, { y = H + 0.1, yaw = TAU, flip = -TAU, oL = 1.2, oR = 1.2, heat = 0.9 }),
-			K(L3 + 0.9, { y = H * 0.5, yaw = TAU, flip = -TAU, oL = 0.9, oR = 0.9, lL = 0.2, lR = -0.1, heat = 0.7 }),
-			K(L3 + 1.4, { y = -0.3, yaw = TAU, flip = -TAU, lean = 0.25, heat = 0.6 }),
-			K(L3 + 1.75, { yaw = TAU, flip = -TAU, heat = 0.4 }),
+			K(L3 + 0.3, { y = H + 0.35, yaw = TAU, flip = -TAU, lean = -0.22, head = 0.15, lL = 0.35, lR = -0.25, oL = 1.5, oR = 1.5, heat = 1 }),
+			K(L3 + 0.6, { y = H + 0.3, yaw = TAU, flip = -TAU, lean = -0.2, head = 0.12, lL = 0.35, lR = -0.25, oL = 1.45, oR = 1.45, heat = 1 }),
+			K(L3 + 1.15, { y = -0.5, yaw = TAU, flip = -TAU, lean = 0.55, head = -0.15, lR = 0.9, lL = -0.7, aR = 0.8, oR = 0.2, aL = -1.1, oL = 0.9, heat = 0.8 }),
+			K(L3 + 1.5, { y = -0.4, yaw = TAU, flip = -TAU, lean = 0.4, lR = 0.75, lL = -0.55, aR = 0.6, aL = -0.9, oL = 0.8, heat = 0.6 }),
+			K(L3 + 1.95, { yaw = TAU, flip = -TAU, heat = 0.4 }),
 		}
 	end,
 }

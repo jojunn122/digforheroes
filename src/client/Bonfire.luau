@@ -9,6 +9,8 @@ return function(Fx, part, tween, Blade)
 	local kit = Blade.kit
 	local Shapes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Balance)
+	local Cine = Fx.Cine
+	local Inferno = require(script.Parent.Inferno)(part, kit)
 	local Sprites = require(script.Parent.Sprites)(part, tween, kit) -- огонь картинками (пока только у Q)
 	local rng = Random.new()
 	local hex = Color3.fromHex
@@ -164,7 +166,7 @@ return function(Fx, part, tween, Blade)
 	-- три слоя: малиновый край, коралловый язык, золотое ядро
 	local function tongue(pos, h, w, life, extra)
 		local out = {}
-		for i, l in { { CRIM, 1.2, 1.25, 0.45 }, { CORAL, 1, 1, 0.15 }, { CORE, 0.6, 0.55, 0 } } do
+		for i, l in { { CRIM, 1.2, 1.25, 0.45 }, { CORAL, 1, 1, 0.38 }, { CORE, 0.66, 0.55, 0 } } do
 			local o = { pos = pos + V(0, (i - 1) * 0.04, 0), h = h * l[2], w = w * l[3], color = l[1], tr = l[4], life = life }
 			if extra then
 				for k, v in extra do
@@ -182,7 +184,7 @@ return function(Fx, part, tween, Blade)
 	local function ring(cf, r0, r1, life, color, n, thick)
 		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1 }
 		for i = 1, LOW and math.ceil(n * 0.6) or n do
-			local q = take("seg", newSeg)
+			local q = take("flame", newFlame)
 			q.Color, q.Material = i % 3 == 0 and CORE or color, NEON
 			v.parts[i] = q
 		end
@@ -196,7 +198,7 @@ return function(Fx, part, tween, Blade)
 			if k >= 1 then
 				table.remove(rings, i)
 				for _, q in v.parts do
-					give("seg", q)
+					give("flame", q)
 				end
 				continue
 			end
@@ -204,7 +206,7 @@ return function(Fx, part, tween, Blade)
 			local n = #v.parts
 			for j, q in v.parts do
 				local a = j / n * TAU
-				q.Size = V((0.3 + 0.6 * (1 - k)) * v.thick, rad * 6.6 / n + 0.15, (0.25 + 0.9 * (1 - k)) * v.thick)
+				q.Size = V((0.3 + 0.6 * (1 - k)) * v.thick, rad * TAU / n * 2.1 + 0.15, (0.25 + 0.9 * (1 - k)) * v.thick)
 				q.CFrame = v.cf * CF(math.cos(a) * rad, math.sin(a) * rad, 0) * CFrame.Angles(0, 0, a)
 				q.Transparency = 0.15 + 0.85 * k * k
 			end
@@ -338,6 +340,7 @@ return function(Fx, part, tween, Blade)
 		if focus then
 			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + stop)
 			glowEdges(edge)
+			Cine.impact(math.min(1, shake * 0.85))
 		end
 	end
 
@@ -563,8 +566,8 @@ return function(Fx, part, tween, Blade)
 			local segs = LOW and math.ceil(L.segs * 0.6) or L.segs
 			for a = 1, L.arms do
 				for j = 1, segs do
-					local q = take("seg", newSeg)
-					q.Color, q.Material = j % 4 == 0 and CORE or L.color, NEON
+					local q = take("flame", newFlame)
+					q.Color, q.Material = j % 5 == 0 and GOLD or L.color, NEON
 					table.insert(layer.parts, { q = q, a = a, j = j, n = segs })
 				end
 			end
@@ -594,7 +597,7 @@ return function(Fx, part, tween, Blade)
 	local function dropTwister(v)
 		for _, layer in v.layers do
 			for _, e in layer.parts do
-				give("seg", e.q)
+				give("flame", e.q)
 			end
 		end
 		for _, rk in v.rocks do
@@ -645,7 +648,8 @@ return function(Fx, part, tween, Blade)
 						return v.c + bend(f) + V(math.cos(a) * rad, f * H + 0.3, math.sin(a) * rad)
 					end
 					local a, b = at(f0), at(f1)
-					beam(e.q, a, b, 0.22 + L.w * 0.15, L.w * (0.9 + 1.1 * f1) * (0.5 + 0.5 * grow))
+					local over = (b - a) * 0.6
+					beam(e.q, a - over, b + over, 0.3 + L.w * 0.2, L.w * (1 + 1.2 * f1) * (0.5 + 0.5 * grow) * (0.35 + 0.65 * math.sin(math.min(1, f1 * 1.05) * math.pi) ^ 0.5))
 					e.q.Transparency = 1 - (1 - L.tr) * math.min(1, grow * 1.6) * (1 - open)
 				end
 			end
@@ -715,8 +719,8 @@ return function(Fx, part, tween, Blade)
 			end
 			local k = ss(0, 0.35, t) * (1 - ss(v.till, v.till + 0.5, now))
 			local s = rig.scale
-			local cf = rig.frames.torso * CF(0, 0.4 * s, 1.25 * s)
-			local R = 2.1 * s * (0.3 + 0.7 * k)
+			local cf = rig.frames.torso * CF(0, 0.55 * s, 1.15 * s)
+			local R = 1.35 * s * (0.3 + 0.7 * k) -- небольшой: главное теперь крылья
 			for _, e in v.parts do
 				if e.kind == "disc" then
 					e.q.Size, e.q.CFrame, e.q.Transparency = V(0.08, R * 1.3, R * 1.3), cf * CFrame.Angles(0, math.pi / 2, 0), 1 - 0.65 * k
@@ -724,7 +728,7 @@ return function(Fx, part, tween, Blade)
 					e.q.Size, e.q.CFrame, e.q.Transparency = V(0.06, R * 2, R * 2), cf * CF(0, 0, 0.08) * CFrame.Angles(0, math.pi / 2, 0), 1 - 0.3 * k
 				else
 					local a = e.k / v.n * TAU + t * 0.8
-					local len = (e.k % 2 == 0 and 0.9 or 1.4) * s * k
+					local len = (e.k % 2 == 0 and 0.5 or 0.85) * s * k
 					e.q.Size = V(0.22 * s, 0.1 * s, len)
 					e.q.CFrame = cf * CF(math.cos(a) * (R * 1.05 + len / 2), math.sin(a) * (R * 1.05 + len / 2), 0.04) * CFrame.Angles(0, 0, a) * CFrame.Angles(0, math.pi / 2, 0)
 					e.q.Transparency = 1 - k * (0.8 + 0.2 * math.sin(t * 9 + e.k))
@@ -822,6 +826,42 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
+	-- ОБЩИЕ ПРИЁМЫ
+	-- взрыв картинками, если номера вписаны. big: с трещинами и второй пачкой дыма
+	local function picBoom(g, R, k, big)
+		local up = V(0, R * 0.45, 0)
+		Sprites.emit(g + up, 1, "flare", { size = R * 3.4, from = 0.4, life = 0.16, tilt = 180, glow = 1, z = 3 })
+		Sprites.emit(g + up, 1, "burst", { size = R * 2.7, life = 0.75, tilt = 180, glow = 0.25, z = 2 })
+		Sprites.emit(g + up * 0.7, LOW and 2 or 5, "burst", { size = R * 1.3, life = 0.65, speed = 26 * k, up = 6, tilt = 180, spin = 40, glow = 0.25, z = 1 })
+		Sprites.emit(g + up * 0.5, LOW and 2 or big and 6 or 3, "smoke", { color = SMOKE, size = R * 1.1, from = 0.5, life = 1.3, speed = 20 * k, up = 5, tr = 0.2, tilt = 180, spin = 30, lit = 0.6 })
+		Sprites.ground("cracks", g, { r0 = R * 0.5, r1 = R * 1.55, grow = 0.14, hold = 1.6, fade = 1.4, lift = 0.1, glow = 1.6 })
+		Sprites.ground("ring", g, { r0 = R * 0.3, r1 = R * 1.9, grow = 0.5, hold = 0.14, fade = 0.36, lift = 0.2, glow = 2 })
+	end
+	-- угли стягиваются к герою перед ударом
+	local function charge(rig, size, t)
+		kit.gather((rig.frames.root * CF(0, 1.6 * rig.scale, 0)).Position, size, t, CORE, CRIM, rig.scale)
+	end
+	-- силуэты через равные паузы
+	local function ghosts(rig, from, till, gap)
+		local t = from
+		while t < till do
+			task.delay(t, function()
+				if alive(rig) then
+					Inferno.ghost(rig, 0.32)
+				end
+			end)
+			t += LOW and gap * 2 or gap
+		end
+	end
+	-- плоскость сальто: X вперёд, Y вверх
+	local function plane(at, dir)
+		return CFrame.lookAt(at, at + Vector3.yAxis:Cross(dir))
+	end
+	local function flipPlane(rig, h)
+		return plane((rig.frames.root * CF(0, h * rig.scale, 0)).Position, (rig.dancing and rig.dancing.dir) or flatDir(rig.frames.root.LookVector))
+	end
+
+	---------------------------------------------------------------------------
 	-- ЗАМАХ
 	local casts = {} -- [фигуры] = данные замаха, удар их находит
 	local followers = {} -- огоньки, которые следуют за ногами модели
@@ -871,6 +911,23 @@ return function(Fx, part, tween, Blade)
 		if kind == "bonfire" then
 			rig:dance("bonfire", wind, dir)
 			rig:setHeat(1)
+			local fly = wind + Shapes.FlipUp
+			charge(rig, 7 * k, wind)
+			if focus then
+				Cine.hold(-6, wind + Shapes.FlipUp * 0.8)
+			end
+			ghosts(rig, wind + 0.05, fly + Shapes.FlipDown, 0.07)
+			-- огненный разрез: нога рисует круг в сальто, потом рубит сверху вниз
+			task.delay(wind + 0.06, function()
+				if alive(rig) then
+					Inferno.arc({ cf = plane(feetPos + V(0, 5 * k, 0), dir), r = 3.4 * k, a0 = -1.2, a1 = 3.9, grow = 0.34, life = 0.72, thick = 1.15 * k })
+				end
+			end)
+			task.delay(fly - 0.02, function()
+				if alive(rig) then
+					Inferno.arc({ cf = plane(feetPos + dir * 1.2 * k + V(0, 2.6 * k, 0), dir), r = 5 * k, a0 = 2.2, a1 = -0.75, grow = 0.17, life = 0.6, thick = 2.1 * k })
+				end
+			end)
 			task.delay(wind + Shapes.FlipUp + Shapes.FlipDown + 0.5, function()
 				if not rig.dead then
 					rig:setHeat(0)
@@ -893,14 +950,6 @@ return function(Fx, part, tween, Blade)
 					c.trails = { footTrail(rig, "R", 0.5, 0.4, CORE, CRIM), footTrail(rig, "L", 0.3, 0.25, GOLD, CRIM) }
 				end
 			end)
-			task.delay(wind + Shapes.FlipUp * 0.55, function()
-				if alive(rig) then
-					-- колесо огня в плоскости сальто
-					local hip = (rig.frames.root * CF(0, 2 * rig.scale, 0)).Position
-					local right = rig.frames.root.RightVector
-					ring(CFrame.lookAt(hip, hip + right, Vector3.yAxis), 2.2 * k, 3.1 * k, 0.42, CORAL, 22, 1.3)
-				end
-			end)
 			task.delay(wind + Shapes.FlipUp + Shapes.FlipDown + 0.25, function()
 				for _, tr in c.trails do
 					dropTrail(tr)
@@ -909,6 +958,19 @@ return function(Fx, part, tween, Blade)
 		elseif kind == "cyclone" then
 			local open = shapes[#shapes]
 			rig:dance("cyclone", wind, dir, wind + open.t)
+			charge(rig, 8 * k, wind + 0.2)
+			ghosts(rig, wind * 0.3, wind + 0.2, 0.08)
+			if focus then
+				-- пока вихрь растёт, камера медленно отъезжает, перед цветком резко наезжает
+				Cine.hold(5, wind + open.t - 0.3)
+				task.delay(wind + open.t - 0.28, Cine.hold, -7, 0.26)
+			end
+			-- перед цветком всё втягивается внутрь
+			task.delay(wind + open.t - 0.35, function()
+				if alive(rig) then
+					charge(rig, s.r * 1.6, 0.35)
+				end
+			end)
 			rig:setHeat(1)
 			task.delay(wind + open.t + 0.5, function()
 				if not rig.dead then
@@ -931,6 +993,18 @@ return function(Fx, part, tween, Blade)
 			rig:dance("suns", wind, dir)
 			rig:setHeat(1)
 			local last = shapes[3]
+			charge(rig, 9 * k, wind * 0.6)
+			ghosts(rig, wind * 0.4, wind + last.go, 0.11)
+			if focus then
+				Cine.bars(wind + last.t + 0.5)
+				Cine.hold(6, wind + last.go - 0.35)
+				task.delay(wind + last.go - 0.33, Cine.hold, -8, 0.33 + last.t - last.go)
+			end
+			task.delay(wind * 0.75, function()
+				if alive(rig) then
+					c.wings = Inferno.wings(rig, os.clock() + wind * 0.25 + last.t + 0.75)
+				end
+			end)
 			task.delay(wind + last.t + 0.8, function()
 				if not rig.dead then
 					rig:setHeat(0)
@@ -942,6 +1016,8 @@ return function(Fx, part, tween, Blade)
 					return
 				end
 				ring(groundCF(feetPos), 0.6 * k, 5 * k, 0.6, CORAL, 22, 1.2)
+				Inferno.pillar(feetPos, 1.5 * k, 13 * k, 1.05)
+				Inferno.crown(feetPos, 2.2 * k, 3.6 * k, { lean = 0.8 })
 				mark(feetPos, 3 * k, SCORCH, 0.25, 2.5)
 				kit.light(feetPos + V(0, 3, 0), GOLD, 30 * k, 4, 0.9)
 				for j = 1, LOW and 4 or 7 do
@@ -976,15 +1052,9 @@ return function(Fx, part, tween, Blade)
 		task.delay(slam.t, function()
 			-- пятка в землю: вспышка, взрыв, волна огня, раскалённые трещины, обломки
 			if Sprites.ready() then
-				local up = V(0, slam.r * 0.45, 0)
-				Sprites.emit(g + up, 1, "flare", { size = slam.r * 3.4, from = 0.4, life = 0.16, tilt = 180, glow = 1, z = 3 })
-				Sprites.emit(g + up, 1, "burst", { size = slam.r * 2.7, life = 0.75, tilt = 180, glow = 0.25, z = 2 })
-				Sprites.emit(g + up * 0.7, LOW and 2 or 5, "burst", { size = slam.r * 1.3, life = 0.65, speed = 26 * k, up = 6, tilt = 180, spin = 40, glow = 0.25, z = 1 })
-				Sprites.emit(g + up * 0.5, LOW and 3 or 6, "smoke", { color = SMOKE, size = slam.r * 1.1, from = 0.5, life = 1.3, speed = 20 * k, up = 5, tr = 0.2, tilt = 180, spin = 30, lit = 0.6 })
-				Sprites.ground("cracks", g, { r0 = slam.r * 0.5, r1 = slam.r * 1.55, grow = 0.14, hold = 1.6, fade = 1.4, lift = 0.1, glow = 1.6 })
-				Sprites.ground("ring", g, { r0 = slam.r * 0.3, r1 = slam.r * 1.9, grow = 0.5, hold = 0.14, fade = 0.36, lift = 0.2, glow = 2 })
+				picBoom(g, slam.r, k, true)
 			else
-				dome(g + V(0, 0.6, 0), slam.r * 0.9, 0.45)
+				dome(g + V(0, 0.6, 0), slam.r * 0.6, 0.32)
 				ring(groundCF(g), 0.8, slam.r * 1.6, 0.5, CORAL, 24, 1.6 * k)
 				ring(groundCF(g + V(0, 0.2, 0)), 0.5, slam.r * 1.1, 0.32, GOLD, 18, 1.1 * k)
 				cracks(g, 10, slam.r * 1.15, 2.4)
@@ -992,12 +1062,17 @@ return function(Fx, part, tween, Blade)
 				smoke(g + V(0, 1, 0), 6, 1.6 * k, 1.3, 0.6)
 				for j = 1, LOW and 4 or 8 do
 					local a = j / 8 * TAU
-					tongue(g + V(math.cos(a), 0, math.sin(a)) * slam.r * 0.45, 4 * k, 1.1 * k, 0.5, { up = 6 })
+					tongue(g + V(math.cos(a), 0, math.sin(a)) * slam.r * 0.3, 3 * k, 0.9 * k, 0.4, { up = 6 })
 				end
 			end
 			hotRocks(g + V(0, 0.8, 0), 9, 36 * math.sqrt(k), 0.7 * k)
 			Fx.chunks(g + V(0, 0.8, 0), ROCK, LOW and 5 or 10, 38, SLATE, 0.9 * k)
 			sparks(g + V(0, 1, 0), 34, 30, 0.45)
+			-- разлом рвётся вперёд, вокруг встаёт венец, чуть позже второй, ниже и шире
+			Inferno.rift(g, slam.d and flatDir(slam.d) or V(0, 0, -1), wave.r * 0.95, 5.5 * k, ground)
+			Inferno.crown(g, slam.r * 0.5, 5.6 * k, { lean = 0.55, life = 0.8 })
+			Inferno.crown(g, slam.r * 0.95, 3 * k, { lean = 0.95, delay = 0.1, life = 0.6, n = 16, lite = true })
+			emberRain(g + V(0, 1, 0), 16, 22)
 			kit.light(g + V(0, 3, 0), CORAL, 46 * k, 6, 0.6)
 			impactFeel(g, 1.0 * math.min(k, 1.2), 0.07, 0.28, focus)
 			Fx.heroSound(heroId, "h1", g)
@@ -1053,6 +1128,9 @@ return function(Fx, part, tween, Blade)
 					local a = rng:NextNumber(0, TAU)
 					local at = g + V(math.cos(a) * s.r * 0.7, rng:NextNumber(1, 4), math.sin(a) * s.r * 0.7)
 					sparks(at, 8, 18, 0.3)
+					-- каждый удар ног виден: огненный разрез по кругу, то выше, то ниже
+					local up = s.spin % 3
+					Inferno.arc({ cf = CF(g + V(0, (1.4 + up * 1.5) * k, 0)) * CFrame.Angles(math.pi / 2 + (up - 1) * 0.24, 0, 0), r = s.r * (0.72 + 0.1 * up), a0 = a, a1 = a + (s.spin % 2 == 0 and 3.4 or -3.4), grow = 0.2, life = 0.5, thick = 1.25 * k })
 					if s.spin % 2 == 0 then
 						Fx.heroSound(heroId, "h2", g, 0.95 + s.spin * 0.03)
 						Fx.addShake(0.12, g)
@@ -1072,15 +1150,15 @@ return function(Fx, part, tween, Blade)
 				for _, t in tongue(g + d * open.r * 0.25, 2.6 * k, 1.5 * k, 0.6, { grow = 0.05 }) do
 					t.vel = d * open.r * 1.6
 				end
-				-- лепесток: плоский язык летит наружу
-				local q = take("flame", newFlame)
-				q.Color, q.Material, q.Transparency = j % 2 == 0 and CORAL or GOLD, NEON, 0.1
-				q.Size = V(0.6, 0.3, 1.4) * k
-				q.CFrame = CFrame.lookAt(g + V(0, 1.2, 0), g + V(0, 1.2, 0) + d)
-				tween(q, 0.5, { CFrame = CFrame.lookAt(g + d * open.r * 0.9 + V(0, 0.6, 0), g + d * open.r * 2 + V(0, 0.6, 0)), Size = V(2.2, 0.15, 4) * k, Transparency = 1 })
-				task.delay(0.55, give, "flame", q)
 			end
-			dome(g + V(0, 1, 0), open.r * 0.8, 0.5)
+			Inferno.lotus(g + V(0, 0.3, 0), open.r * 0.95)
+			Inferno.pillar(g, 1.7 * k, 15 * k, 0.95)
+			emberRain(g + V(0, 3, 0), 30, 26)
+			if Sprites.ready() then
+				picBoom(g, open.r * 0.65, k, true)
+			else
+				dome(g + V(0, 1, 0), open.r * 0.5, 0.35)
+			end
 			ring(groundCF(g), 1, open.r * 1.3, 0.55, CORAL, 26, 1.6 * k)
 			ring(groundCF(g + V(0, 0.2, 0)), 0.6, open.r * 0.9, 0.38, GOLD, 18, 1.2 * k)
 			cracks(g, 8, open.r * 0.9, 2)
@@ -1088,7 +1166,7 @@ return function(Fx, part, tween, Blade)
 			sparks(g + V(0, 1.5, 0), 36, 34, 0.45)
 			smoke(g + V(0, 1, 0), 5, 1.6 * k, 1.2, 0.65)
 			kit.light(g + V(0, 3, 0), GOLD, 50 * k, 6, 0.6)
-			impactFeel(g, 0.9, 0.06, 0.25, focus)
+			impactFeel(g, 1.1, 0.08, 0.28, focus)
 			Fx.heroSound(heroId, "f2", g)
 		end)
 	end
@@ -1105,6 +1183,26 @@ return function(Fx, part, tween, Blade)
 				end
 				local k = math.clamp(s.r / 5, 0.8, 2.4)
 				sparks(from, 14, 22, 0.4)
+				if c and c.wings then
+					Inferno.flap(c.wings)
+				end
+				if focus then
+					Cine.punch(third and 5 or 2.5)
+				end
+				if alive(rig) then
+					-- разрез за ногой: вбок, сверху вниз, крест-накрест
+					local z = rig.scale
+					local cf = flipPlane(rig, 2.2)
+					if i == 1 then
+						Inferno.arc({ cf = cf * CFrame.Angles(math.pi / 2 - 0.35, 0, 0), r = 3.6 * z, a0 = -2.3, a1 = 1.5, grow = 0.16, life = 0.5, thick = 1.5 * z })
+					elseif i == 2 then
+						Inferno.arc({ cf = cf, r = 3.7 * z, a0 = 2.9, a1 = -1.1, grow = 0.16, life = 0.5, thick = 1.6 * z })
+					else
+						for d = -1, 1, 2 do
+							Inferno.arc({ cf = cf * CFrame.Angles(d * 0.7, 0, 0), r = 4.2 * z, a0 = 2.4, a1 = -1.2, grow = 0.16, life = 0.6, thick = 1.9 * z })
+						end
+					end
+				end
 				kit.light(from, GOLD, 24 * k, 4, 0.3)
 				ring(CFrame.lookAt(from, s.a), 0.4 * k, 2.4 * k, 0.3, GOLD, 14, 0.8)
 				Fx.heroSound(heroId, "k3", from, third and 0.85 or 1 + i * 0.05)
@@ -1114,7 +1212,16 @@ return function(Fx, part, tween, Blade)
 					onHit = function(g)
 						-- взрыв: огненный купол, кратер, кольцо, обломки, дым
 						local R = s.r
-						dome(g + V(0, 0.8, 0), R * (third and 1.25 or 1), third and 0.7 or 0.5)
+						if Sprites.ready() then
+							picBoom(g, R, k, third)
+						else
+							dome(g + V(0, 0.8, 0), R * (third and 0.8 or 0.65), third and 0.42 or 0.34)
+						end
+						Inferno.crown(g, R * 0.6, (third and 7 or 4.6) * k, { lean = 0.6, life = third and 1 or 0.75, n = third and 18 or 12 })
+						if third then
+							Inferno.pillar(g, 2.1 * k, 17 * k, 1.15)
+							Inferno.crown(g, R * 1.15, 3.6 * k, { lean = 1, delay = 0.12, life = 0.7, n = 18, lite = true })
+						end
 						ring(groundCF(g), 1, R * 1.7, third and 0.7 or 0.5, CORAL, third and 30 or 22, (third and 2 or 1.4) * k)
 						ring(groundCF(g + V(0, 0.25, 0)), 0.6, R * 1.1, 0.35, GOLD, 18, 1.1 * k)
 						cracks(g, third and 14 or 9, R * 1.25, third and 3 or 2.2)
@@ -1172,6 +1279,7 @@ return function(Fx, part, tween, Blade)
 
 	function Bonfire.step(dt)
 		gustT += dt
+		Inferno.step(dt)
 		stepFollowers()
 		stepFlames(dt)
 		-- языки цветка разлетаются наружу
@@ -1201,7 +1309,7 @@ return function(Fx, part, tween, Blade)
 
 	-- сколько огня сейчас горит (для тестов)
 	function Bonfire.count()
-		return #fires, #twisters, #flames
+		return #fires, #twisters, #flames, Inferno.count()
 	end
 
 	return Bonfire

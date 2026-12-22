@@ -3,6 +3,7 @@
 -- Это простая отрисовка деталей: без частиц, лент Trail, Beam, света и текстур. Для проверки позы, модели и формы.
 local fs, process, serde = require("@lune/fs"), require("@lune/process"), require("@lune/serde")
 local E = require("./env")
+E.touch = process.env.TOUCH ~= nil -- TOUCH=1: как на телефоне
 local HERO, OUT = process.args[1] or "Tazo", process.args[2] or "."
 local game = E.load("DigForHeroes.rbxl")
 local BOSS = tonumber(process.args[4]) -- размер босса: тогда формы как в данже
@@ -237,17 +238,27 @@ for i, sk in hero.skills do
 	TIMES.suns = { 0.5, wind + 0.3, wind + 0.55, wind + 0.88, wind + 1.4, wind + 1.86, wind + 2.9 }
 	TIMES.crescent = { wind * 0.45, wind - 0.04, wind + 0.06, wind + 0.13, wind + 0.24, wind + 0.42, wind + 0.95 }
 	TIMES.cross = { wind * 0.5, wind - 0.02, wind + 0.06, wind + 0.18, wind + 0.47, wind + 0.75 }
+	-- пятый аргумент film: 15 кадров в секунду, шестой и седьмой: какая часть из скольки (чтобы рисовать параллельно)
+	if process.args[5] == "film" then
+		local list, part, parts = {}, tonumber(process.args[6]) or 1, tonumber(process.args[7]) or 1
+		local t1 = TIMES[sk.kind][#TIMES[sk.kind]] + 0.8
+		for f = 0, math.floor(t1 * 15) do table.insert(list, f / 15) end
+		local a, b = math.floor(#list * (part - 1) / parts) + 1, math.floor(#list * part / parts)
+		TIMES[sk.kind] = table.move(list, a, b, 1, {})
+		OUT ..= string.format("/film%d_%02d", i, part); fs.writeDir(OUT)
+	end
 	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
 			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
 			tick(1 / 60)
-			most = math.max(most, #game.Workspace.Fx:GetChildren())
+			local seen = 0; for _, q in game.Workspace.Fx:GetChildren() do if q.Transparency < 0.98 then seen += 1 end end
+			most = math.max(most, seen)
 		end
 		table.insert(frames, render(scene(), eye + V3.new(8, 8, 6) * (BOSS and 1 or 0), look, 50))
 	end
 	save(HERO .. (BOSS and "_boss" or "_skill") .. i, frames)
 	for _ = 1, 150 do tick(1 / 60) end
-	print("skill", i, "most fx parts", most, "left after 2.5 s", #game.Workspace.Fx:GetChildren())
+	print("skill", i, "most visible fx parts", most, "left after 2.5 s", #game.Workspace.Fx:GetChildren())
 	feet = CF.lookAt(base, base + V3.new(0, 0, -1))
 	rig:destroy()
 end
