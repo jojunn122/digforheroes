@@ -509,7 +509,7 @@ function H.skill(player, s, p, i, target)
 			return
 		end
 	end
-	-- во время Worldforge, Moonfall и Molten Crawl другие скиллы ждут
+	-- во время Molten Crawl и долгих ударов (SkillShapes.Finale) другие скиллы ждут
 	if now < (s.cds[i] or 0) or now < (s.lock or 0) then
 		return
 	end
@@ -597,7 +597,7 @@ function H.skill(player, s, p, i, target)
 	elseif SkillShapes.Finale[sk.kind] then
 		-- удар уже не отменить, поэтому до конца катсцены герой стоит на месте и неуязвим
 		local last = delay + SkillShapes.Finale[sk.kind]
-		local safe = last + (sk.kind == "forge" and Balance.ForgeSafe or Balance.MoonSafe)
+		local safe = last + Balance.SafeAfter[sk.kind]
 		s.lock = now + last + 0.2
 		s.still = s.lock
 		if dungeon then
@@ -648,6 +648,7 @@ function H.skill(player, s, p, i, target)
 		for k, sh in list do
 			out[k] = table.clone(sh)
 			out[k].a = mine:floorAt(sh.a)
+			out[k].b = sh.b and mine:floorAt(sh.b)
 		end
 		return out
 	end
@@ -679,7 +680,7 @@ function H.skill(player, s, p, i, target)
 				return
 			end
 			-- пожар, торнадо и лужи гаснут, если игрок сменил героя
-			if (first.burn or first.spin or first.crawl or first.rise) and current(p) ~= id then
+			if (first.burn or first.spin or first.aura or first.crawl or first.rise) and current(p) ~= id then
 				return
 			end
 			if first.crawl or first.rise then
@@ -703,6 +704,16 @@ function H.skill(player, s, p, i, target)
 					table.insert(list, { a = trail[k + 1] or q, b = q, r = first.r * (k == 1 and 1 or 0.7) })
 				end
 				return strike(list, dmg * one.m, tally)
+			end
+			if first.aura then
+				-- торнадо идёт за героем: бьём там, где игрок сейчас
+				local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not r then
+					return
+				end
+				list = table.clone(first)
+				list.a = arenaC and Vector3.new(r.Position.X, arenaC.Y + 1.5, r.Position.Z) or r.Position - Vector3.new(0, 2.5, 0)
+				list = { list }
 			end
 			if first.lob then
 				list = {}

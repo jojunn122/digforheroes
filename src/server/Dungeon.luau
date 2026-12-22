@@ -252,6 +252,18 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "moonfall" then
 		-- шаги бьют вокруг босса, луна летит в место, где стоял игрок: время выбежать есть
 		shapes = SkillShapes.make("moonfall", 15, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { step = 7, stepUp = 3, cutM = 3, moonM = 7, ringM = 2, cut = 44 })
+	elseif sk.kind == "airbreak" then
+		-- шар летит через место, где стоял игрок: уходить вбок
+		shapes = SkillShapes.make("airbreak", 7, from + Vector3.new(0, 2.5, 0), to, self.rng, 46, { orb = 4.5, boom = 10, firstM = 4, boomM = 5 })
+	elseif sk.kind == "maelstrom" then
+		-- торнадо стоит вокруг босса. Игрока не тянет: от края можно отойти
+		shapes = SkillShapes.make("maelstrom", 11, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 12, bloom = 1.4, lastM = 3 })
+	elseif sk.kind == "tremor" then
+		-- две секунды сжимает кулаки: красные круги видно заранее, успеваешь выбежать
+		shapes = SkillShapes.make("tremor", 12, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 10, wide = 1.4, slamM = 5, lastM = 3 })
+	elseif sk.kind == "tsunami" then
+		-- волны идут по полосе через место, где стоял игрок: уходить вперёд или назад, время есть
+		shapes = SkillShapes.make("tsunami", 13, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { side = 24, n = 4, punchM = 2, crashM = 7 })
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)

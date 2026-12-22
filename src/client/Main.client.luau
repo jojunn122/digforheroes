@@ -45,7 +45,7 @@ local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
 local cds = { 0, 0, 0, 0 }
 local cdLen = { 1, 1, 1, 1 }
-local lockUntil = 0 -- Molten Crawl, Worldforge и Moonfall: пока идут, другие скиллы ждут (как на сервере)
+local lockUntil = 0 -- Molten Crawl и долгие удары (Shapes.Finale): пока идут, другие скиллы ждут (как на сервере)
 
 local function rootOf(p)
 	local ch = p.Character
@@ -269,10 +269,8 @@ local function skill(i)
 	local sk = hero.skills[i]
 	if sk.kind == "crawl" then
 		lockUntil = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick + 0.35
-	elseif sk.kind == "forge" then
-		lockUntil = os.clock() + Shapes.delay("forge") + 0.35
-	elseif sk.kind == "moonfall" then
-		lockUntil = os.clock() + Shapes.delay("moonfall") + Shapes.MoonHit + 0.35
+	elseif Shapes.Finale[sk.kind] then
+		lockUntil = os.clock() + Shapes.delay(sk.kind) + Shapes.Finale[sk.kind] + 0.35
 	end
 	if sk.kind == "pips" or sk.kind == "rain" or sk.kind == "shoal" then
 		-- очередь можно вести: в данже за ближайшим мобом, в шахте за мышью (на телефоне прицел остаётся прежним)
@@ -416,7 +414,7 @@ local function stepPlayers(dt, cam)
 				local look = table.clone(hero.look)
 				look.hat = look.hat or p:GetAttribute("Hat") == true
 				look.pick = look.pick or p:GetAttribute("Pick") == true
-				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], 1) }
+				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human = true
 				if not p:GetAttribute("Costume") then
@@ -444,6 +442,11 @@ local function stepPlayers(dt, cam)
 			end
 			if p == player then
 				stepRide(hum, r.rig)
+				-- в модели великана камера смотрит выше, иначе видно только спину
+				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1), 0)
+				if hum.CameraOffset ~= up then
+					hum.CameraOffset = up
+				end
 			end
 			local far = (root.Position - cam.CFrame.Position).Magnitude
 			local show = far < 350 and (p ~= player or far > 2.5) or p == player and Fx.Scene.active
@@ -666,9 +669,11 @@ local function addMob(info)
 	else
 		look = boss and hero.look or mobLook(info.kind, hero)
 	end
-	local rig = Rig.new(look, dungeon.colors, info.scale)
+	-- великан и боссом выше остальных
+	local scale = info.scale * (boss and hero and hero.size and 1.3 or 1)
+	local rig = Rig.new(look, dungeon.colors, scale)
 	rig.model.Parent = rigFolder
-	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = info.scale, boss = boss, face = Vector3.new(0, 0, 1) }
+	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = scale, boss = boss, face = Vector3.new(0, 0, 1) }
 	dungeon.mobs[info.id] = m
 	if boss then
 		dungeon.boss = m
@@ -842,7 +847,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	-- у своего игрока самый сильный скилл идёт катсценой, остальные видят удар в мире
 	if mine and rigs[p] and hero and Fx.Scene.has(kind) then
 		Ui.hide(true)
-		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, ch = rigs[p].skin and p.Character or nil, onEnd = function()
+		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, ch = rigs[p].skin and p.Character or nil, size = not rigs[p].skin and hero.size or nil, onEnd = function()
 			Ui.hide(false)
 		end })
 	end

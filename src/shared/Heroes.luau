@@ -41,6 +41,7 @@ Heroes.Elements = {
 	Rubber = { c("2F7BE5"), c("FFFFFF") },
 	Blade = { c("FF8A1E"), c("FFE3A6") },
 	Time = { c("12E6A8"), c("FFF3A6") },
+	Quake = { c("25C7C4"), c("EFFFFC") },
 }
 
 -- world: в каком мире герой выпадает (призыв и данжи)
@@ -63,7 +64,11 @@ Heroes.Elements = {
 --   tidal (Selka: фиолетовый плащ с картой звёзд, серебряная коса, за спиной сиреневое кольцо с тремя лунами, меч-стрелка компаса)
 --   | needles (удар в землю, блоки взлетают, сжимаются в частицы и падают иглами) | shoal (высосал камни в руку и швырнул)
 --   | skerry (летает на камне, второе нажатие роняет его) | moonfall (4 шага, разрез, падает луна; у своего игрока катсцена)
+--   titan (Hodrek: великан в 1.7 раза больше остальных, мускулы, шуба китобоя, борода в косах, огромная бисенто; тело и позы в Titan.luau)
+--   | airbreak (бисенто в землю, левый кулак ломает воздух, летит шар землетрясения) | maelstrom (крутит бисенто над головой, торнадо идёт за ним)
+--   | tremor (2 секунды сжимает кулаки, бьёт в землю, 3 секунды толчков) | tsunami (рвёт шубу, бьёт в обе стороны, сходятся две волны; у своего игрока катсцена)
 --   | bonfire (сальто и пятка в землю, потом пожар) | cyclone (стойка на руках, огненное торнадо вокруг себя) | suns (завис в воздухе, три фаербола)
+-- size: во сколько раз модель героя больше обычной (по умолчанию 1). Скин игрока не растёт
 -- Скиллов может быть от двух до четырёх: третий на клавише R, четвёртый на F.
 Heroes.List = {
 	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
@@ -107,6 +112,12 @@ Heroes.List = {
 		look = { hair = "none", hc = "E2D6F5", skin = "9A6B4F", top = "2E1757", bot = "40246F", acc = "9A86C8",
 			tidal = true },
 		skills = { { name = "Needle Tide", kind = "needles" }, { name = "Undertow Throw", kind = "shoal" }, { name = "Drifting Skerry", kind = "skerry" }, { name = "Moonfall", kind = "moonfall" } },
+	},
+	{ id = "Hodrek", title = "Faultline Titan", world = 1, rarity = 6, element = "Quake", size = 1.7,
+		-- свой герой: старый великан-китобой, под его ударами трескаются и земля, и воздух
+		look = { hair = "none", hc = "8E9AA1", skin = "B87C55", top = "123A42", bot = "262B33", acc = "C79B45",
+			titan = true },
+		skills = { { name = "Skybreaker", kind = "airbreak" }, { name = "Maelstrom Crown", kind = "maelstrom" }, { name = "Deepquake", kind = "tremor" }, { name = "Twin Leviathans", kind = "tsunami" } },
 	},
 }
 

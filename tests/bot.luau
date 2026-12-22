@@ -22,6 +22,11 @@ if process.args[6] then
 	for i = #L, 1, -1 do if L[i].id ~= process.args[6] then table.remove(L, i) end end
 end
 E.run(game.ServerScriptService.Server.Main)
+-- стен арены в имитации нет: бот сам держится внутри, как держала бы стена
+local Dungeon, arena = E.req(game.ServerScriptService.Server.Dungeon), nil
+local new0 = Dungeon.new
+Dungeon.new = function(o) local d = new0(o); arena = d.center; return d end
+local function inside(q) return not arena or math.abs(q.X - arena.X) < 46 and math.abs(q.Z - arena.Z) < 46 end
 E.join()
 local C = game.StarterPlayer.StarterPlayerScripts.Client
 E.task.spawn(function() E.run(C.Main) end)
@@ -81,9 +86,14 @@ while E.now < LIMIT do
 				local dd
 				for a = 0, 15 do for _, r in { 6, 12, 18, 24 } do
 					local q = pos + V3.new(math.cos(a / 8 * math.pi) * r, 0, math.sin(a / 8 * math.pi) * r)
-					if not Sh.hits(zones[1][1], q, 1.5, true) and (not dd or r < dd) then want, dd = q, r end
+					if inside(q) and not Sh.hits(zones[1][1], q, 1.5, true) and (not dd or r < dd) then want, dd = q, r end
 				end end
-			else want = pos end
+			else
+				-- зона есть, но не под нами: идём к боссу, если шаг безопасен, иначе ждём. Раньше бот просто стоял, и бой с Selka не кончался
+				local to = E.mobPos and E.mobPos(pos)
+				local d = to and V3.new(to.X - pos.X, 0, to.Z - pos.Z)
+				want = d and d.Magnitude > 1 and not Sh.hits(zones[1][1], pos + d.Unit * 4, 1.5, true) and to or pos
+			end
 		end
 		if not want and E.mobPos then want = E.mobPos(pos) end
 		if want then

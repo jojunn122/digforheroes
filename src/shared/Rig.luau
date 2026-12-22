@@ -225,6 +225,26 @@ local function katana(self, joint, at, len, steel, long)
 	}
 end
 
+-- вещи от торговца
+local function tricorn(self)
+	-- пиратская треуголка
+	local dark, gold = "1E1A22", "FFCF33"
+	add(self, "hat", V(2.3, 0.18, 2.1), CF(0, 0.92, 0.05), dark, { shadow = true })
+	add(self, "hat", V(1.6, 0.75, 1.5), CF(0, 1.35, 0.05), dark)
+	add(self, "hat", V(1.64, 0.14, 1.54), CF(0, 1.05, 0.05), gold, { mat = Enum.Material.Metal })
+	for _, a in { 0, 120, 240 } do
+		add(self, "hat", V(1.7, 0.55, 0.14), CFrame.Angles(0, rad(a), 0) * CF(0, 1.15, -1.0) * CFrame.Angles(rad(-25), 0, 0), dark)
+	end
+	add(self, "hat", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
+end
+local function pickaxe(self)
+	-- кирка в правой руке, смотрит вперёд
+	add(self, "pick", V(0.24, 2.6, 0.24), CF(0, -1.45, -0.75) * CFrame.Angles(rad(90), 0, 0), "7A4A26", { mat = Enum.Material.Wood })
+	add(self, "pick", V(0.34, 2.1, 0.42), CF(0, -1.45, -2.0), "FFCF33", { mat = Enum.Material.Metal })
+	add(self, "pick", V(0.2, 0.5, 0.3), CF(0, -0.3, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+	add(self, "pick", V(0.2, 0.5, 0.3), CF(0, -2.6, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+end
+
 -- look: см. Heroes.List; colors: { c1, c2 } стихии; scale: размер
 function Rig.new(look, colors, scale)
 	local self = setmetatable({}, Rig)
@@ -329,6 +349,18 @@ function Rig.new(look, colors, scale)
 		for _, x in { -1, 1 } do
 			add(self, "armR", V(1.1, 0.28, 0.3), anchor * CF(x * 0.5, -1.05, 0) * CFrame.Angles(0, 0, rad(x * 35)), rust, { mat = Enum.Material.CorrodedMetal })
 			add(self, "armR", V(0.3, 0.5, 0.3), anchor * CF(x * 0.95, -0.75, 0), rust, { class = "WedgePart", mat = Enum.Material.CorrodedMetal })
+		end
+		return self
+	end
+
+	if look.titan then
+		-- Hodrek: всё тело своё, в Titan.luau
+		self:titan(look)
+		if look.hat then
+			tricorn(self)
+		end
+		if look.pick then
+			pickaxe(self)
 		end
 		return self
 	end
@@ -737,15 +769,7 @@ function Rig.new(look, colors, scale)
 		self:tidal(look)
 	end
 	if look.hat and not look.gardener then
-		-- пиратская треуголка
-		local dark, gold = "1E1A22", "FFCF33"
-		add(self, "hat", V(2.3, 0.18, 2.1), CF(0, 0.92, 0.05), dark, { shadow = true })
-		add(self, "hat", V(1.6, 0.75, 1.5), CF(0, 1.35, 0.05), dark)
-		add(self, "hat", V(1.64, 0.14, 1.54), CF(0, 1.05, 0.05), gold, { mat = Enum.Material.Metal })
-		for _, a in { 0, 120, 240 } do
-			add(self, "hat", V(1.7, 0.55, 0.14), CFrame.Angles(0, rad(a), 0) * CF(0, 1.15, -1.0) * CFrame.Angles(rad(-25), 0, 0), dark)
-		end
-		add(self, "hat", V(0.4, 0.4, 0.06), CF(0, 1.4, -0.79), "F4F4F4")
+		tricorn(self)
 	end
 	if look.swords and look.wanderer then
 		-- длинный меч в лаковых ножнах на левом боку (выхват снизу), короткий заткнут за пояс сзади справа.
@@ -812,11 +836,7 @@ function Rig.new(look, colors, scale)
 		add(self, "lantern", V(0.56, 0.14, 0.56), CF(0, -0.86, 0), "17232B")
 	end
 	if look.pick then
-		-- кирка в правой руке, смотрит вперёд
-		add(self, "pick", V(0.24, 2.6, 0.24), CF(0, -1.45, -0.75) * CFrame.Angles(rad(90), 0, 0), "7A4A26", { mat = Enum.Material.Wood })
-		add(self, "pick", V(0.34, 2.1, 0.42), CF(0, -1.45, -2.0), "FFCF33", { mat = Enum.Material.Metal })
-		add(self, "pick", V(0.2, 0.5, 0.3), CF(0, -0.3, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
-		add(self, "pick", V(0.2, 0.5, 0.3), CF(0, -2.6, -2.0), "FFF2A6", { mat = Enum.Material.Neon })
+		pickaxe(self)
 	end
 	if look.cape then
 		add(self, "cape", V(2, 2.9, 0.14), CF(0, -1.45, 0), acc, { shadow = true })
@@ -1372,7 +1392,7 @@ end
 
 -- СВОЙ СКИН. bare: тело модели не видно, вместо него обычный персонаж игрока (позу на него переносит client/Avatar).
 -- Видны только вещи, без которых скилл не понять: меч в руке, посох, рогатка, фонарь, кирка и шляпа
-local GEAR = { handR = true, handL = true, staff = true, storm = true, vane = true, sling = true, pouch = true, bandL = true, bandR = true, lantern = true, pick = true, hat = true }
+local GEAR = { handR = true, handL = true, staff = true, storm = true, vane = true, sling = true, pouch = true, bandL = true, bandR = true, lantern = true, pick = true, hat = true, bis = true, tassel = true }
 function Rig:setBare()
 	self.bare = true
 	for i, p in self.parts do
@@ -1384,7 +1404,7 @@ end
 -- идёт ли сейчас поза: upper = руки и корпус, lower = ноги. Если нет, у скина играет обычная анимация Roblox
 function Rig:acting()
 	if self.dancing or self.swing or self.riding or (self.fadeOut or 1) < 1 then
-		return 1, 1
+		return 1, self.dancing and self.dancing.keys.legs and 1 - (self.walkW or 0) or 1
 	end
 	return (self.attack < 1 or self.cast < 1) and 1 or 0, 0
 end
@@ -1611,12 +1631,13 @@ end
 
 -------------------------------------------------------------------------------
 -- ТАНЕЦ RUKKO. Поза = числа: y (подъём), z (вперёд), flip (сальто, + = назад), yaw (вращение), roll (колесо),
--- eL/eR (сгиб локтя), kL/kR (сгиб колена): видны только на скине игрока, у модели руки и ноги цельные.
+-- eL/eR (сгиб локтя), kL/kR (сгиб колена): видны на скине игрока и у Hodrek, у остальных моделей руки и ноги цельные.
+-- iL/iR (только Hodrek): рука крутится вокруг себя, согнутый локоть уходит внутрь.
 -- lean (наклон вперёд), tw (поворот торса), head (кивок), lL/lR (нога вперёд), sL/sR (нога в сторону),
 -- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
 -- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
 local PI, TAU = math.pi, math.pi * 2
-local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR" }
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
 local function K(t, pose)
 	local out = table.clone(DSTAND)
@@ -1885,7 +1906,7 @@ function DANCES.moonfall(w)
 	return keys
 end
 
--- kind: bonfire | cyclone | suns | slag | crawl | rain | forge | needles | shoal | skerry | skerrydrop | moonfall, wind: замах, dir: куда смотреть, e: см. DANCES
+-- kind: bonfire | cyclone | suns | slag | crawl | rain | forge | needles | shoal | skerry | skerrydrop | moonfall | airbreak | maelstrom | tremor | tsunami, wind: замах, dir: куда смотреть, e: см. DANCES
 function Rig:dance(kind, wind, dir, e)
 	local make = DANCES[kind]
 	if not make or not self.dancerOn then
@@ -1992,11 +2013,17 @@ function Rig:dancerStep(dt, feet, speed)
 		-- спокойная стойка: спина прямая, одна рука за спиной, чуть парит на вдохе. На скале ноги шире и колени мягкие
 		idle = { y = 0.05 * math.sin(ph) + 0.02, lean = -0.05, head = 0.02 * math.sin(ph * 0.7), aL = -0.35, oL = 0.16, aR = 0.12 + 0.05 * math.sin(ph), oR = 0.24, sL = 0.08, sR = 0.08, tw = 0.05 * math.sin(ph * 0.5) }
 	end
+	if self.titanOn then
+		idle = self:titanIdle(ph)
+	end
 	if self.riding then
 		local r = 0.06 * math.sin(ph * 1.4)
 		idle = { y = -0.22 + 0.06 * math.sin(ph * 1.1), lean = 0.12 + r * 0.5, tw = -0.55, roll = r, head = -0.05, aL = 0.75 + r, oL = 0.85, aR = -0.45 - r, oR = 0.75, lL = 0.32, lR = -0.32, sL = 0.3, sR = 0.3, eL = 0.4, eR = 0.35, heat = 0.7 }
 	end
 	local walk = { y = math.abs(math.cos(ph)) * 0.18, lean = 0.16, lL = sw * 0.8, lR = -sw * 0.8, aL = -sw * 0.75, aR = sw * 0.75, oL = 0.15, oR = 0.15, tw = 0.1 * sw }
+	if self.titanOn then
+		walk = self:titanWalk(ph, sw)
+	end
 	-- на скале ноги стоят, едет сама скала
 	local base = mix(idle, walk, self.riding and 0 or self.walkW)
 	-- удар по блоку: рука вперёд, поворот плеч
@@ -2006,7 +2033,13 @@ function Rig:dancerStep(dt, feet, speed)
 		base = table.clone(base)
 		base.tw += self.side * hit * 0.45
 		base.lean += hit * 0.22
-		if self.side > 0 then
+		if self.titanOn then
+			-- правая занята бисенто: блоки бьёт левым кулаком
+			base.tw -= (1 + self.side) * hit * 0.45
+			base.aL += hit * 1.6
+			base.eL *= 1 - hit
+			base.oL *= 1 - hit
+		elseif self.side > 0 then
 			base.aR += hit * 1.9
 		else
 			base.aL += hit * 1.9
@@ -2021,11 +2054,19 @@ function Rig:dancerStep(dt, feet, speed)
 		local q = sample(d.keys, d.t)
 		self.lastDance = q
 		P = mix(base, q, math.min(1, d.t / 0.12))
+		if d.keys.legs and not self.riding then
+			-- руки заняты, а ноги свободны: герой ходит (Maelstrom Crown)
+			P = table.clone(P)
+			for _, f in { "lL", "lR", "sL", "sR", "kL", "kR", "y" } do
+				P[f] = (P[f] or 0) + ((walk[f] or 0) - (P[f] or 0)) * self.walkW
+			end
+		end
 		if d.dir then
 			feet = CFrame.lookAt(feet.Position, feet.Position + d.dir)
 			self.danceDir = d.dir
 		end
-		if d.t >= d.stop then
+		-- free: с этого времени позу можно прервать шагом
+		if d.t >= d.stop or d.keys.free and d.t > d.keys.free and speed > 4 then
 			self.dancing, self.fadeOut = nil, 0
 		end
 	elseif self.lastDance and (self.fadeOut or 1) < 1 then
@@ -2051,8 +2092,10 @@ function Rig:dancerStep(dt, feet, speed)
 	J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles((P.head or 0) + (P.lean or 0) * 0.4, -(P.tw or 0) * 0.4, 0)
 	J.legL = root * CF(-0.5 * s, 2 * s, 0) * CFrame.Angles(P.lL or 0, 0, -(P.sL or 0))
 	J.legR = root * CF(0.5 * s, 2 * s, 0) * CFrame.Angles(P.lR or 0, 0, P.sR or 0)
-	J.armL = torso * CF(-1.4 * s, 0.6 * s, 0) * CFrame.Angles(P.aL or 0, 0, -(P.oL or 0))
-	J.armR = torso * CF(1.4 * s, 0.6 * s, 0) * CFrame.Angles(P.aR or 0, 0, P.oR or 0)
+	-- wide: плечи шире обычных (у скина игрока они обычные)
+	local arm = (1.4 + (not self.bare and self.wide or 0)) * s
+	J.armL = torso * CF(-arm, 0.6 * s, 0) * CFrame.Angles(P.aL or 0, 0, -(P.oL or 0))
+	J.armR = torso * CF(arm, 0.6 * s, 0) * CFrame.Angles(P.aR or 0, 0, P.oR or 0)
 	J.cape, J.pick = torso, J.armR
 	J.bend = P
 	if self.forgeOn then
@@ -2060,6 +2103,9 @@ function Rig:dancerStep(dt, feet, speed)
 		return root, torso
 	elseif self.tidalOn then
 		self:tidalStep(dt, P)
+		return root, torso
+	elseif self.titanOn then
+		self:titanStep(dt, P)
 		return root, torso
 	end
 	-- жар поножей: из танца или от Fx, плавно, с мерцанием
@@ -2250,6 +2296,9 @@ function Rig:step(dt, feet, speed)
 			torso, J.pick = J.torso, J.armR
 		end
 		J.hat = J.head
+		if self.titanOn then
+			self:bisStep(dt)
+		end
 		if self.gardenerOn then
 			-- присел: ноги расставлены шире
 			local cr = pose and pose.crouch or 0
@@ -2338,6 +2387,8 @@ function Rig:step(dt, feet, speed)
 	end
 	return cfs
 end
+
+require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes })
 
 function Rig:destroy()
 	self.dead = true

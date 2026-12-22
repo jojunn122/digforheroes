@@ -160,7 +160,7 @@ return function(Fx, part, tween, Blade)
 			end
 			o.q.Size = o.size * (1 - ss(o.life - 0.45, o.life, o.t))
 			o.q.CFrame = CF(o.pos + V(0, o.size.Y * 0.3, 0)) * o.rot
-			o.q.Transparency = close(o.pos, 3.5 + o.size.X) and 1 or 0
+			o.q.Transparency = close(o.pos, 4 + o.size.X * 2.4) and 1 or 0
 		end
 	end
 	-- веер камней из точки
@@ -199,6 +199,9 @@ return function(Fx, part, tween, Blade)
 			for i, q in list do
 				q.Size, q.Transparency = size, tr
 				q.CFrame = CF(g) * ANG(0, -i / n * TAU, 0) * CF(r, size.Y * 0.4 + 0.05, 0) * ANG(0, 0, -0.35)
+				if close(q.CFrame.Position, 4 + size.Y + size.Z * 0.5) then
+					q.Transparency = 1
+				end
 			end
 		end)
 	end
@@ -238,10 +241,10 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 	-- линии стягиваются в точку. at: функция или точка
-	local function implode(at, r, life, n, color)
+	local function implode(at, r, life, n, color, accent)
 		local list, dirs = {}, {}
 		for i = 1, many(n) do
-			list[i], dirs[i] = take("egg", i % 3 == 0 and ORCHID or color or VIOLET, 1), { rng:NextUnitVector(), rng:NextNumber(0, 0.45), rng:NextNumber(0.7, 1.2) }
+			list[i], dirs[i] = take("egg", i % 3 == 0 and (accent or ORCHID) or color or VIOLET, 1), { rng:NextUnitVector(), rng:NextNumber(0, 0.45), rng:NextNumber(0.7, 1.2) }
 		end
 		acting(life, "egg", list, function(_, k)
 			local c = at
@@ -259,7 +262,7 @@ return function(Fx, part, tween, Blade)
 				-- закручивается к центру
 				local dir = ANG(0, f * f * 1.6, 0):VectorToWorldSpace(d[1])
 				q.Size, q.CFrame = V(0.13, len, 0.13), along(c + dir * far, dir)
-				q.Transparency = f <= 0 and 1 or 0.9 - 0.9 * math.sin(math.min(1, f * 1.1) * PI)
+				q.Transparency = (f <= 0 or close(q.CFrame.Position, 3 + len * 0.5)) and 1 or 0.9 - 0.9 * math.sin(math.min(1, f * 1.1) * PI)
 			end
 		end)
 	end
@@ -1462,5 +1465,8 @@ return function(Fx, part, tween, Blade)
 		return #acts + #flings + #rides
 	end
 	Tide.fling = fling
+	-- общие помощники для других модулей эффектов (Quake)
+	Tide.lib = { take = take, give = give, act = act, acting = acting, fling = fling, burstRocks = burstRocks, ring = ring, dome = dome, implode = implode, hover = hover, cracks = cracks, crown = crown,
+		n1 = n1, ss = ss, out3 = out3, back = back, ground = ground, flatDir = flatDir, along = along, alive = alive, close = close, many = many }
 	return Tide
 end

@@ -6,7 +6,8 @@ S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "ga
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
 	bonfire = "fire", cyclone = "fire", suns = "fire",
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
-	needles = "tide", shoal = "tide", skerry = "tide", moonfall = "tide" }
+	needles = "tide", shoal = "tide", skerry = "tide", moonfall = "tide",
+	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
 
 local function flat(v)
@@ -367,6 +368,60 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		table.insert(out, { a = base + f * 2, b = base + f * (o.cut or 30), r = 3.5, t = S.MoonCut, m = cut / sum, cut = true, d = f })
 		table.insert(out, { a = c, r = radius, t = S.MoonHit, m = moon / sum, moon = true, d = f, sink = true })
 		table.insert(out, { a = c, r = radius * 1.4, inner = radius * 0.75, t = S.MoonHit + S.WaveLag, m = ring / sum, wave = true, sink = true })
+	elseif kind == "airbreak" then
+		-- кулак ломает воздух перед собой, шар летит по линии (orb = номер куска пути) и взрывается в конце
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local far = math.clamp((target - origin).Magnitude + 12, 22, len or 34)
+		local n, first, big = 5, o.firstM or 4, o.boomM or 6
+		local sum = first + n + big
+		table.insert(out, { a = origin + d * 3.5, r = radius, t = 0, m = first / sum, punch = true, d = d })
+		for i = 1, n do
+			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = o.orb or 4.5, t = S.OrbStart + far * i / n / S.OrbSpeed, m = 1 / sum, orb = i, d = d })
+		end
+		table.insert(out, { a = origin + d * far, r = o.boom or 9, t = S.OrbStart + far / S.OrbSpeed + 0.03, m = big / sum, boom = true, d = d })
+	elseif kind == "maelstrom" then
+		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте
+		local base = origin - Vector3.new(0, 2.5, 0)
+		local n, fin = o.n or 12, o.lastM or 4
+		local sum = n + fin
+		local till = S.MaelUp + (n - 1) * S.MaelTick + 0.1
+		for k = 1, n do
+			table.insert(out, { a = base, r = radius, t = S.MaelUp + (k - 1) * S.MaelTick, m = 1 / sum, spin = k, pull = o.pull, till = till, aura = true })
+		end
+		table.insert(out, { a = base, r = radius * (o.bloom or 1.4), t = S.MaelUp + n * S.MaelTick + 0.12, m = fin / sum, bloom = true, sink = true, aura = true })
+	elseif kind == "tremor" then
+		-- двойной удар в землю, потом толчки: каждый шире прошлого и бьёт глубже (sink). pulse = номер, последний самый сильный
+		local d = flat(target - origin)
+		local c = origin - Vector3.new(0, 2.5, 0) + d * 2.5
+		local n, slam, fin = o.n or 10, o.slamM or 6, o.lastM or 3
+		local sum = slam + n - 1 + fin
+		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = d })
+		for k = 1, n do
+			table.insert(out, { a = c, r = radius * (0.7 + ((o.wide or 1.45) - 0.7) * k / n), t = k * S.PulseGap, m = (k == n and fin or 1) / sum, pulse = k, last = k == n, sink = true })
+		end
+	elseif kind == "tsunami" then
+		-- бисенто в землю, рвёт шубу, бьёт кулаками влево и вправо (punch), с двух сторон идут волны (sweep = номер) и сходятся в c
+		local base = origin - Vector3.new(0, 2.5, 0)
+		local d = target - origin
+		local far = len or 12
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local f = flat(d)
+		local side = Vector3.new(-f.Z, 0, f.X)
+		local n, W, punch, crash = o.n or 6, o.side or 27, o.punchM or 2, o.crashM or 12
+		local sum = 2 + punch + n + crash
+		table.insert(out, { a = base, r = radius * 0.4, t = 0, m = 1 / sum, plant = true, d = f })
+		table.insert(out, { a = base, r = radius * 0.5, t = S.TsuTear, m = 1 / sum, tear = true, d = f })
+		for _, x in { -1, 1 } do
+			table.insert(out, { a = base + side * x * radius * 0.45, r = radius * 0.4, t = S.TsuPunch, m = punch / sum, punch = x, d = f })
+		end
+		for k = 1, n do
+			for _, x in { -1, 1 } do
+				local at = c + side * x * W * (1 - (k - 0.5) / n)
+				table.insert(out, { a = at - f * radius * 0.7, b = at + f * radius * 0.7, r = W / n * 0.75, t = S.TsuSweep + (S.TsuHit - S.TsuSweep) * (k - 1) / n, m = 1 / sum, sweep = k, side = x, d = f, sink = true })
+			end
+		end
+		table.insert(out, { a = c, r = radius, t = S.TsuHit, m = crash / sum, crash = true, d = f, W = W, sink = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -392,15 +447,15 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "maelstrom" and 1.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
@@ -430,8 +485,18 @@ S.MoonStep = 0.62 -- шаг ритма: удары ног
 S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился в поднятой руке, разрез, меч убран
 S.MoonBack, S.MoonBackStep = 4.85, 0.5 -- пошёл обратно: первый шаг и ритм
 S.MoonHit = 6.6 -- луна упала
--- когда случается последний удар долгой ульты (секунды после замаха): до этого герой стоит и неуязвим
-S.Finale = { forge = 0, moonfall = S.MoonHit }
+-- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
+S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 2, tsunami = 0.9 }
+S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
+S.OrbStart, S.OrbSpeed = 0.14, 34 -- шар землетрясения отрывается от кулака, студов в секунду
+S.MaelUp, S.MaelTick = 0.35, 0.25 -- торнадо: раскрутка до первого удара, шаг ударов
+S.PulseGap = 0.3 -- шаг толчков Deepquake
+S.TsuTear = 1.4 -- шуба порвана
+S.TsuPunch = 3.5 -- кулаки ударили влево и вправо
+S.TsuRise = 3.9 -- волны встают вдалеке
+S.TsuSweep, S.TsuHit = 5.5, 6.7 -- волны дошли до края удара, волны столкнулись
+-- когда случается последний удар долгого скилла (секунды после замаха): до этого герой стоит и неуязвим
+S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = 0, tsunami = S.TsuHit }
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
 
 -- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)

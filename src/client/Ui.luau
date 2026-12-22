@@ -107,6 +107,10 @@ local function portrait(parent, id, pos, box, opts)
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
 	cam.CFrame = opts.bust and CFrame.lookAt(Vector3.new(2.2, 5.2, -8.2), Vector3.new(0, 4.5, 0)) or CFrame.lookAt(Vector3.new(3.4, 4.6, -13), Vector3.new(0, 3.3, 0))
+	if hero.size then
+		-- великан с длинным оружием: отъезжаем, чтобы клинок влез, и он всё равно крупнее других
+		cam.CFrame = opts.bust and CFrame.lookAt(Vector3.new(2.6, 5.4, -9.6), Vector3.new(0, 4.3, 0)) or CFrame.lookAt(Vector3.new(4, 5.4, -15.4), Vector3.new(0.7, 4.1, 0))
+	end
 	cam.Parent = v
 	v.CurrentCamera = cam
 	local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
