@@ -44,9 +44,14 @@ Heroes.Elements = {
 -- world: в каком мире герой выпадает (призыв и данжи)
 -- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ),
 --   ragged (бродяга: верёвка, обмотки, заплатка), cloak (рваный плащ), swords (длинный меч за спиной, короткий на поясе),
+--   skull (череп, рёбра и костяные руки), sabre (ледяная сабля на поясе), lantern (фонарь на поясе),
 --   band (цвет банданы или повязки), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
 -- kind скилла: smash | beam | drill | storm | slash | meteor | cannon (линия) | stomp (круг перед собой)
 --   | crescent (широкая летящая линия) | cross (рывок и круг вплотную)
+--   | lunge (рывок по линии) | spikes (круг вокруг себя) | wail (волны вокруг себя, одна за другой)
+--   | bubbles (веер пузырей, каждый лопается там, где упёрся) | cloud (туча бьёт молниями по точкам) | skyfall (пузыри падают кругом)
+--   staff (жёлтый посох всегда в руке), coat (дождевик с капюшоном, сапоги, барометр)
+-- Скиллов может быть два или три: третий на клавише R.
 Heroes.List = {
 	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
 		look = { hair = "bandana", hc = "6B4526", skin = "F2C9A1", top = "FFFFFF", bot = "7A5232", acc = "5A3A1E",
@@ -57,6 +62,16 @@ Heroes.List = {
 		look = { hair = "messy", hc = "7A2E18", skin = "E3B48C", top = "85888E", bot = "4B4640", acc = "4A3020",
 			band = "A3957A", cloak = "6B4A2E", ragged = true, swords = true },
 		skills = { { name = "Gale Crescent", kind = "crescent" }, { name = "Twin Cross Cut", kind = "cross" } },
+	},
+	{ id = "Skarn", title = "Icebound Lookout", world = 1, rarity = 2, element = "Ice",
+		look = { hair = "crystals", hc = "8FE3FF", skin = "E9E4D2", top = "0F5560", bot = "26343F", acc = "17232B",
+			skull = true, sabre = true, lantern = true },
+		skills = { { name = "Frostbite Lunge", kind = "lunge" }, { name = "Glacier Spikes", kind = "spikes" }, { name = "Lantern Wail", kind = "wail" } },
+	},
+	{ id = "Tilda", title = "Lighthouse Stormcaller", world = 1, rarity = 2, element = "Water",
+		look = { hair = "bob", hc = "E4EBF0", skin = "F3D3B5", top = "6E2A5C", bot = "3E2D4C", acc = "1FB5A6",
+			coat = true, staff = true },
+		skills = { { name = "Bubble Barrage", kind = "bubbles" }, { name = "Grumble Cloud", kind = "cloud" }, { name = "Skyfall Suds", kind = "skyfall" } },
 	},
 }
 

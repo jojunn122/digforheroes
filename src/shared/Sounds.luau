@@ -31,12 +31,19 @@ Sounds.Lib = {
 	quake = "rbxassetid://9114036511", -- Deep Impacts 7, глухой удар (Pro Sound Effects)
 	swish = "rbxassetid://9126283592", -- Wood Swish 17, быстрый свист (Pro Sound Effects)
 	scrape = "rbxassetid://9113453966", -- Blade Scrape 1, звон лезвия (Pro Sound Effects)
+	icecrack = "rbxassetid://9114858583", -- Ice Crackle Large Block Cracks 1 (Pro Sound Effects)
+	shards = "rbxassetid://9118763011", -- Safety Glass 2, звон осколков (Pro Sound Effects)
+	hum = "rbxassetid://9112795295", -- Hollow Rumble 1, низкий гул (Pro Sound Effects)
+	howl = "rbxassetid://9120052193", -- Timber Wolves Sustained Howling 6, замедлен до воя духа (Pro Sound Effects)
+	zap2 = "rbxassetid://9116279560", -- Lightning Flashes Quick Electrical Bursts 56, сухой разряд (Pro Sound Effects)
+	splash2 = "rbxassetid://9117940939", -- Puddle Impact Big Puddle Splash 7, сочный шлепок (Pro Sound Effects)
+	dribble = "rbxassetid://9120548809", -- Water Exit Light Dribble Drip 2, капли (Pro Sound Effects)
 	clang = "rbxassetid://9113224751", -- Axe Clang Twice 1, тяжёлый удар по металлу (Pro Sound Effects)
 }
 
--- s(имя из Lib, высота (PlaybackSpeed), громкость)
-local function s(id, speed, vol)
-	return { id = id, speed = speed, vol = vol }
+-- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
+local function s(id, speed, vol, len)
+	return { id = id, speed = speed, vol = vol, len = len }
 end
 
 -- Звуки игры
@@ -59,7 +66,7 @@ Sounds.Game = {
 }
 
 -- Звуки героев: s1 = удар скилла 1, s2 = удар скилла 2, summon = призыв.
--- w1, w2 = замах, h1, h2 = попадание (по желанию). Вместо одного звука можно дать список: сыграют вместе.
+-- w1, w2, w3 = замах, h1, h2, h3 = попадание, c1 = щелчок сабли, g2 = рост шипов (по желанию). Вместо одного звука можно дать список: сыграют вместе.
 Sounds.Hero = {
 	Bozzo = { s1 = s("smack", 0.8, 0.8), s2 = s("quake", 1, 0.8), summon = s("fanfare", 1.25, 0.4) }, -- резина
 	Tazo = { -- мечи
@@ -70,6 +77,33 @@ Sounds.Hero = {
 		s2 = { s("slash", 1.15, 0.5), s("swish", 1.3, 0.8) },
 		h2 = { s("quake", 0.95, 0.8), s("clang", 0.9, 0.35) },
 		summon = s("steel", 0.9, 0.5),
+	},
+	Tilda = { -- вода и гроза. b2 = одна молния, t2 = гром в конце, l2 = хихиканье тучи (играет несколько раз подряд)
+		w1 = { s("swoosh", 1.35, 0.45), s("dribble", 1.2, 0.4, 0.6) },
+		s1 = s("drip", 0.7, 0.5),
+		h1 = s("drip", 1.6, 0.3), -- хлопок пузыря, высота каждый раз своя
+		w2 = { s("ghost", 0.35, 0.5, 1.1), s("bass", 0.6, 0.3) },
+		b2 = { s("zap2", 1.1, 0.45, 0.45), s("snap", 1.6, 0.25) },
+		t2 = s("thunder", 0.9, 0.5),
+		l2 = s("drip", 2.2, 0.28),
+		w3 = s("swoosh", 0.8, 0.5),
+		s3 = { s("quake", 1.6, 0.5), s("wave", 0.9, 0.4, 1.1) },
+		h3 = { s("splash2", 1.05, 0.65, 1), s("splat", 0.9, 0.3) },
+		summon = { s("dribble", 1, 0.5, 1.2), s("swoosh", 0.6, 0.45) },
+	},
+	Skarn = { -- лёд и дух из фонаря
+		w1 = s("swish", 0.8, 0.5),
+		s1 = { s("swish", 1.15, 0.8), s("slash", 1.1, 0.4) },
+		c1 = { s("click", 0.8, 0.6), s("steel", 1.9, 0.35) },
+		h1 = { s("swish", 1.9, 0.4), s("ice", 1.9, 0.25, 0.4) }, -- играет на каждый разрез
+		w2 = s("icecrack", 1.4, 0.35, 0.8),
+		s2 = { s("clang", 1.25, 0.35), s("quake", 1.3, 0.5) },
+		g2 = s("icecrack", 1, 0.8, 1),
+		h2 = { s("shards", 1.15, 0.5, 1.4), s("ice", 1.1, 0.35) },
+		w3 = s("hum", 0.8, 0.8, 1.6),
+		s3 = { s("howl", 0.55, 0.6, 1.7), s("ghost", 0.8, 0.45, 1.7) },
+		h3 = s("quake", 0.75, 0.6), -- играет на каждую волну
+		summon = { s("icecrack", 0.9, 0.6, 1.5), s("howl", 0.6, 0.25, 2.2) },
 	},
 }
 

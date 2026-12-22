@@ -13,12 +13,14 @@ folder.Parent = workspace
 local rng = Random.new()
 local NEON = Enum.Material.Neon
 
-local function part(size, cf, color, tr, shape, mat)
-	local p = Instance.new("Part")
+local function part(size, cf, color, tr, shape, mat, class)
+	local p = Instance.new(class or "Part")
 	p.Anchored = true
 	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p.Shape = shape or Enum.PartType.Block
+	if not class then
+		p.Shape = shape or Enum.PartType.Block
+	end
 	p.Size, p.CFrame, p.Color, p.Transparency, p.Material = size, cf, color, tr or 0, mat or NEON
 	p.Parent = folder
 	return p
@@ -32,6 +34,7 @@ end
 
 -- все номера звуков лежат в Shared/Sounds
 local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Sounds)
+local Anim = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes).Anim
 local last = {}
 local function play(d, vol, speed, life)
 	local s = Instance.new("Sound")
@@ -39,6 +42,10 @@ local function play(d, vol, speed, life)
 	s.PlaybackSpeed = speed
 	s.Parent = SoundService
 	s:Play()
+	if d.len then
+		task.delay(d.len, tween, s, 0.35, { Volume = 0 })
+		life = d.len + 0.4
+	end
 	Debris:AddItem(s, life)
 end
 function Fx.sound(name, pitch)
@@ -50,8 +57,8 @@ function Fx.sound(name, pitch)
 	play(d, d.vol, d.speed * (pitch or rng:NextNumber(0.9, 1.1)), 4)
 end
 
--- звук героя: key = s1 | s2 | summon. pos: где звучит (тише вдали)
-function Fx.heroSound(id, key, pos)
+-- звук героя: key = s1 | s2 | summon... pos: где звучит (тише вдали), pitch: выше или ниже обычного
+function Fx.heroSound(id, key, pos, pitch)
 	local set = Sounds.Hero[id]
 	local d = set and set[key]
 	if not d then
@@ -66,7 +73,7 @@ function Fx.heroSound(id, key, pos)
 		end
 	end
 	for _, one in d.id and { d } or d do
-		play(one, one.vol * far, one.speed * rng:NextNumber(0.97, 1.03), 4)
+		play(one, one.vol * far, one.speed * (pitch or 1) * rng:NextNumber(0.97, 1.03), 4)
 	end
 end
 
@@ -221,16 +228,25 @@ function Fx.chunks(pos, color, n, power, mat, size)
 end
 
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
+local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
+local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
+local Mods = { frost = Frost, storm = Storm }
 
--- замах мечом. key: "w1" | "w2"
+-- замах мечом или саблей. key: "w1" | "w2" | "w3"
 function Fx.blade(rig, kind, shapes, wind, heroId, key)
-	Blade.swing(rig, kind, shapes[1], wind)
+	if Mods[Anim[kind]] then
+		Mods[Anim[kind]].swing(rig, kind, shapes, wind)
+	else
+		Blade.swing(rig, kind, shapes[1], wind)
+	end
 	Fx.heroSound(heroId, key, shapes[1].a)
 end
 
 function Fx.step(dt)
 	stepLimbs(dt)
 	Blade.step(dt)
+	Frost.step(dt)
+	Storm.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -291,6 +307,10 @@ end
 -- heroId, key: чей это скилл; тогда звучит звук героя вместо общего
 -- focus: удар свой или направлен в нас
 function Fx.burst(shapes, colors, kind, heroId, key, focus)
+	if Mods[Anim[kind]] then
+		Fx.heroSound(heroId, key, shapes[1].a)
+		return Mods[Anim[kind]].burst(shapes, kind, heroId, focus)
+	end
 	if kind == "crescent" or kind == "cross" then
 		Blade.burst(shapes, kind, focus)
 		Fx.heroSound(heroId, key, shapes[1].a)
@@ -360,10 +380,11 @@ function Fx.fall(target, r, colors, t)
 end
 
 -- красная зона, из которой надо убежать
-function Fx.warn(shapes, t)
+function Fx.warn(shapes, delay)
 	local red = Color3.fromRGB(255, 45, 45)
-	for _, s in shapes do
+	for i, s in shapes do
 		local size, cf
+		local t = delay + (s.t or 0) -- поздние волны горят дольше
 		if s.inner then
 			-- кольцо: красные сегменты между inner и r, в центре безопасно
 			local n = 28
@@ -389,7 +410,8 @@ function Fx.warn(shapes, t)
 			Debris:AddItem(p, t)
 			Debris:AddItem(f, t)
 		else
-			cf = CFrame.new(s.a + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			local g = s.g or s.a -- молния: зона на земле, а не в воздухе
+			cf = CFrame.new(g.X, g.Y + (s.m and 0.25 - i * 0.01 or 0.25), g.Z) * CFrame.Angles(0, 0, math.pi / 2)
 			local p = part(Vector3.new(0.2, s.r * 2, s.r * 2), cf, red, 0.65, Enum.PartType.Cylinder)
 			local f = part(Vector3.new(0.24, 0.2, 0.2), cf, red, 0.35, Enum.PartType.Cylinder)
 			tween(f, t, { Size = Vector3.new(0.24, s.r * 2, s.r * 2) }, Enum.EasingStyle.Linear)

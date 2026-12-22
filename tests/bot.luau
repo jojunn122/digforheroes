@@ -48,7 +48,7 @@ local S = game.ReplicatedStorage
 local H, B, R = E.req(S.Shared.Heroes), E.req(S.Shared.Balance), E.req(S.Shared.Relics)
 local zones = {}
 E.sig(S.S2C, "OnClientEvent"):Connect(function(k, a, b, c, d, e, f)
-	if k == "dCast" then table.insert(zones, { b, E.now + f, E.now + (LIVE and LIVE.react or 0) }) end
+	if k == "dCast" then local last = 0; for _, sh in b do last = math.max(last, sh.t or 0) end; table.insert(zones, { b, E.now + f + last, E.now + (LIVE and LIVE.react or 0) }) end
 	if k == "dEnd" then if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
 	if k == "worldClear" then print(string.format("=== %.0fs (%.1f min) WORLD %d CLEAR", E.now, E.now / 60, a)) end
 end)
@@ -62,9 +62,9 @@ while E.now < LIMIT do
 	local root = E.player.Character:FindFirstChild("HumanoidRootPart")
 	local inD = E.player:GetAttribute("InDungeon")
 	if not LIVE then
-		Ui.onSkill(1); Ui.onSkill(2)
+		for i = 1, 3 do Ui.onSkill(i) end
 	else
-		if E.now >= nextSkill and (inD or autoOn) then nextSkill = E.now + LIVE.skill; Ui.onSkill(1); Ui.onSkill(2) end
+		if E.now >= nextSkill and (inD or autoOn) then nextSkill = E.now + LIVE.skill; for i = 1, 3 do Ui.onSkill(i) end end
 		-- вне данжа копает часть каждых 20 секунд, остальное время ходит
 		local dig = E.now >= restUntil and E.now % 20 < 20 * LIVE.dig
 		if not Ui.busy and autoOn ~= (inD or dig) then Ui.onAuto() end

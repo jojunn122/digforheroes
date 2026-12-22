@@ -45,7 +45,7 @@ local function render(list, eye, at, fov)
 		local tr = p.Transparency
 		if tr < 0.98 then
 			local cf, sz = p.CFrame, p.Size / 2
-			local name = p.ClassName == "WedgePart" and "wedge" or p.Shape.Name
+			local name = p:FindFirstChildOfClass("SpecialMesh") and "egg" or p.ClassName == "WedgePart" and "wedge" or p.ClassName == "CornerWedgePart" and "corner" or p.Shape.Name
 			local o = cf:PointToObjectSpace(eye)
 			local rel = cam:PointToObjectSpace(cf.Position)
 			local rad = sz.Magnitude
@@ -74,7 +74,18 @@ local function render(list, eye, at, fov)
 						elseif den < 0 then local t = num / den; if t > t0 then t0, nx, ny, nz = t, ax, ay, az end
 						else t1 = math.min(t1, num / den) end
 					end
-					if name == "Ball" then
+					if name == "egg" then
+						-- шар, растянутый по размеру детали
+						local ax, ay, az, bx, by, bz = dx / hx, dy / hy, dz / hz, ox / hx, oy / hy, oz / hz
+						local a, b, q = ax * ax + ay * ay + az * az, bx * ax + by * ay + bz * az, bx * bx + by * by + bz * bz - 1
+						local D = b * b - a * q
+						if D < 0 then t1 = -1 else
+							t0 = (-b - math.sqrt(D)) / a
+							local px, py, pz = (ox + dx * t0) / (hx * hx), (oy + dy * t0) / (hy * hy), (oz + dz * t0) / (hz * hz)
+							local l = math.sqrt(px * px + py * py + pz * pz)
+							nx, ny, nz = px / l, py / l, pz / l
+						end
+					elseif name == "Ball" then
 						local a, b, q = dx * dx + dy * dy + dz * dz, ox * dx + oy * dy + oz * dz, ox * ox + oy * oy + oz * oz - hx * hx
 						local D = b * b - a * q
 						if D < 0 then t1 = -1 else t0 = (-b - math.sqrt(D)) / a; nx, ny, nz = (ox + dx * t0) / hx, (oy + dy * t0) / hx, (oz + dz * t0) / hx end
@@ -90,6 +101,11 @@ local function render(list, eye, at, fov)
 							end
 						else
 							cut(0, 1, 0, hy); cut(0, -1, 0, hy); cut(0, 0, 1, hz); cut(0, 0, -1, hz)
+							if name == "corner" then
+								local l, q = math.sqrt(hy * hy + hx * hx), math.sqrt(hy * hy + hz * hz)
+								cut(-hy / l, hx / l, 0, 0)
+								cut(0, hz / q, hy / q, 0)
+							end
 							if name == "wedge" then
 								local l = math.sqrt(hy * hy + hz * hz)
 								cut(0, hz / l, -hy / l, 0)
@@ -171,20 +187,28 @@ local origin = base + V3.new(0, 1.5, 0)
 for i, sk in hero.skills do
 	if process.args[3] and process.args[3] ~= tostring(i) then continue end
 	fresh()
-	local shapes = Shapes.make(sk.kind, sk.radius, origin, origin + V3.new(0, 0, -12), E.Random.new(3), sk.len)
+	local shapes = Shapes.make(sk.kind, sk.radius, origin, origin + V3.new(0, 0, -12), E.Random.new(3), sk.len, sk)
 	if BOSS and sk.kind == "crescent" then shapes = { Shapes.make("crescent", 6.5, origin, origin + V3.new(0, 0, -12), nil, 60)[1] }; shapes[1].r = 6.5 end
 	if BOSS and sk.kind == "cross" then shapes = Shapes.make("cross", 9, origin, origin + V3.new(0, 0, -16), nil, 26) end
 	local wind = Shapes.delay(sk.kind)
-	if Shapes.Anim[sk.kind] == "blade" then Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i) else Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) end
+	if Shapes.Anim[sk.kind] ~= "stretch" then Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i) else Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) end
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
 	local t0, frames, most = E.now, {}, 0
-	for _, at in { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
+	-- у льда и демона свои важные моменты
+	local TIMES = { bubbles = { wind * 0.8, wind + 0.3, wind + 0.65, wind + 1.0 }, cloud = { wind * 0.95, wind + 0.4, wind + 0.88, wind + 1.6, wind + 2.3 }, skyfall = { wind * 0.6, wind + 0.55, wind + 1.05, wind + 1.6, wind + 2.6 }, lunge = { wind * 0.9, wind + 0.1, wind + 0.45, wind + 0.56 }, spikes = { wind * 0.9, wind + 0.12, wind + 0.35, wind + 0.75 }, wail = { wind * 0.55, wind * 0.95, wind + 0.35, wind + 1.0, wind + 1.6 } }
+	local eye, look = V3.new(15, 1011, 9), V3.new(0, 1002.5, -9)
+	if sk.kind == "wail" then eye, look = V3.new(24, 1016, -42), V3.new(0, 1010, 0) end
+	if sk.kind == "cloud" then eye, look = V3.new(22, 1016, 20), V3.new(0, 1007, -12) end
+	if sk.kind == "skyfall" then eye, look = V3.new(28, 1018, 26), V3.new(0, 1004, 0) end
+	if sk.kind == "bubbles" then eye, look = V3.new(18, 1012, 10), V3.new(0, 1003, -14) end
+	if sk.kind == "spikes" then eye, look = V3.new(17, 1013, -17), V3.new(0, 1002, 0) end
+	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
-			if sk.kind == "cross" and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
+			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
 			tick(1 / 60)
 			most = math.max(most, #game.Workspace.Fx:GetChildren())
 		end
-		table.insert(frames, render(scene(), V3.new(15, 1011, 9) + V3.new(8, 8, 6) * (BOSS and 1 or 0), V3.new(0, 1002.5, -9), 50))
+		table.insert(frames, render(scene(), eye + V3.new(8, 8, 6) * (BOSS and 1 or 0), look, 50))
 	end
 	save(HERO .. (BOSS and "_boss" or "_skill") .. i, frames)
 	for _ = 1, 150 do tick(1 / 60) end

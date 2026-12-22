@@ -395,12 +395,13 @@ end
 function H.skill(player, s, p, i, target)
 	local id, e = current(p)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not id or (i ~= 1 and i ~= 2) or not isVec(target) or not root then
+	local hero = id and Heroes.ById[id]
+	-- у героя два или три скилла
+	local sk = hero and type(i) == "number" and hero.skills[i]
+	if not sk or not isVec(target) or not root then
 		return
 	end
 	local now = os.clock()
-	local hero = Heroes.ById[id]
-	local sk = hero.skills[i]
 	if now < (s.cds[i] or 0) then
 		return
 	end
@@ -417,31 +418,67 @@ function H.skill(player, s, p, i, target)
 		target = Vector3.new(target.X, y, target.Z)
 		origin = Vector3.new(origin.X, y, origin.Z)
 	end
-	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng, sk.len)
+	-- мобы рядом с целью: на них наводятся молнии тучи, об них лопаются пузыри
+	local mobs = s.dungeon and s.dungeon.mobs or s.wb and boss.mobs or {}
+	local aims = {}
+	for _, m in mobs do
+		table.insert(aims, m.pos)
+	end
+	table.sort(aims, function(a, b)
+		return (a - target).Magnitude < (b - target).Magnitude
+	end)
+	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng, sk.len, sk, aims)
+	if sk.kind == "bubbles" then
+		local mine, N = s.mine, Config.Grid
+		SkillShapes.trace(shapes, function(q)
+			if arenaC then
+				if (Vector3.new(q.X - arenaC.X, 0, q.Z - arenaC.Z)).Magnitude > (s.wb and Balance.WB.Plaza or 50) then
+					return true
+				end
+				for _, m in mobs do
+					if (Vector3.new(q.X - m.pos.X, 0, q.Z - m.pos.Z)).Magnitude < 1.5 * m.scale + 1 then
+						return true
+					end
+				end
+				return false
+			end
+			local x, y, z = mine:cellAt(q)
+			if x < 0 or z < 0 or x >= N or z >= N or y < 0 then
+				return false
+			end
+			-- false: блок сломан. nil: до блока ещё не докопали, значит он цел
+			return mine.cells[Mine.key(x, y, z)] ~= false
+		end)
+	end
 	local delay = SkillShapes.delay(sk.kind)
 	for _, other in Players:GetPlayers() do
 		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay, id, i)
 	end
 	local dmg = Balance.skillDamage(id, e, i)
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
-	task.delay(delay, function()
+	-- cap: сколько урона залпа может получить одна цель
+	local tally = sk.cap and { got = {}, cap = sk.cap * dmg } or nil
+	local function strike(shapes, dmg)
 		if sessions[player] ~= s then
 			return
 		end
 		if dungeon then
 			if s.dungeon == dungeon then
-				dungeon:skill(shapes, dmg)
+				dungeon:skill(shapes, dmg, tally)
 			end
 		elseif inBoss then
 			if s.wb then
-				boss:skill(player, shapes, dmg)
+				boss:skill(player, shapes, dmg, tally)
 			end
 		elseif not s.dungeon and not s.wb and p.world == world then
 			local out = {}
-			mine:damageShapes(shapes, dmg, out)
+			mine:damageShapes(shapes, dmg, out, tally)
 			reward(player, out)
 		end
-	end)
+	end
+	for _, one in SkillShapes.strikes(shapes) do
+		task.delay(delay + one.t, strike, one.shapes, dmg * one.m)
+	end
 end
 
 function H.gate(player, s, p, k)
@@ -648,7 +685,9 @@ function H.wear(player, s, p, id, on)
 end
 
 -- кнопка TEST, работает только в Roblox Studio
-function H.test(player, s, p, what)
+-- id: какой герой нужен (только для проверки в Studio), иначе случайный
+function H.test(player, s, p, what, id)
+	id = type(id) == "string" and Heroes.ById[id] and id or nil
 	if not RunService:IsStudio() then
 		return
 	end
@@ -658,7 +697,7 @@ function H.test(player, s, p, what)
 			p.ores[o.id] = (p.ores[o.id] or 0) + 20
 		end
 	elseif what == "hero" then
-		local h = Heroes.List[rng:NextInteger(1, #Heroes.List)]
+		local h = Heroes.ById[id] or Heroes.List[rng:NextInteger(1, #Heroes.List)]
 		grant(player, h.id)
 		p.equipped = h.id
 	elseif what == "world" then
@@ -669,7 +708,7 @@ function H.test(player, s, p, what)
 	elseif what == "boss" then
 		boss:spawnNow()
 	elseif what == "gate" and not s.dungeon and not s.wb then
-		local h = Heroes.roll(rng, 5, nil, p.world)
+		local h = Heroes.ById[id] or Heroes.roll(rng, 5, nil, p.world)
 		startDungeon(player, { kind = "test", hero = h, y = p.best[p.world], k = -1 })
 	end
 	publish(player)

@@ -159,10 +159,12 @@ function Dungeon:melee(dmg)
 	end
 end
 
-function Dungeon:skill(shapes, dmg)
+
+function Dungeon:skill(shapes, dmg, tally)
 	for _, m in table.clone(self.mobs) do
-		if SkillShapes.hits(shapes, m.pos, 1.5 * m.scale, true) then
-			self:hurtMob(m, dmg)
+		local d = SkillShapes.hits(shapes, m.pos, 1.5 * m.scale, true) and SkillShapes.capped(tally, m.id, dmg) or 0
+		if d > 0 then
+			self:hurtMob(m, d)
 		end
 	end
 end
@@ -172,12 +174,12 @@ function Dungeon:later(t, fn)
 end
 
 function Dungeon:bossCast(m, target)
-	m.turn = 3 - m.turn
+	m.turn = m.turn % #self.hero.skills + 1
 	local sk = self.hero.skills[m.turn]
 	local radius = math.clamp(sk.radius, 9, 16)
 	local from = Vector3.new(m.pos.X, self.center.Y, m.pos.Z)
 	local to = Vector3.new(target.X, self.center.Y, target.Z)
-	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng)
+	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng, nil, sk)
 	if sk.kind == "cannon" then
 		shapes = { SkillShapes.make("cannon", 5.5, from, to, self.rng, 60)[1] }
 	elseif sk.kind == "crescent" then
@@ -188,31 +190,50 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "cross" then
 		-- босс рывком достаёт дальше героя
 		shapes = SkillShapes.make("cross", 9, from, to, self.rng, 26)
+	elseif sk.kind == "lunge" then
+		shapes = SkillShapes.make("lunge", 5, from, to, self.rng, 36)
+	elseif sk.kind == "spikes" then
+		shapes = SkillShapes.make("spikes", 15, from, to, self.rng)
+	elseif sk.kind == "wail" then
+		-- первая волна у ног босса, дальние приходят позже: от них можно отбежать
+		shapes = SkillShapes.make("wail", 26, from, to, self.rng, nil, sk.waves)
+	elseif sk.kind == "bubbles" then
+		-- у босса пузыри летят насквозь: красная зона = полоса каждого пузыря
+		shapes = SkillShapes.make("bubbles", 2.2, from, to, self.rng, 44, { n = 12 })
+		for _, s in shapes do
+			s.a, s.b = s.from, s.a
+		end
+	elseif sk.kind == "cloud" then
+		shapes = SkillShapes.make("cloud", 13, from, to, self.rng, 60, { n = 8, bolt = 3.4, aim = 3 }, { to, to, to })
+	elseif sk.kind == "skyfall" then
+		shapes = SkillShapes.make("skyfall", 20, from, to, self.rng, nil, { n = 12, drop = 0.28 })
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)
 		d = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)
 		shapes = { { a = from, b = from + d * 80, r = math.min(radius * 0.5, 7) } }
 	end
-	local delay = 1.05
-	m.busy = self.time + delay + 0.4
+	local delay = SkillShapes.bossDelay(sk.kind)
+	local strikes = SkillShapes.strikes(shapes)
+	m.busy = self.time + delay + strikes[#strikes].t + 0.4
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
-	if sk.kind == "cross" then
+	if sk.kind == "cross" or sk.kind == "lunge" then
 		self:later(delay - 0.1, function()
-			local d = flat(shapes[1].a - m.pos)
+			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
 			if m.alive and d.Magnitude > 5 then
 				m.pos += d.Unit * (d.Magnitude - 5)
 			end
 		end)
 	end
-	self:later(delay, function()
-		if m.alive then
+	local dmg = m.dmg * ({ 1, 1.35, 1.6 })[m.turn]
+	for _, one in strikes do
+		self:later(delay + one.t, function()
 			local root = self:root()
-			if root and SkillShapes.hits(shapes, root.Position, 0.5, true) then
-				self:hurtPlayer(m.dmg * (m.turn == 2 and 1.35 or 1))
+			if m.alive and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
+				self:hurtPlayer(dmg * one.m)
 			end
-		end
-	end)
+		end)
+	end
 end
 
 function Dungeon:step(dt)

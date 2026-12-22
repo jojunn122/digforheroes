@@ -376,13 +376,14 @@ function WB:melee(key, pos, dmg)
 	end
 end
 
-function WB:skill(key, shapes, dmg)
+function WB:skill(key, shapes, dmg, tally)
 	if not self.players[key] then
 		return
 	end
 	for _, m in table.clone(self.mobs) do
-		if SkillShapes.hits(shapes, m.pos, 1.5 * m.scale, true) then
-			self:hurtMob(key, m, dmg)
+		local d = SkillShapes.hits(shapes, m.pos, 1.5 * m.scale, true) and SkillShapes.capped(tally, m.id, dmg) or 0
+		if d > 0 then
+			self:hurtMob(key, m, d)
 		end
 	end
 end

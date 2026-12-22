@@ -1,5 +1,6 @@
 -- УДАРЫ МЕЧОМ (Tazo): замах, летящий полумесяц (crescent) и крест-накрест с рывком (cross).
 -- Всё собрано из деталей, Beam, Trail и ParticleEmitter. Позу и мечи в руках рисует Rig:slash.
+-- Blade.kit: общие помощники, ими же пользуются Frost и Demon.
 -- Fx отдаёт сюда свои помощники (part, tween, chunks, addShake), чтобы не писать их дважды.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -70,8 +71,8 @@ return function(Fx, folder, part, tween)
 		return { a0, a1, t }
 	end
 
-	-- земля под точкой: блоки, пол арены. Герои и сами эффекты не мешают
-	local function ground(pos)
+	-- луч мимо героев и эффектов: блоки, пол арены
+	local function cast(pos, dir)
 		local skip = { folder }
 		for _, p in Players:GetPlayers() do
 			table.insert(skip, p.Character)
@@ -79,8 +80,17 @@ return function(Fx, folder, part, tween)
 		local rp = RaycastParams.new()
 		rp.FilterType = Enum.RaycastFilterType.Exclude
 		rp.FilterDescendantsInstances = skip
-		local h = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -14, 0), rp)
+		return workspace:Raycast(pos, dir, rp)
+	end
+	-- земля под точкой
+	local function ground(pos)
+		local h = cast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -14, 0))
 		return h and h.Position
+	end
+	-- сколько свободного места над точкой, не больше max
+	local function room(pos, max)
+		local h = cast(pos, Vector3.new(0, max, 0))
+		return h and h.Position.Y - pos.Y or max
 	end
 
 	-- белая вспышка по краям экрана
@@ -109,12 +119,13 @@ return function(Fx, folder, part, tween)
 	end
 
 	-- остаточный силуэт: только крупные детали модели
-	local function ghost(rig)
+	local function ghost(rig, c1, c2, life)
+		life = life or 0.35
 		for _, p in rig.parts do
 			if p.CastShadow and p.Transparency < 1 then
-				local g = part(p.Size, p.CFrame, BLUE, 0.45)
-				tween(g, 0.35, { Transparency = 1, Color = WHITE })
-				Debris:AddItem(g, 0.4)
+				local g = part(p.Size, p.CFrame, c1 or BLUE, 0.45)
+				tween(g, life, { Transparency = 1, Color = c2 or WHITE })
+				Debris:AddItem(g, life + 0.05)
 			end
 		end
 	end
@@ -122,6 +133,14 @@ return function(Fx, folder, part, tween)
 	---------------------------------------------------------------------------
 	-- ЗАМАХ: мечи наливаются светом, вокруг кружатся ветер и искры
 	local swings = {}
+	-- hands: какие мечи светятся, orbs: огоньки вокруг, ghosts: силуэты при рывке, gap: пауза между ними
+	local ICE = hex("7FD8FF")
+	local STYLE = {
+		crescent = { c1 = ORANGE, c2 = GOLD, hands = { "R" }, orbs = 3, ghosts = 0 },
+		cross = { c1 = BLUE, c2 = WHITE, hands = { "R", "L" }, orbs = 2, ghosts = 3, gap = 0.055 },
+		lunge = { c1 = ICE, c2 = WHITE, hands = { "R" }, orbs = 0, ghosts = 4, gap = 0.045, life = 0.7 },
+		spikes = { c1 = ICE, c2 = WHITE, hands = { "R" }, orbs = 0, ghosts = 0 },
+	}
 	local AFTER = 0.45 -- сколько ещё держать следы после удара
 
 	local function drop(s)
@@ -143,14 +162,14 @@ return function(Fx, folder, part, tween)
 				table.remove(swings, i)
 			end
 		end
-		local hot = kind == "crescent"
-		local c1, c2 = hot and ORANGE or BLUE, hot and GOLD or WHITE
+		local st = STYLE[kind]
+		local c1, c2 = st.c1, st.c2
 		local d = shape.d or Vector3.zero
 		rig:slash(kind, wind, Vector3.new(d.X, 0, d.Z))
 		rig:glow(c2)
-		local s = { rig = rig, kind = kind, wind = wind, t = 0, items = {}, orbs = {}, ghosts = 0 }
+		local s = { rig = rig, kind = kind, st = st, wind = wind, t = 0, items = {}, orbs = {}, ghosts = 0 }
 		local k = rig.scale
-		for _, hand in hot and { "R" } or { "R", "L" } do
+		for _, hand in st.hands do
 			local steel = rig.blades[hand][1]
 			local z = steel.Size.Z / 2
 			for _, i in trail(steel, Vector3.new(0, 0, z), Vector3.new(0, 0, -z), c2, c1, 0.16) do
@@ -158,7 +177,7 @@ return function(Fx, folder, part, tween)
 			end
 			table.insert(s.items, emitter(steel, { color = c2, color2 = c1, size = 0.5 * k, life = 0.35, speed = 5, rate = 45 }))
 		end
-		local n = hot and 3 or 2
+		local n = st.orbs
 		for i = 1, n do
 			local o = part(Vector3.one * 0.1, CFrame.new(shape.a), c2, 1)
 			trail(o, Vector3.new(0, 0.25 * k, 0), Vector3.new(0, -0.25 * k, 0), c2, c1, 0.22, 0.35)
@@ -189,9 +208,9 @@ return function(Fx, folder, part, tween)
 				local r = (4.6 - 3 * k) * s.rig.scale
 				o.p.CFrame = CFrame.new(center.Position + Vector3.new(math.cos(a) * r, (0.6 + o.h * 0.9 + k * 1.5) * s.rig.scale, math.sin(a) * r))
 			end
-			if s.kind == "cross" and s.ghosts < 3 and s.t > s.wind - 0.1 + s.ghosts * 0.055 then
+			if s.ghosts < s.st.ghosts and s.t > s.wind - 0.1 + s.ghosts * s.st.gap then
 				s.ghosts += 1
-				ghost(s.rig)
+				ghost(s.rig, s.st.c1, s.st.c2, s.st.life)
 			end
 		end
 	end
@@ -202,7 +221,8 @@ return function(Fx, folder, part, tween)
 	local ARC = 9
 
 	-- светящаяся борозда на земле, гаснет за секунду
-	local function groove(a, b, w)
+	local function groove(a, b, w, c1, c2, c3)
+		c1, c2, c3 = c1 or GOLD, c2 or ORANGE, c3 or hex("5A1E08")
 		local d = b - a
 		local n = 6
 		local flat = Vector3.new(d.X, 0, d.Z)
@@ -214,10 +234,10 @@ return function(Fx, folder, part, tween)
 			local at = ground(a + d * ((i - 0.5) / n))
 			if at then
 				local cf = look(at + Vector3.new(0, 0.06, 0), flat.Unit) * CFrame.Angles(0, rng:NextNumber(-0.06, 0.06), 0)
-				local hot = part(Vector3.new(w * 0.16, 0.1, len), cf, GOLD, 0)
-				local rim = part(Vector3.new(w * 0.34, 0.06, len), cf, ORANGE, 0.4)
-				tween(hot, 1, { Size = Vector3.new(0.05, 0.1, len), Color = ORANGE, Transparency = 1 })
-				tween(rim, 1, { Size = Vector3.new(0.1, 0.06, len), Color = hex("5A1E08"), Transparency = 1 })
+				local hot = part(Vector3.new(w * 0.16, 0.1, len), cf, c1, 0)
+				local rim = part(Vector3.new(w * 0.34, 0.06, len), cf, c2, 0.4)
+				tween(hot, 1, { Size = Vector3.new(0.05, 0.1, len), Color = c2, Transparency = 1 })
+				tween(rim, 1, { Size = Vector3.new(0.1, 0.06, len), Color = c3, Transparency = 1 })
 				Debris:AddItem(hot, 1.05)
 				Debris:AddItem(rim, 1.05)
 			end
@@ -378,5 +398,22 @@ return function(Fx, folder, part, tween)
 		stepWaves(dt)
 	end
 
+	-- капли или снежинки стягиваются к точке за время wind
+	local function gather(pos, size, wind, c1, c2, scale)
+		local p = part(Vector3.one * size, CFrame.new(pos), WHITE, 1)
+		local e = emitter(p, { color = c1, color2 = c2, size = 0.1, size2 = 0.6 * (scale or 1), life = wind, speed = size * 0.9 / wind, rate = 90 })
+		e.Shape, e.ShapeStyle, e.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Inward
+		e.Drag = 0
+		task.delay(wind * 0.7, function()
+			e.Enabled = false
+		end)
+		Debris:AddItem(p, wind * 1.8)
+	end
+
+	Blade.kit = {
+		gather = gather,
+		look = look, fade = fade, emitter = emitter, puff = puff, light = light, trail = trail, ground = ground, room = room, groove = groove,
+		QUALITY = QUALITY, PUFF = PUFF, SPARK = SPARK,
+	}
 	return Blade
 end

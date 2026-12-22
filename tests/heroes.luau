@@ -27,10 +27,31 @@ for w = 1, 5 do
 	for _ = 1, 200 do local h = H.roll(rng, 1 + w, nil, w); if not h or (own[w] and h.world ~= w) then ok = false end end
 	check("roll in world " .. w, ok)
 end
--- пробуем оба скилла и смену мира
+-- третий скилл есть только у Skarn: чужой номер сервер не принимает
+local Sh = E.req(S.SkillShapes)
+for _, h in H.List do
+	for i, sk in h.skills do
+		local shapes = Sh.make(sk.kind, sk.radius, E.CF.new(0, 0, 0).Position, E.CF.new(0, -4, -9).Position, rng, sk.len, sk)
+		local sum = 0; for _, one in Sh.strikes(shapes) do sum += one.m end
+		check(h.id .. " skill " .. i .. " full damage", math.abs(sum - 1) < 1e-6)
+	end
+end
+local casts = {}
+E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, _, _, _, _, _, id, i) if k == "fx" then casts[id .. i] = (casts[id .. i] or 0) + 1 end end)
+E.player.Character.HumanoidRootPart.CFrame = E.CF.new(-150, 1004, -75)
+for _, id in { "Bozzo", "Skarn" } do
+	p.heroes[id] = p.heroes[id] or { l = 1, s = 0, r = {} }; p.equipped = id
+	for _, i in { 3, 4, 0, 1.5, 0 / 0, "1" } do game.ReplicatedStorage.C2S:FireServer("skill", i, E.CF.new(-150, 990, -75).Position) end
+	for _ = 1, 30 do E.step(0.1) end
+end
+check("Bozzo has no skill 3", casts.Bozzo3 == nil)
+check("Skarn skill 3 works", casts.Skarn3 == 1)
+local n = 0; for _ in casts do n += 1 end
+check("junk skill numbers ignored", n == 1)
+-- пробуем все скиллы и смену мира
 for w = 1, 3 do
 	p.world = w; E.player.Character.HumanoidRootPart.CFrame = E.CF.new(-150, 1004, -75)
-	for i = 1, 2 do game.ReplicatedStorage.C2S:FireServer("skill", i, E.CF.new(-150, 990, -75).Position) end
+	for i = 1, 3 do game.ReplicatedStorage.C2S:FireServer("skill", i, E.CF.new(-150, 990, -75).Position) end
 	for _ = 1, 130 do E.step(0.1) end
 end
 for e in E.errors do bad += 1; print("ERR", e) end

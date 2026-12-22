@@ -176,13 +176,14 @@ local boostAt = 0 -- когда пришло состояние: от него �
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local bar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -170, 1, -16) or UDim2.new(0.5, 0, 1, -16), Size = off(touch and 330 or 440, 96) })
 local skillBtns = {}
+local KEYS = { "Q", "E", "R" }
 local function skillButton(i, x)
 	local b = button(bar, "", P.card, off(x, 0), off(104, 96), 18, function()
 		Ui.onSkill(i)
 	end)
 	b.ClipsDescendants = false
 	local cool = make("Frame", { Parent = b, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = P.line, BackgroundTransparency = 0.35, ZIndex = 3 }, { corner(12) })
-	local key = label(b, i == 1 and "Q" or "E", 30, off(0, 8), off(104, 36), P.yellow, CENTER)
+	local key = label(b, KEYS[i], 30, off(0, 8), off(104, 36), P.yellow, CENTER)
 	key.ZIndex = 4
 	local name = label(b, "", 16, off(4, 46), off(96, 44), nil, CENTER)
 	name.ZIndex = 4
@@ -190,12 +191,27 @@ local function skillButton(i, x)
 end
 skillButton(1, 0)
 skillButton(2, 112)
+skillButton(3, 224)
 local autoBtn = button(bar, "AUTO\nOFF", P.card, off(224, 0), off(98, 96), 20, function()
 	Ui.onAuto()
 end)
 local upBtn = button(bar, "⬆️\nSurface", P.card, touch and off(224, -84) or off(330, 0), touch and off(98, 76) or off(98, 96), 20, function()
 	send("lift", 0)
 end)
+-- третья кнопка есть только у героев с тремя скиллами: остальные кнопки сдвигаются
+local barN
+local function layoutBar(n)
+	if barN == n then
+		return
+	end
+	barN = n
+	local x = n * 112
+	skillBtns[3].b.Visible = n > 2
+	bar.Size = off(x + (touch and 106 or 216), 96)
+	autoBtn.Position = off(x, 0)
+	upBtn.Position = touch and off(x, -84) or off(x + 106, 0)
+end
+layoutBar(2)
 local hitBtn
 if touch then
 	hitBtn = make("TextButton", { Parent = root, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -186, 1, -206), Size = off(112, 112), BackgroundColor3 = P.red, Text = "👊", TextSize = 54, Font = Enum.Font.FredokaOne }, { corner(56), stroke(4, nil, true) })
@@ -357,7 +373,8 @@ local function drawHeroInfo()
 	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e)), 20, off(144, 120), off(194, 24), P.red)
 	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
 	for i, sk in h.skills do
-		label(hInfo, (i == 1 and "Q  " or "E  ") .. sk.name .. "  x" .. sk.mult, 17, off(16, 166 + i * 21), off(310, 21), P.text)
+		local three = #h.skills > 2
+		label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, three and 15 or 17, off(16, three and 167 + i * 17 or 166 + i * 21), off(310, three and 17 or 21), P.text)
 	end
 	for i, slot in Relics.Slots do
 		local info = Relics.SlotInfo[slot]
@@ -609,7 +626,7 @@ local function nextGoal()
 		elseif best >= 4 then
 			return "⚔️ Find the glowing DUNGEON block in the mine"
 		end
-		return "⛏️ Dig deeper! Press Q and E for hero skills"
+		return "⛏️ Dig deeper! Press " .. table.concat(KEYS, ", ", 1, #Heroes.ById[state.equipped].skills) .. " for hero skills"
 	end
 	if e.l < 5 and state.coins >= Balance.levelCost(state.equipped, e.l) then
 		return "🦸 Open Heroes and LEVEL UP!"
@@ -631,6 +648,7 @@ function Ui.render()
 	local e = state.heroes[state.equipped]
 	if e then
 		powerText.Text = fmt(Balance.power(state.equipped, e))
+		layoutBar(#Heroes.ById[state.equipped].skills)
 		for i, sk in Heroes.ById[state.equipped].skills do
 			skillBtns[i].name.Text = sk.name
 			skillBtns[i].b.BackgroundColor3 = Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
@@ -760,7 +778,11 @@ function Ui.playRoll(id)
 		task.wait(wait)
 		wait *= 1.14
 	end
-	Ui.reveal(id, "YOUR FIRST HERO!", "Skills: " .. Heroes.ById[id].skills[1].name .. " and " .. Heroes.ById[id].skills[2].name, "START DIGGING")
+	local names = {}
+	for i, sk in Heroes.ById[id].skills do
+		names[i] = sk.name
+	end
+	Ui.reveal(id, "YOUR FIRST HERO!", "Skills: " .. table.concat(names, ", "), "START DIGGING")
 end
 
 function Ui.worldClear(w)

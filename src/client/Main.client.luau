@@ -14,7 +14,8 @@ local Worlds = require(Shared.Worlds)
 local Balance = require(Shared.Balance)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
-local Anim = require(Shared.SkillShapes).Anim
+local Shapes = require(Shared.SkillShapes)
+local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
@@ -42,8 +43,8 @@ local dungeon -- { hero, center, mobs, boss }
 local rigs = {} -- [player] = { rig, hero }
 local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
-local cds = { 0, 0 }
-local cdLen = { 1, 1 }
+local cds = { 0, 0, 0 }
+local cdLen = { 1, 1, 1 }
 
 local function rootOf(p)
 	local ch = p.Character
@@ -229,7 +230,7 @@ local function skill(i)
 	end
 	local root = rootOf(player)
 	local hero = Heroes.ById[state.equipped]
-	if not root or not hero then
+	if not root or not hero or not hero.skills[i] then
 		return
 	end
 	local target
@@ -264,6 +265,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		skill(1)
 	elseif (input.KeyCode == Enum.KeyCode.E and promptsShown == 0) or input.KeyCode == Enum.KeyCode.ButtonR1 then
 		skill(2)
+	elseif input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonL2 then
+		skill(3)
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true
 	end
@@ -660,15 +663,15 @@ function on.act(userId, kind, pos)
 	end
 end
 -- рывок своего героя: толкаем скоростью, поэтому сквозь стены не пройти
-local DASH_SPEED, DASH_MAX = 85, 9
+local DASH_SPEED, DASH_MAX = 85, { cross = 9, lunge = 15 }
 local dash
-local function startDash(shape, delay)
+local function startDash(kind, shape, delay)
 	local root = rootOf(player)
-	local d = root and shape.a - root.Position
+	local d = root and (shape.b or shape.a) - root.Position
 	d = d and Vector3.new(d.X, 0, d.Z)
 	if d and d.Magnitude > 4 then
 		local at = os.clock() + delay - 0.1
-		dash = { v = d.Unit * DASH_SPEED, from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX) / DASH_SPEED }
+		dash = { v = d.Unit * DASH_SPEED, from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX[kind]) / DASH_SPEED }
 	end
 end
 local function stepDash(root)
@@ -694,10 +697,10 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	if p and rigs[p] then
 		if hero and Anim[kind] == "stretch" then
 			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
-		elseif hero and Anim[kind] == "blade" then
-			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, i == 2 and "w2" or "w1")
-			if p == player and kind == "cross" then
-				startDash(shapes[1], delay)
+		elseif hero and Anim[kind] then
+			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i)
+			if p == player and DASH_MAX[kind] then
+				startDash(kind, shapes[1], delay)
 			end
 		elseif p ~= player then
 			rigs[p].rig:castSkill()
@@ -707,7 +710,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	if kind == "meteor" then
 		Fx.fall(shapes[1].a, shapes[1].r, colors, delay)
 	end
-	task.delay(delay, Fx.burst, shapes, colors, kind, heroId, i == 2 and "s2" or "s1", p == player)
+	task.delay(delay, Fx.burst, shapes, colors, kind, heroId, "s" .. i, p == player)
 end
 function on.broke(userId, list, coins)
 	local cam = workspace.CurrentCamera
@@ -830,19 +833,19 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 		Fx.fall(shapes[1].a, shapes[1].r, Heroes.Elements[element], delay)
 	end
 	local anim = d.hero and Anim[kind]
-	local wind = anim and 0.6 or 0.3
+	local wind = Shapes.bossWind(kind)
 	task.delay(delay - wind, function()
 		if dungeon == d and d.mobs[id] and anim == "stretch" then
 			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], wind)
-		elseif dungeon == d and d.mobs[id] and anim == "blade" then
-			Fx.blade(m.rig, kind, shapes, wind, d.hero.id, turn == 2 and "w2" or "w1")
+		elseif dungeon == d and d.mobs[id] and anim then
+			Fx.blade(m.rig, kind, shapes, wind, d.hero.id, "w" .. turn)
 		elseif dungeon == d then
 			m.rig:castSkill()
 		end
 	end)
 	task.delay(delay, function()
 		if dungeon == d and d.mobs[id] then
-			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero and d.hero.id, turn == 2 and "s2" or "s1", true)
+			Fx.burst(shapes, Heroes.Elements[element], kind, d.hero and d.hero.id, "s" .. turn, true)
 		end
 	end)
 end
@@ -972,7 +975,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if not state then
 		return
 	end
-	for i = 1, 2 do
+	for i = 1, #cds do
 		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
 	end
 	if holding or auto then

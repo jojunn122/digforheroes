@@ -157,6 +157,7 @@ roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 end)
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
+	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 then return nil end
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then return { Position = V3.new(o.X, E.floorY or o.Y - 5, o.Z) } end
 	local best, bt
 	for _, f in rp.FilterDescendantsInstances do

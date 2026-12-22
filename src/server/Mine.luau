@@ -636,7 +636,7 @@ function Mine:byKey(k)
 	return c and c.part and c or nil
 end
 
-function Mine:damageShapes(shapes, dmg, out)
+function Mine:damageShapes(shapes, dmg, out, tally)
 	local lo, hi = SkillShapes.bounds(shapes)
 	local x0, y1, z0 = self:cellAt(lo)
 	local x1, y0, z1 = self:cellAt(hi)
@@ -657,8 +657,9 @@ function Mine:damageShapes(shapes, dmg, out)
 	end)
 	for _, v in list do
 		local c = self:get(v[1], v[2], v[3])
-		if c then
-			self:damage(c, dmg, out)
+		local d = c and SkillShapes.capped(tally, c.k, dmg) or 0
+		if d > 0 then
+			self:damage(c, d, out)
 		end
 	end
 end

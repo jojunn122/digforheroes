@@ -41,7 +41,7 @@ wb = WB.new({
 })
 local C = wb.center
 for i = 1, N do
-	table.insert(bots, { name = "bot" .. i, pos = C + V3.new(rng:NextNumber(-20, 20), 3, B.WB.Plaza - 8), alive = true, zones = {}, cd = { 0, 0 }, hitAt = 0 })
+	table.insert(bots, { name = "bot" .. i, pos = C + V3.new(rng:NextNumber(-20, 20), 3, B.WB.Plaza - 8), alive = true, zones = {}, cd = { 0, 0, 0 }, hitAt = 0 })
 end
 wb.timer = 1
 for _, k in bots do assert(wb:join(k), "join") end
@@ -96,7 +96,7 @@ while now < LIMIT and not done do
 				k.hitAt = now + 0.28
 				wb:melee(k, k.pos, POWER)
 			end
-			for i = 1, 2 do
+			for i in hero.skills do
 				if now >= k.cd[i] then
 					local sk = hero.skills[i]
 					k.cd[i] = now + sk.cd
@@ -104,10 +104,10 @@ while now < LIMIT and not done do
 					local t = V3.new(m.pos.X, C.Y + 1.5, m.pos.Z)
 					local d = t - o
 					if d.Magnitude > 50 then t = o + d.Unit * 50 end
-					local shapes = Sh.make(sk.kind, sk.radius, o, t, rng, sk.len)
+					local shapes = Sh.make(sk.kind, sk.radius, o, t, rng, sk.len, sk)
 					local dmg = POWER * sk.mult
 					local kk = k
-					E.task.delay(Sh.delay(sk.kind), function() if kk.alive then wb:skill(kk, shapes, dmg) end end)
+					for _, one in Sh.strikes(shapes) do E.task.delay(Sh.delay(sk.kind) + one.t, function() if kk.alive then wb:skill(kk, one.shapes, dmg * one.m) end end) end
 				end
 			end
 		end

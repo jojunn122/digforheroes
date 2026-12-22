@@ -19,6 +19,23 @@ B.HeroSkills = {
 		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
 		{ radius = 4.5, len = 10, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
 	},
+	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
+	Skarn = {
+		{ radius = 4, len = 26, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
+		{ radius = 9, mult = 5, cd = 10 }, -- Glacier Spikes
+		-- Lantern Wail. waves: r = доля радиуса, m = доля урона (в сумме 1), t = когда волна бьёт, секунды от начала крика
+		{ radius = 14, mult = 12.5, cd = 24, waves = { { r = 0.5, m = 0.25, t = 0.2 }, { r = 0.75, m = 0.33, t = 0.55 }, { r = 1, m = 0.42, t = 0.9 } } },
+	},
+	-- Tilda равна Skarn по силе, но бьёт по площади: много мелких ударов в разные места.
+	-- mult здесь на весь залп, одна цель получает не больше cap от него (блок обычно 1-3 удара)
+	Tilda = {
+		-- radius: радиус хлопка пузыря, n: пузырей, cap: больше этой доли залпа одна цель не получит
+		{ radius = 2.6, len = 34, n = 18, cap = 0.22, mult = 24, cd = 5 }, -- Bubble Barrage
+		-- radius: круг, куда бьют молнии, n: молний, bolt: радиус одной, aim: сколько молний наводится на мобов
+		{ radius = 12, len = 30, n = 8, bolt = 3.2, aim = 4, cap = 0.27, mult = 26, cd = 12 }, -- Grumble Cloud
+		-- radius: круг, n: пузырей, drop: радиус пузыря долей круга (последний в 1.7 раза больше)
+		{ radius = 16, n = 13, drop = 0.3, cap = 0.27, mult = 36, cd = 22 }, -- Skyfall Suds
+	},
 }
 for id, list in B.HeroSkills do
 	for i, numbers in list do
