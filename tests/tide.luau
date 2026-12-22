@@ -247,7 +247,7 @@ else
 		check(string.format("ride: the character is lifted (%.1f)", top - hip0), top - hip0 > 8)
 		Ui.onSkill(3); run(1.2, function() low = math.min(low, hum.HipHeight) end)
 		check(string.format("ride: second press puts it down (%.1f, messages %d)", hum.HipHeight - hip0, rideMsg), math.abs(hum.HipHeight - hip0) < 0.05)
-		-- сервер отменил полёт ещё во время замаха (данж кончился): скала не появляется и не держит игрока
+		-- сервер отменил полёт ещё во время замаха (данж начался или кончился): скала не появляется и не держит игрока
 		run(16); root.CFrame = home
 		local fx0, S2C = sent, game.ReplicatedStorage.S2C
 		Ui.onSkill(3); run(0.25)
