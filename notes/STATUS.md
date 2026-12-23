@@ -16,7 +16,7 @@
 - [x] Rukko: [x] Falling Bonfire, [x] Carnival Cyclone, [x] Three Suns
 - [x] Brannok: [x] Slag Shot, [x] Molten Crawl, [x] Dozen Cinders
 - [x] Selka: [x] Needle Tide, [x] Undertow Throw, [x] Drifting Skerry
-- [ ] Hodrek: [ ] Skybreaker, [ ] Maelstrom Crown, [ ] Deepquake
+- [x] Hodrek: [x] Skybreaker, [x] Maelstrom Crown, [x] Deepquake
 
 Не проверено: Studio, телефон, звук на слух. Картинки (`Sprites`) в этих ударах имитация показывает приблизительно.
 

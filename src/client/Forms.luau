@@ -5,7 +5,7 @@
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
-local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh) }
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxQuake = require(Shared.FxQuakeMesh) }
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -20,7 +20,7 @@ return function(Fx, part, kit)
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local HIDE = CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
-	Forms.mirror = KITS.FxForms.mirror
+	Forms.mirror, Forms.glass = KITS.FxForms.mirror, KITS.FxQuake.glass -- сколько кусков в ледяном зеркале и в расколотом небе
 	Forms.names = BONES
 	for kit_, data in KITS do
 		task.spawn(MeshKit.load, kit_, data)

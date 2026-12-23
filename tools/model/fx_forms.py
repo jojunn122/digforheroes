@@ -27,7 +27,7 @@ num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 el
 def flush(file, about):
     """всё, что накопилось, в один файл. Файл больше 195 000 знаков Studio не откроет, поэтому формы лежат в нескольких"""
     rows = "\n".join(f"\t{k} = {{ {', '.join('{ ' + num(s) + ' }' for s in v)} }}," for k, v in bones.items())
-    text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else ""
+    text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else f"glass = {GLASS},\n" if file == "FxQuakeMesh" else ""
     text += f"-- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина\nbones = {{\n{rows}\n}},"
     head = f"-- ФОРМЫ ЭФФЕКТОВ: {about}. Файл пишет tools/model/fx_forms.py, руками не править.\n-- {{pieces}} форм, {{tris}} треугольников. Собирает их MeshKit, рисует client/Forms.luau."
     pieces, tris, size = write(ROOT / f"src/shared/{file}.luau", head, shells, joints, PAINTS, text)
@@ -1378,3 +1378,112 @@ def isle():
 isle()
 
 flush("FxVoidMesh", "камни, копья, тёмная планета, смятая земля, летучий остров")
+
+
+# ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
+# ------------------------------------------------------------- НЕБО: паутина в плоскости XY, радиус 1, середина продавлена в -Z. glass1..N: осколки, rent1: темнота за ними, net1: светлые трещины
+def sky():
+    r = random.Random(41)
+    n, RAD = 11, (0.15, 0.4, 0.68, 1.0)
+    ang = [[TAU * (i + r.uniform(-0.18, 0.18)) / n + r.uniform(-0.07, 0.07) for _ in RAD] for i in range(n)]
+    rad = [[q * r.uniform(0.86, 1.14) * (1 if j < 3 else r.choice((0.8, 1.0, 1.25))) for j, q in enumerate(RAD)] for i in range(n)]
+    deep = lambda q: -0.38 * max(0, 1 - q) ** 2
+    P = [[(cos(ang[i][j]) * rad[i][j], sin(ang[i][j]) * rad[i][j], deep(rad[i][j])) for j in range(4)] for i in range(n)]
+    k = 0
+    for i in range(n):
+        for j in range(3):
+            if j == 2 and i % 4 == 3:
+                continue
+            quad = [P[i][j], P[i][j + 1], P[(i + 1) % n][j + 1], P[(i + 1) % n][j]]
+            # большие куски колются ещё раз
+            polys = [quad] if j < 1 or i % 3 == 0 else [quad[:3], [quad[0], quad[2], quad[3]]]
+            for poly in polys:
+                k += 1
+                mid = [sum(p[a] for p in poly) / len(poly) for a in range(3)]
+                inn = [tuple(m + (c - m) * 0.93 for c, m in zip(p, mid)) for p in poly]
+                th = 0.022
+                add(f"glass{k}", skin([[(x, y, z - th) for x, y, z in inn], [(x, y, z + th) for x, y, z in inn]]),
+                    simple=[(*[a + (b - a) * 0.1 for a, b in zip(inn[0], inn[len(inn) // 2])], *[a + (b - a) * 0.9 for a, b in zip(inn[0], inn[len(inn) // 2])], 0.17, 0.03)])
+    rows = [[(cos(TAU * i / 22) * q * z_, sin(TAU * i / 22) * q * z_, deep(q) - 0.07) for i in range(22) for z_ in (1 if q < 0.9 else (1.12 if i % 2 else 0.74),)] for q in (0.02, 0.4, 0.75, 1.0)]
+    back = [[(x, y, z - 0.05) for x, y, z in row] for row in rows]
+    add("rent1", skin(back + rows[::-1], close=True), simple=[(cos(a) * -0.8, sin(a) * -0.8, -0.2, cos(a) * 0.8, sin(a) * 0.8, -0.2, 0.55, 0.05) for a in (0, PI / 3, 2 * PI / 3)])
+    tris, seg = [], []
+
+    def line(a, b, w):
+        tris.extend(loft(lambda u: tuple(p + (q - p) * u for p, q in zip(a, b)), lambda u: w * (1.15 - 0.7 * u), n=1, k=3, flat=0.9))
+    for i in range(n):
+        tip = tuple(c * r.uniform(1.25, 1.6) for c in P[i][3][:2]) + (0.05,)
+        chain = [(0, 0, -0.36)] + P[i] + [tip]
+        for j in range(5):
+            line(chain[j], chain[j + 1], 0.02 - 0.0025 * j)
+        seg += [(*chain[0], *chain[3], 0.03, 0.03), (*chain[3], *chain[5], 0.02, 0.02)]
+        for j in range(4):
+            if j < 3 or i % 3:
+                line(P[i][j], P[(i + 1) % n][j], 0.012)
+    add("net1", tris, simple=seg)
+    return k
+
+
+GLASS = sky()
+
+
+# ------------------------------------------------------------- ТУЧА: один клуб из шаров, вытянут по ходу (вдоль Z), снизу плоский. Радиус около 1
+def storm(name, seed, n):
+    r = random.Random(seed)
+    tris, seg = [], []
+    for i in range(n):
+        u = i / (n - 1) * 2 - 1
+        w = (0.62 - 0.34 * u * u) * r.uniform(0.85, 1.15)
+        c = (r.uniform(-0.22, 0.22), 0.25 * w + r.uniform(0, 0.14), u * 0.85)
+        tris += sphere(lambda p: (c[0] + p[0] * w, c[1] + p[1] * w * (0.95 if p[1] > 0 else 0.55), c[2] + p[2] * w), 1)
+        seg.append((c[0], c[1], c[2] - w * 0.7, c[0], c[1], c[2] + w * 0.7, w * 1.5, w * 1.2))
+    add(name, tris, simple=seg)
+
+
+storm("storm1", 3, 6)
+storm("storm2", 8, 5)
+
+
+# ------------------------------------------------------------- СМЕРЧ: лопасти ветра на воронке. Внизу узко, вверху широко, радиус вверху 1, высота 1
+def gyre(name, blades, turns, w, n, seed):
+    r = random.Random(seed)
+    R = lambda y: 0.36 + 0.64 * max(0, y) ** 1.7
+    tris, seg = [], []
+    for b in range(blades):
+        a0, y0, y1 = TAU * b / blades, r.uniform(-0.02, 0.12), r.uniform(0.86, 1.03)
+        path = lambda u: (cos(a0 + turns * TAU * u) * R(y0 + (y1 - y0) * u), y0 + (y1 - y0) * u, sin(a0 + turns * TAU * u) * R(y0 + (y1 - y0) * u))
+        out = lambda u: (cos(a0 + turns * TAU * u), -0.5 * u, sin(a0 + turns * TAU * u))
+        tris += loft(path, lambda u: w * (0.35 + 0.9 * u) * sin(PI * (0.03 + 0.94 * u)) ** 0.5 * (1 + 0.22 * sin(u * 31 + b)), out=out, flat=0.14, n=n, k=5)
+        m = 7
+        seg += [(*path(i / m), *path((i + 1) / m), w * (0.6 + 1.2 * i / m), 0.03) for i in range(m)]
+    add(name, tris, simple=seg)
+
+
+gyre("gyre1", 1, 0.62, 0.1, 16, 5)
+gyre("gyre2", 1, 0.8, 0.024, 16, 9)
+
+
+# ------------------------------------------------------------- ПЛИТЫ ЗЕМЛИ. tooth: одна, стоит в нуле, клонится в -Z, высота 1. berm: кольцо таких, радиус 1
+def tooth(r):
+    w0, w1, d, lean = r.uniform(0.34, 0.5), r.uniform(0.16, 0.34), r.uniform(0.13, 0.2), r.uniform(0.3, 0.55)
+    a, b, c = r.uniform(-0.12, 0.12), r.uniform(0.7, 0.95), r.uniform(0.85, 1.08)
+    f = lambda y, w, q, sx: [(-w + sx, y * 1.0, -lean * y * y - q), (w + sx, y * 1.0, -lean * y * y - q), (w * 0.9 + sx, y, -lean * y * y + q), (-w * 0.9 + sx, y, -lean * y * y + q)]
+    top = [(-w1 + a, b, -lean * b - d * 0.7), (w1 + a, c, -lean * c - d * 0.7), (w1 * 0.85 + a, c * 0.97, -lean * c + d * 0.5), (-w1 * 0.85 + a, b * 0.97, -lean * b + d * 0.5)]
+    return [f(-0.25, w0, d, 0), f(0.4, w0 * 0.96, d * 0.95, a * 0.4), top]
+
+
+for i in (1, 2):
+    rows = tooth(random.Random(i * 7))
+    add(f"tooth{i}", skin(rows), simple=[(0, -0.1, 0, rows[2][0][0] + 0.2, 0.9, rows[2][0][2], 0.8, 0.3)])
+for i, n in ((1, 12), (2, 10)):
+    r = random.Random(30 + i)
+    tris, seg = [], []
+    for j in range(n):
+        a, h, z = TAU * (j + r.uniform(-0.2, 0.2)) / n, r.uniform(0.6, 1.08), 6.9 / n * r.uniform(0.85, 1.15)
+        c, s = cos(a), sin(a)
+        place = lambda p: (c * (1 - p[2] * z) - s * p[0] * z, p[1] * h, s * (1 - p[2] * z) + c * p[0] * z)
+        tris += skin([[place(p) for p in row] for row in tooth(r)])
+        seg.append((c, -0.1, s, c * (1 + 0.4 * z), h * 0.95, s * (1 + 0.4 * z), 0.8 * z, 0.3 * z))
+    add(f"berm{i}", tris, simple=seg)
+
+flush("FxQuakeMesh", "расколотое небо, туча, смерч, плиты земли")
