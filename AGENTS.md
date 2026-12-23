@@ -55,6 +55,7 @@
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
 - `tests`: имитация Roblox на Lune и бот.
 - `tools/film.py`: видео и раскадровка скилла без Studio, например `python3 tools/film.py Hodrek 1 папка/имя` (ещё `scene`, `model` и `sheet`). Внутри `tests/film.luau` и `tools/film.c`. Готовые видео в репозиторий не клади.
+- `tools/previz`: видео будущих катсцен для утверждения, рендер вне Roblox. В игру не входит. `leviathans`: новая ульта Hodrek.
 - `tools/model`: 3D-модели героев. `model.py new|build|look Имя` делает из текста `src/shared/ИмяMesh.luau` и показывает героя с восьми сторон, `forms.sculta` (общие формы), `base` и `warden` (образцы).
 - `.claude/skills/hero-model`: порядок работы над моделью и все грабли. Просят сделать или поправить модель: сначала прочитай `SKILL.md` оттуда. Claude находит его сам, Codex открывает руками.
 - `.claude/skills/hero-animation`: как делать движения и ударные позы, готовые приёмы, оценки и грабли. Просят оживить героя, сделать удар или скилл: сначала прочитай `SKILL.md` оттуда.
