@@ -86,8 +86,8 @@ function Aim.drop()
 	end
 end
 
--- at: куда сейчас ударит, root: где герой
-function Aim.step(dt, root, at)
+-- at: куда сейчас ударит, root: где герой, org: середина своей делянки (в данже nil)
+function Aim.step(dt, root, at, org)
 	if not armed or not root or not at then
 		return
 	end
@@ -99,7 +99,15 @@ function Aim.step(dt, root, at)
 		at = root + d.Unit * reach
 	end
 	local r = (LINE[sk.kind] and sk.radius * 0.8 or sk.spread or sk.radius) * (1 + 0.05 * math.sin(armed.t * 7))
-	armed.disc.Size, armed.disc.CFrame = V(0.2, r * 2, r * 2), CF(at + V(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	if sk.cubes and org then
+		-- зона в кубиках: квадрат лежит ровно по блокам, которые сломает
+		local f = flat(d)
+		at = Shapes.middle(org, at + (f.Magnitude > 0.05 and f.Unit or V(0, 0, -1)) * 0.4, sk.cubes // 2)
+		local wide = sk.cubes * Config.Cell - 0.6 + 0.4 * math.sin(armed.t * 7)
+		armed.disc.Shape, armed.disc.Size, armed.disc.CFrame = Enum.PartType.Block, V(wide, 0.2, wide), CF(at + V(0, 0.15, 0))
+	else
+		armed.disc.Shape, armed.disc.Size, armed.disc.CFrame = Enum.PartType.Cylinder, V(0.2, r * 2, r * 2), CF(at + V(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	end
 	armed.core.Size, armed.core.CFrame = Vector3.one * 0.9, CF(at)
 	if armed.line then
 		local a = root - V(0, 1.5, 0)

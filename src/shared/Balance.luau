@@ -69,8 +69,9 @@ B.HeroSkills = {
 	},
 	-- Selka: Legendary, как Brannok. mult на весь скилл, cap: доля скилла на одну цель
 	Selka = {
-		-- radius: удар в землю, len: как далеко от себя, n: сколько игл, needle: радиус одной, slamM: доля удара, lastM: доля последней, большой
-		{ radius = 6.5, len = 9, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
+		-- radius: удар в землю, cubes: сколько блоков по стороне квадрата берут первый и последний удар, len: как далеко от себя, n: сколько игл,
+		-- needle: радиус одной, slamM: доля удара, lastM: доля последней, большой
+		{ radius = 9, cubes = 3, len = 9, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
 		-- radius: откуда высасывает камни, pull: на сколько студов тянет мелкого моба, boom: взрыв глыбы, boomM: его доля против рывка
 		{ radius = 6.5, len = 26, pull = 5, boom = 7.5, boomM = 3, cap = 0.8, mult = 8, cd = 11 }, -- Undertow Throw
 		-- radius: удар упавшей скалы, rise: радиус места, откуда она вырвана, landM: доля падения против взлёта

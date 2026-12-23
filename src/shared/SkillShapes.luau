@@ -1,4 +1,6 @@
 -- Форма удара. Одни и те же формы бьют по земле, по мобам и по игроку (когда скилл юзает босс).
+local Config = require(script.Parent.Config)
+local CELL, GRID = Config.Cell, Config.Grid
 local S = {}
 
 -- у этих скиллов своя анимация: rubber рисует client/Rubber, frost рисует client/Frost и так далее
@@ -331,18 +333,29 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		puddles(out, c, o.pools or 7, radius * 0.75, o.pool or radius * 0.35, n, 0.7, 1 / sum, rng)
 	elseif kind == "needles" then
 		-- удар в землю, потом n игл падают по кругу. Последняя самая большая и в середину. needle = номер
+		-- cubes: первый и последний удар берут ровно cubes на cubes блоков, а каждая малая игла ровно один
 		local d = target - origin
 		local far = len or 9
 		local c = d.Magnitude > far and origin + d.Unit * far or target
 		local n, big, slam = o.n or 14, o.lastM or 4, o.slamM or 5
 		local sum = slam + n - 1 + big
-		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = flat(d) })
+		local wide = o.cubes and o.cubes * CELL / 2
+		if wide then
+			-- навёл на стену: чуть вглубь, чтобы квадрат лёг в неё, а не в пустоту перед ней
+			c += flat(d) * 0.4
+		end
+		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = flat(d), box = wide })
 		local turn = rng:NextNumber(0, math.pi * 2)
 		for i = 1, n do
 			local last = i == n
 			local a, dist = turn + i * 2.4, last and 0 or radius * 1.35 * math.sqrt(i / n) * rng:NextNumber(0.9, 1.1)
+			if wide and not last then
+				-- ровным кольцом, одна за другой: задевает все восемь блоков вокруг середины
+				a, dist = turn + i / (n - 1) * math.pi * 2, wide * rng:NextNumber(0.68, 0.76)
+			end
 			table.insert(out, { a = c + Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist), r = last and radius * 0.75 or o.needle or 2.8,
-				t = S.NeedleAt + (i - 1) * S.NeedleGap + (last and 0.16 or 0), m = (last and big or 1) / sum, needle = i, last = last, sink = true })
+				t = S.NeedleAt + (i - 1) * S.NeedleGap + (last and 0.16 or 0), m = (last and big or 1) / sum, needle = i, last = last, sink = true,
+				box = wide and (last and wide or CELL / 2) })
 		end
 	elseif kind == "shoal" then
 		-- рывок: камни вокруг цели летят в руку, мелких мобов стягивает. Потом глыба летит туда, куда сейчас целится герой.
@@ -483,6 +496,7 @@ function S.slagFly(dist)
 	return 0.08 + dist / 62
 end
 -- ВРЕМЯ СКИЛЛОВ SELKA (секунды после замаха)
+S.Cell = CELL
 S.LiftUp, S.Crush = 0.5, 0.3 -- блоки взлетают, сжимаются в точку
 S.NeedleAt, S.NeedleGap = 1.2, 0.045 -- первая игла в земле, шаг между иглами
 S.ShoalHold, S.ShoalFly = 1.2, 0.3 -- куб складывается и сжимается, кость падает
@@ -611,9 +625,41 @@ function S.pull(shapes, m, boss)
 	return nil
 end
 
+-- box: квадрат по блокам. Полуинтервал шириной в три блока накрывает ровно три середины, куда ни наведи. Вниз на один слой
+local function inBox(p, sh)
+	local d = p - sh.a
+	return d.X > -sh.box and d.X <= sh.box and d.Z > -sh.box and d.Z <= sh.box and math.abs(d.Y) < CELL * 0.8
+end
+
+-- та же точка, но ровно над серединой своего блока. org: середина делянки, edge: на сколько блоков отойти от края, чтобы квадрат влез целиком
+function S.middle(org, p, edge)
+	local x, z = math.floor((p.X - org.X) / CELL + GRID / 2), math.floor((p.Z - org.Z) / CELL + GRID / 2)
+	if x < 0 or z < 0 or x >= GRID or z >= GRID then
+		return p
+	end
+	local at = function(i)
+		return (math.clamp(i, edge, GRID - 1 - edge) - (GRID - 1) / 2) * CELL
+	end
+	return Vector3.new(org.X + at(x), p.Y, org.Z + at(z))
+end
+
+-- сдвинуть весь удар: так сервер ставит квадрат ровно по блокам
+function S.shift(shapes, by)
+	for _, sh in shapes do
+		sh.a += by
+		sh.b = sh.b and sh.b + by
+	end
+end
+
 -- pad: запас на размер цели
 function S.hits(shapes, p, pad, is2d)
 	for _, sh in shapes do
+		if sh.box and not is2d then
+			if inBox(p, sh) then
+				return true
+			end
+			continue
+		end
 		local d = dist(p, sh, is2d)
 		if d <= sh.r + pad and (not sh.inner or d >= sh.inner - pad) then
 			return true
@@ -625,7 +671,7 @@ end
 function S.bounds(shapes)
 	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, sh in shapes do
-		local r = Vector3.one * sh.r
+		local r = Vector3.one * math.max(sh.r, sh.box or 0)
 		for _, p in { sh.a, sh.b or sh.a } do
 			lo = lo:Min(p - r)
 			hi = hi:Max(p + r)

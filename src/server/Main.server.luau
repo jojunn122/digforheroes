@@ -526,6 +526,10 @@ function H.skill(player, s, p, i, target)
 		return (a - target).Magnitude < (b - target).Magnitude
 	end)
 	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng, sk.len, sk, aims)
+	if sk.cubes and not arenaC then
+		-- зона в кубиках встаёт ровно по блокам
+		SkillShapes.shift(shapes, SkillShapes.middle(s.mine.org, shapes[1].a, sk.cubes // 2) - shapes[1].a)
+	end
 	if sk.kind == "bubbles" then
 		local mine, N = s.mine, Config.Grid
 		SkillShapes.trace(shapes, function(q)

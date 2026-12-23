@@ -1454,7 +1454,167 @@ def isle():
 
 isle()
 
-flush("FxVoidMesh", "камни, иглы, круг орбит, плиты куба, смятая земля, летучий остров")
+# ------------------------------------------------------------- КРАТЕР от иглы, четыре детали: вал, воронка, трещины со светом, взрыв. Радиус у всех 1, лежат на y = 0
+def crater(name, seed, n):
+    """вал: рваные плиты встали дыбом и смотрят наружу. К середине пологий скат, снаружи обрыв. Высота самых больших около 0.6"""
+    r = random.Random(seed)
+    tris, seg = [], []
+    cut = [TAU * (i + r.uniform(-0.2, 0.2)) / n for i in range(n)]
+    for i in range(n):
+        a0, a1 = cut[i] + 0.03, (cut[(i + 1) % n] + (TAU if i == n - 1 else 0)) - 0.03
+        am = a0 + (a1 - a0) * r.uniform(0.3, 0.7)
+        h = r.uniform(0.42, 0.62) if i % 2 else r.uniform(0.2, 0.34)
+        q, o = r.uniform(0.44, 0.54), r.uniform(0.86, 1.04)
+        P = lambda a, d, y: (cos(a) * d, y, sin(a) * d)
+        low = [P(a0, q, 0.0), P(a1, q, 0.0), P(a1, o * 1.02, 0.0), P(am, o * 1.1, 0.0), P(a0, o * 1.02, 0.0)]
+        top = [P(a0, q + 0.02, 0.03), P(a1, q + 0.02, 0.03), P(a1, o * 0.96, h * r.uniform(0.45, 0.7)), P(am, o * 1.12, h), P(a0, o * 0.96, h * r.uniform(0.45, 0.7))]
+        tris += skin([low, top])
+        seg.append((*P(am, q, 0.02), *P(am, o, h * 0.7), (a1 - a0) * 0.75, 0.12))
+    add(name, tris, simple=seg)
+
+
+crater("crater1", 11, 11)
+crater("crater2", 23, 9)
+
+
+def star(name, seed, rays, r0, r1, wide):
+    """плоское пятно с рваным краем: чёрная воронка"""
+    r = random.Random(seed)
+    pts = []
+    for i in range(rays * 2):
+        d = r.uniform(*r1) if i % 2 else r.uniform(*r0)
+        a = TAU * (i + r.uniform(-0.25, 0.25)) / (rays * 2)
+        pts.append((cos(a) * d, 0, sin(a) * d))
+    add(name, flat([((0, 0, 0), pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]), simple=wide)
+
+
+star("hole1", 5, 9, (0.6, 0.7), (0.84, 1.0), [(-0.62, 0, 0, 0.62, 0, 0, 0.8, 0.02), (0, 0, -0.62, 0, 0, 0.62, 0.8, 0.02)])
+
+
+def web(name, seed, rays, wide):
+    """трещины: ровные острые лучи с изломом, у каждого по отростку. Гребень чуть приподнят"""
+    r = random.Random(seed)
+    tris, seg = [], []
+
+    def crack(x, z, a, l, w, k):
+        """клинышек от точки: у начала толще, дальше тоньше"""
+        for j in range(k):
+            w1 = w * (1 - (j + 1) / k) ** 0.8
+            nx, nz = x + cos(a) * l / k, z + sin(a) * l / k
+            s, c = sin(a), cos(a)
+            A, B, C, D = (x - s * w, 0, z + c * w), (x + s * w, 0, z - c * w), (nx + s * w1, 0, nz - c * w1), (nx - s * w1, 0, nz + c * w1)
+            m0, m1 = (x, 0.02, z), (nx, 0.02, nz)
+            for t in ((A, m0, m1), (A, m1, D), (B, C, m1), (B, m1, m0)):
+                u, v = [q - p for p, q in zip(t[0], t[1])], [q - p for p, q in zip(t[0], t[2])]
+                if abs(u[0] * v[2] - u[2] * v[0]) > 1e-9:
+                    tris.append(t if u[2] * v[0] - u[0] * v[2] > 0 else (t[0], t[2], t[1]))
+            if j == 0:
+                seg.append((x, 0, z, nx, 0, nz, w * 1.6, 0.02))
+            x, z, w = nx, nz, w1
+            yield x, z, a
+            a += r.uniform(-0.55, 0.55)
+
+    for i in range(rays):
+        a = TAU * (i + r.uniform(-0.2, 0.2)) / rays
+        l = r.uniform(0.82, 1.0) if i % 2 else r.uniform(0.55, 0.72)
+        for j, (x, z, b) in enumerate(crack(cos(a) * 0.05, sin(a) * 0.05, a, l, wide, 3)):
+            if j == 0:
+                list(crack(x, z, b + r.choice((-0.8, 0.8)), l * 0.38, wide * 0.5, 2))
+    add(name, tris, simple=seg)
+
+
+web("web1", 3, 7, 0.05)
+web("web2", 9, 11, 0.022)
+
+
+def burst():
+    """взрыв: ёж из тонких острых лучей в верхнюю половину. Длины разные, самые длинные почти вверх"""
+    r = random.Random(8)
+    tris, seg = [], []
+    for ring, (up, n, lo, hi) in enumerate(((0.22, 9, 0.6, 0.95), (0.75, 7, 0.7, 1.0), (1.2, 4, 0.75, 1.0))):
+        for i in range(n):
+            a, e, l = TAU * (i + 0.5 * ring + r.uniform(-0.22, 0.22)) / n, up + r.uniform(-0.12, 0.12), r.uniform(lo, hi)
+            d = (cos(a) * cos(e), sin(e), sin(a) * cos(e))
+            u = (-sin(a), 0, cos(a))
+            v = (d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0])
+            w = 0.05
+            rows = [[tuple(d[c] * q + (u[c] * cos(TAU * j / 3) + v[c] * sin(TAU * j / 3)) * f for c in range(3)) for j in range(3)] for q, f in ((0.02, w * 0.5), (l * 0.3, w), (l, 0.0008))]
+            tris += skin(rows)
+            if i % 2 == 0:
+                seg.append((0, 0, 0, *[c * l for c in d], 0.05, 0.05))
+    add("burst1", tris, simple=seg)
+
+
+burst()
+
+flush("FxVoidMesh", "камни, иглы, круг орбит, кратер, смятая земля, летучий остров")
+
+
+# ------------------------------------------------------------- SELKA, ВТОРОЙ ФАЙЛ (первый полон). clod: кубик земли, вырванный из блока. Ноль в середине верхней грани, размер 1.
+# Он треснул вкривь на острые куски, верх ровный, низ обломан. yolk: его начинка, светит в щели.
+# Резать ровно по осям нельзя: выходит подарок с лентой
+def halves(faces, n, d):
+    """выпуклое тело (список граней) режем плоскостью n*p = d. Отдаёт часть, где n*p < d"""
+    side = lambda p: sum(a * b for a, b in zip(n, p)) - d
+    out, cut = [], []
+    for f in faces:
+        q = []
+        for a, b in zip(f, f[1:] + f[:1]):
+            sa, sb = side(a), side(b)
+            if sa <= 0:
+                q.append(a)
+            if sa * sb < 0:
+                m = tuple(a[c] + (b[c] - a[c]) * sa / (sa - sb) for c in range(3))
+                q.append(m)
+                cut.append(m)
+        if len(q) > 2:
+            out.append(q)
+    if len(cut) > 2:
+        # крышка: точки среза по кругу
+        mid = [sum(p[c] for p in cut) / len(cut) for c in range(3)]
+        u = [cut[0][c] - mid[c] for c in range(3)]
+        v = (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
+        dot = lambda p, w: sum((p[c] - mid[c]) * w[c] for c in range(3))
+        out.append(sorted(cut, key=lambda p: math.atan2(dot(p, v), dot(p, u))))
+    return out
+
+
+def clod(k, seed):
+    r = random.Random(seed)
+    unit = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
+    C = [(x, y, z) for x in (-0.5, 0.5) for y in (-1.0, 0.0) for z in (-0.5, 0.5)]
+    body = [[C[i] for i in f] for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    # низ обломан тремя косыми срезами
+    turn = r.uniform(0, TAU)
+    for i in range(3):
+        a = turn + TAU * i / 3 + r.uniform(-0.4, 0.4)
+        n = unit((cos(a), -r.uniform(0.7, 1.3), sin(a)))
+        body = halves(body, n, sum(q * w for q, w in zip(n, (cos(a) * 0.36, -0.72, sin(a) * 0.36))))
+    whole = lambda faces: solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+    mid = (0, -0.46, 0)
+    shrink = lambda tris, c, q: [tuple(tuple(c[i] + (p[i] - c[i]) * q for i in range(3)) for p in t) for t in tris]
+    parts = [body]
+    for i in range(3):
+        a, up = turn + 0.5 + i * 1.15 + r.uniform(-0.25, 0.25), (0.25, -0.45, 1.5)[i] + r.uniform(-0.2, 0.2)
+        n = unit((cos(a), up, sin(a)))
+        d = sum(q * w for q, w in zip(n, mid)) + r.uniform(-0.1, 0.1)
+        parts = [h for b in parts for h in (halves(b, n, d), halves(b, tuple(-c for c in n), -d)) if len(h) > 3]
+    tris = []
+    for b in parts:
+        t = whole(b)
+        pts = [p for q in t for p in q]
+        c = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
+        # щель между кусками: каждый чуть меньше и чуть отъехал от середины
+        push = [(c[i] - mid[i]) * r.uniform(0.02, 0.07) * (i != 1) for i in range(3)]
+        tris += [tuple(tuple(p[i] + push[i] for i in range(3)) for p in q) for q in shrink(t, c, 0.93)]
+    add(f"clod{k}", tris, simple=[(0, 0, 0, 0, -0.95, 0, 0.95, 0.95)])
+    add(f"yolk{k}", shrink(whole(body), mid, 0.9), simple=[(0, -0.1, 0, 0, -0.8, 0, 0.8, 0.8)])
+
+
+clod(1, 4)
+clod(2, 15)
+
+flush("FxGravityMesh", "вырванные кубики земли")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли

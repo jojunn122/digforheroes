@@ -946,23 +946,6 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- ПРОЖИЛКИ СВЕТА по земле: тонкая ровная сетка от точки, ветвится, остывает
-	local function veins(g, n, r, life)
-		for i = 1, n do
-			local a, at, l = i / n * TAU + rng:NextNumber(-0.16, 0.16), g + V(0, 0.12, 0), r * rng:NextNumber(0.34, 0.46)
-			for q = 1, 3 do
-				local rot = ANG(0, a, 0)
-				Forms.stay("needle", at, rot, V(0.3 * (1.2 - q * 0.25), 0.08, l), q == 1 and WHITE or LILAC, life * rng:NextNumber(0.8, 1), { grow = 0.07, wait = (q - 1) * 0.04, mat = NEON })
-				at += rot.LookVector * l * 0.94
-				if q < 3 and not LOW then
-					Forms.stay("needle", at, ANG(0, a + (i % 2 == 0 and 0.75 or -0.75), 0), V(0.16, 0.08, l * 0.5), ORCHID, life * 0.7, { grow = 0.07, wait = q * 0.04, mat = NEON })
-				end
-				a += rng:NextNumber(-0.3, 0.3)
-				l *= 0.72
-			end
-		end
-	end
-
 	-- искры, которые никуда не спешат
 	local function motes(pos, n)
 		kit.puff(pos, n, { color = WHITE, color2 = ORCHID, size = 0.3, life = 1.5, speed = 5, up = 5 })
@@ -1004,13 +987,118 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 
-	-- ЗАМАХ: темнеет, под курсором чертится круг, клинок вышел на палец, и вдоль ножен блеснуло
+	-- как остывает свет в трещинах: 1 белый, 0 почти чёрный
+	local function ember(h)
+		return h > 0.6 and ORCHID:Lerp(WHITE, (h - 0.6) / 0.4) or h > 0.25 and VIOLET:Lerp(ORCHID, (h - 0.25) / 0.35) or DEEP:Lerp(VIOLET, h / 0.25)
+	end
+	-- КРАТЕР: плиты встают валом, в середине чёрная воронка, из неё светятся трещины. Падает вместе с блоком и вздрагивает от соседних ударов.
+	-- r: радиус вала. Отдаёт ручку: base.p место, heat = 1 снова раскалить, hop вздрогнуть
+	local function crater(to, r, life, soil, mat, o)
+		o = o or {}
+		local c = { base = lie(to, life), heat = 1, hop = 0 }
+		local rim, web = hold(o.big and "crater1" or rng:NextNumber() < 0.5 and "crater1" or "crater2", soil, mat), hold(o.big and "web2" or "web1", WHITE)
+		local hole = (o.big or not LOW) and hold("hole1", INKY) or nil
+		local turn, side = ANG(0, rng:NextNumber(0, TAU), 0), ANG(0, rng:NextNumber(0, TAU), 0)
+		Forms.act(life, { rim, web, hole }, function(t, _, dt)
+			c.heat = math.max(0, c.heat - dt * (c.heat > 0.6 and 2.2 or 0.75))
+			c.hop *= math.exp(-dt * 13)
+			-- вылетел выше, чем надо, осел. В конце уходит в землю
+			local up, bye = Forms.over(t / 0.16), ss(life - 0.4, life, t)
+			local wide = r * (0.5 + 0.5 * math.min(1.08, up))
+			local at = CF(c.base.p + V(0, c.hop * 0.5, 0)) * turn
+			Forms.put(rim, at, V(wide, math.max(0.05, r * (o.tall or 1) * up * (1 + 0.45 * math.exp(-t * 9)) * (1 - bye)), wide))
+			if hole then
+				Forms.put(hole, at * CF(0, 0.07, 0), V(wide * 0.66, 1, wide * 0.66))
+				Forms.fade(hole, bye)
+			end
+			local w = r * (o.reach or 1.75) * out3(t / 0.12)
+			Forms.put(web, CF(c.base.p + V(0, 0.12, 0)) * side, V(w, 3 * (1 - bye), w))
+			Forms.paint(web, ember(c.heat))
+			-- раскалённые плиты светлеют, потом снова становятся землёй
+			Forms.paint(rim, soil:Lerp(o.dawn or soil, ss(life - 1, life - 0.3, t)):Lerp(LILAC, 0.6 * c.heat))
+			Forms.fade(web, bye)
+		end)
+		return c
+	end
+	-- МАЛЫЙ ВЗРЫВ: острый ёж из лучей, столб света, ровное кольцо, кубики земли и искры. r: радиус, o: cubes, soil, mat, color, high (столб),
+	-- dim: без белой вспышки, чтобы не спорить с большим ударом
+	local function pop(to, r, o)
+		local hot = o.dim and LILAC or WHITE
+		local spike, low = hold("burst1", hot), hold("burst1", o.color or VIOLET)
+		local turn = rng:NextNumber(0, TAU)
+		Forms.act(o.life or 0.24, { spike, low }, function(_, q)
+			-- за кадр почти весь, потом чуть дотягивается и тает
+			local z = r * (0.55 + 0.75 * out3(q * 2.4))
+			Forms.put(spike, CF(to) * ANG(0, turn, 0), V(z * 0.8, z * 1.15, z * 0.8))
+			Forms.put(low, CF(to) * ANG(0, turn + 0.5, 0), V(z * 1.25, z * 0.8, z * 1.25))
+			Forms.paint(spike, hot:Lerp(ORCHID, ss(o.dim and 0 or 0.35, 1, q)))
+			Forms.fade(spike, ss(0.45, 1, q))
+			Forms.fade(low, ss(0.3, 0.95, q))
+		end)
+		local jet = Light.line("glow", { bright = 2.2 })
+		Forms.act(0.24, { jet }, function(_, q)
+			-- высокий: вспышку видно и из ямы
+			local w = r * (o.dim and 0.55 or 1.1) * (1 - q) ^ 1.4
+			Light.put(jet, to - V(0, r, 0), to + V(0, r * (o.high or 4.4) * (0.7 + 0.5 * q), 0), w, w, hot:Lerp(ORCHID, q), o.dim and 0.3 or 0)
+		end)
+		if o.cubes > 0 and not o.dim then
+			Light.flare(to + V(0, 0.5, 0), r * 2.1, VIOLET, 0.18, { long = 0.5 })
+		end
+		Light.ripple(CF(to + V(0, 0.35 * r, 0)), r * 0.3, r * 1.35, 0.12 * r, o.ring or WHITE, 0.34, { n = 6, bright = 2 })
+		sparks(to + V(0, 0.4, 0), LOW and 3 or 8, 26, 0.18)
+		for _ = 1, many(o.cubes) do
+			local a = rng:NextNumber(0, TAU)
+			fling(to + V(0, 0.4, 0), V(math.cos(a) * 12, rng:NextNumber(16, 30), math.sin(a) * 12) * (0.6 + 0.15 * r), r * rng:NextNumber(0.12, 0.26), o.soil, o.mat, { floor = to.Y, life = rng:NextNumber(0.55, 0.85), g = 95 })
+		end
+	end
+
+	-- ВОЛНА ПО КУБИКАМ: соседние кубики подпрыгивают кольцом и встают на место, в щели под ними виден свет.
+	-- Настоящие блоки не трогаем: сверху на миг ложится такой же. from: с какого ряда от середины, rows: сколько рядов, high: на сколько подпрыгнет первый
+	local function hopWave(g, from, rows, high, me)
+		local C = S.Cell
+		for x = -from - rows + 1, from + rows - 1 do
+			for z = -from - rows + 1, from + rows - 1 do
+				local row = math.max(math.abs(x), math.abs(z)) - from
+				if row < 0 then
+					continue
+				end
+				local h = kit.cast(g + V(x * C, 5, z * C), V(0, -11, 0))
+				local b = h and h.Instance
+				if not b or not b:IsA("BasePart") or b.Transparency > 0.4 then
+					continue
+				end
+				-- у блока берём его место, у пола арены клетку под точкой
+				local block = math.abs(b.Size.X - C) < 0.5 and math.abs(b.Size.Z - C) < 0.5
+				local at = block and V(b.Position.X, h.Position.Y, b.Position.Z) or h.Position
+				if me and V(me.X - at.X, 0, me.Z - at.Z).Magnitude < C * 0.75 or close(at, 9) then
+					continue
+				end
+				local q, lit = take("box", b.Color, 1, b.Material), take("box", ORCHID, 1)
+				local wait = 0.05 * row + V(at.X - g.X, 0, at.Z - g.Z).Magnitude / 150
+				local base, tall, tip = lie(at, 0.6 + wait), high * (1 - 0.4 * row) * rng:NextNumber(0.8, 1.15), V(z, 0, -x).Unit * 0.09
+				acting(0.36 + wait, "box", { q, lit }, function(t)
+					local u = (t - wait) / 0.36
+					if u <= 0 then
+						return
+					end
+					local up = tall * 4 * u * (1 - u) * (1 + 0.5 * (0.5 - u))
+					q.Transparency, lit.Transparency = 0, ss(0.5, 1, u)
+					q.Size = V(C - 0.3, 3, C - 0.3)
+					q.CFrame = CF(base.p + V(0, up - 1.48, 0)) * ANG(tip.X * (1 - u) * 3 * u, 0, tip.Z * (1 - u) * 3 * u)
+					-- свет вырывается из щели: ровная полоса у земли вокруг подскочившего кубика
+					-- (пока кубик не поднялся выше своего наклона, она бы просвечивала сквозь верх)
+					local band = 0.32 * math.max(0, up - 0.35)
+					lit.Transparency = band > 0 and lit.Transparency or 1
+					lit.Size, lit.CFrame = V(C - 0.1, math.max(0.05, band), C - 0.1), CF(base.p + V(0, band / 2, 0))
+				end)
+			end
+		end
+	end
+
+	-- ЗАМАХ: под курсором чертится круг, клинок вышел на палец, и вдоль ножен блеснуло
 	local function needlesReady(rig, s, wind, heroId, feet, k, focus)
 		local g = ground(s.a)
 		local size = math.clamp(s.r / 6.5, 0.8, 2)
-		if focus then
-			Cine.night(0.87, wind + 0.3)
-		end
 		local mouth = function()
 			return alive(rig) and hand(rig, "R", 1.75) or nil
 		end
@@ -1070,8 +1158,9 @@ return function(Fx, part, tween, Blade)
 		local eye = cam and cam.CFrame.Position or g + V(0, 9, 14)
 		local END = last.t
 		if focus then
-			Cine.night(0.87, END + 0.7)
-			Cine.hold(8, S.NeedleAt)
+			-- скилл частый: темнеет только на сам залп, около секунды, и не до черноты
+			task.delay(S.NeedleAt - 0.15, Cine.night, 0.62, END - S.NeedleAt + 0.2)
+			Cine.hold(8, END)
 		end
 		Fx.heroSound(heroId, "l1", g)
 
@@ -1131,6 +1220,16 @@ return function(Fx, part, tween, Blade)
 			local now = workspace.CurrentCamera
 			return now and math.clamp(((now.CFrame.Position - pos).Magnitude - near) / (far - near), 0, 1) or 1
 		end
+		-- и вещь на линии от камеры к герою тоже: 0 закрывает его, 1 в стороне
+		local function open(pos)
+			local now = workspace.CurrentCamera
+			if not now or not alive(rig) then
+				return 1
+			end
+			local a, b = now.CFrame.Position, rig.frames.torso * Vector3.zero
+			local u = (pos - a):Dot(b - a) / (b - a):Dot(b - a)
+			return u > 1.05 and 1 or ss(3, 6, (pos - a:Lerp(b, math.clamp(u, 0, 1))).Magnitude)
+		end
 		local R = 5 * k
 		-- роем под собой: герой проваливается, и точка со всем кругом опускается за ним, иначе она уйдёт за верх экрана
 		act(END, function(_, _, dt)
@@ -1143,6 +1242,10 @@ return function(Fx, part, tween, Blade)
 			end
 		end)
 		local shut = S.LiftUp + S.Crush
+		local TEAR = S.NeedleAt + 0.2 -- первая нить натянулась и вырвала свой кубик
+		-- общий пульс: каждый удар в землю толкает точку, нити и соседние иглы. t: когда, p: где, n: сколько уже ударило
+		local beat = { t = -9, p = g, n = 0 }
+		local soil = color:Lerp(WHITE, 0.1) -- чуть светлее земли: в темноте кратеры и кубики должно быть видно
 
 		-- 2. ЧЕРТЁЖ отрывается от земли и поднимается к точке, в конце падает вместе с большой иглой и впечатывается в землю
 		local map, mark = { hold("orbit1", ORCHID), hold("orbit2", LILAC) }, nil
@@ -1201,18 +1304,24 @@ return function(Fx, part, tween, Blade)
 		end
 
 		-- 4. ЧЁРНАЯ ТОЧКА: ровный чёрный круг с белой каймой и тонким поясом
-		local gone, floor = END - 0.34, nil
-		local ball = hold("ball1", INKY)
+		local gone, floor = END - 0.15, nil
+		-- настоящий шар, а не сетка: он круглый и там, где Mesh API выключен
+		local ball = take("ball", INKY, 0)
 		local rim, belt, swirl = Light.hoop("solid", { bright = 2.6 }), Light.hoop("solid", { bright = 1.6 }), Light.board("swirl", { bright = 1.5, z = -1 })
 		local halo, line = Light.board("glow", { bright = 1, z = -1.5 }), Light.line("glow", { bright = 2 })
-		Forms.act(END, { ball, rim, belt, swirl, halo, line }, function(t)
-			local r = 1.5 * k * ss(S.LiftUp * 0.6, shut, t) * (1 + 0.1 * math.sin(t * 9))
+		Forms.act(END, { { give = function()
+			give("ball", ball)
+		end }, rim, belt, swirl, halo, line }, function(t)
+			local r = 1.4 * k * ss(S.LiftUp * 0.6, shut, t) * (1 + 0.1 * math.sin(t * 9))
 			-- на щелчке вздрогнула, перед последней иглой схлопнулась в светящуюся точку
 			r *= 1 - 0.4 * ss(S.NeedleAt - 0.3, S.NeedleAt - 0.2, t) + 0.65 * ss(S.NeedleAt - 0.2, S.NeedleAt - 0.12, t)
+			-- по нитям в неё приходит каждый удар: глотнула и чуть подросла
+			r *= 1 + 0.012 * beat.n + 0.2 * math.exp(-math.max(0, t - beat.t - 0.1) * 11) * (t > beat.t + 0.1 and 1 or 0)
 			r *= 0.5 + 0.5 * clear(P, 7, 15)
-			local die = ss(gone, gone + 0.12, t)
+			r *= 1 + 0.22 * ss(TEAR, END - 0.2, t) -- тянет изо всех сил
+			local die = ss(gone, gone + 0.1, t)
 			r *= 1 - 0.92 * die
-			Forms.put(ball, CF(P), Vector3.one * math.max(0.02, r * 2))
+			ball.Size, ball.CFrame = Vector3.one * math.max(0.05, r * 2), CF(P)
 			local now = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye
 			local to = now - P
 			Light.putHoop(rim, CFrame.lookAt(P, now) * ANG(PI / 2, 0, 0), r * 1.03, 0.13 * k + 0.05, WHITE, 0)
@@ -1253,32 +1362,46 @@ return function(Fx, part, tween, Blade)
 			return math.atan2(a.a.Z - g.Z, a.a.X - g.X) < math.atan2(b.a.Z - g.Z, b.a.X - g.X)
 		end)
 		local first = pins[1] and math.atan2(pins[1].a.Z - g.Z, pins[1].a.X - g.X) or 0
+		-- КАРУСЕЛЬ: круг медленно плывёт вокруг точки всё время, пока иглы висят. К середине залпа каждая оказывается над своим местом
+		local middle = S.NeedleAt + (#pins - 1) * S.NeedleGap / 2
+		local function drift(t)
+			return 1.8 * (t - middle) + 4 * math.max(0, t - TEAR) ^ 2 -- с грузом разгоняется
+		end
 		for i, s in pins do
 			local slot = first + (i - 1) / #pins * TAU
-			local born = S.LiftUp - 0.04 + 0.4 * i / #pins
+			local born = S.LiftUp - 0.06 + 0.24 * i / #pins -- раскрылись быстро, чтобы успеть покружиться
 			local len = 6.4 * k * (0.94 + 0.12 * (i % 2))
 			local body, brim = hold("pin1", Color3.new(1, 1, 1)), hold("brim1", LILAC)
-			local both = { body, brim }
 			local thread, glow = Light.line("solid", { bright = 2.2, n = 6 }), not LOW and Light.line("glow", { bright = 1.2, z = -0.3 }) or nil
 			local aim, trail = Light.line("solid", { bright = 1.5 }), Light.line("glow", { bright = 1.6, z = -0.2 })
-			local to, base, hitDir, shed
-			local bye = END - 0.02 + 0.03 * (i % 5)
-			Forms.act(bye + 0.3 - born, { body, brim, thread, glow, aim, trail }, function(t0)
+			local to, base, hitDir, shed, pit
+			-- ВЫРВАЛА: через миг после удара нить тянет иглу вверх вместе с кубиком земли. Последняя игла вбивает их обратно, по кругу один за другим
+			local tear = math.max(s.t + 0.03, TEAR + 0.028 * (s.needle - 1))
+			local bye, land = END + 0.01, END + 0.13 + 0.13 * i / #pins
+			local size = (i % 2 == 0 and 2.05 or 2.5) * k
+			-- на телефоне светится каждый второй
+			local clod, core = hold(i % 2 == 0 and "clod1" or "clod2", soil, mat), (not LOW or i % 2 == 0) and hold(i % 2 == 0 and "yolk1" or "yolk2", LILAC) or nil
+			local from3, fallTo, torn
+			-- чего на телефоне нет (core, glow), стоит в списке последним: возврат в пул идёт до первого nil
+			Forms.act(land - born, { body, brim, thread, aim, trail, clod, core, glow }, function(t0)
 				local t = t0 + born
-				local spin = slot + 1.1 * (1 - ss(born, S.NeedleAt - 0.25, t)) ^ 2
+				local spin = slot + drift(t) - 1.1 * (1 - ss(born, born + 0.5, t)) ^ 2
 				local rad = V(math.cos(spin), 0, math.sin(spin))
 				local tang = V(-rad.Z, 0, rad.X)
-				local hang = P + rad * R * snug() - V(0, 0.4 * k, 0)
+				-- плывёт не по линейке: каждая чуть вверх и вниз
+				local hang = P + rad * R * snug() - V(0, (0.4 + 0.22 * math.sin(t * 5.5 + i * 1.7)) * k, 0)
 				local tip, way2, eyeAt
 				local l, fat = len, 1
 				if t < s.t then
 					-- выстрелила из точки спицей, повисла остриём вниз
 					local out, fall = out3(t0 / 0.16), Forms.over(math.clamp((t0 - 0.1) / 0.24, 0, 1))
-					way2 = (rad * math.cos(fall * PI / 2) + DOWN * math.sin(fall * PI / 2)).Unit
+					-- остриё относит наружу и назад, как у карусели
+					way2 = (rad * (math.cos(fall * PI / 2) + 0.16) + DOWN * math.sin(fall * PI / 2) - tang * 0.13 * fall).Unit
 					eyeAt = P:Lerp(hang, out)
 					l = len * (0.3 + 0.7 * out)
 					-- щелчок: чуть отошла назад и навелась
 					local ready = ss(S.NeedleAt - 0.2, S.NeedleAt - 0.08, t)
+					local cock = ss(s.t - 0.24, s.t - 0.11, t) -- перед самым броском отошла ещё дальше
 					if t > s.t - 0.16 and not to then
 						local at = s.a
 						if alive(rig) then
@@ -1295,8 +1418,8 @@ return function(Fx, part, tween, Blade)
 					local want = to or s.a
 					local look2 = (want - hang).Unit
 					way2 = way2:Lerp(look2, ready).Unit
-					eyeAt -= way2 * 0.9 * k * ready
-					local go = to and math.clamp((t - s.t + 0.1) / 0.1, 0, 1) ^ 2 or 0
+					eyeAt -= way2 * (0.6 * ready + 1.3 * cock) * k
+					local go = to and math.clamp((t - s.t + 0.1) / 0.1, 0, 1) ^ 2.6 or 0
 					if go > 0 then
 						eyeAt = eyeAt:Lerp(to - hitDir * len * 0.76, go)
 						way2 = hitDir
@@ -1304,6 +1427,15 @@ return function(Fx, part, tween, Blade)
 					elseif ready > 0.8 then
 						-- прицельная нить от острия до земли
 						Light.put(aim, eyeAt + way2 * l, want, 0.05, 0.05, LILAC, 0.2, 0.2)
+					end
+					if go <= 0 then
+						-- след карусели: тонкая дуга за ушком
+						local arc, far = 0.42 * out, R * snug() * out
+						local y = eyeAt.Y - P.Y
+						comet(trail, function(u)
+							local a = spin - arc * (1 - u)
+							return P + V(math.cos(a) * far, y, math.sin(a) * far)
+						end, 0, 1, 0.42 * k, ORCHID, 0.35)
 					end
 					tip = eyeAt + way2 * l
 				else
@@ -1313,36 +1445,106 @@ return function(Fx, part, tween, Blade)
 						base = lie(to, bye + 0.4 - s.t)
 						Light.off(aim)
 						Light.off(trail)
-						Light.ripple(CF(to + V(0, 0.2, 0)), 0.3, 2.7 * k, 0.2 * k, i % 2 == 0 and WHITE or ORCHID, 0.3, { n = 6 })
-						Light.flare(to + V(0, 0.4, 0), 4.6 * k, VIOLET, 0.2, { long = 0.45 })
-						sparks(to + V(0, 0.4, 0), LOW and 2 or 5, 20, 0.16)
-						if s.needle % 3 == 0 then
-							kit.light(to + V(0, 1.5, 0), ORCHID, 12, 4, 0.3)
+						-- земля взрывается: кратер, ёж из лучей, кубики. Через одну крупнее, чтобы не было одинаково
+						local wide = (i % 2 == 0 and 1.75 or 2.1) * k
+						pit = crater(to, wide, END - s.t + 1.05 + 0.04 * (i % 4), soil, mat, { dawn = color })
+						pop(to + V(0, 0.2, 0), wide * 1.4, { cubes = 3, soil = soil, mat = mat, ring = i % 2 == 0 and WHITE or ORCHID })
+						if not LOW or s.needle % 3 == 0 then
+							kit.light(to + V(0, 1.5, 0), ORCHID, 18, 7, 0.26)
 						end
-						Fx.addShake(0.22, to)
+						beat.t, beat.p, beat.n = t, to, beat.n + 1
+						Fx.addShake(0.34, to)
+						Fx.addGlow(0.22, to)
+						if focus and s.needle % 3 == 0 then
+							Cine.punch(1.3)
+						end
 						if s.needle % 2 == 1 then
 							Fx.heroSound(heroId, "n1", to, 0.9 + 0.02 * s.needle)
 						end
 					end
 					local u = t - s.t
-					local q = math.exp(-u * 9) * 0.1 * math.sin(u * 80)
+					-- вошла глубоко, отдача вытолкнула назад, дрожит. Соседние удары её встряхивают
+					local near = math.exp(-V(beat.p.X - base.p.X, 0, beat.p.Z - base.p.Z).Magnitude / (7 * k))
+					local age = t - beat.t
+					local kick = age > 0 and near * math.exp(-age * 12) or 0
+					local q = math.exp(-u * 7) * 0.17 * math.cos(u * 62) + kick * 0.07 * math.sin(age * 55 + i)
 					way2 = (hitDir + tang * q).Unit
-					tip = base.p + way2 * len * 0.24
-					eyeAt = tip - way2 * len
+					tip = base.p + way2 * len * (0.25 + 0.2 * math.exp(-u * 13) * math.cos(u * 26) - 0.05 * kick * math.abs(math.sin(age * 24)))
+					if pit then
+						pit.hop = math.max(pit.hop, kick * (age > 0.02 and 0.5 or 0))
+					end
 					Forms.paint(brim, WHITE:Lerp(ORCHID, ss(0.05, 0.4, u)))
+					local e = 0
+					if t > tear then
+						if not torn then
+							torn = true
+							pit.heat, pit.hop = 1, 1
+							beat.t, beat.p = t, base.p
+							sparks(base.p, LOW and 2 or 5, 16, 0.18)
+							for _ = 1, many(3) do
+								fling(base.p, V(rng:NextNumber(-5, 5), rng:NextNumber(12, 24), rng:NextNumber(-5, 5)), k * rng:NextNumber(0.2, 0.45), soil, mat, { floor = base.p.Y, life = 0.8, g = 60 })
+							end
+						end
+						-- рывок вверх, потом плывёт по кругу. Груз относит наружу, как на цепной карусели
+						e = out3((t - tear) / math.min(0.36, END - tear + 0.04))
+						local far = (0.62 - 0.4 * math.clamp((high - P.Y) / 5, 0, 1)) * e
+						local out = (rad * math.sin(far) + DOWN * math.cos(far) - tang * 0.16 * e).Unit
+						way2 = way2:Lerp(out, e).Unit
+						eyeAt = (tip - way2 * len):Lerp(hang, e)
+						tip = eyeAt + way2 * len
+					end
+					-- кубик сидит на острие. Пока в земле, стоит ровно, как блок, и его не видно
+					local sit = CFrame.fromMatrix(tip - way2 * size * 0.62, tang, -way2)
+					local pose = CF(base.p + V(0, 0.02, 0)):Lerp(sit, math.min(1, e * 1.6))
+					if t >= END then
+						-- вбило обратно: падает камнем, кувыркается
+						if not from3 then
+							from3 = pose
+							local d = V(pose.X - g.X, 0, pose.Z - g.Z)
+							fallTo = ground(g + (d.Magnitude > 0.1 and d.Unit or rad) * math.min(d.Magnitude, s1.r * 1.12) + V(0, 1.5, 0))
+						end
+						local q = math.clamp((t - END) / (land - END - 0.02), 0, 1)
+						pose = (from3 - from3.Position) * ANG(q * 1.7, 0, q * 1.2) + from3.Position:Lerp(fallTo, q * q)
+					end
+					local z = torn and size * (0.25 + 0.75 * clear(pose.Position, 6, 13)) * open(pose.Position) or 0.01
+					Forms.put(clod, torn and pose or HIDE, V(z, z, z))
+					if core then
+						Forms.put(core, torn and pose or HIDE, V(z, z, z))
+						Forms.paint(core, ember(math.clamp(1 - (t - tear) * 1.2, 0.45, 1)))
+					end
+					-- удар бежит по нити вверх, в чёрную точку
+					local run = u / 0.2
+					if run < 1.4 then
+						local top2 = tip - way2 * len * 0.95
+						Light.put(trail, top2:Lerp(P, math.clamp(run - 0.4, 0, 1)), top2:Lerp(P, math.clamp(run, 0, 1)), 0.8 * k, 0.8 * k, LILAC, 0)
+					end
 				end
-				-- в конце тает: сжимается в нитку
-				local melt = ss(bye, bye + 0.24, t)
+				-- в конце вспыхивает и вытягивается в нитку света
+				local melt = ss(bye, bye + 0.1, t)
 				fat = 1 - melt
 				if melt > 0 then
 					Forms.paint(brim, WHITE)
-					if base and not shed then
+					l *= 1 + 0.5 * melt
+					if fallTo and not shed and t > land - 0.045 then
+						-- кубик разбился о землю
 						shed = true
-						motes(base.p + V(0, 1.5, 0), LOW and 1 or 5)
+						local at = ground(fallTo + V(0, 1, 0))
+						pop(at + V(0, 0.3, 0), 1.7 * k, { cubes = 0, ring = ORCHID, dim = true })
+						for _ = 1, many(4) do
+							local a = rng:NextNumber(0, TAU)
+							fling(at + V(0, 0.5, 0), V(math.cos(a) * 10, rng:NextNumber(12, 24), math.sin(a) * 10), size * rng:NextNumber(0.22, 0.42), soil, mat, { floor = at.Y, life = rng:NextNumber(0.6, 0.95), g = 95 })
+						end
+						motes(at + V(0, 1.5, 0), LOW and 1 or 4)
+						if pit then
+							pit.heat, pit.hop = 1, 1.2
+						end
 					end
 				end
 				l *= 0.35 + 0.65 * clear(tip - way2 * l, 5, 12)
-				pin(both, tip, way2, tang, l, math.max(0.02, fat))
+				-- тает светлой: тёмное тело прячем первым, иначе днём остаются чёрные нитки
+				fat = math.max(0.02, fat) * (torn and math.max(0.05, open(tip)) or 1)
+				pin({ body }, melt < 0.3 and tip or HIDE.Position, way2, tang, l, fat)
+				pin({ brim }, melt < 0.9 and tip or HIDE.Position, way2, tang, l, fat)
 				-- нить от точки до ушка: пока висит, провисает, после удара натянута и звенит
 				local pull = tip - way2 * l * 0.95
 				local mid = P:Lerp(pull, 0.5)
@@ -1390,9 +1592,10 @@ return function(Fx, part, tween, Blade)
 				base = lie(to, stay)
 				away = to
 				local up = to + V(0, 1.2, 0)
-				Light.flare(up, 13 * k, VIOLET, 0.32)
-				Light.ripple(CF(V(to.X, g.Y + 0.4, to.Z)), 1.5, last.r * 2.7, 0.9 * k, WHITE, 0.5)
-				Light.ripple(CF(V(to.X, g.Y + 0.7, to.Z)), 1, last.r * 1.9, 0.6 * k, ORCHID, 0.6, { wait = 0.07 })
+				Light.flare(up, 9 * k, VIOLET, 0.24)
+				hopWave(V(g.X, to.Y > g.Y - 3 and to.Y or g.Y, g.Z), 2, LOW and 1 or 2, 1.25, alive(rig) and rig.frames.root * Vector3.zero or nil)
+				Light.ripple(CF(V(to.X, g.Y + 0.4, to.Z)), 1.5, last.r * 2.5, 0.65 * k, WHITE, 0.5)
+				Light.ripple(CF(V(to.X, g.Y + 0.7, to.Z)), 1, last.r * 1.7, 0.42 * k, ORCHID, 0.6, { wait = 0.07 })
 				-- столб света
 				local shine = Light.line("glow", { bright = 2.2 })
 				local jet = Light.line("glow", { bright = 1.4, z = -0.5 })
@@ -1407,8 +1610,11 @@ return function(Fx, part, tween, Blade)
 					local r = last.r * (1.6 + 2.6 * out3(q))
 					Light.putCard(wash, CF(V(to.X, g.Y + 0.5, to.Z)) * Light.FLAT, r * 2, r * 2, VIOLET, 0.3 + 0.7 * q, 1.1)
 				end)
-				veins(to, LOW and 6 or 11, last.r * 1.7, 1.7)
-				burstRocks(to, 9, 26, 0.5 * k, { color = color:Lerp(NIGHT, 0.25), mat = mat, life = 1 })
+				-- большой кратер: вал выше героя, трещины до края зоны
+				crater(to, 4.6 * k, 1.75, soil, mat, { big = true, tall = 0.85, reach = 2.1, dawn = color })
+				pop(up, 6.5 * k, { cubes = 0, life = 0.34, high = 2 })
+				burstRocks(to, 20, 34, 0.75 * k, { color = soil, mat = mat, life = 1.1, r = 3 * k })
+				beat.t, beat.p = END, to
 				sparks(up, LOW and 10 or 34, 44, 0.24)
 				-- и долго ещё медленно всплывают искры
 				Forms.act(0.4, {}, function(t2)
@@ -1421,7 +1627,7 @@ return function(Fx, part, tween, Blade)
 					end
 				end)
 				kit.light(to + V(0, 4, 0), LILAC, 40, 8, 0.6)
-				nudge(to, 1, 0.1, focus)
+				nudge(to, 1.25, 0.12, focus)
 				Fx.heroSound(heroId, "x1", to)
 			end
 			-- звенит, остывает и сжимается в линию света
