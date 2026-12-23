@@ -5,3 +5,4 @@ sourcemap.json
 Thumbs.db
 .vscode/
 .obsidian/
+__pycache__/

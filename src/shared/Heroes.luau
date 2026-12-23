@@ -46,6 +46,7 @@ Heroes.Elements = {
 
 -- world: в каком мире герой выпадает (призыв и данжи)
 -- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ),
+--   mesh (готовая модель из сетки, имя модуля рядом; делает её tools/model/model.py, остальное в look остаётся запасным телом),
 --   ragged (бродяга: верёвка, обмотки, заплатка), cloak (рваный плащ), swords (длинный меч за спиной, короткий на поясе),
 --   skull (череп, рёбра и костяные руки), sabre (ледяная сабля на поясе), lantern (фонарь на поясе),
 --   band (цвет банданы или повязки), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
@@ -116,7 +117,7 @@ Heroes.List = {
 	{ id = "Hodrek", title = "Faultline Titan", world = 1, rarity = 6, element = "Quake", size = 1.7,
 		-- старый великан-капитан, под его ударами трескаются и земля, и воздух. Модель по листу владельца. Цвета ниже нужны запасному телу, у сетки краски свои
 		look = { hair = "none", hc = "F7F7F3", skin = "DFA081", top = "F1F1EC", bot = "BBA679", acc = "EDB544",
-			titan = true },
+			titan = true, mesh = "HodrekMesh" },
 		skills = { { name = "Skybreaker", kind = "airbreak" }, { name = "Maelstrom Crown", kind = "maelstrom" }, { name = "Deepquake", kind = "tremor" }, { name = "Twin Leviathans", kind = "tsunami" } },
 	},
 }

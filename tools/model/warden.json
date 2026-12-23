@@ -1,0 +1,19 @@
+{
+  "paints": {
+    "Steel":   ["A9B8C6", "3A4657", "metal"],
+    "Gold":    ["EDB544", "7E4A14", "metal"],
+    "Cloth":   ["3A4152", "151823"],
+    "Leather": ["7A4A2B", "331B11"],
+    "Wood":    ["8A5B36", "3A2214"],
+    "Dark":    ["1C1F2A", "0A0B10"],
+    "Cape":    ["1F7F86", "0C2F3C"],
+    "Lining":  ["E08A3C", "6A2B1C"],
+    "Plume":   ["E8743A", "7A2A1C"],
+    "Glow":    ["6CF6FF", "2A9AB0", "gem"],
+    "Eye":     ["6CF6FF", "2A9AB0", "gem"]
+  },
+  "follow": {
+    "cloak": { "of": "torso", "at": [0, 0.6, 4.04], "sway": [55, 14, 3.0] },
+    "hammer": { "of": "armR", "at": [-1.4, 0, 1.98], "gear": true }
+  }
+}

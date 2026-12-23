@@ -1,11 +1,12 @@
--- ДЕТАЛИ ИЗ ТРЕУГОЛЬНИКОВ. Модель лежит в коде (HodrekMesh), загружать её в Roblox не нужно: игра собирает её сама через EditableMesh.
+-- ДЕТАЛИ ИЗ ТРЕУГОЛЬНИКОВ. Модель лежит в коде (модули *Mesh), загружать её в Roblox не нужно: игра собирает её сама через EditableMesh.
 -- Каждый кусок строится один раз, дальше герои берут его копии. Если в игре выключено «Allow Mesh / Image APIs» или у телефона
--- мало памяти, MeshKit.ready остаётся false, и герой собирается из обычных деталей (Titan).
+-- мало памяти, MeshKit.kits[имя] остаётся пустым, и герой собирается из обычных деталей. Надевает куски MeshBody.
 local AssetService = game:GetService("AssetService")
 
-local MeshKit = { ready = false, failed = nil }
-local loading = false
-local PLAIN = { scar = true, eye = true, gem = true, edge = true } -- их красит сама игра одним цветом
+-- kits[имя]: готовые куски. failed[имя]: почему не вышло
+local MeshKit = { kits = {}, failed = {} }
+local loading = {}
+local PLAIN = { scar = true, eye = true, gem = true, edge = true } -- один цвет на весь кусок: игра может его менять
 local SMOOTH = math.cos(math.rad(38)) -- рёбра острее 38 градусов остаются гранёными
 
 -- base64 -> buffer
@@ -113,6 +114,7 @@ local function build(data, raw, piece, breathe)
 		content, keep = baked, nil
 	end
 	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+	part.Color = PLAIN[piece.finish] and Color3.fromHex(data.paints[faces[1].paint][1]) or Color3.new(1, 1, 1)
 	if not keep then
 		em:Destroy()
 	end
@@ -120,12 +122,12 @@ local function build(data, raw, piece, breathe)
 	return part, keep
 end
 
--- собрать все куски. Работает по чуть-чуть, чтобы игра не замирала
-function MeshKit.load(data)
-	if loading or MeshKit.ready then
+-- собрать все куски модели. Работает по чуть-чуть, чтобы игра не замирала. data: модуль с моделью (HodrekMesh)
+function MeshKit.load(name, data)
+	if MeshKit.kits[name] or loading[name] then
 		return
 	end
-	loading = true
+	loading[name] = true
 	local t0 = os.clock()
 	local function breathe()
 		if os.clock() - t0 > 0.004 then
@@ -145,14 +147,12 @@ function MeshKit.load(data)
 			kits[i] = { part = part, keep = keep, joint = piece.joint, finish = piece.finish, at = piece.at, size = piece.size }
 			breathe()
 		end
-		MeshKit.kits = kits
+		MeshKit.kits[name] = kits
 	end)
-	loading = false
-	if ok then
-		MeshKit.ready = true
-	else
-		MeshKit.failed = tostring(err)
-		warn("Hodrek is built from simple parts. To see the full model turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. MeshKit.failed)
+	loading[name] = nil
+	if not ok then
+		MeshKit.failed[name] = tostring(err)
+		warn(name .. ": the hero is built from simple parts. To see the full model turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. MeshKit.failed[name])
 	end
 end
 

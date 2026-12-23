@@ -403,7 +403,7 @@ local function stepPlayers(dt, cam)
 		local id = p:GetAttribute("Hero")
 		local hero = id and Heroes.ById[id]
 		-- шляпа и кирка от торговца: другая вещь = новая модель. m: у великана собралась настоящая сетка
-		local key = id and id .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and hero.look.titan and Rig.meshReady() and "m" or "")
+		local key = id and id .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
 		local r = rigs[p]
 		if r and (not root or r.hero ~= key) then
 			dropRig(p)

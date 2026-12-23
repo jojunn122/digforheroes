@@ -365,6 +365,18 @@ function Rig.new(look, colors, scale)
 		return self
 	end
 
+	if Rig.meshReady(look) then
+		-- герой с готовой сеткой: всё тело из неё (MeshBody.luau). Не готова: собираем из деталей ниже
+		self:meshBody(look)
+		if look.hat then
+			tricorn(self)
+		end
+		if look.pick then
+			pickaxe(self)
+		end
+		return self
+	end
+
 	local skin, top, bot, acc = look.skin, look.top, look.bot, look.acc
 	if look.dancer then
 		-- у танцора голый торс: top (сливовый) идёт на накидку
@@ -1396,7 +1408,7 @@ local GEAR = { handR = true, handL = true, staff = true, storm = true, vane = tr
 function Rig:setBare()
 	self.bare = true
 	for i, p in self.parts do
-		if not GEAR[self.joints[i]] then
+		if not (GEAR[self.joints[i]] or self.gear and self.gear[self.joints[i]]) then
 			p.Transparency, p.CastShadow = 1, false
 		end
 	end
@@ -2299,6 +2311,9 @@ function Rig:step(dt, feet, speed)
 		if self.titanOn then
 			self:bisStep(dt)
 		end
+		if self.follows then
+			self:followStep(dt)
+		end
 		if self.gardenerOn then
 			-- присел: ноги расставлены шире
 			local cr = pose and pose.crouch or 0
@@ -2388,6 +2403,7 @@ function Rig:step(dt, feet, speed)
 	return cfs
 end
 
+require(script.Parent.MeshBody)(Rig, { chainStep = chainStep })
 require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes })
 
 function Rig:destroy()

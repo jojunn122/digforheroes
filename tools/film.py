@@ -2,6 +2,7 @@
 python3 tools/film.py Hodrek 1 out          скилл 1: out.mp4 и out.png (раскадровка)
 python3 tools/film.py Hodrek scene out      катсцена
 python3 tools/film.py Hodrek model out      герой со всех сторон
+python3 tools/film.py Hodrek sheet out      восемь видов на одной картинке (--tiles 4x2 --novideo)
 Нужны lune, gcc, ffmpeg и Pillow. Ещё можно: --from 1 --to 3 (секунды), --fps 30, --size 960x540, --tiles 5x4,
 окружение SKIN, TOUCH, EYE, SIZE (см. tests/film.luau)."""
 import argparse, json, os, subprocess, sys, tempfile

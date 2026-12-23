@@ -248,7 +248,7 @@ else
 		run(0.5)
 		-- сколько деталей ждать: сетка (4 куска бисенто из 38) или запасное тело (NOMESH=1)
 		local Mesh = E.req(game.ReplicatedStorage.Shared.HodrekMesh)
-		local solid = E.req(game.ReplicatedStorage.Shared.Rig).meshReady()
+		local solid = E.req(game.ReplicatedStorage.Shared.Rig).meshReady({ mesh = "HodrekMesh" })
 		check("the body is the one we test: " .. (solid and "mesh" or "simple parts"), solid == not E.noMesh)
 		local bisLow, bisHigh, all = 40, 200, 250
 		if solid then

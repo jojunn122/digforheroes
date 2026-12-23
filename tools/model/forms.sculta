@@ -1,0 +1,30 @@
+# ОБЩИЕ ФОРМЫ. model.py подставляет этот файл перед каждой моделью: всё отсюда можно звать в model.sculta.
+# 1 = единица Rig (герой ростом около 5.6). Z вверх, лицо в -Y, левая рука в +X, ступни на z=0. Углы в градусах.
+
+# ring: овал для loft. rx, ry: полуоси, (cx, cy): середина, n: точек, t: 0 овал .. 1 почти квадрат, w, k, ph: глубина, число и сдвиг складок
+def ring(rx, ry, cy=0, n=16, t=0.35, w=0, k=5, ph=0, cx=0) = [(cx + rx * cos(2 * pi * (i + 0.5) / n) * ((1 - t) + t / sqrt(sqrt(cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) + sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n)))) * (1 + w * cos(k * 2 * pi * (i + 0.5) / n + ph)), cy + ry * sin(2 * pi * (i + 0.5) / n) * ((1 - t) + t / sqrt(sqrt(cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) * cos(2 * pi * (i + 0.5) / n) + sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n) * sin(2 * pi * (i + 0.5) / n)))) * (1 + w * cos(k * 2 * pi * (i + 0.5) / n + ph))) for i in range(n)]
+def ball(rx, ry, rz, s=10, r=6) = sphere(1, segs=s, rings=r) | scale(rx, ry, rz)
+# lens: острый лепесток (шрам, глаз, лист)
+def lens(l, w) = [(-l, 0), (-l * 0.3, -w), (l * 0.35, -w * 0.8), (l, 0), (l * 0.3, w), (-l * 0.35, w * 0.8)]
+# face: рисунок в XY положить на лицо или грудь: x вправо от зрителя, y вверх, выдавлено к зрителю. Глубина от y=-d0 до y=-d1
+def face(shape, d0, d1, z) = extrude2d(shape, d0, d1) | rot(90, 0, 0) | move(0, 0, z)
+# tube_to: трубка по точкам, на конце тоньше в e раз
+def tube_to(path, r, e=0.4, s=6) = sweep(circle2d(r, segs=s), path, scale_end=e)
+# tuft: прядь или коготь из точки, сдвиг (dx, dy, dz), острый конец
+def tuft(x, y, z, dx, dy, dz, r) = sweep(circle2d(r, segs=5), [(x, y, z), (x + dx * 0.55, y + dy * 0.75, z + dz * 0.5), (x + dx, y + dy, z + dz)], scales=[1.0, 0.85, 0])
+# belt: пояс вокруг тела на высоте z: полуоси, высота h, наклон в градусах
+def belt(rx, ry, z, h, tilt=0, n=12) = loft([(-h / 2, ring(rx, ry, 0, n)), (-h * 0.2, ring(rx + 0.05, ry + 0.05, 0, n)), (h * 0.2, ring(rx + 0.05, ry + 0.05, 0, n)), (h / 2, ring(rx, ry, 0, n))]) | rot(0, tilt, 0) | move(0, 0, z)
+# buckle: рамка на животе или груди, наружу по -Y
+def buckle(w, h, y, z) = rect2d(w, h, r=w * 0.15, segs=2) | cut2d(rect2d(w * 0.55, h * 0.5)) | extrude2d(0, 0.08) | rot(90, 0, 0) | move(0, y, z)
+# trim: тесьма по точкам
+def trim(path, w=0.07) = sweep(rect2d(w, w), path)
+# ribbon: свисающая лента: от (x0, y0, z0) к (x1, y1, z1), ширина w
+def ribbon(x0, y0, z0, x1, y1, z1, w) = sheet([[(x0 + (x1 - x0) * i / 4 + (j - 1.5) * w / 3, y0 + (y1 - y0) * i / 4 + 0.035 * (1 - 2 * (j % 2)) * min(1, i / 2), z0 + (z1 - z0) * i / 4 - 0.02 * j) for j in range(4)] for i in range(5)], t=0.045)
+# fist: левый кулак, запястье в нуле, пальцы вниз. Оружие в нём лежит вперёд-назад (вдоль Y)
+_finger = [(0.6, -0.55), (0.66, -1.0), (0.48, -1.32), (-0.3, -1.36), (-0.6, -1.14), (-0.66, -0.66), (-0.5, -0.46), (0, -0.5)]
+def finger(y, w, s) = extrude2d(_finger, -w / 2, w / 2) | scale(s, s, 1) | rot(90, 0, 0) | move(0, y, 0)
+def fist_palm(k) = loft([(-1.05, ring(0.56, 0.68, -0.02, 8, 0.7)), (-0.6, ring(0.62, 0.74, -0.02, 8, 0.7)), (-0.15, ring(0.56, 0.6, 0, 8, 0.5)), (0.12, ring(0.5, 0.48, 0, 8, 0.3))]) | scale(k, k, k)
+def fist_fingers(k) = union([finger(-0.56, 0.37, 1.0), finger(-0.185, 0.36, 1.06), finger(0.185, 0.36, 1.03), finger(0.55, 0.34, 0.95)]) | scale(k, k, k)
+def fist_thumb(k) = sweep(circle2d(0.26, segs=6), [(0.22, -0.5, -0.12), (0.1, -0.82, -0.5), (-0.28, -0.88, -0.86), (-0.66, -0.6, -0.96)], scales=[0.8, 1.05, 1.0, 0.65]) | scale(k, k, k)
+# blade: клинок вверх по Z, остриём в z1: ширина w (вдоль Y), толщина t
+def blade(z0, z1, w, t) = loft([(z0, [(-t, 0), (0, -w), (t, 0), (0, w)]), (z0 + (z1 - z0) * 0.75, [(-t * 0.8, 0), (0, -w * 0.85), (t * 0.8, 0), (0, w * 0.85)]), (z1, [(-0.004, 0), (0, -0.006), (0.004, 0), (0, 0.006)])], segs=8, exact=true)

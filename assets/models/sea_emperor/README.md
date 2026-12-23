@@ -11,6 +11,7 @@
 | `sea_emperor.sculta` | сама модель, форму правим здесь |
 | `build.py`, `blender_template.py` | собирают скрипт для Blender из модели |
 | `to_luau.py` | режет модель по суставам и пишет `src/shared/HodrekMesh.luau` для игры |
+| `../../../tools/model/pack.py` | упаковка треугольников, общая для всех моделей |
 | `check.py`, `preview.py` | проверка экспорта и картинки |
 
 ## В Blender

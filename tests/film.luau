@@ -1,5 +1,6 @@
 -- Записывает скилл или катсцену героя для рисования: lune run tests/film.luau Герой файл.bin что [от] [до]
--- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон).
+-- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
+-- sheet (восемь видов: стойка, лицо, портрет из меню, бег). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока), TOUCH=1 (телефон), FPS, EYE=side|front|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -106,6 +107,11 @@ end
 
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
+if not hero then
+	assert(S:FindFirstChild(HERO), "no hero and no model named " .. HERO)
+	hero = { look = { mesh = HERO, hair = "none", hc = "4A3A34", skin = "E8B48C", top = "3E6E8E", bot = "4B4640", acc = "EDB544" }, element = next(Heroes.Elements), skills = {} }
+	Rig.loadMesh(HERO)
+end
 local char, skin, rig
 if E.body then
 	E.player:LoadCharacter()
@@ -127,7 +133,8 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" then buildGround() end
+local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
 local function tick(dt)
@@ -140,7 +147,7 @@ local function tick(dt)
 	if rig then
 		local fy = E.floorAt and E.floorAt(feet.Position) or 1000
 		if fy < feet.Position.Y - 0.01 then feet += V3.new(0, math.max(fy - feet.Position.Y, -45 * dt), 0) end
-		local cfs = rig:step(move, feet, 0)
+		local cfs = rig:step(move, feet, speed)
 		for i, p in rig.parts do p.CFrame = cfs[i] end
 		if skin then Fx.Avatar.place(skin, rig.frames, feet * CF.new(0, rig.lift or 0, 0)) end
 	end
@@ -325,16 +332,32 @@ local function run(from, till, each)
 		end
 	end
 end
-if WHAT == "model" then
+if WHAT == "model" or WHAT == "sheet" then
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(60, 1, 60), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 36
 	for _ = 1, 60 do tick(1 / 60) end
 	local k = SIZE
-	run(T0 or 0, T1 or 1, function(t)
+	if WHAT == "sheet" then
+		-- вид: откуда, куда, угол камеры, скорость героя. Портрет: та же камера, что в Ui.luau
+		local dt = 1 / 60
+		for _, v in {
+			{ V3.new(-4.4, 4.6, -12.2), V3.new(0, 2.9, 0), 36, 0 }, { V3.new(0, 3.4, -13), V3.new(0, 2.9, 0), 36, 0 },
+			{ V3.new(13, 3.6, 0), V3.new(0, 2.9, 0), 36, 0 }, { V3.new(3.6, 4.6, 12.4), V3.new(0, 2.9, 0), 36, 0 },
+			{ V3.new(-1.2, 4.9, -6), V3.new(0, 4.5, 0), 26, 0 }, { V3.new(2.2, 5.2, -8.2), V3.new(0, 4.5, 0), 30, 0 },
+			{ V3.new(-8, 4.2, -10), V3.new(0, 2.9, 0), 36, 22 }, { V3.new(8, 6, 10), V3.new(0, 2.9, 0), 36, 22 },
+		} do
+			speed = v[4]
+			-- бежит по-настоящему, чтобы плащ и ленты отставали
+			for _ = 1, 50 do feet += V3.new(0, 0, -speed * dt); base = feet.Position; tick(dt) end
+			cam.FieldOfView = v[3]
+			cam.CFrame = CF.lookAt(base + v[1] * k, base + v[2] * k)
+			record()
+		end
+	else run(T0 or 0, T1 or 1, function(t)
 		local a = -0.35 + t / (T1 or 1) * math.pi * 2
 		local far = EYE == "far" and 17 or 13
 		cam.CFrame = CF.lookAt(base + V3.new(math.sin(a) * far * k, 4.6 * k, -math.cos(a) * far * k), base + V3.new(0, (EYE == "far" and 4.2 or 3.3) * k, 0))
-	end)
+	end) end
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)

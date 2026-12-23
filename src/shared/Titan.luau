@@ -1,19 +1,18 @@
 -- HODREK, Faultline Titan: тело, бисенто и позы. Подключается из Rig (там же общие помощники).
 -- Модель «Морской император»: белый капитанский плащ, бандана с якорем, белые усы и борода, кушак, шрамы. Настоящая сетка лежит в HodrekMesh
--- (исходник в assets/models/sea_emperor), собирает её MeshKit. Пока она не готова или выключена, тело складывается из обычных деталей (simple).
+-- (исходник в assets/models/sea_emperor), собирает и надевает её MeshBody. Пока она не готова или выключена, тело складывается из обычных деталей (simple).
 -- Чем отличается от других моделей: у него гнутся локти и колени (суставы fore, shin, foot), а ступни сами стоят на земле.
 -- Бисенто живёт отдельно от рук (сустав bis): её держат, втыкают в землю или крутят над головой.
 -- Плащ (суставы coat*) снимается: в катсцене герой его рвёт. Низ плаща и пустые рукава качаются сами.
 return function(Rig, tools)
-	local add, chainStep, K, DANCES, S = tools.add, tools.chainStep, tools.K, tools.DANCES, tools.Shapes
+	local add, K, DANCES, S = tools.add, tools.K, tools.DANCES, tools.Shapes
 	local CF, V, ANG, rad = CFrame.new, Vector3.new, CFrame.Angles, math.rad
 	local PI, TAU = math.pi, math.pi * 2
 	local M = Enum.Material
 	local METAL, CLOTH, LEATHER, NEON, WOOD = { mat = M.Metal }, { mat = M.Fabric }, { mat = M.Leather }, M.Neon, { mat = M.Wood }
 	local BALL, CYL = Enum.PartType.Ball, Enum.PartType.Cylinder
 	-- скелет модели: где плечи, локти, колени, пята и кончик бисенто (в единицах модели)
-	local MeshKit, Model = require(script.Parent.MeshKit), require(script.Parent.HodrekMesh)
-	local B = Model.build
+	local B = require(script.Parent.HodrekMesh).build
 	local BUTT, TIP = B.butt, B.tip
 	local GRIP = 1.12 -- от локтя до середины кулака
 	local HOLD = -0.9 -- в покое клинок развёрнут плашмя к зрителю
@@ -35,28 +34,6 @@ return function(Rig, tools)
 		local side = math.abs(dir.X) > 0.9 and V(0, 0, 1) or V(1, 0, 0)
 		local look = side:Cross(dir).Unit
 		return add(self, joint, V(w, up.Magnitude * 1.06, d), CFrame.fromMatrix((a + b) / 2, dir:Cross(look), dir, look), color, o)
-	end
-
-	---------------------------------------------------------------------------
-	-- СЕТКА: куски из MeshKit встают на суставы. Возвращает детали, которые красит сама игра
-	local FINISH = { matte = M.SmoothPlastic, metal = M.Metal, edge = M.Metal, scar = M.SmoothPlastic, eye = M.SmoothPlastic, gem = NEON }
-	local function mesh(self)
-		local s = self.scale
-		for _, k in MeshKit.kits do
-			local p = k.part:Clone()
-			p.Size, p.Material, p.Color = k.size * s, FINISH[k.finish], Color3.new(1, 1, 1)
-			-- тень только у крупного: она дорогая
-			p.CastShadow = k.size.Magnitude > 1.2 and k.finish ~= "scar"
-			p.Parent = self.model
-			table.insert(self.parts, p)
-			table.insert(self.joints, k.joint)
-			table.insert(self.offsets, CF(k.at * s))
-			if k.finish == "edge" then
-				table.insert(self.steelEdge, p)
-			elseif self.lit[k.finish] then
-				table.insert(self.lit[k.finish], p)
-			end
-		end
 	end
 
 	---------------------------------------------------------------------------
@@ -280,18 +257,13 @@ return function(Rig, tools)
 		-- lit: что разгорается от силы. Шрамы и глаза в покое обычные, камень на бисенто светится всегда
 		self.lit, self.steelEdge, self.chains = { scar = {}, eye = {}, gem = {} }, {}, {}
 		self.wide, self.high = B.shoulderX - 1.4, B.shoulderY - 0.6
-		if MeshKit.ready then
-			mesh(self)
+		if Rig.meshReady(look) then
+			self:wear(look.mesh)
 		else
 			simple(self, look)
 		end
 		self.dancerOn, self.titanOn, self.heat = true, true, 0
 	end
-	-- какая модель выйдет сейчас: Main.client пересобирает героя, когда сетка готова
-	function Rig.meshReady()
-		return MeshKit.ready
-	end
-	task.spawn(MeshKit.load, Model)
 
 	---------------------------------------------------------------------------
 	-- СТОЙКА: тяжёлая, широкая. Правая держит бисенто рядом, левый кулак у бедра, грудь дышит
@@ -403,20 +375,7 @@ return function(Rig, tools)
 		end
 		-- at: точка подвеса, len: длина, p0..p1: качание вперёд и назад, r0..r1: в стороны (радианы)
 		local function hang(name, at, len, p0, p1, r0, r1)
-			local c = self.chains[name]
-			if not c then
-				c = { n = 2, damp = 0.9, grav = 34, p = {}, o = {} }
-				self.chains[name] = c
-			end
-			if wind > 0.01 and c.p[2] and dt > 0 then
-				-- порыв от удара: всё поднимается и бьётся
-				local w = UP * (1 + 0.6 * math.noise(ph * 4, at.X, 1)) - torso.LookVector * (1.2 + 0.5 * math.noise(ph * 3, at.X, 5)) + torso.RightVector * math.noise(ph * 3, 9, at.X) * 0.8
-				c.o[2] -= w * wind * s * step * 2.4
-			end
-			local pts = chainStep(c, (torso * CF(at * s)).Position, step, len * s)
-			local d = torso:VectorToObjectSpace(pts[2] - pts[1]).Unit
-			local down = math.max(0.05, -d.Y)
-			J[name] = torso * CF(at * s) * ANG(-math.clamp(math.atan2(d.Z, down), p0, p1), 0, math.clamp(math.atan2(d.X, down), r0, r1))
+			self:hang(name, torso, at, len, p0, p1, r0, r1, step, wind)
 		end
 		hang("coatL", V(-B.sleeve.X, B.sleeve.Y, B.sleeve.Z), 2.2, -0.35, 1.2, -0.9, 0.04)
 		hang("coatR", B.sleeve, 2.2, -0.35, 1.2, -0.04, 0.9)

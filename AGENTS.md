@@ -49,12 +49,14 @@
 
 ## Где что лежит
 
-- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетку в игре), `Fmt` (числа).
+- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
 - `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `MoonScene`, `TsunamiScene`), `Drop` (всё, что лежит на земле, падает вместе с ней).
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
 - `tests`: имитация Roblox на Lune и бот.
-- `tools/film.py`: видео и раскадровка скилла без Studio, например `python3 tools/film.py Hodrek 1 папка/имя` (ещё `scene` и `model`). Внутри `tests/film.luau` и `tools/film.c`. Готовые видео в репозиторий не клади.
+- `tools/film.py`: видео и раскадровка скилла без Studio, например `python3 tools/film.py Hodrek 1 папка/имя` (ещё `scene`, `model` и `sheet`). Внутри `tests/film.luau` и `tools/film.c`. Готовые видео в репозиторий не клади.
+- `tools/model`: 3D-модели героев. `model.py new|build|look Имя` делает из текста `src/shared/ИмяMesh.luau` и показывает героя с восьми сторон, `forms.sculta` (общие формы), `base` и `warden` (образцы).
+- `.claude/skills/hero-model`: порядок работы над моделью и все грабли. Просят сделать или поправить модель: сначала прочитай `SKILL.md` оттуда. Claude находит его сам, Codex открывает руками.
 - `DigForHeroes.rbxl`: готовая сборка. Руками не правится.
 
 ## Диски на компьютере владельца
