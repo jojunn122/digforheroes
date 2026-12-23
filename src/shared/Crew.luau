@@ -996,6 +996,34 @@ return function(Rig, tools)
 		J.robeF = pel * CF(0, -0.7 * s, -0.45 * s) * ANG(A.F, 0, 0)
 		J.robeB = pel * CF(0, -0.7 * s, 0.45 * s) * ANG(-A.B, 0, 0)
 	end
+	---------------------------------------------------------------------------
+	-- NPC у дороги: только стойка и приветствие (Life.ENTER), драться им не с кем
+	GRIPS.smith, GRIPS.navigator, GRIPS.merchant = { rest = "R" }, { rest = "L" }, { rest = "R" }
+	-- кузнец покачивает молотом, широко стоит, борода вздыхает вместе с ним
+	IDLE.smith = function(_, ph)
+		local b, tap = math.sin(ph * 0.8), math.max(0, math.sin(ph * 1.6)) ^ 3
+		return {
+			y = -0.06 + 0.02 * b, lean = 0.02 - 0.03 * b, head = -0.02 + 0.03 * b, tw = 0.12 + 0.05 * math.sin(ph * 0.4), sL = 0.2, sR = 0.2, lL = 0.08, lR = -0.06, kL = 0.05, kR = 0.05,
+			aL = -0.3, oL = 0.75, eL = 1.7, iL = 1.1, aR = 0.55 + 0.05 * tap, oR = 0.2, eR = 1.25 + 0.25 * tap, wpR = 0.75 + 0.45 * tap, wyR = 0.35, wrR = 0,
+		}
+	end
+	-- навигатор держит карту перед собой, поглядывает то в неё, то на горизонт
+	IDLE.navigator = function(_, ph)
+		local b = math.sin(ph * 0.75)
+		local far = math.clamp(math.sin(ph * 0.32) * 4, -1, 1) * 0.5 + 0.5 -- 1: смотрит вдаль
+		return {
+			y = -0.03 + 0.015 * b, lean = 0.05 - 0.08 * far, head = -0.28 + 0.4 * far, tw = -0.12 + 0.2 * far, roll = 0.02 * b, sL = 0.1, sR = 0.13, lR = 0.14, kR = 0.16,
+			aL = 0.62, oL = -0.12, eL = 1.15, iL = 0.2, wpL = 0.45, wyL = -0.1, aR = 0.2 + 2.1 * far, oR = 0.3 + 0.35 * far, eR = 1.2 + 0.75 * far, iR = 0.8 * (1 - far),
+		}
+	end
+	-- торговец пританцовывает и показывает склянку покупателю
+	IDLE.merchant = function(_, ph)
+		local b, sw = math.sin(ph * 1.5), math.sin(ph * 0.75)
+		return {
+			y = -0.05 + 0.04 * math.abs(sw), lean = 0.1 + 0.02 * b, head = 0.05 * b, tw = 0.16 * sw, roll = 0.05 * sw, sL = 0.12, sR = 0.12, lL = 0.06, lR = -0.06, kL = 0.12, kR = 0.12,
+			aL = 0.6 + 0.08 * b, oL = 0.35, eL = 1.35, iL = 0.7, aR = 1.05 + 0.08 * b, oR = 0.35, eR = 1.25, wpR = 1.35, wyR = 0.2 * sw, wrR = 0,
+		}
+	end
 	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света
 	for kind, hold in {
 		moonfall = function(w) return { w + S.MoonDraw - 0.2, w + S.MoonSheath + 0.1, "draw" } end,

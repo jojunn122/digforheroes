@@ -1,0 +1,127 @@
+{
+ "paints": {
+  "White": [
+   "FFFFFF",
+   "C2CAD6"
+  ],
+  "Dark": [
+   "17161C",
+   "0A0A0E"
+  ],
+  "Skin": [
+   "F6D0AE",
+   "B07A58"
+  ],
+  "SkinD": [
+   "DCA884",
+   "946046"
+  ],
+  "Blush": [
+   "F29A84",
+   "C4705C"
+  ],
+  "Robe": [
+   "B8264A",
+   "4E0C24"
+  ],
+  "RobeD": [
+   "7A1632",
+   "360818"
+  ],
+  "Gold": [
+   "F6C450",
+   "8A5A1A"
+  ],
+  "Teal": [
+   "2AA89A",
+   "0E4E50"
+  ],
+  "Leather": [
+   "A06A3C",
+   "4A2A14"
+  ],
+  "LeatherD": [
+   "6E4426",
+   "2E1A0C"
+  ],
+  "Pants": [
+   "4A3A5E",
+   "1C1428"
+  ],
+  "Shoe": [
+   "6A3A7A",
+   "2A1434"
+  ],
+  "Hair": [
+   "5A2A1E",
+   "260E0A"
+  ],
+  "Green": [
+   "4FB04A",
+   "1E5A28"
+  ],
+  "Glass": [
+   "7CF0B0",
+   "2A9A6E"
+  ],
+  "Pink": [
+   "FF8AC8",
+   "A83A7C"
+  ],
+  "Fish": [
+   "8AB8E0",
+   "34587E"
+  ],
+  "Cork": [
+   "C89A62",
+   "74502C"
+  ],
+  "Glow": [
+   "FFD76A",
+   "FFB43B",
+   "gem"
+  ]
+ },
+ "follow": {
+  "hood": {
+   "of": "head",
+   "at": [
+    0,
+    0,
+    4.4
+   ]
+  },
+  "pack": {
+   "of": "torso",
+   "at": [
+    0,
+    1.0,
+    3.2
+   ]
+  },
+  "lamp": {
+   "of": "torso",
+   "at": [
+    1.3,
+    1.0,
+    3.9
+   ],
+   "sway": [
+    20,
+    25,
+    0.6
+   ]
+  },
+  "handR": {
+   "of": "fistR",
+   "at": [
+    -1.36,
+    0,
+    1.87
+   ],
+   "gear": true,
+   "own": true
+  }
+ },
+ "simple": {}
+}

@@ -538,7 +538,9 @@ local function addNpc(key, part)
 			if dungeon or Ui.busy then
 				return
 			end
-			r.rig:castSkill()
+			if not r.rig:show("enter") then
+				r.rig:castSkill()
+			end
 			Fx.sound("ui")
 			say(part, npc.lines[math.random(1, #npc.lines)])
 			Ui.openNpc(npc.panel, part)
@@ -655,12 +657,12 @@ local function mobLook(kind, hero)
 	local el = Heroes.Elements[hero.element]
 	local dark = el[1]:Lerp(Color3.fromHex("1A1622"), 0.55)
 	if kind == "slime" then
-		return { slime = true }
+		return { beast = "blob", mesh = "BlobMesh", slime = true }
 	elseif kind == "golem" then
 		local stone = Color3.fromHex("6C7080"):Lerp(el[1], 0.25)
-		return { hair = "none", hc = dark, skin = stone, top = stone:Lerp(Color3.new(), 0.25), bot = dark, acc = el[1], evil = true, glow = true }
+		return { beast = "golem", mesh = "GolemMesh", hair = "none", hc = dark, skin = stone, top = stone:Lerp(Color3.new(), 0.25), bot = dark, acc = el[1], evil = true, glow = true }
 	end
-	return { hair = "horns", hc = dark, skin = el[1]:Lerp(Color3.new(1, 1, 1), 0.15), top = dark, bot = dark, acc = el[2], evil = true }
+	return { beast = "imp", mesh = "ImpMesh", hair = "horns", hc = dark, skin = el[1]:Lerp(Color3.new(1, 1, 1), 0.15), top = dark, bot = dark, acc = el[2], evil = true }
 end
 
 local function addMob(info)
@@ -668,9 +670,9 @@ local function addMob(info)
 	local boss = info.kind == "boss" or info.kind == "colossus"
 	local look
 	if info.kind == "colossus" then
-		look = { colossus = true }
+		look = { beast = "colossus", mesh = "ColossusMesh", colossus = true }
 	elseif info.kind == "crab" then
-		look = { crab = true }
+		look = { beast = "crab", mesh = "CrabMesh", crab = true }
 	else
 		look = boss and hero.look or mobLook(info.kind, hero)
 	end
@@ -708,6 +710,7 @@ local function addMob(info)
 	Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * math.min(info.scale, 3) } }, dungeon.colors, "smash")
 end
 
+local dying = {} -- мобы, которые доигрывают смерть
 local function dropMob(id, boom)
 	local m = dungeon and dungeon.mobs[id]
 	if m then
@@ -715,11 +718,35 @@ local function dropMob(id, boom)
 		if boom then
 			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * math.min(m.scale, 3) } }, dungeon.colors, "smash")
 		end
+		if boom then
+			-- своя смерть: ещё немного видно, но в бою его уже нет
+			local left = m.rig:die()
+			if m.bar then
+				m.bar.Parent.Parent.Enabled = false
+			end
+			if left > 0 then
+				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left })
+				return
+			end
+		end
 		m.rig:destroy()
+	end
+end
+local function stepDying(dt)
+	for i = #dying, 1, -1 do
+		local d = dying[i]
+		d.left -= dt
+		if d.left <= 0 then
+			table.remove(dying, i)
+			d.rig:destroy()
+		else
+			workspace:BulkMoveTo(d.rig.parts, d.rig:step(dt, d.at, 0), Enum.BulkMoveMode.FireCFrameChanged)
+		end
 	end
 end
 
 local function stepMobs(dt)
+	stepDying(dt)
 	if not dungeon then
 		return
 	end

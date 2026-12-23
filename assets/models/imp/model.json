@@ -1,0 +1,21 @@
+{
+  "paints": {
+    "Scale":  ["5C8FD6", "1D2F66"],
+    "ScaleD": ["3A5FA6", "14204A"],
+    "Belly":  ["F2DFC0", "9A7F6A"],
+    "BellyD": ["C9AC8A", "6E5442"],
+    "Fin":    ["FF8656", "9A2F3A"],
+    "Bone":   ["F6EEDA", "9A8C78"],
+    "Ink":    ["1A1826", "07060C"],
+    "Rag":    ["A2423E", "4A1420"],
+    "RagD":   ["7C2E32", "360E18"],
+    "Gold":   ["F2C04A", "7E4A14", "metal"],
+    "Eye":    ["FFE680", "FFB43B", "gem"],
+    "Glow":   ["FFE680", "FFB43B", "gem"]
+  },
+  "follow": {
+    "lure": { "of": "head", "at": [0, -0.4, 5.2], "own": true },
+    "cut": { "of": "armR", "at": [-1.38, 0, 1.84] },
+    "tailI": { "of": "torso", "at": [0, 0.4, 2.1], "own": true }
+  }
+}

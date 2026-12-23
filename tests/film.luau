@@ -43,6 +43,15 @@ local function seq(k, t)
 	return k[#k].Value
 end
 
+-- собираем только нужную модель: остальные в кадр не попадут, а времени берут много
+do
+	local Sh = game.ReplicatedStorage.Shared
+	local Kit, List = E.req(Sh.MeshKit), E.req(Sh.Heroes)
+	local h = List.ById[HERO]
+	local want = h and h.look.mesh or HERO
+	local load = Kit.load
+	Kit.load = function(name, ...) if name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+end
 E.join()
 E.camFixed = true
 local V3, CF, C3 = E.env.Vector3, E.CF, E.env.Color3
@@ -108,6 +117,12 @@ end
 
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
+if Rig.Beasts[HERO] then
+	-- моб: blob imp golem crab colossus. Своя стихия: EL=имя
+	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], [HERO == "blob" and "slime" or HERO] = HERO ~= "imp" and HERO ~= "golem" or nil, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
+	Rig.loadMesh(Rig.Beasts[HERO])
+end
+for _, n in E.req(S.Npcs).List do if n.id == HERO then hero = { look = n.look, element = next(Heroes.Elements), skills = {} } end end
 if not hero then
 	assert(S:FindFirstChild(HERO), "no hero and no model named " .. HERO)
 	hero = { look = { mesh = HERO, hair = "none", hc = "4A3A34", skin = "E8B48C", top = "3E6E8E", bot = "4B4640", acc = "EDB544" }, element = next(Heroes.Elements), skills = {} }
@@ -379,6 +394,23 @@ elseif WHAT == "jab" then
 		local f = feet.Position
 		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or V3.new(-7, 4.4, -9)
 		cam.CFrame = CF.lookAt(f + e * SIZE, f + V3.new(0, 3, -0.8) * SIZE)
+	end)
+elseif WHAT == "beast" then
+	-- моб: стоит 0-0.8, идёт до 2, удар 2.2, боль 3.0, скилл 3.4, смерть 5
+	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("B9A07A"); fl.Parent = ground; cells[0] = {}
+	cam.FieldOfView = 40
+	for _ = 1, 40 do tick(1 / 60) end
+	local done = {}
+	local function once(k, t, at, f) if t >= at and not done[k] then done[k] = true; f() end end
+	run(T0 or 0, T1 or 6.5, function(t)
+		speed = t > 0.8 and t < 2 and 10 or 0
+		feet += V3.new(0, 0, -speed / 60)
+		once("bite", t, 2.2, function() rig:punch() end)
+		once("hurt", t, 3.0, function() rig:hurt(1) end)
+		once("cast", t, 3.4, function() rig:castSkill() end)
+		once("die", t, 5, function() rig:die() end)
+		local f = feet.Position
+		cam.CFrame = CF.lookAt(f + V3.new(-6.5, 5, -10) * SIZE, f + V3.new(0, 2.4, 0) * SIZE)
 	end)
 elseif WHAT == "life" then
 	-- прыжок с приземлением (0-0.8), боль (1.3), выход (1.8), победа (4.0): см. shared/Life

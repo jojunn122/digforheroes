@@ -204,6 +204,21 @@ return function(Rig, tools)
 		})
 	end
 
+	-- приветствие NPC, когда с ним заговорили
+	function ENTER.smith(self)
+		local up = { y = 0.02, lean = -0.16, head = 0.15, tw = -0.4, aR = 2.6, oR = 0.35, eR = 0.8, wpR = 1.6 }
+		return act(self, { steps = { { 0.62, "R", 0.8 } } }, { { 0 }, { 0.35, up, "slow" }, { 0.48, up, "hold" }, { 0.6, { y = -0.25, lean = 0.3, tw = 0.35, aR = 1.05, oR = 0.05, eR = 0.3, wpR = -0.25 }, "snap" }, { 0.72, { y = -0.25, lean = 0.3, tw = 0.35, aR = 1.05, oR = 0.05, eR = 0.3, wpR = -0.25 }, "hold" }, { 1.0, { lean = -0.12, head = 0.2 }, "over" }, { 1.5, {}, "slow" } })
+	end
+	function ENTER.navigator(self)
+		-- снял бы шляпу, да руки заняты: честь двумя пальцами и поклон
+		return act(self, {}, { { 0 }, { 0.3, { aR = 2.35, oR = 0.55, eR = 2.0, iR = 0, tw = -0.15, head = 0.05, lean = -0.06 }, "out" }, { 0.5, { aR = 2.35, oR = 0.55, eR = 2.0, iR = 0, tw = -0.15, head = 0.05, lean = -0.06 }, "hold" }, { 0.65, { aR = 1.7, oR = 0.9, eR = 0.5, iR = 0, tw = 0.2, lean = 0.1, head = 0.1 }, "snap" }, { 1.0, { aR = 1.65, oR = 0.92, eR = 0.45, iR = 0, tw = 0.2, lean = 0.12, head = 0.1 }, "hold" }, { 1.5, {}, "slow" } })
+	end
+	function ENTER.merchant(self)
+		-- развёл руками: смотри, сколько всего
+		local wide = { y = -0.1, lean = -0.1, head = 0.2, aL = 1.2, oL = 1.0, eL = 0.4, iL = 0, aR = 1.4, oR = 0.9, eR = 0.4, wpR = 1.5, sL = 0.2, sR = 0.2 }
+		return act(self, { steps = { { 0.3, "L", 0.4 } } }, { { 0 }, { 0.18, { y = -0.25, lean = 0.3, aL = 0.9, oL = -0.2, eL = 1.8, aR = 0.9, oR = -0.1, eR = 1.8 }, "slow" }, { 0.36, wide, "over" }, { 0.9, with(wide, { roll = 0.08 }), "hold" }, { 1.4, {}, "slow" } })
+	end
+
 	---------------------------------------------------------------------------
 	-- прыжок, полёт и приземление. base: стойка или бег. inAir: точный ответ от Humanoid (Main), без него судим по скорости ступней
 	function Rig:life(dt, feet, base)
@@ -286,11 +301,16 @@ return function(Rig, tools)
 		end
 		return P
 	end
+	-- босс данжа побеждён: выдохнул и опустился на колено. Одинаково у всех, оружие остаётся в руке
+	local function yield(self)
+		local knee = { y = -0.6, z = 0.2, lean = 0.75, head = -0.45, tw = 0.2, lL = 1.25, kL = 1.35, lR = -0.35, kR = 1.5, sL = 0.12, sR = 0.12, aL = 0.75, oL = 0.15, eL = 0.5 }
+		return act(self, { steps = { { 0.42, "R", 1.2 } } }, { { 0 }, { 0.14, { lean = -0.4, head = 0.4, z = 0.25, oL = 0.9 }, "out" }, { 0.42, knee, "snap" }, { 1.2, with(knee, { lean = 0.85 }), "hold" } })
+	end
 	-- победа и выход. Скилл или шаг прерывают их сразу
 	function Rig:show(name)
 		local who = self.crewOn or self.titanOn and "titan"
-		local make = (name == "win" and WIN or ENTER)[who]
-		if not make or self.dancing or self.swing or self.riding then
+		local make = name == "fall" and yield or (name == "win" and WIN or ENTER)[who]
+		if not who or not make or self.dancing and name ~= "fall" or self.swing or self.riding then
 			return false
 		end
 		local keys = make(self)

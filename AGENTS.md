@@ -49,7 +49,7 @@
 
 ## Где что лежит
 
-- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Crew` (герои с локтями и коленями: стойки, бег, удар ЛКМ, оружие в кисти), `Moves` (приёмы движения: доли удара, волна силы, следы, отставание), `Dances` (позы всех скиллов, кроме катсцен), `Life` (прыжок, приземление, боль, победа, выход), `Fmt` (числа).
+- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Crew` (герои с локтями и коленями: стойки, бег, удар ЛКМ, оружие в кисти), `Moves` (приёмы движения: доли удара, волна силы, следы, отставание), `Dances` (позы всех скиллов, кроме катсцен), `Life` (прыжок, приземление, боль, победа, выход), `Beast` (мобы, краб и колосс: движение и смерть), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
 - `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока: удары, стойка, бег, прыжок), `Motion` (пыль и камера в такт движению), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `MoonScene`, `TsunamiScene`), `Drop` (всё, что лежит на земле, падает вместе с ней).
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
@@ -118,6 +118,7 @@ lune run tests/mesh.luau
 lune run tests/crew.luau
 lune run tests/motion.luau
 lune run tests/life.luau
+lune run tests/beast.luau
 lune run tests/bot.luau 1500 dodge x 1
 ```
 

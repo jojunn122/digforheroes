@@ -246,11 +246,14 @@ int main(int c, char **v) {
 	fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f); float *buf = malloc(n); if (fread(buf, 1, n, f) != n) return 2; fclose(f);
 	long total = n / 4, at = 0; int count = 0; long *pos = malloc(sizeof(long) * 100000);
 	while (at < total) { pos[count++] = at; float *h = buf + at; at += 26 + (long)h[1] * 21 + (long)h[2] * 10 + (long)h[3] * 17 + (long)h[4] * 8 + (long)h[5] * 14; }
+	// KEEP=3,17,40: рисовать только эти кадры, остальные чёрные (раскадровка без видео)
+	char *keep = getenv("KEEP"); char *want = calloc(count + 1, 1);
+	if (keep) for (char *q = keep; *q; ) { long k = strtol(q, &q, 10); if (k >= 0 && k < count) want[k] = 1; if (*q) q++; } else memset(want, 1, count);
 	int B = 24; uint8_t *out = malloc((size_t)W * H * 3 * B);
 	for (int i = 0; i < count; i += B) {
 		int m = count - i < B ? count - i : B;
 		#pragma omp parallel for schedule(dynamic)
-		for (int k = 0; k < m; k++) draw(buf + pos[i + k], buf + pos[i + k] + 26, W, H, out + (size_t)k * W * H * 3);
+		for (int k = 0; k < m; k++) if (want[i + k]) draw(buf + pos[i + k], buf + pos[i + k] + 26, W, H, out + (size_t)k * W * H * 3);
 		fwrite(out, 1, (size_t)W * H * 3 * m, stdout);
 	}
 	return 0;

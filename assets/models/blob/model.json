@@ -1,0 +1,16 @@
+{
+  "paints": {
+    "Jelly":  ["3FC7B4", "0F5F6A"],
+    "JellyL": ["C8FFF4", "5FD8CC"],
+    "JellyD": ["249A94", "0B4A54"],
+    "White":  ["FFFFFF", "B8C8D6"],
+    "Ink":    ["17202E", "05070C"],
+    "Star":   ["FF8A5C", "A83A2A"],
+    "Shell":  ["E8DCC4", "8A7560"],
+    "Wood":   ["A56B3C", "4A2A14"],
+    "WoodD":  ["6E4323", "2E180A"],
+    "Iron":   ["8B95A3", "343B47"],
+    "Weed":   ["4FA04E", "1C4A28"]
+  },
+  "follow": { "hatB": { "of": "root", "at": [0.1, 0.05, 2.1], "own": true } }
+}

@@ -1,0 +1,21 @@
+{
+  "paints": {
+    "Wood":   ["B4793F", "4E2C14"],
+    "WoodD":  ["7A4A24", "2E180A"],
+    "WoodR":  ["8E4A2C", "3A170C"],
+    "Crate":  ["D2A264", "6A4420"],
+    "CrateD": ["9A6A38", "442812"],
+    "Iron":   ["7C8796", "2E3642"],
+    "Gold":   ["F0BC48", "7E4A14"],
+    "Rope":   ["E0C48C", "7A5E36"],
+    "RopeD":  ["B8965A", "5A4222"],
+    "Stone":  ["8A93A0", "383E4A"],
+    "Shell":  ["F2E2C9", "8E7A66"],
+    "Weed":   ["4FA04E", "1C4A28"],
+    "Bone":   ["F6EEDA", "9A8C78"],
+    "Ink":    ["17131C", "05040A"],
+    "Glow":   ["FFB43B", "FF7A2A", "gem"],
+    "Eye":    ["FFB43B", "FF7A2A", "gem"]
+  },
+  "follow": { "lid": { "of": "head", "at": [0, 0.48, 4.62], "own": true } }
+}

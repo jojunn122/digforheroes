@@ -16,7 +16,7 @@
 - [x] 6. Скилл `hero-animation`, `hero-model` дополнен, AGENTS.md
 - [x] 7. Полировка вида, [[RELEASE_LOOK]]
 - [x] 8. Телефон: на пике на 36% меньше деталей и частиц, таблица в [[PHONE]]
-- [ ] 9. Мобы мира 1, NPC, Coral Colossus сетками
+- [x] 9. Мобы (Bilge Blob, Reef Imp, Cargo Golem, Cannon Crab), NPC и Coral Colossus сетками, движение в `Beast`
 - [ ] 10. Все тесты, бот каждым героем x 3 сида, таблица времени мира 1
 - [ ] Отчёт: картинки, видео, таблицы
 

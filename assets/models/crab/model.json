@@ -1,0 +1,18 @@
+{
+  "paints": {
+    "Shell":  ["F0603A", "7A1E1A"],
+    "ShellL": ["FFB08A", "B8503A"],
+    "Belly":  ["FFE2BE", "A07050"],
+    "White":  ["FFFFFF", "B8C8D6"],
+    "Ink":    ["17202E", "05070C"],
+    "Iron":   ["6A7484", "242A36"],
+    "Gold":   ["F0BC48", "7E4A14"],
+    "Weed":   ["4FA04E", "1C4A28"],
+    "Glow":   ["1FC7B6", "0F7F76", "gem"]
+  },
+  "follow": {
+    "gun": { "of": "root", "at": [0, 0.42, 1.36], "own": true },
+    "clawL": { "of": "root", "at": [1.1, -0.5, 0.9], "own": true }, "clawR": { "of": "root", "at": [-1.1, -0.5, 0.9], "own": true },
+    "legsL": { "of": "root", "at": [1.0, 0.2, 0.8], "own": true }, "legsR": { "of": "root", "at": [-1.0, 0.2, 0.8], "own": true }
+  }
+}

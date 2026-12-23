@@ -58,9 +58,18 @@ def write(im, t):
     lay = lay.rotate(-t["a"], expand=True, resample=Image.BICUBIC)
     al = lay.getchannel("A").point(lambda v: int(v * t["t"])); lay.putalpha(al)
     im.paste(lay, (int(t["x"] - lay.width / 2), int(t["y"] - lay.height / 2)), lay)
-p = subprocess.Popen([exe, raw, str(W), str(H)], stdout=subprocess.PIPE)
-ff = None if a.novideo else subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", a.fps, "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out + ".mp4"], stdin=subprocess.PIPE)
+th = a.tw * H // W
+total = next(int(x.split()[1].rstrip(",")) for x in done.splitlines() if x.startswith("frames"))
 cols, rows = map(int, a.tiles.split("x"))
+n = min(cols * rows, total)
+sheet = Image.new("RGB", (cols * a.tw, rows * th))
+picks = [round(k * (total - 1) / max(1, n - 1)) for k in range(n)]
+if a.times:
+    when = [eval(t, {"__builtins__": {}}, {"h": hit}) for t in a.times.split(",")]
+    picks = [max(0, min(total - 1, round((t - float(a.t0)) * float(a.fps)))) for t in when][:cols * rows]
+env = dict(os.environ, KEEP=",".join(map(str, picks))) if a.novideo else None  # без видео рисуем только кадры раскадровки
+p = subprocess.Popen([exe, raw, str(W), str(H)], stdout=subprocess.PIPE, env=env)
+ff = None if a.novideo else subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", a.fps, "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out + ".mp4"], stdin=subprocess.PIPE)
 frames, i = [], 0
 while True:
     b = p.stdout.read(W * H * 3)
@@ -76,13 +85,6 @@ while True:
     frames.append(b); i += 1
 if ff:
     ff.stdin.close(); ff.wait()
-th = a.tw * H // W
-n = min(cols * rows, len(frames))
-sheet = Image.new("RGB", (cols * a.tw, rows * th))
-picks = [round(k * (len(frames) - 1) / max(1, n - 1)) for k in range(n)]
-if a.times:
-    when = [eval(t, {"__builtins__": {}}, {"h": hit}) for t in a.times.split(",")]
-    picks = [max(0, min(len(frames) - 1, round((t - float(a.t0)) * float(a.fps)))) for t in when][:cols * rows]
 for k, j in enumerate(picks):
     im = Image.frombytes("RGB", (W, H), frames[j]).resize((a.tw, th), Image.LANCZOS)
     ImageDraw.Draw(im).text((5, 3), f"{float(a.t0) + j / float(a.fps):.2f}", fill=(255, 60, 60), font=font("", 13))

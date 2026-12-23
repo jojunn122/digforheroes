@@ -257,6 +257,18 @@ function Rig.new(look, colors, scale)
 	local neon = Enum.Material.Neon
 	local c1, c2 = colors[1], colors[2]
 
+	if look.beast then
+		-- моб или колосс: сетка, а пока её нет, то же тело из деталей ниже. Движение: Beast.luau
+		local plain = table.clone(look)
+		plain.beast, plain.mesh = nil, nil
+		if Rig.meshReady(look) then
+			self:meshBody(look)
+		else
+			self = Rig.new(plain, colors, scale)
+		end
+		self:beastInit(look, c1, c2)
+		return self
+	end
 	if look.slime then
 		add(self, "root", V(3, 2.4, 3), CF(0, 1.2, 0), c1, { shadow = true, tr = 0.15, mat = Enum.Material.Glass })
 		add(self, "root", V(1.7, 1.3, 1.7), CF(0, 1.1, 0), c2, { mat = neon })
@@ -1670,13 +1682,14 @@ end
 function Rig:punch()
 	self.attack = 0
 	self.side = -self.side
+	self.biteT = 0
 	if self.crewOn then
 		self:jabStart()
 	end
 end
 
 function Rig:castSkill()
-	self.cast = 0
+	self.cast, self.roarT = 0, 0
 end
 
 -------------------------------------------------------------------------------
@@ -2153,7 +2166,9 @@ function Rig:step(dt, feet, speed)
 		feet = CFrame.lookAt(feet.Position, feet.Position + self.swing.dir)
 	end
 	local ph = self.phase
-	if self.slime then
+	if self.beast then
+		self:beastStep(dt, feet, speed)
+	elseif self.slime then
 		local b = math.abs(math.sin(ph * (speed > 0.5 and 1 or 0.6)))
 		local lunge = math.sin(self.attack * math.pi)
 		J.root = feet * CF(0, b * (speed > 0.5 and 1.4 or 0.25) * s, -lunge * 2 * s) * CFrame.Angles(-lunge * 0.5, 0, 0)
@@ -2307,6 +2322,7 @@ require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DAN
 require(script.Parent.Crew)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix, Moves = Moves })
 require(script.Parent.Dances)(Rig, { K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
 require(script.Parent.Life)(Rig, { K = K, Moves = Moves, mix = mix })
+require(script.Parent.Beast)(Rig, { Moves = Moves })
 
 function Rig:destroy()
 	self.dead = true
