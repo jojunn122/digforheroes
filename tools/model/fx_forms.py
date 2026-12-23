@@ -1550,6 +1550,73 @@ burst()
 flush("FxVoidMesh", "камни, иглы, круг орбит, кратер, тёмная планета, смятая земля, летучий остров")
 
 
+# ------------------------------------------------------------- SELKA, ВТОРОЙ ФАЙЛ (первый полон). clod: кубик земли, вырванный из блока. Ноль в середине верхней грани, размер 1.
+# Он треснул вкривь на острые куски, верх ровный, низ обломан. yolk: его начинка, светит в щели.
+# Резать ровно по осям нельзя: выходит подарок с лентой
+def halves(faces, n, d):
+    """выпуклое тело (список граней) режем плоскостью n*p = d. Отдаёт часть, где n*p < d"""
+    side = lambda p: sum(a * b for a, b in zip(n, p)) - d
+    out, cut = [], []
+    for f in faces:
+        q = []
+        for a, b in zip(f, f[1:] + f[:1]):
+            sa, sb = side(a), side(b)
+            if sa <= 0:
+                q.append(a)
+            if sa * sb < 0:
+                m = tuple(a[c] + (b[c] - a[c]) * sa / (sa - sb) for c in range(3))
+                q.append(m)
+                cut.append(m)
+        if len(q) > 2:
+            out.append(q)
+    if len(cut) > 2:
+        # крышка: точки среза по кругу
+        mid = [sum(p[c] for p in cut) / len(cut) for c in range(3)]
+        u = [cut[0][c] - mid[c] for c in range(3)]
+        v = (n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0])
+        dot = lambda p, w: sum((p[c] - mid[c]) * w[c] for c in range(3))
+        out.append(sorted(cut, key=lambda p: math.atan2(dot(p, v), dot(p, u))))
+    return out
+
+
+def clod(k, seed):
+    r = random.Random(seed)
+    unit = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
+    C = [(x, y, z) for x in (-0.5, 0.5) for y in (-1.0, 0.0) for z in (-0.5, 0.5)]
+    body = [[C[i] for i in f] for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    # низ обломан тремя косыми срезами
+    turn = r.uniform(0, TAU)
+    for i in range(3):
+        a = turn + TAU * i / 3 + r.uniform(-0.4, 0.4)
+        n = unit((cos(a), -r.uniform(0.7, 1.3), sin(a)))
+        body = halves(body, n, sum(q * w for q, w in zip(n, (cos(a) * 0.36, -0.72, sin(a) * 0.36))))
+    whole = lambda faces: solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+    mid = (0, -0.46, 0)
+    shrink = lambda tris, c, q: [tuple(tuple(c[i] + (p[i] - c[i]) * q for i in range(3)) for p in t) for t in tris]
+    parts = [body]
+    for i in range(3):
+        a, up = turn + 0.5 + i * 1.15 + r.uniform(-0.25, 0.25), (0.25, -0.45, 1.5)[i] + r.uniform(-0.2, 0.2)
+        n = unit((cos(a), up, sin(a)))
+        d = sum(q * w for q, w in zip(n, mid)) + r.uniform(-0.1, 0.1)
+        parts = [h for b in parts for h in (halves(b, n, d), halves(b, tuple(-c for c in n), -d)) if len(h) > 3]
+    tris = []
+    for b in parts:
+        t = whole(b)
+        pts = [p for q in t for p in q]
+        c = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
+        # щель между кусками: каждый чуть меньше и чуть отъехал от середины
+        push = [(c[i] - mid[i]) * r.uniform(0.02, 0.07) * (i != 1) for i in range(3)]
+        tris += [tuple(tuple(p[i] + push[i] for i in range(3)) for p in q) for q in shrink(t, c, 0.93)]
+    add(f"clod{k}", tris, simple=[(0, 0, 0, 0, -0.95, 0, 0.95, 0.95)])
+    add(f"yolk{k}", shrink(whole(body), mid, 0.9), simple=[(0, -0.1, 0, 0, -0.8, 0, 0.8, 0.8)])
+
+
+clod(1, 4)
+clod(2, 15)
+
+flush("FxGravityMesh", "вырванные кубики земли")
+
+
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
 # ------------------------------------------------------------- НЕБО: паутина в плоскости XY, радиус 1, середина продавлена в -Z. glass1..N: осколки, rent1: темнота за ними, net1: светлые трещины
 def sky():

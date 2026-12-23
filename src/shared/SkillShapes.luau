@@ -496,6 +496,7 @@ function S.slagFly(dist)
 	return 0.08 + dist / 62
 end
 -- ВРЕМЯ СКИЛЛОВ SELKA (секунды после замаха)
+S.Cell = CELL
 S.LiftUp, S.Crush = 0.5, 0.3 -- блоки взлетают, сжимаются в точку
 S.NeedleAt, S.NeedleGap = 1.2, 0.045 -- первая игла в земле, шаг между иглами
 S.ShoalHold, S.ShoalFly = 0.8, 0.3 -- глыба собирается над рукой, летит до земли
