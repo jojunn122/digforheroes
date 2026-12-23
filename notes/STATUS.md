@@ -10,7 +10,7 @@
 
 - [x] Skarn: [x] Frostbite Lunge, [x] Glacier Spikes, [x] Lantern Wail (дух: сетка `WraithMesh`)
 - [x] Tilda: [x] Bubble Barrage, [x] Grumble Cloud, [x] Skyfall Suds
-- [ ] Bramble: [ ] Seedling Siege, [ ] Harbor Breaker, [ ] Thousand Pip Storm
+- [x] Bramble: [x] Seedling Siege, [x] Harbor Breaker, [x] Thousand Pip Storm
 - [ ] Bozzo: [ ] Twin Spring Cannon, [ ] Heel Quake
 - [ ] Tazo: [ ] Gale Crescent, [ ] Twin Cross Cut
 - [ ] Rukko: [ ] Falling Bonfire, [ ] Carnival Cyclone, [ ] Three Suns
@@ -154,7 +154,7 @@
 - [ ] Rukko: Q/E/R с настоящей клавиатуры (в Studio нажатия от инструмента до игры не дошли, скиллы вызывал тем же запросом `skill`), звуки на слух, FPS и частицы на телефоне, покраснение блоков в пожаре (в Lune нет `GetPartBoundsInRadius`, в Studio не смотрел), босс Rukko в данже в Studio (проверен только ботом)
 
 - [ ] Bramble глазами в Studio: вид эффектов, тряска камеры, пауза на попадании, края экрана, зум прицела (вид смотрел только в кадрах `tests/shot.luau`)
-- [ ] Bramble: смена направления очереди R мышью в настоящей Studio (в Lune сервер принимает `aim`, тест проходит), звуки на слух (очередь не превращается в шум?), FPS на телефоне, кнопки на экране телефона
+- [x] Bramble: смена направления очереди R мышью в настоящей Studio (в Lune сервер принимает `aim`, тест проходит), звуки на слух (очередь не превращается в шум?), FPS на телефоне, кнопки на экране телефона
 
 - [ ] Tilda и Skarn: кнопки на экране телефона, звуки на слух, анимация в движении (были только стоп-кадры), радуга после Skyfall Suds, Bubble Barrage и Skyfall Suds у босса, FPS на телефоне
 - [ ] Skarn глазами в Studio (кадры были только из `tests/shot.luau`)

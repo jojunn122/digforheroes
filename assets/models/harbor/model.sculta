@@ -1,0 +1,36 @@
+# ОГРОМНАЯ РОГАТКА И ЯДРО (Harbor Breaker у Bramble). Живое раздвоенное дерево: кора, медные обручи, канаты, шипы, янтарные жилы.
+# Суставы: fork (корень на земле), pouch (кожаный карман), shot (ядро). Двигает client/Garden.luau. Концы рогов: (+-3.5, 0, 9.3)
+def horn(s, dx, dy, r, k0, k1) = sweep(circle2d(r, segs=8), [(s * 0.25 + dx, dy, 1.2), (s * 0.75 + dx, dy * 1.1, 2.8), (s * 2.1 + dx * k1, dy * k1, 4.6), (s * 3.1 + dx * k1, dy * k1, 6.8), (s * 3.5 + dx * k1, dy * k1, 9.3)], scales=[k0, 1.05, 0.95, 0.8, 0.72])
+fork__Bark__stump = union([loft([(-1.2, ring(1.9, 1.7, 0, 13, 0.1, 0.12, 5)), (0.1, ring(1.45, 1.3, 0, 13, 0.1, 0.12, 5, 1)), (1.1, ring(1.05, 0.95, 0, 13, 0.1, 0.09, 5, 2)), (2.2, ring(1.12, 0.82, 0, 13, 0.1, 0.06, 5, 3)), (2.9, ring(0.86, 0.56, 0, 13, 0.1))])])
+fork__Bark__hornL = horn(1, 0, 0, 0.66, 1.1, 1.0)
+fork__Bark__hornR = horn(-1, 0, 0, 0.66, 1.1, 1.0)
+# лоза вьётся вокруг рогов
+def hp(s, u) = [(s * (0.25 + 0.5 * min(1, u) + 1.35 * max(0, min(1, u - 1)) + 1.0 * max(0, min(1, u - 2)) + 0.4 * max(0, min(1, u - 3)))), (1.2 + 1.6 * min(1, u) + 1.8 * max(0, min(1, u - 1)) + 2.2 * max(0, min(1, u - 2)) + 2.5 * max(0, min(1, u - 3)))]
+def wind(s, ph, r) = sweep(circle2d(r, segs=5), [(hp(s, i / 5)[0] + s * 0.7 * cos((ph + i * 52) * pi / 180), 0.7 * sin((ph + i * 52) * pi / 180), hp(s, i / 5)[1] - 0.12 * cos((ph + i * 52) * pi / 180)) for i in range(20)], scale_end=0.5)
+fork__Bark2__twist = union([wind(1, 0, 0.21), wind(-1, 120, 0.21)])
+fork__Amber__veins = union([wind(1, 180, 0.1), wind(-1, 300, 0.1)])
+# корни-упоры
+def foot(a, l) = sweep(circle2d(0.5, segs=7), [(0.7, 0, 1.5), (1.7, 0.1, 1.1), (2.5 + l * 0.4, -0.15, 0.5), (3.2 + l, 0.1, -0.5)], scales=[1.1, 1.0, 0.8, 0.2]) | rot(0, 0, a)
+fork__Bark__feet = union([foot(-12, 0.8), foot(40, 0.1), foot(100, 0.7), foot(150, 0.2), foot(196, 0.8), foot(248, 0.2), foot(300, 0.5)])
+# медь и канаты
+def hoop(s, x, z, r, h, t) = loft([(-h / 2, circle2d(r * 0.95, segs=11)), (-h * 0.3, circle2d(r, segs=11)), (h * 0.3, circle2d(r, segs=11)), (h / 2, circle2d(r * 0.95, segs=11))]) | rot(0, s * t, 0) | move(s * x, 0, z)
+fork__Copper__hoops_LR = union([hoop(1, 1.25, 3.5, 0.84, 0.5, 40), hoop(1, 2.95, 6.4, 0.74, 0.42, 20), hoop(1, 3.52, 9.35, 0.74, 0.5, 6)])
+fork__Rope__wraps_LR = union([hoop(1, 3.3 + i * 0.045, 7.55 + i * 0.27, 0.68, 0.24, 14 + (i % 2) * 9) for i in range(5)])
+fork__Rope__belt = union([belt(1.2, 1.0, 1.55 + i * 0.27, 0.24, 6 * (1 - 2 * (i % 2))) for i in range(3)])
+# верхушки: медные рога внутрь, как у старого якоря
+fork__Copper__horns_LR = sweep(circle2d(0.42, segs=7), [(3.52, 0, 9.4), (3.6, 0, 10.0), (3.35, 0, 10.55), (2.85, 0, 10.75)], scales=[1.25, 1.0, 0.65, 0.05])
+fork__Tooth__thorns_LR = union([tuft(2.0, 0.3, 4.1, 0.7, 0.5, -0.1, 0.2), tuft(3.6, -0.2, 5.6, 0.85, -0.2, 0.35, 0.2), tuft(2.55, -0.4, 5.9, -0.5, -0.6, 0.4, 0.18), tuft(1.3, -0.6, 2.4, 0.5, -0.75, 0.1, 0.2)])
+def lf(x, y, z, a, l, w) = sheet([[(-0.05, 0, 0), (0, 0, -0.05), (0.05, 0, 0)], [(-w, -l * 0.45, 0.22 * l), (0, -l * 0.45, 0.12 * l), (w, -l * 0.45, 0.22 * l)], [(-0.04, -l, -0.05), (0, -l, -0.1), (0.04, -l, -0.05)]], t=0.09) | rot(0, 0, a) | move(x, y, z)
+fork__Leaf__leaves_LR = union([lf(2.5, 0.5, 5.2, 140, 1.5, 0.45), lf(1.6, 0.6, 3.4, 170, 1.3, 0.4), lf(3.7, 0.4, 7.3, 110, 1.4, 0.42), lf(3.9, -0.3, 6.9, 60, 1.2, 0.36), lf(1.0, -0.8, 2.0, 20, 1.3, 0.4)])
+fork__Dirt__clods = union([box(1.1, 0.7, 1.1) | rot(30, 0, 0) | move(0, -3.0, 0.2) | rot(0, 0, a) for a in [15, 70, 125, 180, 222, 275, 330]])
+# карман: толстая кожа с медными заклёпками
+pouch__Hide__cup = loft([(-0.35, bx(0.75, 0.62, 0.3)), (0.0, bx(1.05, 0.9, 0.36)), (0.5, bx(1.2, 1.0, 0.4)), (0.62, bx(1.05, 0.86, 0.36))], segs=8, exact=true) | rot(90, 0, 0)
+pouch__Copper__studs_LR = union([ball(0.2, 0.2, 0.2, 7, 5) | move(1.1, -0.35, 0.45), ball(0.2, 0.2, 0.2, 7, 5) | move(1.1, -0.35, -0.45), cyl(0.3, 0.34, segs=8) | rot(0, 90, 0) | move(1.2, -0.2, 0)])
+# ядро: старый чугун, обручи, шипы, из трещин светит янтарь
+shot__Iron__ball = ball(1.0, 1.0, 1.0, 14, 9)
+def band(ax, ay) = loft([(-0.17, circle2d(1.02, segs=16)), (-0.12, circle2d(1.1, segs=16)), (0.12, circle2d(1.1, segs=16)), (0.17, circle2d(1.02, segs=16))]) | rot(ax, ay, 0)
+shot__Iron2__bands = union([band(0, 0), band(90, 0), band(0, 90)])
+def spike(ax, az) = loft([(0.95, circle2d(0.2, segs=6)), (1.12, circle2d(0.2, segs=6)), (1.5, circle2d(0.01, segs=6))]) | rot(ax, 0, 0) | rot(0, 0, az)
+shot__Copper__spikes = union([spike(0, 0), spike(180, 0), spike(90, 0), spike(90, 90), spike(90, 180), spike(90, 270)])
+def crackl(ax, az) = sweep(rect2d(0.13, 0.2), [(0.3, 0.45, 0.86), (0.52, 0.52, 0.7), (0.5, 0.72, 0.52), (0.72, 0.62, 0.36), (0.8, 0.52, 0.3)], scales=[0.3, 1, 1, 1, 0.3]) | rot(ax, 0, 0) | rot(0, 0, az)
+shot__Amber__cracks = union([crackl(0, 0), crackl(0, 90), crackl(0, 180), crackl(0, 270), crackl(180, 0), crackl(180, 90), crackl(180, 180), crackl(180, 270)])

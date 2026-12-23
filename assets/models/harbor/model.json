@@ -1,0 +1,103 @@
+{
+ "free": true,
+ "joints": {
+  "torso": [
+   0,
+   0,
+   0
+  ]
+ },
+ "paints": {
+  "Bark": [
+   "8A5A34",
+   "24110A"
+  ],
+  "Bark2": [
+   "B07A44",
+   "3A1E10"
+  ],
+  "Amber": [
+   "FFB43B",
+   "FFB43B",
+   "gem"
+  ],
+  "Copper": [
+   "E08A4A",
+   "6A2A1E"
+  ],
+  "Rope": [
+   "E8DCC0",
+   "7A6440"
+  ],
+  "Tooth": [
+   "FFF8E6",
+   "B89A6A"
+  ],
+  "Leaf": [
+   "5FCB4E",
+   "0F4A2C"
+  ],
+  "Dirt": [
+   "7A5636",
+   "24140A"
+  ],
+  "Hide": [
+   "7A4A2A",
+   "2A140A"
+  ],
+  "Iron": [
+   "5C646E",
+   "14171C"
+  ],
+  "Iron2": [
+   "8E949C",
+   "2A2E36"
+  ]
+ },
+ "follow": {
+  "fork": {
+   "of": "torso",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "own": true
+  },
+  "pouch": {
+   "of": "torso",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "own": true
+  },
+  "shot": {
+   "of": "torso",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "own": true
+  }
+ },
+ "simple": {
+  "feet": null,
+  "clods": null,
+  "leaves": null,
+  "twist": null,
+  "stump": [
+   [
+    0,
+    0,
+    0.9,
+    2.4,
+    2.2,
+    3.4,
+    "egg"
+   ]
+  ]
+ }
+}
