@@ -1141,7 +1141,7 @@ def lump(seed, amp=0.12):
 # ------------------------------------------------------------- КОМ: корка целая, треснула, почти облетела. Радиус 0.5
 bump = lump(4)
 clod = lambda p: tuple(c * 0.5 * bump(p) for c in p)
-for i, (gap, gone, th) in enumerate(((0.05, 0, 0.06), (0.2, 0.12, 0.16), (0.36, 0.45, 0.34))):
+for i, (gap, gone, th) in enumerate(((0.1, 0, 0.06), (0.24, 0.12, 0.16), (0.38, 0.45, 0.34))):
     tris, seg = plated(clod, 15, gap, th, 7, gone)
     add(f"crust{i + 1}", tris, simple=seg)
 
@@ -1155,7 +1155,7 @@ def skull(p, up=1.0):
     return (x * k * wide * 1.05, max(-0.07, y * 0.42 + brow) * up, z * k * 1.2)
 
 
-tris, seg = plated(skull, 17, 0.09, 0.09, 3)
+tris, seg = plated(skull, 17, 0.2, 0.09, 3)
 for sx in (-1, 1):      # рога назад и вверх
     path = lambda u, sx=sx: (sx * (0.3 + 0.3 * sin(u * 2.2)), 0.16 + 0.5 * u ** 1.4, 0.12 + 0.62 * u - 0.25 * u * u)
     tris += loft(path, lambda u: 0.11 * (1 - u) ** 0.8 + 0.004, flat=0.9)
@@ -1179,7 +1179,7 @@ def hump(p):
     return (x * 0.5, max(0, y) * 0.42 - 0.02, z * 0.56)
 
 
-tris, seg = plated(hump, 14, 0.1, 0.1, 8, keep=lambda c: c[1] > 0.05)
+tris, seg = plated(hump, 14, 0.24, 0.12, 8, keep=lambda c: c[1] > 0.05)
 for i, (x, h, z) in enumerate(((0, 0.62, 0.05), (-0.2, 0.36, 0.16), (0.2, 0.36, -0.08))):
     path = lambda u, x=x, h=h, z=z: (x * (1 + 0.6 * u), 0.3 + h * u, z + 0.34 * u * u)
     tris += loft(path, lambda u, h=h: 0.26 * h * (1 - u) ** 0.7 + 0.004, out=lambda u: (1, 0, 0), flat=0.42, n=5)
@@ -1230,3 +1230,4 @@ def vent():
 vent()
 
 flush("FxMagmaMesh", "каменная корка, лавовый зверь, борозда, жерло")
+

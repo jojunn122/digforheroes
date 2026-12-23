@@ -109,14 +109,14 @@ return function(Fx)
 			barTill = os.clock() + seconds
 		end
 	end
-	-- затемнение вокруг: огонь и неон остаются яркими. Длится sec секунд, само гаснет
-	function Cine.dim(k, sec)
+	-- затемнение вокруг: огонь и неон остаются яркими. Длится sec секунд, само гаснет. tint: в какой цвет красить небо
+	function Cine.dim(k, sec, tint)
 		if not dimmer then
 			dimmer = Instance.new("ColorCorrectionEffect")
 			dimmer.Name = "CineDim"
 			dimmer.Parent = Lighting
 		end
-		dim = { t0 = os.clock(), k = calm() and k * 0.4 or k, sec = sec }
+		dim = { t0 = os.clock(), k = calm() and k * 0.4 or k, sec = sec, tint = tint }
 	end
 	-- гравитация тянет экран внутрь: угол обзора сжимается, края темнеют. Зовут каждый кадр, пока тянет. k: 0..1
 	function Cine.squeeze(k)
@@ -360,6 +360,7 @@ return function(Fx)
 			local f = math.clamp(t / 0.12, 0, 1) * math.clamp((dim.sec - t) / 0.2, 0, 1) * dim.k
 			dimmer.Enabled = t < dim.sec
 			dimmer.Brightness, dimmer.Contrast, dimmer.Saturation = -0.22 * f, 0.25 * f, 0.15 * f
+			dimmer.TintColor = dim.tint and Color3.new(1, 1, 1):Lerp(dim.tint, f / math.max(0.01, dim.k)) or Color3.new(1, 1, 1)
 			if t >= dim.sec then
 				dim = nil
 			end

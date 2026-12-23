@@ -14,7 +14,7 @@
 - [x] Bozzo: [x] Twin Spring Cannon, [x] Heel Quake
 - [x] Tazo: [x] Gale Crescent, [x] Twin Cross Cut
 - [x] Rukko: [x] Falling Bonfire, [x] Carnival Cyclone, [x] Three Suns
-- [ ] Brannok: [ ] Slag Shot, [ ] Molten Crawl, [ ] Dozen Cinders
+- [x] Brannok: [x] Slag Shot, [x] Molten Crawl, [x] Dozen Cinders
 - [ ] Selka: [ ] Needle Tide, [ ] Undertow Throw, [ ] Drifting Skerry
 - [ ] Hodrek: [ ] Skybreaker, [ ] Maelstrom Crown, [ ] Deepquake
 
