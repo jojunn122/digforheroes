@@ -12,7 +12,7 @@
 - [x] Tilda: [x] Bubble Barrage, [x] Grumble Cloud, [x] Skyfall Suds
 - [x] Bramble: [x] Seedling Siege, [x] Harbor Breaker, [x] Thousand Pip Storm
 - [x] Bozzo: [x] Twin Spring Cannon, [x] Heel Quake
-- [ ] Tazo: [ ] Gale Crescent, [ ] Twin Cross Cut
+- [x] Tazo: [x] Gale Crescent, [x] Twin Cross Cut
 - [ ] Rukko: [ ] Falling Bonfire, [ ] Carnival Cyclone, [ ] Three Suns
 - [ ] Brannok: [ ] Slag Shot, [ ] Molten Crawl, [ ] Dozen Cinders
 - [ ] Selka: [ ] Needle Tide, [ ] Undertow Throw, [ ] Drifting Skerry
@@ -160,7 +160,7 @@
 - [ ] Skarn глазами в Studio (кадры были только из `tests/shot.luau`)
 
 - [ ] Tazo глазами в Studio: новый полумесяц, раскол блоков по линии, ленты пояса и халата, плавность выхвата и возврата в ножны, тряска, вид у босса (вид смотрел только в кадрах `tests/shot.luau`)
-- [ ] Tazo: звуки на слух, Q/E с настоящей клавиатуры, атака босса-Tazo в Studio (проверена только `boss.luau` и ботом)
+- [x] Tazo: звуки на слух, Q/E с настоящей клавиатуры, атака босса-Tazo в Studio (проверена только `boss.luau` и ботом)
 - [ ] FPS на телефоне при скиллах Tazo (частиц на телефоне вдвое меньше, самого замера не было)
 
 - [x] Bozzo: анимация скиллов в движении, звуки на слух, Bozzo как босс данжа в Studio

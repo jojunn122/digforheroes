@@ -332,8 +332,8 @@ return function(Rig, tools)
 			K(w * 0.55, with(coil, { y = -0.48, tw = -0.7, lean = 0.36 }), "slow"),
 			K(w + 0.03, coil, "slow"),
 			K(hit - 0.03, { y = -0.52, z = -1.1, yaw = 0.7, lean = 0.36, head = 0.1, tw = 0.35, aL = 1.4, oL = 0.35, eL = 0.05, aR = -0.7, oR = 0.5, eR = 0.6, lL = -0.2, lR = 0.95, sL = 0.18, sR = 0.2, wpL = 0.02, wyL = 0.5, wrL = -1.5 }, "lin"),
-			K(hit, { y = -0.52, z = -1.5, yaw = 1.3, lean = 0.34, head = 0, tw = 0.6, aL = 1.3, oL = 0.8, eL = 0.02, aR = -0.75, oR = 0.5, eR = 0.55, lL = -0.6, lR = 0.95, sL = 0.22, sR = 0.18, wpL = 0.05, wyL = 1.4, wrL = -1.5 }, "lin"),
-			K(hit + 0.11, { y = -0.52, z = -1.55, yaw = 1.36, lean = 0.35, head = 0, tw = 0.63, aL = 1.28, oL = 0.86, eL = 0.02, aR = -0.78, oR = 0.5, eR = 0.55, lL = -0.62, lR = 0.95, sL = 0.22, sR = 0.18, wpL = 0.05, wyL = 1.5, wrL = -1.5 }, "hold"),
+			K(hit, { y = -0.52, z = -1.5, yaw = 0.8, lean = 0.34, head = 0, tw = 0.6, aL = 1.3, oL = 0.8, eL = 0.02, aR = -0.75, oR = 0.5, eR = 0.55, lL = -0.6, lR = 0.95, sL = 0.22, sR = 0.18, wpL = 0.05, wyL = 1.4, wrL = -1.5 }, "lin"),
+			K(hit + 0.11, { y = -0.52, z = -1.55, yaw = 0.86, lean = 0.35, head = 0, tw = 0.63, aL = 1.28, oL = 0.86, eL = 0.02, aR = -0.78, oR = 0.5, eR = 0.55, lL = -0.62, lR = 0.95, sL = 0.22, sR = 0.18, wpL = 0.05, wyL = 1.5, wrL = -1.5 }, "hold"),
 			-- довернулся спиной к цели и стоит
 			K(hit + 0.32, back, "slow"),
 			K(w + 0.72, with(back, { y = -0.46 }), "hold"),
@@ -345,17 +345,19 @@ return function(Rig, tools)
 	function DANCES.cross(w, _, self)
 		local open = { y = -0.6, z = -1.2, lean = 0.92, head = 0.55, tw = 0.35, aL = -0.1, oL = 1.25, eL = 0.05, aR = -0.1, oR = 1.25, eR = 0.05, lL = 1.15, kL = 0.2, lR = -1.0, sL = 0.12, sR = 0.2, wpR = 0.35, wyR = -2.2, wrR = 1.0, wpL = 0.35, wyL = 2.2, wrL = -1.0 }
 		return dance({
-			chain = "arm", hit = w, tool = "fistR", free = w + 0.5, hold = { 0.05, w + 0.85, "cross" }, hits = { { w, 0.12, 1.1 } }, steps = { { w * 0.5, "R", 0.6 }, { w - 0.02, "L", 1.4 } }, cam = { { w, 3 } },
+			chain = "arm", hit = w, tool = "fistR", free = w + 0.65, hold = { 0.05, w + 0.85, "cross" }, hits = { { w, 0.12, 1.1 } }, steps = { { w * 0.5, "R", 0.6 }, { w - 0.02, "L", 1.4 } }, cam = { { w, 3 } },
 			smear = { { w - 0.05, w + 0.08, "blade", "FFFFFF", "7FCF5A" }, { w - 0.05, w + 0.08, "bladeL", "FFFFFF", "B03048" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.62, { y = -0.35, z = 0.55, lean = -0.25, head = 0.15, tw = -0.5, aL = 2.0, oL = -0.45, eL = 0.9, aR = 2.0, oR = -0.45, eR = 0.9, lL = 0.75, lR = -0.5, kR = 0.3, sL = 0.15, sR = 0.22, wpR = 1.5, wyR = 1.4, wrR = 0.8, wpL = 1.5, wyL = -1.4, wrL = -0.8 }, "slow"),
-			K(w - 0.1, { y = -0.4, z = 0.65, lean = -0.3, head = 0.18, tw = -0.58, aL = 2.0, oL = -0.48, eL = 0.95, aR = 2.1, oR = -0.48, eR = 0.95, lL = 0.82, lR = -0.52, kR = 0.35, sL = 0.15, sR = 0.22, wpR = 1.6, wyR = 1.4, wrR = 0.8, wpL = 1.6, wyL = -1.4, wrL = -0.8 }, "slow"),
-			K(w, open, "snap"),
-			K(w + 0.12, with(open, { lean = 0.96, tw = 0.38 }), "hold"),
-			K(w + 0.5, with(open, { y = -0.6, lean = 0.7, head = 0.1, tw = 0.25 }), "slow"),
-			K(w + 0.95, stand(self, { y = -0.05, aR = 0.5, oR = 0.35, eR = 0.8, aL = 0.5, oL = 0.35, eL = 0.8, wpR = -0.5, wpL = -0.5, wyR = -1.2, wyL = 1.2 }), "slow"),
-			K(w + 1.15, stand(self), "slow"),
+			K(w - 0.15, { yaw = 0.2, y = -0.4, z = 0.65, lean = -0.3, head = 0.18, tw = -0.58, aL = 2.0, oL = -0.48, eL = 0.95, aR = 2.1, oR = -0.48, eR = 0.95, lL = 0.82, lR = -0.52, kR = 0.35, sL = 0.15, sR = 0.22, wpR = 1.6, wyR = 1.4, wrR = 0.8, wpL = 1.6, wyL = -1.4, wrL = -0.8 }, "slow"),
+			-- проскочил и встал к цели спиной: всё остальное происходит у него за плечом
+			K(w - 0.055, { y = -0.5, z = -0.2, yaw = 0.8, lean = 0.4, head = 0.3, tw = -0.1, aL = 1.0, oL = 0.1, eL = 0.9, aR = 1.05, oR = 0.1, eR = 0.9, lL = 1.0, lR = -0.8, kR = 0.15, sL = 0.14, sR = 0.2, wpR = 0.95, wyR = -0.4, wrR = 0.9, wpL = 0.95, wyL = 0.4, wrL = -0.9 }, "lin"),
+			K(w, with(open, { yaw = PI }), "lin"),
+			K(w + 0.12, with(open, { yaw = PI + 0.04, lean = 0.96, tw = 0.38 }), "hold"),
+			K(w + 0.6, with(open, { yaw = PI + 0.1, y = -0.6, lean = 0.6, head = -0.1, tw = 0.25 }), "slow"),
+			K(w + 0.95, stand(self, { yaw = TAU, y = -0.05, aR = 0.5, oR = 0.35, eR = 0.8, aL = 0.5, oL = 0.35, eL = 0.8, wpR = -0.5, wpL = -0.5, wyR = -1.2, wyL = 1.2 }), "slow"),
+			K(w + 1.15, stand(self, { yaw = TAU }), "slow"),
 		})
 	end
 
