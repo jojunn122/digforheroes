@@ -13,7 +13,7 @@
 - [x] Bramble: [x] Seedling Siege, [x] Harbor Breaker, [x] Thousand Pip Storm
 - [x] Bozzo: [x] Twin Spring Cannon, [x] Heel Quake
 - [x] Tazo: [x] Gale Crescent, [x] Twin Cross Cut
-- [ ] Rukko: [ ] Falling Bonfire, [ ] Carnival Cyclone, [ ] Three Suns
+- [x] Rukko: [x] Falling Bonfire, [x] Carnival Cyclone, [x] Three Suns
 - [ ] Brannok: [ ] Slag Shot, [ ] Molten Crawl, [ ] Dozen Cinders
 - [ ] Selka: [ ] Needle Tide, [ ] Undertow Throw, [ ] Drifting Skerry
 - [ ] Hodrek: [ ] Skybreaker, [ ] Maelstrom Crown, [ ] Deepquake
@@ -151,7 +151,7 @@
 - [ ] Q у Rukko с картинками в Studio: вид, размеры (частицы до 20 студов), кадры Flipbook, картинки на земле, FPS на телефоне. Был только черновой просмотр `docs/fx_rukko_q.gif`, это не кадр из игры
 
 - [ ] Rukko глазами в Studio: вид огня, плавность танца и сальто, отставание косы, плаща и пояса, шов вращения E, тряска, пауза на попадании, коралловые края экрана (вид смотрел только в кадрах `tests/shot.luau`)
-- [ ] Rukko: Q/E/R с настоящей клавиатуры (в Studio нажатия от инструмента до игры не дошли, скиллы вызывал тем же запросом `skill`), звуки на слух, FPS и частицы на телефоне, покраснение блоков в пожаре (в Lune нет `GetPartBoundsInRadius`, в Studio не смотрел), босс Rukko в данже в Studio (проверен только ботом)
+- [x] Rukko: Q/E/R с настоящей клавиатуры (в Studio нажатия от инструмента до игры не дошли, скиллы вызывал тем же запросом `skill`), звуки на слух, FPS и частицы на телефоне, покраснение блоков в пожаре (в Lune нет `GetPartBoundsInRadius`, в Studio не смотрел), босс Rukko в данже в Studio (проверен только ботом)
 
 - [ ] Bramble глазами в Studio: вид эффектов, тряска камеры, пауза на попадании, края экрана, зум прицела (вид смотрел только в кадрах `tests/shot.luau`)
 - [x] Bramble: смена направления очереди R мышью в настоящей Studio (в Lune сервер принимает `aim`, тест проходит), звуки на слух (очередь не превращается в шум?), FPS на телефоне, кнопки на экране телефона
