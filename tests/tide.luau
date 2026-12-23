@@ -233,13 +233,15 @@ else
 		local function bent() local _, a = shoulder.Transform:ToAxisAngle(); return math.abs(a) end
 		for i, name in { "Needle Tide", "Undertow Throw" } do
 			root.CFrame = home; run(0.3)
+			-- с тростью в руке герой стоит в своей стойке, а не в анимации Roblox: запоминаем её и ждём, что после скилла рука вернётся туда же
+			local calm = bent()
 			shoulder.Transform = CF.new(0, 0, 0)
 			Ui.onSkill(i)
 			local most = 0
 			run(3, function() most = math.max(most, bent()) end)
 			check(string.format("%s: the skin plays the pose (arm turns %.1f)", name, most), most > 0.8)
 			run(2); shoulder.Transform = CF.new(0, 0, 0); run(0.3)
-			check(name .. ": then Roblox animations play again", bent() < 0.05)
+			check(name .. ": then the arm is back in the calm pose", math.abs(bent() - calm) < 0.05)
 		end
 		Ui.onSkill(3)
 		local top, low = 0, 1e9

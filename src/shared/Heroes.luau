@@ -101,10 +101,8 @@ Heroes.List = {
 		look = { mesh = "BrannokMesh", crew = "brannok", hair = "none", hc = "26211F", skin = "E2B083", top = "94141F", bot = "8E1420", acc = "FFCB3A" },
 		skills = { { name = "Slag Shot", kind = "slag" }, { name = "Molten Crawl", kind = "crawl" }, { name = "Dozen Cinders", kind = "rain" }, { name = "Worldforge", kind = "forge" } },
 	},
-	{ id = "Selka", title = "Tide Astronomer", world = 1, rarity = 5, element = "Tide",
-		-- свой герой: гравитация здесь это притяжение луны и прилив
-		look = { hair = "none", hc = "E2D6F5", skin = "9A6B4F", top = "2E1757", bot = "40246F", acc = "9A86C8",
-			tidal = true },
+	{ id = "Selka", title = "Gravity Swordsman", world = 1, rarity = 5, element = "Tide",
+		look = { mesh = "SelkaMesh", crew = "selka", hair = "none", hc = "262224", skin = "E0AC80", top = "8E52B4", bot = "8E52B4", acc = "4A2A5E" },
 		skills = { { name = "Needle Tide", kind = "needles" }, { name = "Undertow Throw", kind = "shoal" }, { name = "Drifting Skerry", kind = "skerry" }, { name = "Moonfall", kind = "moonfall" } },
 	},
 	{ id = "Hodrek", title = "Faultline Titan", world = 1, rarity = 6, element = "Quake", size = 1.7,

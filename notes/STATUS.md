@@ -9,7 +9,7 @@
 Полный текст задания у владельца в чате; правила: ничего не спрашивать, решения в [[DECISIONS]], механику, числа, имена и редкость не менять (кроме пункта 1), каждый герой отдельным коммитом, main не трогать, PR не делать, подагентов не звать. Листы трёх героев приложены к заданию, приметы записаны в моделях.
 
 - [x] 1. Ошибки: влита `claude/admiring-dijkstra-yh9c2y`, все тесты и бот PASS. Все тесты разом: `python3 tests/all.py --bot`
-- [ ] 2. Модели: [x] Brannok (Magma Admiral), [x] Bramble (Trickshot Sniper), [ ] Selka (Gravity Swordsman)
+- [x] 2. Модели: [x] Brannok (Magma Admiral), [x] Bramble (Trickshot Sniper), [x] Selka (Gravity Swordsman)
 - [ ] 3. Эффекты в новой теме: [ ] Bramble, [ ] Selka
 - [ ] 4. Катсцены Worldforge и Moonfall: только новые модели
 - [ ] 5. Анимации 9 героев, ЛКМ и скиллы: [ ] Rukko [ ] Brannok [ ] Selka [ ] Bozzo [ ] Tazo [ ] Tilda [ ] Skarn [ ] Bramble [ ] Hodrek; [ ] бег, прыжок, падение, приземление, получение удара, победа, выход; [ ] тест движений; [ ] полосы кадров и оценки

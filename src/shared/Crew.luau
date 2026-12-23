@@ -1137,4 +1137,103 @@ return function(Rig, tools)
 		table.insert(keys, K(w + last + 0.95, { aR = 0.3, oR = 0.26, eR = 0.8, wpR = 0.4, wyR = 0.35, wrR = 1.2, aL = 0.5, oL = 0.15, eL = 1.3, sL = 0.13, sR = 0.13, lL = 0.1, lR = -0.08 }))
 		return keys
 	end
+
+	---------------------------------------------------------------------------
+	-- SELKA, Gravity Swordsman: опирается на трость, глаза закрыты, прислушивается. Клинок выходит только для удара.
+	-- Состояния: rest (трость целиком в правой), iai (ножны в левой у бедра, клинок в них, поле out: насколько вышел 0..1), draw (клинок в правой)
+	ITEMS.selka = { cane = { rest = true }, handR = { iai = true, draw = true }, sheath = { iai = true, draw = true } }
+	GRIPS.selka = { rest = "R", iai = "LR", draw = "LR" }
+	AFTER.selka = { 0.9, "draw" }
+	local CANE = 2.38 -- от середины хвата до конца трости
+	-- ножны в левой руке у бедра, концом назад
+	local function scabbard(P)
+		P.aL, P.oL, P.eL, P.iL, P.wpL, P.wyL = 0.1, 0.24, 1.15, 0.35, -0.35, 2.75
+		return P
+	end
+	IDLE.selka = function(self, ph)
+		local b, sw = math.sin(ph * 0.7), math.sin(ph * 0.3)
+		local P = {
+			y = -0.04 + 0.015 * b, lean = 0.07 + 0.01 * b, head = -0.1 + 0.02 * b, tw = 0.05, roll = 0.03 * math.max(0, sw), sL = 0.07, sR = 0.07, lL = 0.02, lR = -0.02,
+			aL = 0.05, oL = 0.16, eL = 0.35, iL = 0.3, aR = 0.42, oR = 0.16, eR = 0.62, iR = -0.1, wyR = -0.12, wrR = 0,
+		}
+		-- конец трости стоит на земле, как бы ни качалась рука
+		local J, s = self.frames, self.scale
+		local h = J.handR and self.feetAt and (J.handR.Position.Y - self.feetAt.Y) or 2.1 * s
+		P.wpR = -math.asin(math.clamp(h / (CANE * s), 0.5, 1))
+		if self.held == "draw" then
+			P.aR, P.oR, P.eR, P.wpR, P.wyR = 0.2, 0.3, 0.35, -0.75, -0.5
+			scabbard(P)
+		end
+		return P
+	end
+	WALK.selka = function(self, w, ph, sw)
+		-- скользит ровно: корпус почти не качается, трость сзади вдоль руки
+		w.lean, w.tw, w.head, w.y = 0.16, 0.06 * sw, -0.06, math.abs(math.cos(ph)) * 0.08 - 0.08
+		w.lL, w.lR = sw * 0.68 + 0.1, -sw * 0.68 + 0.1
+		w.aR, w.oR, w.eR, w.wpR, w.wyR = 0.1 + 0.14 * sw, 0.24, 0.7, -0.35, -2.75
+		w.aL, w.eL = -sw * 0.45, 0.7
+		return self.held == "draw" and scabbard(w) or w
+	end
+	JAB.selka = function(_, side)
+		if side > 0 then
+			-- от бедра слева направо, корпус почти неподвижен
+			return {
+				K(0, scabbard({ y = -0.1, lean = 0.1, tw = 0.35, head = -0.1, aR = 0.85, oR = -0.55, eR = 1.1, wpR = 0.1, wyR = 1.9, wrR = 1.3, lL = 0.2, lR = -0.2, sL = 0.1, sR = 0.12 })),
+				K(0.07, scabbard({ y = -0.16, lean = 0.12, tw = -0.1, head = -0.1, aR = 1.4, oR = 0.15, eR = 0.15, wpR = 0.05, wyR = -0.15, wrR = 1.45, lL = 0.34, lR = -0.3, sL = 0.1, sR = 0.14 })),
+				K(0.13, scabbard({ y = -0.16, lean = 0.1, tw = -0.35, head = -0.1, aR = 1.3, oR = 0.8, eR = 0.1, wpR = 0.1, wyR = -1.45, wrR = 1.5, lL = 0.34, lR = -0.3, sL = 0.1, sR = 0.14 })),
+				K(0.24, scabbard({ y = -0.12, lean = 0.08, tw = -0.3, head = -0.1, aR = 1.0, oR = 0.8, eR = 0.3, wpR = -0.1, wyR = -1.4, wrR = 1.2, lL = 0.26, lR = -0.24, sL = 0.1, sR = 0.12 })),
+			}
+		end
+		-- обратно: справа сверху вниз, коротко
+		return {
+			K(0, scabbard({ y = -0.06, lean = 0.02, tw = -0.35, head = -0.06, aR = 2.1, oR = 0.6, eR = 0.7, wpR = 1.0, wyR = -0.6, wrR = 0.3, lL = 0.24, lR = -0.22, sL = 0.1, sR = 0.12 })),
+			K(0.07, scabbard({ y = -0.18, lean = 0.18, tw = 0.15, head = -0.12, aR = 1.35, oR = 0.0, eR = 0.15, wpR = -0.1, wyR = 0.2, wrR = 0.3, lL = 0.36, lR = -0.3, sL = 0.1, sR = 0.14 })),
+			K(0.13, scabbard({ y = -0.18, lean = 0.2, tw = 0.3, head = -0.12, aR = 0.9, oR = -0.25, eR = 0.25, wpR = -0.8, wyR = 0.7, wrR = 0.4, lL = 0.36, lR = -0.3, sL = 0.1, sR = 0.14 })),
+			K(0.24, scabbard({ y = -0.12, lean = 0.14, tw = 0.2, head = -0.1, aR = 0.75, oR = -0.15, eR = 0.45, wpR = -0.8, wyR = 0.6, wrR = 0.4, lL = 0.26, lR = -0.24, sL = 0.1, sR = 0.12 })),
+		}
+	end
+	MAKE.selka = function(self)
+		self.back, self.holdArm = true, "R"
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.4), V(0, 0, -z), "FFFFFF", "8A3CF0", 0.18)
+		self.robeA = { F = 0, B = 0 }
+	end
+	STEP.selka = function(self, dt, P)
+		local s, J, d = self.scale, self.frames, self.dancing
+		J.cane, J.sheath = J.handR, J.handL
+		if self.held == "iai" then
+			-- клинок лежит в ножнах: рукоять торчит из устья, out: сколько уже вышло
+			J.handR = J.handL * CF(0, 0, (P.out or 0) * 1.9 * s)
+		end
+		-- полы халата идут за коленями: передняя за той ногой, что впереди, задняя за той, что сзади
+		local pel = J.pelvis
+		local front, back = 0, 0
+		for _, side in { "L", "R" } do
+			for _, at in { J["shin" .. side].Position, J["foot" .. side].Position } do
+				local q = pel:PointToObjectSpace(at)
+				local down = math.max(0.4 * s, -q.Y - 0.7 * s)
+				front = math.max(front, math.atan2(-q.Z - 0.3 * s, down))
+				back = math.max(back, math.atan2(q.Z - 0.3 * s, down))
+			end
+		end
+		local A = self.robeA
+		A.F += (math.min(front, 1.5) - A.F) * math.min(1, dt * 26)
+		A.B += (math.min(back, 1.5) - A.B) * math.min(1, dt * 18)
+		J.robeF = pel * CF(0, -0.7 * s, -0.45 * s) * ANG(A.F, 0, 0)
+		J.robeB = pel * CF(0, -0.7 * s, 0.45 * s) * ANG(-A.B, 0, 0)
+	end
+	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света
+	for kind, hold in {
+		needles = function(w) return { w * 0.1, w + S.NeedleAt + 1.1, "draw" } end,
+		shoal = function(w) return { w * 0.1, w + S.ShoalHold + 0.9, "draw" } end,
+		moonfall = function(w) return { w + S.MoonDraw - 0.2, w + S.MoonSheath + 0.1, "draw" } end,
+	} do
+		local make = DANCES[kind]
+		DANCES[kind] = function(w, e)
+			local keys = make(w, e)
+			keys.hold = hold(w)
+			return keys
+		end
+	end
 end
