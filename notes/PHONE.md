@@ -31,8 +31,8 @@
 | Brannok | Dozen Cinders | 578 + 143 | 231 + 49 | 381 | 27% |
 | Brannok | Worldforge | 1135 + 127 | 370 + 46 | 413 | не менялась |
 | Brannok | Worldforge (cutscene) | 1108 + 260 | 369 + 55 | 419 | не менялась |
-| Selka | Needle Tide (кубики на нитях) | 276 + 294 | 158 + 62 | 246 | 11% |
-| Selka | Undertow Throw (каменный куб) | 149 + 91 | 61 + 51 | 153 | 60% |
+| Selka | Needle Tide (клинки, земля проседает) | 297 + 294 | 158 + 61 | 246 | 11% |
+| Selka | Undertow Throw (каменный куб) | 151 + 91 | 80 + 51 | 153 | 14% |
 | Selka | Drifting Skerry | 154 + 47 | 57 + 18 | 158 | 53% |
 | Selka | Moonfall | 717 + 198 | 210 + 69 | 279 | не менялась |
 | Selka | Moonfall (cutscene) | 822 + 372 | 236 + 88 | 324 | не менялась |

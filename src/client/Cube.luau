@@ -287,7 +287,7 @@ return function(Fx, kit, lib)
 			end
 			-- низкая волна пыли
 			dust(face + V(0, 0.6, 0), 34, 2.4 * k, 34, color)
-			lib.hopWave(face, 2, many(2, 1), 1.7, alive(rig) and rig.frames.root * Vector3.zero or nil, 0.8)
+			lib.sag(face, 2, many(2, 1), 1.9 * k, alive(rig) and rig.frames.root * Vector3.zero or nil)
 			-- стоп-кадр чуть позже: сначала на экране должна появиться сама вспышка
 			task.delay(0.04, lib.nudge, face, 1, 0.1, focus)
 			Fx.heroSound(heroId, "h2", at, 0.9)
