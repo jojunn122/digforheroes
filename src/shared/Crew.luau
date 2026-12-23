@@ -302,7 +302,9 @@ return function(Rig, tools)
 				end
 			elseif self.holdArm then
 				-- стоит и бежит обычной анимацией, а эта рука держит вещь по-нашему
-				G["fist" .. self.holdArm] = self.reach(J, self.feetNow, true)["fist" .. self.holdArm]
+				-- в первые мгновения у персонажа руки может ещё не быть: тогда кисть там, где её посчитала поза
+				local at = "fist" .. self.holdArm
+				G[at] = self.reach and self.reach(J, self.feetNow, true)[at] or G[at]
 			end
 		end
 		self.G = G

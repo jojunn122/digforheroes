@@ -5,7 +5,9 @@ description: Создание и правка 3D-моделей героев, б
 
 # 3D-модель героя
 
-Модель пишется текстом (язык Sculta), `tools/model/model.py` превращает её в `src/shared/ИмяMesh.luau`, игра собирает из него сетку сама. Загружать в Roblox ничего не надо. Hodrek сделан так же, но своим путём: он устроен сложнее (локти, колени), о нём `assets/models/sea_emperor/README.md`.
+Модель пишется текстом (язык Sculta), `tools/model/model.py` превращает её в `src/shared/ИмяMesh.luau`, игра собирает из него сетку сама. Загружать в Roblox ничего не надо. Hodrek сделан так же, но своим путём, о нём `assets/models/sea_emperor/README.md`.
+
+**Новому герою делай тело из 15 частей**, с локтями и коленями, как у Bozzo, Tazo, Tilda, Rukko и Skarn: раздел «Герой с локтями и коленями» в [references/sculta.md](references/sculta.md). Заготовки `base` и `warden` проще: у них рука и нога целиком.
 
 ```
 python3 tools/model/model.py setup          # один раз на компьютер, 2-3 минуты
@@ -66,6 +68,6 @@ python3 tools/model/model.py look Marlow    # собрать и увидеть �
 
 ## Когда что-то не выходит
 
-Прочитай [references/sculta.md](references/sculta.md): команды Sculta, которые нужны, её странности и грабли, на которые уже наступали. Там же, что делать с героями, у которых своё оружие и свои позы (Tazo, Skarn, Tilda, Rukko, Brannok, Selka).
+Прочитай [references/sculta.md](references/sculta.md): команды Sculta, которые нужны, её странности и грабли, на которые уже наступали. Там же, как сделать герою своё оружие, стойку, удар ЛКМ и позы скиллов.
 
 Наступил на новые грабли или сделал удачную общую форму: допиши в этот скилл или в `forms.sculta`, чтобы в следующий раз было легче.

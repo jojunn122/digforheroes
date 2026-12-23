@@ -150,6 +150,14 @@ return function(Fx, part)
 		if D.start then
 			D.start(now, gui)
 		end
+		if double then
+			-- оружие и плащ героя входят в чёрный силуэт вместе со скином
+			for _, p in rig.parts do
+				if p.Transparency < 1 then
+					p.Parent = double.model
+				end
+			end
+		end
 		Fx.blade(rig, sk.kind, now.shapes, o.wind, o.hero.id, "w" .. o.i, false)
 	end
 

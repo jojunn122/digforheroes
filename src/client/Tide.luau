@@ -160,7 +160,8 @@ return function(Fx, part, tween, Blade)
 			end
 			o.q.Size = o.size * (1 - ss(o.life - 0.45, o.life, o.t))
 			o.q.CFrame = CF(o.pos + V(0, o.size.Y * 0.3, 0)) * o.rot
-			o.q.Transparency = close(o.pos, 4 + o.size.X * 2.4) and 1 or 0
+			-- в катсцене камера стоит низко и близко: камни между ней и героем прячем раньше
+			o.q.Transparency = close(o.pos, (Fx.Scene and Fx.Scene.active and 6 or 4) + o.size.X * 2.4) and 1 or 0
 		end
 	end
 	-- веер камней из точки
@@ -448,6 +449,7 @@ return function(Fx, part, tween, Blade)
 				local up = back(t / 0.2) * (1 - ss(0.82, 1, k))
 				q.Size = V(size.X, math.max(0.05, tall * 1.5 * up), size.Z)
 				q.CFrame = CFrame.lookAt(o.pos, o.pos + d) * ANG(-lean, 0, 0) * CF(0, tall * 0.35 * up, 0)
+				q.Transparency = close(o.pos, 3 + tall) and 1 or 0
 			end, function()
 				o.drop.dead = true
 				give("box", q)

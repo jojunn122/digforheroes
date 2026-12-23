@@ -1016,6 +1016,8 @@ return function(Fx, part, lib)
 				pos += (out + V(n1(seed, t * 1.4) * 5, -5.5 * math.min(1, t * 1.5) + 2.5 * n1(seed + 5, t * 1.8), 0)) * dt
 				q.Size = size * (1 - ss(0.8, 1, f))
 				q.CFrame = CF(pos) * ANG(w.X * t * 0.7, w.Y * t * 0.5, w.Z * t * 0.7)
+				-- лоскут у самой камеры закрыл бы весь кадр
+				q.Transparency = (eye().Position - pos).Magnitude < 2.2 + 1.2 * s and 1 or 0
 			end)
 		end
 	end

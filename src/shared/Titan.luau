@@ -297,7 +297,7 @@ return function(Rig, tools)
 		local y = (a - b).Unit
 		local x = front:Cross(y)
 		x = x.Magnitude > 0.01 and x.Unit or V(1, 0, 0)
-		return CFrame.fromMatrix(a, -x, y, -x:Cross(y))
+		return CFrame.fromMatrix(a, x, y, x:Cross(y))
 	end
 
 	-- зовётся из Rig:dancerStep, когда руки, ноги и корпус уже стоят. P: поза
@@ -329,6 +329,15 @@ return function(Rig, tools)
 			-- на земле подошва лежит ровно, в воздухе ступня идёт за ногой
 			local flat = 1 - math.clamp((foot.Y - ground) / (0.35 * s), 0, 1)
 			local up = leg.UpVector:Lerp(UP, flat).Unit
+			-- носок впереди лодыжки: если он ушёл бы в землю, ступня выравнивается
+			local ahead = root.LookVector
+			for _ = 1, 6 do
+				local toe = ahead - up * ahead:Dot(up)
+				if foot.Y + (toe.Magnitude > 0.01 and toe.Unit.Y or 0) * 1.05 * s >= ground - 0.02 * s then
+					break
+				end
+				up = up:Lerp(UP, 0.4).Unit
+			end
 			local knee, ankle = reach(hip, foot + up * B.ankle * s, B.thigh * s, B.shin * s, root.LookVector + root.RightVector * x * 0.25)
 			if not self.bare then
 				J["leg" .. side] = boneAt(hip, knee, root.LookVector)
@@ -602,14 +611,14 @@ return function(Rig, tools)
 			K(tear - 0.55, { y = -0.16, lean = 0.1, head = -0.32, aR = 0.75, oR = 0.2, eR = 2.1, iR = 0.95, aL = 0.75, oL = 0.2, eL = 2.1, iL = 0.95, sL = 0.32, sR = 0.32, heat = 0.6 }),
 			K(tear - 0.12, { y = -0.32, lean = 0.26, head = -0.4, aR = 0.85, oR = 0.12, eR = 2.2, iR = 1.15, aL = 0.85, oL = 0.12, eL = 2.2, iL = 1.15, sL = 0.36, sR = 0.36, heat = 0.8 }),
 			-- рывок в стороны, грудь вперёд, рёв
-			K(tear + 0.07, { y = 0.12, lean = -0.42, head = 0.42, aR = 0.35, oR = 1.75, eR = 0.5, aL = 0.35, oL = 1.75, eL = 0.5, sL = 0.42, sR = 0.42, lL = 0.1, lR = -0.1, heat = 1 }),
-			K(tear + 0.65, { y = 0.06, lean = -0.36, head = 0.38, aR = 0.25, oR = 1.55, eR = 0.7, aL = 0.25, oL = 1.55, eL = 0.7, sL = 0.42, sR = 0.42, lL = 0.1, lR = -0.1, heat = 1 }),
+			K(tear + 0.07, { y = 0.12, lean = -0.42, head = -0.12, aR = 0.35, oR = 1.75, eR = 0.5, aL = 0.35, oL = 1.75, eL = 0.5, sL = 0.42, sR = 0.42, lL = 0.1, lR = -0.1, heat = 1 }),
+			K(tear + 0.65, { y = 0.06, lean = -0.36, head = -0.1, aR = 0.25, oR = 1.55, eR = 0.7, aL = 0.25, oL = 1.55, eL = 0.7, sL = 0.42, sR = 0.42, lL = 0.1, lR = -0.1, heat = 1 }),
 			-- кулаки перед грудью, накрест, сжимает
-			K(tear + 1.0, { y = -0.4, lean = 0.3, head = -0.3, aR = 1.0, oR = 0.1, eR = 1.75, iR = 0.9, aL = 1.0, oL = 0.1, eL = 1.75, iL = 0.9, sL = 0.44, sR = 0.44, heat = 1 }),
+			K(tear + 1.0, { y = -0.4, lean = 0.22, head = -0.16, aR = 0.62, oR = 0.1, eR = 1.75, iR = 0.9, aL = 0.62, oL = 0.1, eL = 1.75, iL = 0.9, sL = 0.44, sR = 0.44, heat = 1 }),
 		}
 		for i = 1, 5 do
 			local j = (i % 2 * 2 - 1) * 0.06
-			table.insert(keys, K(tear + 1.0 + (hit - 0.2 - tear - 1.0) * i / 5, { y = -0.44 - 0.02 * i, lean = 0.34 + 0.02 * i, head = -0.32 + 0.03 * i, tw = j, aR = 1.02 + j, oR = 0.06, eR = 1.85 + 0.03 * i, iR = 1.0, aL = 1.02 - j, oL = 0.06, eL = 1.85 + 0.03 * i, iL = 1.0, sL = 0.46, sR = 0.46, heat = 1 }))
+			table.insert(keys, K(tear + 1.0 + (hit - 0.2 - tear - 1.0) * i / 5, { y = -0.44 - 0.02 * i, lean = 0.24 + 0.02 * i, head = -0.16 - 0.01 * i, tw = j, aR = 0.62 + j, oR = 0.06, eR = 1.8 + 0.03 * i, iR = 1.0, aL = 0.62 - j, oL = 0.06, eL = 1.8 + 0.03 * i, iL = 1.0, sL = 0.46, sR = 0.46, heat = 1 }))
 		end
 		for _, k in {
 			-- оба кулака в стороны
@@ -617,8 +626,8 @@ return function(Rig, tools)
 			K(hit + 0.1, { y = -0.4, lean = -0.18, head = 0.08, aR = 0.02, oR = 1.68, eR = 0, aL = 0.02, oL = 1.68, eL = 0, sL = 0.5, sR = 0.5, heat = 1 }),
 			K(hit + 0.8, { y = -0.36, lean = -0.12, head = 0.04, aR = 0.05, oR = 1.6, eR = 0.05, aL = 0.05, oL = 1.6, eL = 0.05, sL = 0.48, sR = 0.48, heat = 1 }),
 			-- волны растут: медленно поднимает руки
-			K(crash - 0.9, { y = -0.05, lean = -0.24, head = 0.2, aR = 0.9, oR = 1.5, eR = 0.35, aL = 0.9, oL = 1.5, eL = 0.35, sL = 0.4, sR = 0.4, heat = 1 }),
-			K(crash - 0.22, { y = 0.02, lean = -0.3, head = 0.22, aR = 1.3, oR = 1.25, eR = 0.4, aL = 1.3, oL = 1.25, eL = 0.4, sL = 0.4, sR = 0.4, heat = 1 }),
+			K(crash - 0.9, { y = -0.05, lean = -0.24, head = -0.06, aR = 0.9, oR = 1.5, eR = 0.35, aL = 0.9, oL = 1.5, eL = 0.35, sL = 0.4, sR = 0.4, heat = 1 }),
+			K(crash - 0.22, { y = 0.02, lean = -0.3, head = -0.1, aR = 1.3, oR = 1.25, eR = 0.4, aL = 1.3, oL = 1.25, eL = 0.4, sL = 0.4, sR = 0.4, heat = 1 }),
 			-- хлопок кулаками: волны сошлись
 			K(crash, { y = -0.4, lean = 0.3, head = -0.2, aR = 1.45, oR = -0.2, eR = 0.5, iR = 0.8, aL = 1.45, oL = -0.2, eL = 0.5, iL = 0.8, sL = 0.44, sR = 0.44, heat = 1 }),
 			K(crash + 0.7, { y = -0.36, lean = 0.22, head = -0.15, aR = 1.35, oR = -0.12, eR = 0.6, iR = 0.8, aL = 1.35, oL = -0.12, eL = 0.6, iL = 0.8, sL = 0.44, sR = 0.44, heat = 1 }),

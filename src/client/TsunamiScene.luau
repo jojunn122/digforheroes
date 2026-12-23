@@ -277,7 +277,7 @@ return function(Fx, part, FLOOR)
 	end
 
 	-- КАМЕРА. Герой стоит лицом к -Z. Размер модели бывает разный: все точки считаем от его роста
-	function D.shot(t, w, n)
+	local function shot(t, w, n)
 		local J, k = n.rig.frames, n.rig.scale
 		local body, head = J.torso.Position, J.head.Position
 		local function P(x, y, z)
@@ -290,7 +290,7 @@ return function(Fx, part, FLOOR)
 		elseif T < 0.42 then
 			-- пята бисенто бьёт в камень прямо перед камерой
 			local u = ss(FLASH, w, t)
-			return P(4.4 - 0.6 * u, 1.1, -7.2), P(0.9, 2.2 - 0.7 * u, -0.6), 58, 0.05
+			return P(5.4 - 0.6 * u, 1.1, -9.4 + 0.3 * u), P(0.6, 3.3 - 0.3 * u, -0.4), 60, 0.05
 		elseif T < S.TsuTear - 0.42 then
 			-- тишина: дождь, медленный наезд на лицо
 			local u = ss(0.42, S.TsuTear - 0.42, T)
@@ -298,16 +298,16 @@ return function(Fx, part, FLOOR)
 		elseif T < S.TsuTear + 0.92 then
 			-- рвёт шубу: снизу вверх, на рывке камеру отбрасывает
 			local u, b = ss(S.TsuTear - 0.42, S.TsuTear, T), 1 - (1 - math.clamp((T - S.TsuTear) / 0.92, 0, 1)) ^ 3
-			return body + V(0.5 + 0.5 * b, -1.5 - 0.4 * b, -5.4 - 0.4 * u - 3.2 * b) * k, body + V(0, 0.55 + 0.35 * b, 0) * k, 56 + 6 * b, 0.05 * b
+			return body + V(0.5 + 0.5 * b, -0.8 - 0.3 * b, -5.9 - 0.4 * u - 2.7 * b) * k, body + V(0, 0.8 + 0.1 * b, 0) * k, 56 + 6 * b, 0.05 * b
 		elseif T < S.TsuTear + 1.55 then
 			-- кулак крупно: сила сжимается
 			local u = ss(S.TsuTear + 0.92, S.TsuTear + 1.55, T)
 			local g = (J.gripL or J.armL.Position):Lerp(J.gripR or J.armR.Position, 0.5)
-			return g + V(2.1 - 0.5 * u, 0.7, -3.7 + 0.7 * u) * k, g + V(0, 0.05, 0) * k, 46, 0.06
-		elseif T < S.TsuPunch - 0.02 then
+			return g + V(2.5 - 0.6 * u, 0.9, -5.6 + 0.6 * u) * k, g + V(0, 0.75, 0.3) * k, 48, 0.05
+		elseif T < S.TsuPunch - 0.14 then
 			-- лицо поверх кулаков, медленно ближе
 			local u = ss(S.TsuTear + 1.55, S.TsuPunch, T)
-			return head + V(0.3, -0.5, -7.4 + 2.4 * u) * k, head + V(0, -0.75, 0) * k, 44 - 8 * u
+			return head + V(0.3, 0.1, -7.6 + 1.8 * u) * k, head + V(0, -0.7, 0) * k, 46 - 5 * u
 		elseif T < S.TsuPunch + 0.95 then
 			-- удар в обе стороны: фронтально, трещины на весь кадр
 			local u = 1 - (1 - math.clamp((T - S.TsuPunch) / 0.95, 0, 1)) ^ 3
@@ -319,11 +319,11 @@ return function(Fx, part, FLOOR)
 		elseif T < S.TsuHit - 0.42 then
 			-- спереди издалека, как из ущелья: гребни загибаются над отмелью
 			local u = ss(S.TsuSweep + 0.2, S.TsuHit - 0.42, T)
-			return FLOOR + V(-3, 7 + 3 * u, -62 + 8 * u), FLOOR + V(0, 20 - 3 * u, 0), 84, 0.03
+			return FLOOR + V(-2, 5 + 2 * u, -44 + 8 * u), FLOOR + V(0, 16 - 2 * u, 0), 86, 0.03
 		elseif T < S.TsuHit + 0.06 then
 			-- лицо, за спиной смыкается вода
 			local u = ss(S.TsuHit - 0.42, S.TsuHit, T)
-			return head + V(0.9, -0.7, -5.6 + 0.7 * u) * k, head + V(0, 0.15, 0) * k, 62
+			return head + V(1.1, -0.3, -7 + 0.6 * u) * k, head + V(0, -0.1, 0) * k, 62
 		elseif T < S.TsuHit + 1.15 then
 			-- столкновение: из-за спины, столб воды до туч
 			local u = 1 - (1 - math.clamp((T - S.TsuHit) / 1.15, 0, 1)) ^ 2
@@ -331,7 +331,12 @@ return function(Fx, part, FLOOR)
 		end
 		-- финал: спокойное лицо, вода падает вокруг дождём, узор на груди ещё светится
 		local u = ss(S.TsuHit + 1.15, S.TsuHit + TAIL, T)
-		return head + V(-2.6 + 0.7 * u, -1.1 + 0.3 * u, -7.4 + 1.5 * u) * k, head + V(0.1, -0.75 + 0.3 * u, 0) * k, 46, -0.02
+		return head + V(-2.6 + 0.7 * u, -1.1 + 0.2 * u, -8.8 + 0.8 * u) * k, head + V(0.25, -0.35, 0) * k, 52, -0.02
+	end
+	-- камера не опускается в плиты отмели: у игрока на своём скине рост меньше, и она оказывалась внутри камня
+	function D.shot(t, w, n)
+		local eye, at, fov, roll = shot(t, w, n)
+		return V(eye.X, math.max(eye.Y, FLOOR.Y + 1.7), eye.Z), at, fov, roll
 	end
 	return D
 end

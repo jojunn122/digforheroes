@@ -14,7 +14,9 @@
 - [x] Tilda, Storm Navigator
 - [x] Rukko, Flame-Kick Cook
 - [x] Skarn, Phantom Musician
-- [ ] Катсцена Twin Leviathans
+- [x] Катсцена Twin Leviathans: кадры под новую модель, ступни Hodrek смотрят вперёд
+- [ ] Посмотреть всё это в Studio: сетки, хват оружия на настоящем скине, скорость на телефоне. Здесь проверено только в имитации
+- В `Rig.luau` остались ветки старых тел этих героев (`wanderer`, `dancer`, `skull`, `sabre`, `staff`). Часть нужна Brannok, Selka, Bramble и NPC, остальное можно убрать отдельно
 
 ## Готово
 

@@ -24,10 +24,20 @@ local function skinOf(make)
 end
 local skins = { model = false, R15 = E.r15, R6 = E.r6 }
 local jabs = {}
+local ARMED = { Tazo = true, Tilda = true, Skarn = true } -- у кого в ударе ЛКМ оружие
 
 for _, hero in Heroes.List do
 	if not hero.look.crew or ONLY and hero.id ~= ONLY then continue end
 	local mesh, kit = hero.look.mesh, Kit.kits[hero.look.mesh]
+	-- персонаж ещё не догрузился, рук нет: поза считается без них
+	do
+		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+		rig:setBare()
+		rig.follow, rig.reach = function() end, function() return {} end
+		local ok, why = pcall(function() for i = 1, 40 do if i == 20 then rig:punch() end; rig:step(1 / 60, CF.new(0, 1000, 0), 0) end end)
+		check(hero.id .. ": a player with no arms yet does not break the pose" .. (ok and "" or " " .. tostring(why)), ok)
+		rig:destroy()
+	end
 	local data = E.run(S[mesh])
 	local tris, seen = 0, {}
 	for _, p in data.pieces do tris += p.faces; seen[p.joint] = true end
@@ -46,7 +56,11 @@ for _, hero in Heroes.List do
 				rig.realBody = function() return Fx.Avatar.body(skin) end
 			end
 			local name = string.format("%s %s %s", hero.id, form, who)
-			local err, low, wide, off, bend = nil, 9, 0, 0, 0
+			local low, wide, off, bend, toes, lamp, drawn = 9, 0, 0, 0, 1, false, false
+			local function seen_(joint)
+				for i, p in rig.parts do if rig.joints[i] == joint and p.Transparency < 0.98 then return true end end
+				return false
+			end
 			local pos = V3.new(0, 1000, 0)
 			local function step(speed)
 				pos += V3.new(0, 0, -speed / 60)
@@ -80,6 +94,9 @@ for _, hero in Heroes.List do
 			end
 			local ok, why = pcall(function()
 				for _ = 1, 60 do step(0) end
+				-- носки смотрят вперёд, а не назад
+				toes = math.min(rig.frames.footL.LookVector:Dot(V3.new(0, 0, -1)), rig.frames.footR.LookVector:Dot(V3.new(0, 0, -1)))
+				lamp = seen_("lantern")
 				for _ = 1, 60 do step(20) end
 				for _ = 1, 30 do step(0) end
 				-- ЛКМ: четыре удара подряд стоя, четыре на бегу
@@ -88,6 +105,8 @@ for _, hero in Heroes.List do
 						rig:punch()
 						for i = 1, 17 do
 							step(speed)
+							drawn = drawn or i == 5 and (rig.grip.L or rig.grip.R or false)
+							lamp = lamp or seen_("lantern")
 							if i == 5 and speed == 0 and form == "mesh" and not skin then
 								local P = rig.lastP
 								jabs[hero.id] = string.format("%.1f %.1f %.1f %.1f %.1f", P.aR, P.aL, P.lR, P.xR or 0, P.wpR or 0)
@@ -104,18 +123,33 @@ for _, hero in Heroes.List do
 					if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true) end
 					assert(rig.dancing, "no pose for " .. sk.kind)
 					local stop = rig.dancing.stop
-					for _ = 1, math.ceil((stop + 0.6) * 60) do E.now += 1 / 60; step(0); Fx.step(1 / 60); E.stepTweens() end
+					local lit = false
+					for _ = 1, math.ceil((stop + 0.6) * 60) do E.now += 1 / 60; step(0); lit = lit or seen_("lantern"); Fx.step(1 / 60); E.stepTweens() end
+					-- фонарь Skarn виден только в Lantern Wail
+					assert(lit == (sk.kind == "wail"), "wrong lantern in " .. sk.kind)
 					assert(rig:acting() == 0 and not rig.dancing, sk.kind .. " never ends")
 				end
 			end)
 			if not ok then print("  ", why) end
 			check(string.format("%s: idle, run, LMB, skills (feet %.2f, farthest %.1f)", name, low, wide), ok and low > 0.25 and wide < 14)
 			check(string.format("%s: elbows bend, the grip stays in the hand (%.2f)", name, off), bend > 0.6 and off < 0.35)
+			check(name .. ": toes point forward, no lantern outside its skill, the weapon is in the hand in LMB", toes > 0.5 and not lamp and drawn == (ARMED[hero.id] == true))
 			rig:destroy()
 			if skin then skin.model:Destroy() end
 		end
 	end
 	Kit.kits[mesh] = kit
+end
+-- Hodrek собран иначе (Titan), но ступни и у него смотрят вперёд
+if not ONLY then
+	for _, hero in Heroes.List do
+		if hero.id ~= "Hodrek" then continue end
+		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1.7)
+		for _ = 1, 60 do rig:step(1 / 60, CF.new(0, 1000, 0), 0) end
+		local J = rig.frames
+		check("Hodrek: knees and toes point forward", math.min(J.footL.LookVector.Z, J.footR.LookVector.Z, J.shinL.LookVector.Z, J.shinR.LookVector.Z) > -1.01 and math.max(J.footL.LookVector.Z, J.footR.LookVector.Z, J.shinL.LookVector.Z, J.shinR.LookVector.Z) < -0.5)
+		rig:destroy()
+	end
 end
 local same
 for a, x in jabs do for b, y in jabs do if a ~= b and x == y then same = a .. " and " .. b end end end
