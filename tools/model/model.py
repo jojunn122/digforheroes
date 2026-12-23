@@ -33,7 +33,7 @@ JOINTS.update({k[:-1] + "R": (-v[0], v[1], v[2]) for k, v in LIMBS.items() if k.
 PAIRS = ("armL", "legL", "foreL", "fistL", "shinL", "footL")       # левое, которое само зеркалится вправо
 BODY15 = ("head", "torso", "pelvis", "armL", "armR", "foreL", "foreR", "fistL", "fistR", "legL", "legR", "shinL", "shinR", "footL", "footR")
 MAX_SIMPLE = 170    # деталей в запасном теле
-MAX_TRIS, MAX_PIECES = 11000, 45
+MAX_TRIS, MAX_PIECES = 11000, 60
 
 
 def stop(text):
@@ -272,7 +272,10 @@ def build(a):
     rows = []
     for name, f in follow.items():
         at = sub(rig(joints[name]), rig(joints[f["of"]]))
-        more = "".join(f", {k} = true" for k in ("gear", "own", "hat", "worn") if f.get(k))
+        more = "".join(f", {k} = true" for k in ("gear", "own", "hat", "worn", "fit") if f.get(k))
+        # arm: эполет или пустой рукав у плеча. turn: на какую долю поворачивается за рукой
+        if f.get("arm"):
+            more += f', arm = "{f["arm"]}"' + (f', turn = {f["turn"]}' if f.get("turn") else "")
         if f.get("sway"):
             back, side_, length = f["sway"]
             more += f", sway = {{ {math.radians(back):.3f}, {math.radians(side_):.3f}, {length} }}"

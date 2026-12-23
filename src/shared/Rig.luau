@@ -1423,6 +1423,14 @@ function Rig:setBare()
 			p.Transparency, p.CastShadow = 1, false
 		end
 	end
+	-- шинель на скине: у него плечи и руки шире, чем у модели
+	for _, f in self.fits or {} do
+		for _, i in self.at[f] or {} do
+			local k = V(1.1, 1.03, 1.12)
+			self.parts[i].Size *= k
+			self.offsets[i] = CF(self.offsets[i].Position * k) * self.offsets[i].Rotation
+		end
+	end
 end
 -- идёт ли сейчас поза: upper = руки и корпус, lower = ноги. Если нет, у скина играет обычная анимация Roblox
 function Rig:acting()

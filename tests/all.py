@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Все тесты из AGENTS.md сразу, по числу ядер. Запуск: python3 tests/all.py [часть имени...] [--bot]
+"""Все тесты из AGENTS.md сразу, по числу ядер. Запуск: python3 tests/all.py [часть имени или Герой...] [--bot]
 Без слов гоняет всё, кроме бота. --bot добавляет бота. Хороший конец: строка ALL PASS."""
 import concurrent.futures as cf, os, re, subprocess, sys, time
+
+HEROES = [m for m in re.findall(r'id = "(\w+)"[^\n]*\n[^\n]*', open(os.path.join(os.path.dirname(__file__), "../src/shared/Heroes.luau"), encoding="utf-8").read())]
 
 T = [
     "rejoin store", "rejoin nostore", "rejoin live", "heroes", "sprites", "burn",
@@ -14,7 +16,9 @@ args = sys.argv[1:]
 if "--bot" in args:
     args.remove("--bot")
     T.insert(0, "bot 1500 dodge x 1")
-if args:
+if args and args[0] in HEROES:
+    T = [f"crew {h}" for h in args if h in HEROES] + [t for t in T if any(a in t for a in args)]
+elif args:
     T = [t for t in T if any(a in t for a in args)]
 env0 = dict(os.environ, PATH=os.path.expanduser("~/.cache/dig-tools/bin") + os.pathsep + os.environ["PATH"])
 

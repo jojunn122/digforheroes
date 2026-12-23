@@ -71,7 +71,8 @@ for _, hero in Heroes.List do
 					local p = c.Position
 					assert(p == p and c.LookVector == c.LookVector, "NaN " .. rig.joints[i])
 					rig.parts[i].CFrame = c
-					if rig.parts[i].Transparency < 0.98 then wide = math.max(wide, (p - pos).Magnitude) end
+					-- от самого героя, а не от места старта: он прыгает и ходит (Worldforge, Moonfall)
+					if rig.parts[i].Transparency < 0.98 then wide = math.max(wide, (p - rig.frames.root.Position).Magnitude) end
 				end
 				if skin then Fx.Avatar.place(skin, rig.frames, feet) end
 				local J = rig.frames

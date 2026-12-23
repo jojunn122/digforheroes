@@ -5,7 +5,8 @@
 -- Куски стоят на обычных суставах Rig: root, torso, head, armL, armR, legL, legR, cape, hat, pick.
 -- У тела из 15 частей (look.crew, Crew.luau) ещё pelvis, foreL/R, fistL/R, shinL/R, footL/R: локти, кисти, колени, ступни.
 -- Свои суставы модель описывает сама, списком follow: { name, of = за каким суставом ходит, at = где стоит,
---   gear = true: вещь видна и на скине игрока, own = true: сустав двигает поза, hat = true: шляпа, её прячет треуголка, sway = { назад, вбок, длина }: качается сама }.
+--   gear = true: вещь видна и на скине игрока, own = true: сустав двигает поза, hat = true: шляпа, её прячет треуголка, sway = { назад, вбок, длина }: качается сама,
+--   arm = у какой руки (эполет, пустой рукав), turn = доля её поворота }.
 return function(Rig, tools)
 	local chainStep = tools.chainStep
 	local CF, ANG = CFrame.new, CFrame.Angles
@@ -71,14 +72,31 @@ return function(Rig, tools)
 		-- G: у героя на скине игрока вещи сидят на настоящих частях тела (Crew.luau)
 		local J, G, wind = self.frames, self.G or self.frames, self.gust or 0
 		for _, f in self.follows do
-			local of = G[f.of] or J[f.of]
+			local of, spot = G[f.of] or J[f.of], f.at
+			if self.bare and f.fit then
+				spot = spot * Vector3.new(1.1, 1.03, 1.12) + (f.arm and f.turn and Vector3.new(math.sign(f.at.X) * 0.06, 0.12, 0) or Vector3.zero)
+			end
 			if f.own then
 				continue -- этот сустав двигает сама поза
 			elseif f.sway then
-				self:hang(f.name, of, f.at, f.sway[3], -0.1, f.sway[1], -f.sway[2], f.sway[2], math.min(dt, 1 / 30), wind)
+				-- пустой рукав: рука в сторону отодвигает его наружу
+				local l, r = -f.sway[2], f.sway[2]
+				if f.arm and G[f.arm] then
+					local side = f.at.X < 0 and -1 or 1
+					local out = math.asin(math.clamp(side * of:VectorToObjectSpace(-G[f.arm].UpVector).X, -1, 1)) - 0.25
+					if side > 0 then
+						l, r = math.max(-0.05, out), math.max(r, out + 0.1)
+					else
+						l, r = math.min(l, -out - 0.1), -math.max(-0.05, out)
+					end
+				end
+				self:hang(f.name, of, spot, f.sway[3], -0.1, f.sway[1], l, r, math.min(dt, 1 / 30), wind)
+			elseif f.arm then
+				-- эполет: чуть поворачивается за поднятой рукой
+				J[f.name] = of * CF(spot * self.scale) * CF():Lerp((of:Inverse() * (G[f.arm] or J[f.arm])).Rotation, f.turn)
 			else
 				-- у скина игрока таз шире: ножны и сумки чуть дальше от бёдер
-				local at = f.at
+				local at = spot
 				if self.bare and f.of == "pelvis" then
 					at += Vector3.xAxis * math.sign(at.X) * 0.16
 				end

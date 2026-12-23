@@ -64,9 +64,12 @@ return function(Rig, tools)
 			simple(self, data)
 		end
 		self.crewOn, self.dancerOn, self.heat = look.crew, true, 0
-		self.follows, self.gear, self.chains = data.build.follow, {}, self.chains or {}
+		self.follows, self.gear, self.chains, self.fits = data.build.follow, {}, self.chains or {}, {}
 		for _, f in self.follows do
 			self.gear[f.name] = f.gear
+			if f.fit then
+				table.insert(self.fits, f.name)
+			end
 			-- поверх надели треуголку: своя шляпа не нужна
 			if f.hat and look.hat then
 				self:hide(f.name, true)
@@ -867,5 +870,142 @@ return function(Rig, tools)
 		table.insert(keys, K(w + 1.7, { y = -0.08, lean = 0.42, head = -0.2, aL = 0.75, oL = 0.0, eL = 1.7, iL = 0.7, aR = 0.3, oR = 0.35, eR = 0.6, wpR = -1.45, sL = 0.1, sR = 0.12, lR = 0.15 }))
 		table.insert(keys, K(w + 2.1, { sL = 0.1, sR = 0.12, lR = 0.2, kR = 0.12, aR = 0.3, oR = 0.24, eR = 0.62, wpR = -1.5, aL = 0.12, oL = 0.2, eL = 0.35 }))
 		return keys
+	end
+
+	---------------------------------------------------------------------------
+	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).
+	IDLE.brannok = function(self, ph)
+		local b = math.sin(ph * 0.7)
+		return {
+			y = -0.05 + 0.015 * b, lean = 0.02 - 0.02 * b, head = -0.06 + 0.02 * b, tw = 0.02 * math.sin(ph * 0.35), sL = 0.13, sR = 0.13, lL = 0.05, lR = -0.05, kL = 0.03, kR = 0.03,
+			aL = 0.06 + 0.015 * b, oL = 0.17, eL = 0.32, iL = 0.35, aR = 0.06 + 0.015 * b, oR = 0.17, eR = 0.32, iR = 0.35,
+		}
+	end
+	WALK.brannok = function(_, w, ph, sw)
+		-- тяжёлый шаг: корпус почти прямой, кулаки низко
+		w.lean, w.tw, w.head = 0.14, 0.12 * sw, 0.02
+		w.y = math.abs(math.cos(ph)) * 0.1 - 0.1
+		w.aL, w.aR, w.eL, w.eR, w.oL, w.oR = -sw * 0.6, sw * 0.6, 0.75, 0.75, 0.17, 0.17
+		return w
+	end
+	JAB.brannok = function(self, side)
+		self.mag[side > 0 and "R" or "L"].hold = 1.25
+		local far, near = side > 0 and "R" or "L", side > 0 and "L" or "R"
+		local function pose(t, a, e, tw, lean, o, y)
+			return K(t, { y = y, lean = lean, head = -0.05, tw = tw * side, sL = 0.18, sR = 0.18, ["l" .. near] = 0.42 + lean, ["l" .. far] = -0.4 - lean,
+				["a" .. far] = a, ["e" .. far] = e, ["o" .. far] = o, ["i" .. far] = 0.2, ["a" .. near] = 0.15, ["e" .. near] = 0.9, ["o" .. near] = 0.25, ["i" .. near] = 0.3 })
+		end
+		return { pose(0, -0.35, 1.7, -0.55, 0, 0.3, -0.12), pose(0.07, 1.45, 0.05, 0.6, 0.3, -0.05, -0.24), pose(0.14, 1.42, 0, 0.68, 0.34, -0.08, -0.26), pose(0.24, 1.0, 0.6, 0.4, 0.2, 0, -0.16) }
+	end
+	-- кулаки из магмы. mag[рука] = { k: 0..1 насколько выросли, hold: сколько секунд ещё держать, cool: 0..1 остывает }.
+	-- er: шипастый кулак извержения, только в самых сильных ударах (keys.mag = { с, до, руки, извержение с })
+	local LAVA, WARM, ASH = Color3.fromHex("FFB03A"), Color3.fromHex("FF4A0E"), Color3.fromHex("2A1612")
+	-- вторая рука: копия деталей первой на своём суставе (в модели лежит только левая: так вдвое меньше треугольников)
+	local function twin(self, from, to)
+		self.at[to], self.gear[to] = {}, self.gear[from]
+		for _, i in self.at[from] or {} do
+			local p = self.parts[i]:Clone()
+			p.Parent = self.model
+			table.insert(self.parts, p)
+			table.insert(self.joints, to)
+			table.insert(self.offsets, self.offsets[i])
+			table.insert(self.at[to], #self.parts)
+		end
+	end
+	MAKE.brannok = function(self)
+		self.mag, self.magAt = {}, {}
+		for _, name in { "mag", "mag1", "mag2", "mag3", "er" } do
+			twin(self, name .. "L", name .. "R")
+		end
+		for _, side in { "L", "R" } do
+			self.mag[side] = { k = 0, hold = 0, er = 0, cool = 0 }
+			for n, name in { "mag", "mag1", "mag2", "mag3", "er" } do
+				local list = {}
+				for _, i in self.at[name .. side] or {} do
+					local p = self.parts[i]
+					p.Transparency = 1
+					table.insert(list, { i = i, p = p, size = p.Size, off = self.offsets[i], lava = p.Material == M.Neon })
+				end
+				self.magAt[name .. side] = list
+			end
+		end
+	end
+	local function snap(x) -- прилетел, чуть вдавился, встал
+		x = math.clamp(x, 0, 1)
+		return x >= 1 and 1 or 1 - (1 - x) ^ 3 + 0.18 * math.sin(x * PI)
+	end
+	STEP.brannok = function(self, dt, _, G)
+		local s, J, d = self.scale, self.frames, self.dancing
+		local big = self.bare and 1.16 or 1
+		for _, side in { "L", "R" } do
+			local m, er = self.mag[side], 0
+			m.hold = math.max(0, m.hold - dt)
+			local g = d and d.keys.mag
+			if g and g[3]:find(side) and d.t >= g[1] and d.t < g[2] then
+				m.hold = 1
+				er = g[4] and d.t >= g[4] and 1 or 0
+			elseif m.er > 0.5 and m.hold > 0.55 then
+				er = 1
+			end
+			if m.hold > 0 then
+				m.k, m.cool = math.min(1, m.k + dt / 0.12), 0
+			elseif m.k > 0 then
+				-- остывает, потом осыпается
+				m.cool = math.min(1, m.cool + dt / 0.75)
+				if m.cool >= 1 then
+					m.k = 0
+				end
+			end
+			m.er += (er - m.er) * math.min(1, dt * (er > m.er and 26 or 9))
+			local fist = G["fist" .. side] * CF(0, -0.28 * s, 0)
+			local fall = math.max(0, (m.cool - 0.35) / 0.65)
+			for n, name in { "mag", "mag1", "mag2", "mag3", "er" } do
+				J[name .. side] = fist
+				-- ядро первым, за ним три очереди камней
+				local k = n == 1 and snap(m.k * 2.5) or n == 5 and m.k * m.er or snap(m.k * 2.2 - (n - 2) * 0.35)
+				local grow = big * (n == 5 and 1.12 * k or 1 + 0.12 * m.er)
+				for q, o in self.magAt[name .. side] do
+					local show = m.k > 0 and k > 0.02
+					local tr = show and 0 or 1
+					if o.p.Transparency ~= tr then
+						o.p.Transparency = tr
+					end
+					if show then
+						local size, far, drop = grow, 1, 0
+						if n == 1 then
+							size *= (0.45 + 0.55 * k) * (1 - 0.5 * fall)
+						elseif n < 5 then
+							size *= (0.35 + 0.65 * math.min(1, k)) * (1 - fall)
+							far = 1 + 1.6 * math.max(0, 1 - k) + 0.6 * fall
+							drop = fall * fall * (1.5 + n * 0.5)
+						end
+						size = math.max(size, 0.02)
+						o.p.Size = o.size * size
+						local at = o.off.Position + V(0, 0.28 * s, 0)
+						self.offsets[o.i] = CF(at * (n == 1 and grow or n == 5 and size or far * grow)) * (drop > 0 and fist.Rotation:Inverse() * CF(0, -drop * s, 0) * fist.Rotation or CF())
+						if o.lava then
+							local hot = 1 - m.cool
+							local beat = 0.25 + 0.2 * math.sin(self.phase * 9 + q + n) + 0.55 * m.er
+							o.p.Color = ASH:Lerp(WARM:Lerp(LAVA, math.clamp(beat, 0, 1)), hot)
+							o.p.Material = hot > 0.25 and M.Neon or M.Basalt
+						end
+					end
+				end
+			end
+		end
+	end
+	-- когда у кого в скиллах кулак из магмы: { с, до, руки, с какого момента шипастый }
+	for kind, at in {
+		slag = function(w) return { w * 0.35, w + 0.4, "R" } end,
+		crawl = function(w, e) return { e - 0.1, e + 0.7, "R", e } end,
+		rain = function(w) return { w * 0.4, w + 2.2, "LR" } end,
+		forge = function(w) return { w * 0.2, w + 1.2, "LR", w * 0.62 } end,
+	} do
+		local make = DANCES[kind]
+		DANCES[kind] = function(w, e)
+			local keys = make(w, e)
+			keys.mag = at(w, e)
+			return keys
+		end
 	end
 end
