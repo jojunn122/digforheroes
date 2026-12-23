@@ -1063,7 +1063,9 @@ return function(Fx, part, tween, Blade)
 
 	-- ТЯЖЕСТЬ: соседние кубики кольцом проседают к середине, будто на землю наступил великан, держатся и медленно возвращаются. По краям светится щель.
 	-- Настоящий блок только прячем на этом экране (LocalTransparencyModifier) и ставим такой же ниже. from: с какого ряда от середины, rows: сколько рядов, deep: глубина
-	local function sag(g, from, rows, deep, me)
+	-- o: life, down(t) (доля глубины, если нужна своя), fall(row) (доля глубины в ряду), me() (вокруг героя земля не тронута), dark (щель без света)
+	local function sag(g, from, rows, deep, me, o)
+		o = o or {}
 		local C = S.Cell
 		for x = -from - rows + 1, from + rows - 1 do
 			for z = -from - rows + 1, from + rows - 1 do
@@ -1087,16 +1089,25 @@ return function(Fx, part, tween, Blade)
 					continue
 				end
 				local far = V(at.X - g.X, 0, at.Z - g.Z)
-				local wait, low = far.Magnitude / 190, deep * (1 - 0.45 * row) * rng:NextNumber(0.85, 1.15)
-				local tip, base = V(-far.Z, 0, far.X).Unit * -0.07, lie(at, 1.1)
+				local wait, low = far.Magnitude / 190, deep * (o.fall and o.fall(row) or 1 - 0.45 * row) * rng:NextNumber(0.85, 1.15)
+				local tip, base = far.Magnitude > 0.1 and V(-far.Z, 0, far.X).Unit * -0.07 or Vector3.zero, lie(at, (o.life or 1.05) + 0.05)
 				local q, lit = take("box", b.Color, 1, b.Material), take("box", ORCHID, 1)
-				act(1.05, function(t)
+				act(o.life or 1.05, function(t)
 					local u = t - wait
 					if u <= 0 then
 						return
 					end
+					if not b.Parent then
+						-- блок сломали: копии тоже нет
+						q.Transparency, lit.Transparency = 1, 1
+						return
+					end
 					-- вдавило за 0.07 с, держит, отпускает
-					local down = math.min(1, u / 0.07) * (1 + 0.18 * math.exp(-u * 16) * math.sin(u * 45)) * (1 - ss(0.3, 0.95, u))
+					local down = o.down and o.down(u) or math.min(1, u / 0.07) * (1 + 0.18 * math.exp(-u * 16) * math.sin(u * 45)) * (1 - ss(0.3, 0.95, u))
+					local my = o.me and o.me()
+					if my and my.Y > at.Y - 1 then
+						down *= ss(C * 0.7, C * 1.7, V(my.X - at.X, 0, my.Z - at.Z).Magnitude)
+					end
 					if block then
 						b.LocalTransparencyModifier = 1
 						q.Size = V(C, C, C)
@@ -1108,11 +1119,11 @@ return function(Fx, part, tween, Blade)
 					end
 					q.Transparency = 0
 					-- свет по краю вмятины, гаснет раньше, чем земля встанет
-					local glow = down * (1 - ss(0.15, 0.6, u))
+					local glow = o.dark and 0 or down * (1 - ss(0.15, 0.6, u))
 					lit.Size, lit.CFrame = V(C + 0.02, 0.12, C + 0.02), CF(base.p + V(0, block and -low * down - 0.42 or -0.02, 0)) * ANG(tip.X * down, 0, tip.Z * down)
 					lit.Transparency = glow > 0.05 and 1 - glow or 1
 				end, function()
-					if block then
+					if block and b.Parent then
 						b.LocalTransparencyModifier = 0
 					end
 					give("box", q)

@@ -229,46 +229,44 @@ return function(Rig, tools)
 			K(click + 1.3, stand(self), "slow"),
 		})
 	end
-	-- Undertow Throw: трость держит перед грудью ножнами вперёд, рукоять тянет к плечу, как тетиву. Выдернул клинок, и камни вырвало из земли. Потом вгоняет его обратно рывками, и на каждом куб меньше.
-	-- Щелчок до упора: куб падает. Стоит боком к цели: он слепой, смотреть ему незачем, а клинок так видно и со спины
+	-- Undertow Throw: стоит боком, трость концом в земле. Вытянул клинок вверх, и он горит столбиком сбоку от тела: видно и со спины. Потом рывками вдавливает его вниз, в ножны, и на каждом куб меньше.
+	-- Последний рывок это щелчок: приподнял трость и ударил ею о землю, вместе с ней падает куб. Голова опущена: он слепой, смотреть ему незачем
 	function DANCES.shoal(w, _, self)
 		local a, b = w + S.ShoalHold, w + S.ShoalHold + S.ShoalFly
-		local function blade(more)
-			return iai(with({ y = -0.02, yaw = -0.9, lean = 0.02, head = -0.12, tw = -0.7, wpL = -0.24, wyL = 0.3, ix = 0.42, iy = 0.4, iz = 0.05, lL = 0.14, lR = -0.12, sL = 0.12, sR = 0.14, heat = 1 }, more))
+		-- out: насколько вышел клинок
+		local function cane(out, more)
+			return iai(with({ y = -0.04, yaw = -1.6, lean = 0.06, head = -0.14, tw = 0, wpL = -1.36, wyL = 0.15, ix = 0.2, iy = -0.3, iz = 0.34, out = out, lL = 0.14, lR = -0.12, sL = 0.14, sR = 0.16, heat = 1 }, more or {}))
 		end
-		local pull = { y = 0.05, lean = -0.12, head = 0.1, tw = -0.85, iy = 0.5, out = 1.15 }
+		local outs = { 1.55, 1.0, 0.5, 0 }
 		local keys = {
 			K(0, stand(self)),
-			K(w * 0.42, blade({ yaw = -0.7, out = 0, heat = 0.5 }), "slow"),
-			-- большой палец вытолкнул клинок: щель света
-			K(w * 0.55, blade({ out = 0.16, head = -0.2 }), "snap"),
-			K(w - 0.05, blade({ y = -0.12, lean = 0.12, head = -0.26, tw = -0.6, out = 0.16 }), "hold"),
-			K(w + 0.07, blade(pull), "snap"),
+			-- поставил трость, большой палец вытолкнул клинок: щель света
+			K(w * 0.42, cane(0, { yaw = -1.3, heat = 0.5 }), "slow"),
+			K(w * 0.55, cane(0.16, { head = -0.22 }), "snap"),
+			K(w - 0.05, cane(0.16, { y = -0.16, lean = 0.18, head = -0.28 }), "hold"),
+			K(w + 0.08, cane(2.05, { y = 0.04, lean = -0.06, head = 0.08, tw = 0.1 }), "snap"),
 		}
-		local hits, last = { { w, 0.08, 0.5 } }, pull
+		local hits, last = { { w, 0.08, 0.5 } }, 2.05
 		for i, q in S.ShoalCrush do
-			local t = w + S.ShoalHold * q
-			-- давит с усилием: перед рывком руки чуть отходят, в рывке корпус наваливается
-			local k = i / 4
-			local at = { y = -0.02 - 0.12 * k, lean = -0.02 + 0.16 * k, head = -0.04 - 0.16 * k, tw = -0.85 + 0.15 * k, iy = 0.5 - 0.1 * k, out = 1.15 - 0.24 * i }
-			table.insert(keys, K(t - 0.02, blade(with(last, { out = last.out + 0.06, lean = last.lean - 0.03 })), "slow"))
-			table.insert(keys, K(t + 0.05, blade(at), "snap"))
+			local t, k = w + S.ShoalHold * q, i / 4
+			-- давит с усилием: перед рывком рука чуть отходит вверх, в рывке корпус наваливается сверху
+			table.insert(keys, K(t - 0.02, cane(last + 0.08, { y = 0.04 - 0.08 * k, lean = -0.04 + 0.06 * k, head = 0.02 - 0.1 * k, tw = 0.1 }), "slow"))
+			table.insert(keys, K(t + 0.05, cane(outs[i], { y = -0.06 - 0.12 * k, lean = 0.06 + 0.2 * k, head = -0.1 - 0.18 * k, tw = -0.1 - 0.1 * k }), "snap"))
 			table.insert(hits, { t, 0.03, 0.2 + 0.05 * i })
-			last = at
+			last = outs[i]
 		end
-		local shut = { y = -0.24, lean = 0.26, head = -0.34, tw = -0.6, iy = 0.25, out = 0, lL = 0.24, lR = -0.22 }
-		table.insert(hits, { a, 0.12, 0.8 })
+		local down = { y = -0.3, lean = 0.34, head = -0.36, tw = -0.2, iy = -0.12, lL = 0.28, lR = -0.26 }
+		table.insert(hits, { b, 0.12, 0.8 })
 		for _, q in {
-			K(a - 0.07, blade(with(last, { y = -0.06, lean = 0.04, head = -0.14, iy = 0.45, out = 0.3 })), "slow"),
-			K(a, blade(shut), "snap"),
-			K(b + 0.02, blade(with(shut, { y = -0.26, lean = 0.28 })), "hold"),
-			K(b + 0.45, blade(with(shut, { y = -0.18, lean = 0.18 })), "hold"),
+			K(a + 0.1, cane(0, { y = 0.08, lean = -0.06, head = -0.04, iy = 0.45, tw = 0.05 }), "out"),
+			K(b - 0.02, cane(0, down), "snap"),
+			K(b + 0.45, cane(0, with(down, { y = -0.22, lean = 0.26, iy = -0.2 })), "hold"),
 			K(b + 1.05, stand(self), "slow"),
 		} do
 			table.insert(keys, q)
 		end
 		return dance({
-			chain = "arm", hit = a, tool = "fistR", quiet = true, hits = hits, steps = { { w - 0.01, "L", 0.7 }, { a - 0.01, "R", 0.9 } },
+			chain = "arm", hit = b, tool = "fistR", quiet = true, hits = hits, steps = { { w - 0.01, "L", 0.7 }, { b - 0.02, "R", 1.1 } },
 			hold = { { 0.14, b + 0.6, "iai" } },
 		}, keys)
 	end

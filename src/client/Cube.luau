@@ -1,5 +1,6 @@
 -- UNDERTOW THROW (Selka), каменный куб. Главная картинка: Selka выдёргивает клинок, из пола вырывает настоящие камни, их тянет в одну точку, они сбиваются в ком.
--- Тяжесть сминает ком в тёсаный куб. Он вгоняет клинок обратно рывками, и на каждом куб меньше, плотнее и темнее. Щелчок до упора: куб падает как гора, плиты земли валятся внутрь.
+-- Тяжесть сминает ком в тёсаный куб. Он вгоняет клинок обратно рывками, и на каждом куб меньше, плотнее и темнее, а земля под ним проседает ступенями. Щелчок до упора: меч вниз, и куб падает как гора.
+-- Всё давит вниз, вверх ничего не бьёт: на рывках с куба на землю падают кольца, в ударе тёмный купол сплющивается о пол, плиты валятся внутрь.
 -- ready: замах, burst: камни, куб, бросок и удар. Время ударов берём из фигур сервера: S.ShoalHold куб сжимается (рывки в S.ShoalCrush), S.ShoalFly куб летит.
 -- Камень всегда цвета того места, откуда вырван. Фиолетовый тут только свет тяжести: в трещинах, вокруг куба и на клинке.
 -- Формы из FxGravityMesh: gem1..14 (куски, из которых сложен куб), cobble1..3 (камни), flag1..3 (плиты земли).
@@ -14,6 +15,7 @@ return function(Fx, kit, lib)
 	local hex = Color3.fromHex
 	local WHITE, LILAC, ORCHID, VIOLET, NIGHT, INKY = hex("FFFAFF"), hex("E6CCFF"), hex("BE62FF"), hex("8A35F5"), hex("0B0416"), hex("050208")
 	local COAL = hex("1C1428") -- камень, сжатый до предела
+	local COLD = hex("8E6CFF") -- свет на земле. Белый и сиреневый на песке выходят жёлтыми
 	local LOW = kit.QUALITY < 1
 	local TAU = math.pi * 2
 	local GEMS = 14
@@ -54,12 +56,12 @@ return function(Fx, kit, lib)
 	local function lamp(range)
 		local p = lib.part(Vector3.one * 0.1, CF(0, 1e4, 0), WHITE, 1)
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = LILAC, range, 0
+		l.Color, l.Range, l.Brightness = COLD, range, 0
 		l.Parent = p
 		return { give = function()
 			p:Destroy()
 		end, put = function(pos, power, color)
-			p.CFrame, l.Brightness, l.Color = CF(pos), power, color or LILAC
+			p.CFrame, l.Brightness, l.Color = CF(pos), power, color or COLD
 		end }
 	end
 	-- пыль цвета земли
@@ -108,27 +110,44 @@ return function(Fx, kit, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- СВЕТ КЛИНКА между руками: чем дальше он вышел из трости, тем ярче. Живёт до щелчка
-	local function edge(rig, life)
-		local soft, core = Light.line("glow", { bright = 2, z = 0.4 }), Light.line("solid", { bright = 2.4, z = 0.5 })
-		Forms.act(life, { soft, core }, function(t)
+	-- СВЕТ КЛИНКА между руками: чем дальше он вышел из трости, тем ярче. На рывке (times) вдоль него к устью пробегает блик. Живёт до щелчка
+	local function edge(rig, life, times)
+		local soft, body, core = Light.line("glow", { bright = 2.2, z = 1 }), Light.line("solid", { bright = 2, z = 1.1 }), Light.line("solid", { bright = 3, z = 1.2 })
+		local star, long = Light.board("star", { bright = 2.6, z = 1.4 }), Light.board("glow", { bright = 2.4, z = 1.5 })
+		Forms.act(life, { soft, body, core, star, long }, function(t)
 			if not alive(rig) then
 				return true
 			end
 			local s = rig.scale
 			local a, b = hand(rig, "R", 1.7), hand(rig, "L", 1.7)
 			local d = a - b
-			local open = math.clamp((d.Magnitude / s - 0.68) / 0.9, 0, 1.4)
-			if open < 0.03 then
-				Light.off(soft)
-				Light.off(core)
+			local open = math.clamp((d.Magnitude / s - 0.68) / 0.9, 0, 2.2)
+			local run
+			for _, at in times do
+				if t > at - 0.05 and t < at + 0.12 then
+					run = (t - at + 0.05) / 0.17
+				end
+			end
+			if open < 0.03 or d.Magnitude < 0.05 then
+				for _, h in { soft, body, core, star, long } do
+					Light.off(h)
+				end
 				return
 			end
 			local u = d.Unit
 			local p, q = b + u * 0.42 * s, a - u * 0.12 * s
-			local w = (0.7 + 0.12 * math.sin(t * 50)) * math.min(1, open * 1.6) * s
-			Light.put(soft, p - u * 0.5 * s, q + u * 0.4 * s, 1.5 * w, 1.5 * w, VIOLET, 0.1)
-			Light.put(core, p, q, 0.13 * s, 0.13 * s, WHITE, 0)
+			local w = (0.8 + 0.1 * math.sin(t * 50) + (run and 0.5 * (1 - run) or 0)) * math.min(1, open * 1.6) * s
+			Light.put(soft, p - u * 0.7 * s, q + u * 0.5 * s, 1.5 * w, 1.5 * w, VIOLET, 0.1)
+			Light.put(body, p, q, 0.3 * s, 0.3 * s, ORCHID, 0.1)
+			Light.put(core, p, q, 0.12 * s, 0.12 * s, WHITE, 0)
+			if run then
+				local at = q:Lerp(p, run)
+				Light.show(star, at, 1.5 * s * (1 - 0.5 * run), WHITE, 0, run)
+				Light.show(long, at, 0.16 * s, WHITE, 0.2 + 0.6 * run, 0, 14)
+			else
+				Light.off(star)
+				Light.off(long)
+			end
 		end)
 	end
 
@@ -150,8 +169,12 @@ return function(Fx, kit, lib)
 				Fx.heroSound(heroId, "k1", feet, 1.2)
 				Light.flare(function()
 					return alive(rig) and hand(rig, "R", 1.7) or nil
-				end, 3.4 * rig.scale, VIOLET, 0.24, { long = 0.6 })
-				edge(rig, wind * 0.48 + S.ShoalHold + 0.02)
+				end, 1.8 * rig.scale, VIOLET, 0.2, { long = 0.6 })
+				local times = { wind * 0.48 }
+				for _, q in S.ShoalCrush do
+					table.insert(times, wind * 0.48 + S.ShoalHold * q)
+				end
+				edge(rig, wind * 0.48 + S.ShoalHold + 0.02, times)
 				Light.ripple(CF(g + V(0, 0.3, 0)), s.r * 1.2, s.r * 0.35, 0.2 * k, VIOLET, 0.32, { bright = 1 })
 				Fx.addShake(0.25, g)
 			end
@@ -186,9 +209,25 @@ return function(Fx, kit, lib)
 	end
 
 	---------------------------------------------------------------------------
+	-- ОТВЕСНЫЕ СТРУИ: тяжесть, которую видно. Падают на круг и гаснут в земле. high: с какой высоты, sec: за сколько все начнут
+	local function rain(face, r, n, high, k, sec)
+		local turn = rng:NextNumber(0, TAU)
+		for i = 1, n do
+			local h = Light.line(i % 3 == 0 and "glow" or "solid", { bright = 1.6 })
+			local p = face + round(turn + i * 2.4) * r * math.sqrt(i / n)
+			local len, w = rng:NextNumber(0.3, 0.55) * high, (i % 3 == 0 and 1.1 or 0.12) * k
+			Forms.act(0.17, { h }, function(_, q)
+				local y = (high + len) * (1 - q ^ 1.5) - len
+				Light.put(h, p + V(0, math.max(0, y), 0), p + V(0, math.max(0, y + len), 0), w, w * 0.3, i % 2 == 0 and ORCHID or VIOLET, 0.15, 1)
+			end, sec * (i - 1) / n)
+		end
+	end
+
+	---------------------------------------------------------------------------
 	-- УДАР: куб вошёл в землю. at: дно, куда он упал, top: высота земли вокруг ямы
 	-- кольца плит: доля радиуса, сколько плит, наклон внутрь, на сколько садится
 	local RINGS = LOW and { { 0.36, 4, 0.85, 2.2 }, { 0.88, 8, 0.6, -0.1 } } or { { 0.27, 5, 0.95, 3 }, { 0.62, 8, 0.75, 1.3 }, { 1, 11, 0.58, -0.3 } }
+	local AGAIN = 0.2 -- через сколько земля просядет второй раз
 	local function smash(at, top, r, k, rig, heroId, focus, color, mat)
 		local face = V(at.X, top, at.Z)
 		-- 1. ПЛИТЫ: выбросило со дна, и они рухнули к середине, ближние глубже и круче. Держатся миг и осыпаются в яму
@@ -205,9 +244,10 @@ return function(Fx, kit, lib)
 				Forms.paint(h, tone)
 				local size = V(TAU * d / n * 1.02, 3 * k, r * (LOW and 0.46 or 0.36)) * rng:NextNumber(0.92, 1.08)
 				local tilt, roll = ring[3] * rng:NextNumber(0.85, 1.15), rng:NextNumber(-0.14, 0.14)
-				local hit, fall = (j - 1) * 0.035, 0.55 + 0.1 * (#RINGS - j) + rng:NextNumber(0, 0.16)
-				local floor, look, y, v, drop = nil, 0, 0, 0, 0
-				Forms.act(1.55, { h }, function(t, _, dt)
+				-- держатся миг и рассыпаются от середины к краю: плита ложится плашмя, уходит в пол и крошится
+				local hit, fall = (j - 1) * 0.035, 0.5 + 0.12 * (j - 1) + rng:NextNumber(0, 0.1)
+				local floor, look, y, v, flat, broke = nil, 0, 0, 0, 1, false
+				Forms.act(fall + 0.3, { h }, function(t, _, dt)
 					if t > look then
 						-- блоки под плитой уже сломаны или ещё целы: на целых она лежит сверху
 						look = t + 0.1
@@ -222,49 +262,50 @@ return function(Fx, kit, lib)
 						local from = math.min(floor, top) - 0.6 * k
 						y = from + (rest - from) * q + hop
 					else
-						v += 95 * dt
-						drop += 2.2 * dt
-						y = math.max(floor + 0.3, y - v * dt)
+						v += 110 * dt
+						flat = 1 - ss(fall, fall + 0.16, t)
+						y = math.max(floor - 0.2, y - v * dt)
+						if not broke and t > fall + 0.1 then
+							broke = true
+							crumbs(V(pos.X, y + 0.3, pos.Z), many(3, 1), size.X * 0.3, 7, 0.5 * k, color, mat, floor + 0.2)
+							if i % 2 == 0 then
+								dust(V(pos.X, y + 0.4, pos.Z), 2, 1 * k, 5, color)
+							end
+						end
 					end
-					local z = 1 - ss(1.2, 1.55, t)
-					Forms.put(h, CFrame.lookAt(V(pos.X, y, pos.Z), V(pos.X, y, pos.Z) - dir) * ANG(-tilt * q - drop, 0, roll * q), size * math.max(0.01, z))
+					local z = 1 - ss(fall + 0.08, fall + 0.3, t)
+					Forms.put(h, CFrame.lookAt(V(pos.X, y, pos.Z), V(pos.X, y, pos.Z) - dir) * ANG(-tilt * q * flat, 0, roll * q * flat), size * math.max(0.01, z))
 				end)
 			end
 		end
-		-- 2. ТЯЖЕСТЬ сверху: короткие отвесные струи света вдавливают круг
-		for i = 1, many(18, 6) do
-			local h = Light.line(i % 3 == 0 and "glow" or "solid", { bright = 1.6 })
-			local p = face + round(i * 2.4) * r * 0.95 * math.sqrt(i / many(18, 6))
-			local len, w = rng:NextNumber(7, 14) * k, (i % 3 == 0 and 1.2 or 0.13) * k
-			Forms.act(0.2, { h }, function(_, q)
-				local y = (24 * k + len) * (1 - q ^ 1.5) - len
-				Light.put(h, p + V(0, math.max(0, y), 0), p + V(0, math.max(0, y + len), 0), w, w * 0.3, i % 2 == 0 and ORCHID or VIOLET, 0.15, 1)
-			end, 0.3 * (i - 1) / many(18, 6))
-		end
-		-- 3. ГЛАВНЫЙ МИГ
+		-- 2. ТЯЖЕСТЬ сверху: короткие отвесные струи света вдавливают круг, второй раз слабее (первые падали вместе с кубом)
+		rain(face, r * 0.95, many(12, 4), 24 * k, k, 0.1)
+		task.delay(AGAIN, function()
+			rain(face, r * 1.2, many(12, 4), 18 * k, k, 0.16)
+			dust(face + V(0, 0.4, 0), 18, 1.8 * k, 26, color)
+			Fx.addShake(0.5, face)
+			Fx.heroSound(heroId, "b2", at, 0.7)
+		end)
+		-- 3. ГЛАВНЫЙ МИГ: тёмный купол накрыл место и сплющился о землю, по краю тонкая светлая кромка
 		do
 			local low = V(at.X, math.max(at.Y + 1, top - 3 * k), at.Z)
-			Light.flare(low + V(0, 1.5, 0), 11 * k, VIOLET, 0.28)
-			local shine, jet, glow = Light.line("glow", { bright = 2.4 }), Light.line("glow", { bright = 1.5, z = -0.5 }), lamp(44)
-			local pool = hold("ball1", VIOLET)
-			Forms.act(0.75, { shine, jet, glow, pool }, function(t)
-				local w, high = (1 - math.min(1, t / 0.4)) ^ 1.7, 26 * k
-				if w > 0.001 then
-					Light.put(jet, low - V(0, 5, 0), low + V(0, high, 0), 10 * k * w, 7 * k * w, VIOLET, 0.05, 1)
-					Light.put(shine, low - V(0, 3, 0), low + V(0, high, 0), 3.4 * k * w, 1.4 * k * w, WHITE, 0, 1)
-				else
-					Light.off(jet)
-					Light.off(shine)
-				end
+			Light.flare(low + V(0, 1.5, 0), 7 * k, VIOLET, 0.2, { long = 1.4 })
+			local rim, glow = Light.hoop("solid", { bright = 1.8 }), lamp(40)
+			local dome, pool = hold("ball1", NIGHT, SMOOTH), hold("ball1", VIOLET)
+			Forms.act(0.75, { rim, glow, dome, pool }, function(t)
+				local wide = r * (0.72 + 0.48 * out3(t / 0.2))
+				local tall = r * 0.62 * (1 - ss(0, 0.2, t)) + 0.12
+				local gone = ss(0.16, 0.36, t)
+				Forms.put(dome, gone < 1 and CF(face + V(0, 0.15, 0)) or HIDE, V(wide * 2, tall * 2, wide * 2))
+				Forms.fade(dome, 0.35 + 0.65 * gone)
+				Light.putHoop(rim, CF(face + V(0, 0.35, 0)), wide * (1.01 + 0.5 * gone), 0.26 * k * (1 - gone) + 0.01, LILAC, 0.1 + 0.9 * gone)
 				-- на дне остывает след куба
 				local cool = 1 - ss(0.1, 0.75, t)
-				local z = r * 0.5 * (0.6 + 0.4 * cool) * cool
+				local z = r * 0.45 * (0.6 + 0.4 * cool) * cool
 				Forms.put(pool, CF(low - V(0, 0.7, 0)), V(z, 0.5 * cool, z))
 				Forms.paint(pool, VIOLET:Lerp(LILAC, cool ^ 6))
-				glow.put(low + V(0, 3.5, 0), 4.5 * cool ^ 1.5, ORCHID:Lerp(LILAC, cool))
+				glow.put(low + V(0, 3.5, 0), 3.4 * cool ^ 1.5, COLD)
 			end)
-			Light.ripple(CF(face + V(0, 0.4, 0)), r * 0.6, r * 2.2, 0.5 * k, ORCHID, 0.42)
-			Light.ripple(CF(face + V(0, 0.8, 0)), r * 0.4, r * 1.6, 0.3 * k, VIOLET, 0.5, { wait = 0.06 })
 			-- трещины от края круга наружу
 			for i = 1, many(11, 5) do
 				local a = (i + rng:NextNumber(-0.3, 0.3)) / many(11, 5) * TAU
@@ -277,17 +318,16 @@ return function(Fx, kit, lib)
 					l *= 0.7
 				end
 			end
-			-- камни: венец вверх и сразу вниз, тяжесть здесь втрое больше
+			-- камни: чуть оторвались от земли, и их тут же вбило обратно. Тяжесть здесь вчетверо больше
 			for i = 1, many(24, 8) do
 				local d = round(i * 2.4)
 				local p = face + d * r * rng:NextNumber(0.45, 1) + V(0, 0.5, 0)
 				if not blocks(rig, p, 2.2) then
-					Forms.fling("cobble" .. i % 3 + 1, p, d * rng:NextNumber(6, 26) + V(0, rng:NextNumber(34, 62), 0), rng:NextNumber(0.6, i % 5 == 0 and 2.2 or 1.4) * k, shade(color), { mat = mat, g = 170, floor = top + 0.3, life = rng:NextNumber(0.8, 1.15) })
+					Forms.fling("cobble" .. i % 3 + 1, p, d * rng:NextNumber(14, 34) + V(0, rng:NextNumber(20, 38), 0), rng:NextNumber(0.6, i % 5 == 0 and 2.2 or 1.4) * k, shade(color), { mat = mat, g = 210, floor = top + 0.3, life = rng:NextNumber(0.7, 1.05) })
 				end
 			end
 			-- низкая волна пыли
-			dust(face + V(0, 0.6, 0), 34, 2.4 * k, 34, color)
-			lib.sag(face, 2, many(2, 1), 1.9 * k, alive(rig) and rig.frames.root * Vector3.zero or nil)
+			dust(face + V(0, 0.6, 0), 34, 2.4 * k, 38, color)
 			-- стоп-кадр чуть позже: сначала на экране должна появиться сама вспышка
 			task.delay(0.04, lib.nudge, face, 1, 0.1, focus)
 			Fx.heroSound(heroId, "h2", at, 0.9)
@@ -310,17 +350,22 @@ return function(Fx, kit, lib)
 		local FLY = b.t - HOLD
 		if focus then
 			Cine.night(0.56, b.t + 0.8)
-			Cine.hold(7, HOLD)
+			Cine.hold(4, HOLD)
 		end
 
 		-- ВРЕМЯ: AT[1] ком смяло в куб, дальше три рывка
-		local AT, SIZE, JERK = {}, { 1, 0.66, 0.42, 0.24 }, 0.09
+		local AT, SIZE, JERK = {}, { 1, 0.68, 0.45, 0.27 }, 0.09
 		for i, q in S.ShoalCrush do
 			AT[i] = HOLD * q
 		end
-		local QUIET = AT[4] + JERK
 		local roof = math.max(3, kit.room(g + V(0, 1, 0), 24))
 		local high = math.min(L0 * 0.8 + 0.6 * k, roof - 2)
+
+		-- на какую долю проседает земля в каждом рывке. press.hit: когда упал куб
+		local STEP, press = { 0.1, 0.1, 0.13, 0.15 }, {}
+		local function me()
+			return alive(rig) and rig.frames.root * Vector3.zero or nil
+		end
 
 		-- ОТКУДА летят камни: по кругу, не из-под героя
 		local function start(i, n, far)
@@ -392,7 +437,7 @@ return function(Fx, kit, lib)
 			L = L0 * size * (1 + 0.05 * shiver)
 			local crush = Forms.over((t - AT[1]) / JERK) -- 0 ком, 1 куб
 			local dark = ss(AT[1], AT[4] + JERK, t)
-			local still = ss(QUIET, QUIET + 0.1, t)
+			local still = ss(AT[3] + 0.05, AT[4], t) -- замер и целится
 
 			-- МЕСТО. Герой провалился в яму: куб опускается за ним. Под конец он тяжелеет и проседает
 			if alive(rig) and t < HOLD then
@@ -420,22 +465,22 @@ return function(Fx, kit, lib)
 					-- яма уже есть: плиты стоят от её краёв, а не со дна
 					local top = V(land.X - g.X, 0, land.Z - g.Z).Magnitude < s.r + 3 and math.clamp(g.Y, land.Y, land.Y + 9) or land.Y
 					boom = top
+					task.delay(FLY * 0.4, rain, V(land.X, top, land.Z), b.r * 0.95, many(16, 5), 26 * k, k, FLY * 0.6)
 					Fx.heroSound(heroId, "e4", from)
 					Fx.heroSound(heroId, "k2", from, 0.8)
-					if alive(rig) then
-						-- щелчок: клинок вошёл до упора
-						Light.flare(hand(rig, "R", 1.7), 4 * rig.scale, VIOLET, 0.2, { long = 0.8 })
-						local feet = ground(rig.frames.root * Vector3.zero)
-						Light.ripple(CF(feet + V(0, 0.25, 0)), 0.6, 4 * rig.scale, 0.26, LILAC, 0.3)
-					end
 					if focus then
 						Cine.punch(5)
 					end
 				end
 				local q = math.min(1, (t - HOLD) / FLY)
-				P = from:Lerp(land + V(0, L * 0.5, 0), q ^ 2.8)
+				P = from:Lerp(land + V(0, L * 0.5, 0), q ^ 3.4)
 				if q >= 1 and boom then
 					smash(land, boom, b.r, k, rig, heroId, focus, color, mat)
+					press.hit = os.clock()
+					if V(land.X - g.X, 0, land.Z - g.Z).Magnitude > S.Cell * 1.5 then
+						-- герой увёл прицел: там земля просядет сама
+						lib.sag(V(land.X, boom, land.Z), 1, many(3, 1), 2.2 * k, nil, { me = me, dark = true })
+					end
 					boom = nil
 				end
 			end
@@ -487,7 +532,7 @@ return function(Fx, kit, lib)
 			end
 
 			-- СВЕТ В ТРЕЩИНАХ: на рывке белый, потом остывает
-			local heat = VIOLET:Lerp(ORCHID, dark):Lerp(WHITE, flash ^ 1.5)
+			local heat = VIOLET:Lerp(ORCHID, dark):Lerp(LILAC, flash ^ 1.5)
 			local first = 1.5 * k * out3(t / 0.12)
 			if crush < 0.5 then
 				local full = come / GEMS
@@ -501,36 +546,97 @@ return function(Fx, kit, lib)
 				Forms.paint(cage, heat)
 			end
 			Light.show(halo, P, (2.4 * k * (1 - crush) + L * (1.7 + 0.9 * dark)) * (1 + 0.4 * flash), VIOLET, 0.6 - 0.3 * flash - 0.25 * dark, 0)
-			light.put(P - box.f * (L * 0.5 + 2.5) + V(0, 1.5, 0), 1.3 + 4 * flash + 0.8 * still, flash > 0.3 and WHITE or LILAC)
+			light.put(P - box.f * (L * 0.5 + 2.5) + V(0, 1.5, 0), 0.9 + 2.2 * flash + 0.6 * still)
 			Fx.keepGlow(0.15 + 0.25 * flash, P)
 
-			-- КУДА УПАДЁТ: ровный круг по земле и отвесная нить
+			-- КУДА УПАДЁТ: тонкий круг по земле
 			if still > 0 then
 				local aim = land or ground(rig and rig.aim and os.clock() - (rig.aimT or 0) < 0.6 and rig.aim or b.a)
-				Light.putHoop(mark, CF(aim + V(0, 0.3, 0)), b.r * (1.25 - 0.3 * still), 0.16 * k, ORCHID, 0.15 + 0.5 * (1 - still), 1)
+				-- над ямой круг лежит вровень с её краем, иначе его закроют стенки
+				local rimY = V(aim.X - g.X, 0, aim.Z - g.Z).Magnitude < s.r + 3 and math.max(g.Y, aim.Y) or aim.Y
+				Light.putHoop(mark, CF(aim.X, rimY + 0.3, aim.Z), b.r * (1.25 - 0.3 * still), 0.12 * k, VIOLET, 0.3 + 0.7 * (1 - still), 1)
 				if land then
 					local q = math.min(1, (t - HOLD) / FLY)
 					Light.put(tail, from:Lerp(P, math.max(0, q - 0.75)), P, 0.4 * k, L * 1.7, VIOLET, 1, 0.1)
 					Light.put(wake, from:Lerp(P, math.max(0, q - 0.55)), P, 0.04, L * 0.5, LILAC, 1, 0.25)
-				else
-					Light.put(wake, P, P:Lerp(aim, still), 0.05, 0.05, LILAC, 0.3)
 				end
 			end
 			if focus then
 				Cine.squeeze(t < HOLD and 0.22 * dark + 0.3 * still or 0)
 			end
 		end)
-		-- рывки: грохот, крошка сыплется вниз, пыль выдавило
+		-- ЗЕМЛЯ ПОД ТЯЖЕСТЬЮ: на каждом рывке проседает на ступень глубже, в ударе продавлена дважды, потом медленно встаёт
+		local FIRST = AT[1] - 0.03
+		task.delay(FIRST, function()
+			lib.sag(g, 0, many(4, 3), 2.7 * k, nil, { dark = true, me = me, life = b.t - FIRST + 1.35, fall = function(row)
+				return ({ 1, 1, 0.72, 0.34 })[row + 1]
+			end, down = function(u)
+				local t, deep = u + FIRST, 0
+				for i, at in AT do
+					deep += STEP[i] * Forms.over((t - at) / 0.1)
+				end
+				if press.hit then
+					local h = os.clock() - press.hit
+					deep += 0.3 * Forms.over(h / 0.08) + 0.22 * Forms.over((h - AGAIN) / 0.1)
+					deep *= 1 - ss(0.5, 1.15, h)
+				elseif t > b.t + 0.5 then
+					deep *= 1 - ss(b.t + 0.5, b.t + 1.1, t)
+				end
+				return deep
+			end })
+		end)
+		-- мелкие камни у ямы: между рывками подскакивают всё ниже, на рывке их вбивает в пол
+		local pins, stuck = {}, {}
+		for i = 1, many(18, 6) do
+			local at = g + round(i * 2.4 + 0.7) * s.r * rng:NextNumber(1.05, 1.9)
+			if not blocks(rig, at, 2) then
+				local e = { at = at, z = rng:NextNumber(0.5, 1.3) * k, up = rng:NextNumber(0.9, 2) * k, rot = spun(), h = hold("cobble" .. i % 3 + 1, shade(color), mat) }
+				table.insert(pins, e)
+				table.insert(stuck, e.h)
+			end
+		end
+		Forms.act(b.t + 0.7, stuck, function(t)
+			local was, nxt, low = 0.05, AT[1], 0
+			for i, at in AT do
+				if t >= at then
+					was, nxt, low = at, AT[i + 1] or b.t, i
+				end
+			end
+			local q = math.clamp((t - was) / (nxt - was), 0, 1)
+			-- медленно всплыл, резко вниз
+			local y = low < 4 and math.sin(math.min(1, q / 0.8) * math.pi / 2) * (1 - ss(0.86, 1, q)) * (1 - 0.24 * low) or 0
+			for _, e in pins do
+				if not e.look or t > e.look then
+					e.look = t + 0.15
+					e.y = ground(e.at + V(0, 2, 0)).Y
+				end
+				local z = e.z * ss(0, 0.12, t) * (1 - ss(b.t + 0.35, b.t + 0.7, t))
+				Forms.put(e.h, CF(V(e.at.X, e.y + e.up * y + z * (0.3 - 0.09 * low), e.at.Z)) * ANG(y * 0.5, y * 0.8, 0) * e.rot, V(z, z, z))
+			end
+		end)
+
+		-- рывки: грохот, с куба на землю падает кольцо и вдавливает её, крошка сыплется вниз, пыль выдавило из-под него
 		for i, at in AT do
 			task.delay(at, function()
 				Fx.heroSound(heroId, "b2", P, 1.15 - 0.1 * i)
 				if i == 4 then
 					Fx.heroSound(heroId, "c1", P, 0.8)
 				end
-				crumbs(P, many(9, 3), L * 0.5, 13, (0.75 - 0.1 * i) * k, color, mat, g.Y + 0.2)
-				dust(P, 7, (1.6 - 0.25 * i) * k, 12, color:Lerp(NIGHT, 0.15 * i))
-				Light.flare(P, (6.5 - 0.6 * i) * k * (0.5 + 0.5 * clear(P, 7, 15)), VIOLET, 0.16, { long = 0.5 })
-				lib.nudge(P, 0.25 + 0.1 * i, 0.03, focus)
+				crumbs(P, many(7, 2), L * 0.5, 11, (0.75 - 0.1 * i) * k, color, mat, g.Y + 0.2)
+				dust(g + V(0, 0.7, 0), 10, (1.2 + 0.2 * i) * k, 18 + 4 * i, color)
+				Light.flare(P, (5 - 0.5 * i) * k * (0.5 + 0.5 * clear(P, 7, 15)), VIOLET, 0.14, { long = 0.5 })
+				rain(g, s.r * 0.9, many(3 + 2 * i, 1 + i // 2), P.Y - g.Y, k, 0.06)
+				local ring, y0, r0 = Light.hoop("solid", { bright = 1.1 }), P.Y - g.Y - L * 0.4, L * 0.62
+				Forms.act(0.2, { ring }, function(t)
+					local q = math.min(1, t / 0.12)
+					local w = (0.07 + 0.03 * i) * k * (1 - ss(0.12, 0.2, t))
+					Light.putHoop(ring, CF(g + V(0, math.max(0.3, y0 * (1 - q * q)), 0)), r0 + (s.r * 1.15 - r0) * q + 12 * math.max(0, t - 0.12), w + 0.01, VIOLET, 0.35)
+				end)
+				lib.nudge(P, 0.25 + 0.1 * i, i == 4 and 0.05 or 0.02, focus)
+				if i == 4 and alive(rig) then
+					-- щелчок: клинок вошёл до упора
+					Light.flare(hand(rig, "L", 1.7):Lerp(hand(rig, "R", 1.7), 0.5), 3.4 * rig.scale, VIOLET, 0.2, { long = 1 })
+				end
 			end)
 		end
 	end
