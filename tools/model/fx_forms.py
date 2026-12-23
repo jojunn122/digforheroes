@@ -1649,10 +1649,10 @@ add("blade1", blade(0, steel), "Pin", simple=[(0.01, 0, 0.01, 0.045, 0, 0.36, 0.
 add("bladerim1", [(a, c, b) for a, b, c in blade(0.013, lambda i, z: (1.0, 1.0, 1.0))], simple=[(0.02, 0, -0.03, 0.085, 0, 0.36, 0.014, 0.014), (0.085, 0, 0.36, 0.085, 0, 0.8, 0.014, 0.014), (-0.02, 0, 0.02, 0.0, 0, 0.8, 0.014, 0.014)])
 
 
-# ------------------------------------------------------------- КАМЕННЫЙ МЕЧ: остриё в нуле, тело вдоль +Z, длина 1, широкая сторона по X. В гарде круглое окно под чёрную точку (z = HEART)
-# stone1..22: куски, каждый вокруг своей середины (середины лежат в slots). 1-9 рукоять, крылья и кольцо гарды, 10-22 лезвие от гарды к острию
+# ------------------------------------------------------------- КАМЕННЫЙ МЕЧ: остриё в нуле, тело вдоль +Z, длина 1, широкая сторона по X. Узкий и прямой, как клинок из трости. Круглая гарда это обод вокруг чёрной точки (z = HEART)
+# stone1..22: куски, каждый вокруг своей середины (середины лежат в slots). 1-9 рукоять, муфта и обод гарды, 10-22 лезвие от гарды к острию
 # bladecore1: световое лезвие внутри, ноль у гарды, растёт к острию (-Z). swordrim1: ровный светлый контур всего меча
-HEART = 0.72
+HEART = 0.75
 unit3 = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
 tris_of = lambda faces: solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
 
@@ -1675,8 +1675,8 @@ def steelstone(w, h, end, fat=0.0):
         for sy in (-1, 1):
             body = shave(body, unit3((sx / w, sy / (h * 1.9), 0)), (sx * w, 0, 0))
             # остриё: длинный скос со стороны лезвия (+X), короткий со спинки
-            z = 0.2 if sx > 0 else 0.075
-            body = shave(body, unit3((sx * z, sy * 0.09, -(w + sx * 0.05))), (-0.05, 0, -fat * 2))
+            z = 0.17 if sx > 0 else 0.05
+            body = shave(body, unit3((sx * z, sy * 0.09, -(w + sx * 0.042))), (-0.042, 0, -fat * 2))
     return body
 
 
@@ -1686,21 +1686,15 @@ def swordparts():
     grip = lambda z0, z1, w, h: box3(-w, w, -h, h, z0, z1)
     tilt = lambda b, z, q: shave(shave(b, unit3((q, 0.1, 1)), (0, 0, z[1] - 0.004)), unit3((-q, 0.1, -1)), (0, 0, z[0] + 0.004))
     # рукоять: два куска и навершие ромбом
-    out.append(tilt(grip(0.82, 0.92, 0.036, 0.03), (0.835, 0.905), 0.35))
-    out.append(tilt(grip(0.88, 0.99, 0.036, 0.03), (0.9, 0.972), 0.35))
-    cap = box3(-0.048, 0.048, -0.038, 0.038, 0.975, 1.035)
+    out.append(tilt(grip(0.84, 0.92, 0.037, 0.03), (0.858, 0.905), 0.35))
+    out.append(tilt(grip(0.885, 0.985, 0.037, 0.03), (0.9, 0.965), 0.35))
+    # навершие: косой срез, как у трости
+    cap = shave(box3(-0.043, 0.043, -0.035, 0.035, 0.955, 1.02), unit3((-0.2, -0.05, -1)), (0, 0, 0.967))
+    out.append(shave(cap, unit3((0.2, 0.05, 1)), (0, 0, 1.012)))
+    # муфта между лезвием и гардой: две половины
     for sx in (-1, 1):
-        cap = shave(shave(cap, unit3((sx, 0, 1.1)), (sx * 0.026, 0, 1.035)), unit3((sx, 0, -1.1)), (sx * 0.038, 0, 0.975))
-    out.append(cap)
-    # крылья гарды: сужаются и чуть опущены к острию
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * 0.106, sx * 0.29))
-        b = box3(x0, x1, -0.034, 0.034, 0.64, 0.78)
-        b = shave(b, unit3((sx * 0.42, 0, 1)), (sx * 0.108, 0, 0.77))
-        b = shave(b, unit3((sx * 0.05, 0, -1)), (sx * 0.108, 0, 0.678))
-        for sy in (-1, 1):
-            b = shave(b, unit3((sx * 0.5, sy, 0)), (sx * 0.2, sy * 0.034, 0.7))
-        out.append(b)
+        x0, x1 = sorted((sx * 0.002, sx * 0.084))
+        out.append(shave(box3(x0, x1, -0.042, 0.042, 0.618, 0.672), unit3((sx * 0.5, 0, 1)), (sx * 0.06, 0, 0.672)))
     parts = [tris_of(b) for b in out]
     # кольцо гарды: четыре дуги
     for q in range(4):
@@ -1708,12 +1702,12 @@ def swordparts():
         for i in range(7):
             a = TAU * (q + 0.02 + 0.96 * i / 6) / 4 + TAU / 8
             c, d = cos(a), sin(a)
-            rows.append([(c * R, y, HEART + d * R) for R, y in ((0.08, 0.022), (0.098, 0.042), (0.12, 0.026), (0.12, -0.026), (0.098, -0.042), (0.08, -0.022))])
+            rows.append([(c * R, y, HEART + d * R) for R, y in ((0.086, 0.02), (0.097, 0.038), (0.112, 0.024), (0.112, -0.024), (0.097, -0.038), (0.086, -0.02))])
         parts.append(skin(rows))
     # лезвие: семь поясов косыми трещинами, шесть из них ещё пополам
-    body, cuts = steelstone(0.108, 0.036, 0.606), []
+    body, cuts = steelstone(0.074, 0.032, 0.618), []
     for i in range(6):
-        z = 0.606 - 0.079 * (i + 1) + r.uniform(-0.008, 0.008)
+        z = 0.618 - 0.08 * (i + 1) + r.uniform(-0.008, 0.008)
         cuts.append((unit3((r.uniform(0.25, 0.55) * (-1) ** i, r.uniform(-0.15, 0.15), 1)), z))
     rest = body
     gap = 0.0032
@@ -1737,26 +1731,26 @@ for i, tris in enumerate(swordparts()):
     w, h, l = (b - a for a, b in zip(lo, hi))
     add(f"stone{i + 1}", [tuple(tuple(p[c] - mid[c] for c in range(3)) for p in t) for t in tris], simple=[(0, 0, -l / 2, 0, 0, l / 2, w * 0.86, h * 0.9)])
 
-glow = [[(p[0] * 0.86, p[1] * 0.72, 0.012 + p[2] * 0.985 - 0.606) for p in f] for f in steelstone(0.108, 0.036, 0.606)]
-add("bladecore1", tris_of(glow), simple=[(0, 0, -0.45, 0, 0, 0, 0.18, 0.04), (-0.02, 0, -0.58, 0, 0, -0.45, 0.09, 0.035)])
+glow = [[(p[0] * 0.86, p[1] * 0.72, 0.012 + p[2] * 0.985 - 0.618) for p in f] for f in steelstone(0.074, 0.032, 0.618)]
+add("bladecore1", tris_of(glow), simple=[(0, 0, -0.45, 0, 0, 0, 0.125, 0.04), (-0.02, 0, -0.58, 0, 0, -0.45, 0.07, 0.035)])
 
 
 def rimring(fat):
     rows = []
     for i in range(28):
         a = TAU * i / 28
-        rows.append([(cos(a) * R, y, HEART + sin(a) * R) for R, y in ((0.08 - fat, 0.022 + fat), (0.098, 0.042 + fat), (0.12 + fat, 0.026 + fat), (0.12 + fat, -0.026 - fat), (0.098, -0.042 - fat), (0.08 - fat, -0.022 - fat))])
+        rows.append([(cos(a) * R, y, HEART + sin(a) * R) for R, y in ((0.086 - fat, 0.02 + fat), (0.097, 0.038 + fat), (0.112 + fat, 0.024 + fat), (0.112 + fat, -0.024 - fat), (0.097, -0.038 - fat), (0.086 - fat, -0.02 - fat))])
     return skin(rows, close=True)
 
 
 F = 0.0075
-hull = tris_of(steelstone(0.108, 0.036, 0.606, F)) + rimring(F) + tris_of(box3(-0.036 - F, 0.036 + F, -0.03 - F, 0.03 + F, 0.83, 0.98))
+hull = tris_of(steelstone(0.074, 0.032, 0.618, F)) + rimring(F) + tris_of(box3(-0.037 - F, 0.037 + F, -0.03 - F, 0.03 + F, 0.85, 1.0))
 for t in swordparts()[2:5]:
     pts = [p for q in t for p in q]
     c = [(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)]
     e = [max(p[i] for p in pts) - c[i] for i in range(3)]
     hull += [tuple(tuple(c[i] + (p[i] - c[i]) * (1 + F / e[i]) for i in range(3)) for p in q) for q in t]
-add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.114, 0, 0.2, 0.114, 0, 0.6, 0.012, 0.012), (-0.114, 0, 0.08, -0.114, 0, 0.6, 0.012, 0.012), (-0.05, 0, -0.01, 0.114, 0, 0.2, 0.012, 0.012), (-0.05, 0, -0.01, -0.114, 0, 0.08, 0.012, 0.012)])
+add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 0, 0.6, 0.012, 0.012), (-0.08, 0, 0.06, -0.08, 0, 0.6, 0.012, 0.012), (-0.05, 0, -0.01, 0.08, 0, 0.17, 0.012, 0.012), (-0.05, 0, -0.01, -0.08, 0, 0.06, 0.012, 0.012)])
 
 flush("FxGravityMesh", "вырванные кубики земли, клинок из трости, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
 

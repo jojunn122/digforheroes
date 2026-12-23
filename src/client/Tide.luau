@@ -974,7 +974,7 @@ return function(Fx, part, tween, Blade)
 	end
 
 	-- NEEDLE TIDE. Главная картинка: одним взмахом герой открыл над целью чёрную точку. Она вырывает камни из земли и складывает из них огромный меч,
-	-- сама сидит в его гарде. Щелчок ножен: меч вонзается в землю, всё вокруг проседает. Точка схлопнулась, и меч рассыпался
+	-- сама сидит в его гарде. Герой рубит рукой вниз, меч рушится за ней, земля проседает ещё до касания. Щелчок ножен: точка схлопнулась, меч рассыпался
 	local INKY = hex("050208")
 	-- КОЛЬЦА ДАВЛЕНИЯ: ровные круги один за другим сжимаются к середине, у края тонкие, к центру толще и ярче. show: 0..1
 	local function press(list, cf, r, t, w, show)
@@ -1075,7 +1075,9 @@ return function(Fx, part, tween, Blade)
 
 	-- ТЯЖЕСТЬ: соседние кубики кольцом проседают к середине, будто на землю наступил великан, держатся и медленно возвращаются. По краям светится щель.
 	-- Настоящий блок только прячем на этом экране (LocalTransparencyModifier) и ставим такой же ниже. from: с какого ряда от середины, rows: сколько рядов, deep: глубина
-	local function sag(g, from, rows, deep, me)
+	-- early: за сколько секунд до удара земля уже начинает сдаваться под тяжестью
+	local function sag(g, from, rows, deep, me, early)
+		early = early or 0
 		local C = S.Cell
 		for x = -from - rows + 1, from + rows - 1 do
 			for z = -from - rows + 1, from + rows - 1 do
@@ -1100,15 +1102,16 @@ return function(Fx, part, tween, Blade)
 				end
 				local far = V(at.X - g.X, 0, at.Z - g.Z)
 				local wait, low = far.Magnitude / 190, deep * (1 - 0.45 * row) * rng:NextNumber(0.85, 1.15)
-				local tip, base = V(-far.Z, 0, far.X).Unit * -0.07, lie(at, 1.1)
+				local tip, base = V(-far.Z, 0, far.X).Unit * -0.07, lie(at, 1.1 + early)
 				local q, lit = take("box", b.Color, 1, b.Material), take("box", ORCHID, 1)
-				act(1.05, function(t)
-					local u = t - wait
-					if u <= 0 then
+				act(1.05 + early, function(t)
+					local u = t - early - wait
+					if u <= 0 and early == 0 then
 						return
 					end
 					-- вдавило за 0.07 с, держит, отпускает
-					local down = math.min(1, u / 0.07) * (1 + 0.18 * math.exp(-u * 16) * math.sin(u * 45)) * (1 - ss(0.3, 0.95, u))
+					local soft = early > 0 and 0.45 * ss(0, early, t) or 0
+					local down = u <= 0 and soft or (soft + (1 - soft) * math.min(1, u / 0.07)) * (1 + 0.18 * math.exp(-u * 16) * math.sin(u * 45)) * (1 - ss(0.3, 0.95, u))
 					if block then
 						b.LocalTransparencyModifier = 1
 						q.Size = V(C, C, C)
@@ -1190,8 +1193,8 @@ return function(Fx, part, tween, Blade)
 		local eye = cam and cam.CFrame.Position or g + V(0, 9, 14)
 		local END = last.t
 		if focus then
-			-- скилл частый: темнеет только на сам залп, около секунды, и не до черноты
-			task.delay(S.NeedleAt - 0.15, Cine.night, 0.62, END - S.NeedleAt + 0.2)
+			-- скилл частый: темнеет только на сам залп, меньше секунды, и слегка
+			task.delay(S.NeedleAt - 0.1, Cine.night, 0.5, END - S.NeedleAt + 0.12)
 			Cine.hold(8, END)
 		end
 		Fx.heroSound(heroId, "l1", g)
@@ -1239,12 +1242,12 @@ return function(Fx, part, tween, Blade)
 		-- ЧЁРНАЯ ТОЧКА висит над целью, под ней вырастет меч. Бьём себе под ноги: место меча чуть дальше от камеры, чтобы не закрыть героя
 		local flat = cam and flatDir(g - eye) or V(0, 0, -1)
 		local across = V(-flat.Z, 0, flat.X)
-		local spot = g
+		local spot, under = g, false
 		local top = 11 * k
 		if alive(rig) then
 			local me = rig.frames.torso * Vector3.zero
 			if V(me.X - g.X, 0, me.Z - g.Z).Magnitude < 4 then
-				spot = V(me.X, g.Y, me.Z) + flat * 4
+				spot, under = V(me.X, g.Y, me.Z) + flat * 4, true
 				top = math.max(top, me.Y - g.Y + 6 * rig.scale)
 			end
 		end
@@ -1286,8 +1289,9 @@ return function(Fx, part, tween, Blade)
 		local soil = color:Lerp(WHITE, 0.1) -- чуть светлее земли: в темноте кратеры и камни должно быть видно
 
 		-- 2. КАМЕННЫЙ МЕЧ. Всё живёт в его осях: остриё в нуле, тело вдоль +Z, длина 1. pose(t) отдаёт остриё с поворотом и длину
-		local HEART = 0.72 -- где в гарде сидит чёрная точка
-		local OVER = END + 0.72 -- точка схлопнулась, держать камни больше нечему
+		local HEART = 0.75 -- где в гарде сидит чёрная точка
+		local OVER = S.NeedleShut -- щелчок ножен: точка схлопнулась, держать камни больше нечему
+		local DROP = END - 0.19 -- рука пошла вниз, меч за ней
 		local full = 15 * k
 		local L, swell, base = full, 1, nil
 		local stuck = 0.1 -- насколько вошёл в землю
@@ -1305,9 +1309,9 @@ return function(Fx, part, tween, Blade)
 				tip = base.p - z * L * stuck
 			else
 				tip = P - z * L * HEART
-				-- отошёл вверх, замер и рухнул
-				tip += UP * 2.6 * k * ss(END - 0.17, END - 0.09, t)
-				local fall = math.clamp((t - END + 0.08) / 0.08, 0, 1) ^ 2
+				-- последние камни ещё садятся, а он уже уходит вверх за рукой героя, замирает и рушится с разгоном
+				tip += UP * 1.6 * k * ss(DROP - 0.26, DROP - 0.02, t)
+				local fall = math.clamp((t - DROP) / (END - DROP), 0, 1) ^ 2.2
 				tip = tip:Lerp(V(P.X, ground(P).Y, P.Z) - z * L * stuck, fall)
 			end
 			return cf + tip, L
@@ -1320,8 +1324,9 @@ return function(Fx, part, tween, Blade)
 			-- меч висит остриём у самой земли: низко, значит, и меч короче
 			local want = math.clamp((P.Y - ground(P).Y - 0.6) / HEART, 7 * k, full)
 			L = t < 0.55 and want or L + (want - L) * math.min(1, dt * 6)
-			-- собран: в замахе вырастает ещё, чтобы и в яме над землёй стоял великан
-			swell = 1 + (math.clamp(1.22 * full / L, 1.22, 1.36) - 1) * ss(END - 0.16, END - 0.03, t)
+			-- в падении вырастает ещё: надвигается, и в яме над землёй стоит великан. Под собой в шахте камера вплотную: там не растёт, иначе гарда уйдёт за край экрана
+			local big = under and 1 or math.clamp(1.2 * full / L, 1.2, 1.4)
+			swell = 1 + (big - 1) * ss(DROP, END - 0.02, t)
 		end)
 
 		-- 3. КОЛЬЦА отрываются от земли и сжимаются вокруг точки, в конце рушатся вниз вместе с мечом
@@ -1331,8 +1336,9 @@ return function(Fx, part, tween, Blade)
 			-- меч вырос: кольца сползают на лезвие и сжимают его, а не перечёркивают точку
 			local rest = P.Y - 0.4 * L * ss(0.6, S.NeedleAt, t)
 			local y = g.Y + 0.22 + (rest - g.Y - 0.22) * up * up
-			if t > END - 0.09 then
-				y = rest + (g.Y + 0.4 - rest) * ((t - END + 0.09) / 0.09) ^ 2
+			if t > DROP - 0.04 then
+				-- давление идёт впереди меча
+				y = rest + (g.Y + 0.4 - rest) * math.min(1, (t - DROP + 0.04) / 0.12) ^ 2
 			end
 			press(map, CF(P.X, y, P.Z), 6.6 * k * snug(), t * (1.2 + 0.7 * ss(S.NeedleAt, END, t)), 0.2 * k, 1)
 		end)
@@ -1360,11 +1366,11 @@ return function(Fx, part, tween, Blade)
 		Forms.act(OVER, { { give = function()
 			give("ball", ball)
 		end }, rim, belt, swirl, halo }, function(t)
-			local at, grown = heart(t), ss(0.55, 1.1, t)
-			local r = 1.4 * k * ss(S.LiftUp * 0.6, shut, t) * (1 + 0.1 * math.sin(t * 9))
+			local at, grown = heart(t), ss(0.7, 1.25, t)
+			local r = 2.1 * k * ss(S.LiftUp * 0.5, shut - 0.1, t) * (1 + 0.08 * math.sin(t * 9))
 			-- каждый вырванный камень проходит через неё: глотнула и чуть подросла
 			r *= 1 + 0.2 * math.exp(-math.max(0, t - beat.t) * 11) * (t > beat.t and 1 or 0)
-			r += (L * swell * 0.074 - r) * 0.85 * grown -- садится ровно в окно гарды
+			r += (L * swell * 0.079 - r) * 0.96 * grown -- между ней и каменным ободом остаётся светлая щель
 			r *= 0.5 + 0.5 * clear(at, 7, 15)
 			-- меч стоит, она ещё раз раздувается и схлопывается
 			local die = ss(OVER - 0.16, OVER, t)
@@ -1385,23 +1391,23 @@ return function(Fx, part, tween, Blade)
 			Fx.heroSound(heroId, "c1", g)
 			Light.flare(P, 4.5 * k, VIOLET, 0.2, { long = 0.8 })
 		end)
-		-- щелчок ножен: блик у руки ровно под удар меча
-		when(END - 0.02, function()
+		-- щелчок ножен: блик у руки, и меч рассыпается
+		when(OVER - 0.02, function()
 			if alive(rig) then
-				Light.flare(hand(rig, "L", 1.6), 4.5 * rig.scale, VIOLET, 0.26, { long = 0.7 })
+				Light.flare(hand(rig, "L", 1.6), 4 * rig.scale, VIOLET, 0.24, { long = 0.7 })
 				Fx.heroSound(heroId, "e4", rig.feetAt, 1.25)
 			end
 		end)
 
 		-- 5. СВЕТОВОЕ ЛЕЗВИЕ стекает из точки вниз первым, камни садятся на него. Готов: по краю пробегает белый контур, щели вспыхивают
 		local core, edge = hold("bladecore1", ORCHID), hold("swordrim1", WHITE)
-		local grow0, ready = 0.72, END - 0.15
+		local grow0, ready = 0.72, DROP + 0.02
 		Forms.act(OVER + 0.1, { core, edge }, function(t)
 			local cf, l = pose(t)
 			local q = ss(grow0, S.NeedleAt + 0.42, t)
-			local bye = ss(OVER - 0.05, OVER + 0.1, t)
+			local bye = ss(OVER - 0.04, OVER + 0.08, t)
 			local lit = math.exp(-math.abs(t - ready) * 9) + math.exp(-math.max(0, t - END) * 5) * (t > END and 1 or 0)
-			Forms.put(core, q > 0.01 and cf * CF(0, 0, l * 0.606) or HIDE, V(l * (0.55 + 0.45 * q), l * (1 - 0.8 * bye), l * math.max(0.02, q)))
+			Forms.put(core, q > 0.01 and cf * CF(0, 0, l * 0.618) or HIDE, V(l * (0.55 + 0.45 * q), l * (1 - 0.8 * bye), l * math.max(0.02, q)))
 			Forms.paint(core, VIOLET:Lerp(ORCHID, 0.6):Lerp(WHITE, math.min(1, lit)))
 			Forms.fade(core, bye)
 			local show = t > ready - 0.02
@@ -1411,17 +1417,26 @@ return function(Fx, part, tween, Blade)
 		end)
 		when(ready, function()
 			local at = heart(ready)
-			Light.flare(at, 8 * k, VIOLET, 0.2, { long = 1.2 })
-			Light.ripple(CF(at), 1.5 * k, 8 * k, 0.3 * k, WHITE, 0.3)
-			if focus then
-				Cine.punch(3)
-			end
+			Light.flare(at, 6 * k, VIOLET, 0.18, { long = 1.2 })
+			-- след падения: свет тянется за рукоятью
+			local wake = { Light.line("glow", { bright = 1.5, z = -0.4 }), Light.line("solid", { bright = 1.8 }) }
+			local cf0, l0 = pose(ready)
+			local top0 = cf0 * V(0, 0, l0)
+			Forms.act(0.34, wake, function(t)
+				local cf, l = pose(math.min(ready + t, END + 1))
+				local head, thin = cf * V(0, 0, l * 0.98), 1 - ss(0.16, 0.34, t)
+				Light.put(wake[1], head, top0 + UP * 5 * k, 3.4 * k * thin, 0.2, VIOLET, 0.15, 1)
+				Light.put(wake[2], head, top0 + UP * 9 * k, 0.5 * k * thin, 0, WHITE, 0, 1)
+			end)
 		end)
 
 		-- 6. КАМНИ. Каждый летит из своей ямы спиралью и встаёт на своё место в мече. Первые девять это блоки, разбитые взмахом: рукоять и гарда.
 		-- Дальше на каждый удар скилла один вырванный камень: лезвие растёт от гарды к острию
-		local dark = soil:Lerp(NIGHT, 0.32)
-		local function stone(i, from0, at0, lock, hit)
+		local dark = soil:Lerp(NIGHT, 0.2)
+		-- float: за сколько секунд до рывка он уже выполз из земли и дрожит в воздухе
+		local function stone(i, from0, rip, lock, hit, float)
+			local at0 = rip - (float or 0)
+			local bed
 			local h = hold("stone" .. i, dark, mat)
 			local slot = V(SLOTS[i][1], SLOTS[i][2], SLOTS[i][3])
 			local spin, tumble = rng:NextNumber(2.2, 3.4), rng:NextUnitVector() * rng:NextNumber(2, 4)
@@ -1459,17 +1474,27 @@ return function(Fx, part, tween, Blade)
 					Forms.paint(h, dark)
 					return
 				end
-				local q = math.clamp((t - at0) / (lock - at0), 0, 1)
+				if t < rip then
+					bed = bed or ground(from0)
+					local e = t0 / float
+					local p = bed + V(0, (2.6 * out3(e) + 0.12 * math.sin(t * 40 + i)) * k, 0)
+					from0 = p
+					local z = l * 1.75 * math.min(1, e * 3) * (0.2 + 0.8 * clear(p, 6, 13)) * open(p)
+					Forms.put(h, z > 0.5 and ANG(tumble.X * (1 + 0.3 * e), tumble.Y * (1 + 0.3 * e), tumble.Z) + p or HIDE, V(z, z, z))
+					Forms.paint(h, soil:Lerp(LILAC, 0.3 + 0.35 * e))
+					return
+				end
+				local q = math.clamp((t - rip) / (lock - rip), 0, 1)
 				local goal = cf * CF(slot * l)
 				if q < 1 then
 					local start = from0
 					local off = start - goal.Position
 					local pull = (1 - q ^ 1.6) ^ 1.15
 					local p = goal.Position + ANG(0, spin * q * (hit and 0.7 or 1), 0) * V(off.X * pull, 0, off.Z * pull) + V(0, off.Y * (1 - out3(q * (hit and 1.1 or 0.9))), 0)
-					local z = l * math.min(1, 0.55 + q) * (0.2 + 0.8 * clear(p, 6, 13)) * open(p)
+					local z = l * (hit and 1.75 - 0.75 * q or 1.45 - 0.45 * q) * (hit and 1 or math.min(1, t0 / 0.1)) * (0.2 + 0.8 * clear(p, 6, 13)) * open(p)
 					local loose = 1 - ss(0.45, 1, q)
 					Forms.put(h, z > 0.5 and (goal - goal.Position) * ANG(tumble.X * loose, tumble.Y * loose, tumble.Z * loose) + p or HIDE, V(z, z, z))
-					Forms.paint(h, dark:Lerp(LILAC, hit and 0.75 * (1 - q) or 0.25 * q))
+					Forms.paint(h, soil:Lerp(LILAC, 0.3 + (hit and 0.35 * (1 - q) or 0)))
 				else
 					if not turn then
 						-- встал на место: щелчок света по стыку
@@ -1494,7 +1519,7 @@ return function(Fx, part, tween, Blade)
 		end
 		for i, s in pins do
 			local early = i / #pins
-			stone(math.min(22, 9 + i), s.a - V(0, 1, 0), s.t, s.t + 0.32 - 0.22 * early, true)
+			stone(math.min(22, 9 + i), s.a, s.t, s.t + 0.26 - 0.18 * early, true, 0.36 - 0.1 * early)
 			when(s.t, function()
 				-- земля лопается: кратер, ёж из лучей, камень рвётся вверх
 				local at = s.a
@@ -1519,12 +1544,9 @@ return function(Fx, part, tween, Blade)
 					kit.light(to + V(0, 1.5, 0), ORCHID, 18, 7, 0.26)
 				end
 				beat.n += 1
-				Fx.addShake(0.34, to)
-				Fx.addGlow(0.22, to)
-				if focus and i % 3 == 0 then
-					Cine.punch(1.3)
-				end
-				if i % 2 == 1 then
+				Fx.addShake(0.2, to)
+				Fx.addGlow(0.15, to)
+				if i % 3 == 1 then
 					Fx.heroSound(heroId, "n1", to, 0.9 + 0.02 * i)
 				end
 			end)
@@ -1535,8 +1557,7 @@ return function(Fx, part, tween, Blade)
 			local to = ground(P)
 			base = lie(to, 1.5)
 			local up = to + V(0, 1.2, 0)
-			Light.flare(up, 9 * k, VIOLET, 0.24)
-			sag(V(g.X, to.Y > g.Y - 3 and to.Y or g.Y, g.Z), 2, LOW and 1 or 2, 1.5, alive(rig) and rig.frames.root * Vector3.zero or nil)
+			Light.flare(up, 7 * k, VIOLET, 0.2)
 			Light.ripple(CF(V(to.X, g.Y + 0.4, to.Z)), 1.5, last.r * 2.5, 0.65 * k, WHITE, 0.5)
 			Light.ripple(CF(V(to.X, g.Y + 0.7, to.Z)), 1, last.r * 1.7, 0.42 * k, ORCHID, 0.6, { wait = 0.07 })
 			-- тяжесть рушится сверху: отвесные линии бьют в землю по всей зоне
@@ -1568,8 +1589,13 @@ return function(Fx, part, tween, Blade)
 			burstRocks(to, 20, 34, 0.75 * k, { color = soil, mat = mat, life = 1.1, r = 3 * k })
 			sparks(up, LOW and 10 or 34, 44, 0.24)
 			kit.light(to + V(0, 4, 0), LILAC, 40, 8, 0.6)
-			nudge(to, 1.25, 0.12, focus)
+			nudge(to, 0.95, 0.09, focus)
 			Fx.heroSound(heroId, "x1", to)
+		end)
+		-- земля сдаётся ещё до касания: меч падает, а под ним уже всё просело
+		when(DROP, function()
+			local to = ground(P)
+			sag(V(g.X, to.Y > g.Y - 3 and to.Y or g.Y, g.Z), 2, LOW and 1 or 2, 2, alive(rig) and rig.frames.root * Vector3.zero or nil, END - DROP)
 		end)
 		-- 8. ТОЧКА СХЛОПНУЛАСЬ: вспышка в гарде, и меч снова просто камни
 		when(OVER - 0.02, function()
