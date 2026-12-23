@@ -4,13 +4,14 @@
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
+local badOnce
 local E = require("./env")
 E.touch = process.env.TOUCH ~= nil
 if process.env.SKIN then E.body = process.env.SKIN == "6" and E.r6 or E.r15 end
 local HERO, OUT, WHAT = process.args[1], process.args[2], process.args[3]
 local T0, T1 = tonumber(process.args[4]), tonumber(process.args[5])
 local FPS = tonumber(process.env.FPS or 30)
-local game = E.load("DigForHeroes.rbxl")
+local game = E.load(process.env.PLACE or "DigForHeroes.rbxl")
 
 -- ЧАСТИЦЫ: своя маленькая имитация
 local rng = E.Random.new(5)
@@ -50,7 +51,7 @@ do
 	local h = List.ById[HERO]
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
-	local EFFECTS = { FxForms = true, WraithMesh = HERO == "Skarn" or HERO == "WraithMesh" }
+	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
 	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -58,6 +59,7 @@ E.camFixed = true
 local V3, CF, C3 = E.env.Vector3, E.CF, E.env.Color3
 local S = game.ReplicatedStorage.Shared
 local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
+if process.env.NOPIC then for k in E.req(S.Textures).Lib do E.req(S.Textures).Lib[k] = "" end end -- без картинок: видно одни формы
 E.req(S.Balance)
 local ws = game.Workspace
 local cam = ws.CurrentCamera
@@ -336,6 +338,13 @@ local function record()
 	w(70, n[1], n[2], n[3], n[4], n[5], eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Fx.glow, b, c, s, tint.R, tint.G, tint.B)
 	-- сколько деталей именно у эффектов
 	local fx = 0
+	for _, p in ws.Fx:GetDescendants() do
+		if p:IsA("BasePart") then
+			local q, z = p.CFrame.Position, p.Size
+			local x = q.X + q.Y + q.Z + z.X + z.Y + z.Z + p.CFrame.LookVector.X
+			if x ~= x and not badOnce then badOnce = true; print("ERR nan part", E.now, p.ClassName, p.Name, tostring(p.Color), tostring(z), tostring(p.CFrame)) end
+		end
+	end
 	for _, p in ws.Fx:GetChildren() do if p:IsA("BasePart") and p.Transparency < 0.985 then fx += 1 end end
 	table.insert(busy, fx)
 	peakFx, peakBits = math.max(peakFx or 0, fx), math.max(peakBits or 0, n[2])
@@ -356,7 +365,30 @@ local function run(from, till, each)
 		end
 	end
 end
-if WHAT == "model" or WHAT == "sheet" then
+if process.env.KIT then
+	-- KIT=ThunderMesh: существо со своими суставами (дух, туча) в покое, со всех сторон
+	local Kit, Data = E.req(S.MeshKit), E.req(S[process.env.KIT])
+	Kit.load(process.env.KIT, Data)
+	local at = { torso = V3.new(0, 0, 0) }
+	for _ = 1, 4 do for _, f in Data.build.follow do if at[f.of] then at[f.name] = at[f.of] + f.at end end end
+	rig.model.Parent = nil
+	local lo, hi = math.huge, -math.huge
+	for _, k in Kit.kits[process.env.KIT] do
+		local y = (at[k.joint] + k.at).Y
+		lo, hi = math.min(lo, y - k.size.Y / 2), math.max(hi, y + k.size.Y / 2)
+	end
+	local far, mid = math.max(12, (hi - lo) * 2.1), (hi + lo) / 2
+	for _, k in Kit.kits[process.env.KIT] do
+		local p = k.part:Clone()
+		p.Material = k.finish == "matte" and E.env.Enum.Material.SmoothPlastic or E.env.Enum.Material.Neon
+		p.Size, p.CFrame, p.Parent = k.size, CF.new(V3.new(80, 1005 - mid, 0) + at[k.joint] + k.at), Fx.folder
+	end
+	cam.FieldOfView = 36
+	run(0, 1, function(t)
+		local a = t * math.pi * 2
+		cam.CFrame = CF.lookAt(V3.new(80 + math.sin(a) * far, 1005.5, -math.cos(a) * far), V3.new(80, 1005, 0))
+	end)
+elseif WHAT == "model" or WHAT == "sheet" then
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(60, 1, 60), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 36
 	for _ = 1, 60 do tick(1 / 60) end
@@ -383,9 +415,9 @@ if WHAT == "model" or WHAT == "sheet" then
 		cam.CFrame = CF.lookAt(base + V3.new(math.sin(a) * far * k, 4.6 * k, -math.cos(a) * far * k), base + V3.new(0, (EYE == "far" and 4.2 or 3.3) * k, 0))
 	end) end
 elseif WHAT == "forms" then
-	-- все формы эффектов в ряд (Shared/FxFormsMesh)
+	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти
 	local F, names = Fx.Forms, {}
-	for k in E.req(S.FxFormsMesh).bones do if not k:find("mirror") or k == "mirror1" then table.insert(names, k) end end
+	for k in Fx.Forms.names do if process.env.ONLY and not ("," .. process.env.ONLY .. ","):find("," .. k:gsub("%d", "") .. ",", 1, true) then continue end; if not k:find("mirror") or k == "mirror1" then table.insert(names, k) end end
 	table.sort(names)
 	rig.model.Parent = nil
 	cam.FieldOfView = 40
@@ -459,7 +491,7 @@ else
 	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -14)
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
 	local wind = Shapes.delay(sk.kind)
-	if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true) end
+	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}

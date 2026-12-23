@@ -9,7 +9,7 @@
 Этап 1 готов, отзыв владельца о Skarn получен (2026-12-23): «игра про копание, скиллы должны направляться вниз, в точку курсора». Сделано: прицел в курсор у всех скиллов, выбор и удар в два нажатия на телефоне, Frostbite Lunge стал пике. Дальше этап 2: остальные восемь героев без остановок, каждого отдельным коммитом. Каждый удар сразу проверять вниз, наискосок и вперёд. Новое в main без владельца не вливать.
 
 - [x] Skarn: [x] Frostbite Lunge, [x] Glacier Spikes, [x] Lantern Wail (дух: сетка `WraithMesh`)
-- [ ] Tilda: [ ] Bubble Barrage, [ ] Grumble Cloud, [ ] Skyfall Suds
+- [x] Tilda: [x] Bubble Barrage, [x] Grumble Cloud, [x] Skyfall Suds
 - [ ] Bramble: [ ] Seedling Siege, [ ] Harbor Breaker, [ ] Thousand Pip Storm
 - [ ] Bozzo: [ ] Twin Spring Cannon, [ ] Heel Quake
 - [ ] Tazo: [ ] Gale Crescent, [ ] Twin Cross Cut

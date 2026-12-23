@@ -325,6 +325,7 @@ local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 Fx.kit = Blade.kit
 local Forms = require(script.Parent.Forms)(Fx, part, Blade.kit)
 Fx.Forms = Forms -- гладкие формы: полумесяцы, волны, кристаллы, осколки
+Fx.Creature = require(script.Parent.Creature)(Fx, part, Blade.kit.QUALITY < 1) -- туча, растение, рогатка: модели со своими суставами
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)

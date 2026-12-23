@@ -1,7 +1,6 @@
--- ФОРМЫ ЭФФЕКТОВ. Файл пишет tools/model/fx_forms.py, руками не править.
+-- ФОРМЫ ЭФФЕКТОВ: полумесяцы, кристаллы, волны, осколки зеркала. Файл пишет tools/model/fx_forms.py, руками не править.
 -- 46 форм, 6490 треугольников. Собирает их MeshKit, рисует client/Forms.luau.
 return {
--- на сколько кусков бьётся зеркало
 mirror = 22,
 -- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина
 bones = {
@@ -59,6 +58,7 @@ paints = {
 	{ "E9FAFF", "0E4FC8" }, -- Ice
 	{ "D6F1FF", "0F3F9E" }, -- Mirror
 	{ "FFFFFF", "FFFFFF" }, -- One
+	{ "FFFFFF", "6F8FD8" }, -- Water
 },
 pieces = {
 	{ joint = "cloud1", finish = "matte", at = { 0.0206, -0.0131, -0.0045 }, size = { 0.8769, 0.9007, 0.9094 }, verts = 162, faces = 320, from = 0 },

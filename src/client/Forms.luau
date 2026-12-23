@@ -3,7 +3,15 @@
 -- take/put/paint/fade/give: одна форма. blow: большой удар из слоёв, живёт сам: родился, перелетел, порвался, истончился.
 -- fling: осколок летит, отскакивает и тает. act: своё действие каждый кадр. Всё берётся из пула и возвращается в него.
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
-local Data = require(game:GetService("ReplicatedStorage").Shared.FxFormsMesh)
+local Shared = game:GetService("ReplicatedStorage").Shared
+-- наборы форм: один файл больше 195 000 знаков Studio не откроет
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh) }
+local BONES = {}
+for _, data in KITS do
+	for name, list in data.bones do
+		BONES[name] = list
+	end
+end
 
 return function(Fx, part, kit)
 	local Forms = {}
@@ -12,19 +20,25 @@ return function(Fx, part, kit)
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local HIDE = CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
-	local KIT = "FxForms"
-	Forms.mirror = Data.mirror
-	task.spawn(MeshKit.load, KIT, Data)
+	Forms.mirror = KITS.FxForms.mirror
+	Forms.names = BONES
+	for kit_, data in KITS do
+		task.spawn(MeshKit.load, kit_, data)
+	end
 
-	local byName
+	local byName, seen = {}, {}
 	local function piece(name)
-		if not byName and MeshKit.kits[KIT] then
-			byName = {}
-			for _, k in MeshKit.kits[KIT] do
-				byName[k.joint] = k
+		if not byName[name] then
+			for kit_ in KITS do
+				if not seen[kit_] and MeshKit.kits[kit_] then
+					seen[kit_] = true
+					for _, k in MeshKit.kits[kit_] do
+						byName[k.joint] = k
+					end
+				end
 			end
 		end
-		return byName and byName[name]
+		return byName[name]
 	end
 
 	---------------------------------------------------------------------------
@@ -43,7 +57,7 @@ return function(Fx, part, kit)
 		local key = k and name or "bone"
 		pools[key] = pools[key] or {}
 		local h = { name = name, k = k, parts = {}, tr = tr or 0, color = color }
-		for i = 1, k and 1 or #Data.bones[name] do
+		for i = 1, k and 1 or #BONES[name] do
 			local p = table.remove(pools[key])
 			if not p then
 				if k then
@@ -67,10 +81,10 @@ return function(Fx, part, kit)
 		end
 		if not mids[name] then
 			local sum = Vector3.zero
-			for _, b in Data.bones[name] do
+			for _, b in BONES[name] do
 				sum += V(b[1] + b[4], b[2] + b[5], b[3] + b[6]) / 2
 			end
-			mids[name] = sum / #Data.bones[name]
+			mids[name] = sum / #BONES[name]
 		end
 		return mids[name]
 	end
@@ -86,7 +100,7 @@ return function(Fx, part, kit)
 			return
 		end
 		local mid = (s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z)) / 2
-		for i, b in Data.bones[h.name] do
+		for i, b in BONES[h.name] do
 			local a, c = V(b[1], b[2], b[3]) * s, V(b[4], b[5], b[6]) * s
 			local d = c - a
 			local len = d.Magnitude
@@ -143,7 +157,7 @@ return function(Fx, part, kit)
 			end
 			if a.t >= a.life or a.fn(a.t, a.t / a.life, dt) then
 				table.remove(acts, i)
-				for _, h in a.list do
+				for _, h in ipairs(a.list) do
 					Forms.give(h)
 				end
 			end
@@ -165,12 +179,14 @@ return function(Fx, part, kit)
 	-- kind: crescent | surge | crown | cry. o: core, color, edge (цвета), life, wait, at(k, t) -> cf, размеры; tall: насколько ядро выше
 	local STAGES = {
 		crescent = { "crescent1", "crescent2", "crescent3" }, surge = { "surge1", "surge2", "surge3" }, crown = { "crown1", "crown2", "crown3" }, cry = { "cry1", "cry2", "cry2" },
+		splash = { "splash1", "splash2", "splash3" },
 	}
 	-- слой: на сколько форма рваная, размер в плоскости, высота
 	local LAYERS = {
 		crescent = { { "edge", 0, 1.07, 0.55 }, { "color", 0, 1, 1 }, { "core", 1, 0.985, 1.7 } },
 		surge = { { "edge", 0, 0.95, 1.35 }, { "color", 0, 1, 1 }, { "core", 1, 1.03, 0.6 } },
 		crown = { { "edge", 0, 0.9, 1.12 }, { "color", 0, 1, 1 }, { "core", 1, 0.86, 1.02 } },
+		splash = { { "edge", 0, 1.1, 0.8 }, { "color", 0, 1, 1 }, { "core", 1, 0.88, 1.12 } },
 		cry = { { "edge", 0, 1.1, 0.94 }, { "color", 0, 1, 1 }, { "core", 1, 0.72, 0.9 } },
 	}
 	function Forms.blow(kind, o)
@@ -259,6 +275,37 @@ return function(Fx, part, kit)
 		end, o.wait)
 	end
 
+	-- МОЛНИЯ из a в b: белая жила, цветной ореол. Дважды за жизнь меняет путь. o: w (размах), core, color, life, flick
+	function Forms.bolt(a, b, o)
+		local d = b - a
+		local len = d.Magnitude
+		if len < 0.1 then
+			return
+		end
+		local cf = CFrame.lookAt(a, b, math.abs(d.Y / len) > 0.95 and Vector3.xAxis or Vector3.yAxis)
+		local w, list, last, turn = o.w or len * 0.14, {}, 0, cf
+		local function roll()
+			for _, h in ipairs(list) do
+				Forms.give(h)
+			end
+			local n = rng:NextInteger(1, 3)
+			list[1] = Forms.take("bolt" .. n, o.core or Color3.new(1, 1, 1), NEON, 0)
+			list[2] = Forms.take("halo" .. n, o.color, NEON, o.tr or 0.35)
+			turn = cf * ANG(0, 0, rng:NextNumber(0, 6.28))
+		end
+		roll()
+		Forms.act(o.life or 0.16, list, function(t, k)
+			if k > (last + 1) / (o.flick or 2) then
+				last += 1
+				roll()
+			end
+			local fat = w * (1.15 - 0.75 * k)
+			for _, h in ipairs(list) do
+				Forms.put(h, turn, V(fat, fat, len))
+			end
+		end, o.wait)
+	end
+
 	-- БЛИК: звезда к камере, вспыхнула и схлопнулась. at: место или функция
 	function Forms.glint(at, size, color, life, wait)
 		local h, g = Forms.take("star", color, NEON, 0), nil
@@ -278,6 +325,43 @@ return function(Fx, part, kit)
 				Forms.put(g, cf * CF(0, 0, -0.3) * ANG(0, 0, math.pi / 4), V(s, s, size) * 0.5)
 			end
 		end, wait)
+	end
+
+	-- СЛЕД НА ЗЕМЛЕ: форма лежит в точке pos, падает вместе с блоком, в конце сжимается по толщине. o: mat, tr, grow (за сколько секунд вырос), wait
+	function Forms.stay(name, pos, rot, size, color, life, o)
+		o = o or {}
+		local h = Forms.take(name, color, o.mat or SMOOTH, o.tr or 0)
+		Forms.put(h, HIDE, Vector3.one)
+		local d = Fx.Drop.add({ pos = pos, move = function(dy)
+			pos += V(0, dy, 0)
+		end })
+		Forms.act(life, { h }, function(t, k)
+			d.dead = t > life - 0.1
+			local g = o.grow and Forms.ss(0, o.grow, t) or 1
+			local thin = 1 - Forms.ss(0.6, 1, k)
+			Forms.put(h, CF(pos) * rot, V(size.X * (0.2 + 0.8 * g), size.Y * thin, size.Z * (0.2 + 0.8 * g)))
+			if k > 0.6 and not o.mat then
+				Forms.fade(h, (o.tr or 0) + (1 - (o.tr or 0)) * Forms.ss(0.6, 1, k))
+			end
+		end, o.wait)
+		return h
+	end
+	-- ТРЕЩИНЫ от точки: клинья с изломом. glow: внутри светится этим цветом
+	function Forms.cracks(pos, n, len, life, color, glow)
+		for i = 1, LOW and math.ceil(n * 0.5) or n do
+			local a, at = i / (LOW and math.ceil(n * 0.5) or n) * 6.283 + rng:NextNumber(-0.25, 0.25), pos + V(0, 0.08, 0)
+			for q = 1, 2 do
+				a += rng:NextNumber(-0.45, 0.45)
+				local l = len * rng:NextNumber(0.4, 0.6) * (q == 1 and 1 or 0.8)
+				local rot = ANG(0, a, 0)
+				local w = len * (q == 1 and 0.09 or 0.05)
+				Forms.stay("needle", at, rot, V(w, 0.12, l), color, life * rng:NextNumber(0.85, 1), { grow = 0.1, wait = (q - 1) * 0.05 })
+				if glow and not LOW then
+					Forms.stay("needle", at + V(0, 0.05, 0), rot, V(w * 0.45, 0.12, l * 0.9), glow, life * 0.55, { grow = 0.1, wait = (q - 1) * 0.05, mat = NEON })
+				end
+				at += rot.LookVector * l * 0.9
+			end
+		end
 	end
 
 	function Forms.step(dt)
