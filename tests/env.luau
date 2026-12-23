@@ -8,6 +8,9 @@ local RCF = roblox.CFrame
 local CF = { new = RCF.new, Angles = RCF.Angles, lookAt = function(a, b, up)
 	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
 	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
+end, fromMatrix = function(a, x, y, z)
+	z = z or x:Cross(y).Unit
+	return RCF.new(a.X, a.Y, a.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z)
 end }
 E.CF = CF
 
@@ -141,7 +144,7 @@ roblox.implementMethod("Player", "LoadCharacter", function(p)
 	if p.Character then p.Character:Destroy() end
 	local m = Inst.new("Model"); m.Name = "Char"
 	local r = Inst.new("Part"); r.Name = "HumanoidRootPart"; r.Size = V3.new(2, 2, 1); r.CFrame = CF.new(0, 1010, 0); r.Parent = m
-	local h = Inst.new("Humanoid"); h.HipHeight = 2; h.RigType = roblox.Enum.HumanoidRigType.R15; h.Parent = m
+	local h = Inst.new("Humanoid"); h.HipHeight = 2; h.CameraOffset = V3.new(0, 0, 0); h.RigType = roblox.Enum.HumanoidRigType.R15; h.Parent = m
 	if E.body then E.body(m, r) end
 	m.Parent = E.game:GetService("Workspace"); p.Character = m
 	sig(p, "CharacterAdded"):Fire(m)
@@ -156,7 +159,7 @@ roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
 roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vector2.new(0, 36) end)
 roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
 roblox.implementMethod("Sound", "Play", function() end)
-roblox.implementMethod("ParticleEmitter", "Emit", function() end)
+roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
 roblox.implementMethod("Trail", "Clear", function() end)
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
 local tws = {}
@@ -184,13 +187,45 @@ roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 	if E.skipRigs then return end
 	for i, p in parts do p.CFrame = cfs[i] end
 end)
+-- EditableMesh: хранит треугольники, чтобы их могли нарисовать film.luau и shot.luau, и ругается на неверные номера.
+-- E.noMesh (NOMESH=1): как в игре, где Mesh API выключен
+E.noMesh = require("@lune/process").env.NOMESH ~= nil
+E.meshes, E.meshLive = {}, 0
+local EM = {}
+EM.__index = EM
+local function need(ok, why) if not ok then error("EditableMesh: " .. why, 3) end end
+function EM:AddVertex(p) need(typeof(p) == "Vector3" and p == p, "bad position"); table.insert(self.v, p); return #self.v end
+function EM:AddNormal(n) need(typeof(n) == "Vector3" and math.abs(n.Magnitude - 1) < 0.01, "bad normal"); table.insert(self.n, n); return #self.n end
+function EM:AddColor(c, a) need(typeof(c) == "Color3" and type(a) == "number", "bad color"); table.insert(self.c, c); return #self.c end
+function EM:AddTriangle(a, b, c)
+	need(self.v[a] and self.v[b] and self.v[c] and a ~= b and b ~= c and a ~= c, "bad vertex id"); need(#self.f < 20000, "too many triangles")
+	table.insert(self.f, { a, b, c }); return #self.f
+end
+function EM:SetFaceNormals(f, ids) need(self.f[f] and #ids == 3 and self.n[ids[1]] and self.n[ids[2]] and self.n[ids[3]], "bad normal ids"); self.f[f].n = ids end
+function EM:SetFaceColors(f, ids) need(self.f[f] and #ids == 3 and self.c[ids[1]] and self.c[ids[2]] and self.c[ids[3]], "bad color ids"); self.f[f].c = ids end
+function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1 end
+roblox.implementMethod("AssetService", "CreateEditableMesh", function()
+	if E.noMesh then error("Mesh APIs are not enabled") end
+	E.meshLive += 1
+	return setmetatable({ v = {}, n = {}, c = {}, f = {} }, EM)
+end)
+roblox.implementMethod("AssetService", "CreateDataModelContentAsync", function(_, c) return "Success", { mesh = c.mesh } end)
+roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
+	need(c.mesh and not c.mesh.dead and #c.mesh.f > 0, "empty content")
+	need(o.CollisionFidelity and o.RenderFidelity, "no fidelity")
+	local lo, hi = c.mesh.v[1], c.mesh.v[1]
+	for _, p in c.mesh.v do lo, hi = lo:Min(p), hi:Max(p) end
+	table.insert(E.meshes, { m = c.mesh, size = hi - lo, mid = (lo + hi) / 2 })
+	local p = Inst.new("MeshPart"); p.Size = hi - lo; p:SetAttribute("Mesh", #E.meshes)
+	return p
+end)
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 then return nil end
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then
-		-- сцена катсцены: пол на высоте 5000. E.floorAt: тест сам говорит, где земля (nil = пусто)
+		-- сцена катсцены: пол на высоте 5000. E.floorAt: тест сам говорит, где земля (nil = пусто), E.groundPart: какая там деталь
 		local y = o.Y > 4000 and 5000 or E.floorAt and E.floorAt(o) or not E.floorAt and (E.floorY or o.Y - 5) or nil
-		return y and { Position = V3.new(o.X, y, o.Z) } or nil
+		return y and { Position = V3.new(o.X, y, o.Z), Instance = E.groundPart and E.groundPart(o) or nil } or nil
 	end
 	local best, bt
 	for _, f in rp.FilterDescendantsInstances do
@@ -253,10 +288,18 @@ function E.load(path)
 		typeof = function(v) local t = typeof(v); if t == "userdata" then return tostring(v) end; return t end,
 		os = { clock = function() return E.now end, time = os.time },
 	}
+	-- в Lune NumberSequence.new(a, b) и ColorSequence.new(a, b) теряют второе число: собираем из двух точек
+	local NS, NK = roblox.NumberSequence, roblox.NumberSequenceKeypoint
+	env.NumberSequence = { new = function(a, b) if type(a) == "number" then return NS.new({ NK.new(0, a), NK.new(1, b or a) }) end; return NS.new(a) end }
+	local CS, CK = roblox.ColorSequence, roblox.ColorSequenceKeypoint
+	env.ColorSequence = { new = function(a, b) if b then return CS.new({ CK.new(0, a), CK.new(1, b) }) end; return CS.new(a) end }
 	for k, v in roblox do if env[k] == nil then env[k] = v end end
 	for _, k in { "print", "pcall", "error", "assert", "type", "tostring", "tonumber", "setmetatable", "getmetatable", "select", "next", "pairs", "ipairs", "unpack", "math", "string", "table", "coroutine", "debug", "bit32", "utf8", "rawget", "rawset" } do
 		env[k] = ({ print = print, pcall = pcall, error = error, assert = assert, type = type, tostring = tostring, tonumber = tonumber, setmetatable = setmetatable, getmetatable = getmetatable, select = select, next = next, pairs = pairs, ipairs = ipairs, unpack = unpack, math = math, string = string, table = table, coroutine = coroutine, debug = debug, bit32 = bit32, utf8 = utf8, rawget = rawget, rawset = rawset })[k]
 	end
+	env.buffer, env.Content = buffer, { fromObject = function(m) return { mesh = m } end }
+	-- в этой версии Lune такого перечисления может не быть
+	env.Enum = setmetatable({ CreateContentResult = { Success = "Success" } }, { __index = roblox.Enum })
 	E.env = env; E.req = req
 	local uis = game:GetService("UserInputService"); uis.TouchEnabled = E.touch or false; uis.MouseEnabled = not E.touch
 	game:GetService("Workspace").CurrentCamera.ViewportSize = E.view or roblox.Vector2.new(1280, 720)

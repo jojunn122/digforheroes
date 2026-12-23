@@ -13,7 +13,7 @@ local Data = E.req(game.ServerScriptService.Server.Data)
 local p = Data.get(E.player); p.coins = 5e5; p.ores = { coal = 99, iron = 99, gold = 99, ruby = 99, diamond = 99 }
 local id = p.equipped
 -- нормальные и мусорные запросы
-S.C2S:FireServer("level", id, 100); do local r = E.player.Character.HumanoidRootPart; local b = r.CFrame; r.CFrame = game.Workspace.Street.Npcs.smith.CFrame + E.CF.new(0, 0, 3).Position; run(0.2); S.C2S:FireServer("craft", "atk1"); S.C2S:FireServer("craft", "hp1"); S.C2S:FireServer("sell", "coal"); run(1); r.CFrame = b end; 
+S.C2S:FireServer("level", id, "max"); do local r = E.player.Character.HumanoidRootPart; local b = r.CFrame; r.CFrame = game.Workspace.Street.Npcs.smith.CFrame + E.CF.new(0, 0, 3).Position; run(0.2); S.C2S:FireServer("craft", "atk1"); S.C2S:FireServer("craft", "hp1"); S.C2S:FireServer("sell", "coal"); run(1); r.CFrame = b end; 
 S.C2S:FireServer("unslot", id, "atk"); run(0.3); S.C2S:FireServer("best", id); run(0.3)
 -- торговец: издалека нельзя, рядом можно
 S.C2S:FireServer("buy", "pick"); run(0.3)
@@ -22,7 +22,7 @@ local hrp = E.player.Character:FindFirstChild("HumanoidRootPart"); local back = 
 hrp.CFrame = game.Workspace.Street.Npcs.merchant.CFrame + E.CF.new(0, 0, 3).Position
 S.C2S:FireServer("buy", "hat"); S.C2S:FireServer("buy", "speed"); S.C2S:FireServer("buy", "nope"); S.C2S:FireServer("wear", "hat", "x"); run(0.5); hrp.CFrame = back
 print("shop far", far, "hat", p.shop.hat, p.wear.hat, "speed", p.boosts.speed ~= nil)
-for _, bad in { { "level", id, -5 }, { "level", id, 0/0 }, { "craft", "atk5" }, { "world", 3 }, { "world", "x" }, { "hit", 0/0 }, { "hit", -1 }, { "hit", 1e9 }, { "skill", 3, 1 }, { "skill", 1, "a" }, { "lift", 99 }, { "lift", 5 }, { "sell", "nope" }, { "gate", 5 }, { "skip", "x" }, { "equip", "Eonix" }, { "equip", "Bozzo2" }, { "nofn" }, { 5 } } do S.C2S:FireServer(table.unpack(bad)) end
+for _, bad in { { "level", id, -5 }, { "level", id, 0/0 }, { "level", id, 100 }, { "level", id, "all" }, { "craft", "atk5" }, { "world", 3 }, { "world", "x" }, { "hit", 0/0 }, { "hit", -1 }, { "hit", 1e9 }, { "skill", 3, 1 }, { "skill", 1, "a" }, { "lift", 99 }, { "lift", 5 }, { "sell", "nope" }, { "gate", 5 }, { "skip", "x" }, { "equip", "Eonix" }, { "equip", "Bozzo2" }, { "nofn" }, { 5 } } do S.C2S:FireServer(table.unpack(bad)) end
 run(1)
 print("before", p.coins, p.heroes[id].l, p.heroes[id].r.atk, p.heroes[id].r.hp, p.equipped, p.world)
 local PL = game:GetService("Players"); local old = E.player

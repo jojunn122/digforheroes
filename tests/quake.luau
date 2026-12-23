@@ -1,0 +1,292 @@
+-- Hodrek. Три части, их можно запускать одновременно (fx ещё и как на телефоне: TOUCH=1):
+-- lune run tests/quake.luau fx      эффекты: всё убирается, трещины и плиты падают вместе с землёй, катсцена и SKIP
+-- lune run tests/quake.luau server  сервер: торнадо идёт за игроком, заряд Deepquake держит и бережёт, волны бьют с двух сторон
+-- lune run tests/quake.luau skin    клиент и сервер вместе, персонаж R15: позы, бисенто на скине, модель в 1.7 раза больше, катсцена
+local process = require("@lune/process")
+local E = require("./env"); local MODE = process.args[1] or "fx"
+E.skipRigs = MODE == "server"; E.seed = 3
+E.touch = process.env.TOUCH ~= nil
+if MODE ~= "fx" then E.body = E.r15 end
+local game = E.load("DigForHeroes.rbxl")
+local bad = 0
+local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
+local S = game.ReplicatedStorage.Shared
+local V3, CF = E.env.Vector3, E.CF
+
+if MODE == "fx" then
+	E.join()
+	E.camFixed = true
+	local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
+	E.req(S.Balance)
+	local cam = game.Workspace.CurrentCamera
+	cam.CFrame = CF.new(0, 1010, 20)
+	local HIGH, LOWER = 1000, 970
+	E.floorY = HIGH
+	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+	local FOV, base, rig = cam.FieldOfView, V3.new(0, HIGH, 0), nil
+	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
+	local hero = Heroes.ById.Hodrek
+	local jolt, rocked = 0, 0 -- самый сильный сдвиг камеры и сколько секунд её трясло
+	local function tick(dt)
+		E.now += dt
+		local due = {}
+		for i = #E.q, 1, -1 do if E.q[i].t <= E.now then table.insert(due, table.remove(E.q, i)) end end
+		for _, q in due do
+			local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n))
+			if not ok then bad += 1; print("ERR", err) end
+		end
+		if rig then
+			local cfs = rig:step(dt, feet, 0)
+			for i, p in rig.parts do p.CFrame = cfs[i] end
+		end
+		local sh = Fx.step(dt)
+		if sh then jolt = math.max(jolt, sh.Position.Magnitude); rocked += dt end
+		E.stepTweens()
+	end
+	local function visible()
+		local n = 0
+		for _, p in game.Workspace.Fx:GetChildren() do if p:IsA("BasePart") and p.Transparency < 0.98 then n += 1 end end
+		return n
+	end
+	-- сколько деталей стоит на старой высоте. Обломок, который просто летит мимо, не считается
+	local function hanging()
+		local was, n = {}, 0
+		for _, p in game.Workspace.Fx:GetChildren() do
+			if p:IsA("BasePart") then was[E.idOf(p)] = p.CFrame.Position.Y end
+		end
+		tick(1 / 30)
+		for _, p in game.Workspace.Fx:GetChildren() do
+			local y = p:IsA("BasePart") and p.CFrame.Position.Y or 0
+			if y > 0 and p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 and math.abs(y - (was[E.idOf(p)] or 0)) < 0.02 then n += 1 end
+		end
+		return n
+	end
+	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
+	-- владелец просил почти убрать тряску на Q и R и ослабить на E и F: { студов, секунд }
+	local CALM = { { 0.2, 1.5 }, { 0.4, 5 }, { 0.2, 1.5 }, { 0.6, 7 } }
+	local function cast(i, len, dropAt, lookAt, size)
+		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
+		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
+		rig.model.Parent = game.Workspace
+		tick(0.01)
+		local sk, o = hero.skills[i], base + V3.new(0, 2.5, 0)
+		local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -2.5, -12), E.Random.new(3), sk.len, sk)
+		local wind, t0, most = Shapes.delay(sk.kind), E.now, 0
+		Fx.blade(rig, sk.kind, shapes, wind, "Hodrek", "w" .. i, true)
+		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Hodrek", "s" .. i, true)
+		local fell = false
+		jolt, rocked = 0, 0
+		while E.now - t0 < len do
+			tick(1 / 30)
+			most = math.max(most, visible())
+			local t = E.now - t0 - wind
+			if dropAt and t >= dropAt and E.floorY == HIGH then
+				check(sk.name .. ": lies on the ground before", hanging() > 0)
+				E.floorY = LOWER
+				feet += V3.new(0, LOWER - HIGH, 0)
+			end
+			if lookAt and not fell and t >= lookAt then
+				fell = true
+				check(sk.name .. ": nothing hangs in the air (" .. hanging() .. ")", hanging() == 0)
+			end
+		end
+		local lim = i == 4 and WAVES or LIMIT
+		check(string.format("%s: most visible parts %d of %d", sk.name, most, lim), most <= lim)
+		check(string.format("%s: camera moves up to %.2f studs, shaken for %.1f s", sk.name, jolt, rocked), jolt <= CALM[i][1] and rocked <= CALM[i][2])
+		check(sk.name .. ": all gone, " .. visible() .. " left", visible() == 0 and Fx.Drop.count() == 0 and Fx.Tide.count() == 0)
+		check(sk.name .. ": the bisento is back in the hand", rig.bisMode == "hold" and rig.bisK == 1 and (rig.frames.bis.Position - rig.frames.gripR).Magnitude < 2.5 * rig.scale)
+		check(sk.name .. ": camera and colour back", Fx.Cine.idle() and cam.FieldOfView == FOV)
+		rig:destroy()
+		rig = nil
+	end
+	cast(1, 7.5, 1.9, 2.9)
+	cast(1, 7.5, nil, nil, hero.size)
+	cast(2, 9, 4.2, 5.2)
+	cast(3, 10, 2.6, 4.3)
+	cast(3, 10, nil, nil, hero.size)
+	cast(4, 15)
+	cast(4, 15, nil, nil, hero.size)
+
+	local ended = 0
+	local wind = Shapes.delay("tsunami")
+	local cf0, type0 = cam.CFrame, cam.CameraType
+	local function play() Fx.Scene.play({ hero = hero, i = 4, wind = wind, size = hero.size, onEnd = function() ended += 1 end }) end
+	play()
+	local t0 = E.now
+	local most = 0
+	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
+	local len = E.now - t0
+	check(string.format("scene lasts %.1f s (9.5-10)", len), len >= 9.5 and len <= 10)
+	check(string.format("scene: most visible parts %d of %d", most, STAGE), most <= STAGE)
+	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
+	for _ = 1, 240 do tick(1 / 30) end
+	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
+	for _, at in { 1.2, 2.6, 4.7, 7 } do
+		local n = ended
+		play()
+		for _ = 1, at * 30 do tick(1 / 30) end
+		Fx.Scene.skip()
+		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0)
+		for _ = 1, 270 do tick(1 / 30) end
+		check("after skip: no effects left (" .. visible() .. ")", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
+	end
+else
+	E.saved = {
+		coins = 0, ores = {}, relics = {}, equipped = "Hodrek", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,
+		heroes = { Rukko = { l = 40, s = 0, r = {} }, Hodrek = { l = 40, s = 0, r = {} } },
+	}
+	E.run(game.ServerScriptService.Server.Main); E.join()
+	if MODE == "skin" then E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end) end
+	for _ = 1, 40 do E.step(0.1) end
+	local B, Sh, H = E.req(S.Balance), E.req(S.SkillShapes), E.req(S.Heroes)
+	local Mine = E.req(game.ServerScriptService.Server.Mine)
+	local Dungeon = E.req(game.ServerScriptService.Server.Dungeon)
+	local p = E.req(game.ServerScriptService.Server.Data).get(E.player)
+	local ch = E.player.Character
+	local root, hum = ch.HumanoidRootPart, ch.Humanoid
+	local C2S = game.ReplicatedStorage.C2S
+	local log, sent, mine = {}, 0, nil
+	local shapes0 = Mine.damageShapes
+	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); return shapes0(self, shapes, ...) end
+	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 end end)
+	local home = CF.new(-150, 1004, -75)
+	root.CFrame = home
+	local spot = V3.new(-150, 1000, -75)
+	local DT = MODE == "skin" and 1 / 30 or 0.05
+	local function run(sec, fn) for _ = 1, math.ceil(sec / DT) do E.step(DT); if fn then fn() end end end
+	run(0.5)
+	local arm = ch.RightUpperArm
+
+	if MODE == "server" then
+		-- Skybreaker: кулак, 5 кусков пути, взрыв
+		C2S:FireServer("skill", 1, spot); run(3)
+		check("punch, path, blast (" .. #log .. ")", #log == 7)
+		run(6)
+
+		-- Maelstrom Crown идёт за игроком
+		root.CFrame = home; log = {}
+		C2S:FireServer("skill", 2, spot); run(2.2)
+		root.CFrame += V3.new(9, 0, 0); run(4)
+		check("tornado: 13 hits (" .. #log .. ")", #log == 13)
+		check("tornado follows the player", math.abs(log[1].shapes[1].a.X - home.Position.X) < 0.1 and math.abs(log[13].shapes[1].a.X - home.Position.X - 9) < 0.1)
+		run(14); root.CFrame = home; log = {}
+		C2S:FireServer("skill", 2, spot); run(2.2); C2S:FireServer("equip", "Rukko"); run(4)
+		check("tornado: another hero ends it (" .. #log .. ")", #log > 0 and #log < 9)
+		C2S:FireServer("equip", "Hodrek"); run(14)
+
+		-- Deepquake: две секунды стоит, потом свободен
+		root.CFrame = home; log = {}
+		local n0 = sent
+		C2S:FireServer("skill", 3, spot); run(1.5)
+		C2S:FireServer("skill", 1, spot); run(0.2)
+		check("deepquake: stands and charges, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1 and #log == 0)
+		run(0.8)
+		check("deepquake: walks again after the slam", hum.WalkSpeed == B.WalkSpeed and #log >= 1)
+		run(4)
+		check("deepquake: slam and 10 waves (" .. #log .. ")", #log == 11)
+		check("deepquake: waves grow", log[11].shapes[1].r > log[2].shapes[1].r * 1.5)
+
+		-- Twin Leviathans
+		run(24); root.CFrame = home; log = {}; n0 = sent
+		C2S:FireServer("skill", 4, spot); run(4)
+		C2S:FireServer("skill", 1, spot); run(1)
+		check("leviathans: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
+		run(5)
+		check("leviathans: 10 hits, walks again (" .. #log .. ")", #log == 10 and hum.WalkSpeed == B.WalkSpeed)
+		local wave = log[4].shapes
+		check("leviathans: waves come from both sides", #wave == 2 and (wave[1].a.X - home.Position.X) * (wave[2].a.X - home.Position.X) < 0)
+		run(70)
+		local made; local new0 = Dungeon.new
+		Dungeon.new = function(o) made = new0(o); return made end
+		for _, c in mine.cells do
+			if c and c.kind == "gate" then
+				root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0)); run(0.2)
+				C2S:FireServer("gate", c.k); run(1)
+				break
+			end
+		end
+		check("dungeon opened", made ~= nil)
+		if made then
+			local hp = made.hp
+			C2S:FireServer("skill", 3, made.center); run(1.9); made:hurtPlayer(1)
+			check("deepquake: safe while charging", made.hp == hp)
+			run(0.6); made:hurtPlayer(1)
+			check("deepquake: not safe after the slam", made.hp < hp or made.done)
+			hp = made.hp
+			run(3)
+			C2S:FireServer("skill", 4, made.center); run(0.3)
+			n0 = sent - 1; hp = made.hp
+			for _, t in { 0.1, 4, 4.5 } do run(t); made:hurtPlayer(1) end
+			check(string.format("leviathans: no damage until the scene ends (hp %s of %s, sent %d)", made.hp, hp, sent - n0), made.hp >= hp)
+			run(2.5); hp = made.hp; made:hurtPlayer(1)
+			check("damage works again later", made.hp < hp or made.done)
+		end
+	else
+		local Ui = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Ui)
+		local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+		local shoulder = arm.RightUpperArmJoint
+		local function bent() local _, a = shoulder.Transform:ToAxisAngle(); return math.abs(a) end
+		-- модель героя: своя папка в мире, детали клинка видны и на скине
+		local function size(at)
+			local best, seen = 0, 0
+			for _, f in game.Workspace:GetChildren() do
+				for _, m in f:GetChildren() do
+					if m.ClassName == "Model" and (m.Name == "Rig" or m:FindFirstChildWhichIsA("BasePart")) and m ~= ch then
+						for _, p in m:GetChildren() do
+							if p:IsA("BasePart") and p.Transparency < 0.5 and (p.CFrame.Position - at).Magnitude < 16 then
+								seen += 1
+								-- верх по краю детали, а не по середине: у сетки бисенто всего 4 куска
+								local c, h = p.CFrame, p.Size / 2
+								best = math.max(best, c.Position.Y - at.Y + math.abs(c.RightVector.Y) * h.X + math.abs(c.UpVector.Y) * h.Y + math.abs(c.LookVector.Y) * h.Z)
+							end
+						end
+					end
+				end
+			end
+			return best, seen
+		end
+		run(0.5)
+		-- сколько деталей ждать: сетка (4 куска бисенто из 38) или запасное тело (NOMESH=1)
+		local Mesh = E.req(game.ReplicatedStorage.Shared.HodrekMesh)
+		local solid = E.req(game.ReplicatedStorage.Shared.Rig).meshReady()
+		check("the body is the one we test: " .. (solid and "mesh" or "simple parts"), solid == not E.noMesh)
+		local bisLow, bisHigh, all = 40, 200, 250
+		if solid then
+			bisLow, all = 0, #Mesh.pieces
+			for _, p in Mesh.pieces do if p.joint == "bis" then bisLow += 1 end end
+			bisHigh = bisLow
+		end
+		-- имитация двигает корень, а рука скина стоит на месте: бисенто должна быть у руки
+		local top, seen = size(arm.CFrame.Position)
+		check(string.format("own skin: the bisento is there (%d parts, top %.1f)", seen, top), seen >= bisLow and seen <= bisHigh and top > Mesh.build.tip - 2) -- кисть ниже плеча примерно на 1.5, остальное наклон
+		C2S:FireServer("costume", "Hodrek", true); run(0.6)
+		local top2, seen2 = size(root.CFrame.Position)
+		check(string.format("hero look: the whole giant (%d parts, top %.1f)", seen2, top2), seen2 >= all and top2 > top * 1.4)
+		check("hero look: the camera looks higher", hum.CameraOffset.Y > 1.5)
+		C2S:FireServer("costume", "Hodrek", false); run(0.6)
+		check("skin back, camera back", hum.CameraOffset.Y == 0 and arm.Transparency == 0)
+		for i, len in { 4, 6, 7 } do
+			root.CFrame = home; run(0.3)
+			shoulder.Transform = CF.new(0, 0, 0)
+			Ui.onSkill(i)
+			local most = 0
+			run(len, function() most = math.max(most, bent()) end)
+			check(string.format("skill %d: the skin plays the pose (arm turns %.1f)", i, most), most > 0.8)
+			run(2); shoulder.Transform = CF.new(0, 0, 0); run(0.3)
+			check("skill " .. i .. ": then Roblox animations play again", bent() < 0.05)
+		end
+		root.CFrame = home
+		Ui.onSkill(4)
+		local double, moved
+		run(3, function()
+			local st = game.Workspace:FindFirstChild("Stage")
+			double = double or st and st:FindFirstChild("Double")
+			if double and double.Parent and double:FindFirstChild("RightUpperArm") then moved = double.RightUpperArm.CFrame.Position end
+		end)
+		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5008)
+		run(9)
+		check("scene over", not Fx.Scene.active and game.Workspace:FindFirstChild("Stage") == nil and arm.Transparency == 0)
+	end
+end
+for e in E.errors do bad += 1; print("ERR", e) end
+print("quake test", MODE, bad == 0 and "PASS" or "FAIL")

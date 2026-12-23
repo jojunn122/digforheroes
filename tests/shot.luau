@@ -46,7 +46,36 @@ local function render(list, eye, at, fov)
 	local hits = table.create(W * H, false)
 	for _, p in list do
 		local tr = p.Transparency
-		if tr < 0.98 then
+		if tr < 0.98 and p.ClassName == "MeshPart" then
+			-- сетка: треугольники на экран
+			local e, cf, s, c0 = E.meshes[p:GetAttribute("Mesh")], p.CFrame, p.Size, p.Color
+			local m, sun, neon = e.m, cf:VectorToObjectSpace(SUN), p.Material.Name == "Neon"
+			local spot = table.create(#m.v)
+			for i, v in m.v do
+				local q = cam:PointToObjectSpace(cf * ((v - e.mid) * s / e.size))
+				spot[i] = { W / 2 - q.X * f / q.Z, H / 2 + q.Y * f / q.Z, -q.Z }
+			end
+			for _, g in m.f do
+				local A, B, C = spot[g[1]], spot[g[2]], spot[g[3]]
+				local ar = (B[1] - A[1]) * (C[2] - A[2]) - (C[1] - A[1]) * (B[2] - A[2])
+				if ar < -1e-4 and A[3] > 0.1 and B[3] > 0.1 and C[3] > 0.1 then
+					local n, c = m.n[g.n[1]], g.c and m.c[g.c[1]] or E.env.Color3.new(1, 1, 1)
+					local shade = neon and 1.15 or 0.45 + 0.55 * math.max(0, n:Dot(sun))
+					for y = math.max(0, math.floor(math.min(A[2], B[2], C[2]))), math.min(H - 1, math.floor(math.max(A[2], B[2], C[2]))) do
+						for x = math.max(0, math.floor(math.min(A[1], B[1], C[1]))), math.min(W - 1, math.floor(math.max(A[1], B[1], C[1]))) do
+							local X, Y = x + 0.5, y + 0.5
+							local b = ((X - A[1]) * (C[2] - A[2]) - (C[1] - A[1]) * (Y - A[2])) / ar
+							local d = ((B[1] - A[1]) * (Y - A[2]) - (X - A[1]) * (B[2] - A[2])) / ar
+							if b >= 0 and d >= 0 and b + d <= 1 then
+								local i = y * W + x + 1
+								hits[i] = hits[i] or {}
+								table.insert(hits[i], { A[3] * (1 - b - d) + B[3] * b + C[3] * d, c0.R * c.R * shade, c0.G * c.G * shade, c0.B * c.B * shade, 1 - tr })
+							end
+						end
+					end
+				end
+			end
+		elseif tr < 0.98 then
 			local cf, sz = p.CFrame, p.Size / 2
 			local name = p:FindFirstChildOfClass("SpecialMesh") and "egg" or p.ClassName == "WedgePart" and "wedge" or p.ClassName == "CornerWedgePart" and "corner" or p.Shape.Name
 			local o = cf:PointToObjectSpace(eye)

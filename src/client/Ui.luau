@@ -107,6 +107,10 @@ local function portrait(parent, id, pos, box, opts)
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
 	cam.CFrame = opts.bust and CFrame.lookAt(Vector3.new(2.2, 5.2, -8.2), Vector3.new(0, 4.5, 0)) or CFrame.lookAt(Vector3.new(3.4, 4.6, -13), Vector3.new(0, 3.3, 0))
+	if hero.size then
+		-- великан с длинным оружием: отъезжаем, чтобы клинок влез, и он всё равно крупнее других
+		cam.CFrame = opts.bust and CFrame.lookAt(Vector3.new(2.6, 5.4, -9.6), Vector3.new(0, 4.3, 0)) or CFrame.lookAt(Vector3.new(4, 5.4, -15.4), Vector3.new(0.7, 4.1, 0))
+	end
 	cam.Parent = v
 	v.CurrentCamera = cam
 	local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
@@ -403,7 +407,7 @@ local function drawHeroInfo()
 	end)
 	setBtn(b1, maxed and (state.unlocked < #Worlds.List and "MAX! Open\nthe next world" or "MAX LEVEL") or "LEVEL UP\n💰 " .. fmt(cost), P.green, can)
 	local b2 = button(hInfo, "", P.green, off(174, 326), off(74, 50), 20, function()
-		send("level", h.id, 100)
+		send("level", h.id, "max")
 	end)
 	setBtn(b2, "MAX", P.green, can)
 	local b3 = button(hInfo, "", P.orange, off(256, 326), off(74, 50), 16, function()

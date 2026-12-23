@@ -2,7 +2,7 @@
 
 ![вид](preview.jpg)
 
-13 стадов ростом (2.5 игрока), 24 детали, 9906 треугольников. В игру пока не подключён: см. `notes/DECISIONS.md`.
+13 стадов ростом (2.5 игрока), 24 детали, 9906 треугольников. В игре это модель героя Hodrek.
 
 | Файл | Зачем |
 | --- | --- |
@@ -10,6 +10,7 @@
 | `export/` | то, что он выдаёт: FBX и карты |
 | `sea_emperor.sculta` | сама модель, форму правим здесь |
 | `build.py`, `blender_template.py` | собирают скрипт для Blender из модели |
+| `to_luau.py` | режет модель по суставам и пишет `src/shared/HodrekMesh.luau` для игры |
 | `check.py`, `preview.py` | проверка экспорта и картинки |
 
 ## В Blender
@@ -35,6 +36,7 @@ python3 build.py /путь/к/sculta
 python3 sea_emperor_blender.py -- export
 python3 check.py export
 python3 preview.py папка_для_картинок
+python3 to_luau.py
 ```
 
 Скрипт пишет ещё `SeaEmperor.obj`, в репозиторий его не кладём.

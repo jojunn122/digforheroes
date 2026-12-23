@@ -10,6 +10,7 @@ local Fx = { shake = 0, stopUntil = 0, glow = 0 }
 local folder = Instance.new("Folder")
 folder.Name = "Fx"
 folder.Parent = workspace
+Fx.folder = folder
 
 local rng = Random.new()
 local NEON = Enum.Material.Neon
@@ -106,8 +107,11 @@ function Fx.heroLoop(id, key, pos)
 end
 function Fx.fadeLoop(list, t)
 	for _, s in list do
-		tween(s, t, { Volume = 0 })
-		Debris:AddItem(s, t + 0.1)
+		-- звук живёт 12 секунд: к этому времени его могло уже не стать
+		if s.Parent then
+			tween(s, t, { Volume = 0 })
+			Debris:AddItem(s, t + 0.1)
+		end
 	end
 end
 
@@ -288,6 +292,7 @@ end
 local Cine = require(script.Parent.Cine)(Fx)
 Fx.Cine = Cine
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
+Fx.kit = Blade.kit
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
@@ -299,10 +304,11 @@ local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
 local Magma = require(script.Parent.Magma)(Fx, part, tween, Blade)
 local Tide = require(script.Parent.Tide)(Fx, part, tween, Blade)
 Fx.Tide = Tide
+local Quake = require(script.Parent.Quake)(Fx, part, Tide.lib)
+Fx.Quake = Quake
 Fx.Avatar = require(script.Parent.Avatar)()
-local Mods = { tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
+local Mods = { quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire
-Fx.kit = Blade.kit
 Fx.Magma = Magma
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
 
@@ -337,6 +343,7 @@ function Fx.step(dt)
 	Gale.step(dt)
 	Magma.step(dt)
 	Tide.step(dt)
+	Quake.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt

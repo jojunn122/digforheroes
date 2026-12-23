@@ -1,0 +1,85 @@
+"""Видео и раскадровка скилла героя без Studio.
+python3 tools/film.py Hodrek 1 out          скилл 1: out.mp4 и out.png (раскадровка)
+python3 tools/film.py Hodrek scene out      катсцена
+python3 tools/film.py Hodrek model out      герой со всех сторон
+Нужны lune, gcc, ffmpeg и Pillow. Ещё можно: --from 1 --to 3 (секунды), --fps 30, --size 960x540, --tiles 5x4,
+окружение SKIN, TOUCH, EYE, SIZE (см. tests/film.luau)."""
+import argparse, json, os, subprocess, sys, tempfile
+from PIL import Image, ImageDraw, ImageFont
+
+ap = argparse.ArgumentParser()
+ap.add_argument("hero"); ap.add_argument("what"); ap.add_argument("out")
+ap.add_argument("--from", dest="t0", default="0"); ap.add_argument("--to", dest="t1")
+ap.add_argument("--fps", default="30"); ap.add_argument("--size", default="640x360")
+ap.add_argument("--tiles", default="4x5"); ap.add_argument("--tw", type=int, default=480); ap.add_argument("--novideo", action="store_true")
+a = ap.parse_args()
+W, H = map(int, a.size.split("x"))
+here = os.path.dirname(os.path.abspath(__file__))
+tmp = tempfile.mkdtemp()
+exe = os.path.join(tempfile.gettempdir(), "dig_film")
+src = os.path.join(here, "film.c")
+if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
+    subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-o", exe, src, "-lm"], check=True)
+raw = os.path.join(tmp, "a.bin")
+cmd = ["lune", "run", "tests/film.luau", a.hero, raw, a.what, a.t0] + ([a.t1] if a.t1 else [])
+subprocess.run(cmd, check=True, cwd=os.path.dirname(here), env=dict(os.environ, FPS=a.fps, VIEW=f"{W}x{H}"))
+texts = {}
+for t in json.load(open(raw + ".json")):
+    texts.setdefault(t["f"], []).append(t)
+FONTS = "/usr/share/fonts/truetype/"
+def font(name, size):
+    f = "freefont/FreeSerifBold.ttf" if name in ("Merriweather", "Garamond", "Antique", "Bodoni", "Fondamento") else "dejavu/DejaVuSans-Bold.ttf"
+    return ImageFont.truetype(FONTS + f, max(6, int(size)))
+def write(im, t):
+    s = t["s"] if t["n"] < 0 else t["s"][: t["n"]]
+    if not s.strip():
+        return
+    size = t["h"] * 0.9 if t["fit"] else t["size"]
+    f = font(t["font"], size)
+    full = f.getlength(t["s"])
+    if t["fit"] and full > t["w"]:
+        size *= t["w"] / full; f = font(t["font"], size); full = f.getlength(t["s"])
+    w, h = int(full + 40), int(size * 1.6)
+    if w < 2 or h < 2 or w > 4000:
+        return
+    lay = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    col = lambda c: tuple(int(255 * max(0, min(1, v))) for v in c[:3])
+    c1, c2 = col(t["c1"]), col(t["c2"])
+    st = t.get("st")
+    d.text((20, h * 0.18), s, font=f, fill=c1 + (255,), stroke_width=int(min(st[3], size / 8)) if st else 0, stroke_fill=col(st) + (255,) if st else None)
+    if c1 != c2:
+        top = Image.new("RGBA", (w, h)); td = ImageDraw.Draw(top)
+        for y in range(h):
+            k = y / h; td.line([(0, y), (w, y)], fill=tuple(int(c1[i] + (c2[i] - c1[i]) * k) for i in range(3)) + (255,))
+        m = Image.new("L", (w, h)); ImageDraw.Draw(m).text((20, h * 0.18), s, font=f, fill=255); lay.paste(top, (0, 0), m)
+    lay = lay.rotate(-t["a"], expand=True, resample=Image.BICUBIC)
+    al = lay.getchannel("A").point(lambda v: int(v * t["t"])); lay.putalpha(al)
+    im.paste(lay, (int(t["x"] - lay.width / 2), int(t["y"] - lay.height / 2)), lay)
+p = subprocess.Popen([exe, raw, str(W), str(H)], stdout=subprocess.PIPE)
+ff = None if a.novideo else subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", a.fps, "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out + ".mp4"], stdin=subprocess.PIPE)
+cols, rows = map(int, a.tiles.split("x"))
+frames, i = [], 0
+while True:
+    b = p.stdout.read(W * H * 3)
+    if len(b) < W * H * 3:
+        break
+    if i in texts:
+        im = Image.frombytes("RGB", (W, H), b)
+        for t in texts[i]:
+            write(im, t)
+        b = im.tobytes()
+    if ff:
+        ff.stdin.write(b)
+    frames.append(b); i += 1
+if ff:
+    ff.stdin.close(); ff.wait()
+th = a.tw * H // W
+n = min(cols * rows, len(frames))
+sheet = Image.new("RGB", (cols * a.tw, rows * th))
+for k in range(n):
+    j = round(k * (len(frames) - 1) / max(1, n - 1))
+    im = Image.frombytes("RGB", (W, H), frames[j]).resize((a.tw, th), Image.LANCZOS)
+    ImageDraw.Draw(im).text((5, 3), f"{float(a.t0) + j / float(a.fps):.2f}", fill=(255, 60, 60), font=font("", 13))
+    sheet.paste(im, ((k % cols) * a.tw, (k // cols) * th))
+sheet.save(a.out + ".png")
+print("saved", a.out, len(frames), "frames")

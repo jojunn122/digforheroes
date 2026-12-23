@@ -1,5 +1,5 @@
 -- КАТСЦЕНА самого сильного скилла (правило: только герои выше Epic, с кнопкой SKIP).
--- У каждой ульты свой режиссёр: ForgeScene (Brannok), MoonScene (Selka). Он строит декорации, ведёт камеру и экран.
+-- У каждой ульты свой режиссёр: ForgeScene (Brannok), MoonScene (Selka), TsunamiScene (Hodrek). Он строит декорации, ведёт камеру и экран.
 -- Играет только у того, кто применил скилл. Идёт на отдельной тёмной сцене высоко над картой: в шахте тесно,
 -- и камера застряла бы в блоках. Там стоит копия героя (скин игрока или модель) и играют те же эффекты, что в мире.
 -- Урон от сцены не зависит: сервер бьёт по своему времени, поэтому SKIP безопасен.
@@ -18,6 +18,7 @@ return function(Fx, part)
 	local DIRECTORS = {
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
 		moonfall = require(script.Parent.MoonScene)(Fx, part, FLOOR),
+		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
 	}
 	local gui
 	local now -- { rig, t, wind, ... } пока сцена идёт
@@ -92,7 +93,7 @@ return function(Fx, part)
 		g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	end
 
-	-- o: hero, look, i (номер скилла), wind (от нажатия до первого удара), onEnd, ch (персонаж, если играет свой скин)
+	-- o: hero, look, i (номер скилла), size (во сколько раз модель больше обычной), wind (от нажатия до первого удара), onEnd, ch (персонаж, если играет свой скин)
 	function Scene.play(o)
 		if now then
 			Scene.stop()
@@ -109,8 +110,12 @@ return function(Fx, part)
 		local stage = D.stage
 		screen()
 		gui.grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hex(D.title[1])), ColorSequenceKeypoint.new(0.45, hex(D.title[2])), ColorSequenceKeypoint.new(1, hex(D.title[3])) })
+		-- шрифт и вид названия у режиссёра могут быть свои
+		gui.title.Font, gui.stroke.Thickness, gui.title.MaxVisibleGraphemes = D.font or Enum.Font.Bangers, D.stroke or 5, -1
+		gui.sub.Font = D.font or Enum.Font.GothamBlack
+		gui.box.Position, gui.box.Size = UDim2.fromScale(0.5, D.titleY or 0.74), UDim2.fromScale(D.titleW or 0.86, 0.2)
 		gui.stroke.Color, gui.sub.TextColor3, gui.line.BackgroundColor3 = hex(D.ink), hex(D.sub), hex(D.line)
-		local rig = Rig.new(o.look or o.hero.look, Heroes.Elements[o.hero.element], 1)
+		local rig = Rig.new(o.look or o.hero.look, Heroes.Elements[o.hero.element], not o.ch and o.size or 1)
 		-- свой скин: снимаем с персонажа копию и ставим её в те же позы
 		local double = o.ch and Avatar.clone(o.ch) or nil
 		if double then
@@ -136,7 +141,7 @@ return function(Fx, part)
 			air.Density = 0
 		end
 		cam.CameraType = Enum.CameraType.Scriptable
-		gui.title.Text, gui.sub.Text = sk.name:upper(), (o.hero.id .. "  •  " .. o.hero.title):upper()
+		gui.title.Text, gui.sub.Text = D.name and D.name(sk.name:upper()) or sk.name:upper(), (o.hero.id .. "  •  " .. o.hero.title):upper()
 		gui.g.Enabled = true
 		for _, w in D.walls do
 			w.Color = WHITE
@@ -243,13 +248,20 @@ return function(Fx, part)
 		gui.box.Visible = on
 		if on then
 			local k = math.clamp((t - a) / 0.16, 0, 1)
-			gui.scale.Scale = (1 + 2.2 * (1 - k) ^ 2) * (1 + 0.05 * (t - a))
-			gui.box.Rotation = -4 + 7 * (1 - k)
+			if D.letters then
+				-- тихое название: буквы проступают по одной, строка едва заметно растёт
+				k = math.clamp((t - a) / 0.35, 0, 1)
+				gui.scale.Scale, gui.box.Rotation = 1 + 0.06 * (t - a), 0
+				gui.title.MaxVisibleGraphemes = math.floor((t - a) / D.letters)
+			else
+				gui.scale.Scale = (1 + 2.2 * (1 - k) ^ 2) * (1 + 0.05 * (t - a))
+				gui.box.Rotation = -4 + 7 * (1 - k)
+			end
 			local gone = math.max(1 - k, ss(z - 0.15, z, t))
 			gui.title.TextTransparency, gui.stroke.Transparency, gui.sub.TextTransparency = gone, gone, gone
 			gui.line.BackgroundTransparency = gone
 			gui.line.Size = UDim2.new(0.8 * ss(a + 0.12, a + 0.4, t), 0, 0, 5)
-			if k == 1 and not n.slam then
+			if k == 1 and not n.slam and not D.letters then
 				n.slam = true
 				Fx.addShake(0.45)
 			end

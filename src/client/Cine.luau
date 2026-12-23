@@ -1,6 +1,6 @@
 -- КИНО: камера и экран в сильных ударах. Только для своего удара или удара босса по нам.
 -- punch: толчок угла обзора с пружиной. hold: плавный наезд. impact: стоп-кадр (контраст, потом тёплый цвет),
--- линии скорости и наклон камеры. bars: чёрные полосы сверху и снизу. Управление камерой у игрока не отбираем.
+-- линии скорости и наклон камеры. quake: долгая качка. crack: трещины на экране. ink: кадр тушью. bars: чёрные полосы сверху и снизу. Управление камерой у игрока не отбираем.
 -- Если в настройках Roblox включено «меньше движения», остаётся только мягкий цвет.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -125,6 +125,170 @@ return function(Fx)
 			screen()
 		end
 	end
+	-- ЗЕМЛЕТРЯСЕНИЕ: камеру долго качает тяжёлыми волнами (сдвиг и повороты), сверху мелкая дрожь. Общая тряска Fx.addShake короткая и резкая
+	local rumble = {}
+	function Cine.quake(k, sec)
+		if not calm() then
+			table.insert(rumble, { t0 = os.clock(), k = k, sec = sec, seed = rng:NextNumber(0, 90) })
+		end
+	end
+	local function rumbling(now)
+		local x1, y1, rx, ry, rz = 0, 0, 0, 0, 0
+		for i = #rumble, 1, -1 do
+			local q = rumble[i]
+			local t = now - q.t0
+			if t >= q.sec then
+				table.remove(rumble, i)
+				continue
+			end
+			local k = q.k * math.min(1, t / 0.06) * (1 - (t / q.sec) ^ 2)
+			local function n(j, f)
+				return math.noise(t * f + q.seed, j * 7.3, 0.4) * 2 * k
+			end
+			x1 += 0.34 * n(1, 9) + 0.12 * n(6, 27)
+			y1 += 0.42 * n(2, 10) + 0.14 * n(7, 29)
+			rx += 0.022 * n(3, 8)
+			ry += 0.018 * n(4, 7)
+			rz += 0.05 * n(5, 5)
+		end
+		return #rumble > 0 and CFrame.new(x1, y1, 0) * CFrame.Angles(rx, ry, rz) or nil
+	end
+
+	-- ТРЕЩИНЫ НА ЭКРАНЕ: будто удар пришёлся в стекло перед камерой. fx, fy: куда (доли экрана). Рядом с белой линией красная и синяя тени
+	local glass
+	local function buildGlass()
+		glass = { list = {} }
+		local box = Instance.new("Frame")
+		box.BackgroundTransparency, box.Size, box.ZIndex, box.Visible = 1, UDim2.fromScale(1, 1), 3, false
+		glass.box = box
+		local function line(x1, y1, x2, y2, w, at)
+			local e = { x1 = x1, y1 = y1, x2 = x2, y2 = y2, w = w, at = at, q = {} }
+			for i, c in { Color3.fromHex("FF3B5C"), Color3.fromHex("19E0FF"), WHITE } do
+				local f = Instance.new("Frame")
+				f.BorderSizePixel, f.BackgroundColor3, f.AnchorPoint, f.ZIndex = 0, c, Vector2.new(0.5, 0.5), i
+				f.Parent = box
+				e.q[i] = f
+			end
+			table.insert(glass.list, e)
+		end
+		local low = Fx.kit and Fx.kit.QUALITY < 1
+		local n, R = low and 7 or 11, { 0.05, 0.17, 0.36, 0.72, 1.25 }
+		local pts = {}
+		for i = 1, n do
+			local a = i / n * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+			pts[i] = {}
+			for j, r in R do
+				a += rng:NextNumber(-0.13, 0.13)
+				local d = r * rng:NextNumber(0.85, 1.15)
+				pts[i][j] = { math.cos(a) * d, math.sin(a) * d }
+			end
+		end
+		for i = 1, n do
+			local x, y = 0, 0
+			for j, p in pts[i] do
+				line(x, y, p[1], p[2], 5.5 - j * 0.95, (j - 1) / #R)
+				x, y = p[1], p[2]
+			end
+			for j = 1, 3 do
+				local o = pts[i % n + 1][j]
+				if j < 3 or i % 3 ~= 0 then
+					line(pts[i][j][1], pts[i][j][2], o[1], o[2], 3 - j * 0.6, (j + 0.6) / #R)
+				end
+			end
+		end
+		box.Parent = gui
+	end
+	function Cine.crack(k, sec, fx, fy)
+		if calm() or not screen() then
+			return
+		end
+		if not glass then
+			buildGlass()
+		end
+		glass.t0, glass.k, glass.sec, glass.x, glass.y, glass.turn = os.clock(), k, sec, fx or 0.5, fy or 0.45, rng:NextNumber(0, 6)
+	end
+	local function stepGlass(now)
+		if not glass or not glass.t0 then
+			return
+		end
+		local t = now - glass.t0
+		if t >= glass.sec then
+			glass.t0, glass.box.Visible = nil, false
+			return
+		end
+		glass.box.Visible = true
+		local cam = workspace.CurrentCamera
+		local view = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local size, go = view.Y * glass.k, 1 - (1 - math.min(1, t / 0.13)) ^ 2
+		local fade = math.clamp((t - glass.sec * 0.45) / (glass.sec * 0.55), 0, 1)
+		local co, si = math.cos(glass.turn), math.sin(glass.turn)
+		local split = view.Y / 720 * (2 + 5 * (1 - math.min(1, t / 0.25)))
+		for _, e in glass.list do
+			local f = math.clamp((go - e.at) * 5, 0, 1)
+			local x1, y1 = e.x1 * co - e.y1 * si, e.x1 * si + e.y1 * co
+			local x2, y2 = e.x2 * co - e.y2 * si, e.x2 * si + e.y2 * co
+			x2, y2 = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
+			local dx, dy = (x2 - x1) * size, (y2 - y1) * size
+			local len = math.sqrt(dx * dx + dy * dy)
+			for i, q in e.q do
+				local off = i == 1 and -split or i == 2 and split or 0
+				q.Position = UDim2.new(glass.x, (x1 + x2) / 2 * size + off, glass.y, (y1 + y2) / 2 * size + off * 0.4)
+				q.Size = UDim2.fromOffset(len + 1.5, math.max(1, e.w * view.Y / 720 * (1 - 0.5 * fade)))
+				q.Rotation = math.deg(math.atan2(dy, dx))
+				q.BackgroundTransparency = f <= 0 and 1 or (i == 3 and 0.05 or 0.45) + (i == 3 and 0.95 or 0.55) * fade
+			end
+		end
+	end
+
+	-- КАДР ТУШЬЮ: на миг всё становится чёрно-белым рисунком, герой белым силуэтом на чёрном. models: кого обвести (скин и оружие лежат в разных моделях), at: где он
+	local ink, inker, inkMarks, inkWall
+	function Cine.ink(models, sec, at)
+		if calm() or #models == 0 then
+			return
+		end
+		if not inker then
+			inker = Instance.new("ColorCorrectionEffect")
+			inker.Name = "CineInk"
+			inker.Parent = Lighting
+			inkMarks = {}
+			for i = 1, 2 do
+				local h = Instance.new("Highlight")
+				h.FillColor, h.OutlineColor, h.FillTransparency, h.OutlineTransparency = WHITE, Color3.new(), 0, 0
+				inkMarks[i] = h
+			end
+			inkWall = Instance.new("Part")
+			inkWall.Name, inkWall.Anchored, inkWall.CanCollide, inkWall.CanQuery, inkWall.CanTouch, inkWall.CastShadow = "Ink", true, false, false, false, false
+			inkWall.Color, inkWall.Material, inkWall.Size = Color3.new(), Enum.Material.Neon, Vector3.new(700, 700, 0.5)
+		end
+		ink = { t0 = os.clock(), sec = sec, at = at }
+		for i, h in inkMarks do
+			if models[i] then
+				h.Adornee, h.Parent = models[i], Fx.folder
+			end
+		end
+		inkWall.Parent = Fx.folder
+	end
+	local function stepInk(now)
+		if not ink then
+			return
+		end
+		local t = now - ink.t0
+		if t >= ink.sec then
+			ink, inker.Enabled, inkWall.Parent = nil, false, nil
+			for _, h in inkMarks do
+				h.Parent = nil
+			end
+			return
+		end
+		inker.Enabled, inker.Saturation, inker.Contrast, inker.Brightness = true, -1, 1, -0.55
+		local cam = workspace.CurrentCamera
+		if cam then
+			-- чёрный лист стоит за героем
+			local cf = cam.CFrame
+			inkWall.CFrame = cf * CFrame.new(0, 0, -math.max(14, (ink.at - cf.Position):Dot(cf.LookVector) + 26))
+		end
+	end
+
 	-- k: сила 0..1
 	function Cine.impact(k)
 		shot = { t0 = os.clock(), k = calm() and k * 0.35 or k }
@@ -214,18 +378,21 @@ return function(Fx)
 				b.Visible, b.Size = barK > 0, UDim2.fromScale(1, 0.075 * barK)
 			end
 		end
+		stepGlass(now)
+		stepInk(now)
+		local wave = rumbling(now)
 		tiltV += (-tilt * 260 - tiltV * 15) * dt
 		tilt += tiltV * dt
 		if math.abs(tilt) < 1e-4 and math.abs(tiltV) < 1e-3 then
 			tilt, tiltV = 0, 0
-			return nil
+			return wave
 		end
-		return CFrame.Angles(0, 0, tilt)
+		return (wave or CFrame.new()) * CFrame.Angles(0, 0, tilt)
 	end
 
 	-- всё ли вернулось к обычному (для тестов)
 	function Cine.idle()
-		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and barK == 0 and base == nil and (not cc or not cc.Enabled)
+		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not ink and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
 	end
 
 	return Cine
