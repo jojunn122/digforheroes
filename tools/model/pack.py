@@ -100,3 +100,68 @@ data = [[
 }}
 """, encoding="utf-8", newline="\n")
     return len(index), tris, Path(out).stat().st_size
+
+
+def simple(faces, verts, at, fix, side):
+    """оболочка -> обычные детали для запасного тела, строки "форма", размер, место.
+    fix: None: не нужна, "box" | "egg" | "wedge": такая форма, список [x, y, z, sx, sy, sz] в осях модели: ровно эти бруски, "": выбери сам"""
+    if fix is None:
+        return []
+    num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 else "0" for c in v)
+    if isinstance(fix, list):
+        out = []
+        for b in fix:
+            mid = rig(sub((b[0] * side, b[1], b[2]), at))
+            out.append(f'"{b[6] if len(b) > 6 else "box"}", {num([b[3], b[5], b[4]])}, {num(mid)}')
+        return out
+    pts = [rig(sub(verts[i], at)) for i in {i for f in faces for i in f}]
+    # объём и середина тела
+    vol, cen = 0, [0, 0, 0]
+    for f in faces:
+        q = [rig(sub(verts[i], at)) for i in f]
+        for k in range(1, len(q) - 1):
+            d = dot(q[0], cross(q[k], q[k + 1])) / 6
+            vol += d
+            cen = [c + d * (a + b + e) / 4 for c, a, b, e in zip(cen, q[0], q[k], q[k + 1])]
+    if abs(vol) < 1e-6:
+        return []
+    cen, vol = [c / vol for c in cen], abs(vol)
+
+    def fit(m):         # m: три оси, вернёт размеры и середину
+        lo = [min(dot(a, p) for p in pts) for a in m]
+        hi = [max(dot(a, p) for p in pts) for a in m]
+        mid = [(a + b) / 2 for a, b in zip(lo, hi)]
+        return [b - a for a, b in zip(lo, hi)], [sum(m[r][c] * mid[r] for r in range(3)) for c in range(3)], (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])
+    best = (FLAT, *fit(FLAT))
+    # длинная ось тела: степенной метод по точкам
+    c0 = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+    cov = [[sum((p[i] - c0[i]) * (p[j] - c0[j]) for p in pts) for j in range(3)] for i in range(3)]
+    v = [1, 0.9, 0.8]
+    for _ in range(60):
+        v = norm([dot(r, v) + 1e-12 for r in cov])
+    for turn_ in range(6):
+        a = turn_ * math.pi / 12
+        side_ = [0, 0, 1] if abs(v[2]) < 0.8 else [1, 0, 0]
+        x = norm(cross(v, side_))
+        z = cross(x, v)
+        x2 = [math.cos(a) * p + math.sin(a) * q for p, q in zip(x, z)]
+        m = (x2, v, cross(x2, v))
+        got = fit(m)
+        if got[2] < best[3] * 0.8:
+            best = (m, *got)
+    m, size, mid, box = best
+    if max(size) < 0.11:
+        return []
+    full = vol / max(box, 1e-9)
+    form = fix or ("wedge" if full < 0.44 and max(size) > 2 * sorted(size)[1] else "egg" if full < 0.62 else "box")
+    if form == "wedge":
+        # острый конец у клина смотрит вверх (+Y): середина тяжести ближе к толстому концу
+        if dot(m[1], sub(cen, mid)) > 0:
+            m = ([-c for c in m[0]], [-c for c in m[1]], m[2])
+        size = [size[0] * 0.85, size[1], size[2] * 0.85]
+    elif form == "box" and full < 0.8:
+        k = max(0.8, (full / 0.8) ** (1 / 3))
+        size = [s * k if s > 0.2 else s for s in size]
+    size = [max(0.03, s) for s in size]
+    turned = "" if m is FLAT else ", " + num([m[c][r] for r in range(3) for c in range(3)])
+    return [f'"{form}", {num(size)}, {num(mid)}{turned}']

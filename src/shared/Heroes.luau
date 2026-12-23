@@ -47,6 +47,7 @@ Heroes.Elements = {
 -- world: в каком мире герой выпадает (призыв и данжи)
 -- look: hair (стиль), hc (волосы), skin, top (верх), bot (низ), acc (акцент), cape (плащ),
 --   mesh (готовая модель из сетки, имя модуля рядом; делает её tools/model/model.py, остальное в look остаётся запасным телом),
+--   crew (тело с локтями и коленями: чья стойка и удары в Crew.luau; запасное тело лежит в самой модели, остальное в look только цвета),
 --   ragged (бродяга: верёвка, обмотки, заплатка), cloak (рваный плащ), swords (длинный меч за спиной, короткий на поясе),
 --   skull (череп, рёбра и костяные руки), sabre (ледяная сабля на поясе), lantern (фонарь на поясе),
 --   band (цвет банданы или повязки), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
@@ -72,9 +73,8 @@ Heroes.Elements = {
 -- size: во сколько раз модель героя больше обычной (по умолчанию 1). Скин игрока не растёт
 -- Скиллов может быть от двух до четырёх: третий на клавише R, четвёртый на F.
 Heroes.List = {
-	{ id = "Bozzo", title = "Rubber Deckhand", world = 1, rarity = 1, element = "Rubber",
-		look = { hair = "bandana", hc = "6B4526", skin = "F2C9A1", top = "FFFFFF", bot = "7A5232", acc = "5A3A1E",
-			band = "2F6FD6", sleeve = { "2F6FD6", "FFFFFF" }, shorts = true, smile = true },
+	{ id = "Bozzo", title = "Rubber Captain", world = 1, rarity = 1, element = "Rubber",
+		look = { mesh = "BozzoMesh", crew = "bozzo", hair = "none", hc = "2C2A32", skin = "F2C49A", top = "E8481C", bot = "4A7DB8", acc = "F2CB62" },
 		skills = { { name = "Twin Spring Cannon", kind = "cannon" }, { name = "Heel Quake", kind = "stomp" } },
 	},
 	{ id = "Tazo", title = "Ragged Wanderer", world = 1, rarity = 1, element = "Blade",

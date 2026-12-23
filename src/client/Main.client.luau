@@ -365,7 +365,7 @@ local function bindSkin(r, ch)
 		Avatar.vanish(r.skin, false)
 	end
 	r.skin = Avatar.bind(ch)
-	r.rig.follow = Avatar.follow(r.skin)
+	r.rig.follow, r.rig.reach = Avatar.follow(r.skin), Avatar.reach(r.skin)
 	if gone then
 		Avatar.vanish(r.skin, true)
 	end

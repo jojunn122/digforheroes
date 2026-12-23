@@ -8,15 +8,18 @@ return function()
 	-- что за сустав, видно по имени части, которую он двигает
 	local ROLE = {
 		LowerTorso = "root", UpperTorso = "torso", Head = "head", Torso = "body",
-		LeftUpperArm = "armL", RightUpperArm = "armR", LeftLowerArm = "eL", RightLowerArm = "eR", LeftHand = "still", RightHand = "still",
+		LeftUpperArm = "armL", RightUpperArm = "armR", LeftLowerArm = "eL", RightLowerArm = "eR", LeftHand = "stillL", RightHand = "stillR",
 		LeftUpperLeg = "legL", RightUpperLeg = "legR", LeftLowerLeg = "kL", RightLowerLeg = "kR", LeftFoot = "footL", RightFoot = "footR",
 		["Left Arm"] = "armL", ["Right Arm"] = "armR", ["Left Leg"] = "legL", ["Right Leg"] = "legR",
 	}
-	local UPPER = { torso = true, head = true, armL = true, armR = true, eL = true, eR = true, still = true }
+	local UPPER = { torso = true, head = true, armL = true, armR = true, eL = true, eR = true, stillL = true, stillR = true }
+	local HOLD = { L = { armL = true, eL = true, stillL = true }, R = { armR = true, eR = true, stillR = true } } -- рука, которая всегда держит вещь
 	local HIDE = {
 		armL = { "LeftUpperArm", "LeftLowerArm", "LeftHand", "Left Arm" }, armR = { "RightUpperArm", "RightLowerArm", "RightHand", "Right Arm" },
 		legL = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "Left Leg" }, legR = { "RightUpperLeg", "RightLowerLeg", "RightFoot", "Right Leg" },
 	}
+	-- от середины кисти скина до сустава кисти в Rig (R15 и R6), от таза скина до сустава pelvis
+	local FIST, FIST6, HIPS = CF(0, 0.27, 0), CF(0, -0.6, 0), CF(0, 0.75, 0)
 	local LEG = 2 -- длина ноги: столько в модели Rig
 
 	-- сустав: из какой части какую двигает и где крепится
@@ -47,6 +50,20 @@ return function()
 		return b
 	end
 
+	-- герой с локтями и коленями: сгиб это поворот одной части относительно другой
+	local BONE = { eL = { "armL", "foreL" }, eR = { "armR", "foreR" }, stillL = { "foreL", "fistL" }, stillR = { "foreR", "fistR" }, kL = { "legL", "shinL" }, kR = { "legR", "shinR" }, footL = { "shinL", "footL" }, footR = { "shinR", "footR" } }
+	-- тот же сустав, но вся рука или нога смотрит вниз (-Y) на точку to
+	local function along(j, to)
+		local d = j.Position - to
+		if d.Magnitude < 0.05 then
+			return j
+		end
+		local y = d.Unit
+		local x = j.RightVector - y * j.RightVector:Dot(y)
+		x = x.Magnitude > 0.05 and x.Unit or j.LookVector:Cross(y).Unit
+		return CFrame.fromMatrix(j.Position, x, y, x:Cross(y))
+	end
+
 	-- поворот каждого сустава по позе Rig. feet: точка между ступнями скина, hrp: где его корень
 	local function solve(b, J, feet, hrp)
 		local P = J.bend or {}
@@ -72,8 +89,16 @@ return function()
 				local turn
 				if r == "torso" then
 					turn = (J.root:Inverse() * J.torso).Rotation
+				elseif b.r6 and J.crew and (r == "armL" or r == "armR") then
+					-- у R6 локтя нет: вся рука смотрит туда, где у модели кисть
+					turn = (J.torso:Inverse() * along(J[r], J[r == "armL" and "fistL" or "fistR"].Position)).Rotation
 				elseif r == "head" or r == "armL" or r == "armR" then
 					turn = (J.torso:Inverse() * J[r]).Rotation
+				elseif J.crew and (r == "legL" or r == "legR") then
+					-- герой с коленями: углы готовые (Crew.luau)
+					turn = b.r6 and (pelvis:Inverse() * along(J[r], J[r == "legL" and "footL" or "footR"].Position)).Rotation or (pelvis:Inverse() * J[r]).Rotation
+				elseif J.crew and BONE[r] then
+					turn = (J[BONE[r][1]]:Inverse() * J[BONE[r][2]]).Rotation
 				elseif r == "legL" or r == "legR" then
 					turn = (pelvis:Inverse() * J[r]).Rotation * ANG(bend + 0.5 * (P[r == "legL" and "kL" or "kR"] or 0), 0, 0)
 				elseif r == "eL" or r == "eR" then
@@ -98,12 +123,14 @@ return function()
 		local up, down = rig:acting()
 		b.wU += (up - b.wU) * math.min(1, dt * 20)
 		b.wL += (down - b.wL) * math.min(1, dt * 20)
-		if b.wU < 0.01 or not J.root or not b.root then
+		rig.skinW = b.wU
+		local hold = HOLD[rig.holdArm]
+		if b.wU < 0.01 and not hold or not J.root or not b.root then
 			return
 		end
 		local t = solve(b, J, feet, b.root.CFrame)
 		for _, o in b.joints do
-			local w = UPPER[o.role] and b.wU or b.wL
+			local w = hold and hold[o.role] and 1 or UPPER[o.role] and b.wU or b.wL
 			if w > 0.01 then
 				o.j.Transform = w > 0.98 and t[o] or o.j.Transform:Lerp(t[o], w)
 			end
@@ -120,13 +147,52 @@ return function()
 				local arm = ch:FindFirstChild(name .. " Arm")
 				if hand then
 					J["arm" .. side] = hand.CFrame * CF(0, 1.5, 0)
+					J["fist" .. side] = hand.CFrame * FIST
 				elseif arm then
 					J["arm" .. side] = arm.CFrame * CF(0, 0.6, 0)
+					J["fist" .. side] = arm.CFrame * FIST6
 				end
 			end
 			local head, torso = ch:FindFirstChild("Head"), ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
 			J.head = head and head.CFrame or J.head
 			J.torso = torso and torso.CFrame or J.torso
+			local hips = ch:FindFirstChild("LowerTorso")
+			J.pelvis = hips and hips.CFrame * HIPS or J.torso
+		end
+	end
+	-- где окажутся кисти, корпус и голова скина в позе Rig: оружие встаёт в руку в том же кадре, без отставания.
+	-- live: корпус идёт обычной анимацией Roblox, по-нашему стоит только рука с вещью
+	function Avatar.reach(b)
+		local by = {}
+		for _, o in b.joints do
+			by[o.p1.Name] = o
+		end
+		return function(J, feet, live)
+			local hrp = b.hip and feet * CF(0, b.hip, 0) or b.root.CFrame
+			local t = solve(b, J, feet, hrp)
+			local done = {}
+			local function at(p)
+				local name = p.Name
+				if done[name] then
+					return done[name]
+				end
+				local o = by[name]
+				local cf = not o and hrp or live and (name == "UpperTorso" or name == "Torso") and p.CFrame or at(o.p0) * o.c0 * t[o] * o.c1:Inverse()
+				done[name] = cf
+				return cf
+			end
+			local out = {}
+			for _, side in { "L", "R" } do
+				local name = side == "L" and "Left" or "Right"
+				local hand, arm = by[name .. "Hand"], by[name .. " Arm"] or by[name .. "UpperArm"]
+				out["fist" .. side] = hand and at(hand.p1) * FIST or arm and at(arm.p1) * FIST6 or nil
+				out["arm" .. side] = arm and at(arm.p1) * arm.c1 or nil
+			end
+			local head, torso, hips = by.Head, by.UpperTorso or by.Torso, by.LowerTorso
+			out.head = head and at(head.p1) or nil
+			out.torso = torso and at(torso.p1) or nil
+			out.pelvis = hips and at(hips.p1) * HIPS or out.torso
+			return out
 		end
 	end
 	function Avatar.body(b)

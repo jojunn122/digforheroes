@@ -1,12 +1,12 @@
 -- Записывает скилл или катсцену героя для рисования: lune run tests/film.luau Герой файл.bin что [от] [до]
 -- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
--- sheet (восемь видов: стойка, лицо, портрет из меню, бег). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
--- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока), TOUCH=1 (телефон), FPS, EYE=side|front|far (камера),
+-- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
+-- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
 local E = require("./env")
 E.touch = process.env.TOUCH ~= nil
-if process.env.SKIN then E.body = E.r15 end
+if process.env.SKIN then E.body = process.env.SKIN == "6" and E.r6 or E.r15 end
 local HERO, OUT, WHAT = process.args[1], process.args[2], process.args[3]
 local T0, T1 = tonumber(process.args[4]), tonumber(process.args[5])
 local FPS = tonumber(process.env.FPS or 30)
@@ -116,17 +116,20 @@ local char, skin, rig
 if E.body then
 	E.player:LoadCharacter()
 	char = E.player.Character
-	for _, p in char:GetChildren() do if p:IsA("BasePart") then local n = p.Name; p.Color = C3.fromHex((n:find("Leg") or n:find("Foot") or n == "LowerTorso") and "3A3F4A" or n:find("UpperTorso") and "2E63C8" or "E3B58F") end end
+	for _, p in char:GetChildren() do if p:IsA("BasePart") then local n = p.Name; p.Color = C3.fromHex((n:find("Leg") or n:find("Foot") or n == "LowerTorso") and "3A3F4A" or n:find("Torso") and "2E63C8" or "E3B58F") end end
 end
 local base = V3.new(0, 1000, 0)
 local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
 local SIZE = E.body and 1 or tonumber(process.env.SIZE) or hero.size or 1
 if WHAT ~= "scene" then
+	if process.env.PICK then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.pick = true end
+	if process.env.HAT then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.hat = true end
 	rig = Rig.new(hero.look, Heroes.Elements[hero.element], SIZE)
 	rig.model.Parent = ws
 	if char then
 		rig:setBare()
 		skin = Fx.Avatar.clone(char)
+		rig.reach = Fx.Avatar.reach(skin)
 		rig.realBody = function() return Fx.Avatar.body(skin) end
 		rig.onHide = function(j, on) Fx.Avatar.hide(skin, j, on) end
 		rig.onGone = function(g) Fx.Avatar.vanish(skin, g) end
@@ -358,6 +361,20 @@ if WHAT == "model" or WHAT == "sheet" then
 		local far = EYE == "far" and 17 or 13
 		cam.CFrame = CF.lookAt(base + V3.new(math.sin(a) * far * k, 4.6 * k, -math.cos(a) * far * k), base + V3.new(0, (EYE == "far" and 4.2 or 3.3) * k, 0))
 	end) end
+elseif WHAT == "jab" then
+	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back
+	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
+	cam.FieldOfView = 40
+	for _ = 1, 40 do tick(1 / 60) end
+	local next, t1 = 0, T1 or 1.7
+	run(T0 or 0, t1, function(t)
+		if t >= next and t < t1 - 0.6 then next += 0.28; rig:punch() end
+		speed = t > 0.84 and t < 5 and 20 or 0
+		feet += V3.new(0, 0, -speed / 60)
+		local f = feet.Position
+		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or V3.new(-7, 4.4, -9)
+		cam.CFrame = CF.lookAt(f + e, f + V3.new(0, 3, -0.8))
+	end)
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
@@ -370,7 +387,7 @@ else
 	local o = base + V3.new(0, 3, 0)
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -3, -14), E.Random.new(3), sk.len, sk)
 	local wind = Shapes.delay(sk.kind)
-	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
+	if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true) end
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
@@ -384,6 +401,7 @@ else
 		if EYE == "side" then e, a = V3.new(24, 9, -7) * k, V3.new(0, 5, -7)
 		elseif EYE == "front" then e, a = V3.new(-9, 5, -20) * k, V3.new(0, 5, 0)
 		elseif EYE == "close" then e, a = V3.new(-6, 5.5, -10) * k, V3.new(0, 5, 0)
+		elseif EYE == "tight" then e, a = V3.new(-8, 5, -9) * k, V3.new(0, 3.4, -1.5); cam.FieldOfView = 45
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		cam.CFrame = CF.lookAt(f + e, f + a)
 	end)

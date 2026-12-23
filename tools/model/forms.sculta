@@ -28,3 +28,21 @@ def fist_fingers(k) = union([finger(-0.56, 0.37, 1.0), finger(-0.185, 0.36, 1.06
 def fist_thumb(k) = sweep(circle2d(0.26, segs=6), [(0.22, -0.5, -0.12), (0.1, -0.82, -0.5), (-0.28, -0.88, -0.86), (-0.66, -0.6, -0.96)], scales=[0.8, 1.05, 1.0, 0.65]) | scale(k, k, k)
 # blade: клинок вверх по Z, остриём в z1: ширина w (вдоль Y), толщина t
 def blade(z0, z1, w, t) = loft([(z0, [(-t, 0), (0, -w), (t, 0), (0, w)]), (z0 + (z1 - z0) * 0.75, [(-t * 0.8, 0), (0, -w * 0.85), (t * 0.8, 0), (0, w * 0.85)]), (z1, [(-0.004, 0), (0, -0.006), (0.004, 0), (0, 0.006)])], segs=8, exact=true)
+
+# ---------- тело из 15 частей: гранёные бруски, локти и колени ----------
+# bx: брусок со срезанными углами для loft, 8 точек (loft(..., segs=8, exact=true)). rx, ry: полуоси, c: срез
+def bx(rx, ry, c=0.1, cy=0, cx=0) = [(cx + rx, cy - ry + c), (cx + rx, cy + ry - c), (cx + rx - c, cy + ry), (cx - rx + c, cy + ry), (cx - rx, cy + ry - c), (cx - rx, cy - ry + c), (cx - rx + c, cy - ry), (cx + rx - c, cy - ry)]
+# rb: то же с двойным срезом, 12 точек (segs=12): голова, грудь
+def rb(rx, ry, c=0.2, cy=0, cx=0) = [(cx + rx, cy - ry + c), (cx + rx, cy + ry - c), (cx + rx - c * 0.29, cy + ry - c * 0.29), (cx + rx - c, cy + ry), (cx - rx + c, cy + ry), (cx - rx + c * 0.29, cy + ry - c * 0.29), (cx - rx, cy + ry - c), (cx - rx, cy - ry + c), (cx - rx + c * 0.29, cy - ry + c * 0.29), (cx - rx + c, cy - ry), (cx + rx - c, cy - ry), (cx + rx - c * 0.29, cy - ry + c * 0.29)]
+# limb: брусок руки или ноги от z0 до z1: полуоси снизу (ax, ay) и сверху (ux, uy). Середина в x=0, y=0
+def limb(z0, z1, ax, ay, ux, uy, c=0.09) = loft([(z0, bx(ax - c * 0.6, ay - c * 0.6, c * 0.7)), (z0 + c * 0.6, bx(ax, ay, c)), (z1 - c * 0.6, bx(ux, uy, c)), (z1, bx(ux - c * 0.6, uy - c * 0.6, c * 0.7))], segs=8, exact=true)
+# hinge: валик в локте или колене, чтобы на сгибе не было щели. r: радиус, w: половина ширины
+def hinge(z, r, w, y=0) = cyl(r, 2 * w, segs=12, axis=x) | move(0, y, z)
+# mitt: левая кисть, запястье в нуле, пальцы вниз скобой. Вещь лежит в скобе вдоль Y, середина хвата (-0.04, 0, -0.35)
+_mitt = [(-0.2, 0.02), (-0.31, -0.08), (-0.34, -0.38), (-0.26, -0.55), (-0.15, -0.53), (-0.17, -0.38), (-0.12, -0.25), (0.03, -0.24), (0.09, -0.33), (0.08, -0.46), (0.0, -0.54), (0.03, -0.65), (0.17, -0.63), (0.31, -0.45), (0.33, -0.1), (0.21, 0.02)]
+def mitt(w=0.25) = union([extrude2d(_mitt, -w, w) | rot(90, 0, 0)])
+# plate: плоская пластина на груди или лице: рисунок (вправо, вверх), наружу по -Y от y=-d0 на d, верх уже в k раз
+def plate(shape, d0, d, k=0.8) = loft([(0, shape), (d * 0.4, shape), (d, [(x * k + sum([p[0] for p in shape]) / len(shape) * (1 - k), y * k + sum([p[1] for p in shape]) / len(shape) * (1 - k)) for (x, y) in shape])], segs=8, exact=true) | rot(90, 0, 0) | move(0, -d0, 0)
+# braid: плетёная тесьма вокруг тела: две нити, w переплетений, полуоси rx, ry, высота h, 6 точек на переплетение
+def strand(rx, ry, z, h, w, ph) = sweep(circle2d(h * 0.32, segs=5), [((rx + 0.03 * cos(2 * pi * i / 6 + ph)) * cos(2 * pi * i / (6 * w)), (ry + 0.03 * cos(2 * pi * i / 6 + ph)) * sin(2 * pi * i / (6 * w)), z + h * 0.24 * sin(2 * pi * i / 6 + ph)) for i in range(6 * w)], closed=true)
+def braid(rx, ry, z, h, w=9) = union([strand(rx, ry, z, h, w, 0), strand(rx, ry, z, h, w, pi)])

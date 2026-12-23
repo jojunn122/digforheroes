@@ -365,6 +365,17 @@ function Rig.new(look, colors, scale)
 		return self
 	end
 
+	if look.crew then
+		-- тело из 15 частей: локти, колени, своя стойка и удар (Crew.luau). Сетка не готова: те же формы из обычных деталей
+		if look.hat then
+			tricorn(self)
+		end
+		if look.pick then
+			pickaxe(self)
+		end
+		self:crew(look)
+		return self
+	end
 	if Rig.meshReady(look) then
 		-- герой с готовой сеткой: всё тело из неё (MeshBody.luau). Не готова: собираем из деталей ниже
 		self:meshBody(look)
@@ -1418,6 +1429,10 @@ function Rig:acting()
 	if self.dancing or self.swing or self.riding or (self.fadeOut or 1) < 1 then
 		return 1, self.dancing and self.dancing.keys.legs and 1 - (self.walkW or 0) or 1
 	end
+	if self.jab then
+		-- удар рукой не мешает ногам скина бежать, а удар ногой ведёт всё тело
+		return 1, self.jab.keys.kick and 1 or 0
+	end
 	return (self.attack < 1 or self.cast < 1) and 1 or 0, 0
 end
 -- крупные части тела для силуэтов: у скина это его собственные части
@@ -1436,21 +1451,27 @@ end
 
 -- спрятать часть тела, пока вместо неё Fx рисует растянутую
 function Rig:hide(joint, on)
-	if self.bare and not GEAR[joint] then
+	if self.bare and not GEAR[joint] and not (self.gear and self.gear[joint]) then
 		if self.onHide then
 			self.onHide(joint, on)
 		end
 		return
 	end
-	for i, p in self.parts do
-		if self.joints[i] == joint then
-			p.Transparency = on and 1 or 0
+	-- у героя с локтями рука это три сустава
+	for _, one in self.crewOn and Rig.LIMB[joint] or { joint } do
+		for i, p in self.parts do
+			if self.joints[i] == one then
+				p.Transparency = on and 1 or 0
+			end
 		end
 	end
 end
 
 -- достать мечи: nil = оба в ножнах, "crescent" = длинный, "cross" = оба, "wail" = сабля остаётся в ножнах
 function Rig:draw(kind)
+	if self.crewOn then
+		return self:equip(kind)
+	end
 	if self.wandererOn then
 		-- длинный в правой руке в обоих скиллах, короткий в левой только в кресте. Рукоять в ножнах прячется, когда меч в руке
 		self:hide("handR", not kind)
@@ -1555,6 +1576,9 @@ local CUT, HOLD, SHEATHE = 0.1, 0.16, 0.2 -- взмах, задержка, ме�
 
 -- dir: куда бьём, герой на время удара поворачивается туда
 function Rig:slash(kind, wind, dir)
+	if self.crewOn then
+		return self:dance(kind, wind, dir)
+	end
 	if not self.blades and not self.staff and not self.gardenerOn then
 		return self:castSkill()
 	end
@@ -1635,6 +1659,9 @@ end
 function Rig:punch()
 	self.attack = 0
 	self.side = -self.side
+	if self.crewOn then
+		self:jabStart()
+	end
 end
 
 function Rig:castSkill()
@@ -1649,7 +1676,7 @@ end
 -- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
 -- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
 local PI, TAU = math.pi, math.pi * 2
-local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR" }
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
 local function K(t, pose)
 	local out = table.clone(DSTAND)
@@ -2027,6 +2054,8 @@ function Rig:dancerStep(dt, feet, speed)
 	end
 	if self.titanOn then
 		idle = self:titanIdle(ph)
+	elseif self.crewOn then
+		idle = self:crewIdle(ph)
 	end
 	if self.riding then
 		local r = 0.06 * math.sin(ph * 1.4)
@@ -2035,12 +2064,17 @@ function Rig:dancerStep(dt, feet, speed)
 	local walk = { y = math.abs(math.cos(ph)) * 0.18, lean = 0.16, lL = sw * 0.8, lR = -sw * 0.8, aL = -sw * 0.75, aR = sw * 0.75, oL = 0.15, oR = 0.15, tw = 0.1 * sw }
 	if self.titanOn then
 		walk = self:titanWalk(ph, sw)
+	elseif self.crewOn then
+		walk = self:crewWalk(ph, sw)
 	end
 	-- на скале ноги стоят, едет сама скала
 	local base = mix(idle, walk, self.riding and 0 or self.walkW)
 	-- удар по блоку: рука вперёд, поворот плеч
-	local hit = math.sin(self.attack * math.pi)
+	local hit = self.crewOn and 0 or math.sin(self.attack * math.pi)
 	local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
+	if self.crewOn then
+		base = self:crewJab(dt, base)
+	end
 	if hit > 0 or cast > 0 then
 		base = table.clone(base)
 		base.tw += self.side * hit * 0.45
@@ -2118,6 +2152,9 @@ function Rig:dancerStep(dt, feet, speed)
 		return root, torso
 	elseif self.titanOn then
 		self:titanStep(dt, P)
+		return root, torso
+	elseif self.crewOn then
+		self:crewStep(dt, P)
 		return root, torso
 	end
 	-- жар поножей: из танца или от Fx, плавно, с мерцанием
@@ -2242,7 +2279,7 @@ function Rig:step(dt, feet, speed)
 	if self.lift then
 		feet += V(0, self.lift, 0)
 	end
-	self.feetAt = feet.Position
+	self.feetAt, self.feetNow = feet.Position, feet
 	self.attack = math.min(1, self.attack + dt / 0.24)
 	self.cast = math.min(1, self.cast + dt / 0.6)
 	self.phase += dt * (speed > 0.5 and 4 + speed * 0.42 / math.sqrt(s) or 2)
@@ -2303,11 +2340,12 @@ function Rig:step(dt, feet, speed)
 			J.bend = nil
 		end
 		-- скин стоит или идёт сам: вещи держатся за его настоящие руки и голову
-		if self.follow and self:acting() == 0 then
+		if self.follow and not self.crewOn and self:acting() == 0 then
 			self.follow(J)
 			torso, J.pick = J.torso, J.armR
 		end
-		J.hat = J.head
+		-- у новых героев макушка ниже, треуголка садится на волосы
+		J.hat = self.crewOn and self.G.head * CF(0, self.bare and 0 or -0.3 * s, 0) or J.head
 		if self.titanOn then
 			self:bisStep(dt)
 		end
@@ -2345,7 +2383,7 @@ function Rig:step(dt, feet, speed)
 				self.sprout.Size = Vector3.one * 0.26 * s * (1 + 0.12 * math.sin(ph * 1.3))
 			end
 		end
-		if self.staff then
+		if self.staff and not self.crewOn then
 			-- крутим посох вокруг руки, а потом мягко доводим до ближайшего целого оборота
 			local q = pose or REST
 			if (q.spin or 0) > 0.5 then
@@ -2362,7 +2400,7 @@ function Rig:step(dt, feet, speed)
 		local belt = torso * CF(0.62 * s, -0.8 * s, -0.84 * s)
 		local up = pose and pose.up or 0
 		J.lantern = up > 0 and belt:Lerp(root.Rotation + (J.armL * CF(0, -1.75 * s, 0)).Position, up) or belt
-		if self.blades then
+		if self.blades and not self.crewOn then
 			local q = pose or REST
 			J.back, J.hip = J.cape, torso
 			J.handR = J.armR * CF(0, -1.5 * s, 0) * CFrame.Angles(0, q.rt, 0) * CFrame.Angles(q.rw, 0, 0) * CFrame.Angles(0, 0, q.roll)
@@ -2405,6 +2443,7 @@ end
 
 require(script.Parent.MeshBody)(Rig, { chainStep = chainStep })
 require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes })
+require(script.Parent.Crew)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix })
 
 function Rig:destroy()
 	self.dead = true

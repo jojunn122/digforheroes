@@ -3,8 +3,9 @@
 -- Собирает модель MeshKit. Пока она не готова или Mesh API выключен, герой складывается из обычных деталей, как раньше.
 --
 -- Куски стоят на обычных суставах Rig: root, torso, head, armL, armR, legL, legR, cape, hat, pick.
+-- У тела из 15 частей (look.crew, Crew.luau) ещё pelvis, foreL/R, fistL/R, shinL/R, footL/R: локти, кисти, колени, ступни.
 -- Свои суставы модель описывает сама, списком follow: { name, of = за каким суставом ходит, at = где стоит,
---   gear = true: вещь видна и на скине игрока, sway = { назад, вбок, длина }: качается сама }.
+--   gear = true: вещь видна и на скине игрока, own = true: сустав двигает поза, hat = true: шляпа, её прячет треуголка, sway = { назад, вбок, длина }: качается сама }.
 return function(Rig, tools)
 	local chainStep = tools.chainStep
 	local CF, ANG = CFrame.new, CFrame.Angles
@@ -67,10 +68,13 @@ return function(Rig, tools)
 	end
 	-- свои суставы модели. Зовётся из Rig:step, когда обычные уже стоят
 	function Rig:followStep(dt)
-		local J, wind = self.frames, self.gust or 0
+		-- G: у героя на скине игрока вещи сидят на настоящих частях тела (Crew.luau)
+		local J, G, wind = self.frames, self.G or self.frames, self.gust or 0
 		for _, f in self.follows do
-			local of = J[f.of]
-			if f.sway then
+			local of = G[f.of] or J[f.of]
+			if f.own then
+				continue -- этот сустав двигает сама поза
+			elseif f.sway then
 				self:hang(f.name, of, f.at, f.sway[3], -0.1, f.sway[1], -f.sway[2], f.sway[2], math.min(dt, 1 / 30), wind)
 			else
 				J[f.name] = of * CF(f.at * self.scale)

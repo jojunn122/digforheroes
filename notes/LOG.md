@@ -4,6 +4,10 @@
 
 Связано: [[STATUS]], [[DECISIONS]]
 
+## 2026-12-23, Claude: новые модели пяти героев
+
+- Bozzo теперь Rubber Captain: сетка 7468 треугольников из 15 частей тела, шляпа и волосы отдельно, свой быстрый удар и позы скиллов. Все тесты из `AGENTS.md` и новый `tests/crew.luau` PASS.
+
 ## 2026-12-23, Claude: разрешения для Claude в `.claude/settings.json`
 
 - По просьбе владельца: сборка, тесты, `tools/model/model.py`, `tools/film.py`, `git add/commit/fetch/pull` и push в ветки `claude/...` идут без вопроса. Push в `main` и `--force` спрашивают. На деле в новом чате ещё не проверено.

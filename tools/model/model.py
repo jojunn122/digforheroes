@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
-from pack import FINISH, FLAT, MAX_CHARS, cross, dot, rig, sub, write  # noqa: E402
+from pack import FINISH, FLAT, MAX_CHARS, cross, dot, rig, simple, sub, write  # noqa: E402
 
 HEAVY = Path("E:/DigForHeroes_files")      # компьютер владельца: тяжёлое только на диск E
 TOOLS = Path(os.environ.get("DIG_TOOLS") or (HEAVY / "tools" if os.name == "nt" and HEAVY.exists() else Path.home() / ".cache/dig-tools"))
@@ -26,6 +26,13 @@ SCULTA = "9a2e4cae299dc2794b34b282cd5c72e62dec73b4"     # проверенная
 # суставы обычного героя в осях модели (1 = единица Rig, ступни на z=0, левая рука в +X). Числа те же, что в Rig.luau
 JOINTS = {"root": (0, 0, 0), "torso": (0, 0, 2.95), "head": (0, 0, 4.6), "hat": (0, 0, 4.6),
           "armL": (1.4, 0, 3.55), "armR": (-1.4, 0, 3.55), "pick": (-1.4, 0, 3.55), "legL": (0.5, 0, 2), "legR": (-0.5, 0, 2)}
+# тело из 15 частей R15: таз отдельно, руки гнутся в локте и кисти, ноги в колене и ступне. Числа те же, что в Crew.luau
+LIMBS = {"pelvis": (0, 0, 2.95), "foreL": (1.4, 0, 2.85), "fistL": (1.4, 0, 2.22), "shinL": (0.5, 0, 1.08), "footL": (0.5, 0, 0.32)}
+JOINTS.update(LIMBS)
+JOINTS.update({k[:-1] + "R": (-v[0], v[1], v[2]) for k, v in LIMBS.items() if k.endswith("L")})
+PAIRS = ("armL", "legL", "foreL", "fistL", "shinL", "footL")       # левое, которое само зеркалится вправо
+BODY15 = ("head", "torso", "pelvis", "armL", "armR", "foreL", "foreR", "fistL", "fistR", "legL", "legR", "shinL", "shinR", "footL", "footR")
+MAX_SIMPLE = 170    # деталей в запасном теле
 MAX_TRIS, MAX_PIECES = 11000, 45
 
 
@@ -201,8 +208,8 @@ def build(a):
                 raw[-1][1].append([int(t.split("/")[0]) - 1 for t in line.split()[1:]])
 
     # оболочка: Сустав__Краска__что. Левую руку и ногу зеркалим сами, хвост _LR: пара на одном суставе
-    shells = []         # (сустав, краска, грани)
-    names = {n.split("__")[0] for n, _ in raw}
+    shells, whats = [], []      # (сустав, краска, грани), (имя, сторона)
+    names = {n.split("__")[0] for n, _ in raw if not n.endswith("_R")}
 
     def flip(faces):
         new = {}
@@ -235,10 +242,14 @@ def build(a):
             stop(f"{name}: красок одна или три (лицо, изнанка, кромка у sheet)")
         for p, fs in groups:
             shells.append((joint, p, fs))
+            whats.append((what, 1))
             if what.endswith("_LR"):
                 shells.append((joint, p, flip(fs)))
-            elif joint in ("armL", "legL") and joint[:-1] + "R" not in names:
+                whats.append((what, -1))
+            # правая часть своя, если в модели есть хоть одна такая оболочка. Хвост _L: только слева, остальное зеркалится
+            elif joint in PAIRS and joint[:-1] + "R" not in names and not what.endswith("_L"):
                 shells.append((joint[:-1] + "R", p, flip(fs)))
+                whats.append((what, -1))
 
     sky = shade(verts, [f for _, _, fs in shells for f in fs])
     out, near, low, high = [], {}, 1e9, -1e9
@@ -252,20 +263,43 @@ def build(a):
             for t in triangles(f, verts):
                 out.append((joint, fin, paint, [verts[i] + (sky[i],) for i in t]))
 
+    whole = "pelvis" in near        # тело из 15 частей
+    if whole:
+        for j in BODY15:
+            if j not in near:
+                stop(f"у тела из 15 частей нет {j}")
     vec = lambda v: "Vector3.new(" + ", ".join(f"{c:.4g}" for c in v) + ")"
     rows = []
     for name, f in follow.items():
         at = sub(rig(joints[name]), rig(joints[f["of"]]))
-        more = (", gear = true" if f.get("gear") else "")
+        more = "".join(f", {k} = true" for k in ("gear", "own", "hat", "worn") if f.get(k))
         if f.get("sway"):
             back, side_, length = f["sway"]
             more += f", sway = {{ {math.radians(back):.3f}, {math.radians(side_):.3f}, {length} }}"
         rows.append(f'\t{{ name = "{name}", of = "{f["of"]}", at = {vec(at)}{more} }},')
     text = "-- свои суставы: за каким ходит, где стоит, видна ли вещь на скине (gear), качается ли (sway)\nbuild = { follow = {\n" + "\n".join(rows) + ("\n" if rows else "") + "} },"
+    spare = 0
+    if whole:
+        # запасное тело: каждая оболочка становится бруском, шаром или клином. Поправки в model.json, поле simple
+        fix, kinds = conf.get("simple", {}), sorted(paints)
+        lines = []
+        for (joint, paint, fs), (what, side) in zip(shells, whats):
+            for one in simple(fs, verts, joints[joint], fix.get(f"{joint}__{what}", fix.get(what, "")), side):
+                lines.append(f'\t{{ "{joint}", "{paints[paint][2] if len(paints[paint]) > 2 else "matte"}", {kinds.index(paint) + 1}, {one} }},')
+        spare = len(lines)
+        text += "\n-- запасное тело, пока сетка не собралась или выключена: сустав, покрытие, краска, форма, размер, место\nsimple = {\n" + "\n".join(lines) + "\n},"
+        for name in fix:
+            if name.split("__")[-1] not in {w for w, _ in whats}:    # имя: "что" или "сустав__что"
+                print(f"simple: нет оболочки {name}")
     head = f"-- МОДЕЛЬ {a.name}. Файл пишет tools/model/model.py из {d.relative_to(ROOT).as_posix()}, руками не править.\n-- {{pieces}} кусков, {{tris}} треугольников. Собирает их MeshKit, надевает MeshBody."
     count, tris, size = write(dest, head, out, {j: (at, FLAT, (0, 0, 0)) for j, at in joints.items()}, {k: (p[0], p[1] if len(p) > 1 and p[1] else dark(p[0])) for k, p in paints.items()}, text)
-    print(f"{dest.name}: {count} кусков, {tris} треугольников, {size // 1000} КБ, рост {high - low:.2f}")
+    print(f"{dest.name}: {count} кусков, {tris} треугольников, {size // 1000} КБ, рост {high - low:.2f}" + (f", запасных деталей {spare}" if whole else ""))
 
+    if getattr(a, "fat", False):
+        fat = {}
+        for (joint, paint, fs), (what, _) in zip(shells, whats):
+            fat[f"{joint}__{paint}__{what}"] = fat.get(f"{joint}__{paint}__{what}", 0) + sum(len(f) - 2 for f in fs)
+        print("тяжелее всего:", ", ".join(f"{k} {v}" for k, v in sorted(fat.items(), key=lambda x: -x[1])[:14]))
     # что чаще всего выходит не так
     bad = []
     if size > MAX_CHARS:
@@ -274,10 +308,12 @@ def build(a):
         bad.append(f"треугольников больше {MAX_TRIS}: телефону тяжело. Меньше segs и rings у мелочей")
     if count > MAX_PIECES:
         bad.append(f"кусков больше {MAX_PIECES}: кусок это сустав и покрытие, объедини покрытия")
+    if spare > MAX_SIMPLE:
+        bad.append(f"запасное тело из {spare} деталей, больше {MAX_SIMPLE}: лишнее выключи в simple, \"имя\": null")
     if abs(low) > 0.06:
         bad.append(f"низ модели на высоте {low:.2f}, а ступни должны стоять на 0")
     for j, r in near.items():
-        if r > 0.75 and j not in ("root",):
+        if r > 0.75 and j not in ("root", "pelvis"):
             bad.append(f"{j}: до сустава {joints[j]} ближе {r:.2f} ничего нет, часть оторвётся при повороте")
     for j in ("head", "torso", "armL", "armR", "legL", "legR"):
         if j not in near:
@@ -296,11 +332,14 @@ def look(a):
     env = dict(os.environ, PATH=str(TOOLS / "bin") + os.pathsep + os.environ["PATH"])
     if a.skin:
         env["SKIN"] = "1"
+    if a.simple:
+        env["NOMESH"] = "1"
     tool("lune")
     subprocess.run([tool("rojo"), "build", "-o", "DigForHeroes.rbxl"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    out = Path(a.out or TOOLS / "out" / (a.name + ("_skin" if a.skin else ""))).resolve()
+    out = Path(a.out or TOOLS / "out" / (a.name + ("_skin" if a.skin else "") + ("_simple" if a.simple else ""))).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, "tools/film.py", a.name + "Mesh", "sheet", str(out), "--fps", "8", "--size", "920x1040", "--tiles", "4x2", "--tw", "460", "--novideo"], cwd=ROOT, env=env, check=True)
+    known = f'mesh = "{a.name}Mesh"' in (ROOT / "src/shared/Heroes.luau").read_text(encoding="utf-8")
+    subprocess.run([sys.executable, "tools/film.py", a.name if known else a.name + "Mesh", "sheet", str(out), "--fps", "8", "--size", "920x1040", "--tiles", "4x2", "--tw", "460", "--novideo"], cwd=ROOT, env=env, check=True)
     print(f"картинка: {out}.png")
 
 
@@ -325,7 +364,10 @@ for name, fn in (("new", new), ("build", build), ("look", look), ("shot", shot))
         p.add_argument("--like", choices=["base", "warden"], default="base", help="base: простой герой, warden: латы, плащ, оружие")
     if name != "new":
         p.add_argument("--out", help="куда положить: картинку без .png, модель вместе с .luau")
+    if name in ("build", "look"):
+        p.add_argument("--fat", action="store_true", help="какие оболочки самые тяжёлые")
     if name == "look":
         p.add_argument("--skin", action="store_true")
+        p.add_argument("--simple", action="store_true", help="запасное тело из обычных деталей")
 args = ap.parse_args()
 args.run(args)

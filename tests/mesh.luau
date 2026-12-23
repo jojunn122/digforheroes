@@ -71,7 +71,7 @@ do
 	local mod = E.env.Instance.new("ModuleScript")
 	mod.Name, mod.Source, mod.Parent = "WardenMesh", fs.readFile("tests/warden_mesh.luau"), S
 	local look = table.clone(Heroes.ById.Bozzo.look)
-	look.mesh = "WardenMesh"
+	look.mesh, look.crew = "WardenMesh", nil
 	local colors = Heroes.Elements[hero.element]
 	local rig = Rig.new(look, colors, 1)
 	check("another hero, mesh is off: simple parts", not Rig.meshReady(look) and rig.parts[1].ClassName == "Part")

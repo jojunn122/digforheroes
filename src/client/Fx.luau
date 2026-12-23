@@ -159,6 +159,9 @@ local function dropLimb(l)
 		for _, p in a.tip do
 			p:Destroy()
 		end
+		for _, h in a.hand or {} do
+			h.p:Destroy()
+		end
 		if not l.rig.dead then
 			l.rig:hide(a.joint, false)
 		end
@@ -185,10 +188,26 @@ function Fx.stretch(rig, look, kind, shape, wind)
 		-- ладонь с большим пальцем или ступня с подошвой
 		a.tip[1] = part(Vector3.one, CFrame.new(shape.a), skin, 1, nil, mat)
 		a.tip[2] = part(Vector3.one, CFrame.new(shape.a), kind == "stomp" and Color3.fromHex(look.acc) or skin, 1, nil, mat)
+		if rig.crewOn and not rig.bare then
+			-- на конце настоящая кисть или ступня героя, только огромная
+			a.hand = {}
+			local name = kind == "stomp" and "footR" or side < 0 and "fistL" or "fistR"
+			for n, p in rig.parts do
+				if rig.joints[n] == name then
+					local c = p:Clone()
+					c.Transparency, c.CastShadow, c.Parent = 1, true, folder
+					table.insert(a.hand, { p = c, at = rig.offsets[n], size = p.Size })
+				end
+			end
+		end
 		rig:hide(a.joint, true)
 		table.insert(l.arms, a)
 	end
 	table.insert(limbs, l)
+	if rig.crewOn then
+		-- всё тело участвует: замах, выпад, отдача
+		rig:dance(kind, wind, shape.b and shape.b - shape.a or nil)
+	end
 	Fx.sound("stretch")
 end
 
@@ -270,7 +289,17 @@ local function stepLimbs(dt)
 				a.tip[1].Size, a.tip[1].CFrame = Vector3.new(0.85, 0.4, 1.4) * k, cf * CFrame.new(0, 0.35 * k, -0.3 * k)
 				a.tip[2].Size, a.tip[2].CFrame = Vector3.new(1, 0.2, 1.55) * k, cf * CFrame.new(0, 0.1 * k, -0.3 * k)
 			end
-			a.tip[1].Transparency, a.tip[2].Transparency = 0, 0
+			local tr = a.hand and 1 or 0
+			a.tip[1].Transparency, a.tip[2].Transparency = tr, tr
+			if a.hand then
+				-- кисть продолжает руку (-Y вдоль удара), ступня стоит подошвой вниз
+				local f = l.kind == "cannon" and CFrame.lookAt(tip - aim * 0.2 * k, tip + aim, math.abs(aim.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * CFrame.Angles(math.pi / 2, 0, 0) or CFrame.lookAt(tip + Vector3.new(0, 0.32 * k, 0), tip + Vector3.new(0, 0.32 * k, 0) + fwd)
+				for _, h in a.hand do
+					h.p.Size = h.size * big
+					h.p.CFrame = f * CFrame.new(h.at.Position * big) * h.at.Rotation
+					h.p.Transparency = 0
+				end
+			end
 		end
 	end
 end

@@ -1,8 +1,20 @@
 # Состояние
 
-Обновлено: 2026-12-23, Claude (Hodrek получил модель «Морской император»)
+Обновлено: 2026-12-23, Claude (новые модели пяти героев)
 
 Связано: [[DECISIONS]], [[LOG]]
+
+## Новые модели пяти героев (ветка `claude/festive-bell-2hdfr0`)
+
+По листам владельца: Bozzo, Tazo, Tilda, Rukko, Skarn, потом катсцена Hodrek под его новую модель. Делаем по одному, до конца.
+
+- [x] Инструмент: тело из 15 частей (локти, кисти, колени, ступни), запасное тело собирается из той же модели само (`simple` в `model.json`). Позы, стойки и удары ЛКМ лежат в `src/shared/Crew.luau`, оружие держится за настоящую кисть и на скине R15 и R6. Тест `tests/crew.luau`
+- [x] Bozzo, Rubber Captain: модель, стойка, ЛКМ (вытягивается рука), оба скилла
+- [ ] Tazo, Three-Blade Swordsman
+- [ ] Tilda, Storm Navigator
+- [ ] Rukko, Flame-Kick Cook
+- [ ] Skarn, Phantom Musician
+- [ ] Катсцена Twin Leviathans
 
 ## Готово
 

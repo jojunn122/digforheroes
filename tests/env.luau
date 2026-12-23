@@ -103,6 +103,25 @@ function E.r15(m, root)
 	root.Transparency = 1
 end
 
+-- E.body = E.r6: старое тело из шести частей
+function E.r6(m, root)
+	local at = CF.new
+	local function limb(name, size, from, c0, c1)
+		local p = Inst.new("Part"); p.Name, p.Size, p.Color = name, size, roblox.Color3.fromHex("C08A60"); p.Parent = m
+		p.CFrame = from.CFrame * c0 * c1:Inverse()
+		local j = Inst.new("Motor6D"); j.Name, j.Part0, j.Part1, j.C0, j.C1 = name .. "Joint", from, p, c0, c1; j.Parent = p; j.Transform = CF.new(0, 0, 0)
+		return p
+	end
+	local turn = CF.Angles(0, math.pi / 2, 0) -- у настоящего R6 суставы рук и ног повёрнуты
+	local torso = limb("Torso", V3.new(2, 2, 1), root, at(0, 0, 0), at(0, 0, 0))
+	local head = limb("Head", V3.new(1.2, 1.2, 1.2), torso, at(0, 1, 0), at(0, -0.6, 0))
+	for side, x in { Left = -1, Right = 1 } do
+		limb(side .. " Arm", V3.new(1, 2, 1), torso, at(x, 0.5, 0) * turn, at(-x * 0.5, 0.5, 0) * turn)
+		limb(side .. " Leg", V3.new(1, 2, 1), torso, at(x * 0.5, -1, 0) * turn, at(0, 1, 0) * turn)
+	end
+	root.Transparency = 1
+end
+
 local function deepcopy(v) -- RemoteEvent копирует таблицы и проверяет их
 	if type(v) ~= "table" then
 		if type(v) == "function" then error("function through remote") end

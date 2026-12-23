@@ -49,7 +49,7 @@
 
 ## Где что лежит
 
-- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Fmt` (числа).
+- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Crew` (герои с локтями и коленями: стойки, удар ЛКМ, позы скиллов, оружие в кисти), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
 - `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `MoonScene`, `TsunamiScene`), `Drop` (всё, что лежит на земле, падает вместе с ней).
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
@@ -113,6 +113,7 @@ lune run tests/quake.luau skin
 NOMESH=1 lune run tests/quake.luau fx
 NOMESH=1 lune run tests/quake.luau skin
 lune run tests/mesh.luau
+lune run tests/crew.luau
 lune run tests/bot.luau 1500 dodge x 1
 ```
 
