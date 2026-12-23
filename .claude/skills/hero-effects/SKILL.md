@@ -148,7 +148,7 @@ end
 | Tazo | `Gale`, `FxInkMesh` | тушь: мазок, разрез в воздухе | `stroke rift whirl` 1-2 |
 | Rukko | `Bonfire`, `FxFireMesh` | карнавальный огонь: колесо, ленты, солнца | `lick` 1-3, `wheel fleur sash corona` 1-2, `veil1 prom1 plasma1 ball1` |
 | Brannok | `Magma`, `FxMagmaMesh` | магма в каменной корке, зверь, жерла | `crust` 1-3, `skull1 maw1 face1 hump1 lard1 paw1 bank1 vein1 vent1 lake1` |
-| Selka | `Tide`, `Cube`, `FxVoidMesh` | тяжесть: чёрная точка, узкие клинки, кольца давления, просевшая земля, каменный куб, остров | `pin1 brim1`, `orbit` 1-2 (чертёж): сейчас не нужны, `rock` 1-3, `disk pit` 1-2, `isle1 turf1 seam1 fibre1`, `crater web` 1-2, `hole1 burst1`. Файл полон, новые формы в `FxGravityMesh`: `clod yolk` 1-2, `blade1 bladerim1` (клинок и светлый контур), `gem` 1-14 (куб, расколотый на куски), `stone` 1-3 (гранёные камни), `flag` 1-3 (плиты земли) |
+| Selka | `Tide`, `Cube`, `FxVoidMesh` | тяжесть: чёрная точка, узкие клинки, кольца давления, просевшая земля, каменный куб, остров | `pin1 brim1`, `orbit` 1-2 (чертёж): сейчас не нужны, `rock` 1-3, `disk pit` 1-2, `isle1 turf1 seam1 fibre1`, `crater web` 1-2, `hole1 burst1`. Файл полон, новые формы в `FxGravityMesh`: `clod yolk` 1-2, `blade1 bladerim1` (клинок и светлый контур), `gem` 1-14 (куб, расколотый на куски), `cobble` 1-3 (гранёные камни), `flag` 1-3 (плиты земли) |
 | Hodrek | `Quake`, `FxQuakeMesh` | мир ломается: небо-стекло, смерч, волны плит | `glass1..`, `rent1 net1`, `storm gyre tooth berm` 1-2 |
 
 Посмотреть формы: `ONLY=storm,gyre python3 tools/film.py Tazo forms папка/имя --novideo` (имена без цифр). Существо: `KIT=SnapperMesh python3 tools/film.py Tazo sheet папка/имя --tiles 4x2 --novideo`.

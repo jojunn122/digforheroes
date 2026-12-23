@@ -2,7 +2,7 @@
 -- Тяжесть сминает ком в тёсаный куб. Он вгоняет клинок обратно рывками, и на каждом куб меньше, плотнее и темнее. Щелчок до упора: куб падает как гора, плиты земли валятся внутрь.
 -- ready: замах, burst: камни, куб, бросок и удар. Время ударов берём из фигур сервера: S.ShoalHold куб сжимается (рывки в S.ShoalCrush), S.ShoalFly куб летит.
 -- Камень всегда цвета того места, откуда вырван. Фиолетовый тут только свет тяжести: в трещинах, вокруг куба и на клинке.
--- Формы из FxGravityMesh: gem1..14 (куски, из которых сложен куб), stone1..3 (камни), flag1..3 (плиты земли).
+-- Формы из FxGravityMesh: gem1..14 (куски, из которых сложен куб), cobble1..3 (камни), flag1..3 (плиты земли).
 return function(Fx, kit, lib)
 	local Cube = {}
 	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
@@ -70,7 +70,7 @@ return function(Fx, kit, lib)
 	local function crumbs(pos, n, r, speed, size, color, mat, floor)
 		for _ = 1, n do
 			local d = rng:NextUnitVector()
-			Forms.fling("stone" .. rng:NextInteger(1, 3), pos + d * r, d * speed * rng:NextNumber(0.5, 1.2) + V(0, speed * 0.3, 0), size * rng:NextNumber(0.5, 1.4), shade(color), { mat = mat, g = 85, floor = floor, life = rng:NextNumber(0.55, 0.9) })
+			Forms.fling("cobble" .. rng:NextInteger(1, 3), pos + d * r, d * speed * rng:NextNumber(0.5, 1.2) + V(0, speed * 0.3, 0), size * rng:NextNumber(0.5, 1.4), shade(color), { mat = mat, g = 85, floor = floor, life = rng:NextNumber(0.55, 0.9) })
 		end
 	end
 	-- КАМЕНЬ, который вырвало: выскочил из земли, на миг завис, и его срывает к середине. Отдаёт место и долю пути
@@ -164,7 +164,7 @@ return function(Fx, kit, lib)
 				at = g * 2 - at
 			end
 			local z = rng:NextNumber(0.3, 0.8) * k
-			table.insert(list, hold("stone" .. i % 3 + 1, shade(color), mat))
+			table.insert(list, hold("cobble" .. i % 3 + 1, shade(color), mat))
 			table.insert(info, { at = V(at.X, g.Y, at.Z), z = z, up = rng:NextNumber(0.8, 2.6) * k, wait = rng:NextNumber(0, 0.35), rot = spun(), spin = rng:NextNumber(-2, 2) })
 		end
 		local core = g + V(0, box.L * 0.8, 0)
@@ -282,7 +282,7 @@ return function(Fx, kit, lib)
 				local d = round(i * 2.4)
 				local p = face + d * r * rng:NextNumber(0.45, 1) + V(0, 0.5, 0)
 				if not blocks(rig, p, 2.2) then
-					Forms.fling("stone" .. i % 3 + 1, p, d * rng:NextNumber(6, 26) + V(0, rng:NextNumber(34, 62), 0), rng:NextNumber(0.6, i % 5 == 0 and 2.2 or 1.4) * k, shade(color), { mat = mat, g = 170, floor = top + 0.3, life = rng:NextNumber(0.8, 1.15) })
+					Forms.fling("cobble" .. i % 3 + 1, p, d * rng:NextNumber(6, 26) + V(0, rng:NextNumber(34, 62), 0), rng:NextNumber(0.6, i % 5 == 0 and 2.2 or 1.4) * k, shade(color), { mat = mat, g = 170, floor = top + 0.3, life = rng:NextNumber(0.8, 1.15) })
 				end
 			end
 			-- низкая волна пыли
@@ -348,7 +348,7 @@ return function(Fx, kit, lib)
 			for i = 1, n do
 				local dock = AT[j] - rng:NextNumber(0, 0.05)
 				local f = flight(start(i + j * 3, n + j * 3, 1.7), math.max(0.02, dock - rng:NextNumber(0.26, 0.34)), dock, rng:NextNumber(0.3, 1.2) * high)
-				f.h, f.z, f.j = hold("stone" .. i % 3 + 1, shade(color), mat), rng:NextNumber(1.1, 2.3) * k * (1.12 - 0.12 * j), j
+				f.h, f.z, f.j = hold("cobble" .. i % 3 + 1, shade(color), mat), rng:NextNumber(1.1, 2.3) * k * (1.12 - 0.12 * j), j
 				f.tail = not LOW and i % 2 == 0 and Light.line("glow", { bright = 1.4 }) or nil
 				f.side = rng:NextUnitVector()
 				table.insert(feed, f)

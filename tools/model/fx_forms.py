@@ -1594,7 +1594,7 @@ clod(2, 15)
 
 # ------------------------------------------------------------- UNDERTOW THROW: камни, которые сбиваются в куб
 # gem1..14: тёсаный куб со стороной 1, расколотый на куски. Ноль у всех в середине куба: поставил все в одно место, и вышел куб.
-# stone1..3: отдельные гранёные камни. flag1..3: плиты земли, верх на y = 0. cube1: гладкий кубик со снятой кромкой
+# cobble1..3: отдельные гранёные камни. flag1..3: плиты земли, верх на y = 0. cube1: гладкий кубик со снятой кромкой
 UNIT = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
 BOX6 = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
 
@@ -1653,7 +1653,7 @@ def gems(n, seed):
 gems(14, 31)
 
 
-def stone(k, seed, x, y, z):
+def cobble(k, seed, x, y, z):
     r = random.Random(seed)
     body = block(x / 2, -y / 2, y / 2, z / 2)
     for i in range(15):
@@ -1662,12 +1662,12 @@ def stone(k, seed, x, y, z):
         v = UNIT((cos(a) * w, h, sin(a) * w))
         far = math.sqrt((v[0] * x / 2) ** 2 + (v[1] * y / 2) ** 2 + (v[2] * z / 2) ** 2)
         body = halves(body, v, far * r.uniform(0.9, 1.16))
-    add(f"stone{k}", mesh(body), simple=bone(body))
+    add(f"cobble{k}", mesh(body), simple=bone(body))
 
 
-stone(1, 3, 1.0, 0.84, 0.92)
-stone(2, 8, 0.78, 1.1, 0.8)
-stone(3, 21, 1.15, 0.62, 0.86)
+cobble(1, 3, 1.0, 0.84, 0.92)
+cobble(2, 8, 0.78, 1.1, 0.8)
+cobble(3, 21, 1.15, 0.62, 0.86)
 
 
 def flag(k, seed):
