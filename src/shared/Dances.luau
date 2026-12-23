@@ -202,12 +202,13 @@ return function(Rig, tools)
 	end
 	-- Needle Tide
 	function DANCES.needles(w, _, self)
-		local lift, click = w + S.LiftUp, w + S.NeedleAt
+		-- клинок медленно уходит в ножны, пока падают малые, и щёлкает ровно под большой удар: видно, что всё обрушил он
+		local lift, drop, click = w + S.LiftUp, w + S.NeedleAt, w + S.NeedleSeal
 		-- снизу слева вверх направо: рука и клинок одной линией, это видно с любой стороны
 		local cut = iai({ y = -0.26, z = -0.7, lean = 0.1, head = -0.2, tw = -0.32, aR = 2.05, oR = 0.35, eR = 0.02, iR = 0, wpR = 0.8, wyR = -0.3, wrR = 1.2, lR = 0.78, lL = -0.6, sR = 0.16, out = 1, heat = 1 })
 		return dance({
 			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { click, 0.05, 0.4 } }, steps = { { w - 0.02, "R", 0.8 } },
-			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, lift + 0.3, "draw" }, { lift + 0.3, click + 0.75, "iai" } },
+			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, drop - 0.12, "draw" }, { drop - 0.12, click + 0.75, "iai" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.3, iai({ head = -0.05, tw = 0.12, y = -0.05 }), "slow"),
@@ -218,10 +219,12 @@ return function(Rig, tools)
 			K(w, cut, "snap"),
 			K(w + 0.12, with(cut, { tw = -0.4 }), "hold"),
 			K(lift, with(cut, { z = -0.6, tw = -0.28, aR = 1.95, wpR = 0.72 }), "hold"),
-			-- пока обломки висят, клинок медленно идёт в ножны
-			K(lift + 0.3, iai({ y = -0.1, z = -0.1, head = -0.3, tw = 0.05, aR = 1.2, oR = -0.1, eR = 0.9, wpR = -0.25, wyR = 2.35, out = 0.5, heat = 0.9 }), "slow"),
-			K(click - 0.1, iai({ head = -0.32, tw = 0.24, out = 0.12, heat = 0.8 }), "slow"),
-			K(click, iai({ head = -0.36, tw = 0.28, out = 0, heat = 1 }), "snap"),
+			-- клинки висят: держит их поднятым мечом, потом меч идёт к ножнам, и они начинают падать
+			K(lift + 0.35, with(cut, { z = -0.45, y = -0.16, tw = -0.2, aR = 2.35, wpR = 0.95, head = -0.14, lR = 0.5, lL = -0.4 }), "slow"),
+			K(drop - 0.12, iai({ y = -0.1, z = -0.1, head = -0.26, tw = 0.0, aR = 1.2, oR = -0.1, eR = 0.9, wpR = -0.25, wyR = 2.35, out = 0.8, heat = 0.9 }), "slow"),
+			K(click - 0.08, iai({ y = -0.12, head = -0.34, tw = 0.2, out = 0.16, heat = 0.9 }), "slow"),
+			K(click, iai({ y = -0.2, head = -0.42, tw = 0.3, out = 0, heat = 1 }), "snap"),
+			K(click + 0.2, iai({ y = -0.2, head = -0.42, tw = 0.3, heat = 1 }), "hold"),
 			K(click + 0.7, iai({ head = -0.3, tw = 0.24, heat = 0.6 }), "hold"),
 			K(click + 1.3, stand(self), "slow"),
 		})

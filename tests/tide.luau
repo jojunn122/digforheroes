@@ -87,6 +87,26 @@ if MODE == "fx" then
 		rig:destroy()
 		rig = nil
 	end
+	-- земля из кубиков: Needle Tide прячет соседние под просевшими копиями и обязан вернуть все до одного
+	local blocks, most = {}, 0
+	E.groundPart = function(o)
+		local x, z = math.floor(o.X / 6 + 0.5), math.floor(o.Z / 6 + 0.5)
+		local key = x .. "_" .. z
+		if not blocks[key] then
+			local b = E.env.Instance.new("Part")
+			b.Size, b.CFrame, b.LocalTransparencyModifier = V3.new(6, 6, 6), CF.new(x * 6, HIGH - 3, z * 6), 0
+			blocks[key] = b
+		end
+		return blocks[key]
+	end
+	local function hidden()
+		local n = 0
+		for _, b in blocks do if b.LocalTransparencyModifier > 0 then n += 1 end end
+		return n
+	end
+	cast(1, 9, nil, nil, function() most = math.max(most, hidden()) end)
+	check(string.format("Needle Tide: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 8 and hidden() == 0)
+	E.groundPart = nil
 	cast(1, 9, 2.1, 3.3)
 	cast(2, 8, 1.5, 2.7)
 	cast(3, 15)

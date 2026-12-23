@@ -238,8 +238,10 @@ local function record()
 		end
 	end
 	for _, m in ws.Fx:GetChildren() do if m.ClassName == "Highlight" and m.Enabled and m.Adornee then for _, q in m.Adornee:GetDescendants() do if q:IsA("BasePart") then marks[E.idOf(q)] = m end end end end
+	local function hidden(p) return p.LocalTransparencyModifier end -- спрятано только на этом экране; пока не трогали, имитация отдаёт ошибку
 	for _, p in all do
 		local tr = p.Transparency
+		if tr < 0.05 then local ok, m = pcall(hidden, p); if ok and m then tr = math.max(tr, m) end end
 		if tr < 0.985 then
 			local cl = p.ClassName
 			local egg = cl == "Part" and p:FindFirstChildOfClass("SpecialMesh")
