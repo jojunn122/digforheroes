@@ -1,0 +1,4 @@
+Лицензия CC0 (можно в любой игре, указывать автора не обязательно). Из Brackeys VFX Bundle, https://brackeysgames.itch.io/brackeys-vfx-bundle
+bolt_beam, dirt, ghost_wisp, jet, smoke_ring, spark_web, speed_lines, swirl_arc: Kenney (https://kenney.nl/assets/particle-pack) и Picster (https://github.com/RPicster/Godot-particle-and-vfx-textures)
+energy_sheet, hit_sheet: CodeManu (https://codemanu.itch.io/vfx-free-pack), переложены в листы 4x4 кадра
+Остальные картинки в этой папке свои, их рисует tools/fx_textures.py
