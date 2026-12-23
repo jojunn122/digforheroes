@@ -1233,6 +1233,27 @@ return function(Rig, tools)
 		DANCES[kind] = function(w, e)
 			local keys = make(w, e)
 			keys.hold = hold(w)
+			if kind == "moonfall" then
+				-- куда смотрит оружие: идёт с тростью концом к земле, клинок к небу, замах за плечо, разрез, в ножны, снова трость
+				local cut, sheath = w + S.MoonCut, w + S.MoonSheath
+				for _, k in ipairs(keys) do -- только кадры, без hold и free
+					local t, P = k[1], k[2]
+					P.wpL, P.wyL = -0.35, 2.75
+					if t < w + S.MoonDraw - 0.25 or t > sheath + 0.1 then
+						P.wpR, P.wyR = -1.2, -0.15
+					elseif t < cut - 0.5 then
+						P.wpR, P.wyR = 1.5, 0
+					elseif t < cut then
+						P.wpR, P.wyR, P.wrR = 2.3, -0.5, -0.5
+					elseif t < cut + 0.2 then
+						P.wpR, P.wyR, P.wrR = -0.15, 1.3, -0.8
+					elseif t < cut + 0.6 then
+						P.wpR, P.wyR, P.wrR = -0.35, 1.6, -0.8
+					else
+						P.wpR, P.wyR, P.wrR = -0.35, 2.6, 0
+					end
+				end
+			end
 			return keys
 		end
 	end

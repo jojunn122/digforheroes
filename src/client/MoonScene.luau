@@ -270,7 +270,7 @@ return function(Fx, part, FLOOR)
 		elseif T < 0.4 then
 			-- земля у ног: первый шаг прямо перед камерой
 			local k = ss(FLASH, w, t)
-			return FLOOR + V(5.2 - 0.8 * k, 3.4, -8.4 - 0.8 * k), FLOOR + V(-0.3, 1.0 + 0.5 * k, -1.2), 50, 0.05
+			return FLOOR + V(5.6 - 0.8 * k, 3.2, -10.6 - 0.8 * k), FLOOR + V(-0.3, 2.3 + 0.4 * k, -1.2), 52, 0.05
 		elseif T < M + 0.42 then
 			-- второй шаг: снизу вверх, герой нависает
 			local k = ss(0.4, M + 0.42, T)

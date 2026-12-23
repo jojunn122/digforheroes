@@ -1815,8 +1815,8 @@ function DANCES.forge(w)
 	local H = 12
 	return {
 		K(0, {}),
-		K(w * 0.2, { y = -0.6, lean = 0.75, head = -0.3, aL = -0.7, aR = -0.7, oL = 0.6, oR = 0.6, sL = 0.35, sR = 0.35, lL = 0.2, lR = -0.2, heat = 0.8 }),
-		K(w * 0.3, { y = -0.5, lean = 0.2, head = -0.25, aL = 0.4, aR = 1.5, oL = 0.5, oR = 0.35, sL = 0.35, sR = 0.35, heat = 1 }),
+		K(w * 0.2, { y = -0.6, lean = 0.5, head = 0.34, aL = -0.7, aR = -0.7, oL = 0.6, oR = 0.6, sL = 0.35, sR = 0.35, lL = 0.2, lR = -0.2, heat = 0.8 }),
+		K(w * 0.3, { y = -0.5, lean = 0.12, head = 0.12, aL = 0.4, aR = 1.5, oL = 0.5, oR = 0.35, sL = 0.35, sR = 0.35, heat = 1 }),
 		K(w * 0.42, { y = 1.5, lean = -0.12, head = 0.15, aL = 0.3, aR = 2.7, oL = 0.8, oR = 0.2, lL = 0.15, lR = -0.15, heat = 1 }),
 		K(w * 0.62, { y = H, lean = -0.2, head = 0.05, aL = 1.4, aR = 3.05, oL = 0.7, oR = 0.15, lL = 0.45, lR = -0.35, heat = 1 }),
 		K(w * 0.78, { y = H + 0.7, lean = -0.4, head = -0.1, tw = -0.3, aL = 2.6, aR = 3.5, oL = 0.15, oR = 0.15, lL = 0.7, lR = -0.7, heat = 1 }),

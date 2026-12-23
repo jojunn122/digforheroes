@@ -11,7 +11,7 @@
 - [x] 1. Ошибки: влита `claude/admiring-dijkstra-yh9c2y`, все тесты и бот PASS. Все тесты разом: `python3 tests/all.py --bot`
 - [x] 2. Модели: [x] Brannok (Magma Admiral), [x] Bramble (Trickshot Sniper), [x] Selka (Gravity Swordsman)
 - [x] 3. Эффекты в новой теме: [x] Bramble, [x] Selka
-- [ ] 4. Катсцены Worldforge и Moonfall: только новые модели
+- [x] 4. Катсцены Worldforge и Moonfall: только новые модели
 - [ ] 5. Анимации 9 героев, ЛКМ и скиллы: [ ] Rukko [ ] Brannok [ ] Selka [ ] Bozzo [ ] Tazo [ ] Tilda [ ] Skarn [ ] Bramble [ ] Hodrek; [ ] бег, прыжок, падение, приземление, получение удара, победа, выход; [ ] тест движений; [ ] полосы кадров и оценки
 - [ ] 6. Скилл `hero-animation`, `hero-model` дополнен, AGENTS.md
 - [ ] 7. Полировка вида 9 героев, `notes/RELEASE_LOOK.md`
