@@ -11,7 +11,7 @@
 - [x] Skarn: [x] Frostbite Lunge, [x] Glacier Spikes, [x] Lantern Wail (дух: сетка `WraithMesh`)
 - [x] Tilda: [x] Bubble Barrage, [x] Grumble Cloud, [x] Skyfall Suds
 - [x] Bramble: [x] Seedling Siege, [x] Harbor Breaker, [x] Thousand Pip Storm
-- [ ] Bozzo: [ ] Twin Spring Cannon, [ ] Heel Quake
+- [x] Bozzo: [x] Twin Spring Cannon, [x] Heel Quake
 - [ ] Tazo: [ ] Gale Crescent, [ ] Twin Cross Cut
 - [ ] Rukko: [ ] Falling Bonfire, [ ] Carnival Cyclone, [ ] Three Suns
 - [ ] Brannok: [ ] Slag Shot, [ ] Molten Crawl, [ ] Dozen Cinders
@@ -163,7 +163,7 @@
 - [ ] Tazo: звуки на слух, Q/E с настоящей клавиатуры, атака босса-Tazo в Studio (проверена только `boss.luau` и ботом)
 - [ ] FPS на телефоне при скиллах Tazo (частиц на телефоне вдвое меньше, самого замера не было)
 
-- [ ] Bozzo: анимация скиллов в движении, звуки на слух, Bozzo как босс данжа в Studio
+- [x] Bozzo: анимация скиллов в движении, звуки на слух, Bozzo как босс данжа в Studio
 - [ ] Будки и гирлянды на телефоне (скорость игры)
 - [ ] Миры 2-5 с Bozzo и Tazo: бот за 40 минут мир 2 не закончил, баланс там настраивать, когда появятся герои
 

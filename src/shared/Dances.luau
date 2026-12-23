@@ -279,15 +279,15 @@ return function(Rig, tools)
 
 	---------------------------------------------------------------------------
 	-- BOZZO (Common): резиновый и весёлый. Скручивается, как резинка, на отдаче чуть не падает, руки щёлкают обратно и раскручивают его
-	-- Twin Spring Cannon: руки рисует Fx.stretch, они бьют в w + 0.1
+	-- Twin Spring Cannon: руки рисует client/Rubber, они бьют в w
 	function DANCES.cannon(w, _, self)
-		local hit = w + 0.1
+		local hit = w
 		return dance({
 			chain = "arm", hit = hit, tool = "fistR", free = hit + 0.42, hits = { { hit, 0.08, 1.2 } }, steps = { { w * 0.5, "R", 0.6 }, { hit - 0.02, "L", 1.2 } }, cam = { { hit, 4 } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.6, { y = -0.42, z = 0.5, lean = -0.4, head = 0.3, tw = 0.6, sL = 0.26, sR = 0.26, lL = 0.75, lR = -0.4, kR = 0.4, aL = -1.2, aR = -1.3, oL = 0.35, oR = 0.35 }, "slow"),
-			K(w, { y = -0.55, z = 0.75, lean = -0.6, head = 0.4, tw = 0.8, sL = 0.28, sR = 0.28, lL = 0.95, lR = -0.4, kR = 0.7, aL = -1.5, aR = -1.6, oL = 0.35, oR = 0.35 }, "slow"),
+			K(w - 0.09, { y = -0.55, z = 0.75, lean = -0.6, head = 0.4, tw = 0.8, sL = 0.28, sR = 0.28, lL = 0.95, lR = -0.4, kR = 0.7, aL = -1.5, aR = -1.6, oL = 0.35, oR = 0.35 }, "slow"),
 			-- летит за своими кулаками: задняя нога отрывается от земли
 			K(hit, { y = 0.12, z = -1.35, lean = 0.95, head = 0.55, tw = -0.15, sL = 0.12, sR = 0.2, lL = 0.95, kL = 0.6, lR = -1.25, kR = 0.5, fR = -0.7, aL = 2.0, aR = 2.0, oL = 0.05, oR = 0.05 }, "snap"),
 			K(hit + 0.08, { y = 0.1, z = -1.42, lean = 1.0, head = 0.55, tw = -0.17, sL = 0.12, sR = 0.2, lL = 0.95, kL = 0.6, lR = -1.32, kR = 0.5, fR = -0.7, aL = 2.05, aR = 2.05, oL = 0.05, oR = 0.05 }, "hold"),
@@ -299,15 +299,15 @@ return function(Rig, tools)
 	end
 	-- Heel Quake: нога уходит в небо, он качается на второй, как на ходуле, и хлещет ею вниз
 	function DANCES.stomp(w, _, self)
-		local hit = w + 0.1
+		local hit = w
 		return dance({
 			chain = "leg", hit = hit, tool = "footR", free = hit + 0.4, hits = { { hit, 0.1, 1.6 } }, steps = { { w * 0.4, "L", 0.7 }, { hit, "R", 2 } }, cam = { { hit, 5 } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.45, { y = -0.35, lean = 0.35, head = 0.2, tw = -0.55, sL = 0.16, sR = 0.14, lL = 0.35, lR = -0.6, kL = 0.6, kR = 0.5, aL = 1.2, aR = -0.9, oL = 0.4, oR = 0.6, eL = 0.8, eR = 0.6 }, "slow"),
-			K(w - 0.08, { y = 0.1, z = 0.35, lean = -0.85, head = 0.6, tw = 0.55, sL = 0.1, lL = 0.2, kL = 0, lR = 2.6, aL = 0.3, aR = -0.2, oL = 1.5, oR = 1.6, eL = 0.2, eR = 0.2 }, "out"),
+			K(w - 0.2, { y = 0.1, z = 0.35, lean = -0.85, head = 0.6, tw = 0.55, sL = 0.1, lL = 0.2, kL = 0, lR = 2.6, aL = 0.3, aR = -0.2, oL = 1.5, oR = 1.6, eL = 0.2, eR = 0.2 }, "out"),
 			-- завис: колеблется на одной ноге
-			K(w + 0.02, { y = 0.12, z = 0.45, lean = -0.95, head = 0.65, tw = 0.62, roll = 0.08, sL = 0.1, lL = 0.25, lR = 2.75, aL = 0.6, aR = 0.1, oL = 1.55, oR = 1.65, eL = 0.2, eR = 0.2 }, "hold"),
+			K(w - 0.09, { y = 0.12, z = 0.45, lean = -0.95, head = 0.65, tw = 0.62, roll = 0.08, sL = 0.1, lL = 0.25, lR = 2.75, aL = 0.6, aR = 0.1, oL = 1.55, oR = 1.65, eL = 0.2, eR = 0.2 }, "hold"),
 			K(hit, { y = -0.55, z = -0.6, lean = 0.75, head = 0.1, tw = -0.3, sL = 0.24, sR = 0.1, lL = -0.75, kL = 0.7, lR = 1.05, aL = -1.0, aR = -0.8, oL = 0.9, oR = 0.9, eL = 0.2, eR = 0.2 }, "snap"),
 			K(hit + 0.1, { y = -0.58, z = -0.62, lean = 0.8, head = 0.1, tw = -0.32, sL = 0.24, sR = 0.1, lL = -0.78, kL = 0.7, lR = 1.08, aL = -1.1, aR = -0.9, oL = 0.95, oR = 0.95, eL = 0.2, eR = 0.2 }, "hold"),
 			-- отскочил от земли, как мячик

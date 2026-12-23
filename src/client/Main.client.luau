@@ -940,9 +940,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		end })
 	end
 	if p and rigs[p] then
-		if hero and Anim[kind] == "stretch" then
-			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
-		elseif hero and Anim[kind] then
+		if hero and Anim[kind] then
 			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, mine, Fx.Scene.active and mine)
 			if p == player and DASH_MAX[kind] then
 				startDash(kind, shapes[1], delay)
@@ -1089,9 +1087,7 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 	local anim = d.hero and Anim[kind]
 	local wind = Shapes.bossWind(kind)
 	task.delay(delay - wind, function()
-		if dungeon == d and d.mobs[id] and anim == "stretch" then
-			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], wind)
-		elseif dungeon == d and d.mobs[id] and anim then
+		if dungeon == d and d.mobs[id] and anim then
 			Fx.blade(m.rig, kind, shapes, wind, d.hero.id, "w" .. turn)
 		elseif dungeon == d then
 			m.rig:castSkill()

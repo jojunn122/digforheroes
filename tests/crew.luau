@@ -118,7 +118,7 @@ for _, hero in Heroes.List do
 					local o = pos + V3.new(0, 3, 0)
 					local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -3, -14), E.Random.new(3), sk.len, sk)
 					local wind = Shapes.delay(sk.kind)
-					if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true) end
+					Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true)
 					assert(rig.dancing, "no pose for " .. sk.kind)
 					local stop = rig.dancing.stop
 					local lit = false
