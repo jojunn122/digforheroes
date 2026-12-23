@@ -397,6 +397,7 @@ local function stepRide(hum, rig)
 	end
 end
 
+local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateType.Climbing] = true, [Enum.HumanoidStateType.Seated] = true, [Enum.HumanoidStateType.Dead] = true, [Enum.HumanoidStateType.Ragdoll] = true, [Enum.HumanoidStateType.Physics] = true }
 local function stepPlayers(dt, cam)
 	for _, p in Players:GetPlayers() do
 		local root, hum = rootOf(p)
@@ -416,7 +417,7 @@ local function stepPlayers(dt, cam)
 				look.pick = look.pick or p:GetAttribute("Pick") == true
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
-				r.rig.human = true
+				r.rig.human, r.rig.mine = true, p == player
 				if not p:GetAttribute("Costume") then
 					r.rig:setBare()
 					bindSkin(r, p.Character)
@@ -455,6 +456,10 @@ local function stepPlayers(dt, cam)
 				local feet = feetOf(root, hum)
 				r.feet = feet
 				local v = root.AssemblyLinearVelocity
+				-- плывёт, лезет или сидит: это умеет только анимация Roblox. В остальное время стойка, бег и прыжок свои
+				local st = hum:GetState()
+				r.rig.own = r.skin ~= nil and not ROBLOX[st]
+				r.rig.inAir = st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.Jumping
 				local cfs = r.rig:step(dt, feet, Vector3.new(v.X, 0, v.Z).Magnitude)
 				workspace:BulkMoveTo(r.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 			end
@@ -944,6 +949,9 @@ function on.dHp(hp, max, dmg)
 	end
 	Fx.addShake(0.6)
 	Fx.sound("hurt")
+	if rigs[player] then
+		rigs[player].rig:hurt(dmg / math.max(1, max) * 6)
+	end
 	local root = rootOf(player)
 	if root then
 		Fx.text(root.Position + Vector3.new(0, 4, 0), "-" .. math.ceil(dmg), Color3.fromRGB(255, 70, 70), 26)
@@ -962,6 +970,9 @@ function on.dHit(id, dmg, hp, crit, max)
 		Ui.bossBar(dungeon.bossName, hp, m.max, dungeon.bossColor)
 	elseif m.bar then
 		m.bar.Size = UDim2.fromScale(math.clamp(hp / m.max, 0, 1), 1)
+	end
+	if dmg > 0 then
+		m.rig:hurt(m.boss and 0.4 or 1)
 	end
 	if hp <= 0 then
 		dropMob(id, true)
@@ -1012,7 +1023,10 @@ end
 function on.dEnd(win, id, kind, n)
 	if win then
 		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +30%" or "Max stars! You got " .. fmt(n) .. " coins"
-		task.wait(1)
+		if rigs[player] then
+			rigs[player].rig:show("win")
+		end
+		task.wait(1.6)
 		Ui.reveal(id, "HERO FREED!", sub, "AWESOME")
 	else
 		Ui.toast("Defeated! Level up and try again", "bad")

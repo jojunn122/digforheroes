@@ -1689,128 +1689,22 @@ end
 local PI, TAU = math.pi, math.pi * 2
 local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
-local function K(t, pose)
+local Moves = require(script.Parent.Moves)(Rig)
+-- ease: как прийти в этот кадр, смотри Moves
+local function K(t, pose, ease)
 	local out = table.clone(DSTAND)
 	for k, v in pose do
 		out[k] = v
 	end
-	return { t, out }
+	return { t, out, ease }
 end
 local Shapes = require(script.Parent.SkillShapes)
 local S0 = Shapes -- короче в длинных позах
 -- w: замах, e: когда торнадо раскрывается цветком (только cyclone)
 local DANCES = {
-	-- присел, поножи разгорелись, прыжок, сальто назад, нога рисует колесо и пяткой в землю
-	bonfire = function(w)
-		local hit = w + Shapes.FlipUp + Shapes.FlipDown
-		local up = w + Shapes.FlipUp
-		return {
-			K(0, {}),
-			K(w * 0.8, { y = -0.6, lean = 0.7, head = -0.25, tw = -0.3, aL = -1.2, aR = -1.35, oL = 0.45, oR = 0.45, lL = 0.45, lR = -0.35, sL = 0.3, sR = 0.3, heat = 1 }),
-			K(w + 0.06, { y = 1.3, flip = 0.5, lean = -0.1, aL = 2.7, aR = 2.7, oL = 0.25, oR = 0.25, lL = -0.15, lR = -0.15, heat = 1 }),
-			K(w + Shapes.FlipUp * 0.55, { y = 4.7, flip = PI, aL = 1.3, aR = 1.3, oL = 0.6, oR = 0.6, lL = 1.9, lR = 1.7, heat = 1 }),
-			K(up, { y = 4.3, flip = TAU - 0.35, lR = 2.5, lL = -0.1, aL = 0.6, aR = -0.4, oL = 1.0, oR = 0.9, heat = 1 }),
-			K(hit, { y = 0.05, flip = TAU - 0.45, lean = 0.35, lR = 0.95, lL = -0.55, aL = -0.9, aR = -0.9, oL = 0.9, oR = 0.9, sL = 0.25, heat = 1 }),
-			-- приземлился на колено, кулак в землю, замер, медленно встал
-			K(hit + 0.12, { y = -0.6, flip = TAU, lean = 0.75, head = -0.3, tw = 0.25, lR = 1.2, lL = -0.95, sL = 0.2, sR = 0.2, aR = 1.0, oR = 0.15, aL = -1.4, oL = 1.0, heat = 1 }),
-			K(hit + 0.55, { y = -0.58, flip = TAU, lean = 0.66, head = -0.1, tw = 0.2, lR = 1.15, lL = -0.9, sL = 0.2, sR = 0.2, aR = 0.95, oR = 0.15, aL = -1.2, oL = 1.0, heat = 0.9 }),
-			K(hit + 1.05, { y = 0, flip = TAU, lean = -0.08, head = 0.1, aL = -0.3, aR = -0.3, oL = 0.75, oR = 0.75, heat = 0.5 }),
-			K(hit + 1.4, { flip = TAU, heat = 0.4 }),
-		}
-	end,
-	-- колесо, встал на руки, ноги раскручиваются, в конце резко в стороны и мягко на ноги
-	cyclone = function(w, e)
-		local t0, t1 = w + 0.15, e - 0.08
-		local revs = math.max(3, math.floor((t1 - t0) * 3.6 + 0.5))
-		local keys = {
-			K(0, {}),
-			K(w * 0.35, { roll = -0.9, y = 0.35, oL = 1.5, oR = 1.5, sL = 0.5, sR = 0.5, lean = 0.1 }),
-			K(w * 0.75, { roll = -2.3, y = 1.1, oL = 2.8, oR = 2.8, sL = 0.75, sR = 0.75, heat = 0.6 }),
-			K(t0, { roll = -PI, y = 1.35, oL = PI - 0.2, oR = PI - 0.2, sL = 0.95, sR = 0.95, aL = 0, aR = 0, heat = 0.9 }),
-		}
-		-- скорость растёт плавно: угол как степень времени, кадры часто, поэтому без рывков на стыке кругов
-		for i = 1, 6 do
-			local f = i / 6
-			table.insert(keys, K(t0 + (t1 - t0) * f, { roll = -PI, y = 1.35 + 0.08 * math.sin(i * 1.7), yaw = TAU * revs * f ^ 1.5, oL = PI - 0.2, oR = PI - 0.2,
-				sL = 0.95 + 0.3 * f, sR = 0.95 + 0.3 * f, lL = 0.25 * math.sin(i * 2.1), lR = -0.25 * math.sin(i * 2.1), aL = 0, aR = 0, heat = 1 }))
-		end
-		table.insert(keys, K(e, { roll = -PI, y = 1.3, yaw = TAU * revs + 1.2, oL = PI - 0.3, oR = PI - 0.3, sL = 1.6, sR = 1.6, aL = 0, aR = 0, heat = 1 }))
-		table.insert(keys, K(e + 0.28, { roll = -1.6 * PI, y = 1.0, yaw = TAU * revs + 2.6, oL = 2.0, oR = 2.0, sL = 0.8, sR = 0.8, heat = 0.8 }))
-		table.insert(keys, K(e + 0.55, { roll = -TAU, y = -0.2, yaw = TAU * (revs + 1), lean = 0.25, oL = 0.8, oR = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }))
-		-- поклон танцора: руки в стороны, грудь вперёд
-		table.insert(keys, K(e + 0.85, { roll = -TAU, yaw = TAU * (revs + 1), lean = -0.16, head = 0.12, aL = 0.3, aR = 0.3, oL = 1.35, oR = 1.35, sL = 0.2, sR = 0.2, heat = 0.7 }))
-		table.insert(keys, K(e + 1.3, { roll = -TAU, yaw = TAU * (revs + 1), heat = 0.4 }))
-		return keys
-	end,
-	-- взлёт на столбе огня, три удара ногами в воздухе: с разворота, с сальто, двумя сразу. Потом плавно вниз
-	suns = function(w)
-		local L1 = w + Shapes.SunGo
-		local L2, L3 = L1 + Shapes.SunGap, L1 + 2 * Shapes.SunGap
-		local H = Shapes.Hover - 0.5
-		return {
-			K(0, {}),
-			K(w * 0.4, { y = -0.45, lean = 0.35, aL = -0.6, aR = -0.6, oL = 0.4, oR = 0.4, heat = 1 }),
-			K(w, { y = H - 0.8, lean = -0.05, aL = 0.5, aR = 0.5, oL = 1.3, oR = 1.3, lL = 0.25, lR = -0.25, heat = 1 }),
-			K(L1 - 0.16, { y = H, yaw = -1.0, lR = -0.5, lL = 0.3, oL = 1.4, oR = 1.1, heat = 1 }),
-			K(L1, { y = H + 0.2, yaw = TAU - 0.3, lR = 1.7, sR = 0.9, lean = -0.25, oL = 1.5, oR = 0.8, heat = 1 }),
-			K(L1 + 0.22, { y = H, yaw = TAU, lR = 0.3, sR = 0.2, oL = 1.2, oR = 1.2, heat = 1 }),
-			K(L2 - 0.2, { y = H + 0.3, yaw = TAU, lL = 0.6, lR = 0.6, heat = 1 }),
-			K(L2 - 0.1, { y = H + 0.6, yaw = TAU, flip = -PI, lL = 1.7, lR = 1.7, aL = 1.0, aR = 1.0, heat = 1 }),
-			K(L2, { y = H + 0.3, yaw = TAU, flip = -TAU + 0.55, lR = 2.1, lL = 0.2, aL = -0.5, aR = -0.5, oL = 1, oR = 1, heat = 1 }),
-			K(L2 + 0.22, { y = H, yaw = TAU, flip = -TAU, lR = 0.3, lL = 0.1, heat = 1 }),
-			K(L3 - 0.2, { y = H + 0.8, yaw = TAU, flip = -TAU, lL = 1.5, lR = 1.5, lean = 0.3, aL = 2.5, aR = 2.5, oL = 0.4, oR = 0.4, heat = 1 }),
-			K(L3, { y = H, yaw = TAU, flip = -TAU, lL = -0.15, lR = -0.15, sL = 0.15, sR = 0.15, lean = -0.15, aL = -0.7, aR = -0.7, oL = 1.0, oR = 1.0, heat = 1 }),
-			K(L3 + 0.3, { y = H + 0.35, yaw = TAU, flip = -TAU, lean = -0.22, head = 0.15, lL = 0.35, lR = -0.25, oL = 1.5, oR = 1.5, heat = 1 }),
-			K(L3 + 0.6, { y = H + 0.3, yaw = TAU, flip = -TAU, lean = -0.2, head = 0.12, lL = 0.35, lR = -0.25, oL = 1.45, oR = 1.45, heat = 1 }),
-			K(L3 + 1.15, { y = -0.5, yaw = TAU, flip = -TAU, lean = 0.55, head = -0.15, lR = 0.9, lL = -0.7, aR = 0.8, oR = 0.2, aL = -1.1, oL = 0.9, heat = 0.8 }),
-			K(L3 + 1.5, { y = -0.4, yaw = TAU, flip = -TAU, lean = 0.4, lR = 0.75, lL = -0.55, aR = 0.6, aL = -0.9, oL = 0.8, heat = 0.6 }),
-			K(L3 + 1.95, { yaw = TAU, flip = -TAU, heat = 0.4 }),
-		}
-	end,
 }
 
--- BRANNOK. slag: зачерпнул магму снизу и швырнул. crawl: осел и растёкся (само таяние: Rig.melt), потом вырвался из лужи.
--- rain: двумя руками выталкивает куски вверх. forge: присел, взлетел, завис с молотом за спиной и рухнул с размаха
-function DANCES.slag(w)
-	return {
-		K(0, {}),
-		K(w * 0.45, { y = -0.5, lean = 0.5, tw = -0.55, aR = -0.7, oR = 0.5, aL = 0.9, oL = 0.4, lL = 0.45, lR = -0.4, sL = 0.25, sR = 0.25, heat = 0.9 }),
-		K(w * 0.82, { y = -0.25, lean = -0.18, tw = -0.8, aR = -1.35, oR = 0.75, aL = 1.5, oL = 0.25, lL = 0.6, lR = -0.45, sR = 0.2, heat = 1 }),
-		K(w, { y = -0.2, z = -0.4, lean = 0.5, tw = 0.65, aR = 1.65, oR = 0.05, aL = -0.7, oL = 0.7, lL = 0.75, lR = -0.6, heat = 1 }),
-		K(w + 0.16, { y = -0.35, z = -0.5, lean = 0.68, tw = 0.85, aR = 1.2, oR = -0.15, aL = -0.95, oL = 0.7, lL = 0.8, lR = -0.65, heat = 1 }),
-		K(w + 0.5, { y = -0.2, z = -0.2, lean = 0.4, tw = 0.45, aR = 0.8, aL = -0.4, lL = 0.45, lR = -0.35, heat = 0.7 }),
-		K(w + 0.85, {}),
-	}
-end
--- e: когда вырывается из лужи
-function DANCES.crawl(w, e)
-	return {
-		K(0, {}),
-		K(w * 0.6, { y = -0.3, lean = 0.5, aL = 0.9, aR = 0.9, oL = 0.7, oR = 0.7, sL = 0.35, sR = 0.35, heat = 1 }),
-		K(w + 0.1, { y = -0.6, lean = 1.1, head = -0.3, aL = 1.4, aR = 1.4, oL = 1.0, oR = 1.0, sL = 0.6, sR = 0.6, heat = 1 }),
-		K(e - 0.08, { y = -0.6, lean = 0.9, aL = -0.6, aR = -0.6, oL = 0.4, oR = 0.4, heat = 1 }),
-		K(e + 0.14, { y = 2.2, lean = -0.28, head = 0.2, aL = 2.4, aR = 3.0, oL = 0.7, oR = 0.35, lL = 0.5, lR = -0.15, heat = 1 }),
-		K(e + 0.42, { y = -0.5, lean = 0.5, aL = -0.6, aR = 0.9, oL = 0.9, oR = 0.4, lL = 0.6, lR = -0.5, sL = 0.25, sR = 0.25, heat = 1 }),
-		K(e + 0.9, { heat = 0.5 }),
-	}
-end
-function DANCES.rain(w)
-	local keys = {
-		K(0, {}),
-		K(w * 0.6, { y = -0.55, lean = 0.75, head = -0.2, aL = -0.5, aR = -0.5, oL = 0.6, oR = 0.6, sL = 0.3, sR = 0.3, lL = 0.2, lR = -0.2, heat = 1 }),
-	}
-	-- по очереди то левой, то правой: каждый толчок отправляет кусок
-	for i = 0, 11 do
-		local up = i % 2 == 0
-		table.insert(keys, K(w + i * Shapes.LobGap, { y = 0.12, lean = -0.22, head = 0.3, tw = up and 0.28 or -0.28, aR = up and 3.0 or 2.0, aL = up and 2.0 or 3.0, oL = 0.3, oR = 0.3, sL = 0.25, sR = 0.25, heat = 1 }))
-	end
-	local t = w + 11 * Shapes.LobGap
-	table.insert(keys, K(t + 0.35, { y = 0.1, lean = -0.3, head = 0.35, aL = 2.7, aR = 2.7, oL = 0.8, oR = 0.8, sL = 0.25, sR = 0.25, heat = 1 }))
-	-- рывок вниз: куски падают
-	table.insert(keys, K(t + 0.7, { y = -0.4, lean = 0.55, aL = 0.5, aR = 0.5, oL = 0.5, oR = 0.5, sL = 0.3, sR = 0.3, heat = 1 }))
-	table.insert(keys, K(t + 1.3, { heat = 0.5 }))
-	return keys
-end
+-- BRANNOK, катсцена Worldforge: присел, взлетел, завис с молотом за спиной и рухнул с размаха. Остальные удары всех героев: Dances.luau
 function DANCES.forge(w)
 	local H = 12
 	return {
@@ -1830,66 +1724,7 @@ function DANCES.forge(w)
 	}
 end
 
--- SELKA. needles: рука назад, заряд толчками, кулак в землю, потом ладонь ведёт камни вверх, сжимает и роняет иглы
-function DANCES.needles(w)
-	local keys = { K(0, {}), K(w * 0.16, { y = -0.3, lean = 0.12, tw = -0.6, aR = -0.7, oR = 0.75, eR = 1.2, aL = 1.0, oL = 0.35, eL = 0.5, lL = 0.4, lR = -0.4, sL = 0.2, sR = 0.25, heat = 0.6 }) }
-	-- три толчка: с каждым кулак уходит дальше назад, тело проседает
-	for i = 1, 3 do
-		local f = i / 3
-		table.insert(keys, K(w * (0.2 + 0.2 * i), { y = -0.34 - 0.1 * f, lean = -0.08 - 0.12 * f, tw = -0.7 - 0.25 * f, head = 0.05, aR = -1.0 - 0.5 * f, oR = 0.8, eR = 1.3 + 0.3 * f, aL = 1.2 + 0.25 * f, oL = 0.3, eL = 0.3, lL = 0.5 + 0.1 * f, lR = -0.45, sL = 0.25, sR = 0.3, heat = 0.7 + 0.3 * f }))
-	end
-	for _, k in {
-		K(w * 0.93, { y = 0.9, z = -0.5, lean = -0.3, tw = -0.5, head = -0.1, aR = 2.9, oR = 0.25, eR = 0.8, aL = 1.5, oL = 0.5, lL = 0.9, lR = -0.2, kL = 1.2, kR = 0.8, heat = 1 }),
-		K(w, { y = -0.6, z = -1.1, lean = 0.95, tw = 0.5, head = -0.35, aR = 0.95, oR = 0.05, aL = -1.0, oL = 0.8, lL = 1.0, lR = -0.75, sL = 0.2, sR = 0.25, heat = 1 }),
-		K(w + 0.2, { y = -0.6, z = -1.1, lean = 1.0, tw = 0.5, head = -0.3, aR = 0.9, oR = 0.05, aL = -1.1, oL = 0.85, lL = 1.0, lR = -0.75, sL = 0.2, sR = 0.25, heat = 1 }),
-		-- ладонь вверх: камни поднимаются за ней
-		K(w + S0.LiftUp, { y = -0.15, z = -0.7, lean = -0.12, head = 0.2, aR = 2.5, oR = 0.35, eR = 0.25, aL = 0.4, oL = 0.7, eL = 0.4, lL = 0.45, lR = -0.4, sL = 0.2, sR = 0.2, heat = 1 }),
-		-- сжал кулак
-		K(w + S0.LiftUp + S0.Crush, { y = -0.25, z = -0.7, lean = -0.05, head = 0.15, tw = -0.2, aR = 2.1, oR = 0.2, eR = 1.3, aL = 0.2, oL = 0.6, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.2, sR = 0.2, heat = 1 }),
-		K(w + S0.NeedleAt - 0.12, { y = 0.05, z = -0.7, lean = -0.22, head = 0.2, aR = 3.05, oR = 0.2, eR = 0.1, aL = 0.2, oL = 0.7, lL = 0.35, lR = -0.35, heat = 1 }),
-		-- рука вниз: иглы бьют в землю
-		K(w + S0.NeedleAt + 0.05, { y = -0.45, z = -0.8, lean = 0.5, head = -0.15, tw = 0.35, aR = 0.75, oR = 0.15, aL = -0.7, oL = 0.7, lL = 0.7, lR = -0.6, sL = 0.2, sR = 0.2, heat = 1 }),
-		K(w + S0.NeedleAt + 0.85, { y = -0.4, z = -0.8, lean = 0.42, head = -0.1, tw = 0.3, aR = 0.65, oR = 0.2, aL = -0.6, oL = 0.65, lL = 0.65, lR = -0.55, sL = 0.2, sR = 0.2, heat = 0.9 }),
-		K(w + S0.NeedleAt + 1.35, { heat = 0.4 }),
-	} do
-		table.insert(keys, k)
-	end
-	return keys
-end
--- shoal: тянет камни к себе, поднимает глыбу над головой и швыряет
-function DANCES.shoal(w)
-	local a, b = w + S0.ShoalHold, w + S0.ShoalHold + S0.ShoalFly
-	return {
-		K(0, {}),
-		K(w * 0.75, { y = -0.2, lean = 0.3, tw = 0.35, aR = 1.6, oR = 0.05, aL = 0.5, oL = 0.6, eL = 0.7, lL = 0.45, lR = -0.35, sL = 0.2, sR = 0.2, heat = 0.7 }),
-		-- рывок на себя
-		K(w + 0.14, { y = -0.35, z = 0.3, lean = -0.28, tw = -0.55, head = 0.05, aR = 1.0, oR = 0.65, eR = 1.7, aL = 1.3, oL = 0.3, lL = 0.6, lR = -0.4, sL = 0.25, sR = 0.25, heat = 1 }),
-		K(w + 0.4, { y = -0.25, z = 0.3, lean = -0.2, tw = -0.4, head = 0.2, aR = 2.6, oR = 0.3, eR = 0.35, aL = 1.6, oL = 0.4, lL = 0.5, lR = -0.4, sL = 0.25, sR = 0.25, heat = 1 }),
-		K(a - 0.12, { y = -0.4, z = 0.5, lean = -0.42, tw = -0.6, head = 0.15, aR = 3.4, oR = 0.35, eR = 0.3, aL = 1.7, oL = 0.35, lL = 0.75, lR = -0.45, sL = 0.25, sR = 0.25, heat = 1 }),
-		K(a + 0.04, { y = -0.2, z = -0.7, lean = 0.6, tw = 0.6, head = -0.1, aR = 1.5, oR = 0.0, aL = -0.7, oL = 0.7, lL = 0.85, lR = -0.6, sL = 0.2, sR = 0.2, heat = 1 }),
-		K(b, { y = -0.45, z = -0.9, lean = 0.75, tw = 0.75, head = -0.2, aR = 0.9, oR = -0.1, aL = -0.9, oL = 0.75, lL = 0.9, lR = -0.65, sL = 0.2, sR = 0.2, heat = 1 }),
-		K(b + 0.4, { y = -0.3, z = -0.7, lean = 0.5, tw = 0.5, aR = 0.7, aL = -0.6, oL = 0.6, lL = 0.65, lR = -0.5, heat = 0.7 }),
-		K(b + 0.85, {}),
-	}
-end
--- skerry: ладони тянут скалу вверх. Дальше стойка на скале (Rig.riding), падение отдельной позой skerrydrop
-function DANCES.skerry(w)
-	return {
-		K(0, {}),
-		K(w * 0.7, { y = -0.6, lean = 0.45, head = -0.1, aL = 0.25, aR = 0.25, oL = 0.5, oR = 0.5, eL = 0.2, eR = 0.2, sL = 0.35, sR = 0.35, heat = 0.8 }),
-		K(w + 0.12, { y = -0.5, lean = 0.2, aL = 0.9, aR = 0.9, oL = 0.6, oR = 0.6, eL = 1.0, eR = 1.0, sL = 0.35, sR = 0.35, heat = 1 }),
-		K(w + 0.5, { y = -0.15, lean = -0.15, head = 0.15, aL = 1.9, aR = 1.9, oL = 0.75, oR = 0.75, eL = 0.5, eR = 0.5, sL = 0.3, sR = 0.3, heat = 1 }),
-		K(w + 0.95, { y = -0.22, lean = 0.12, tw = -0.55, aL = 0.75, oL = 0.85, aR = -0.45, oR = 0.75, lL = 0.32, lR = -0.32, sL = 0.3, sR = 0.3, eL = 0.4, eR = 0.35, heat = 0.7 }),
-	}
-end
-function DANCES.skerrydrop(w)
-	return {
-		K(0, { y = -0.1, lean = -0.1, aL = 2.6, aR = 2.6, oL = 0.5, oR = 0.5, sL = 0.3, sR = 0.3, heat = 1 }),
-		K(w, { y = -0.6, lean = 0.8, head = -0.3, tw = 0.2, aR = 0.95, oR = 0.1, aL = -1.0, oL = 0.8, lL = 0.95, lR = -0.7, sL = 0.25, sR = 0.25, heat = 1 }),
-		K(w + 0.45, { y = -0.6, lean = 0.75, head = -0.2, tw = 0.2, aR = 0.9, oR = 0.1, aL = -0.9, oL = 0.8, lL = 0.95, lR = -0.7, sL = 0.25, sR = 0.25, heat = 1 }),
-		K(w + 0.95, { heat = 0.5 }),
-	}
-end
+-- SELKA, катсцена
 -- moonfall: четыре уверенных шага вперёд, рука вверх, из света выходит меч, выпад с разрезом, меч в ножны,
 -- разворот и четыре шага назад. Луна падает у него за спиной, он не оборачивается
 function DANCES.moonfall(w)
@@ -1962,12 +1797,16 @@ function Rig:dance(kind, wind, dir, e)
 	if not make or not self.dancerOn then
 		return self:castSkill()
 	end
-	local keys = make(wind, e)
+	local keys = make(wind, e, self)
+	Moves.quiet(self)
 	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and dir.Magnitude > 0.2 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
 end
 
 -- поза в момент t
 local function sample(keys, t)
+	if keys.anime then
+		return Moves.sample(keys, t, DFIELDS)
+	end
 	local n = #keys
 	if t <= keys[1][1] then
 		return keys[1][2]
@@ -2068,7 +1907,10 @@ function Rig:dancerStep(dt, feet, speed)
 	elseif self.crewOn then
 		idle = self:crewIdle(ph)
 	end
-	if self.riding then
+	if self.riding and self.crewOn then
+		-- летит на пласте земли, обе ладони на трости
+		idle = Rig.onCane({ y = -0.06 + 0.03 * math.sin(ph * 1.1), roll = 0.03 * math.sin(ph * 1.4), lean = 0.06 + 0.02 * math.sin(ph) })
+	elseif self.riding then
 		local r = 0.06 * math.sin(ph * 1.4)
 		idle = { y = -0.22 + 0.06 * math.sin(ph * 1.1), lean = 0.12 + r * 0.5, tw = -0.55, roll = r, head = -0.05, aL = 0.75 + r, oL = 0.85, aR = -0.45 - r, oR = 0.75, lL = 0.32, lR = -0.32, sL = 0.3, sR = 0.3, eL = 0.4, eR = 0.35, heat = 0.7 }
 	end
@@ -2080,6 +1922,8 @@ function Rig:dancerStep(dt, feet, speed)
 	end
 	-- на скале ноги стоят, едет сама скала
 	local base = mix(idle, walk, self.riding and 0 or self.walkW)
+	-- прыжок, падение, приземление (Life.luau)
+	base = self:life(dt, feet, base)
 	-- удар по блоку: рука вперёд, поворот плеч
 	local hit = self.crewOn and 0 or math.sin(self.attack * math.pi)
 	local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
@@ -2107,10 +1951,12 @@ function Rig:dancerStep(dt, feet, speed)
 	local d = self.dancing
 	local P = base
 	if d then
+		Moves.live(self, d.keys, d.t, d.t + dt)
 		d.t += dt
 		local q = sample(d.keys, d.t)
 		self.lastDance = q
-		P = mix(base, q, math.min(1, d.t / 0.12))
+		-- выход начинается сразу со своей первой позы, остальное плавно из стойки
+		P = d.show == "enter" and q or mix(base, q, math.min(1, d.t / 0.12))
 		if d.keys.legs and not self.riding then
 			-- руки заняты, а ноги свободны: герой ходит (Maelstrom Crown)
 			P = table.clone(P)
@@ -2125,6 +1971,7 @@ function Rig:dancerStep(dt, feet, speed)
 		-- free: с этого времени позу можно прервать шагом
 		if d.t >= d.stop or d.keys.free and d.t > d.keys.free and speed > 4 then
 			self.dancing, self.fadeOut = nil, 0
+			Moves.quiet(self)
 		end
 	elseif self.lastDance and (self.fadeOut or 1) < 1 then
 		-- после танца плавно возвращаемся в стойку (углы в кадрах кратны полному обороту: тот же вид)
@@ -2142,6 +1989,7 @@ function Rig:dancerStep(dt, feet, speed)
 			end
 		end
 	end
+	P = self:pain(dt, P)
 	local h = 2 * s
 	local root = feet * CF(0, math.max(P.y or 0, -0.6) * s + h, (P.z or 0) * s) * CFrame.Angles(0, P.yaw or 0, 0) * CFrame.Angles(P.flip or 0, 0, 0) * CFrame.Angles(0, 0, P.roll or 0) * CF(0, -h, 0)
 	local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(-(P.lean or 0), P.tw or 0, 0) * CF(0, 0.95 * s, 0)
@@ -2455,8 +2303,10 @@ function Rig:step(dt, feet, speed)
 end
 
 require(script.Parent.MeshBody)(Rig, { chainStep = chainStep })
-require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes })
-require(script.Parent.Crew)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix })
+require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
+require(script.Parent.Crew)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix, Moves = Moves })
+require(script.Parent.Dances)(Rig, { K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
+require(script.Parent.Life)(Rig, { K = K, Moves = Moves, mix = mix })
 
 function Rig:destroy()
 	self.dead = true

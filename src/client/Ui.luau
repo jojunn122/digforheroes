@@ -121,6 +121,9 @@ local function portrait(parent, id, pos, box, opts)
 			p.CFrame = cfs[i]
 		end
 	end
+	if opts.enter then
+		rig:show("enter")
+	end
 	pose(0)
 	if opts.live then
 		spinning[v] = pose
@@ -324,6 +327,7 @@ local hBody = panel("heroes", "🦸 HEROES", P.blue)
 local hGrid = scroller(hBody, off(0, 0), off(476, 436), off(106, 128))
 local hInfo = make("Frame", { Parent = hBody, Position = off(486, 0), Size = off(342, 436), BackgroundColor3 = P.card }, { corner(16) })
 local picked, hSig, infoSig
+local entered -- чей выход уже показали: окно перерисовывается часто, а герой выходит один раз
 
 local function drawHeroGrid()
 	local sig = state.equipped .. (picked or "")
@@ -366,7 +370,8 @@ local function drawHeroInfo()
 	infoSig = sig
 	clear(hInfo)
 	local rar = Heroes.Rarities[h.rarity]
-	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil })
+	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil, enter = e ~= nil and entered ~= h.id })
+	entered = e and h.id or entered
 	label(hInfo, e and h.id or "???", 30, off(144, 10), off(194, 34))
 	label(hInfo, rar.name, 20, off(144, 44), off(194, 24), rar.color)
 	label(hInfo, h.title, 17, off(144, 68), off(194, 22), P.dim)
@@ -748,7 +753,7 @@ local function stageHero(id, dark)
 	for _, r in rays:GetChildren() do
 		r.BackgroundColor3 = rar.color
 	end
-	portrait(stage, id, off(180, 60), off(340, 340), { dark = dark, live = not dark })
+	portrait(stage, id, off(180, 60), off(340, 340), { dark = dark, live = not dark, enter = not dark })
 	return h, rar
 end
 

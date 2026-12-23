@@ -73,7 +73,9 @@ return function(Fx, part, tween, Blade)
 		return rig and not rig.dead and rig.frames.root ~= nil
 	end
 	local function hand(rig, side, far)
-		return (rig.frames["arm" .. (side or "R")] * CF(0, -(far or 1.7) * rig.scale, 0)).Position
+		-- у героя с локтями это настоящая кисть
+		local fist = rig.crewOn and rig.frames["fist" .. (side or "R")]
+		return (fist and fist * CF(0, -((far or 1.7) - 1.35) * rig.scale, 0) or rig.frames["arm" .. (side or "R")] * CF(0, -(far or 1.7) * rig.scale, 0)).Position
 	end
 	-- камень у самой камеры закрыл бы весь экран: такие не рисуем
 	local function close(pos, r)
@@ -1035,8 +1037,9 @@ return function(Fx, part, tween, Blade)
 				end
 				local f = t / wind
 				local beat = math.max(0, 1 - ((f * 5) % 1) * 1.4)
-				orb.Size, orb.CFrame = Vector3.one * k * (0.4 + 1.2 * f + 0.5 * beat * f), CF(c)
-				halo.Size, halo.CFrame = Vector3.one * k * (1.4 + 3.4 * f * (0.5 + beat)), CF(c)
+				-- точка света в устье ножен: клинок вышел на палец
+				orb.Size, orb.CFrame = Vector3.one * k * (0.12 + 0.3 * f + 0.2 * beat * f), CF(c)
+				halo.Size, halo.CFrame = Vector3.one * k * (0.8 + 2.4 * f * (0.5 + beat)), CF(c)
 				halo.Transparency = 0.1
 				Fx.keepGlow(0.45 * f, c)
 				if focus and not lite then

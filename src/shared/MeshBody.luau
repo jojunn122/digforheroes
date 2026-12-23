@@ -101,6 +101,10 @@ return function(Rig, tools)
 					at += Vector3.xAxis * math.sign(at.X) * 0.16
 				end
 				J[f.name] = of * CF(at * self.scale)
+				if f.name == "hair" or f.hat and f.of == "head" then
+					-- волосы и шляпа чуть отстают от головы и перелетают
+					J[f.name] = Rig.Moves.lag(self, f.name, J[f.name], dt, f.hat and 0.35 or 0.6, f.hat and 0.1 or 0.2)
+				end
 			end
 		end
 		self.gust = math.max(0, wind - dt * 1.6)

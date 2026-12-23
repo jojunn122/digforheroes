@@ -12,7 +12,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("hero"); ap.add_argument("what"); ap.add_argument("out")
 ap.add_argument("--from", dest="t0", default="0"); ap.add_argument("--to", dest="t1")
 ap.add_argument("--fps", default="30"); ap.add_argument("--size", default="640x360")
-ap.add_argument("--tiles", default="4x5"); ap.add_argument("--tw", type=int, default=480); ap.add_argument("--novideo", action="store_true")
+ap.add_argument("--tiles", default="4x5"); ap.add_argument("--tw", type=int, default=480); ap.add_argument("--novideo", action="store_true"); ap.add_argument("--times", help="кадры в эти секунды через запятую, h: момент удара (h-0.05,h,h+0.1)")
 a = ap.parse_args()
 W, H = map(int, a.size.split("x"))
 here = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +23,9 @@ if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
     subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-o", exe, src, "-lm"], check=True)
 raw = os.path.join(tmp, "a.bin")
 cmd = ["lune", "run", "tests/film.luau", a.hero, raw, a.what, a.t0] + ([a.t1] if a.t1 else [])
-subprocess.run(cmd, check=True, cwd=os.path.dirname(here), env=dict(os.environ, FPS=a.fps, VIEW=f"{W}x{H}"))
+done = subprocess.run(cmd, check=True, cwd=os.path.dirname(here), env=dict(os.environ, FPS=a.fps, VIEW=f"{W}x{H}"), stdout=subprocess.PIPE, text=True).stdout
+print("\n".join(x[:200] for x in done.splitlines()))
+hit = next((float(x.split()[1]) for x in done.splitlines() if x.startswith("HIT")), 0.6)
 texts = {}
 for t in json.load(open(raw + ".json")):
     texts.setdefault(t["f"], []).append(t)
@@ -77,8 +79,11 @@ if ff:
 th = a.tw * H // W
 n = min(cols * rows, len(frames))
 sheet = Image.new("RGB", (cols * a.tw, rows * th))
-for k in range(n):
-    j = round(k * (len(frames) - 1) / max(1, n - 1))
+picks = [round(k * (len(frames) - 1) / max(1, n - 1)) for k in range(n)]
+if a.times:
+    when = [eval(t, {"__builtins__": {}}, {"h": hit}) for t in a.times.split(",")]
+    picks = [max(0, min(len(frames) - 1, round((t - float(a.t0)) * float(a.fps)))) for t in when][:cols * rows]
+for k, j in enumerate(picks):
     im = Image.frombytes("RGB", (W, H), frames[j]).resize((a.tw, th), Image.LANCZOS)
     ImageDraw.Draw(im).text((5, 3), f"{float(a.t0) + j / float(a.fps):.2f}", fill=(255, 60, 60), font=font("", 13))
     sheet.paste(im, ((k % cols) * a.tw, (k // cols) * th))

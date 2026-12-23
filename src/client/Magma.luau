@@ -78,6 +78,11 @@ return function(Fx, part, tween, Blade)
 	local function alive(rig)
 		return rig and not rig.dead and rig.frames.root ~= nil
 	end
+	-- точка у кулака: far от плеча вдоль прямой руки. У героя с локтями считаем от настоящей кисти
+	local function palm(rig, side, far)
+		local fist = rig.crewOn and rig.frames["fist" .. side]
+		return (fist and fist * CF(0, -(far - 1.35) * rig.scale, 0) or rig.frames["arm" .. side] * CF(0, -far * rig.scale, 0)).Position
+	end
 	local function sparks(pos, n, speed, size)
 		kit.puff(pos, n, { color = WHITE, color2 = RED, size = size or 0.35, life = 0.8, speed = speed or 18, up = -8 })
 	end
@@ -799,13 +804,13 @@ return function(Fx, part, tween, Blade)
 				Cine.hold(-5, wind)
 			end
 			-- магма поднимается из земли в ладонь: струйки и сгусток, который растёт и капает
-			kit.gather((rig.frames.armR * CF(0, -1.8 * rig.scale, 0)).Position, 6 * k, wind, WHITE, RED, rig.scale)
+			kit.gather(palm(rig, "R", 1.8), 6 * k, wind, WHITE, RED, rig.scale)
 			for j = 1, LOW and 3 or 7 do
 				task.delay(wind * 0.08 * j, function()
 					if alive(rig) then
 						local a = rng:NextNumber(0, TAU)
 						local from = feet + V(math.cos(a) * 2.4 * k, 0.2, math.sin(a) * 2.4 * k)
-						local to = (rig.frames.armR * CF(0, -2 * rig.scale, 0)).Position
+						local to = palm(rig, "R", 2)
 						local t = 0.24
 						local d = to - from
 						drop(from, V(d.X / t, d.Y / t + 31 * t, d.Z / t), 0.6 * k, { life = t, hot = 0.7 })
@@ -816,7 +821,7 @@ return function(Fx, part, tween, Blade)
 				if t >= wind or not alive(rig) then
 					return nil
 				end
-				return (rig.frames.armR * CF(0, -(1.7 + 1.1 * t / wind) * rig.scale, 0)).Position, 2.5 * k * ss(0, wind * 0.85, t)
+				return palm(rig, "R", 1.7 + 1.1 * t / wind), 2.5 * k * ss(0, wind * 0.85, t)
 			end, { floor = feet.Y })
 			cracks(feet, 5, 3.4 * k, 1.4)
 		elseif kind == "crawl" then
@@ -901,7 +906,7 @@ return function(Fx, part, tween, Blade)
 		local rig = c and c.rig
 		local k = math.clamp(s.r / 5.5, 0.8, 2)
 		local to = ground(s.a)
-		local from = alive(rig) and (rig.frames.armR * CF(0, -2.6 * rig.scale, 0)).Position or s.a + V(0, 6, 0)
+		local from = alive(rig) and palm(rig, "R", 2.6) or s.a + V(0, 6, 0)
 		local side = (to - from):Cross(Vector3.yAxis)
 		side = side.Magnitude > 0.1 and side.Unit or Vector3.xAxis
 		splash(from, 7, 12, 0.5 * k, 0.5, to.Y)
@@ -954,7 +959,7 @@ return function(Fx, part, tween, Blade)
 			local size = s.last and 6.2 or 3.6
 			local kk = math.clamp(s.r / 4, 0.7, 2)
 			task.delay(s.go, function()
-				local from = alive(rig) and (rig.frames[i % 2 == 1 and "armR" or "armL"] * CF(0, -2 * rig.scale, 0)).Position or s.a + V(0, 5, 0)
+				local from = alive(rig) and palm(rig, i % 2 == 1 and "R" or "L", 2) or s.a + V(0, 5, 0)
 				if focus then
 					Cine.punch(1.4)
 				end

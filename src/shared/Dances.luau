@@ -1,0 +1,673 @@
+-- УДАРЫ ВСЕХ ГЕРОЕВ: позы скиллов (кроме катсцен: forge и moonfall в Rig и Crew, tsunami в Titan). Приёмы и пометки: Moves.luau
+-- Углы: a рука вперёд и вверх, o в сторону, e локоть, i внутрь, l нога вперёд, k колено, s нога в сторону, f носок вниз,
+-- lean наклон вперёд, tw правое плечо вперёд, head взгляд вверх, y выше, z назад, yaw поворот влево, flip сальто назад, roll колесо влево,
+-- wp, wy, wr куда смотрит оружие (вверх, влево, вокруг себя) в осях героя.
+-- w: замах (сервер бьёт ровно в w, время не менять), e: момент из фигур скилла, self: чей это танец.
+return function(Rig, tools)
+	local K, DANCES, S, Moves = tools.K, tools.DANCES, tools.Shapes, tools.Moves
+	local PI, TAU = math.pi, math.pi * 2
+	local V = Vector3.new
+
+	-- стойка героя прямо сейчас: с неё танец начинается и в неё возвращается. more: полные обороты, накопленные за танец
+	local function stand(self, more)
+		local P = self and (self.titanOn and self:titanIdle(self.phase) or self.crewOn and self:crewIdle(self.phase)) or {}
+		P = table.clone(P)
+		for k, v in more or {} do
+			P[k] = v
+		end
+		return P
+	end
+	-- поза с правками
+	local function with(P, more)
+		P = table.clone(P)
+		for k, v in more do
+			P[k] = v
+		end
+		return P
+	end
+	local function dance(o, keys)
+		o.anime = true
+		for i, k in keys do
+			o[i] = k
+		end
+		return o
+	end
+
+	---------------------------------------------------------------------------
+	-- RUKKO (Epic): бьёт только ногами. Опорная ступня вкручивается, колено к груди, таз переворачивается, нога хлещет
+	-- Falling Bonfire: сжался и скрутился, сальто клубком, раскрылся вниз головой с ногой в небе, завис и рухнул пяткой
+	function DANCES.bonfire(w, _, self)
+		local up = w + S.FlipUp
+		local hit = up + S.FlipDown
+		local land = { y = -0.6, flip = TAU, lean = 0.78, head = 0.3, tw = -0.35, lR = 1.2, fR = 0.1, lL = -0.9, kL = 0.4, sL = 0.18, sR = 0.2, aR = 1.15, oR = 0.1, eR = 0.05, aL = -1.45, oL = 0.95, eL = 0.35, heat = 1 }
+		return dance({
+			chain = "leg", hit = hit, tool = "footR", free = hit + 0.8, hits = { { hit, 0.1, 1.5 } },
+			steps = { { w * 0.62, "L", 0.6 }, { w, "R", 1.2 }, { hit, "R", 2 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.62, { y = -0.5, z = 0.25, lean = 0.62, head = 0.3, tw = -0.7, aL = 0.5, oL = 0.25, eL = 1.5, aR = -0.85, oR = 0.45, eR = 0.8, lL = 0.75, lR = -0.6, sL = 0.16, sR = 0.2, heat = 0.7 }, "slow"),
+			K(w - 0.03, { y = -0.6, z = 0.3, lean = 0.78, head = 0.35, tw = -0.88, aL = 0.4, oL = 0.3, eL = 1.6, aR = -1.0, oR = 0.5, eR = 0.8, lL = 0.82, lR = -0.66, sL = 0.16, sR = 0.2, heat = 1 }, "slow"),
+			K(w + 0.12, { y = 1.9, flip = 0.45, lean = -0.35, tw = 0.1, head = 0.3, aL = 2.8, aR = 2.9, oL = 0.2, oR = 0.2, eL = 0.2, eR = 0.2, lL = -0.35, lR = -0.15, fL = -0.8, fR = -0.8, heat = 1 }, "out"),
+			K(w + S.FlipUp * 0.58, { y = 4.8, flip = PI * 1.05, lean = 0.55, tw = 0.35, aL = 1.3, aR = 1.3, oL = 0.15, oR = 0.15, eL = 1.9, eR = 1.9, lL = 2.2, lR = 2.1, kL = 2.3, kR = 2.3, heat = 1 }),
+			K(up, { y = 5.0, flip = TAU - 0.1, lean = -0.95, tw = 0.5, head = 0.1, lR = 2.75, kR = 0, fR = -0.6, lL = -0.35, kL = 0.9, sL = 0.1, aL = 0.3, oL = 1.5, eL = 0.2, aR = -0.5, oR = 1.3, eR = 0.3, heat = 1 }, "out"),
+			K(hit - 0.08, { y = 5.0, flip = TAU - 0.05, lean = -1.05, tw = 0.58, head = 0.1, lR = 2.85, kR = 0, fR = -0.6, lL = -0.4, kL = 1.0, sL = 0.1, aL = 0.35, oL = 1.55, eL = 0.2, aR = -0.55, oR = 1.35, eR = 0.3, heat = 1 }, "hold"),
+			K(hit, { y = -0.3, flip = TAU, lean = 0.7, tw = -0.5, head = 0.2, lR = 0.95, kR = 0, fR = 0.45, lL = -0.8, kL = 1.1, sL = 0.2, aL = -1.1, oL = 0.95, eL = 0.4, aR = -0.7, oR = 1.0, eR = 0.4, heat = 1 }, "snap"),
+			K(hit + 0.1, { y = -0.36, flip = TAU, lean = 0.74, tw = -0.52, head = 0.2, lR = 1.0, kR = 0, fR = 0.45, lL = -0.82, kL = 1.1, sL = 0.2, aL = -1.15, oL = 0.95, eL = 0.4, aR = -0.75, oR = 1.0, eR = 0.4, heat = 1 }, "hold"),
+			K(hit + 0.28, land, "over"),
+			K(hit + 0.6, with(land, { lean = 0.7, head = 0.42, heat = 0.9 }), "hold"),
+			K(hit + 1.0, { y = -0.02, flip = TAU, lean = -0.14, head = 0.12, tw = 0.28, aL = -0.12, oL = 0.3, eL = 0.95, iL = 1.2, aR = 0.95, oR = -0.05, eR = 2.0, iR = 0.55, sL = 0.12, sR = 0.16, lR = 0.2, kR = 0.16, heat = 0.5 }, "slow"),
+			K(hit + 1.4, stand(self, { flip = TAU }), "slow"),
+		})
+	end
+	-- Carnival Cyclone: закрутился штопором вниз, взмах, замер на руках с ногами в шпагате, потом вихрь и цветок
+	function DANCES.cyclone(w, e, self)
+		local snap, t0, t1 = w + 0.1, w + 0.2, e - 0.1
+		local revs = math.max(3, math.floor((t1 - t0) * 3.6 + 0.5))
+		local up = { roll = -PI, y = 1.35, oL = PI - 0.2, oR = PI - 0.2, aL = 0, aR = 0, sL = 1.25, sR = 1.25, lL = 0.35, lR = -0.35, fL = -0.8, fR = -0.8, head = 0.5, heat = 1 }
+		local keys = {
+			K(0, stand(self)),
+			K(w * 0.55, { y = -0.5, z = 0.1, lean = 0.5, tw = -0.8, roll = 0.2, head = 0.25, aL = 0.9, oL = -0.3, eL = 0.9, aR = -0.9, oR = 0.9, eR = 0.4, lL = 0.55, lR = -0.5, kL = 0.3, sL = 0.3, sR = 0.3, heat = 0.5 }, "slow"),
+			K(w - 0.06, { y = -0.58, z = 0.1, lean = 0.62, tw = -1.0, roll = 0.28, head = 0.3, aL = 1.0, oL = -0.35, eL = 1.0, aR = -1.05, oR = 1.0, eR = 0.4, lL = 0.6, lR = -0.55, kL = 0.35, sL = 0.32, sR = 0.32, heat = 0.7 }, "slow"),
+			-- ноги перелетают через голову и замирают
+			K(snap, with(up, { yaw = 0.5, tw = 0.15, sL = 1.4, sR = 1.4, lL = 0.5, lR = -0.5 }), "snap"),
+			K(snap + 0.09, with(up, { yaw = 0.6, tw = 0.15, sL = 1.38, sR = 1.38, lL = 0.5, lR = -0.5 }), "hold"),
+		}
+		for i = 1, 7 do
+			local f = i / 7
+			table.insert(keys, K(t0 + 0.05 + (t1 - t0 - 0.05) * f, with(up, { y = 1.35 + 0.1 * math.sin(i * 1.7), yaw = 0.6 + (TAU * revs - 0.6) * f ^ 1.5, sL = 0.95 + 0.3 * f, sR = 0.95 + 0.3 * f, lL = 0.3 * math.sin(i * 2.1), lR = -0.3 * math.sin(i * 2.1), roll = -PI + 0.06 * math.sin(i * 2.7) }), "lin"))
+		end
+		for _, k in {
+			-- поджал ноги и раскрылся цветком
+			K(e, with(up, { y = 1.45, yaw = TAU * revs + 1.2, sL = 1.62, sR = 1.62, lL = 0, lR = 0 }), "snap"),
+			K(e + 0.1, with(up, { y = 1.42, yaw = TAU * revs + 1.35, sL = 1.6, sR = 1.6, lL = 0, lR = 0 }), "hold"),
+			K(e + 0.32, { roll = -1.6 * PI, y = 1.5, yaw = TAU * revs + 2.8, oL = 2.0, oR = 2.0, aL = 0.6, aR = 0.6, sL = 0.5, sR = 0.5, lL = 1.2, lR = 1.2, kL = 1.9, kR = 1.9, heat = 0.8 }),
+			K(e + 0.52, { roll = -TAU, y = -0.55, yaw = TAU * (revs + 1), lean = 0.55, head = 0.25, tw = -0.4, aL = 0.9, oL = 0.7, eL = 0.4, aR = -0.8, oR = 0.9, eR = 0.4, lL = 0.7, lR = -0.6, sL = 0.25, sR = 0.25, heat = 0.6 }, "out"),
+			K(e + 0.9, { roll = -TAU, yaw = TAU * (revs + 1), lean = -0.1, head = 0.1, tw = -0.15, aR = 0.95, oR = -0.05, eR = 2.0, iR = 0.55, aL = -0.12, oL = 0.24, eL = 0.92, iL = 1.2, sL = 0.12, sR = 0.16, heat = 0.5 }, "slow"),
+			K(e + 1.4, stand(self, { roll = -TAU, yaw = TAU * (revs + 1) }), "slow"),
+		} do
+			table.insert(keys, k)
+		end
+		return dance({ chain = "leg", hit = snap, tool = "footR", free = e + 0.7, hits = { { snap, 0.09, 0.8 }, { e, 0.1, 1.2 } }, steps = { { w * 0.5, "R", 0.8 }, { e + 0.5, "L", 1.2 } } }, keys)
+	end
+	-- Three Suns: взлёт с разворота и три разных удара в воздухе: маховый сбоку, топор через голову, две ноги вниз
+	function DANCES.suns(w, _, self)
+		local L1 = w + S.SunGo
+		local L2, L3 = L1 + S.SunGap, L1 + 2 * S.SunGap
+		local H = S.Hover - 0.5
+		local float = { y = H, yaw = TAU, lean = 0.1, head = 0.05, lL = 0.25, kL = 0.8, lR = 0.75, kR = 1.5, aL = 0.5, oL = 0.7, eL = 1.0, aR = 0.2, oR = 0.8, eR = 1.0, heat = 1 }
+		return dance({
+			chain = "leg", hit = L1, tool = "footR", hits = { { L1, 0.08, 0.9 }, { L2, 0.08, 1 }, { L3, 0.1, 1.5 } },
+			steps = { { w * 0.55, "L", 0.7 }, { w - 0.16, "R", 1.5 }, { L3 + 1.12, "R", 1.5 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.5, { y = -0.55, lean = 0.6, head = 0.35, tw = 0.6, aL = -1.0, oL = 0.4, eL = 0.8, aR = 0.7, oR = 0.1, eR = 1.6, lL = -0.5, lR = 0.7, sL = 0.18, sR = 0.16, heat = 0.8 }, "slow"),
+			K(w - 0.2, { y = -0.6, lean = 0.7, head = 0.4, tw = 0.72, aL = -1.15, oL = 0.45, eL = 0.8, aR = 0.75, oR = 0.1, eR = 1.7, lL = -0.55, lR = 0.75, sL = 0.18, sR = 0.16, heat = 1 }, "slow"),
+			K(w, { y = H - 1.2, yaw = -0.4, lean = -0.2, head = 0.3, tw = -0.1, aL = 2.7, oL = 0.3, eL = 0.3, aR = 1.4, oR = 0.8, eR = 0.8, lL = 0.9, kL = 1.7, lR = -0.35, kR = 0.1, fR = -0.8, heat = 1 }, "out"),
+			-- колено к груди, таз ушёл назад
+			K(L1 - 0.22, { y = H, yaw = -0.7, tw = -0.75, lean = 0.15, roll = 0.1, head = 0.1, lR = 1.25, kR = 2.3, sR = 0.35, lL = -0.1, kL = 0.8, aL = 1.2, oL = 0.5, eL = 0.9, aR = -0.6, oR = 0.9, eR = 0.7, heat = 1 }, "slow"),
+			K(L1, { y = H + 0.25, yaw = TAU - 0.25, tw = 0.55, lean = -0.35, roll = 0.35, head = 0.1, lR = 1.6, sR = 0.75, kR = 0, fR = -0.5, lL = -0.35, kL = 1.3, aL = -0.6, oL = 1.1, eL = 0.4, aR = 0.9, oR = 0.8, eR = 0.8, heat = 1 }, "snap"),
+			K(L1 + 0.08, { y = H + 0.25, yaw = TAU - 0.15, tw = 0.6, lean = -0.37, roll = 0.35, head = 0.1, lR = 1.6, sR = 0.7, kR = 0, fR = -0.5, lL = -0.38, kL = 1.35, aL = -0.65, oL = 1.1, eL = 0.4, aR = 0.9, oR = 0.8, eR = 0.8, heat = 1 }, "hold"),
+			-- клубок через себя
+			K(L2 - 0.24, with(float, { y = H + 0.5, lean = 0.5, lL = 1.9, kL = 2.1, lR = 1.9, kR = 2.1, aL = 1.1, eL = 1.8, oL = 0.1, aR = 1.1, eR = 1.8, oR = 0.1 })),
+			K(L2 - 0.09, with(float, { y = H + 1.1, flip = -PI * 1.25, lean = 0.3, lL = 1.4, kL = 1.8, lR = 2.6, kR = 0.6, aL = 1.0, eL = 1.2, aR = 1.0, eR = 1.2 }), "lin"),
+			K(L2, { y = H + 0.2, yaw = TAU, flip = -TAU + 0.35, tw = -0.5, lean = 0.45, head = 0.25, lR = 1.1, kR = 0, fR = 0.3, lL = -0.7, kL = 1.4, aL = -1.2, aR = -0.5, oL = 0.9, oR = 1.2, eL = 0.3, eR = 0.3, heat = 1 }, "lin"),
+			K(L2 + 0.08, { y = H + 0.15, yaw = TAU, flip = -TAU + 0.25, tw = -0.52, lean = 0.48, head = 0.25, lR = 1.05, kR = 0, fR = 0.3, lL = -0.72, kL = 1.4, aL = -1.25, aR = -0.55, oL = 0.9, oR = 1.2, eL = 0.3, eR = 0.3, heat = 1 }, "hold"),
+			-- обе коленки к груди, руки вверх, и вниз двумя пятками
+			K(L3 - 0.2, { y = H + 1.1, yaw = TAU, flip = -TAU, lean = 0.45, tw = 0.45, head = -0.1, lL = 2.2, lR = 2.2, kL = 2.4, kR = 2.4, aL = 2.7, aR = 2.7, oL = 0.35, oR = 0.35, eL = 0.5, eR = 0.5, heat = 1 }, "slow"),
+			K(L3 - 0.08, { y = H + 1.2, yaw = TAU, flip = -TAU, lean = 0.52, tw = 0.5, head = -0.15, lL = 2.3, lR = 2.3, kL = 2.5, kR = 2.5, aL = 2.8, aR = 2.8, oL = 0.35, oR = 0.35, eL = 0.5, eR = 0.5, heat = 1 }, "slow"),
+			K(L3, { y = H - 0.3, yaw = TAU, flip = -TAU, lean = -0.45, tw = -0.15, head = -0.45, lL = 0.45, lR = 0.6, kL = 0, kR = 0, sL = 0.08, sR = 0.08, fL = 0.35, fR = 0.35, aL = -0.9, aR = -0.9, oL = 0.9, oR = 0.9, eL = 0.2, eR = 0.2, heat = 1 }, "snap"),
+			K(L3 + 0.1, { y = H - 0.3, yaw = TAU, flip = -TAU, lean = -0.48, tw = -0.15, head = -0.45, lL = 0.45, lR = 0.6, kL = 0, kR = 0, sL = 0.08, sR = 0.08, fL = 0.35, fR = 0.35, aL = -0.95, aR = -0.95, oL = 0.92, oR = 0.92, eL = 0.2, eR = 0.2, heat = 1 }, "hold"),
+			K(L3 + 0.42, { y = H + 0.5, yaw = TAU, flip = -TAU, lean = -0.25, tw = 0.3, head = 0.2, lL = 0.7, kL = 1.5, lR = -0.25, kR = 0.2, fR = -0.7, oL = 1.25, oR = 1.25, aL = 0.2, aR = 0.2, eL = 0.5, eR = 0.5, heat = 1 }, "over"),
+			K(L3 + 0.62, { y = H + 0.3, yaw = TAU, flip = -TAU, lean = -0.2, tw = 0.3, head = 0.15, lL = 0.65, kL = 1.4, lR = -0.2, kR = 0.25, fR = -0.7, oL = 1.15, oR = 1.15, aL = 0.2, aR = 0.2, eL = 0.5, eR = 0.5, heat = 1 }, "hold"),
+			K(L3 + 1.12, { y = -0.6, yaw = TAU, flip = -TAU, lean = 0.6, head = 0.2, tw = -0.4, lR = 1.0, lL = -0.75, sL = 0.14, sR = 0.14, aR = 0.9, oR = 0.15, eR = 0.3, aL = -1.2, oL = 0.8, eL = 0.4, heat = 0.8 }, "snap"),
+			K(L3 + 1.4, { y = -0.5, z = -0.3, yaw = TAU, flip = -TAU, lean = 0.45, head = 0.2, tw = -0.3, lR = 0.9, lL = -0.65, sL = 0.14, sR = 0.14, aR = 0.7, oR = 0.2, eR = 0.5, aL = -0.9, oL = 0.7, eL = 0.5, heat = 0.6 }, "hold"),
+			K(L3 + 1.95, stand(self, { yaw = TAU, flip = -TAU }), "slow"),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- BRANNOK (Legendary): ходячий вулкан. Замах почти незаметен: голова вниз, плечо проседает, кулак закрывается. Потом один короткий удар всем весом
+	-- Slag Shot
+	function DANCES.slag(w, _, self)
+		local coil = { y = -0.26, z = 0.12, lean = 0.12, head = -0.3, tw = -0.62, aR = -0.55, oR = 0.22, eR = 1.75, iR = 0.2, aL = 0.4, oL = 0.18, eL = 0.8, iL = 0.35, lL = 0.22, lR = -0.32, sL = 0.17, sR = 0.2, heat = 1 }
+		local blow = { y = -0.4, z = -1.0, lean = 0.5, head = -0.1, tw = 0.82, aR = 1.42, oR = -0.12, eR = 0, iR = 0, xR = 0.7, aL = -0.5, oL = 0.28, eL = 1.2, iL = 0.2, lL = 0.95, lR = -0.75, sL = 0.16, sR = 0.2, heat = 1 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistR", quiet = true, free = w + 0.5, hits = { { w, 0.12, 2 } }, steps = { { w - 0.015, "L", 2 } }, mag = { w * 0.45, w + 0.5, "R" },
+			smear = { { w - 0.05, w + 0.06, "fistR", "FFE08A", "FF4A0E", 1.6 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.5, { y = -0.12, lean = 0.08, head = -0.42, tw = -0.3, aR = -0.12, oR = 0.18, eR = 0.9, iR = 0.3, aL = 0.12, oL = 0.17, eL = 0.4, iL = 0.35, lL = 0.08, lR = -0.12, sL = 0.14, sR = 0.15, heat = 0.7 }, "slow"),
+			K(w - 0.07, coil, "slow"),
+			K(w, blow, "snap"),
+			K(w + 0.12, with(blow, { tw = 0.86, lean = 0.53, xR = 0.45 }), "hold"),
+			K(w + 0.45, with(blow, { y = -0.36, tw = 0.74, lean = 0.42, head = 0.02, aR = 1.32, eR = 0.12, xR = 0 }), "slow"),
+			K(w + 1.15, stand(self), "slow"),
+		})
+	end
+	-- Molten Crawl: просто оседает, не сгибаясь. Вылетает из лужи одним восходящим ударом
+	function DANCES.crawl(w, e, self)
+		local top = e + 0.12
+		return dance({
+			chain = "arm", hit = top, tool = "fistR", free = e + 0.75, hits = { { top, 0.12, 2 } }, steps = { { e + 0.52, "L", 2 }, { e + 0.52, "R", 2 } }, mag = { e - 0.3, e + 0.8, "R", e - 0.05 },
+			smear = { { e, top + 0.05, "fistR", "FFE08A", "FF4A0E", 1.8 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.8, { y = -0.3, lean = 0.12, head = -0.5, aL = 0.05, aR = 0.05, oL = 0.2, oR = 0.2, eL = 0.25, eR = 0.25, sL = 0.2, sR = 0.2, heat = 1 }, "slow"),
+			K(w + 0.15, { y = -0.6, lean = 0.3, head = -0.7, aL = 0.1, aR = 0.1, oL = 0.35, oR = 0.35, eL = 0.1, eR = 0.1, sL = 0.35, sR = 0.35, heat = 1 }, "slow"),
+			K(e - 0.2, { y = -0.6, lean = 0.7, head = -0.2, tw = -0.8, aL = 0.7, oL = 0.3, eL = 1.2, aR = -0.8, oR = 0.2, eR = 1.9, lL = 0.6, lR = -0.4, kL = 0.6, sL = 0.25, sR = 0.25, heat = 1 }, "slow"),
+			K(e - 0.03, { y = -0.6, lean = 0.78, head = -0.1, tw = -0.95, aL = 0.75, oL = 0.3, eL = 1.2, aR = -0.95, oR = 0.2, eR = 2.0, lL = 0.65, lR = -0.45, kL = 0.6, sL = 0.25, sR = 0.25, heat = 1 }, "slow"),
+			K(top, { y = 2.6, z = -0.3, lean = -0.3, head = 0.4, tw = 0.7, aR = 2.95, oR = -0.05, eR = 0.05, xR = 0.7, aL = -0.5, oL = 0.3, eL = 1.3, lR = 1.0, kR = 1.4, lL = -0.25, kL = 0.15, fL = -0.7, sL = 0.1, sR = 0.1, heat = 1 }, "snap"),
+			K(top + 0.12, { y = 2.75, z = -0.3, lean = -0.33, head = 0.42, tw = 0.74, aR = 2.98, oR = -0.05, eR = 0.05, xR = 0.5, aL = -0.52, oL = 0.3, eL = 1.3, lR = 1.0, kR = 1.45, lL = -0.28, kL = 0.15, fL = -0.7, sL = 0.1, sR = 0.1, heat = 1 }, "hold"),
+			K(e + 0.52, { y = -0.55, z = -0.2, lean = 0.42, head = -0.1, tw = -0.1, aR = 0.5, oR = 0.45, eR = 0.7, aL = 0.4, oL = 0.45, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.34, sR = 0.34, heat = 1 }, "snap"),
+			K(e + 0.68, { y = -0.52, z = -0.2, lean = 0.4, head = 0.1, tw = -0.1, aR = 0.45, oR = 0.42, eR = 0.75, aL = 0.38, oL = 0.42, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.34, sR = 0.34, heat = 1 }, "hold"),
+			K(e + 1.4, stand(self), "slow"),
+		})
+	end
+	-- Dozen Cinders: ноги вросли, кулаки по очереди бьют в небо одними плечами. Потом медленно поднял обе руки и вбил кулаки вниз: куски падают
+	function DANCES.rain(w, _, self)
+		local G = S.LobGap
+		local keys = {
+			K(0, stand(self)),
+			K(w * 0.6, { y = -0.34, lean = 0.28, head = -0.45, tw = -0.55, aR = -0.4, oR = 0.3, eR = 1.8, aL = 0.3, oL = 0.25, eL = 1.5, sL = 0.28, sR = 0.28, lL = 0.12, lR = -0.14, heat = 0.8 }, "slow"),
+			K(w - 0.1, { y = -0.42, lean = 0.34, head = -0.5, tw = -0.7, aR = -0.2, oR = 0.3, eR = 2.0, aL = 0.4, oL = 0.25, eL = 1.6, sL = 0.3, sR = 0.3, lL = 0.14, lR = -0.16, heat = 1 }, "slow"),
+		}
+		for i = 0, 11 do
+			local R = i % 2 == 0
+			local a, b = R and "R" or "L", R and "L" or "R"
+			local P = { y = -0.22, lean = -0.16, head = 0.42, tw = (R and 1 or -1) * 0.42, sL = 0.3, sR = 0.3, lL = 0.12, lR = -0.12, heat = 1,
+				["a" .. a] = 2.75, ["o" .. a] = 0.05, ["e" .. a] = 0.05, ["x" .. a] = 0.5, ["a" .. b] = 1.0, ["o" .. b] = 0.35, ["e" .. b] = 2.0 }
+			local t = w + i * G
+			-- первый кулак стоит чуть дольше: его видно лучше всех
+			table.insert(keys, K(i == 1 and t + 0.04 or t, P, i == 0 and "snap" or "slow"))
+			table.insert(keys, K(t + G * (i == 0 and 0.85 or i == 1 and 0.55 or 0.3), with(P, { lean = -0.18 }), "hold"))
+		end
+		local t = w + 11 * G
+		for _, k in {
+			K(t + 0.42, { y = 0.02, lean = -0.3, head = 0.5, tw = 0, aL = 2.5, oL = 0.85, eL = 0.35, aR = 2.5, oR = 0.85, eR = 0.35, sL = 0.3, sR = 0.3, heat = 1 }, "slow"),
+			K(t + 0.6, { y = 0.04, lean = -0.35, head = 0.52, tw = 0, aL = 2.65, oL = 0.8, eL = 0.4, aR = 2.65, oR = 0.8, eR = 0.4, sL = 0.3, sR = 0.3, heat = 1 }, "hold"),
+			K(t + 0.7, { y = -0.55, lean = 0.6, head = -0.35, tw = 0, aL = 0.65, oL = 0.25, eL = 0.3, aR = 0.65, oR = 0.25, eR = 0.3, sL = 0.34, sR = 0.34, lL = 0.2, lR = -0.2, heat = 1 }, "snap"),
+			K(t + 0.85, { y = -0.55, lean = 0.62, head = -0.35, tw = 0, aL = 0.62, oL = 0.25, eL = 0.3, aR = 0.62, oR = 0.25, eR = 0.3, sL = 0.34, sR = 0.34, lL = 0.2, lR = -0.2, heat = 1 }, "hold"),
+			K(t + 1.5, stand(self), "slow"),
+		} do
+			table.insert(keys, k)
+		end
+		return dance({ chain = "arm", hit = w, tool = "fistR", quiet = true, hits = { { w, 0.05, 1 }, { t + 0.7, 0.14, 2 } }, steps = { { w - 0.02, "L", 1.4 }, { w - 0.02, "R", 1.4 }, { t + 0.7, "L", 1.6 }, { t + 0.7, "R", 1.6 } }, mag = { w * 0.35, t + 0.9, "LR" } }, keys)
+	end
+
+	---------------------------------------------------------------------------
+	-- SELKA (Legendary): почти ничего не делает. Прислушался, большим пальцем вытолкнул клинок на палец, один короткий разрез, медленно убрал меч
+	-- ножны у левого бедра, концом назад. Правая рука на рукояти
+	local function iai(more)
+		return with({ y = -0.08, lean = 0.12, head = -0.2, tw = 0.45, aL = 0.3, oL = 0.1, eL = 1.15, iL = 0.35, wpL = -0.3, wyL = 2.35, aR = 0.7, oR = -0.42, eR = 1.25, iR = 0.45, wpR = 0.2, wyR = 2.85, lL = -0.08, lR = 0.14, sL = 0.08, sR = 0.1, out = 0 }, more or {})
+	end
+	-- Needle Tide
+	function DANCES.needles(w, _, self)
+		local lift, click = w + S.LiftUp, w + S.NeedleAt
+		-- снизу слева вверх направо: рука и клинок одной линией, это видно с любой стороны
+		local cut = iai({ y = -0.26, z = -0.7, lean = 0.1, head = -0.2, tw = -0.32, aR = 2.05, oR = 0.35, eR = 0.02, iR = 0, wpR = 0.8, wyR = -0.3, wrR = 1.2, lR = 0.78, lL = -0.6, sR = 0.16, out = 1, heat = 1 })
+		return dance({
+			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { click, 0.05, 0.4 } }, steps = { { w - 0.02, "R", 0.8 } },
+			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, lift + 0.3, "draw" }, { lift + 0.3, click + 0.75, "iai" } },
+			smear = { { w - 0.05, w + 0.08, "blade", "FFFFFF", "8A35F5" } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.3, iai({ head = -0.05, tw = 0.12, y = -0.05 }), "slow"),
+			-- слушает: голова к плечу, всё замерло
+			K(w * 0.52, iai({ head = -0.28, tw = 0.34, roll = 0.05, heat = 0.4 }), "slow"),
+			K(w * 0.58, iai({ head = -0.28, tw = 0.35, roll = 0.05, out = 0.07, heat = 0.6 }), "out"),
+			K(w - 0.06, iai({ y = -0.14, head = -0.3, tw = 0.42, roll = 0.05, out = 0.07, heat = 1 }), "hold"),
+			K(w, cut, "snap"),
+			K(w + 0.12, with(cut, { tw = -0.4 }), "hold"),
+			K(lift, with(cut, { z = -0.6, tw = -0.28, aR = 1.95, wpR = 0.72 }), "hold"),
+			-- пока обломки висят, клинок медленно идёт в ножны
+			K(lift + 0.3, iai({ y = -0.1, z = -0.1, head = -0.3, tw = 0.05, aR = 1.2, oR = -0.1, eR = 0.9, wpR = -0.25, wyR = 2.35, out = 0.5, heat = 0.9 }), "slow"),
+			K(click - 0.1, iai({ head = -0.32, tw = 0.24, out = 0.12, heat = 0.8 }), "slow"),
+			K(click, iai({ head = -0.36, tw = 0.28, out = 0, heat = 1 }), "snap"),
+			K(click + 0.7, iai({ head = -0.3, tw = 0.24, heat = 0.6 }), "hold"),
+			K(click + 1.3, stand(self), "slow"),
+		})
+	end
+	-- Undertow Throw: стукнул тростью о землю, поднял её, как дирижёр: над ней собирается чёрный шар. Склонил трость, и шар полетел
+	function DANCES.shoal(w, _, self)
+		local a, b = w + S.ShoalHold, w + S.ShoalHold + S.ShoalFly
+		local up = { y = 0, lean = -0.1, head = -0.1, tw = -0.55, aR = 2.35, oR = 0.2, eR = 0.45, wpR = 1.35, wyR = -0.1, aL = 0.05, oL = 0.18, eL = 0.4, iL = 0.3, lL = 0.15, lR = -0.12, sL = 0.08, sR = 0.1, heat = 1 }
+		local throw = { y = -0.18, z = -0.5, lean = 0.24, head = -0.24, tw = 0.42, aR = 1.4, oR = -0.05, eR = 0.05, wpR = -0.05, wyR = 0.05, aL = -0.2, oL = 0.25, eL = 0.5, iL = 0.2, lL = 0.42, lR = -0.36, sL = 0.1, sR = 0.14, heat = 1 }
+		return dance({
+			chain = "arm", hit = a, tool = "fistR", quiet = true, hits = { { w, 0.05, 0.3 }, { a, 0.12, 0.8 } }, steps = { { w - 0.01, "R", 0.9 }, { a - 0.02, "L", 0.9 } },
+			smear = { { a - 0.05, a + 0.07, "fistR", "E6CCFF", "5A16B8", 1.4 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.6, stand(self, { y = 0, lean = 0, head = 0, aR = 1.0, eR = 1.1, wpR = -1.35, wyR = -0.1 }), "slow"),
+			K(w, stand(self, { y = -0.14, lean = 0.12, head = -0.2, aR = 0.4, eR = 0.6, wpR = -1.3, wyR = -0.1 }), "snap"),
+			K(w + 0.1, stand(self, { y = -0.14, lean = 0.12, head = -0.2, aR = 0.4, eR = 0.6, wpR = -1.3, wyR = -0.1 }), "hold"),
+			K(w + 0.45, up, "slow"),
+			K(a - 0.08, with(up, { lean = -0.15, tw = -0.7, aR = 2.6, eR = 0.6, wpR = 1.75, head = -0.05 }), "slow"),
+			K(a, throw, "snap"),
+			K(a + 0.12, with(throw, { tw = 0.44, lean = 0.26 }), "hold"),
+			K(b + 0.1, with(throw, { tw = 0.36, lean = 0.2, aR = 1.3 }), "hold"),
+			K(b + 0.8, stand(self), "slow"),
+		})
+	end
+	-- Drifting Skerry: поднял трость и один раз ударил ею о землю. Пласт земли вырвался, а он стоит, обе ладони на трости
+	local function onCane(more)
+		return with({ y = -0.04, lean = 0.05, head = -0.05, tw = 0, aR = 0.72, oR = -0.18, eR = 0.75, iR = 0.25, aL = 0.72, oL = -0.18, eL = 0.75, iL = 0.25, wpR = -1.5, wyR = 0, sL = 0.17, sR = 0.17, heat = 0.7 }, more or {})
+	end
+	Rig.onCane = onCane
+	function DANCES.skerry(w, _, self)
+		return dance({
+			chain = "arm", hit = w, tool = "fistR", quiet = true, hits = { { w, 0.12, 1.2 } }, steps = { { w, "R", 1.6 }, { w, "L", 1.6 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.55, onCane({ y = 0.02, lean = -0.08, head = 0.05, tw = -0.3, aR = 1.75, eR = 1.0, aL = 1.55, eL = 1.0, wpR = -1.45 }), "slow"),
+			K(w - 0.06, onCane({ y = 0.03, lean = -0.12, head = 0.06, tw = -0.38, aR = 1.9, eR = 1.0, aL = 1.7, eL = 1.0, wpR = -1.45 }), "hold"),
+			K(w, onCane({ y = -0.3, lean = 0.22, head = -0.25, tw = 0.1, aR = 0.6, aL = 0.6, heat = 1 }), "snap"),
+			K(w + 0.12, onCane({ y = -0.3, lean = 0.23, head = -0.25, tw = 0.1, aR = 0.6, aL = 0.6, heat = 1 }), "hold"),
+			K(w + 0.95, onCane(), "slow"),
+		})
+	end
+	function DANCES.skerrydrop(w)
+		local down = onCane({ y = -0.6, lean = 0.5, head = -0.35, tw = 0.15, aR = 0.95, aL = 0.95, eR = 0.45, eL = 0.45, lL = 0.95, lR = -0.7, sL = 0.18, sR = 0.2, wpR = -1.35, heat = 1 })
+		return dance({ chain = "arm", hit = w, tool = "fistR", quiet = true, hits = { { w, 0.14, 2 } }, steps = { { w, "L", 2 }, { w, "R", 2 } } }, {
+			K(0, onCane()),
+			K(w * 0.55, onCane({ y = 0.05, lean = -0.18, head = -0.1, tw = -0.25, aR = 2.0, aL = 1.8, eR = 0.9, eL = 0.9, heat = 1 }), "out"),
+			K(w - 0.06, onCane({ y = 0.05, lean = -0.2, head = -0.1, tw = -0.28, aR = 2.1, aL = 1.9, eR = 0.9, eL = 0.9, heat = 1 }), "hold"),
+			K(w, down, "snap"),
+			K(w + 0.45, with(down, { lean = 0.46 }), "hold"),
+			K(w + 1.1, onCane({ heat = 0.4 }), "slow"),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- BOZZO (Common): резиновый и весёлый. Скручивается, как резинка, на отдаче чуть не падает, руки щёлкают обратно и раскручивают его
+	-- Twin Spring Cannon: руки рисует Fx.stretch, они бьют в w + 0.1
+	function DANCES.cannon(w, _, self)
+		local hit = w + 0.1
+		return dance({
+			chain = "arm", hit = hit, tool = "fistR", free = hit + 0.42, hits = { { hit, 0.08, 1.2 } }, steps = { { w * 0.5, "R", 0.6 }, { hit - 0.02, "L", 1.2 } }, cam = { { hit, 4 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.6, { y = -0.42, z = 0.5, lean = -0.4, head = 0.3, tw = 0.6, sL = 0.26, sR = 0.26, lL = 0.75, lR = -0.4, kR = 0.4, aL = -1.2, aR = -1.3, oL = 0.35, oR = 0.35 }, "slow"),
+			K(w, { y = -0.55, z = 0.75, lean = -0.6, head = 0.4, tw = 0.8, sL = 0.28, sR = 0.28, lL = 0.95, lR = -0.4, kR = 0.7, aL = -1.5, aR = -1.6, oL = 0.35, oR = 0.35 }, "slow"),
+			-- летит за своими кулаками: задняя нога отрывается от земли
+			K(hit, { y = 0.12, z = -1.35, lean = 0.95, head = 0.55, tw = -0.15, sL = 0.12, sR = 0.2, lL = 0.95, kL = 0.6, lR = -1.25, kR = 0.5, fR = -0.7, aL = 2.0, aR = 2.0, oL = 0.05, oR = 0.05 }, "snap"),
+			K(hit + 0.08, { y = 0.1, z = -1.42, lean = 1.0, head = 0.55, tw = -0.17, sL = 0.12, sR = 0.2, lL = 0.95, kL = 0.6, lR = -1.32, kR = 0.5, fR = -0.7, aL = 2.05, aR = 2.05, oL = 0.05, oR = 0.05 }, "hold"),
+			-- руки вернулись и закрутили волчком на одной ноге
+			K(hit + 0.4, { y = 0.25, z = -0.5, lean = -0.3, head = 0.1, yaw = PI * 1.1, tw = 0.5, aL = 0.3, aR = 0.3, oL = 1.35, oR = 1.35, eL = 0.1, eR = 0.1, lL = 0.1, lR = 0.9, kR = 1.7, sL = 0.05, sR = 0.2 }, "out"),
+			K(hit + 0.68, { y = -0.3, z = -0.1, lean = 0.25, head = 0.1, yaw = TAU + 0.35, tw = 0.3, roll = 0.15, aL = 0.4, aR = 0.4, oL = 1.3, oR = 1.1, eL = 0.4, eR = 0.4, lL = 0.35, lR = -0.35, kL = 0.3, sL = 0.3, sR = 0.3 }, "slow"),
+			K(hit + 1.0, stand(self, { yaw = TAU }), "over"),
+		})
+	end
+	-- Heel Quake: нога уходит в небо, он качается на второй, как на ходуле, и хлещет ею вниз
+	function DANCES.stomp(w, _, self)
+		local hit = w + 0.1
+		return dance({
+			chain = "leg", hit = hit, tool = "footR", free = hit + 0.4, hits = { { hit, 0.1, 1.6 } }, steps = { { w * 0.4, "L", 0.7 }, { hit, "R", 2 } }, cam = { { hit, 5 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.45, { y = -0.35, lean = 0.35, head = 0.2, tw = -0.55, sL = 0.16, sR = 0.14, lL = 0.35, lR = -0.6, kL = 0.6, kR = 0.5, aL = 1.2, aR = -0.9, oL = 0.4, oR = 0.6, eL = 0.8, eR = 0.6 }, "slow"),
+			K(w - 0.08, { y = 0.1, z = 0.35, lean = -0.85, head = 0.6, tw = 0.55, sL = 0.1, lL = 0.2, kL = 0, lR = 2.6, aL = 0.3, aR = -0.2, oL = 1.5, oR = 1.6, eL = 0.2, eR = 0.2 }, "out"),
+			-- завис: колеблется на одной ноге
+			K(w + 0.02, { y = 0.12, z = 0.45, lean = -0.95, head = 0.65, tw = 0.62, roll = 0.08, sL = 0.1, lL = 0.25, lR = 2.75, aL = 0.6, aR = 0.1, oL = 1.55, oR = 1.65, eL = 0.2, eR = 0.2 }, "hold"),
+			K(hit, { y = -0.55, z = -0.6, lean = 0.75, head = 0.1, tw = -0.3, sL = 0.24, sR = 0.1, lL = -0.75, kL = 0.7, lR = 1.05, aL = -1.0, aR = -0.8, oL = 0.9, oR = 0.9, eL = 0.2, eR = 0.2 }, "snap"),
+			K(hit + 0.1, { y = -0.58, z = -0.62, lean = 0.8, head = 0.1, tw = -0.32, sL = 0.24, sR = 0.1, lL = -0.78, kL = 0.7, lR = 1.08, aL = -1.1, aR = -0.9, oL = 0.95, oR = 0.95, eL = 0.2, eR = 0.2 }, "hold"),
+			-- отскочил от земли, как мячик
+			K(hit + 0.32, { y = 0.9, z = -0.2, lean = -0.15, head = 0.2, tw = 0.2, aL = 1.9, aR = 1.9, oL = 0.9, oR = 0.9, eL = 0.5, eR = 0.5, lL = 0.9, lR = 0.7, kL = 1.6, kR = 1.3, sL = 0.2, sR = 0.2 }, "out"),
+			K(hit + 0.52, { y = -0.4, lean = 0.2, tw = 0.1, aL = 0.4, aR = 0.4, oL = 0.9, oR = 0.9, eL = 0.8, eR = 0.8, sL = 0.3, sR = 0.3, lL = 0.2, lR = -0.2 }, "slow"),
+			K(hit + 0.85, stand(self), "over"),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- TAZO (Common): тишина и один разрез. Замер спиной к следу, клинок щёлкнул в ножнах
+	-- Gale Crescent: низкая стойка, левая ладонь на чёрной рукояти, задержал дыхание, шаг-разрез с разворотом, застыл
+	function DANCES.crescent(w, _, self)
+		local hit = w + S.CutT
+		local coil = { y = -0.55, z = 0.35, lean = 0.45, head = 0.3, tw = -0.85, aL = 0.92, oL = -0.62, eL = 0.8, iL = 0.2, aR = -0.5, oR = 0.3, eR = 1.0, lL = 0.8, lR = -0.72, sL = 0.16, sR = 0.26, wpL = -0.5, wyL = -2.7, wrL = -0.8 }
+		local back = { y = -0.5, z = -1.7, yaw = 2.35, lean = 0.34, head = -0.3, tw = 0.55, aL = 0.9, oL = 1.15, eL = 0.05, aR = -0.7, oR = 0.5, eR = 0.5, lL = -0.72, lR = 0.85, sL = 0.24, sR = 0.16, wpL = -0.12, wyL = 1.9, wrL = -1.5 }
+		return dance({
+			chain = "arm", hit = hit, tool = "bladeL", free = w + 0.55, hold = { w - 0.02, w + 1.0, "left" }, hits = { { hit, 0.12, 0.8 } }, steps = { { w * 0.55, "R", 0.5 }, { hit - 0.03, "R", 1.2 } }, cam = { { hit, 3 } },
+			smear = { { w + 0.02, hit + 0.06, "bladeL", "FFFFFF", "7FCF5A" } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.55, with(coil, { y = -0.48, tw = -0.7, lean = 0.36 }), "slow"),
+			K(w + 0.03, coil, "slow"),
+			K(hit - 0.03, { y = -0.52, z = -1.1, yaw = 0.7, lean = 0.36, head = 0.1, tw = 0.35, aL = 1.4, oL = 0.35, eL = 0.05, aR = -0.7, oR = 0.5, eR = 0.6, lL = -0.2, lR = 0.95, sL = 0.18, sR = 0.2, wpL = 0.02, wyL = 0.5, wrL = -1.5 }, "lin"),
+			K(hit, { y = -0.52, z = -1.5, yaw = 1.3, lean = 0.34, head = 0, tw = 0.6, aL = 1.3, oL = 0.8, eL = 0.02, aR = -0.75, oR = 0.5, eR = 0.55, lL = -0.6, lR = 0.95, sL = 0.22, sR = 0.18, wpL = 0.05, wyL = 1.4, wrL = -1.5 }, "lin"),
+			K(hit + 0.11, { y = -0.52, z = -1.55, yaw = 1.36, lean = 0.35, head = 0, tw = 0.63, aL = 1.28, oL = 0.86, eL = 0.02, aR = -0.78, oR = 0.5, eR = 0.55, lL = -0.62, lR = 0.95, sL = 0.22, sR = 0.18, wpL = 0.05, wyL = 1.5, wrL = -1.5 }, "hold"),
+			-- довернулся спиной к цели и стоит
+			K(hit + 0.32, back, "slow"),
+			K(w + 0.72, with(back, { y = -0.46 }), "hold"),
+			K(w + 0.98, { y = -0.15, z = -0.9, yaw = TAU - 1.6, lean = 0.16, head = -0.15, tw = -0.55, aL = 0.95, oL = -0.55, eL = 0.8, iL = 0.2, aR = -0.1, oR = 0.3, eR = 0.8, lL = 0.2, lR = -0.2, sL = 0.17, sR = 0.2, wpL = -0.5, wyL = -2.6, wrL = -0.6 }, "slow"),
+			K(w + 1.35, stand(self, { yaw = TAU }), "slow"),
+		})
+	end
+	-- Twin Cross Cut: три клинка. Скрестил руки за головой, пролёт низом, руки раскрылись, и на колено
+	function DANCES.cross(w, _, self)
+		local open = { y = -0.6, z = -1.2, lean = 0.92, head = 0.55, tw = 0.35, aL = -0.1, oL = 1.25, eL = 0.05, aR = -0.1, oR = 1.25, eR = 0.05, lL = 1.15, kL = 0.2, lR = -1.0, sL = 0.12, sR = 0.2, wpR = 0.35, wyR = -2.2, wrR = 1.0, wpL = 0.35, wyL = 2.2, wrL = -1.0 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistR", free = w + 0.5, hold = { 0.05, w + 0.85, "cross" }, hits = { { w, 0.12, 1.1 } }, steps = { { w * 0.5, "R", 0.6 }, { w - 0.02, "L", 1.4 } }, cam = { { w, 3 } },
+			smear = { { w - 0.05, w + 0.08, "blade", "FFFFFF", "7FCF5A" }, { w - 0.05, w + 0.08, "bladeL", "FFFFFF", "B03048" } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.62, { y = -0.35, z = 0.55, lean = -0.25, head = 0.15, tw = -0.5, aL = 2.0, oL = -0.45, eL = 0.9, aR = 2.0, oR = -0.45, eR = 0.9, lL = 0.75, lR = -0.5, kR = 0.3, sL = 0.15, sR = 0.22, wpR = 1.5, wyR = 1.4, wrR = 0.8, wpL = 1.5, wyL = -1.4, wrL = -0.8 }, "slow"),
+			K(w - 0.1, { y = -0.4, z = 0.65, lean = -0.3, head = 0.18, tw = -0.58, aL = 2.0, oL = -0.48, eL = 0.95, aR = 2.1, oR = -0.48, eR = 0.95, lL = 0.82, lR = -0.52, kR = 0.35, sL = 0.15, sR = 0.22, wpR = 1.6, wyR = 1.4, wrR = 0.8, wpL = 1.6, wyL = -1.4, wrL = -0.8 }, "slow"),
+			K(w, open, "snap"),
+			K(w + 0.12, with(open, { lean = 0.96, tw = 0.38 }), "hold"),
+			K(w + 0.5, with(open, { y = -0.6, lean = 0.7, head = 0.1, tw = 0.25 }), "slow"),
+			K(w + 0.95, stand(self, { y = -0.05, aR = 0.5, oR = 0.35, eR = 0.8, aL = 0.5, oL = 0.35, eL = 0.8, wpR = -0.5, wpL = -0.5, wyR = -1.2, wyL = 1.2 }), "slow"),
+			K(w + 1.15, stand(self), "slow"),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- SKARN (Rare): театральный фехтовальщик. Поклон, длинный выпад, застыл, крутанул клинок, тронул цилиндр
+	function DANCES.lunge(w, _, self)
+		local far = { y = -0.6, z = -1.5, lean = 0.62, tw = 0.8, head = 0.3, aR = 1.75, oR = -0.18, eR = 0, xR = 0.45, wpR = 0.02, wyR = 0, aL = -0.85, oL = 0.8, eL = 0.05, wpL = 0.35, wyL = 2.7, lL = -1.05, lR = 1.2, sL = 0.12, sR = 0.06 }
+		return dance({
+			chain = "arm", hit = w, tool = "blade", free = w + 0.5, hold = { 0.03, w + 0.8, "draw" }, hits = { { w, 0.12, 0.7 } }, steps = { { w - 0.02, "R", 1 } }, cam = { { w, 3 } },
+			spin = { w + 0.42, w + 0.66, 2, V(1, 0, 0) }, smear = { { w - 0.05, w + 0.07, "blade", "FFFFFF", "9A6AE0" } },
+		}, {
+			K(0, stand(self)),
+			-- короткий поклон, клинок отведён
+			K(w * 0.5, { y = -0.12, z = 0.3, lean = 0.45, tw = -0.45, head = -0.25, aR = 0.3, oR = 0.45, eR = 1.9, wpR = 0.1, wyR = 0.1, aL = 0.7, oL = 0.05, eL = 1.6, iL = 0.5, wpL = 0.4, wyL = -0.8, lL = -0.25, lR = 0.3, sL = 0.12, sR = 0.12 }, "slow"),
+			K(w - 0.08, { y = -0.45, z = 0.55, lean = -0.05, tw = -0.95, head = 0.1, aR = 0.95, oR = 0.45, eR = 2.25, wpR = 0.04, wyR = 0.05, aL = 1.35, oL = -0.1, eL = 0.25, wpL = 0.1, wyL = 0.2, lL = -0.65, kL = 0.4, lR = 0.4, sL = 0.16, sR = 0.12 }, "slow"),
+			K(w, far, "snap"),
+			K(w + 0.12, with(far, { xR = 0.35, tw = 0.84 }), "hold"),
+			K(w + 0.36, with(far, { xR = 0, lean = 0.56, tw = 0.76 }), "hold"),
+			-- выпрямился, клинок крутанулся и вошёл в трость, пальцы к полям цилиндра
+			K(w + 0.66, { y = 0, z = -0.5, lean = -0.05, tw = 0.1, head = 0.05, aR = 1.1, oR = 0.35, eR = 1.2, wpR = 0.9, wyR = 0.2, aL = 0.3, oL = 0.4, eL = 0.8, wpL = -1.2, wyL = 0.4, lL = -0.1, lR = 0.2, sL = 0.1, sR = 0.12 }, "slow"),
+			K(w + 1.0, stand(self, { lean = 0.16, head = -0.18, tw = 0.25, aL = 1.95, oL = 0.05, eL = 2.0, iL = 0.5 }), "slow"),
+			K(w + 1.2, stand(self, { lean = 0.18, head = -0.2, tw = 0.25, aL = 1.97, oL = 0.05, eL = 2.0, iL = 0.5 }), "hold"),
+			K(w + 1.6, stand(self), "slow"),
+		})
+	end
+	-- Glacier Spikes: клинок к небу, пируэт в прыжке, остриём в землю с колена, трость отставлена, как крыло
+	function DANCES.spikes(w, _, self)
+		local down = { y = -0.6, yaw = TAU, lean = 0.72, tw = 0.3, head = 0.2, aR = 1.15, oR = 0.05, eR = 0.1, wpR = -1.4, wyR = 0, aL = -0.6, oL = 1.45, eL = 0.05, wpL = 0.6, wyL = 1.9, lL = -0.95, kL = 0.9, lR = 1.15, kR = 0.3, sL = 0.16, sR = 0.14 }
+		return dance({
+			chain = "arm", hit = w, tool = "blade", free = w + 0.62, hold = { 0.04, w + 0.98, "draw" }, hits = { { w, 0.12, 1.2 } }, steps = { { w * 0.45, "L", 0.7 }, { w, "R", 1.6 } }, cam = { { w, 4 } },
+			smear = { { w - 0.06, w + 0.05, "blade", "FFFFFF", "7FD8FF" } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.42, { y = -0.4, lean = 0.1, tw = -0.75, head = 0.3, aR = 2.6, oR = 0.25, eR = 0.5, wpR = 1.45, aL = 0.9, oL = -0.2, eL = 0.9, wpL = 0.1, wyL = -1.2, lL = 0.45, lR = -0.35, kR = 0.4, sL = 0.14, sR = 0.16 }, "slow"),
+			K(w - 0.12, { y = 1.35, yaw = PI * 1.35, lean = -0.3, tw = -0.6, head = 0.2, aR = 3.0, oR = 0.1, eR = 0.35, wpR = 1.3, aL = 1.3, oL = 1.2, eL = 0.3, wpL = 0.2, wyL = 1.3, lL = -0.25, kL = 1.0, lR = 0.9, kR = 1.6, sL = 0.08, sR = 0.08 }, "slow"),
+			K(w, down, "snap"),
+			K(w + 0.12, with(down, { lean = 0.76 }), "hold"),
+			K(w + 0.55, with(down, { lean = 0.62, head = 0.5 }), "hold"),
+			K(w + 0.95, { y = -0.05, yaw = TAU, lean = 0.05, head = -0.12, aR = 0.95, oR = 0.1, eR = 1.3, iR = 0.5, wpR = 0, wyR = 1.45, aL = 0.95, oL = 0.1, eL = 1.3, iL = 0.5, wpL = 0, wyL = 1.5, lL = -0.05, lR = 0.15, sL = 0.1, sR = 0.12 }, "slow"),
+			K(w + 1.3, stand(self, { yaw = TAU }), "slow"),
+		})
+	end
+	-- Lantern Wail: рок-певец. Прогнулся назад до предела, рёбра раскрыты, и на каждую волну крика корпус хлещет вперёд. Последняя: на коленях
+	function DANCES.wail(w, _, self)
+		local bend = { y = -0.1, lean = -0.62, tw = -0.6, head = 0.6, aL = 2.5, oL = 0.4, eL = 0.3, aR = -0.2, oR = 1.25, eR = 0.2, wpR = -0.4, wyR = -1.3, lL = 0.55, lR = -0.15, kR = 0.75, sL = 0.2, sR = 0.24 }
+		local keys = {
+			K(0, stand(self)),
+			K(w * 0.35, { y = -0.3, lean = 0.55, tw = 0.35, head = -0.4, aL = 0.45, oL = 0.1, eL = 1.2, aR = 0.5, oR = 0.15, eR = 1.2, wpR = -1.2, lL = 0.3, lR = -0.25, sL = 0.16, sR = 0.16 }, "slow"),
+			K(w * 0.8, with(bend, { lean = -0.5, head = 0.45, tw = -0.5 }), "slow"),
+			K(w + 0.11, bend, "slow"),
+		}
+		for i, t in { 0.2, 0.55, 0.9 } do
+			local side = i % 2 == 0 and -1 or 1
+			local last = i == 3
+			local out = { y = last and -0.6 or -0.3, z = -0.3 * i, lean = last and 0.55 or 0.42, tw = side * 0.42, head = 0.5, aL = 1.9, oL = 0.35 + 0.3 * i, eL = 0.05, aR = 0.5, oR = 1.35, eR = 0.05, wpR = 0.1, wyR = -1.3,
+				lL = last and 0.9 or 0.75 * side, lR = last and -0.5 or -0.6 * side, kL = last and 1.9 or 0, kR = last and 1.7 or 0, sL = 0.2, sR = 0.22 }
+			table.insert(keys, K(w + t, out, "snap"))
+			table.insert(keys, K(w + t + (last and 0.16 or 0.08), with(out, { lean = out.lean + 0.04 }), "hold"))
+			if not last then
+				table.insert(keys, K(w + t + 0.27, with(bend, { tw = -side * 0.35, z = -0.3 * i, lean = -0.45 }), "slow"))
+			end
+		end
+		for _, k in {
+			K(w + 1.4, { y = -0.05, z = -0.4, lean = 0.05, head = 0, tw = 0, aL = 0.8, oL = 0.25, eL = 0.8, aR = 0.3, oR = 0.35, eR = 0.6, wpR = -1.4, wyR = -0.2, sL = 0.12, sR = 0.13, lR = 0.1 }, "slow"),
+			-- поклон публике
+			K(w + 1.7, { y = -0.08, lean = 0.55, head = -0.3, aL = 0.75, oL = 0.0, eL = 1.7, iL = 0.7, aR = -0.3, oR = 0.75, eR = 0.3, wpR = -0.8, wyR = -1.2, sL = 0.1, sR = 0.12, lR = 0.15, lL = -0.2 }, "slow"),
+			K(w + 2.2, stand(self), "slow"),
+		} do
+			table.insert(keys, k)
+		end
+		return dance({ chain = "arm", hit = w + 0.2, tool = "head", hold = { 0.08, w + 1.45, "wail" }, free = w + 1.15, hits = { { w + 0.2, 0.08, 0.7 }, { w + 0.55, 0.08, 0.9 }, { w + 0.9, 0.16, 1.4 } }, steps = { { w + 0.2, "L", 0.8 }, { w + 0.55, "R", 1 }, { w + 0.9, "L", 1.6 } }, cam = { { w + 0.2, 2 }, { w + 0.55, 3 }, { w + 0.9, 4 } } }, keys)
+	end
+
+	---------------------------------------------------------------------------
+	-- TILDA (Rare): танец с посохом. Лёгкие шаги, посох ходит вокруг кисти и спины, она дирижирует тучами
+	-- Bubble Barrage: закрутила посох за спиной, выпад с разворотом бёдер и ведёт концом дугу, в конце точка: посох вперёд, бедро в сторону
+	function DANCES.bubbles(w, _, self)
+		local e = w + S.BubbleSpread
+		local go = { y = -0.3, z = -0.35, lean = 0.22, tw = 0.5, head = 0.05, aR = 1.65, oR = -0.3, eR = 0.02, wpR = 0.1, wyR = 0.6, aL = -0.6, oL = 1.0, eL = 0.4, lL = 0.75, lR = -0.6, sL = 0.14, sR = 0.2 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistR", free = w + 0.8, spin = { 0.02, w - 0.03, 2, V(0, 0, -1) }, hits = { { w, 0.07, 0.6 }, { e + 0.05, 0.1, 0.6 } }, steps = { { w * 0.5, "R", 0.4 }, { w - 0.02, "L", 0.8 }, { e + 0.05, "R", 0.8 } }, cam = { { w, 2 } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.55, { y = -0.15, z = 0.2, lean = -0.12, tw = -0.65, head = 0.1, aR = 0.6, oR = 0.95, eR = 0.7, wpR = 1.2, wyR = -0.6, aL = 1.2, oL = 0.3, eL = 0.7, lL = 0.4, lR = -0.25, kR = 0.4, sL = 0.12, sR = 0.16 }, "slow"),
+			K(w - 0.07, { y = -0.22, z = 0.28, lean = -0.18, tw = -0.8, head = 0.12, aR = 0.5, oR = 1.1, eR = 0.8, wpR = 1.1, wyR = -0.9, aL = 1.35, oL = 0.3, eL = 0.6, lL = 0.45, lR = -0.25, kR = 0.5, sL = 0.12, sR = 0.16 }, "slow"),
+			K(w, go, "snap"),
+			K(w + 0.08, with(go, { tw = 0.52 }), "hold"),
+			K(w + 0.42, { y = -0.12, z = -0.35, lean = 0.1, tw = 0.0, head = 0.05, aR = 1.7, oR = 0.1, eR = 0.05, wpR = 0.12, wyR = 0.0, aL = 0.3, oL = 1.35, eL = 0.3, lL = 0.15, lR = 0.1, kR = 0.5, sL = 0.1, sR = 0.2 }),
+			K(e - 0.02, { y = 0.1, z = -0.3, yaw = -0.35, lean = 0, tw = -0.5, head = 0.05, aR = 1.6, oR = 0.45, eR = 0.3, wpR = 0.3, wyR = -0.6, aL = 0.9, oL = 1.3, eL = 0.4, lL = 0.0, lR = 0.55, kR = 1.2, sL = 0.05, sR = 0.2 }),
+			K(e + 0.05, { y = -0.3, z = -0.5, lean = 0.1, tw = 0.55, roll = -0.1, head = 0.05, aR = 1.6, oR = -0.1, eR = 0, wpR = 0.05, wyR = 0.0, aL = -0.3, oL = 0.85, eL = 1.7, iL = 1.0, lL = -0.35, lR = 0.6, sL = 0.3, sR = 0.16 }, "snap"),
+			K(e + 0.2, { y = -0.3, z = -0.5, lean = 0.1, tw = 0.57, roll = -0.11, head = 0.05, aR = 1.6, oR = -0.1, eR = 0, wpR = 0.05, wyR = 0.0, aL = -0.3, oL = 0.85, eL = 1.75, iL = 1.0, lL = -0.35, lR = 0.62, sL = 0.3, sR = 0.16 }, "hold"),
+			K(e + 0.65, stand(self), "slow"),
+		})
+	end
+	-- Grumble Cloud: пируэт на носке с посохом к небу, резко указала на цель и дирижирует: каждая молния это взмах с другой стороны
+	function DANCES.cloud(w, _, self)
+		local n, step = 8, S.BoltStep
+		local last = w + S.BoltFirst + (n - 1) * step
+		local sky = { y = 0.16, lean = -0.3, tw = -0.55, head = 0.5, aR = 3.0, oR = 0.1, eR = 0.02, wpR = 1.6, aL = 0.6, oL = 1.3, eL = 0.3, lL = 0.05, lR = 0.5, kR = 1.5, sL = 0.04, sR = 0.16 }
+		local keys = {
+			K(0, stand(self)),
+			K(w * 0.4, { y = -0.35, yaw = -0.5, lean = 0.25, tw = -0.6, head = -0.05, aR = 1.8, oR = 0.35, eR = 0.8, wpR = 1.3, wyR = -0.4, aL = 0.9, oL = 0.2, eL = 0.9, lL = 0.35, lR = -0.3, kL = 0.3, sL = 0.14, sR = 0.18 }, "slow"),
+			K(w - 0.02, with(sky, { yaw = TAU }), "slow"),
+			K(w + 0.075, with(sky, { yaw = TAU, lean = -0.34, tw = -0.62 }), "hold"),
+		}
+		for i = 0, n - 1 do
+			local t = w + S.BoltFirst + i * step
+			local side = i % 2 == 0 and 1 or -1
+			local big = i == n - 1
+			local down = { y = big and -0.5 or -0.26, yaw = TAU, z = -0.25, lean = big and 0.42 or 0.24, tw = side * (big and 0.6 or 0.36), head = 0.05, aR = 1.55, oR = side > 0 and -0.2 or 0.35, eR = 0.02, wpR = 0.02, wyR = side * 0.35, aL = 0.4, oL = 1.0 + 0.2 * side, eL = 0.4,
+				lL = 0.55, lR = -0.5, sL = 0.15, sR = 0.2 }
+			table.insert(keys, K(t, down, "snap"))
+			table.insert(keys, K(t + (big and 0.14 or 0.08), with(down, { lean = down.lean + 0.03 }), "hold"))
+			if not big then
+				table.insert(keys, K(t + step - 0.05, with(down, { y = -0.08, lean = -0.05, tw = side * 0.5, aR = 2.35, oR = side > 0 and -0.35 or 0.7, eR = 0.45, wpR = 1.0, wyR = side * 0.7, aL = 0.9 }), "slow"))
+			end
+		end
+		table.insert(keys, K(last + 0.7, stand(self, { yaw = TAU }), "slow"))
+		return dance({ chain = "arm", hit = w + S.BoltFirst, tool = "fistR", free = last + 0.15, hits = { { w + S.BoltFirst, 0.06, 0.5 }, { last, 0.14, 1.1 } }, steps = { { w * 0.4, "R", 0.4 }, { w + S.BoltFirst, "L", 0.8 }, { last, "L", 1.3 } }, cam = { { w + S.BoltFirst, 2 }, { last, 4 } } }, keys)
+	end
+	-- Skyfall Suds: посох колесом над головой, прыжок с полным оборотом, удар концом в землю
+	function DANCES.skyfall(w, _, self)
+		local down = { y = -0.6, yaw = -TAU, z = -0.3, lean = 0.6, head = 0.25, tw = 0.35, aR = 1.3, oR = 0.05, eR = 0.1, wpR = -1.25, aL = -0.9, oL = 1.2, eL = 0.2, lL = 1.1, kL = 0.2, lR = -0.9, sL = 0.18, sR = 0.24 }
+		return dance({
+			chain = "arm", hit = w + 0.05, tool = "fistR", free = w + 0.62, spin = { 0.04, w * 0.72, 3, V(0, 1, 0) }, hits = { { w + 0.05, 0.12, 1.2 } }, steps = { { w * 0.6, "L", 0.7 }, { w + 0.05, "L", 1.7 } }, cam = { { w + 0.05, 4 } },
+			smear = { { w - 0.05, w + 0.1, "blade", "E8FBFF", "55B8F0" } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.22, { y = -0.15, lean = -0.05, head = 0.25, tw = 0.3, aR = 2.8, oR = 0.1, eR = 0.35, wpR = 0.06, aL = 1.0, oL = 1.0, eL = 0.5, lL = 0.2, lR = -0.2, sL = 0.18, sR = 0.18 }, "slow"),
+			K(w * 0.6, { y = -0.45, lean = 0.15, head = 0.3, tw = -0.6, aR = 2.9, oR = 0.1, eR = 0.45, wpR = 0.05, aL = -0.5, oL = 0.9, eL = 0.5, lL = 0.5, lR = -0.4, kL = 0.4, sL = 0.18, sR = 0.2 }, "slow"),
+			K(w - 0.06, { y = 2.0, yaw = -PI * 1.4, lean = -0.4, head = 0.2, tw = -0.7, aR = 3.0, oR = 0.05, eR = 0.7, wpR = 0.9, aL = 1.7, oL = 0.9, eL = 0.4, lL = 0.95, kL = 1.7, lR = -0.4, kR = 0.9, sL = 0.08, sR = 0.08 }, "slow"),
+			K(w + 0.05, down, "snap"),
+			K(w + 0.17, with(down, { lean = 0.63 }), "hold"),
+			K(w + 0.5, with(down, { lean = 0.5, head = 0.45 }), "hold"),
+			K(w + 1.05, stand(self, { yaw = -TAU }), "slow"),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- BRAMBLE (Epic): нервничает, потом замирает. Тянет всей спиной, выстрел отбрасывает его самого
+	-- Seedling Siege: чуть не выронил шарик, прицелился навесом, отдача закрутила
+	function DANCES.seedling(w, _, self)
+		local aim = { y = -0.38, z = 0.35, lean = -0.42, head = 0.2, tw = -0.95, aR = 2.1, oR = 0.0, eR = 0, wpR = 1.95, aL = 1.7, oL = 0.7, eL = 2.1, pull = 1, lL = 0.75, lR = -0.35, kR = 0.75, sL = 0.16, sR = 0.22 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistL", free = w + 0.5, hits = { { w, 0.08, 0.7 } }, steps = { { w * 0.5, "R", 0.5 }, { w + 0.28, "R", 0.9 } }, cam = { { w, 3 } },
+			smear = { { w - 0.03, w + 0.06, "fistL", "FFFFFF", "B6F25A" } },
+		}, {
+			K(0, stand(self)),
+			K(w * 0.3, { y = -0.08, lean = 0.28, head = -0.35, tw = -0.05, aR = 0.95, oR = -0.05, eR = 1.3, wpR = 1.5, aL = 0.95, oL = -0.1, eL = 1.55, iL = 0.4, pull = 0.15, jit = 1, lL = 0.15, lR = -0.12, kL = 0.2, kR = 0.2, sL = 0.12, sR = 0.12 }, "slow"),
+			K(w * 0.78, aim, "slow"),
+			K(w - 0.05, with(aim, { tw = -1.02, lean = -0.46 }), "hold"),
+			K(w, { y = -0.2, z = 0.45, lean = -0.5, head = 0.3, tw = -0.3, aR = 2.3, oR = 0.0, eR = 0, wpR = 1.4, aL = 0.35, oL = 1.4, eL = 0.75, pull = 0, lL = 0.85, lR = -0.4, kR = 0.5, sL = 0.16, sR = 0.22 }, "snap"),
+			K(w + 0.08, { y = -0.18, z = 0.5, lean = -0.54, head = 0.32, tw = -0.26, aR = 2.35, oR = 0.0, eR = 0, wpR = 1.5, aL = 0.2, oL = 1.5, eL = 0.5, pull = 0, lL = 0.88, lR = -0.4, kR = 0.5, sL = 0.16, sR = 0.22 }, "hold"),
+			K(w + 0.3, { y = 0.25, z = 0.9, yaw = PI, lean = 0.1, head = 0.1, tw = 0.3, aR = 1.4, oR = 0.8, eR = 0.5, wpR = 1.0, aL = 0.5, oL = 1.2, eL = 0.5, lL = 0.7, kL = 1.3, lR = 0.1, kR = 0.5, sL = 0.1, sR = 0.1 }, "out"),
+			K(w + 0.52, { y = -0.4, z = 0.7, yaw = TAU, lean = 0.25, head = 0.2, tw = -0.2, aR = 1.2, oR = 0.2, eR = 0.9, wpR = 1.1, aL = 0.4, oL = 0.7, eL = 1.2, lL = 0.5, lR = -0.4, sL = 0.18, sR = 0.2 }, "slow"),
+			K(w + 0.95, stand(self, { yaw = TAU }), "slow"),
+		})
+	end
+	-- Harbor Breaker: рогатку в землю, из неё встаёт огромная. Повис на резинке всем телом, тишина, выстрел, сальто назад
+	function DANCES.harbor(w, _, self)
+		local hang = { y = -0.6, z = 1.5, lean = -0.75, head = 0.55, tw = -0.7, aR = 1.75, oR = 0.0, eR = 0.35, wpR = 1.3, aL = 1.75, oL = 0.15, eL = 0.5, lL = 1.35, kL = 0.15, lR = 0.75, kR = 1.0, sL = 0.16, sR = 0.2, gog = 1 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistR", from = w * 0.6, free = w + 0.8, hits = { { 0.3, 0.05, 0.8 }, { w, 0.07, 1.6 } }, steps = { { 0.3, "L", 1.4 }, { w * 0.75, "R", 0.8 }, { w + 0.52, "R", 1.6 }, { w + 0.52, "L", 1.6 } }, cam = { { w, 6 } },
+		}, {
+			K(0, stand(self)),
+			K(0.18, { y = 0.35, lean = -0.3, head = 0.2, tw = -0.4, aR = 2.8, oR = 0.15, eR = 0.6, wpR = 0.6, aL = 1.8, oL = 0.4, eL = 0.8, lL = 0.7, lR = -0.2, kL = 1.0, kR = 0.4, gog = 1 }, "slow"),
+			K(0.3, { y = -0.6, lean = 0.85, head = 0.1, tw = 0.35, aR = 0.85, oR = 0.05, eR = 0.1, wpR = -1.2, aL = -0.6, oL = 0.9, eL = 0.4, lL = 0.95, lR = -0.7, sL = 0.2, sR = 0.2, gog = 1 }, "snap"),
+			K(0.38, { y = -0.6, lean = 0.87, head = 0.15, tw = 0.36, aR = 0.85, oR = 0.05, eR = 0.1, wpR = -1.2, aL = -0.65, oL = 0.9, eL = 0.4, lL = 0.95, lR = -0.7, sL = 0.2, sR = 0.2, gog = 1 }, "hold"),
+			K(w * 0.6, { y = -0.25, z = 1.1, lean = 0.05, head = 0.25, tw = -0.3, aR = 1.7, oR = 0.0, eR = 0.2, wpR = 1.2, aL = 1.7, oL = 0.0, eL = 0.2, lL = 0.5, lR = -0.4, sL = 0.18, sR = 0.2, gog = 1 }, "slow"),
+			K(w * 0.88, hang, "slow"),
+			K(w - 0.05, with(hang, { z = 1.6, lean = -0.8, tw = -0.76 }), "hold"),
+			K(w, { y = 0.3, z = 2.45, lean = -0.6, head = 0.4, tw = -0.05, aR = 3.05, oR = 0.75, eR = 0.05, wpR = 2.0, aL = 2.75, oL = 0.75, eL = 0.05, lL = 1.5, lR = 1.2, kL = 0.1, kR = 0.2, sL = 0.25, sR = 0.25, gog = 1 }, "snap"),
+			K(w + 0.07, { y = 0.42, z = 2.55, flip = 0.15, lean = -0.6, head = 0.4, tw = -0.03, aR = 3.0, oR = 0.78, eR = 0.05, wpR = 2.0, aL = 2.8, oL = 0.78, eL = 0.05, lL = 1.5, lR = 1.2, kL = 0.1, kR = 0.2, sL = 0.25, sR = 0.25, gog = 1 }, "hold"),
+			K(w + 0.3, { y = 2.4, z = 2.9, flip = PI * 1.1, lean = 0.5, head = 0, aR = 1.0, oR = 0.3, eR = 1.6, wpR = 1.2, aL = 1.0, oL = 0.2, eL = 1.8, lL = 2.1, lR = 2.0, kL = 2.2, kR = 2.2, gog = 1 }, "out"),
+			K(w + 0.52, { y = -0.6, z = 3.2, flip = TAU, lean = 0.7, head = 0.35, tw = 0.35, aR = -0.7, oR = 1.0, eR = 0.3, wpR = 0.5, wyR = -1.2, aL = 0.95, oL = 0.15, eL = 0.2, lL = 1.0, lR = -0.85, sL = 0.22, sR = 0.24, gog = 1 }, "lin"),
+			K(w + 0.8, { y = -0.55, z = 3.0, flip = TAU, lean = 0.6, head = 0.45, tw = 0.3, aR = -0.6, oR = 0.95, eR = 0.4, wpR = 0.5, wyR = -1.2, aL = 0.9, oL = 0.15, eL = 0.3, lL = 0.95, lR = -0.8, sL = 0.22, sR = 0.24, gog = 1 }, "hold"),
+			K(w + 1.45, stand(self, { flip = TAU }), "slow"),
+		})
+	end
+	-- Thousand Pip Storm: очки вниз, встал на колено, полная тишина. Очередь почти без движения, последний выстрел тянет дольше и улетает назад
+	function DANCES.pips(w, _, self)
+		local last = S.pipLast(30)
+		local hit = w + last
+		local aim = { y = -0.6, lean = 0.16, head = 0.0, tw = -0.95, aR = 1.6, oR = 0.0, eR = 0, wpR = 1.55, aL = 1.5, oL = 0.55, eL = 2.05, pull = 1, lL = 1.15, kL = 0.6, lR = -0.6, kR = 1.3, sL = 0.14, sR = 0.2, gog = 1 }
+		local keys = {
+			K(0, stand(self)),
+			K(w * 0.32, { y = -0.08, lean = 0.1, head = -0.1, tw = 0.1, aR = 0.8, oR = 0.2, eR = 1.4, wpR = 1.4, aL = 2.2, oL = -0.05, eL = 1.9, iL = 0.6, gog = 0.2, jit = 1, kL = 0.2, kR = 0.2, sL = 0.14, sR = 0.14 }, "slow"),
+			K(w * 0.45, { y = -0.08, lean = 0.05, head = 0.05, tw = 0.1, aR = 0.9, oR = 0.15, eR = 1.2, wpR = 1.4, aL = 1.9, oL = 0.0, eL = 2.1, iL = 0.6, gog = 1, kL = 0.2, kR = 0.2, sL = 0.14, sR = 0.14 }, "out"),
+			K(w * 0.88, aim, "slow"),
+			K(w, aim, "hold"),
+		}
+		-- отдача каждой пули: одно короткое движение плеч, чем дальше, тем чаще
+		local t, gap = 0, S.PipGap
+		for i = 1, 26 do
+			if i % 2 == 1 then
+				table.insert(keys, K(w + t + 0.03, with(aim, { lean = 0.08, tw = -0.88, aR = 1.67, z = 0.06 }), "out"))
+			else
+				table.insert(keys, K(w + t, aim, "slow"))
+			end
+			t += gap
+			gap *= S.PipFaster
+		end
+		for _, k in {
+			K(hit - 0.12, with(aim, { y = -0.6, z = 0.4, lean = -0.3, tw = -1.2, head = 0.12, aR = 1.75, wpR = 1.7, aL = 1.55, oL = 0.95, eL = 2.1 }), "slow"),
+			K(hit - 0.05, with(aim, { y = -0.6, z = 0.42, lean = -0.33, tw = -1.24, head = 0.12, aR = 1.76, wpR = 1.7, aL = 1.55, oL = 1.0, eL = 2.1 }), "hold"),
+			K(hit, { y = -0.5, z = 0.7, lean = -0.85, head = 0.5, tw = -0.35, aR = 2.75, oR = 0.35, eR = 0, wpR = 2.3, aL = 0.9, oL = 1.7, eL = 0.8, pull = 0, lL = 1.45, kL = 0, lR = 0.1, kR = 1.3, sL = 0.2, sR = 0.24, gog = 1 }, "snap"),
+			K(hit + 0.1, { y = -0.5, z = 0.85, lean = -0.9, head = 0.52, tw = -0.3, aR = 2.85, oR = 0.35, eR = 0, wpR = 2.4, aL = 0.8, oL = 1.8, eL = 0.6, pull = 0, lL = 1.45, kL = 0, lR = 0.1, kR = 1.3, sL = 0.2, sR = 0.24, gog = 1 }, "hold"),
+			-- проехал назад на колене, дунул на рогатку
+			K(hit + 0.45, { y = -0.5, z = 1.4, lean = 0.1, head = 0.1, tw = -0.3, aR = 1.6, oR = 0.0, eR = 0.8, wpR = 1.5, aL = 0.5, oL = 0.9, eL = 0.8, lL = 0.9, kL = 0.5, lR = -0.5, kR = 1.2, sL = 0.16, sR = 0.22, gog = 1 }, "out"),
+			K(hit + 0.85, { y = -0.1, z = 1.0, lean = 0.08, head = 0.05, tw = -0.1, aR = 1.75, oR = -0.15, eR = 1.5, wpR = 1.5, aL = 0.3, oL = 0.3, eL = 1.0, lL = 0.15, lR = -0.15, sL = 0.14, sR = 0.16, gog = 0.2 }, "slow"),
+			K(hit + 1.35, stand(self), "slow"),
+		} do
+			table.insert(keys, k)
+		end
+		return dance({ chain = "arm", hit = hit, tool = "fistL", free = hit + 0.5, hits = { { hit, 0.1, 1.4 } }, steps = { { w * 0.85, "R", 0.8 }, { hit + 0.05, "R", 1.4 } }, cam = { { hit, 5 } }, smear = { { hit - 0.03, hit + 0.06, "fistL", "FFFFFF", "FFB43B" } } }, keys)
+	end
+
+	---------------------------------------------------------------------------
+	-- HODREK (Mythic): великан. Вес переходит через всё тело, свободная рука хватает воздух, огромная медленная дуга вдруг разгоняется.
+	-- Бисенто двигает bisStep в Titan: plant = воткнуто в землю, spin = крутится над головой
+	function DANCES.airbreak(w, _, self)
+		local p = S.PlantAt
+		local blow = { y = -0.55, z = -1.25, lean = 0.5, tw = -0.95, head = 0.1, aR = -0.75, oR = 0.85, eR = 0.8, aL = 1.7, oL = -0.15, eL = 0, lL = 1.1, lR = -0.95, sL = 0.22, sR = 0.3, heat = 1 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, w + 1.15 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 1.6 } }, steps = { { p, "R", 1.2 }, { w - 0.02, "L", 2.2 } },
+			smear = { { w - 0.05, w + 0.05, "fistL", "EFFFFC", "25C7C4", 1.4 } },
+		}, {
+			K(0, stand(self)),
+			K(p - 0.12, { y = 0.12, lean = -0.2, tw = 0.35, head = 0.1, aR = 2.2, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, lL = 0.25, lR = -0.2, sL = 0.25, sR = 0.3, heat = 0.6 }, "slow"),
+			K(p, { y = -0.45, lean = 0.38, tw = -0.2, head = 0, aR = 1.0, oR = 0.45, eR = 0.25, aL = 0.9, oL = 0.7, eL = 0.4, lL = 0.45, lR = -0.4, sL = 0.3, sR = 0.34, heat = 0.8 }, "snap"),
+			-- рука тянется вперёд, берёт воздух в горсть и тащит его назад
+			K(p + 0.12, { y = -0.44, lean = 0.42, tw = -0.3, head = 0.05, aR = 1.0, oR = 0.45, eR = 0.25, aL = 1.5, oL = 0.25, eL = 0.1, lL = 0.45, lR = -0.4, sL = 0.3, sR = 0.34, heat = 0.8 }, "slow"),
+			K(w - 0.12, { y = -0.5, z = 0.7, lean = -0.15, tw = 1.05, head = 0.12, aR = 1.2, oR = 0.35, eR = 0.45, aL = -1.0, oL = 0.7, eL = 2.0, lL = 0.7, lR = -0.6, kR = 0.4, sL = 0.3, sR = 0.34, heat = 1 }, "slow"),
+			K(w - 0.07, { y = -0.54, z = 0.75, lean = -0.2, tw = 1.15, head = 0.14, aR = 1.2, oR = 0.35, eR = 0.45, aL = -1.1, oL = 0.75, eL = 2.05, lL = 0.74, lR = -0.62, kR = 0.45, sL = 0.3, sR = 0.34, heat = 1 }, "hold"),
+			K(w, blow, "snap"),
+			K(w + 0.12, with(blow, { tw = -1.0, lean = 0.54 }), "hold"),
+			K(w + 0.6, with(blow, { tw = -0.92, lean = 0.46, eL = 0.08 }), "hold"),
+			K(w + 1.05, { y = -0.15, z = -0.2, lean = 0.05, tw = -0.2, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.5, oL = 0.4, eL = 0.8, lL = 0.3, lR = -0.25, sL = 0.26, sR = 0.26, heat = 0.6 }, "slow"),
+			K(w + 1.45, stand(self, { heat = 0.3 }), "slow"),
+		})
+	end
+	function DANCES.maelstrom(w, _, self)
+		local e = w + S.MaelUp + 12 * S.MaelTick + 0.12
+		local up = { y = 0.12, lean = -0.3, head = 0.45, tw = -0.35, aR = 2.95, oR = 0.18, eR = 0.15, aL = 2.95, oL = 0.18, eL = 0.15, sL = 0.38, sR = 0.38, lL = 0.16, lR = -0.16, heat = 1 }
+		local keys = {
+			K(0, stand(self)),
+			-- скрутился к бисенто, взял двумя руками
+			K(w * 0.62, { y = -0.58, z = 0.2, lean = 0.5, tw = 0.7, head = 0.2, aR = 0.35, oR = 0.4, eR = 0.7, aL = 0.85, oL = -0.35, eL = 0.6, iL = 0.4, lL = 0.45, lR = -0.45, sL = 0.36, sR = 0.36, heat = 0.7 }, "slow"),
+			K(w - 0.09, { y = -0.6, z = 0.22, lean = 0.56, tw = 0.8, head = 0.2, aR = 0.3, oR = 0.42, eR = 0.75, aL = 0.85, oL = -0.38, eL = 0.65, iL = 0.4, lL = 0.48, lR = -0.48, sL = 0.36, sR = 0.36, heat = 0.8 }, "slow"),
+			K(w, up, "snap"),
+			K(w + 0.1, with(up, { lean = -0.33 }), "hold"),
+		}
+		-- перехваты: руки ходят по очереди, тяжёлый корпус идёт за древком по кругу
+		local n = math.floor((e - 0.5 - w) / 0.22)
+		for i = 1, n do
+			local a, f = i * 1.9, i / n
+			table.insert(keys, K(w + 0.12 + 0.22 * i, { y = -0.2 - 0.16 * f + 0.06 * math.sin(a), lean = -0.08 + 0.16 * math.cos(a), roll = 0.1 * math.sin(a), tw = 0.42 * math.sin(a), head = 0.25,
+				aR = 2.85 + 0.28 * math.sin(a), aL = 2.85 - 0.28 * math.sin(a), oR = 0.22 + 0.18 * math.cos(a), oL = 0.22 - 0.18 * math.cos(a), eR = 0.45 + 0.38 * math.cos(a), eL = 0.45 - 0.38 * math.cos(a),
+				sL = 0.4, sR = 0.4, lL = 0.18, lR = -0.18, heat = 1 }))
+		end
+		for _, k in {
+			K(e - 0.1, { y = 0.12, lean = -0.4, tw = 1.0, head = 0.2, aR = 3.1, oR = 0.35, eR = 0.6, aL = 2.7, oL = 0.4, eL = 0.7, sL = 0.38, sR = 0.38, lL = 0.35, lR = -0.35, heat = 1 }, "slow"),
+			K(e, { y = -0.6, z = -0.7, lean = 0.8, tw = -0.95, head = 0.15, aR = 1.35, oR = -0.1, eR = 0.0, aL = -0.9, oL = 1.0, eL = 0.3, lL = -0.75, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }, "snap"),
+			K(e + 0.16, { y = -0.6, z = -0.72, lean = 0.84, tw = -1.0, head = 0.15, aR = 1.32, oR = -0.1, eR = 0.0, aL = -0.95, oL = 1.0, eL = 0.3, lL = -0.75, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }, "hold"),
+			K(e + 0.5, { y = -0.55, z = -0.6, lean = 0.7, tw = -0.88, head = 0.2, aR = 1.2, oR = -0.05, eR = 0.1, aL = -0.7, oL = 0.95, eL = 0.4, lL = -0.65, lR = 0.95, sL = 0.3, sR = 0.3, heat = 0.9 }, "slow"),
+			K(e + 1.1, stand(self, { heat = 0.3 }), "slow"),
+		} do
+			table.insert(keys, k)
+		end
+		return dance({ legs = true, chain = "arm", hit = w, tool = "fistR", free = e + 0.2, spin = { w * 0.45, e - 0.06 }, hits = { { w, 0.1, 1 }, { e, 0.16, 1.8 } }, steps = { { w * 0.6, "R", 1.4 }, { w * 0.6, "L", 1.4 }, { e, "R", 2.2 } } }, keys)
+	end
+	-- Deepquake: воткнул бисенто, вдохнул, две секунды сжимает кулаки: каждый толчок ниже и туже. Прыжок, скрутка, оба кулака в землю
+	function DANCES.tremor(w, _, self)
+		local p, e = S.PlantAt, w + 10 * S.PulseGap
+		local keys = {
+			K(0, stand(self)),
+			K(p - 0.12, { y = 0.12, lean = -0.18, tw = 0.35, head = 0.05, aR = 2.1, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }, "slow"),
+			K(p, { y = -0.42, lean = 0.34, tw = -0.3, head = -0.1, aR = 1.0, oR = 0.45, eR = 0.3, aL = 0.3, oL = 0.5, eL = 0.9, lL = 0.3, lR = -0.3, sL = 0.36, sR = 0.36, heat = 0.7 }, "snap"),
+			-- развёл руки, хватает воздух
+			K(p + 0.35, { y = 0.05, lean = -0.32, head = 0.3, aR = 0.6, oR = 1.55, eR = 0.15, aL = 0.6, oL = 1.55, eL = 0.15, sL = 0.38, sR = 0.38, lL = 0.1, lR = -0.1, heat = 0.7 }, "slow"),
+		}
+		local n = 6
+		for i = 0, n do
+			local f = i / n
+			local side = i % 2 * 2 - 1
+			local t = p + 0.62 + (w - p - 1.05) * f
+			local P = { y = -0.3 - 0.28 * f, lean = 0.12 + 0.24 * f, head = -0.1 + 0.14 * f, tw = side * (0.08 + 0.1 * f), aR = 0.55 + 0.25 * f, oR = 0.55 - 0.15 * f, eR = 1.75 + 0.3 * f, iR = 0.5, aL = 0.55 + 0.25 * f, oL = 0.55 - 0.15 * f, eL = 1.75 + 0.3 * f, iL = 0.5,
+				sL = 0.42, sR = 0.42, lL = 0.12, lR = -0.12, heat = 0.7 + 0.3 * f }
+			table.insert(keys, K(t, P, "out"))
+		end
+		for _, k in {
+			K(w - 0.26, { y = -0.6, lean = 0.42, head = 0.1, tw = -0.7, aR = -0.3, oR = 0.5, eR = 1.9, aL = 0.3, oL = 0.5, eL = 1.9, sL = 0.42, sR = 0.42, lL = 0.2, lR = -0.2, heat = 1 }, "slow"),
+			K(w - 0.1, { y = 1.9, lean = -0.55, head = 0.35, tw = -0.55, aR = 3.2, oR = 0.2, eR = 0.7, aL = 3.2, oL = 0.2, eL = 0.7, lL = 0.5, lR = 0.4, kL = 1.2, kR = 1.2, sL = 0.3, sR = 0.3, heat = 1 }, "slow"),
+			K(w, { y = -0.6, z = -0.6, lean = 1.08, head = 0.1, tw = 0.12, aR = 1.42, oR = 0.12, eR = 0, aL = 1.42, oL = 0.12, eL = 0, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }, "snap"),
+			K(w + 0.12, { y = -0.6, z = -0.6, lean = 1.14, head = 0.1, tw = 0.12, aR = 1.36, oR = 0.12, eR = 0, aL = 1.36, oL = 0.12, eL = 0, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }, "hold"),
+		} do
+			table.insert(keys, k)
+		end
+		for i = 1, 9 do
+			local t = w + i * S.PulseGap
+			table.insert(keys, K(t - 0.05, { y = -0.56, z = -0.6, lean = 1.02, head = 0.0, aR = 1.42, oR = 0.14, eR = 0.05, aL = 1.42, oL = 0.14, eL = 0.05, lL = 0.8, lR = -0.6, sL = 0.42, sR = 0.42, heat = 0.8 }, "slow"))
+			table.insert(keys, K(t + 0.04, { y = -0.6, z = -0.6, lean = 1.13, head = 0.05, tw = (i % 2 * 2 - 1) * 0.07, aR = 1.33, oR = 0.12, eR = 0, aL = 1.33, oL = 0.12, eL = 0, lL = 0.8, lR = -0.6, sL = 0.42, sR = 0.42, heat = 1 }, "snap"))
+		end
+		for _, k in {
+			K(e - 0.1, { y = -0.2, z = -0.45, lean = 0.4, head = 0.1, tw = -0.45, aR = 2.5, oR = 0.2, eR = 0.8, aL = 2.5, oL = 0.2, eL = 0.8, lL = 0.7, lR = -0.55, sL = 0.42, sR = 0.42, heat = 1 }, "slow"),
+			K(e + 0.02, { y = -0.6, z = -0.7, lean = 1.16, head = 0.05, tw = 0.1, aR = 1.34, oR = 0.1, eR = 0, aL = 1.34, oL = 0.1, eL = 0, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }, "snap"),
+			K(e + 0.4, { y = -0.58, z = -0.65, lean = 1.05, head = 0.2, tw = 0.08, aR = 1.4, oR = 0.12, eR = 0.05, aL = 1.4, oL = 0.12, eL = 0.05, lL = 0.8, lR = -0.6, sL = 0.42, sR = 0.42, heat = 0.8 }, "hold"),
+			K(e + 0.95, { y = -0.1, lean = -0.08, head = 0.08, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.3, oL = 0.5, eL = 0.8, sL = 0.3, sR = 0.3, lL = 0.15, lR = -0.15, heat = 0.6 }, "slow"),
+			K(e + 1.4, stand(self, { heat = 0.3 }), "slow"),
+		} do
+			table.insert(keys, k)
+		end
+		return dance({ chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, e + 0.75 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 1.8 }, { e + 0.02, 0.14, 1.6 } }, steps = { { p, "R", 1.2 }, { w, "L", 2.4 }, { w, "R", 2.4 }, { e + 0.02, "L", 2 } } }, keys)
+	end
+end

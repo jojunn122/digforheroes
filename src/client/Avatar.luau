@@ -121,6 +121,10 @@ return function()
 	function Avatar.pose(b, rig, dt, feet)
 		local J = rig.frames
 		local up, down = rig:acting()
+		if rig.own then
+			-- стойка, бег и прыжок тоже наши, а не обычные из Roblox
+			up, down = 1, 1
+		end
 		b.wU += (up - b.wU) * math.min(1, dt * 20)
 		b.wL += (down - b.wL) * math.min(1, dt * 20)
 		rig.skinW = b.wU

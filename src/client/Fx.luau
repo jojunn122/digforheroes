@@ -340,6 +340,7 @@ local Mods = { quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm =
 Fx.Bonfire = Bonfire
 Fx.Magma = Magma
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
+require(script.Parent.Motion)(Fx) -- пыль из-под ног и толчки камеры в такт движению
 
 -- новый прицел игрока во время очереди (Thousand Pip Storm)
 function Fx.aimAt(rig, target)

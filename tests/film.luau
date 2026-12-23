@@ -1,6 +1,6 @@
 -- Записывает скилл или катсцену героя для рисования: lune run tests/film.luau Герой файл.bin что [от] [до]
 -- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
--- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
+-- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -59,6 +59,7 @@ E.floorY = 1000
 
 -- ЗЕМЛЯ: блоки по 6 студов, как на делянке. Удары их ломают
 local EYE = process.env.EYE
+local bodySide
 local CELL, GRID = 6, 7
 local cells, ground = {}, E.env.Instance.new("Folder")
 local function colOf(p) return math.floor(p.X / CELL + 0.5), math.floor((p.Z + 9) / CELL + 0.5) end
@@ -172,11 +173,12 @@ local function record()
 	local view = shake and cam.CFrame * shake or cam.CFrame
 	local eye = view.Position
 	local all, lamps, ems, trs = {}, {}, {}, {}
-	local roots = { ws.Fx }
-	if ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
+	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
+	local roots = BLACK and {} or { ws.Fx }
+	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
-	if cells[0] then table.insert(roots, ground) end
+	if cells[0] and not BLACK then table.insert(roots, ground) end
 	local marks = {}
 	for _, r in roots do
 		for _, p in r:GetDescendants() do
@@ -199,12 +201,14 @@ local function record()
 			local k = mesh and 9 + mesh or cl == "WedgePart" and 3 or cl == "CornerWedgePart" and 4 or egg and 1 or KIND[p.Shape.Name] or 0
 			local cf, sz, col, mat = p.CFrame, p.Size, p.Color, MAT[p.Material.Name] or 0
 			if next(marks) then local h = marks[E.idOf(p)]; if h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 5.5 or mat end end
+			if BLACK then col, mat = C3.new(), 0 end
 			if mat == 5.5 then mat = 0; if col.R + col.G + col.B > 1 then mat = 1 end end
 			local x, y, z, a, b, c, d, e, f, g, h, i = cf:GetComponents()
 			w(k, mat, x, y, z, a, b, c, d, e, f, g, h, i, sz.X, sz.Y, sz.Z, col.R, col.G, col.B, 1 - tr)
 			n[1] += 1
 		end
 	end
+	if BLACK then lamps, ems, trs, bits = {}, {}, {}, {} end
 	-- частицы
 	local dt = 1 / FPS
 	for _, e in ems do
@@ -294,7 +298,7 @@ local function record()
 	end
 	local pg = E.player:FindFirstChild("PlayerGui")
 	local screens = {}
-	for _, g in pg and pg:GetChildren() or {} do if g.ClassName == "ScreenGui" and g.Enabled then table.insert(screens, g) end end
+	for _, g in pg and not BLACK and pg:GetChildren() or {} do if g.ClassName == "ScreenGui" and g.Enabled then table.insert(screens, g) end end
 	table.sort(screens, function(a, b) return a.DisplayOrder < b.DisplayOrder end)
 	for _, g in screens do
 		local kids = {}
@@ -304,7 +308,7 @@ local function record()
 	end
 	-- цвет экрана
 	local b, c, s, tint = 0, 0, 0, C3.new(1, 1, 1)
-	for _, e in game:GetService("Lighting"):GetChildren() do
+	for _, e in BLACK and {} or game:GetService("Lighting"):GetChildren() do
 		if e.ClassName == "ColorCorrectionEffect" and e.Enabled then
 			b += e.Brightness; c += e.Contrast; s += e.Saturation; tint = C3.new(tint.R * e.TintColor.R, tint.G * e.TintColor.G, tint.B * e.TintColor.B)
 		end
@@ -373,7 +377,23 @@ elseif WHAT == "jab" then
 		feet += V3.new(0, 0, -speed / 60)
 		local f = feet.Position
 		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or V3.new(-7, 4.4, -9)
-		cam.CFrame = CF.lookAt(f + e, f + V3.new(0, 3, -0.8))
+		cam.CFrame = CF.lookAt(f + e * SIZE, f + V3.new(0, 3, -0.8) * SIZE)
+	end)
+elseif WHAT == "life" then
+	-- прыжок с приземлением (0-0.8), боль (1.3), выход (1.8), победа (4.0): см. shared/Life
+	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
+	cam.FieldOfView = 40
+	for _ = 1, 40 do tick(1 / 60) end
+	local done = {}
+	local function once(k, t, at, f) if t >= at and not done[k] then done[k] = true; f() end end
+	run(T0 or 0, T1 or 7.4, function(t)
+		local h = t < 0.8 and math.max(0, 60 * t - 75 * t * t) or 0
+		feet = CF.new(base.X, base.Y + h, base.Z) * feet.Rotation; rig.inAir = h > 0
+		once("hurt", t, 1.3, function() rig:hurt(1) end)
+		once("enter", t, 1.8, function() rig:show("enter") end)
+		once("win", t, 4.0, function() rig:show("win") end)
+		local f = feet.Position - V3.new(0, h * 0.4, 0)
+		cam.CFrame = CF.lookAt(f + V3.new(-6, 4.4, -12) * SIZE, f + V3.new(0, 3.1, 0) * SIZE)
 	end)
 elseif WHAT == "scene" then
 	local i = #hero.skills
@@ -394,6 +414,7 @@ else
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
 	end) end
+	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
 	run(T0 or 0, T1 or wind + last + 1.8, function()
 		local f, k = V3.new(feet.Position.X, 1000, feet.Position.Z), math.sqrt(SIZE)
@@ -402,6 +423,14 @@ else
 		elseif EYE == "front" then e, a = V3.new(-9, 5, -20) * k, V3.new(0, 5, 0)
 		elseif EYE == "close" then e, a = V3.new(-6, 5.5, -10) * k, V3.new(0, 5, 0)
 		elseif EYE == "tight" then e, a = V3.new(-8, 5, -9) * k, V3.new(0, 3.4, -1.5); cam.FieldOfView = 45
+		elseif EYE == "body" then
+			-- вплотную за героем: видно всё тело, даже в прыжке и выпаде. LEFT=1: с другой стороны
+			local at = V3.new(rig.frames.torso.Position.X, math.max(rig.frames.torso.Position.Y, feet.Position.Y + 2.6 * SIZE) - 2.95 * (SIZE - 1), rig.frames.torso.Position.Z)
+			-- камера с той стороны, которой бьёт: иначе удар закрыт телом
+			local d = rig.dancing and rig.dancing.keys
+			if d and d.tool then bodySide = (d.tool:sub(-1) == "R" or d.tool == "blade" or d.tool == "bis") and 1 or -1 end
+			local x = process.env.LEFT and -(bodySide or -1) or bodySide or -1
+			e, a = V3.new(9.2 * x, 3.0, -7.0) * SIZE + V3.new(0, at.Y - 1003, at.Z - f.Z), V3.new(0, 2.9 * SIZE + (at.Y - 1003), at.Z - f.Z); cam.FieldOfView = 36
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		cam.CFrame = CF.lookAt(f + e, f + a)
 	end)
