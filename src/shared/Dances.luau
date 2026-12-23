@@ -361,8 +361,10 @@ return function(Rig, tools)
 
 	---------------------------------------------------------------------------
 	-- SKARN (Rare): театральный фехтовальщик. Поклон, длинный выпад, застыл, крутанул клинок, тронул цилиндр
-	function DANCES.lunge(w, _, self)
-		local far = { y = -0.6, z = -1.5, lean = 0.62, tw = 0.8, head = 0.3, aR = 1.75, oR = -0.18, eR = 0, xR = 0.45, wpR = 0.02, wyR = 0, aL = -0.85, oL = 0.8, eL = 0.05, wpL = 0.35, wyL = 2.7, lL = -1.05, lR = 1.2, sL = 0.12, sR = 0.06 }
+	-- tip: насколько удар смотрит вниз (рад): тело ложится головой вперёд на линию пике и встаёт на ноги к щелчку
+	function DANCES.lunge(w, tip, self)
+		tip = tip or 0
+		local far = { y = -0.6, z = -1.5, lean = 0.62, tw = 0.8, head = 0.3, aR = 1.75, oR = -0.18, eR = 0, xR = 0.45, wpR = 0.02, wyR = 0, aL = -0.85, oL = 0.8, eL = 0.05, wpL = 0.35, wyL = 2.7, lL = -1.05, lR = 1.2 * (1 - 0.5 * math.min(1, math.abs(tip))), sL = 0.12, sR = 0.06, flip = -tip * 0.85 }
 		-- клинок и трость сошлись перед грудью, голова опущена: видно только поля цилиндра
 		local sheath = { y = -0.06, z = -0.9, lean = 0.1, head = -0.3, tw = 0.1, aR = 0.95, oR = 0.1, eR = 1.3, iR = 0.5, wpR = 0, wyR = 1.45, aL = 0.95, oL = 0.1, eL = 1.3, iL = 0.5, wpL = 0, wyL = 1.5, lL = -0.1, lR = 0.18, sL = 0.1, sR = 0.12 }
 		return dance({
@@ -373,10 +375,10 @@ return function(Rig, tools)
 			K(0, stand(self)),
 			-- короткий поклон, клинок отведён
 			K(w * 0.5, { y = -0.12, z = 0.3, lean = 0.45, tw = -0.45, head = -0.25, aR = 0.3, oR = 0.45, eR = 1.9, wpR = 0.1, wyR = 0.1, aL = 0.7, oL = 0.05, eL = 1.6, iL = 0.5, wpL = 0.4, wyL = -0.8, lL = -0.25, lR = 0.3, sL = 0.12, sR = 0.12 }, "slow"),
-			K(w - 0.1, { y = -0.5, z = 0.6, lean = -0.08, tw = -1.0, head = 0.12, aR = 0.95, oR = 0.45, eR = 2.25, wpR = 0.04, wyR = 0.05, aL = 1.35, oL = -0.1, eL = 0.25, wpL = 0.1, wyL = 0.2, lL = -0.7, kL = 0.45, lR = 0.42, sL = 0.16, sR = 0.12 }, "slow"),
+			K(w - 0.1, { y = -0.5, z = 0.6, lean = -0.08, tw = -1.0, head = 0.12, aR = 0.95, oR = 0.45, eR = 2.25, wpR = 0.04, wyR = 0.05, aL = 1.35, oL = -0.1, eL = 0.25, wpL = 0.1, wyL = 0.2, lL = -0.7, kL = 0.45, lR = 0.42, sL = 0.16, sR = 0.12, flip = -tip * 0.15 }, "slow"),
 			K(w, far, "snap"),
 			K(w + 0.1, with(far, { xR = 0.35, tw = 0.84 }), "hold"),
-			K(w + 0.24, with(sheath, { aR = 1.15, oR = 0.35, eR = 0.95, wyR = 1.2 }), "slow"),
+			K(w + 0.24, with(sheath, { flip = -tip * 0.2, aR = 1.15, oR = 0.35, eR = 0.95, wyR = 1.2 }), "slow"),
 			K(w + 0.3, sheath, "snap"),
 			-- линия рушится за спиной, а он не оборачивается: пальцы к полям цилиндра
 			K(w + 0.44, with(sheath, { head = -0.34 }), "hold"),

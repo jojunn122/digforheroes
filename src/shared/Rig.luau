@@ -1812,7 +1812,7 @@ function Rig:dance(kind, wind, dir, e)
 	end
 	local keys = make(wind, e, self)
 	Moves.quiet(self)
-	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and dir.Magnitude > 0.2 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
+	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.05 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
 end
 
 -- поза в момент t

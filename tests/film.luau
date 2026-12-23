@@ -455,7 +455,9 @@ else
 	local sk = hero.skills[i]
 	tick(1 / 60)
 	local o = base + V3.new(0, 3, 0)
-	local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -3, -14), E.Random.new(3), sk.len, sk)
+	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз
+	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -14)
+	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
 	local wind = Shapes.delay(sk.kind)
 	if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true) end
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
@@ -470,7 +472,8 @@ else
 	local last = shapes[#shapes].t or 0
 	local gone = 0
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
-		if DASH and t > wind - 0.1 and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += shapes[1].d * V3.new(1, 0, 1) * d end
+		if DASH and t > wind - (sk.kind == "lunge" and 0 or 0.1) and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += shapes[1].d * (sk.kind == "lunge" and V3.one or V3.new(1, 0, 1)) * d
+			local y = E.floorAt and E.floorAt(feet.Position + V3.new(0, 3, 0)); if y and feet.Position.Y < y then feet += V3.new(0, y - feet.Position.Y, 0) end end
 		local f, k = V3.new(feet.Position.X, 1000, feet.Position.Z), math.sqrt(SIZE)
 		local e, a = V3.new(8, 15, 19) * k, V3.new(0, 2, -9)
 		if EYE == "side" then e, a = V3.new(24, 9, -7) * k, V3.new(0, 5, -7)
@@ -489,6 +492,10 @@ else
 			if d and d.tool then bodySide = (d.tool:sub(-1) == "R" or d.tool == "blade" or d.tool == "bis") and 1 or -1 end
 			local x = process.env.LEFT and -(bodySide or -1) or bodySide or -1
 			e, a = V3.new(9.2 * x, 3.0, -7.0) * SIZE + V3.new(0, at.Y - 1003, at.Z - f.Z), V3.new(0, 2.9 * SIZE + (at.Y - 1003), at.Z - f.Z); cam.FieldOfView = 36
+		elseif EYE == "dive" then
+			-- следом за героем сверху, как камера игры в узкой шахте
+			local y = feet.Position.Y - 1000
+			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		cam.CFrame = CF.lookAt(f + e, f + a)
 	end)

@@ -10,7 +10,7 @@ T = [
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "tide server", "tide skin",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
-    "mesh", "crew common", "skin", "motion", "life", "beast",
+    "mesh", "crew common", "skin", "motion", "life", "beast", "aim", "TOUCH=1 aim",
 ]
 T = [f"crew {h}" for h in HEROES if h != "Hodrek"] + T  # самый долгий тест, поэтому по герою на ядро и первым
 args = sys.argv[1:]

@@ -100,6 +100,172 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 
+	-- ПИКЕ ВНИЗ. Главная картинка: он ныряет клинком в землю, за ним по стенкам колодца вырастают ледяные клыки,
+	-- щелчок трости со дна, и всё это вылетает из дыры ледяным гейзером.
+	local STEEP = -0.22 -- круче этого рисуем колодец, а не зеркало
+	local function mouthOf(s)
+		-- где линия входит в землю
+		local hit = kit.cast(s.a, s.d * (s.b - s.a).Magnitude)
+		return hit and hit.Position or kit.ground(s.a) or s.a
+	end
+	-- докуда пробило на самом деле: блок мог устоять. Взрыв бьёт отсюда, рядом с героем: камера ушла вниз за ним,
+	-- и всё, что взорвётся у входа, окажется у неё за спиной
+	local function bottomOf(s)
+		local me = s.rig and not s.rig.dead and s.rig.frames and s.rig.frames.root
+		local k = me and (me.Position - s.a):Dot(s.d) or 0
+		if k > 3 then
+			return me.Position + s.d * 2.5 -- герой и есть дно: в пол наискосок он ещё и проскользил вперёд
+		end
+		local hit = kit.cast(s.a, s.d * (s.b - s.a).Magnitude)
+		if hit then
+			return hit.Position
+		end
+		for k = 2, (s.b - s.a).Magnitude, 2 do
+			local p = s.a + s.d * k
+			local g = kit.ground(p)
+			if g and p.Y < g.Y + 0.5 then
+				return p
+			end
+		end
+		return s.b
+	end
+	-- замах: вокруг места удара расходится снежинка, внутри неё сжимается кольцо холода
+	local function boreWind(rig, s, wind, focus)
+		local at = s.mouth
+		local turn = rng:NextNumber(0, 6.28)
+		for i = 1, LOW and 5 or 8 do
+			local a = turn + i / (LOW and 5 or 8) * math.pi * 2
+			fern(at + V(-math.sin(a), 0.05, -math.cos(a)) * 0.4, a, s.r * (i % 2 == 0 and 1.25 or 0.85), wind * 0.6, wind + 0.06, { wait = wind * 0.1, rig = rig, color = i % 2 == 0 and FROST or WHITE })
+		end
+		local h = Forms.take("surge1", COLD, NEON, 0)
+		Forms.act(wind * 0.95, { h }, function(_, k)
+			if rig.dead then
+				return true
+			end
+			local r = s.r * (1.7 - 1.45 * k * k)
+			Forms.put(h, CF(at) * ANG(0, turn + k * 4, 0), V(r, 0.5 + 2.2 * k, r))
+		end)
+		if focus then
+			Cine.dim(0.7, wind + s.t + 0.35)
+			Cine.hold(-4, wind)
+		end
+	end
+	local function bore(s, heroId, focus)
+		local at, r = s.mouth or mouthOf(s), s.r
+		local len = math.max(8, (s.b - at).Magnitude)
+		local axis = kit.look(at, s.d) -- -Z идёт в глубину
+		local big = r / 4
+		-- 1. ПИКЕ: белая черта от героя до дна, на входе рваное кольцо и столб камней
+		local mid = kit.look((s.a + s.b) / 2, s.d)
+		local whole = (s.b - s.a).Magnitude
+		local streak = { Forms.take("needle", NIGHT, SMOOTH, 0.1), Forms.take("needle", COLD, NEON, 0), Forms.take("needle", WHITE, NEON, 0) }
+		Forms.act(0.3, streak, function(_, k)
+			local w = (1 - k) ^ 1.6 * big
+			for i, h in streak do
+				local fat = ({ 3.4, 2.2, 1 })[i] * w
+				Forms.put(h, mid, V(fat, fat, whole * (1.12 - i * 0.04)))
+			end
+		end)
+		Forms.glint(at + UP * 0.8, 9 * big, WHITE, 0.18)
+		Forms.blow("surge", { core = WHITE, color = COLD, edge = NIGHT, life = 0.36, at = function(k)
+			local g = r * (0.4 + 1.1 * (1 - (1 - math.min(1, k * 1.7)) ^ 3))
+			return CF(at) * ANG(0, 1, 0), V(g, 4 * big * (1 - 0.6 * k), g)
+		end })
+		local color, mat = kit.stuff(s.a)
+		Fx.chunks(at + UP, color, LOW and 6 or 12, 44, mat, 1.1)
+		Fx.addShake(0.45, at)
+		Fx.heroSound(heroId, "h1", at, 0.8)
+		if focus then
+			Fx.stopUntil = os.clock() + 0.03
+			Cine.punch(5)
+		end
+		-- 2. КЛЫКИ: ряд за рядом вниз по стенкам, следом за героем. Торчат внутрь, остриём к выходу
+		local rows, per = LOW and 4 or 6, LOW and 4 or 6
+		for j = 1, rows do
+			local deep = len * 0.8 * ((j - 0.7) / rows) ^ 1.35 -- гуще у входа: твёрдая порода пробивается неглубоко
+			local wait = deep / 140
+			for i = 1, per do
+				local a = (i + j * 0.5) / per * math.pi * 2
+				local out = axis:VectorToWorldSpace(V(math.cos(a), math.sin(a), 0))
+				local p = at + s.d * deep + out * r * 0.98
+				local rot = CFrame.lookAt(Vector3.zero, (-out * 0.32 - s.d).Unit) * ANG(-math.pi / 2, 0, 0) * ANG(0, i * 2.1, 0)
+				local h, w = rng:NextNumber(2.7, 3.6) * big, rng:NextNumber(2.4, 3.1) * big
+				local ice = Forms.take("crystal" .. rng:NextInteger(1, 3), WHITE, SMOOTH, 0.05)
+				Forms.put(ice, CF(0, 1e4, 0), Vector3.one)
+				Forms.act(s.t - wait + 0.02, { ice }, function(t)
+					local k = Forms.over(t / 0.14)
+					local jig = t > s.t - wait - 0.07 and rng:NextNumber(-0.05, 0.05) or 0
+					Forms.put(ice, CF(p) * rot * ANG(jig, 0, jig), V(w, math.max(0.05, h * k), w))
+				end, wait)
+			end
+		end
+		-- 3. ЩЕЛЧОК СО ДНА: клыки лопаются снизу вверх, из дыры бьёт гейзер
+		task.delay(s.t - 0.06, Fx.heroSound, heroId, "c1", s.b)
+		Forms.glint(s.b - s.d * 2, 6 * big, WHITE, 0.2, s.t - 0.06)
+		task.delay(s.t, function()
+			local deepest = bottomOf(s)
+			local real = math.clamp((deepest - at):Dot(s.d), 0, len)
+			local vent = real > 5 and deepest - s.d * 3 or at
+			local steep = math.clamp((-s.d.Y - 0.42) / 0.5, 0, 1)
+			if focus then
+				Fx.stopUntil = os.clock() + 0.07
+				Cine.impact(0.55)
+				Cine.punch(-7)
+			end
+			Fx.addShake(0.7, at)
+			Fx.heroSound(heroId, "h2", at)
+			kit.light(vent + UP * 2, COLD, math.min(48, r * 9), 6, 0.45)
+			for j = 1, rows do
+				local deep = real * (rows - j + 0.45) / rows
+				task.delay(j * 0.018, function()
+					splinters(at + s.d * deep, LOW and 3 or 6, 20, 1.7 * big, -s.d * 34)
+				end)
+			end
+			for i = 0, 3 do
+				task.delay(i * 0.03, Fx.heroSound, heroId, "h1", at + s.d * real * (1 - i / 3), 0.8 + i * 0.16)
+			end
+			-- у его ног на дне: рваное кольцо холода
+			local low = kit.ground(vent + UP) or deepest
+			Forms.blow("surge", { core = WHITE, color = FROST, edge = NAVY, life = 0.34, at = function(k)
+				local g = r * (0.25 + 0.75 * (1 - (1 - math.min(1, k * 1.8)) ^ 3))
+				return CF(low + UP * 0.1), V(g, 2.4 * big * (1 - 0.6 * k), g)
+			end })
+			-- гейзер: тугой столб из игл и рваная корона у края
+			local up = kit.look(vent, (-s.d * (0.2 + 0.8 * steep) + UP * 0.6).Unit)
+			Forms.blow("cry", { core = WHITE, color = FROST, edge = NAVY, life = 0.36, cut = { 0.35, 0.62 }, at = function(k)
+				local g = Forms.over(k * 3)
+				return up * ANG(0, 0, k * 2), V(r * 1.15 * g * (1 - 0.6 * k), r * 1.15 * g * (1 - 0.6 * k), 19 * big * (0.4 + 0.6 * g))
+			end })
+			Forms.blow("crown", { core = WHITE, color = COLD, edge = NIGHT, life = 0.46, cut = { 0.24, 0.52 }, at = function(k)
+				local g = 0.6 + 0.6 * Forms.over(k * 3)
+				return CF(vent - UP * 0.4), V(r * 1.15 * g, r * 1.7 * (0.35 + 0.75 * Forms.over(k * 3.2)) * (1 - 0.35 * k), r * 1.15 * g)
+			end })
+			for i = 1, many(9) do
+				local h = Forms.take("needle", i % 2 == 0 and WHITE or FROST, NEON, 0)
+				local cf = up * ANG(rng:NextNumber(-0.35, 0.35), rng:NextNumber(-0.35, 0.35), 0)
+				local far = rng:NextNumber(13, 24) * big
+				Forms.put(h, CF(0, 1e4, 0), Vector3.one)
+				Forms.act(0.3, { h }, function(_, k)
+					local w = 0.7 * (1 - k) ^ 1.3
+					Forms.put(h, cf * CF(0, 0, -far * (1 - (1 - k) ^ 2.4)), V(w, w, 7 * big * (1 - 0.5 * k)))
+				end, rng:NextNumber(0, 0.06))
+			end
+			splinters(vent + UP, LOW and 8 or 18, 30, 2.1 * big, UP * 34 - s.d * 8, vent.Y + 0.2)
+			for i = 1, many(9) do
+				local a = i * 2.4
+				local o = V(math.cos(a), 0, math.sin(a))
+				Forms.puff(vent + o * r * 0.7, o * 13 + UP * rng:NextNumber(4, 16), rng:NextNumber(1.9, 3.2) * big, i % 3 == 0 and FROST or SNOW, { life = rng:NextNumber(0.5, 0.8), tr = 0.3 })
+			end
+			local S = pics("frost", "star_white", "soft_glow", "smoke")
+			if S then
+				S.emit(vent + UP * 2, 1, "soft_glow", { color = COLD, size = r * 3.4, from = 0.6, life = 0.24, tr = 0.35, glow = 1 })
+				S.emit(vent + UP * 3, 1, "star_white", { color = PALE, size = r * 2.6, from = 0.3, life = 0.16, tilt = 40, glow = 1, z = 2 })
+				S.emit(vent + UP * 3, LOW and 2 or 5, "smoke", { color = SNOW, size = 5.5 * big, from = 0.4, life = 0.9, speed = 9, up = 9, tr = 0.35, tilt = 180, spin = 25, lit = 0.4 })
+			end
+			kit.puff(vent + UP, 30, { color = WHITE, color2 = ICE, size = 0.8, life = 0.8, speed = 36 })
+		end)
+	end
+
 	-- линия удара идёт в землю: рисуем её над землёй, иначе всё самое красивое останется под блоками
 	local function above(s)
 		if math.abs(s.d.Y) > 0.75 then
@@ -365,7 +531,16 @@ return function(Fx, part, tween, Blade)
 		Blade.swing(rig, kind, s, wind)
 		kit.gather(s.a, 8 * rig.scale, wind, WHITE, ICE, rig.scale)
 		if kind == "lunge" then
-			lungeWind(rig, s, wind, focus)
+			local cut = shapes[#shapes]
+			if cut.d.Y < STEEP then
+				cut.mouth, cut.rig = mouthOf(cut), rig
+				boreWind(rig, cut, wind, focus)
+			else
+				lungeWind(rig, cut, wind, focus)
+			end
+			if rig.crewOn then
+				return rig:dance(kind, wind, s.d, cut.d.Y < STEEP and math.asin(-cut.d.Y) or 0)
+			end
 		else
 			spikesWind(rig, s, wind, focus)
 		end
@@ -452,7 +627,12 @@ return function(Fx, part, tween, Blade)
 	-- focus: свой удар или удар босса по нам
 	function Frost.burst(shapes, kind, heroId, focus)
 		if kind == "lunge" then
-			lunge(shapes[1], heroId, focus)
+			local cut = shapes[#shapes]
+			if cut.d.Y < STEEP then
+				bore(cut, heroId, focus)
+			else
+				lunge(cut, heroId, focus)
+			end
 		elseif kind == "spikes" then
 			glacier(shapes[1], heroId, focus)
 		else

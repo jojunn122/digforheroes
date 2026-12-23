@@ -8,7 +8,9 @@ S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "ga
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
 	needles = "tide", shoal = "tide", skerry = "tide", moonfall = "tide",
 	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake" }
-local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
+-- бьют вокруг героя, целиться не нужно (на телефоне срабатывают с первого нажатия)
+S.Around = { spikes = true, wail = true, skyfall = true, cyclone = true, maelstrom = true, tremor = true, skerry = true }
+local LATE = 0.3 -- lunge: щелчок трости через столько после рывка
 
 local function flat(v)
 	local f = Vector3.new(v.X, 0, v.Z)
@@ -71,7 +73,12 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 	elseif kind == "lunge" then
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
-		table.insert(out, { a = origin, b = origin + d * (len or radius * 6), r = radius, d = d, t = LATE })
+		local b = origin + d * (len or radius * 6)
+		if o.dive then
+			-- игрок: пике сразу пробивает линию (доля dive) и открывает герою дорогу, щелчок добивает остаток
+			table.insert(out, { a = origin, b = b, r = radius, d = d, m = o.dive, dive = true })
+		end
+		table.insert(out, { a = origin, b = b, r = radius, d = d, t = LATE, m = o.dive and 1 - o.dive or nil })
 	elseif kind == "spikes" then
 		-- круг вокруг себя, на уровне ног
 		table.insert(out, { a = origin - Vector3.new(0, 2.5, 0), r = radius, d = flat(target - origin) })

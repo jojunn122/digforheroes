@@ -198,6 +198,7 @@ roblox.implementMethod("DataModel", "BindToClose", function(_, f) E.onClose = f 
 roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
 roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vector2.new(0, 36) end)
 roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
+roblox.implementMethod("UserInputService", "GetLastInputType", function() return E.touch and roblox.Enum.UserInputType.Touch or roblox.Enum.UserInputType.MouseMovement end)
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
 roblox.implementMethod("Trail", "Clear", function() end)
@@ -221,7 +222,8 @@ local function stepTweens()
 	end
 end
 E.stepTweens = stepTweens
-roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) return { Origin = c.CFrame.Position, Direction = c.CFrame.LookVector } end)
+-- E.cursor: точка в мире, на которую бот навёл мышь (nil: середина экрана, то есть сам герой)
+roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) return { Origin = c.CFrame.Position, Direction = E.cursor and (E.cursor - c.CFrame.Position).Unit or c.CFrame.LookVector } end)
 roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 	assert(#parts == #cfs, "BulkMoveTo size mismatch")
 	if E.skipRigs then return end

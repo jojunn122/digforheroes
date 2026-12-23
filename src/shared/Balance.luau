@@ -21,7 +21,8 @@ B.HeroSkills = {
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
-		{ radius = 4, len = 26, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
+		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком
+		{ radius = 4, len = 26, dive = 0.7, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
 		{ radius = 9, mult = 5, cd = 10 }, -- Glacier Spikes
 		-- Lantern Wail. waves: r = доля радиуса, m = доля урона (в сумме 1), t = когда волна бьёт, секунды от начала крика
 		{ radius = 14, mult = 12.5, cd = 24, waves = { { r = 0.5, m = 0.25, t = 0.2 }, { r = 0.75, m = 0.33, t = 0.55 }, { r = 1, m = 0.42, t = 0.9 } } },
