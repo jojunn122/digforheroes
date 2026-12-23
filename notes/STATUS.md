@@ -12,7 +12,7 @@
 - [x] Bozzo, Rubber Captain: модель, стойка, ЛКМ (вытягивается рука), оба скилла
 - [x] Tazo, Three-Blade Swordsman
 - [x] Tilda, Storm Navigator
-- [ ] Rukko, Flame-Kick Cook
+- [x] Rukko, Flame-Kick Cook
 - [ ] Skarn, Phantom Musician
 - [ ] Катсцена Twin Leviathans
 

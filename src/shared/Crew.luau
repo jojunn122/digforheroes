@@ -10,7 +10,7 @@
 return function(Rig, tools)
 	local add, K, DANCES, S, chainStep = tools.add, tools.K, tools.DANCES, tools.Shapes, tools.chainStep
 	local CF, V, ANG = CFrame.new, Vector3.new, CFrame.Angles
-	local PI = math.pi
+	local PI, TAU = math.pi, math.pi * 2
 	local M = Enum.Material
 	local UP = V(0, 1, 0)
 	-- скелет, единицы модели: до локтя, до кисти, до середины хвата, бедро, голень, высота щиколотки. Те же суставы в tools/model/model.py
@@ -628,6 +628,138 @@ return function(Rig, tools)
 			K(w + 0.07, { y = -0.72, lean = 0.4, head = -0.2, aR = 1.25, oR = 0.15, eR = 0.35, wpR = -1.25, aL = -0.4, oL = 0.95, eL = 0.5, lL = 0.95, lR = -0.7, sL = 0.2, sR = 0.25 }),
 			K(w + 0.45, { y = -0.66, lean = 0.34, head = -0.05, aR = 1.25, oR = 0.15, eR = 0.4, wpR = -1.25, aL = -0.3, oL = 0.95, eL = 0.55, lL = 0.9, lR = -0.66, sL = 0.2, sR = 0.25 }),
 			K(w + 0.95, { y = -0.05, tw = -0.14, aR = 0.3, oR = 0.42, eR = 1.2, wpR = 1.2, aL = -0.2, oL = 0.7, eL = 1.6, iL = 0.9, sL = 0.15, sR = 0.13, lL = 0.12 }),
+		}
+	end
+
+	---------------------------------------------------------------------------
+	-- RUKKO, Flame-Kick Cook: руки в карманах, стоит расслабленно, дерётся только ногами. ЛКМ: прямой удар правой и боковой левой,
+	-- за ступнёй огненный след, подошва раскаляется
+	IDLE.rukko = function(self, ph)
+		local b, sw = math.sin(ph * 0.85), math.sin(ph * 0.4)
+		local P = {
+			y = -0.05 + 0.02 * b, lean = -0.07 - 0.015 * b, head = 0.02 + 0.04 * sw, tw = 0.1 + 0.03 * sw, roll = -0.025, sL = 0.12, sR = 0.16, lL = -0.04, lR = 0.16, kR = 0.14,
+			aL = -0.12, oL = 0.24 + 0.015 * b, eL = 0.92, iL = 1.2, aR = -0.12, oR = 0.24 + 0.015 * b, eR = 0.92, iR = 1.2,
+		}
+		if self.at.pick then
+			P.aR, P.oR, P.eR, P.iR = 0.1, 0.24, 0.4, 0
+		end
+		return P
+	end
+	JAB.rukko = function(self, side)
+		if self.trail then
+			self.trail.Enabled = false
+		end
+		self.kickSide = side > 0 and "R" or "L"
+		self.trail, self.heatT = self.kicks[self.kickSide], 0.45
+		if side > 0 then
+			-- прямой: колено вверх, нога выстрелила вперёд
+			return {
+				kick = true,
+				K(0, { y = -0.05, lean = -0.1, tw = 0.25, lR = 1.5, kR = 1.9, lL = -0.1, sL = 0.1, aL = 0.5, oL = 0.4, eL = 1.4, aR = -0.3, oR = 0.45, eR = 1.1 }),
+				K(0.07, { y = 0.02, lean = -0.42, tw = 0.35, head = 0.28, lR = 1.75, kR = 0, fR = -0.35, lL = -0.22, sL = 0.1, aL = 0.45, oL = 0.55, eL = 1.1, aR = -0.7, oR = 0.5, eR = 0.7 }),
+				K(0.14, { y = 0.03, lean = -0.44, tw = 0.36, head = 0.3, lR = 1.8, kR = 0, fR = -0.35, lL = -0.24, sL = 0.1, aL = 0.4, oL = 0.6, eL = 1.0, aR = -0.75, oR = 0.5, eR = 0.7 }),
+				K(0.24, { y = -0.04, lean = -0.18, tw = 0.2, head = 0.1, lR = 1.2, kR = 1.5, lL = -0.1, sL = 0.1, aL = 0.3, oL = 0.45, eL = 1.1, aR = -0.4, oR = 0.45, eR = 0.9 }),
+			}
+		end
+		-- боковой: корпус отклонён, левая нога сбоку на уровне головы
+		return {
+			kick = true,
+			K(0, { y = -0.05, lean = 0, tw = -0.35, lL = 1.1, sL = 0.8, kL = 1.8, lR = -0.05, sR = 0.12, aR = 0.5, oR = 0.4, eR = 1.4, aL = -0.3, oL = 0.45, eL = 1.0 }),
+			K(0.07, { y = 0.04, lean = -0.18, roll = -0.34, tw = 0.35, head = 0.1, lL = 1.55, sL = 0.75, kL = 0, fL = -0.5, lR = -0.12, sR = 0.3, aR = 0.7, oR = 0.5, eR = 1.0, aL = -0.8, oL = 0.55, eL = 0.6 }),
+			K(0.14, { y = 0.04, lean = -0.18, roll = -0.36, tw = 0.6, head = 0.1, lL = 1.7, sL = 0.25, kL = 0, fL = -0.5, lR = -0.12, sR = 0.32, aR = 0.7, oR = 0.55, eR = 0.9, aL = -0.9, oL = 0.55, eL = 0.6 }),
+			K(0.24, { y = -0.04, lean = -0.05, roll = -0.1, tw = 0.35, lL = 1.0, sL = 0.15, kL = 1.4, lR = -0.05, sR = 0.16, aR = 0.4, oR = 0.45, eR = 1.0, aL = -0.4, oL = 0.45, eL = 0.8 }),
+		}
+	end
+	MAKE.rukko = function(self)
+		self.feet, self.kicks, self.warm = {}, {}, { L = 0, R = 0 }
+		for _, side in { "L", "R" } do
+			for _, i in self.at["foot" .. side] do
+				local p = self.parts[i]
+				if table.find(self.steelEdge, p) then
+					self.feet[side] = p
+					self.kicks[side] = streak(self, p, V(0, 0, 0.55 * self.scale), V(0, 0, -0.62 * self.scale), "FFF0B0", "FF5A1E", 0.18)
+				end
+			end
+		end
+	end
+	local COLD, HOT = Color3.fromHex("2A2220"), Color3.fromHex("FFB03A")
+	STEP.rukko = function(self, dt, P)
+		-- подошвы: жар из позы, от Fx или от удара
+		self.heatT = math.max(0, (self.heatT or 0) - dt)
+		for side, p in self.feet do
+			local goal = math.max(P.heat or 0, self.heatGoal or 0, self.heatT > 0 and side == self.kickSide and 1 or 0)
+			local h = self.warm[side]
+			h += (goal - h) * math.min(1, dt * (goal > h and 22 or 5))
+			self.warm[side] = h
+			p.Color = COLD:Lerp(HOT, math.clamp(h * (0.9 + 0.1 * math.sin(self.phase * 13)), 0, 1))
+			p.Material = h > 0.35 and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		end
+	end
+	-- Falling Bonfire: присел, прыжок, сальто назад клубком, нога уходит вверх и пяткой в землю
+	function DANCES.bonfire(w)
+		local up = w + S.FlipUp
+		local hit = up + S.FlipDown
+		return {
+			free = hit + 0.8,
+			K(0, { eL = 0.6, eR = 0.6, oL = 0.3, oR = 0.3 }),
+			K(w * 0.8, { y = -0.55, lean = 0.6, head = -0.2, tw = -0.3, aL = -1.1, aR = -1.25, oL = 0.45, oR = 0.45, eL = 0.7, eR = 0.7, lL = 0.5, lR = -0.4, sL = 0.2, sR = 0.2, heat = 1 }),
+			K(w + 0.06, { y = 1.3, flip = 0.5, lean = -0.1, aL = 2.6, aR = 2.6, oL = 0.25, oR = 0.25, eL = 0.3, eR = 0.3, lL = -0.15, lR = -0.15, fL = -0.8, fR = -0.8, heat = 1 }),
+			K(w + S.FlipUp * 0.55, { y = 4.7, flip = PI, lean = 0.4, aL = 1.1, aR = 1.1, oL = 0.3, oR = 0.3, eL = 1.6, eR = 1.6, lL = 2.0, lR = 1.9, kL = 1.9, kR = 1.9, heat = 1 }),
+			K(up, { y = 4.3, flip = TAU - 0.35, lR = 2.6, lL = -0.1, kL = 1.0, aL = 0.6, aR = -0.4, oL = 1.0, oR = 0.9, eL = 0.5, eR = 0.5, heat = 1 }),
+			K(hit, { y = 0.05, flip = TAU - 0.45, lean = 0.35, lR = 0.95, fR = 0.4, lL = -0.55, kL = 0.9, aL = -0.9, aR = -0.9, oL = 0.9, oR = 0.9, eL = 0.5, eR = 0.5, sL = 0.2, heat = 1 }),
+			K(hit + 0.12, { y = -0.6, flip = TAU, lean = 0.7, head = -0.25, tw = 0.25, lR = 1.15, lL = -0.85, sL = 0.18, sR = 0.18, aR = 1.1, oR = 0.15, eR = 0.1, aL = -1.3, oL = 0.9, eL = 0.5, heat = 1 }),
+			K(hit + 0.55, { y = -0.58, flip = TAU, lean = 0.62, head = 0.05, tw = 0.2, lR = 1.1, lL = -0.8, sL = 0.18, sR = 0.18, aR = 1.05, oR = 0.15, eR = 0.15, aL = -1.1, oL = 0.9, eL = 0.6, heat = 0.9 }),
+			K(hit + 1.05, { y = -0.02, flip = TAU, lean = -0.08, head = 0.06, tw = 0.1, aL = -0.2, aR = -0.2, oL = 0.45, oR = 0.45, eL = 0.8, eR = 0.8, iL = 1, iR = 1, sL = 0.14, sR = 0.16, heat = 0.5 }),
+			K(hit + 1.4, { flip = TAU, y = -0.05, lean = -0.07, tw = 0.1, aL = -0.12, oL = 0.24, eL = 0.92, iL = 1.2, aR = -0.12, oR = 0.24, eR = 0.92, iR = 1.2, sL = 0.12, sR = 0.16, lR = 0.16, kR = 0.14 }),
+		}
+	end
+	-- Carnival Cyclone: колесо, встал на руки, прямые ноги раскручиваются, в конце резко в стороны и мягко на ноги
+	function DANCES.cyclone(w, e)
+		local t0, t1 = w + 0.15, e - 0.08
+		local revs = math.max(3, math.floor((t1 - t0) * 3.6 + 0.5))
+		local keys = {
+			K(0, { eL = 0.6, eR = 0.6, oL = 0.3, oR = 0.3 }),
+			K(w * 0.35, { roll = -0.9, y = 0.35, oL = 1.5, oR = 1.5, sL = 0.5, sR = 0.5, lean = 0.1, kL = 0.6 }),
+			K(w * 0.75, { roll = -2.3, y = 1.1, oL = 2.8, oR = 2.8, sL = 0.75, sR = 0.75, kR = 0.5, heat = 0.6 }),
+			K(t0, { roll = -PI, y = 1.35, oL = PI - 0.2, oR = PI - 0.2, sL = 0.95, sR = 0.95, fL = -0.8, fR = -0.8, head = 0.5, heat = 0.9 }),
+		}
+		for i = 1, 6 do
+			local f = i / 6
+			table.insert(keys, K(t0 + (t1 - t0) * f, { roll = -PI, y = 1.35 + 0.08 * math.sin(i * 1.7), yaw = TAU * revs * f ^ 1.5, oL = PI - 0.2, oR = PI - 0.2, head = 0.5, fL = -0.8, fR = -0.8,
+				sL = 0.95 + 0.3 * f, sR = 0.95 + 0.3 * f, lL = 0.25 * math.sin(i * 2.1), lR = -0.25 * math.sin(i * 2.1), heat = 1 }))
+		end
+		table.insert(keys, K(e, { roll = -PI, y = 1.3, yaw = TAU * revs + 1.2, oL = PI - 0.3, oR = PI - 0.3, sL = 1.55, sR = 1.55, head = 0.5, fL = -0.8, fR = -0.8, heat = 1 }))
+		table.insert(keys, K(e + 0.28, { roll = -1.6 * PI, y = 1.0, yaw = TAU * revs + 2.6, oL = 2.0, oR = 2.0, sL = 0.6, sR = 0.6, kL = 1.0, kR = 1.0, heat = 0.8 }))
+		table.insert(keys, K(e + 0.55, { roll = -TAU, y = -0.35, yaw = TAU * (revs + 1), lean = 0.3, oL = 0.8, oR = 0.8, eL = 0.6, eR = 0.6, sL = 0.25, sR = 0.25, heat = 0.6 }))
+		-- поправил галстук, вторая рука уже в кармане
+		table.insert(keys, K(e + 0.9, { roll = -TAU, yaw = TAU * (revs + 1), lean = -0.08, head = 0.08, tw = -0.1, aR = 0.95, oR = -0.05, eR = 2.0, iR = 0.55, aL = -0.12, oL = 0.24, eL = 0.92, iL = 1.2, sL = 0.12, sR = 0.16, heat = 0.5 }))
+		table.insert(keys, K(e + 1.4, { roll = -TAU, yaw = TAU * (revs + 1), y = -0.05, lean = -0.07, tw = 0.1, aL = -0.12, oL = 0.24, eL = 0.92, iL = 1.2, aR = -0.12, oR = 0.24, eR = 0.92, iR = 1.2, sL = 0.12, sR = 0.16, lR = 0.16, kR = 0.14 }))
+		keys.free = e + 0.7
+		return keys
+	end
+	-- Three Suns: взлёт на столбе огня, три удара в воздухе: с разворота, через себя, двумя сразу. Потом плавно вниз
+	function DANCES.suns(w)
+		local L1 = w + S.SunGo
+		local L2, L3 = L1 + S.SunGap, L1 + 2 * S.SunGap
+		local H = S.Hover - 0.5
+		return {
+			K(0, { eL = 0.6, eR = 0.6, oL = 0.3, oR = 0.3 }),
+			K(w * 0.4, { y = -0.5, lean = 0.35, aL = -0.6, aR = -0.6, oL = 0.4, oR = 0.4, eL = 0.6, eR = 0.6, sL = 0.15, sR = 0.15, lL = 0.2, lR = -0.2, heat = 1 }),
+			K(w, { y = H - 0.8, lean = -0.05, aL = 0.4, aR = 0.4, oL = 1.0, oR = 1.0, eL = 0.5, eR = 0.5, lL = 0.5, kL = 1.1, lR = -0.1, kR = 0.2, fR = -0.6, heat = 1 }),
+			K(L1 - 0.16, { y = H, yaw = -1.0, lR = 0.9, kR = 1.9, lL = 0.2, kL = 0.6, oL = 1.1, oR = 0.8, eL = 0.8, eR = 0.8, heat = 1 }),
+			K(L1, { y = H + 0.2, yaw = TAU - 0.3, lR = 1.7, sR = 0.7, fR = -0.5, lL = -0.1, kL = 0.9, lean = -0.25, oL = 1.2, oR = 0.7, eL = 0.5, eR = 0.5, heat = 1 }),
+			K(L1 + 0.22, { y = H, yaw = TAU, lR = 0.5, kR = 0.9, sR = 0.2, lL = 0.1, kL = 0.6, oL = 1.0, oR = 1.0, eL = 0.6, eR = 0.6, heat = 1 }),
+			K(L2 - 0.2, { y = H + 0.3, yaw = TAU, lL = 1.0, lR = 1.0, kL = 1.5, kR = 1.5, aL = 0.4, aR = 0.4, eL = 1.2, eR = 1.2, heat = 1 }),
+			K(L2 - 0.1, { y = H + 0.6, yaw = TAU, flip = -PI, lL = 1.9, lR = 1.9, kL = 1.8, kR = 1.8, aL = 1.0, aR = 1.0, eL = 1.4, eR = 1.4, heat = 1 }),
+			K(L2, { y = H + 0.3, yaw = TAU, flip = -TAU + 0.55, lR = 2.1, fR = -0.4, lL = 0.2, kL = 1.0, aL = -0.5, aR = -0.5, oL = 0.9, oR = 0.9, eL = 0.4, eR = 0.4, heat = 1 }),
+			K(L2 + 0.22, { y = H, yaw = TAU, flip = -TAU, lR = 0.5, kR = 0.8, lL = 0.2, kL = 0.6, oL = 0.9, oR = 0.9, eL = 0.6, eR = 0.6, heat = 1 }),
+			K(L3 - 0.2, { y = H + 0.8, yaw = TAU, flip = -TAU, lL = 1.7, lR = 1.7, kL = 2.0, kR = 2.0, lean = 0.3, aL = 2.2, aR = 2.2, oL = 0.4, oR = 0.4, eL = 0.8, eR = 0.8, heat = 1 }),
+			K(L3, { y = H, yaw = TAU, flip = -TAU, lL = 0.35, lR = 0.35, sL = 0.1, sR = 0.1, fL = 0.3, fR = 0.3, lean = -0.2, aL = -0.7, aR = -0.7, oL = 0.9, oR = 0.9, eL = 0.3, eR = 0.3, heat = 1 }),
+			K(L3 + 0.3, { y = H + 0.35, yaw = TAU, flip = -TAU, lean = -0.2, head = 0.15, lL = 0.6, kL = 1.3, lR = -0.1, kR = 0.25, fR = -0.6, oL = 1.1, oR = 1.1, eL = 0.5, eR = 0.5, heat = 1 }),
+			K(L3 + 0.6, { y = H + 0.3, yaw = TAU, flip = -TAU, lean = -0.18, head = 0.12, lL = 0.6, kL = 1.3, lR = -0.1, kR = 0.25, fR = -0.6, oL = 1.05, oR = 1.05, eL = 0.5, eR = 0.5, heat = 1 }),
+			K(L3 + 1.15, { y = -0.5, yaw = TAU, flip = -TAU, lean = 0.5, head = -0.1, lR = 0.85, lL = -0.65, sL = 0.14, sR = 0.14, aR = 0.8, oR = 0.2, eR = 0.4, aL = -1.0, oL = 0.8, eL = 0.5, heat = 0.8 }),
+			K(L3 + 1.5, { y = -0.35, yaw = TAU, flip = -TAU, lean = 0.32, lR = 0.65, lL = -0.45, sL = 0.14, sR = 0.14, aR = 0.5, oR = 0.3, eR = 0.6, aL = -0.7, oL = 0.7, eL = 0.6, heat = 0.6 }),
+			K(L3 + 1.95, { yaw = TAU, flip = -TAU, y = -0.05, lean = -0.07, tw = 0.1, aL = -0.12, oL = 0.24, eL = 0.92, iL = 1.2, aR = -0.12, oR = 0.24, eR = 0.92, iR = 1.2, sL = 0.12, sR = 0.16, lR = 0.16, kR = 0.14 }),
 		}
 	end
 end

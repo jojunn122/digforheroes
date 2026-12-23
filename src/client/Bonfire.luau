@@ -116,7 +116,10 @@ return function(Fx, part, tween, Blade)
 		return rig and math.clamp(rig.scale, 1, 2.2) or 1
 	end
 	local function footOf(rig, side)
-		local leg = rig.frames["leg" .. side]
+		local foot, leg = rig.crewOn and rig.frames["foot" .. side], rig.frames["leg" .. side]
+		if foot then
+			return (foot * CF(0, -0.2 * rig.scale, -0.2 * rig.scale)).Position -- настоящая ступня: колено сгибается
+		end
 		return leg and (leg * CF(0, -1.9 * rig.scale, -0.14 * rig.scale)).Position
 	end
 	local function sparks(pos, n, speed, size)
