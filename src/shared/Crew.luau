@@ -1008,4 +1008,133 @@ return function(Rig, tools)
 			return keys
 		end
 	end
+
+	---------------------------------------------------------------------------
+	-- BRAMBLE, Trickshot Sniper: нервный, оглядывается, в деле замирает. Рогатка всегда в правой руке, левая тянет резинку.
+	-- Поля позы: pull (натяжение 0..1), jit (дрожь рук 0..1), gog (очки: 0 на лбу, 1 на глазах)
+	GRIPS.bramble = { rest = "R" }
+	IDLE.bramble = function(self, ph)
+		local b, sw = math.sin(ph * 1.2), math.sin(ph * 0.5)
+		-- время от времени быстро оглядывается
+		local look = math.clamp(math.sin(ph * 0.33) * 6, -1, 1)
+		return {
+			y = -0.09 + 0.025 * b, lean = 0.08 + 0.015 * b, head = 0.04, tw = 0.1 * look, roll = 0.02 * sw, sL = 0.13, sR = 0.13, lL = 0.1, lR = -0.08, kL = 0.16, kR = 0.12,
+			aL = 0.55 + 0.04 * b, oL = 0.12, eL = 1.35, iL = 0.5, aR = 0.12 + 0.03 * b, oR = 0.26, eR = 0.55, wpR = 0.15, wyR = 0.35, wrR = 1.35, jit = 0.15,
+		}
+	end
+	WALK.bramble = function(_, w, _, sw)
+		-- бежит, пригнувшись, рогатка наготове
+		w.lean, w.aR, w.oR, w.eR, w.wpR, w.wyR, w.wrR = 0.3, 0.2 + sw * 0.5, 0.2, 1.2, 0.7, 0.3, 1.2
+		w.aL, w.eL = -sw * 1.0, 1.35
+		return w
+	end
+	JAB.bramble = function(_, side)
+		if side > 0 then
+			-- щелчок из рогатки в упор: растянул и сразу отпустил
+			return {
+				K(0, { y = -0.1, lean = 0.02, tw = -0.45, head = 0, aR = 1.45, oR = 0.1, eR = 0.2, wpR = 1.5, wrR = 0, aL = 1.35, oL = 0.35, eL = 1.9, iL = 0.2, pull = 1, lL = 0.4, lR = -0.35, sL = 0.14, sR = 0.16 }),
+				K(0.07, { y = -0.16, lean = 0.16, tw = -0.55, head = 0, aR = 1.6, oR = 0.0, eR = 0, wpR = 1.15, wrR = 0, aL = 0.9, oL = 0.9, eL = 1.7, pull = 0, lL = 0.5, lR = -0.42, sL = 0.14, sR = 0.16 }),
+				K(0.13, { y = -0.13, lean = -0.02, tw = -0.6, head = 0.05, aR = 1.8, oR = 0.05, eR = 0.15, wpR = 1.75, wrR = 0, aL = 0.6, oL = 1.05, eL = 1.5, pull = 0, lL = 0.46, lR = -0.4, sL = 0.14, sR = 0.16 }),
+				K(0.24, { y = -0.1, lean = 0.04, tw = -0.35, aR = 1.3, oR = 0.1, eR = 0.6, wpR = 1.4, wrR = 0.3, aL = 0.7, oL = 0.4, eL = 1.6, lL = 0.36, lR = -0.32, sL = 0.14, sR = 0.16 }),
+			}
+		end
+		-- рукоятью сверху, как молотком
+		return {
+			K(0, { y = -0.02, lean = -0.14, tw = -0.4, head = 0.1, aR = 2.6, oR = 0.25, eR = 1.2, wpR = 2.4, wrR = 0.8, aL = 0.7, oL = 0.4, eL = 1.3, lL = 0.3, lR = -0.28, sL = 0.14, sR = 0.16 }),
+			K(0.07, { y = -0.24, lean = 0.36, tw = 0.45, head = -0.1, aR = 1.25, oR = -0.05, eR = 0.2, wpR = -0.2, wrR = 0.8, aL = -0.3, oL = 0.5, eL = 1.2, lL = 0.55, lR = -0.45, sL = 0.14, sR = 0.16 }),
+			K(0.13, { y = -0.28, lean = 0.44, tw = 0.55, head = -0.14, aR = 0.95, oR = -0.1, eR = 0.25, wpR = -0.7, wrR = 0.8, aL = -0.45, oL = 0.5, eL = 1.1, lL = 0.58, lR = -0.48, sL = 0.14, sR = 0.16 }),
+			K(0.24, { y = -0.18, lean = 0.26, tw = 0.35, head = -0.06, aR = 0.9, oR = 0.05, eR = 0.5, wpR = -0.3, wrR = 1.0, aL = 0, oL = 0.4, eL = 1.3, lL = 0.42, lR = -0.36, sL = 0.14, sR = 0.16 }),
+		}
+	end
+	MAKE.bramble = function(self)
+		self.back, self.holdArm, self.kick, self.slack = true, "R", 1, { p = {}, o = {}, n = 2, damp = 0.88, grav = 40 }
+		self.gear.pouch, self.gear.bandL, self.gear.bandR = true, true, true
+		self.pouch = add(self, "pouch", V(0.32, 0.26, 0.2), CF(), "5E4030")
+		self.bands = { add(self, "bandL", V(0.055, 0.055, 1), CF(), "C9A468"), add(self, "bandR", V(0.055, 0.055, 1), CF(), "C9A468") }
+		self.shot = add(self, "pouch", V(0.17, 0.17, 0.17), CF(0, 0, -0.12), "8E949C", { shape = Enum.PartType.Ball, mat = M.Metal })
+		self.gogK = 0
+	end
+	STEP.bramble = function(self, dt, P, G)
+		local s, J, ph = self.scale, self.frames, self.phase
+		local jit = (P.jit or 0) * 0.05
+		if jit > 0.001 then
+			J.handR *= ANG(math.sin(ph * 41) * jit, 0, math.cos(ph * 37) * jit)
+		end
+		-- резинка: от концов вилки к кармашку. Натянута: кармашек в левой руке. Нет: петля свисает и качается
+		self.kick = math.min(1, self.kick + dt / 0.07)
+		local tipL, tipR = (J.handR * CF(-0.42 * s, 0, -1.4 * s)).Position, (J.handR * CF(0.42 * s, 0, -1.4 * s)).Position
+		local mid = (tipL + tipR) / 2
+		local hang = chainStep(self.slack, mid, math.min(dt, 1 / 30), 1.0 * s)[2]
+		local pull = math.clamp((P.pull or 0) * math.sqrt(self.kick), 0, 1)
+		local hand = (G.fistL * CF(0, -GRIP * s, 0)).Position
+		local rest = hang
+		if (P.pull or 0) > 0.02 or self.kick < 1 then
+			rest = mid + (J.handR.UpVector * 0.35 * s)
+		end
+		local at = rest:Lerp(hand, pull)
+		local to = mid - at
+		J.pouch = CFrame.lookAt(at, at + (to.Magnitude > 0.02 and to or V(0, 0, -1)), math.abs(to.Unit.Y) > 0.97 and J.handR.UpVector or UP)
+		for i, tip in { tipL, tipR } do
+			local len = math.max(0.05, (at - tip).Magnitude)
+			local thin = (0.075 - 0.03 * pull) * s
+			self.bands[i].Size = V(thin, thin, len)
+			J[i == 1 and "bandL" or "bandR"] = CFrame.lookAt((tip + at) / 2, at + V(0, 0.001, 0), J.handR.RightVector)
+			self.bands[i].Color = Color3.fromHex("C9A468"):Lerp(Color3.fromHex("FFE9A8"), pull)
+		end
+		-- очки: со лба на глаза
+		local g = P.gog or 0
+		self.gogK += (g - self.gogK) * math.min(1, dt * 20)
+		J.gog = J.head * CF(0, 0.3 * s, 0) * ANG(-0.52 * self.gogK, 0, 0) * CF(0, (-0.36 * self.gogK) * s, -0.02 * self.gogK * s)
+	end
+	-- Seedling Siege: возится с семенем, вдох, тянет, выстрел навесом
+	function DANCES.seedling(w)
+		return {
+			free = w + 0.45,
+			K(0, { aR = 0.6, eR = 1.2, wpR = 1.2, aL = 0.6, eL = 1.4, sL = 0.14, sR = 0.14 }),
+			K(w * 0.35, { y = -0.14, lean = 0.2, head = -0.2, tw = -0.1, aR = 1.0, oR = 0.0, eR = 1.2, wpR = 1.5, aL = 0.95, oL = 0.0, eL = 1.5, iL = 0.4, pull = 0.2, jit = 1, lL = 0.25, lR = -0.2, sL = 0.16, sR = 0.16 }),
+			K(w * 0.92, { y = -0.3, z = 0.2, lean = -0.3, head = 0.25, tw = -0.7, aR = 2.0, oR = 0.0, eR = 0, wpR = 1.95, aL = 1.75, oL = 0.45, eL = 2.0, pull = 1, jit = 0.3, lL = 0.55, lR = -0.4, kR = 0.3, sL = 0.16, sR = 0.2 }),
+			K(w, { y = -0.3, z = 0.2, lean = -0.32, head = 0.25, tw = -0.74, aR = 2.0, oR = 0.0, eR = 0, wpR = 1.95, aL = 1.75, oL = 0.45, eL = 2.05, pull = 1, lL = 0.56, lR = -0.42, kR = 0.3, sL = 0.16, sR = 0.2 }),
+			K(w + 0.06, { y = -0.12, lean = -0.12, head = 0.3, tw = -0.8, aR = 2.35, oR = 0.05, eR = 0.05, wpR = 2.2, aL = 0.9, oL = 1.2, eL = 1.0, pull = 0, lL = 0.4, lR = -0.4, sL = 0.16, sR = 0.2 }),
+			K(w + 0.35, { y = -0.08, lean = -0.05, head = 0.3, tw = -0.6, aR = 2.1, oR = 0.1, eR = 0.2, wpR = 2.0, aL = 0.7, oL = 1.1, eL = 1.1, lL = 0.35, lR = -0.35, sL = 0.16, sR = 0.2 }),
+			K(w + 0.8, { aR = 0.3, oR = 0.26, eR = 0.8, wpR = 0.4, wyR = 0.35, wrR = 1.2, aL = 0.5, oL = 0.15, eL = 1.3, sL = 0.13, sR = 0.13, lL = 0.1, lR = -0.08 }),
+		}
+	end
+	-- Harbor Breaker: рогаткой в землю, из неё растёт огромная, тянет её резинку обеими руками всей спиной, выстрел отбрасывает назад
+	function DANCES.harbor(w)
+		return {
+			free = w + 0.75,
+			K(0, { aR = 0.6, eR = 1.2, wpR = 1.2, aL = 0.6, eL = 1.4, sL = 0.14, sR = 0.14 }),
+			K(0.18, { y = 0.1, lean = -0.2, head = 0.1, aR = 2.6, oR = 0.2, eR = 0.8, wpR = 0.6, aL = 1.8, oL = 0.4, eL = 0.8, lL = 0.4, lR = -0.2, kL = 0.5, gog = 1 }),
+			K(0.3, { y = -0.55, lean = 0.75, head = -0.3, aR = 0.75, oR = 0.1, eR = 0.2, wpR = -1.2, aL = 0.5, oL = 0.4, eL = 0.4, lL = 0.7, lR = -0.55, sL = 0.2, sR = 0.2, gog = 1 }),
+			K(0.5, { y = -0.3, z = 0.2, lean = 0.1, aR = 1.5, oR = 0.05, eR = 0.4, wpR = 1.2, aL = 1.5, oL = 0.05, eL = 0.4, lL = 0.6, lR = -0.4, sL = 0.2, sR = 0.2, gog = 1 }),
+			K(w, { y = -0.5, z = 0.9, lean = -0.5, head = 0.35, aR = 1.35, oR = 0.25, eR = 1.6, wpR = 1.2, aL = 1.35, oL = 0.25, eL = 1.6, lL = 0.95, lR = -0.35, kR = 0.5, sL = 0.22, sR = 0.24, jit = 0.6, gog = 1 }),
+			K(w + 0.08, { y = 0.35, z = 1.7, lean = -0.75, head = 0.2, aR = 2.6, oR = 0.7, eR = 0.3, wpR = 2.2, aL = 2.6, oL = 0.7, eL = 0.3, lL = 1.0, lR = 0.6, kL = 0.4, kR = 0.4, gog = 1 }),
+			K(w + 0.3, { y = -0.45, z = 2.1, lean = 0.35, head = 0.15, aR = 0.5, oR = 0.9, eR = 0.6, wpR = 0.6, aL = 0.4, oL = 0.9, eL = 0.6, lL = 0.6, lR = -0.5, sL = 0.24, sR = 0.26, gog = 1 }),
+			K(w + 0.7, { y = -0.25, z = 1.6, lean = 0.15, head = 0.1, aR = 0.5, oR = 0.4, eR = 1.0, wpR = 0.9, aL = 0.6, oL = 0.4, eL = 1.2, lL = 0.35, lR = -0.35, sL = 0.18, sR = 0.2, gog = 1 }),
+			K(w + 1.2, { aR = 0.3, oR = 0.26, eR = 0.8, wpR = 0.4, wyR = 0.35, wrR = 1.2, aL = 0.5, oL = 0.15, eL = 1.3, sL = 0.13, sR = 0.13, lL = 0.1, lR = -0.08 }),
+		}
+	end
+	-- Thousand Pip Storm: очки вниз, полная тишина, потом очередь. e: когда последний, большой выстрел
+	function DANCES.pips(w)
+		local aim = { y = -0.42, lean = 0.12, head = -0.02, tw = -0.75, aR = 1.62, oR = 0.0, eR = 0, wpR = 1.55, aL = 1.5, oL = 0.4, eL = 2.0, pull = 1, lL = 0.72, lR = -0.6, sL = 0.16, sR = 0.24, gog = 1 }
+		local last = S.pipLast(30)
+		local keys = {
+			free = w + last + 0.5,
+			K(0, { aR = 0.6, eR = 1.2, wpR = 1.2, aL = 0.6, eL = 1.4, sL = 0.14, sR = 0.14 }),
+			K(w * 0.35, { y = -0.05, lean = -0.05, head = 0.1, tw = 0.1, aR = 0.8, oR = 0.2, eR = 1.4, wpR = 1.4, aL = 2.0, oL = 0.1, eL = 1.9, iL = 0.6, gog = 1, sL = 0.16, sR = 0.16 }),
+			K(w * 0.85, aim), K(w, aim),
+		}
+		for i = 1, 12 do
+			local k = i % 2
+			local p = table.clone(aim)
+			p.lean, p.tw, p.aR, p.y, p.jit = 0.12 - 0.08 * k, -0.75 + 0.05 * k, 1.62 + 0.07 * k, -0.42 + 0.02 * k, 0.5
+			table.insert(keys, K(w + last * (i / 13), p))
+		end
+		-- последний: тянет дальше обычного, отдача
+		table.insert(keys, K(w + last - 0.03, { y = -0.5, z = 0.25, lean = -0.22, tw = -0.95, head = 0.1, aR = 1.75, eR = 0, wpR = 1.75, aL = 1.6, oL = 0.6, eL = 2.1, pull = 1, lL = 0.85, lR = -0.6, sL = 0.18, sR = 0.26, gog = 1 }))
+		table.insert(keys, K(w + last + 0.08, { y = -0.15, z = 0.7, lean = -0.4, tw = -0.9, head = 0.2, aR = 2.5, oR = 0.1, eR = 0.1, wpR = 2.4, aL = 0.8, oL = 1.3, eL = 0.8, pull = 0, lL = 0.7, lR = -0.5, sL = 0.18, sR = 0.26, gog = 1 }))
+		table.insert(keys, K(w + last + 0.4, { y = -0.15, z = 0.5, lean = -0.1, tw = -0.6, head = 0.1, aR = 1.9, oR = 0.15, eR = 0.4, wpR = 2.0, aL = 0.6, oL = 1.0, eL = 1.0, lL = 0.4, lR = -0.4, sL = 0.16, sR = 0.2, gog = 1 }))
+		table.insert(keys, K(w + last + 0.95, { aR = 0.3, oR = 0.26, eR = 0.8, wpR = 0.4, wyR = 0.35, wrR = 1.2, aL = 0.5, oL = 0.15, eL = 1.3, sL = 0.13, sR = 0.13, lL = 0.1, lR = -0.08 }))
+		return keys
+	end
 end

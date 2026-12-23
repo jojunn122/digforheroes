@@ -24,7 +24,7 @@ local function skinOf(make)
 end
 local skins = { model = false, R15 = E.r15, R6 = E.r6 }
 local jabs = {}
-local ARMED = { Tazo = true, Tilda = true, Skarn = true } -- у кого в ударе ЛКМ оружие
+local ARMED = { Bramble = true, Selka = true, Tazo = true, Tilda = true, Skarn = true } -- у кого в ударе ЛКМ оружие
 
 for _, hero in Heroes.List do
 	if not hero.look.crew or ONLY and hero.id ~= ONLY then continue end

@@ -1095,9 +1095,10 @@ return function(Fx, part, tween, Blade)
 				if rig then
 					rig:kickSling()
 					local stand = rig.frames.root
-					if rig.swing and stand then
+					local pose = rig.dancing or rig.swing
+					if pose and stand then
 						local d = V(to.X - stand.Position.X, 0, to.Z - stand.Position.Z)
-						rig.swing.dir = d.Magnitude > 0.2 and d.Unit or rig.swing.dir
+						pose.dir = d.Magnitude > 0.2 and d.Unit or pose.dir
 					end
 				end
 				if ret then
