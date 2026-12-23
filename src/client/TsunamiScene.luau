@@ -51,8 +51,8 @@ return function(Fx, part, FLOOR)
 		end
 		-- отмель: плоские чёрные плиты, между ними лужи
 		put(V(400, 4, 400), CF(FLOOR - V(0, 2, 0)), "0A1A20", SLATE, true)
-		for i = 1, low and 18 or 46 do
-			local a, d = i * 2.4, 3 + 24 * math.sqrt(i / (low and 18 or 46))
+		for i = 1, low and 11 or 46 do
+			local a, d = i * 2.4, 3 + 24 * math.sqrt(i / (low and 11 or 46))
 			local at = FLOOR + V(math.cos(a) * d, 0, math.sin(a) * d)
 			local w = rng:NextNumber(4, 9)
 			if i % 4 == 0 then
@@ -63,8 +63,8 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		-- острые камни по краю
-		for i = 1, low and 10 or 26 do
-			local a = i / (low and 10 or 26) * TAU + rng:NextNumber(-0.1, 0.1)
+		for i = 1, low and 6 or 26 do
+			local a = i / (low and 6 or 26) * TAU + rng:NextNumber(-0.1, 0.1)
 			local d, h = rng:NextNumber(25, 34), rng:NextNumber(2, 6)
 			if math.abs(math.sin(a)) < 0.93 then
 				put(V(rng:NextNumber(2, 5), h, rng:NextNumber(2, 5)), CF(FLOOR + V(math.cos(a) * d, h * 0.3, math.sin(a) * d)) * ANG(rng:NextNumber(-0.3, 0.3), a, rng:NextNumber(-0.3, 0.3)), "0B1B21", SLATE)
@@ -72,7 +72,7 @@ return function(Fx, part, FLOOR)
 		end
 		-- море: полосы воды, которые ходят вверх и вниз
 		sea = {}
-		local n = low and 5 or 9
+		local n = low and 3 or 9
 		for x = -n, n do
 			for z = -n, n do
 				local at = V(x * (150 / n), 0, z * (150 / n))
@@ -85,8 +85,8 @@ return function(Fx, part, FLOOR)
 		end
 		-- гребешки пены
 		swell = {}
-		for i = 1, low and 16 or 50 do
-			local a, d = i * 2.4, 34 + 100 * math.sqrt(i / (low and 16 or 50))
+		for i = 1, low and 10 or 50 do
+			local a, d = i * 2.4, 34 + 100 * math.sqrt(i / (low and 10 or 50))
 			table.insert(swell, { q = put(V(rng:NextNumber(5, 14), 0.3, 0.7), CF(), i % 3 == 0 and "2FA9A8" or "9FDCD8", NEON), at = FLOOR + V(math.cos(a) * d, 0, math.sin(a) * d), s = i * 1.9 })
 		end
 		-- небо
@@ -102,8 +102,8 @@ return function(Fx, part, FLOOR)
 		end
 		-- тучи: тяжёлые, крутятся над отмелью
 		clouds = {}
-		for i = 1, low and 18 or 54 do
-			local a, d = i * 2.4, 30 + 140 * math.sqrt(i / (low and 18 or 54))
+		for i = 1, low and 11 or 54 do
+			local a, d = i * 2.4, 30 + 140 * math.sqrt(i / (low and 11 or 54))
 			local s = rng:NextNumber(34, 70)
 			local q = put(V(s * 1.6, s * 0.4, s), CF(), ({ "12303A", "0B222B", "1A434E" })[i % 3 + 1], SMOOTH)
 			local m = Instance.new("SpecialMesh")
@@ -113,7 +113,7 @@ return function(Fx, part, FLOOR)
 		end
 		-- дождь: длинные косые штрихи вокруг героя
 		rain = {}
-		for i = 1, low and 26 or 80 do
+		for i = 1, low and 16 or 80 do
 			rain[i] = { q = put(V(0.05, rng:NextNumber(2.5, 5), 0.05), CF(), i % 3 == 0 and "8FE9E4" or "D9FFFC", NEON), x = rng:NextNumber(-26, 26), z = rng:NextNumber(-34, 26), p = rng:NextNumber(), v = rng:NextNumber(1.4, 2.2) }
 			rain[i].q.Transparency = 0.55
 		end
@@ -231,7 +231,7 @@ return function(Fx, part, FLOOR)
 			if not n.waves then
 				n.waves = {}
 				for i = 1, 2 do
-					n.waves[i] = Fx.Quake.wave(210, low and 9 or 20, { rows = 12, streaks = 74 })
+					n.waves[i] = Fx.Quake.wave(210, low and 6 or 20, { rows = 12, streaks = 74 })
 				end
 			end
 			local u = T - S.TsuRise

@@ -86,7 +86,7 @@ return function(Fx, part, tween, Blade)
 	local rings = {}
 	local function ring(pos, r0, r1, life, color, n)
 		local v = { pos = pos, r0 = r0, r1 = r1, life = life, t = 0, parts = {} }
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
+		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
 			local p = take("seg", newSeg)
 			p.Color, p.Material = i % 2 == 0 and color or WHITE, NEON
 			v.parts[i] = p
@@ -414,6 +414,9 @@ return function(Fx, part, tween, Blade)
 		end
 		local cf = CFrame.lookAt((a + b) / 2, b)
 		for layer, o in { { WHITE, 1, 0 }, { BOLT, 2.6, 0.45 } } do
+			if layer == 2 and LOW and rng:NextNumber() < 0.5 then
+				continue
+			end
 			local p = take("seg", newSeg)
 			p.Material, p.Color = NEON, layer == 2 and (rng:NextNumber() < 0.5 and BOLT or YELLOW) or o[1]
 			p.Size, p.CFrame, p.Transparency = V(w * o[2], w * o[2], len + w), cf, o[3]
@@ -588,7 +591,7 @@ return function(Fx, part, tween, Blade)
 	local function land(v)
 		local s, g, last = v.s, v.g, v.i == v.n
 		ring(g, v.rv, s.r * 1.5, 0.42, AQUA, last and 18 or 12)
-		Fx.chunks(g + V(0, 1, 0), WATER, LOW and 4 or 8, last and 42 or 32, GLASS, last and 0.7 or 0.5)
+		Fx.chunks(g + V(0, 1, 0), WATER, LOW and 3 or 8, last and 42 or 32, GLASS, last and 0.7 or 0.5)
 		Fx.chunks(g + V(0, 1, 0), hex("8C7A5E"), 3, 26, SLATE, 0.5)
 		kit.puff(g, last and 26 or 12, { color = AQUA, color2 = WHITE, size = 0.8, life = 0.55, speed = last and 36 or 24, up = -20 })
 		mark(g, s.r * 0.9, WATER, 0.45, 1.2)

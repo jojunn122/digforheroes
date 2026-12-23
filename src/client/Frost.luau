@@ -37,7 +37,7 @@ return function(Fx, part, tween, Blade)
 			local disc = flatDisc(at, 0.5, PALE, 0.35)
 			tween(disc, wind, { Size = Vector3.new(0.08, s.r * 1.7, s.r * 1.7) })
 			Debris:AddItem(disc, wind + 0.05)
-			local n = LOW and 5 or 9
+			local n = LOW and 3 or 9
 			for i = 1, n do
 				local cf = CFrame.new(at + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, i / n * math.pi * 2 + rng:NextNumber(-0.3, 0.3), 0)
 				local len = s.r * rng:NextNumber(0.7, 1)
@@ -50,7 +50,7 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- РЫВОК: щелчок сабли, потом разрезы раскрываются один за другим
-	local CUTS = 5
+	local CUTS = LOW and 3 or 5
 	local function cut(pos, d, r, i)
 		local cf = kit.look(pos, d) * CFrame.Angles(0, 0, (i % 2 == 0 and 1 or -1) * rng:NextNumber(0.45, 1.05))
 		local len = r * rng:NextNumber(2.2, 2.9)
@@ -186,7 +186,7 @@ return function(Fx, part, tween, Blade)
 	local LEAD = 0.2
 
 	local function wave(s, i, heroId)
-		local n = LOW and 10 or 16
+		local n = LOW and 6 or 16
 		local v = { s = s, t = 0, parts = {} }
 		for k = 1, n do
 			v.parts[k] = part(Vector3.one, CFrame.new(s.a), k % 2 == 0 and SOUL or PALE, 0.2)

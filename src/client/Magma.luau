@@ -93,7 +93,7 @@ return function(Fx, part, tween, Blade)
 	---------------------------------------------------------------------------
 	-- КАПЛИ: летят по дуге, вытягиваются в полёте, на земле шлёпаются в маленькое пятно
 	local drops, splats = {}, {}
-	local MAXDROPS = LOW and 70 or 190
+	local MAXDROPS = LOW and 30 or 190
 	local function drop(pos, v, s, o)
 		if #drops >= MAXDROPS then
 			return
@@ -119,7 +119,7 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 	local function splat(pos, s, hot)
-		if #splats > (LOW and 16 or 46) then
+		if #splats > (LOW and 10 or 46) then
 			return
 		end
 		local o = { q = take(heat(hot)), pos = pos, s = s, t = 0, hot = hot, life = rng:NextNumber(0.7, 1.2) }
@@ -182,7 +182,7 @@ return function(Fx, part, tween, Blade)
 	local pools = {}
 	local function newPool(o)
 		local v = { c = ground(o.c), r = o.r, till = o.till, t = 0, seed = rng:NextNumber(0, 90), lobes = {}, pulse = 0, bubbleAt = rng:NextNumber(0.2, 0.6), bubbles = {}, group = o.group }
-		local n = o.thin and 1 or LOW and 3 or o.small and 4 or 6
+		local n = o.thin and 1 or LOW and 2 or o.small and 4 or 6
 		for i = 1, n do
 			local a = i / math.max(1, n - 1) * TAU + rng:NextNumber(-0.35, 0.35)
 			local d = i == 1 and 0 or o.r * rng:NextNumber(0.42, 0.6)
@@ -332,10 +332,10 @@ return function(Fx, part, tween, Blade)
 		o = o or {}
 		local v = { at = at, t = 0, seed = rng:NextNumber(0, 90), blobs = {}, tail = {}, past = {}, drip = 0, floor = o.floor, done = o.done }
 		v.core = take(WHITE)
-		for i = 1, LOW and 4 or 9 do
+		for i = 1, LOW and 3 or 9 do
 			v.blobs[i] = { q = take(i % 3 == 0 and CRUST or ORG, i % 3 == 0 and BASALT or NEON), crust = i % 3 == 0, dir = rng:NextUnitVector(), s = rng:NextNumber(0.55, 0.8), seed = i * 7.1 }
 		end
-		for i = 1, o.tail and (LOW and 4 or 8) or 0 do
+		for i = 1, o.tail and (LOW and 3 or 8) or 0 do
 			v.tail[i] = take(ORG)
 		end
 		table.insert(globs, v)
@@ -403,7 +403,7 @@ return function(Fx, part, tween, Blade)
 	local waves = {}
 	local function wave(g, r0, r1, life, h, n)
 		local v = { g = g, r0 = r0, r1 = r1, life = life, h = h, t = 0, parts = {}, seed = rng:NextNumber(0, 50) }
-		for i = 1, LOW and math.ceil(n * 0.5) or n do
+		for i = 1, LOW and math.min(n, math.max(10, math.ceil(n * 0.4))) or n do
 			v.parts[i] = { take(ORG), take(YEL) }
 		end
 		table.insert(waves, v)
@@ -440,11 +440,12 @@ return function(Fx, part, tween, Blade)
 	-- раскалённые трещины: ломаные, по очереди темнеют. Каждый кусок падает вместе со своим блоком
 	local function cracks(pos, n, len, life)
 		local w0 = 0.26 * math.sqrt(len / 4)
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
-			local ang, at, L = i / n * TAU + rng:NextNumber(-0.3, 0.3), pos, len * rng:NextNumber(0.6, 1)
-			for k = 1, 3 do
+		local all = LOW and math.ceil(n * 0.4) or n
+		for i = 1, all do
+			local ang, at, L = i / all * TAU + rng:NextNumber(-0.3, 0.3), pos, len * rng:NextNumber(0.6, 1)
+			for k = 1, LOW and 2 or 3 do
 				ang += rng:NextNumber(-0.55, 0.55)
-				local l = L * (k == 1 and 0.42 or k == 2 and 0.34 or 0.24)
+				local l = L * (k == 1 and 0.42 or k == 2 and 0.34 or 0.24) * (LOW and 1.3 or 1)
 				local to = at + V(math.cos(ang) * l, 0, math.sin(ang) * l)
 				local mid = ground((at + to) / 2)
 				local cf = CFrame.lookAt(V((at.X + to.X) / 2, mid.Y + 0.05, (at.Z + to.Z) / 2), V(to.X, mid.Y + 0.05, to.Z))
@@ -479,7 +480,7 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 	local function ring(g, r0, r1, life, color, w)
-		local n = LOW and 14 or 26
+		local n = LOW and 12 or 26
 		for i = 1, n do
 			local a = i / n * TAU
 			local d = V(math.cos(a), 0, math.sin(a))
@@ -631,7 +632,7 @@ return function(Fx, part, tween, Blade)
 			block(YEL, NEON, CF(x * 0.87, -3.6, -0.5) * ANG(-0.5, 0, 0), V(0.06, 0.9, 0.12), "vein")
 		end
 		-- живая лава поверх камня
-		for i = 1, LOW and 8 or 20 do
+		for i = 1, LOW and 5 or 20 do
 			local d = rng:NextUnitVector()
 			add(take(ORG), CF(d.X * 1.0, -3.7 + d.Y * 1.0, d.Z * 1.7), Vector3.one * rng:NextNumber(0.7, 1.35), "lava")
 		end
@@ -690,9 +691,9 @@ return function(Fx, part, tween, Blade)
 	local crawls = {}
 	local function newCrawl(rig, r, from, till)
 		local v = { rig = rig, r = r, from = from, till = till, t = 0, blobs = {}, seed = rng:NextNumber(0, 50), trailAt = nil, list = {} }
-		for i = 1, LOW and 8 or 16 do
+		for i = 1, LOW and 5 or 16 do
 			local a = i * 2.4
-			local d = math.sqrt((i - 0.5) / (LOW and 8 or 16))
+			local d = math.sqrt((i - 0.5) / (LOW and 5 or 16))
 			v.blobs[i] = { q = take(ORG), core = i % 2 == 0 and take(YEL) or nil, off = V(math.cos(a) * d, 0, math.sin(a) * d), seed = i * 3.3, s = 1.15 - 0.5 * d }
 		end
 		for i = 1, LOW and 2 or 5 do
@@ -805,7 +806,7 @@ return function(Fx, part, tween, Blade)
 			end
 			-- магма поднимается из земли в ладонь: струйки и сгусток, который растёт и капает
 			kit.gather(palm(rig, "R", 1.8), 6 * k, wind, WHITE, RED, rig.scale)
-			for j = 1, LOW and 3 or 7 do
+			for j = 1, LOW and 2 or 7 do
 				task.delay(wind * 0.08 * j, function()
 					if alive(rig) then
 						local a = rng:NextNumber(0, TAU)
@@ -866,20 +867,20 @@ return function(Fx, part, tween, Blade)
 				Fx.heroSound(heroId, "p4", feet)
 			end)
 			-- столб держит героя, пока он в небе
-			for j = 1, LOW and 5 or 11 do
+			for j = 1, LOW and 3 or 11 do
 				glob(function(t)
 					local a, b = wind * 0.36 + j * 0.03, wind * 0.86
 					if t > b + 0.12 or not alive(rig) then
 						return nil
 					end
 					local up = math.max(0, (rig.frames.root * Vector3.zero).Y - feet.Y - 0.6)
-					local f = j / (LOW and 5 or 11)
+					local f = j / (LOW and 3 or 11)
 					local g = ss(a, a + 0.25, t) * (1 - ss(b - 0.1, b + 0.12, t))
 					local p = feet + V(n1(j * 0.7, t * 2.4) * 0.6, f * up * 0.96, n1(j * 0.7 + 30, t * 2.4) * 0.6)
 					return p, math.max(0.05, g * k * (2.9 - 1.3 * math.sin(f * PI)))
 				end, { floor = feet.Y })
 			end
-			for j = 1, LOW and 4 or 9 do
+			for j = 1, LOW and 3 or 9 do
 				task.delay(wind * (0.4 + 0.045 * j), function()
 					if alive(rig) then
 						local r = (2.6 + (j % 3) * 1.1) * k
@@ -1042,7 +1043,7 @@ return function(Fx, part, tween, Blade)
 		end
 		task.delay(w.t, wave, g, s.r * 0.6, w.r * 1.1, 0.9, 4.6 * k, 30)
 		-- камни и магма ещё долго сыплются сверху
-		for j = 1, LOW and 3 or 7 do
+		for j = 1, LOW and 2 or 7 do
 			task.delay(0.12 * j, function()
 				splash(g + V(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)), 6, 30, 1, 1.5)
 			end)

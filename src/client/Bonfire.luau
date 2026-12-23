@@ -170,6 +170,9 @@ return function(Fx, part, tween, Blade)
 	local function tongue(pos, h, w, life, extra)
 		local out = {}
 		for i, l in { { CRIM, 1.2, 1.25, 0.45 }, { CORAL, 1, 1, 0.38 }, { CORE, 0.66, 0.55, 0 } } do
+			if LOW and i == 1 then
+				continue -- телефону хватает языка и ядра
+			end
 			local o = { pos = pos + V(0, (i - 1) * 0.04, 0), h = h * l[2], w = w * l[3], color = l[1], tr = l[4], life = life }
 			if extra then
 				for k, v in extra do
@@ -186,7 +189,7 @@ return function(Fx, part, tween, Blade)
 	local rings = {}
 	local function ring(cf, r0, r1, life, color, n, thick)
 		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1 }
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
+		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
 			local q = take("flame", newFlame)
 			q.Color, q.Material = i % 3 == 0 and CORE or color, NEON
 			v.parts[i] = q
@@ -220,8 +223,9 @@ return function(Fx, part, tween, Blade)
 	local function cracks(pos, n, len, life)
 		local g = pos + V(0, 0.07, 0)
 		local w0 = 0.22 * math.sqrt(len / 4)
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
-			local ang = i / n * TAU + rng:NextNumber(-0.3, 0.3)
+		local all = LOW and math.ceil(n * 0.4) or n
+		for i = 1, all do
+			local ang = i / all * TAU + rng:NextNumber(-0.3, 0.3)
 			local at = g
 			local L = len * rng:NextNumber(0.6, 1)
 			for k = 1, 2 do
@@ -398,7 +402,7 @@ return function(Fx, part, tween, Blade)
 		local function fall(at, move, land)
 			table.insert(f.drops, Drop.add({ pos = at, move = move, land = land }))
 		end
-		local n = math.ceil((LOW and 8 or 16) * math.clamp(o.r / 6, 0.7, 1.6))
+		local n = math.ceil((LOW and 5 or 16) * math.clamp(o.r / 6, 0.7, 1.6))
 		local pics = Sprites.ready()
 		for i = 1, pics and 0 or n do
 			local ang = i / n * TAU + rng:NextNumber(-0.25, 0.25)
@@ -422,8 +426,8 @@ return function(Fx, part, tween, Blade)
 		-- угли на земле, обожжённое пятно, тёплое свечение
 		-- пятно собрано из кусков: каждый лежит на своём блоке
 		f.scorch, f.glow = {}, {}
-		for i = 0, LOW and 5 or 8 do
-			local a = i / (LOW and 5 or 8) * TAU
+		for i = 0, LOW and 3 or 8 do
+			local a = i / (LOW and 3 or 8) * TAU
 			local d = i == 0 and 0 or o.r * 0.62
 			local at = ground(o.c + V(math.cos(a) * d, 0, math.sin(a) * d))
 			local w = o.r * (i == 0 and 1.1 or 0.85)
@@ -440,7 +444,7 @@ return function(Fx, part, tween, Blade)
 			end)
 		end
 		f.coals = {}
-		for i = 1, LOW and 5 or 10 do
+		for i = 1, LOW and 3 or 10 do
 			local ang, d = rng:NextNumber(0, TAU), o.r * math.sqrt(rng:NextNumber())
 			local q = take("rock", newRock)
 			q.Size, q.Material, q.Color, q.Transparency = Vector3.one * rng:NextNumber(0.35, 0.7) * s, NEON, EMBER, 0
@@ -618,7 +622,7 @@ return function(Fx, part, tween, Blade)
 		local v = { c = o.c, r = o.r, h = o.h, t0 = o.t0, spinAt = o.spinAt, openAt = o.openAt, owner = o.rig, layers = {}, rocks = {}, t = 0 }
 		for _, L in LAYERS do
 			local layer = { L = L, parts = {} }
-			local segs = LOW and math.ceil(L.segs * 0.6) or L.segs
+			local segs = LOW and math.ceil(L.segs * 0.4) or L.segs
 			for a = 1, L.arms do
 				for j = 1, segs do
 					local q = take("flame", newFlame)
@@ -628,7 +632,7 @@ return function(Fx, part, tween, Blade)
 			end
 			table.insert(v.layers, layer)
 		end
-		for i = 1, LOW and 3 or 6 do
+		for i = 1, LOW and 2 or 6 do
 			local q = take("rock", newRock)
 			q.Size, q.Material, q.Color = Vector3.one * rng:NextNumber(0.35, 0.7), i % 2 == 0 and NEON or BASALT, i % 2 == 0 and EMBER or ROCK
 			v.rocks[i] = { q = q, ang = rng:NextNumber(0, TAU), hk = rng:NextNumber(0.15, 0.85), sp = rng:NextNumber(5, 8), rk = rng:NextNumber(0.35, 0.7) }
@@ -749,12 +753,12 @@ return function(Fx, part, tween, Blade)
 		local back = take("disc", newDisc)
 		back.Color, back.Material = CRIM, NEON
 		add(back, "back", 1)
-		for i = 1, LOW and 8 or 14 do
+		for i = 1, LOW and 5 or 14 do
 			local q = take("seg", newSeg)
 			q.Color, q.Material = i % 2 == 0 and CORAL or GOLD, NEON
 			add(q, "ray", i)
 		end
-		v.n = LOW and 8 or 14
+		v.n = LOW and 5 or 14
 		table.insert(discs, v)
 		return v
 	end
@@ -1080,7 +1084,7 @@ return function(Fx, part, tween, Blade)
 				Inferno.crown(feetPos, 2.2 * k, 3.6 * k, { lean = 0.8 })
 				mark(feetPos, 3 * k, SCORCH, 0.25, 2.5)
 				kit.light(feetPos + V(0, 3, 0), GOLD, 30 * k, 4, 0.9)
-				for j = 1, LOW and 4 or 7 do
+				for j = 1, LOW and 3 or 7 do
 					tongue(feetPos + V(rng:NextNumber(-0.6, 0.6), (j - 1) * 1.1 * k, rng:NextNumber(-0.6, 0.6)), 4 * k, 2.1 * k - j * 0.15, 0.95 + j * 0.05, { up = 4 * k, grow = 0.08 + j * 0.04 })
 				end
 				sparks(feetPos + V(0, 1, 0), 20, 22, 0.4)
@@ -1120,13 +1124,13 @@ return function(Fx, part, tween, Blade)
 				cracks(g, 10, slam.r * 1.15, 2.4)
 				mark(g, slam.r * 1.1, SCORCH, 0.1, 2.5)
 				smoke(g + V(0, 1, 0), 6, 1.6 * k, 1.3, 0.6)
-				for j = 1, LOW and 4 or 8 do
+				for j = 1, LOW and 3 or 8 do
 					local a = j / 8 * TAU
 					tongue(g + V(math.cos(a), 0, math.sin(a)) * slam.r * 0.3, 3 * k, 0.9 * k, 0.4, { up = 6 })
 				end
 			end
 			hotRocks(g + V(0, 0.8, 0), 9, 36 * math.sqrt(k), 0.7 * k)
-			Fx.chunks(g + V(0, 0.8, 0), ROCK, LOW and 5 or 10, 38, SLATE, 0.9 * k)
+			Fx.chunks(g + V(0, 0.8, 0), ROCK, LOW and 3 or 10, 38, SLATE, 0.9 * k)
 			sparks(g + V(0, 1, 0), 34, 30, 0.45)
 			-- разлом рвётся вперёд, вокруг встаёт венец, чуть позже второй, ниже и шире
 			Inferno.rift(g, slam.d and flatDir(slam.d) or V(0, 0, -1), wave.r * 0.95, 5.5 * k, ground)
@@ -1139,7 +1143,7 @@ return function(Fx, part, tween, Blade)
 		end)
 		task.delay(wave.t, function()
 			-- кольцо огня бежит по земле: языки по кругу
-			local n = LOW and 8 or 14
+			local n = LOW and 5 or 14
 			for j = 1, n do
 				local a = j / n * TAU
 				local at = ground(g + V(math.cos(a), 0, math.sin(a)) * wave.r * 0.85)
@@ -1205,7 +1209,7 @@ return function(Fx, part, tween, Blade)
 		task.delay(open.t, function()
 			-- торнадо раскрывается огненным цветком там, где сейчас его низ
 			g = c.twister.c
-			local n = LOW and 6 or 10
+			local n = LOW and 4 or 10
 			for j = 1, n do
 				local a = j / n * TAU
 				local d = V(math.cos(a), 0, math.sin(a))
@@ -1290,10 +1294,10 @@ return function(Fx, part, tween, Blade)
 						mark(g, R * 0.95, SCORCH, 0.05, third and 3.2 or 2.4)
 						mark(g, R * 0.7, EMBER, 0.35, 0.9, NEON)
 						hotRocks(g + V(0, 1, 0), third and 14 or 8, 40 * math.sqrt(k), 0.8 * k)
-						Fx.chunks(g + V(0, 1, 0), ROCK, LOW and 5 or 9, 40, SLATE, 1 * k)
+						Fx.chunks(g + V(0, 1, 0), ROCK, LOW and 3 or 9, 40, SLATE, 1 * k)
 						sparks(g + V(0, 1.5, 0), third and 50 or 30, 34, 0.5)
 						smoke(g + V(0, 1, 0), third and 8 or 5, 1.8 * k, 1.4, 0.6)
-						for j = 1, LOW and 3 or 6 do
+						for j = 1, LOW and 2 or 6 do
 							local a = j / 6 * TAU + i
 							tongue(ground(g + V(math.cos(a), 0, math.sin(a)) * R * 0.55), 3.5 * k, 1.2 * k, 0.55, { up = 5 })
 						end
@@ -1317,7 +1321,7 @@ return function(Fx, part, tween, Blade)
 		if ember then
 			task.delay(ember.t, function()
 				local g = ground(ember.a)
-				local n = LOW and 8 or 16
+				local n = LOW and 5 or 16
 				for j = 1, n do
 					local a = j / n * TAU
 					tongue(ground(g + V(math.cos(a), 0, math.sin(a)) * (ember.r + ember.inner) / 2), 2.2, 0.8, 0.6, { grow = 0.05 })

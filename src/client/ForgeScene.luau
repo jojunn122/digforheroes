@@ -36,7 +36,7 @@ return function(Fx, part, FLOOR)
 		end
 		-- пол: одна плита под лучи и сверху битые базальтовые плитки, между ними щели с лавой
 		put(V(260, 4, 260), CF(FLOOR - V(0, 2, 0)), "181211", Enum.Material.Basalt, true)
-		local n = low and 14 or 34
+		local n = low and 9 or 34
 		for i = 1, n do
 			local a, d = i * 2.4, 5 + 40 * math.sqrt(i / n)
 			local at = FLOOR + V(math.cos(a) * d, 0, math.sin(a) * d)
@@ -47,8 +47,8 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		-- вокруг чёрные скалы, у подножия светится лава
-		for i = 1, low and 9 or 18 do
-			local a = i / (low and 9 or 18) * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
+		for i = 1, low and 6 or 18 do
+			local a = i / (low and 6 or 18) * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
 			local d, h = rng:NextNumber(52, 74), rng:NextNumber(16, 44)
 			local at = FLOOR + V(math.cos(a) * d, 0, math.sin(a) * d)
 			put(V(rng:NextNumber(8, 15), h, rng:NextNumber(8, 15)), CF(at + V(0, h * 0.4, 0)) * ANG(rng:NextNumber(-0.2, 0.2), a, rng:NextNumber(-0.25, 0.25)), "1C1514", Enum.Material.Basalt)
@@ -70,7 +70,7 @@ return function(Fx, part, FLOOR)
 		-- пепел и искры в воздухе
 		local air = put(V(70, 1, 70), CF(FLOOR + V(0, 0.5, 0)), "000000")
 		air.Transparency = 1
-		Fx.kit.emitter(air, { color = hex("FFE08A"), color2 = hex("D42A08"), size = 0.3, size2 = 0, life = 4, speed = 6, rate = low and 14 or 45, up = 3 })
+		Fx.kit.emitter(air, { color = hex("FFE08A"), color2 = hex("D42A08"), size = 0.3, size2 = 0, life = 4, speed = 6, rate = low and 9 or 45, up = 3 })
 		return walls
 	end
 

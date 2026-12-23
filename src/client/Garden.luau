@@ -184,7 +184,7 @@ return function(Fx, part, tween, Blade)
 	-- smoke: не свет, а дым: матовое, толще, медленно тает. go: на сколько уезжает вперёд по своей оси
 	local function ring(cf, r0, r1, life, color, n, thick, smoke, go)
 		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1, smoke = smoke, go = go or 0 }
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
+		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
 			local q = take("seg", newSeg)
 			q.Color, q.Material = smoke and color or i % 2 == 0 and color or PALE, smoke and SMOOTH or NEON
 			v.parts[i] = q
@@ -218,8 +218,9 @@ return function(Fx, part, tween, Blade)
 	local function cracks(pos, n, len, life)
 		local g = pos + V(0, 0.07, 0)
 		local w0 = 0.2 * math.sqrt(len / 4)
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
-			local ang = i / n * TAU + rng:NextNumber(-0.3, 0.3)
+		local all = LOW and math.ceil(n * 0.3) or n
+		for i = 1, all do
+			local ang = i / all * TAU + rng:NextNumber(-0.3, 0.3)
 			local at = g
 			local L = len * rng:NextNumber(0.6, 1)
 			for k = 1, 2 do
@@ -446,7 +447,7 @@ return function(Fx, part, tween, Blade)
 		v.lipsJ = { add(egg(LIP)), add(egg(LIP)) }
 		v.core = add(egg(AMBER, NEON))
 		v.teeth = {}
-		for i = 1, LOW and 8 or 14 do
+		for i = 1, LOW and 6 or 14 do
 			v.teeth[i] = add(part(Vector3.one, HIDE, TOOTH, 1, nil, SMOOTH, "WedgePart"))
 		end
 		v.spots = {}
@@ -502,10 +503,10 @@ return function(Fx, part, tween, Blade)
 		task.delay(Shapes.SeedFly, function()
 			cracks(g, 6, 3.6 * k, 1.6)
 			dust(g, 10, 1.4 * k, 0.9)
-			Fx.chunks(g + V(0, 0.8, 0), DIRT, LOW and 5 or 10, 30, SLATE, 0.8)
+			Fx.chunks(g + V(0, 0.8, 0), DIRT, LOW and 3 or 10, 30, SLATE, 0.8)
 			pollen(g + V(0, 1, 0), 14, 9)
 			-- шарик лопнул: скорлупа в стороны, зелёная вспышка
-			Fx.chunks(g + V(0, 1, 0), STEEL, LOW and 3 or 6, 40, METAL, 0.45)
+			Fx.chunks(g + V(0, 1, 0), STEEL, LOW and 2 or 6, 40, METAL, 0.45)
 			kit.light(g + V(0, 2, 0), LIME, 26, 6, 0.35)
 			ring(groundCF(g), 0.5, 4.5 * k, 0.4, LIME, 14)
 			Fx.addShake(0.3, g)
@@ -521,7 +522,7 @@ return function(Fx, part, tween, Blade)
 		local c = segs[1].a
 		local d = tip - c
 		local side = V(-d.Z, 0, d.X).Unit
-		local pts, M = {}, LOW and 5 or 7
+		local pts, M = {}, LOW and 4 or 7
 		local ph = rng:NextNumber(0, 6)
 		for i = 0, M do
 			local u = i / M
@@ -549,7 +550,7 @@ return function(Fx, part, tween, Blade)
 
 	local function flower(pos, k, color)
 		local f = { pos = pos, petals = {}, k = k }
-		for i = 1, LOW and 5 or 6 do
+		for i = 1, LOW and 4 or 6 do
 			local q = take("petal", newPetal)
 			q.Color, q.Material, q.Transparency = i % 2 == 0 and color or FLOWER[4]:Lerp(color, 0.55), SMOOTH, 0
 			f.petals[i] = q
@@ -706,7 +707,7 @@ return function(Fx, part, tween, Blade)
 				-- нырок: земля вздыбилась, пошёл треск корней
 				v.dived = true
 				dust(g, 12, 1.6 * k, 1)
-				Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 6 or 12, 34, SLATE, 0.9)
+				Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 4 or 12, 34, SLATE, 0.9)
 				Fx.addShake(0.35, g)
 				Fx.heroSound(v.heroId, "r1", g)
 			end
@@ -780,7 +781,7 @@ return function(Fx, part, tween, Blade)
 				local fall = t >= v.bloomT + 0.65
 				if fall then
 					f.gone = true
-					burstPetals(f.pos + V(0, 0.5, 0), LOW and 3 or 6, 10, { f.petals[1].Color, f.petals[2].Color, FLOWER[4] }, 0.55 * k)
+					burstPetals(f.pos + V(0, 0.5, 0), LOW and 2 or 6, 10, { f.petals[1].Color, f.petals[2].Color, FLOWER[4] }, 0.55 * k)
 					for _, q in f.petals do
 						give("petal", q)
 					end
@@ -867,7 +868,7 @@ return function(Fx, part, tween, Blade)
 			cracks(B, 7, 4.5 * k, 1.8)
 			dust(B, 14, 1.6 * k, 1)
 			ring(groundCF(B), 0.8, 6 * k, 0.45, AMBER, 16)
-			Fx.chunks(B + V(0, 1, 0), DIRT, LOW and 6 or 12, 36, SLATE, 0.9)
+			Fx.chunks(B + V(0, 1, 0), DIRT, LOW and 4 or 12, 36, SLATE, 0.9)
 			Fx.addShake(0.45, B)
 			Fx.heroSound(heroId, "k2", B)
 			Fx.heroSound(heroId, "c2", B)
@@ -979,8 +980,8 @@ return function(Fx, part, tween, Blade)
 		mark(g, r * 0.95, CRACK, 0.12, 3)
 		mark(g + V(0, 0.02, 0), r * 0.6, hex("3A2614"), 0.05, 3.2)
 		-- край кратера из камней
-		for n = 1, LOW and 7 or 11 do
-			local a = n / (LOW and 7 or 11) * TAU + rng:NextNumber(-0.2, 0.2)
+		for n = 1, LOW and 4 or 11 do
+			local a = n / (LOW and 4 or 11) * TAU + rng:NextNumber(-0.2, 0.2)
 			local q = take("rock", newRock)
 			local sz = rng:NextNumber(0.8, 1.6) * k
 			q.Color, q.Size, q.Transparency = n % 3 == 0 and BARK2 or STONE, V(sz, sz * 0.7, sz * 1.1), 0
@@ -997,12 +998,12 @@ return function(Fx, part, tween, Blade)
 		cracks(g, 11, r * 1.7, 2.6)
 		ring(groundCF(g), 1, r * 1.6, 0.45, AMBER, 24, 1.4)
 		ring(groundCF(g + V(0, 0.2, 0)), r * 0.6, r * 2.1, 0.7, hex("C9A27A"), 20, 1.6)
-		Fx.chunks(g + V(0, 1.5, 0), DIRT, LOW and 12 or 24, 58, SLATE, 1.2)
-		Fx.chunks(g + V(0, 1.5, 0), STONE, LOW and 5 or 10, 48, SLATE, 1.5)
-		Fx.chunks(g + V(0, 1.5, 0), BARK2, LOW and 3 or 6, 40, WOOD, 0.8)
+		Fx.chunks(g + V(0, 1.5, 0), DIRT, LOW and 7 or 24, 58, SLATE, 1.2)
+		Fx.chunks(g + V(0, 1.5, 0), STONE, LOW and 3 or 10, 48, SLATE, 1.5)
+		Fx.chunks(g + V(0, 1.5, 0), BARK2, LOW and 2 or 6, 40, WOOD, 0.8)
 		dust(g + V(0, 1, 0), 22, 3 * k, 1.4)
 		kit.puff(g + V(0, 1.5, 0), 26, { color = AMBER, color2 = GOLD, size = 0.6, life = 0.5, speed = 40 })
-		ricochet(g + V(0, 1, 0), g + V(rng:NextNumber(-1, 1), 0, 1), LOW and 5 or 12, 2.4)
+		ricochet(g + V(0, 1, 0), g + V(rng:NextNumber(-1, 1), 0, 1), LOW and 3 or 12, 2.4)
 		ring(CF(g + V(0, 2 * k, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r * 0.4, r * 1.1, 1.3, SMOKE, 14, 1.6 * k, true, -5 * k)
 		kit.light(g + V(0, 3, 0), AMBER, 60, 7, 0.55)
 		Fx.addShake(1.2, g)
@@ -1028,7 +1029,7 @@ return function(Fx, part, tween, Blade)
 		kit.puff(fork, 18, { color = AMBER, color2 = PALE, size = 0.7, life = 0.35, speed = 34 })
 		-- ТУННЕЛЬ: ядро рвёт воздух, за ним остаются кольца, каждое раскрывается в тот миг, когда ядро его прошло
 		local far = (boom.a - from).Magnitude
-		local count = math.clamp(math.floor(far / (LOW and 7 or 4)), 3, LOW and 5 or 10)
+		local count = math.clamp(math.floor(far / (LOW and 7 or 4)), 3, LOW and 3 or 10)
 		for n = 0, count - 1 do
 			local u = (n + 0.4) / count
 			task.delay(boom.t * u, function()
@@ -1112,7 +1113,7 @@ return function(Fx, part, tween, Blade)
 			q.Color, q.Material = hex("FFFFFF"), NEON
 			v.ticks[i] = q
 		end
-		for i = 1, LOW and 8 or 14 do
+		for i = 1, LOW and 6 or 14 do
 			local q = take("seg", newSeg)
 			q.Color, q.Material = i % 2 == 0 and AMBER or GOLD, NEON
 			v.arcs[i] = q
@@ -1225,7 +1226,7 @@ return function(Fx, part, tween, Blade)
 						local g = ground(at)
 						-- взрыв: огненный шар, грибок дыма, кольца, рикошеты во все стороны
 						local r1 = s.r
-						for n = 1, LOW and 3 or 6 do
+						for n = 1, LOW and 2 or 6 do
 							local q = take("petal", newPetal)
 							local a, up = n * 2.4, n / 6
 							q.Color, q.Material, q.Transparency = n % 3 == 0 and hex("FFF2C2") or n % 3 == 1 and GOLD or FLAME, NEON, 0.05
@@ -1239,9 +1240,9 @@ return function(Fx, part, tween, Blade)
 						ring(CF(g + V(0, 1.5, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r1 * 0.4, r1 * 1.2, 1.1, SMOKE, 12, 1.3, true, -6)
 						cracks(g, 6, r1 * 1.2, 1.6)
 						mark(g, r1 * 0.9, CRACK, 0.2, 2.2)
-						ricochet(g + V(0, 0.6, 0), from, LOW and 6 or 14, 2)
+						ricochet(g + V(0, 0.6, 0), from, LOW and 4 or 14, 2)
 						kit.puff(g + V(0, 1, 0), 20, { color = GOLD, color2 = FLAME, size = 0.6, life = 0.5, speed = 34 })
-						Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 4 or 8, 40, SLATE, 0.9)
+						Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 3 or 8, 40, SLATE, 0.9)
 						kit.light(g + V(0, 2, 0), FLAME, 46, 8, 0.45)
 						Fx.addShake(0.7, g)
 						if focus then

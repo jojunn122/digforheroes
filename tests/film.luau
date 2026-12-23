@@ -322,6 +322,7 @@ local function record()
 	local fx = 0
 	for _, p in ws.Fx:GetChildren() do if p:IsA("BasePart") and p.Transparency < 0.985 then fx += 1 end end
 	table.insert(busy, fx)
+	peakFx, peakBits = math.max(peakFx or 0, fx), math.max(peakBits or 0, n[2])
 	table.insert(chunks, buffer.readstring(buf, 0, stop))
 	return n
 end
@@ -435,6 +436,7 @@ else
 		cam.CFrame = CF.lookAt(f + e, f + a)
 	end)
 end
+if process.env.COUNT then print(string.format("PEAK %d %d", peakFx or 0, peakBits or 0)); process.exit(0) end
 fs.writeFile(OUT, table.concat(chunks))
 fs.writeFile(OUT .. ".json", serde.encode("json", texts))
 -- сетки: число, потом у каждой число треугольников и по 27 чисел на каждый (места от -1 до 1, нормали, цвета)
@@ -452,4 +454,5 @@ do
 	fs.writeFile(OUT .. ".mesh", table.concat(out))
 end
 print(string.format("frames %d, most parts %d, most particles %d, fx parts: %s", count, most, mostP, table.concat(busy, " ")))
+print(string.format("PEAK %d %d", peakFx or 0, peakBits or 0))
 for e in E.errors do print("ERR", e) end

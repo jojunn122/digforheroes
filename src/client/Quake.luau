@@ -119,7 +119,7 @@ return function(Fx, part, lib)
 	end
 	-- кольцо, стоящее поперёк удара: воздух расходится от кулака
 	local function hoop(cf, r0, r1, life, color, w, delay)
-		local n = LOW and 12 or 20
+		local n = LOW and 7 or 20
 		local list = {}
 		for i = 1, n do
 			list[i] = take("box", color, 1)
@@ -185,8 +185,12 @@ return function(Fx, part, lib)
 	local function shatter(cf, R, o)
 		o = o or {}
 		local hold, delay = o.hold or 0.62, o.delay or 0
-		local n = LOW and 8 or o.n or 13
-		local RAD = LOW and { 0.2, 0.55, 1 } or { 0.13, 0.34, 0.63, 1 }
+		-- телефон: вторую, тонкую паутину позади первой не рисуем
+		if LOW and o.thin and delay > 0 then
+			return
+		end
+		local n = LOW and 7 or o.n or 13
+		local RAD = LOW and { 0.32, 1 } or { 0.13, 0.34, 0.63, 1 }
 		local m = #RAD
 		local pts = {}
 		for i = 1, n do
@@ -214,7 +218,7 @@ return function(Fx, part, lib)
 			for j = 1, m + 2 do
 				local p = pts[i][j]
 				if j <= m or i % 2 == 0 or rng:NextNumber() < 0.4 then
-					line(prev, p, R * 0.023 * (o.thin and 0.5 or 1) * (1.3 - 0.17 * j), (j - 1) / (m + 2), j <= 3)
+					line(prev, p, R * 0.023 * (o.thin and 0.5 or 1) * (1.3 - 0.17 * j), (j - 1) / (m + 2), j <= (LOW and 1 or 3))
 				end
 				-- веточка вбок
 				if j >= 2 and j <= m and rng:NextNumber() < (LOW and 0.2 or 0.55) then
@@ -365,7 +369,7 @@ return function(Fx, part, lib)
 	-- СЕЙСМОГРАФ: по земле расходится кольцо столбиков, их высота дрожит, как запись землетрясения
 	local function seismo(g, r0, r1, life, amp, o)
 		o = o or {}
-		local n = LOW and 26 or o.n or 52
+		local n = LOW and 18 or o.n or 52
 		local list = {}
 		for i = 1, n do
 			list[i] = take("box", i % 4 == 0 and WHITE or i % 2 == 0 and ICE or SEA, 1)
@@ -391,8 +395,8 @@ return function(Fx, part, lib)
 	-- СТЕНЫ СВЕТА из трещин: щель в земле, над ней вверх встаёт сияние и бьётся с каждым толчком. beat(): 0..1
 	local function curtains(g, n, len, h, life, beat)
 		local list = {}
-		for i = 1, LOW and math.ceil(n * 0.6) or n do
-			local ang, at = i / (LOW and math.ceil(n * 0.6) or n) * TAU + rng:NextNumber(-0.25, 0.25), g
+		for i = 1, LOW and math.ceil(n * 0.4) or n do
+			local ang, at = i / (LOW and math.ceil(n * 0.4) or n) * TAU + rng:NextNumber(-0.25, 0.25), g
 			for k = 1, 3 do
 				ang += rng:NextNumber(-0.5, 0.5)
 				local l = len * ({ 0.34, 0.36, 0.3 })[k] * rng:NextNumber(0.8, 1.15)
@@ -496,7 +500,7 @@ return function(Fx, part, lib)
 		local lens, rim, rim2 = take("ball", big and SEA or ICE, big and 0.45 or 0.72, big and SMOOTH or GLASS), take("ball", SEA, 0, FIELD), take("ball", WHITE, 0.35, FIELD)
 		local core, halo = take("egg", WHITE), take("egg", SEA, big and 0.5 or 0.72)
 		local arcs = {}
-		for i = 1, LOW and 3 or 7 do
+		for i = 1, LOW and 2 or 7 do
 			local segs = {}
 			local base = ANG(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 			for j = 1, 6 do
@@ -599,8 +603,8 @@ return function(Fx, part, lib)
 			return R * (0.5 + 0.2 * f + 0.95 * f ^ 2.6)
 		end
 		-- ленты: { q, h (высота начала), rise, a (угол), span, w (ширина), speed }
-		local bands, rows = {}, LOW and 10 or 30
-		local SEG = LOW and 7 or 12
+		local bands, rows = {}, LOW and 6 or 30
+		local SEG = LOW and 4 or 12
 		for i = 1, rows do
 			local f = ((i - 0.5) / rows) ^ 0.8
 			local b = { list = {}, f = f, a = i * 2.4, span = rng:NextNumber(3.2, 5) * (1 - 0.45 * f), rise = rng:NextNumber(0.1, 0.2), w = H * rng:NextNumber(0.035, 0.12) * (1 - 0.3 * f), speed = 8.6 - 4.4 * f + rng:NextNumber(-0.6, 0.6), dark = i % 3 == 0, fat = rng:NextNumber(0.94, 1.08) }
@@ -611,7 +615,7 @@ return function(Fx, part, lib)
 		end
 		-- тонкие яркие струи поверх
 		local streaks = {}
-		for i = 1, LOW and 8 or 22 do
+		for i = 1, LOW and 5 or 22 do
 			local e = { list = {}, f = rng:NextNumber(0.02, 0.95), a = rng:NextNumber(0, TAU), speed = rng:NextNumber(9, 14), up = rng:NextNumber(0.12, 0.4), w = rng:NextNumber(0.1, 0.26), fat = rng:NextNumber(1.02, 1.2) }
 			for j = 1, 5 do
 				e.list[j] = take("box", i % 3 == 0 and SEA or WHITE, 1)
@@ -621,19 +625,19 @@ return function(Fx, part, lib)
 		-- пыль у земли, обломки, полосы по земле
 		local color, mat = kit.stuff(at(0) or Vector3.zero)
 		local skirt, junk, floorS, mistAt = {}, {}, {}, 0.3
-		for i = 1, LOW and 9 or 22 do
+		for i = 1, LOW and 6 or 22 do
 			skirt[i] = { q = take("egg", color:Lerp(i % 3 == 0 and WHITE or EARTH, 0.35), 1, SMOOTH), a = i * 1.1, d = rng:NextNumber(0.85, 1.55), s = rng:NextNumber(0.28, 0.6), w = rng:NextNumber(3, 5) }
 		end
-		for i = 1, LOW and 14 or 40 do
+		for i = 1, LOW and 9 or 40 do
 			local s = rng:NextNumber(0.5, 1.9) * (R / 10)
 			junk[i] = { q = take("box", color:Lerp(rng:NextNumber() < 0.5 and WHITE or NIGHT, rng:NextNumber(0, 0.25)), 1, mat), a = rng:NextNumber(0, TAU), p = rng:NextNumber(), rate = rng:NextNumber(0.4, 0.75), s = V(s, s * rng:NextNumber(0.5, 0.9), s * 0.85), w = rng:NextUnitVector() * 7 }
 		end
-		for i = 1, LOW and 8 or 20 do
+		for i = 1, LOW and 5 or 20 do
 			floorS[i] = { q = take("box", i % 3 == 0 and SEA or ICE, 1), a = rng:NextNumber(0, TAU), p = rng:NextNumber(), rate = rng:NextNumber(0.9, 1.6) }
 		end
 		-- круг из бисенто: светлые дуги на высоте рук
 		local disc = {}
-		for i = 1, LOW and 10 or 24 do
+		for i = 1, LOW and 6 or 24 do
 			disc[i] = take("box", i % 2 == 0 and WHITE or ICE, 1)
 		end
 		local bolt, boltAt = {}, 0.3
@@ -804,7 +808,7 @@ return function(Fx, part, lib)
 	-- W: ширина, M, COLS: сколько полос. Возвращает put(cf, h, curl, t, show): cf (низ волны, -Z: куда идёт), curl 0 (вал) .. 1 (закрутилась)
 	local function wave(W, COLS, o)
 		o = o or {}
-		local M, BACK = LOW and 6 or o.rows or 11, LOW and 1 or 3
+		local M, BACK = LOW and 5 or o.rows or 11, LOW and 1 or 3
 		local dx = W / COLS
 		local cells, lips, streaks, toe = {}, {}, {}, {}
 		for i = 1, COLS do
@@ -925,7 +929,7 @@ return function(Fx, part, lib)
 	local function splash(g, R, k)
 		flash(g + V(0, R * 0.25, 0), R * 0.9, 0.5)
 		local jets = {}
-		local n = LOW and 14 or 46
+		local n = LOW and 9 or 46
 		for i = 1, n do
 			local inner = i % 3 == 0
 			local a = i / n * TAU + rng:NextNumber(-0.1, 0.1)
@@ -958,7 +962,7 @@ return function(Fx, part, lib)
 		column(g, R * 0.7, R * 3.1, 1.2, FOAM)
 		-- пена и вода катятся во все стороны
 		local list = {}
-		local m = LOW and 18 or 64
+		local m = LOW and 11 or 64
 		for i = 1, m do
 			list[i] = { q = take("egg", i % 3 == 0 and hex("8FE6E1") or FOAM, 1, SMOOTH), a = i / m * TAU + rng:NextNumber(-0.08, 0.08), s = rng:NextNumber(0.7, 1.3), d = rng:NextNumber(0.6, 1.2) }
 		end
@@ -976,7 +980,7 @@ return function(Fx, part, lib)
 		ring(g, R * 0.2, R * 2.4, 0.8, WHITE, { h = 2.2 * k, w = 2 * k, n = 20 })
 		ring(g, R * 0.2, R * 2, 1, SEA, { h = 1.4 * k, w = 3 * k, delay = 0.12, tr = 0.3, n = 20 })
 		dome(g, R * 0.3, R * 2.1, 0.7, ICE)
-		for i = 1, LOW and 16 or 46 do
+		for i = 1, LOW and 10 or 46 do
 			local a, v = rng:NextNumber(0, TAU), rng:NextNumber(12, 40) * math.sqrt(k)
 			fling(g + V(0, R * rng:NextNumber(0.2, 0.8), 0), V(math.cos(a) * v, rng:NextNumber(26, 62) * math.sqrt(k), math.sin(a) * v), V(0.3, rng:NextNumber(0.6, 1.6), 0.3) * k, i % 3 == 0 and SEA or FOAM, NEON, { floor = g.Y, life = rng:NextNumber(1.2, 2) })
 		end
@@ -984,7 +988,7 @@ return function(Fx, part, lib)
 		spray(g + V(0, R * 0.9, 0), 20, R * 0.24, R * 1.2)
 		kit.light(g + V(0, R * 0.5, 0), ICE, 60, 9, 0.9)
 		-- дождь из брызг
-		for j = 1, LOW and 5 or 12 do
+		for j = 1, LOW and 3 or 12 do
 			task.delay(0.55 + 0.1 * j, function()
 				for _ = 1, LOW and 2 or 4 do
 					local a, d = rng:NextNumber(0, TAU), R * 1.7 * math.sqrt(rng:NextNumber())
@@ -1002,7 +1006,7 @@ return function(Fx, part, lib)
 	local function rags(rig, k)
 		local J, s = rig.frames, rig.scale
 		local cloth = { hex("F1F1EC"), hex("84243C"), hex("D9DBE0"), hex("EDB544"), hex("FFFFFF") } -- белый плащ, винная подкладка, золото
-		for i = 1, LOW and 14 or 34 do
+		for i = 1, LOW and 9 or 34 do
 			local x = i % 2 == 0 and 1 or -1
 			local from = (J.torso * CF(x * rng:NextNumber(0.5, 1.5) * s, rng:NextNumber(-0.8, 1.2) * s, rng:NextNumber(-0.8, 1) * s)).Position
 			local out = (J.torso.RightVector * x * rng:NextNumber(0.6, 1.5) + UP * rng:NextNumber(0.1, 1) - J.torso.LookVector * rng:NextNumber(-0.5, 0.9)) * rng:NextNumber(9, 24) * k
@@ -1512,7 +1516,7 @@ return function(Fx, part, lib)
 			local span = S.TsuHit - S.TsuRise
 			local list
 			if not quiet() then
-				list = { wave(crash.r * 1.9, LOW and 5 or 11, { rows = 9, streaks = 26 }), wave(crash.r * 1.9, LOW and 5 or 11, { rows = 9, streaks = 26 }) }
+				list = { wave(crash.r * 1.9, LOW and 3 or 11, { rows = 9, streaks = 26 }), wave(crash.r * 1.9, LOW and 3 or 11, { rows = 9, streaks = 26 }) }
 			end
 			local loop = Fx.heroLoop(heroId, "r4", g0)
 			act(span, function(t)
@@ -1520,7 +1524,7 @@ return function(Fx, part, lib)
 					if quiet() then
 						return
 					end
-					list = { wave(crash.r * 1.9, LOW and 5 or 11, { rows = 9, streaks = 26 }), wave(crash.r * 1.9, LOW and 5 or 11, { rows = 9, streaks = 26 }) }
+					list = { wave(crash.r * 1.9, LOW and 3 or 11, { rows = 9, streaks = 26 }), wave(crash.r * 1.9, LOW and 3 or 11, { rows = 9, streaks = 26 }) }
 				end
 				local up = ss(0, 1.1, t)
 				local go = math.clamp((t - (S.TsuSweep - S.TsuRise)) / (S.TsuHit - S.TsuSweep), 0, 1)

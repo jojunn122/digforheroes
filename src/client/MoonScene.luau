@@ -44,8 +44,8 @@ return function(Fx, part, FLOOR)
 		end
 		-- дно: плита под лучи, сверху мокрые плоские камни и лужи с отблеском
 		put(V(320, 4, 320), CF(FLOOR - V(0, 2, 0)), "170E2A", SLATE, true)
-		for i = 1, low and 16 or 44 do
-			local a, d = i * 2.4, 4 + 62 * math.sqrt(i / (low and 16 or 44))
+		for i = 1, low and 10 or 44 do
+			local a, d = i * 2.4, 4 + 62 * math.sqrt(i / (low and 10 or 44))
 			local at = FLOOR + V(math.cos(a) * d, 0, math.sin(a) * d)
 			local w = rng:NextNumber(5, 12)
 			if i % 3 == 0 then
@@ -56,7 +56,7 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		-- чёрные скалы кругом, по кромке прибой светится фиолетовым
-		local n = low and 10 or 22
+		local n = low and 6 or 22
 		for i = 1, n do
 			local a = i / n * TAU + rng:NextNumber(-0.1, 0.1)
 			-- впереди и сзади просвет: там остров и камера
@@ -72,7 +72,7 @@ return function(Fx, part, FLOOR)
 		for _, d in { V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1), V(0, 1, 0) } do
 			table.insert(walls, put(V(1, 1, 1) * 400 - V(math.abs(d.X), math.abs(d.Y), math.abs(d.Z)) * 398, CF(FLOOR + d * 165), D.dark, NEON))
 		end
-		for i = 1, low and 50 or 130 do
+		for i = 1, low and 31 or 130 do
 			local z = rng:NextNumber(0.06, 0.9)
 			local a = i * 2.399
 			local r = math.sqrt(1 - z * z)
@@ -124,7 +124,7 @@ return function(Fx, part, FLOOR)
 		end
 		local air = put(V(80, 1, 80), CF(FLOOR + V(0, 0.5, 0)), "000000")
 		air.Transparency = 1
-		Fx.kit.emitter(air, { color = hex("E0C2FF"), color2 = hex("8F3BFF"), size = 0.24, size2 = 0, life = 5, speed = 2, rate = low and 14 or 40, up = 1.2 })
+		Fx.kit.emitter(air, { color = hex("E0C2FF"), color2 = hex("8F3BFF"), size = 0.24, size2 = 0, life = 5, speed = 2, rate = low and 9 or 40, up = 1.2 })
 		return walls
 	end
 
@@ -148,7 +148,7 @@ return function(Fx, part, FLOOR)
 		tear.box = box
 		-- щель из долек: в середине шире, края рваные
 		tear.slices = {}
-		local n = low and 22 or 40
+		local n = low and 14 or 40
 		for i = 1, n do
 			local f = (i - 0.5) / n
 			local s = { f = f, jag = 0.86 + 0.28 * ((i * 0.618) % 1), up = 0.42 + 0.16 * ((i * 0.37) % 1) }
@@ -157,13 +157,13 @@ return function(Fx, part, FLOOR)
 			s.core = frame(box, hex("0E0420"), 3)
 			tear.slices[i] = s
 		end
-		for i = 1, low and 10 or 24 do
+		for i = 1, low and 6 or 24 do
 			local q = frame(box, i % 3 == 0 and hex("E79BFF") or WHITE, 4)
 			q.Rotation = 45
 			tear.stars[i] = { q = q, x = 0.12 + 0.76 * ((i * 0.618) % 1), y = ((i * 0.37) % 1) - 0.5, s = 2 + (i % 3) * 2 }
 		end
 		-- трещины: ломаные по три звена
-		for i = 1, low and 6 or 12 do
+		for i = 1, low and 4 or 12 do
 			local up = i % 2 == 0 and 1 or -1
 			local x, y, a = 0.12 + 0.76 * ((i * 0.44) % 1), 0, 90 * up + ((i * 47) % 70 - 35)
 			for k = 1, 3 do

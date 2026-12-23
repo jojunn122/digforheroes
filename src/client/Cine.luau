@@ -172,7 +172,7 @@ return function(Fx)
 			table.insert(glass.list, e)
 		end
 		local low = Fx.kit and Fx.kit.QUALITY < 1
-		local n, R = low and 7 or 11, { 0.05, 0.17, 0.36, 0.72, 1.25 }
+		local n, R = low and 4 or 11, { 0.05, 0.17, 0.36, 0.72, 1.25 }
 		local pts = {}
 		for i = 1, n do
 			local a = i / n * math.pi * 2 + rng:NextNumber(-0.2, 0.2)

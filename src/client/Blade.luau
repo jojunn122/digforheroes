@@ -15,7 +15,7 @@ return function(Fx, folder, part, tween)
 	local ORANGE, GOLD, SMOKE = hex("FF8A1E"), hex("FFD36B"), hex("6E5A4C")
 	local WHITE, BLUE = hex("F4FBFF"), hex("6FC8FF")
 	-- на телефоне частиц вдвое меньше
-	local QUALITY = UserInputService.TouchEnabled and not UserInputService.MouseEnabled and 0.5 or 1
+	local QUALITY = UserInputService.TouchEnabled and not UserInputService.MouseEnabled and 0.34 or 1
 	local SPARK, PUFF = "rbxasset://textures/particles/sparkles_main.dds", "rbxasset://textures/particles/smoke_main.dds"
 
 	local function look(pos, d)
@@ -131,6 +131,10 @@ return function(Fx, folder, part, tween)
 	local function ghost(rig, c1, c2, life)
 		life = life or 0.35
 		for _, p in rig:body() do
+			-- телефону хватает торса, головы, плеч и бёдер
+			if QUALITY < 1 and p.Size.X * p.Size.Y * p.Size.Z < 0.4 * rig.scale ^ 3 then
+				continue
+			end
 			local g = part(p.Size, p.CFrame, c1 or BLUE, 0.45)
 			tween(g, life, { Transparency = 1, Color = c2 or WHITE })
 			Debris:AddItem(g, life + 0.05)

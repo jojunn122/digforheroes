@@ -83,7 +83,7 @@ return function(Fx, part, tween, Blade)
 		return cam ~= nil and (cam.CFrame.Position - pos).Magnitude < r
 	end
 	local function many(n)
-		return LOW and math.ceil(n * 0.5) or n
+		return LOW and math.ceil(n * 0.27) or n
 	end
 
 	-- ДЕЙСТВИЕ: fn(t, k, dt) каждый кадр, k от 0 до 1. Вернула true: закончить раньше. done: убрать детали
@@ -117,7 +117,7 @@ return function(Fx, part, tween, Blade)
 	---------------------------------------------------------------------------
 	-- ОБЛОМКИ: камни летят по дуге, один раз отскакивают, лежат и уменьшаются. Земля ушла: летят дальше вниз
 	local flings = {}
-	local MAX = LOW and 80 or 210
+	local MAX = LOW and 50 or 210
 	local function fling(pos, v, size, color, mat, o)
 		if #flings >= MAX then
 			return
@@ -185,7 +185,11 @@ return function(Fx, part, tween, Blade)
 	-- кольцо по земле. o: h (высота), w (толщина), delay, n, tr
 	local function ring(g, r0, r1, life, color, o)
 		o = o or {}
-		local n = LOW and (o.n or 14) or (o.n or 14) * 2
+		-- телефон: второе, мягкое кольцо следом за первым не рисуем
+		if LOW and o.tr and (o.delay or 0) > 0 then
+			return
+		end
+		local n = LOW and 11 or (o.n or 14) * 2
 		local delay, h, w = o.delay or 0, o.h or 0.5, o.w or 1
 		local list = {}
 		for i = 1, n do
@@ -291,9 +295,9 @@ return function(Fx, part, tween, Blade)
 	local function cracks(pos, n, len, life, color)
 		for i = 1, many(n) do
 			local ang, at, L = i / many(n) * TAU + rng:NextNumber(-0.3, 0.3), pos, len * rng:NextNumber(0.6, 1)
-			for k = 1, 3 do
+			for k = 1, LOW and 2 or 3 do
 				ang += rng:NextNumber(-0.55, 0.55)
-				local l = L * (k == 1 and 0.42 or k == 2 and 0.34 or 0.24)
+				local l = L * (k == 1 and 0.42 or k == 2 and 0.34 or 0.24) * (LOW and 1.3 or 1)
 				local to = at + V(math.cos(ang) * l, 0, math.sin(ang) * l)
 				local y = ground((at + to) / 2).Y + 0.05
 				local cf = CFrame.lookAt(V((at.X + to.X) / 2, y, (at.Z + to.Z) / 2), V(to.X, y, to.Z))
@@ -425,11 +429,11 @@ return function(Fx, part, tween, Blade)
 		o = o or {}
 		local color, mat = o.color or hex("A08A66"), o.mat or SLATE
 		local rocks, veins, info = {}, {}, {}
-		for i = 1, LOW and 8 or 18 do
+		for i = 1, LOW and 5 or 18 do
 			rocks[i] = take("box", color:Lerp(NIGHT, rng:NextNumber(0.55, 0.9)), 0, i % 4 == 0 and ROCK or mat)
 			info[i] = { rng:NextUnitVector(), rng:NextNumber(0.3, 0.5), rng:NextNumber(0, 6) }
 		end
-		for i = 1, LOW and 3 or 7 do
+		for i = 1, LOW and 2 or 7 do
 			veins[i] = take("egg", i % 2 == 0 and LILAC or VIOLET)
 		end
 		local core = take("egg", NIGHT, 0, Enum.Material.SmoothPlastic)
@@ -585,7 +589,7 @@ return function(Fx, part, tween, Blade)
 
 	-- дуга разреза: тонкий светлый полумесяц, который раскрывается и тает
 	local function slash(cf, r, a0, a1, life, thick, color)
-		local n = LOW and 12 or 26
+		local n = LOW and 7 or 26
 		local list = {}
 		for i = 1, n * 2 do
 			list[i] = take("box", i <= n and WHITE or color or VIOLET, 1)
@@ -611,12 +615,12 @@ return function(Fx, part, tween, Blade)
 		local ball = take("ball", meteor and hex("1C1028") or MOON, 0, meteor and ROCK or SLATE)
 		local lumps = {}
 		if meteor then
-			for i = 1, LOW and 6 or 12 do
+			for i = 1, LOW and 4 or 12 do
 				lumps[i] = { take("box", i % 3 == 0 and hex("33204A") or hex("150A20"), 0, ROCK), rng:NextUnitVector(), rng:NextNumber(0.7, 1.1), rng:NextNumber(0, 6) }
 			end
 		end
 		local spots, info = {}, {}
-		for i = 1, LOW and 9 or 22 do
+		for i = 1, LOW and 6 or 22 do
 			local d = rng:NextUnitVector()
 			local seam = i % 3 == 0
 			seam = seam or meteor ~= nil and meteor
@@ -627,7 +631,7 @@ return function(Fx, part, tween, Blade)
 		for i, l in { { WHITE, 1.02, 0.55 }, { ORCHID, 1.16, 0.6 }, { VIOLET, 1.34, 0.78 } } do
 			shell[i] = { take("egg", l[1], 1), l[2], l[3] }
 		end
-		for i = 1, LOW and 8 or 20 do
+		for i = 1, LOW and 5 or 20 do
 			tails[i] = { take("egg", i % 4 == 0 and WHITE or i % 2 == 0 and ORCHID or VIOLET, 1), rng:NextNumber(0, TAU), rng:NextNumber(0.3, 1.05), rng:NextNumber(0.5, 1), i * 2.3 }
 		end
 		local holder = part(V(R, R, R), CF(from), WHITE, 1)
@@ -716,8 +720,8 @@ return function(Fx, part, tween, Blade)
 		burstRocks(g, 26, 38 * math.sqrt(k), 1.9 * k, { r = r * 0.5, life = 3, color = meteor and hex("241634") or MOON, mat = SLATE, up = 1.3 })
 		-- стена пыли катится во все стороны и поднимается
 		local list, info = {}, {}
-		for i = 1, LOW and 12 or 28 do
-			local a = i / (LOW and 12 or 28) * TAU + rng:NextNumber(-0.1, 0.1)
+		for i = 1, LOW and 7 or 28 do
+			local a = i / (LOW and 7 or 28) * TAU + rng:NextNumber(-0.1, 0.1)
 			list[i], info[i] = take("egg", (i % 2 == 0 and DUST or hex("6A5C88")):Lerp(LILAC, rng:NextNumber(0, 0.25)), 1, Enum.Material.SmoothPlastic), { a, rng:NextNumber(0.8, 1.25), i * 1.7 }
 		end
 		acting(2.2, "egg", list, function(t, f)
@@ -753,7 +757,7 @@ return function(Fx, part, tween, Blade)
 		dust(g + V(0, 3, 0), 26, 5 * k, 2.8)
 		kit.light(g + V(0, 8, 0), LILAC, 60, 10, 1.2)
 		-- камни сыплются ещё пару секунд
-		for j = 1, LOW and 4 or 9 do
+		for j = 1, LOW and 3 or 9 do
 			task.delay(0.3 + 0.17 * j, function()
 				local a, d = rng:NextNumber(0, TAU), r * rng:NextNumber(0.3, 1.6)
 				fling(g + V(math.cos(a) * d, r * 1.8, math.sin(a) * d), V(0, -10, 0), rng:NextNumber(0.8, 2) * k, j % 2 == 0 and MOON or DUST, SLATE, { floor = g.Y, life = 1.8 })
@@ -791,14 +795,14 @@ return function(Fx, part, tween, Blade)
 			add(V(o[4], 1.5, o[4] * 0.85), CF(o[1], o[2], o[3]) * ANG(0.12 * i, i * 0.9, 0.1 * i), i == 2 and grey or dark, ROCK)
 		end
 		-- сталактиты: клинья остриём вниз
-		for i = 1, LOW and 5 or 11 do
+		for i = 1, LOW and 3 or 11 do
 			local a, d = i * 2.4, 1.1 + 1.7 * ((i * 0.37) % 1)
 			local h = 1.5 + 1.8 * ((i * 0.61) % 1)
 			add(V(0.8, h, 0.75), CF(math.cos(a) * d, -2 - h * 0.45, math.sin(a) * d) * ANG(PI, a, 0.1), i % 2 == 0 and dark or grey, SLATE, { wedge = true })
 		end
 		-- камни и кромка сверху
-		for i = 1, LOW and 5 or 10 do
-			local a = i / (LOW and 5 or 10) * TAU + 0.2
+		for i = 1, LOW and 3 or 10 do
+			local a = i / (LOW and 3 or 10) * TAU + 0.2
 			local s = 0.6 + 0.5 * ((i * 0.43) % 1)
 			add(V(s, s * 0.7, s * 0.9), CF(math.cos(a) * 3.0, -0.02, math.sin(a) * 3.0) * ANG(0.2, a, 0.25), i % 3 == 0 and light or grey, ROCK)
 		end
@@ -806,32 +810,32 @@ return function(Fx, part, tween, Blade)
 		for i, o in { { -1.5, 1.2, 1.9 }, { 1.7, 0.9, 1.5 }, { 0.4, -1.9, 1.6 } } do
 			add(V(o[3], 0.16, o[3] * 0.75), CF(o[1], 0.0, o[2]) * ANG(0, i, 0), i == 2 and hex("6A5A48") or hex("4E4238"), Enum.Material.Ground, { egg = true })
 		end
-		for i = 1, LOW and 3 or 7 do
+		for i = 1, LOW and 2 or 7 do
 			local a = i * 1.9
 			add(V(0.13, 1.3 + 0.35 * (i % 3), 0.13), CF(math.cos(a) * 2.8, -1.5, math.sin(a) * 2.8) * ANG(0.25 * (i % 2 * 2 - 1), -a, 0.3), hex("3A2A20"), Enum.Material.Wood)
 		end
 		-- раскалённая кромка разлома
-		for i = 1, LOW and 6 or 12 do
-			local a = i / (LOW and 6 or 12) * TAU
+		for i = 1, LOW and 4 or 12 do
+			local a = i / (LOW and 4 or 12) * TAU
 			add(V(0.1, 0.12, 1.35), CF(math.cos(a) * 3.12, -0.95 + 0.14 * (i % 2), math.sin(a) * 3.12) * ANG(0, -a, 0) * ANG(0.12 * (i % 2 * 2 - 1), 0, 0), WHITE, NEON)
 		end
 		-- фиолетовые жилы: ломаные по бокам, ярче к низу
-		for i = 1, LOW and 5 or 10 do
-			local a = i / (LOW and 5 or 10) * TAU
+		for i = 1, LOW and 3 or 10 do
+			local a = i / (LOW and 3 or 10) * TAU
 			local r = 2.75 - 0.25 * (i % 3)
 			add(V(0.12, 1.1, 0.12), CF(math.cos(a) * r, -1.0 - 0.7 * (i % 2), math.sin(a) * r) * ANG(0.3 * (i % 2 * 2 - 1), -a, 0.35), VIOLET, NEON)
 		end
 		add(V(1.0, 1.3, 1.0), CF(0.1, -5.1, 0), VIOLET, NEON, { egg = true })
 		-- кольцо рун под плитой: крутится отдельно
 		local runes = {}
-		for i = 0, LOW and 7 or 15 do
-			local a = i / (LOW and 8 or 16) * TAU
+		for i = 0, LOW and 4 or 15 do
+			local a = i / (LOW and 5 or 16) * TAU
 			local q = part(i % 4 == 0 and V(0.2, 0.7, 0.2) or V(0.14, 0.14, 0.9), HIDE, i % 4 == 0 and LILAC or VIOLET, 0)
 			table.insert(runes, { q = q, a = a })
 		end
 		-- камни-спутники
 		local sats = {}
-		for i = 1, LOW and 4 or 9 do
+		for i = 1, LOW and 3 or 9 do
 			local s = 0.35 + 0.5 * ((i * 0.57) % 1)
 			sats[i] = { q = part(V(s, s * 0.8, s), HIDE, i % 2 == 0 and grey or dark, 0, nil, SLATE), a = i * 2.4, r = 4.1 + (i % 3) * 0.7, y = -1.8 + (i % 4) * 0.7, w = 0.5 + 0.12 * (i % 3) }
 		end

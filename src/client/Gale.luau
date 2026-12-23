@@ -174,6 +174,10 @@ return function(Fx, part, tween, Blade)
 	-- тающий силуэт героя из пула: только крупные детали
 	local function ghost(rig, color, life)
 		for _, q in rig:body() do
+			-- телефону хватает торса, головы, плеч и бёдер
+			if LOW and q.Size.X * q.Size.Y * q.Size.Z < 0.4 * rig.scale ^ 3 then
+				continue
+			end
 			local g = take("solid", newSolid)
 			g.Size, g.CFrame, g.Color, g.Material, g.Transparency = q.Size, q.CFrame, color, NEON, 0.5
 			melt("solid", g, life, { Color = NIGHT })
@@ -214,9 +218,9 @@ return function(Fx, part, tween, Blade)
 		local c = { rig = rig, kind = kind, t = 0, windT = wind, trails = {}, wind = {}, ghosts = 0, heroId = heroId, focus = focus }
 		local k = rig.scale
 		-- струи ветра закручиваются к ножнам (или к груди в кресте) и пропадают в момент удара
-		for i = 1, LOW and 4 or 8 do
+		for i = 1, LOW and 3 or 8 do
 			local q = seg(i % 2 == 0 and SILVER or EDGE, 0.5)
-			table.insert(c.wind, { q = q, a = i / (LOW and 4 or 8) * TAU, h = rng:NextNumber(-0.4, 1.6), r0 = rng:NextNumber(4, 6) * k })
+			table.insert(c.wind, { q = q, a = i / (LOW and 3 or 8) * TAU, h = rng:NextNumber(-0.4, 1.6), r0 = rng:NextNumber(4, 6) * k })
 		end
 		local hip = hipOf(rig) or stand.Position
 		kit.gather(kind == "crescent" and hip or stand.Position + V(0, 2.5 * k, 0), 6 * k, wind * 0.85, DUST, SILVER, k)
@@ -307,7 +311,7 @@ return function(Fx, part, tween, Blade)
 		local d = (s.b - s.a).Unit
 		local dist = (s.b - s.a).Magnitude
 		local v = { s = s, a = s.a, b = s.b, d = d, w = w, t = 0, life = math.clamp(dist / SPEED, 0.08, 0.2), segs = {}, lines = {}, heroId = heroId, focus = focus, c = c }
-		local n = LOW and 12 or 20
+		local n = LOW and 7 or 20
 		local r = w * 1.6
 		v.r = r
 		for li, L in LAYERS do
@@ -392,7 +396,7 @@ return function(Fx, part, tween, Blade)
 		table.sort(out, function(x, y)
 			return x.along < y.along
 		end)
-		for i = #out, (LOW and 18 or 32) + 1, -1 do
+		for i = #out, (LOW and 11 or 32) + 1, -1 do
 			out[i] = nil
 		end
 		return out
@@ -458,7 +462,7 @@ return function(Fx, part, tween, Blade)
 
 	-- полумесяц распадается на тонкие нити ветра
 	local function unravel(v, cf)
-		local n = LOW and 6 or 12
+		local n = LOW and 4 or 12
 		for i = 1, n do
 			local u = (i - 0.5) / n
 			local ang = (u - 0.5) * 2 * SPAN
@@ -560,7 +564,7 @@ return function(Fx, part, tween, Blade)
 	---------------------------------------------------------------------------
 	-- КРЕСТ: серебряный и тёмно-красный разрезы один за другим, вспышка в перекрестье, крест раскрывается, трещины
 	local function slash(cf, len, thick, cols, grow)
-		local n = LOW and 7 or 11
+		local n = LOW and 4 or 11
 		local out = {}
 		for li, L in cols do
 			for i = 0, n - 1 do
@@ -586,7 +590,7 @@ return function(Fx, part, tween, Blade)
 		if not at then
 			return
 		end
-		local n = LOW and 5 or 8
+		local n = LOW and 3 or 8
 		for i = 1, n do
 			local ang = i / n * TAU + rng:NextNumber(-0.25, 0.25)
 			local from = at + V(0, 0.06, 0)

@@ -307,8 +307,9 @@ end
 -- осколки летят по дуге без физики
 local chunks = {}
 function Fx.chunks(pos, color, n, power, mat, size)
-	for _ = 1, n do
-		if #chunks > 160 then
+	local low = Fx.kit and Fx.kit.QUALITY < 1 -- телефон: осколков меньше, но хотя бы один на удар
+	for _ = 1, low and math.ceil(n * 0.55) or n do
+		if #chunks > (low and 60 or 160) then
 			return
 		end
 		local s = rng:NextNumber(0.5, 1.3) * (size or 1)

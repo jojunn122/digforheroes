@@ -55,7 +55,7 @@ return function(part, kit, pal, Drop)
 	local THIN = { ARC[2], ARC[3] }
 	local arcs = {}
 	function Inferno.arc(o)
-		local n = math.ceil((LOW and 9 or 16) * math.clamp(math.abs(o.a1 - o.a0) / PI, 0.5, 1.6))
+		local n = math.ceil((LOW and 6 or 16) * math.clamp(math.abs(o.a1 - o.a0) / PI, 0.5, 1.6))
 		o.t, o.parts, o.n, o.seed = -(o.delay or 0), {}, n, rng:NextNumber(0, 50)
 		for li, L in o.cols or ARC do
 			for i = 1, n do
@@ -157,7 +157,7 @@ return function(part, kit, pal, Drop)
 	end
 	-- ЛОТОС: три ряда лепестков раскрываются один за другим
 	function Inferno.lotus(pos, r)
-		for row, R in { { LOW and 5 or 7, 1.15, 1.32, 0, GOLD }, { LOW and 6 or 9, 0.85, 1.0, 0.06, CORAL }, { LOW and 5 or 7, 0.35, 0.95, 0.12, GOLD } } do
+		for row, R in { { LOW and 3 or 7, 1.15, 1.32, 0, GOLD }, { LOW and 4 or 9, 0.85, 1.0, 0.06, CORAL }, { LOW and 3 or 7, 0.35, 0.95, 0.12, GOLD } } do
 			for i = 1, R[1] do
 				local at = CF(pos) * ANG(0, (i + row * 0.5) / R[1] * TAU, 0)
 				blade({ c0 = at * CF(0, 0, -r * 0.08) * ANG(-0.05, 0, 0), c1 = at * CF(0, 0, -r * 0.16) * ANG(-R[2], 0, 0), w = r * 0.36, h = r * R[3], flat = 0.28, color = R[5], delay = R[4], grow = 0.28, life = 0.95 + row * 0.08, over = true })
@@ -176,7 +176,7 @@ return function(part, kit, pal, Drop)
 	-- РАЗЛОМ: трещина рвётся от pos вперёд, из неё по очереди бьёт пламя
 	function Inferno.rift(pos, dir, len, h, ground)
 		local side = dir:Cross(Vector3.yAxis).Unit
-		local n = LOW and 5 or 8
+		local n = LOW and 3 or 8
 		local from = pos
 		for i = 1, n do
 			local f = i / n
@@ -212,7 +212,7 @@ return function(part, kit, pal, Drop)
 		for _, q in rig:body() do
 			if q.Size.Magnitude > 0.9 * rig.scale then
 				n += 1
-				if n > (LOW and 8 or 16) then
+				if n > (LOW and 5 or 16) then
 					return
 				end
 				-- шар чуть больше детали: края силуэта мягкие
@@ -243,7 +243,7 @@ return function(part, kit, pal, Drop)
 	local wings = {}
 	function Inferno.wings(rig, till)
 		local w = { rig = rig, till = till, t = 0, flap = 0, flapV = 0, parts = {} }
-		local n = LOW and 5 or 8
+		local n = LOW and 3 or 8
 		for _, side in { -1, 1 } do
 			for i = 1, n do
 				local f = (i - 1) / (n - 1) -- 0 = верхнее перо
