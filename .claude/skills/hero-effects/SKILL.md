@@ -126,7 +126,7 @@ end
 | Tazo | `Gale`, `FxInkMesh` | тушь: мазок, разрез в воздухе | `stroke rift whirl` 1-2 |
 | Rukko | `Bonfire`, `FxFireMesh` | карнавальный огонь: колесо, ленты, солнца | `lick` 1-3, `wheel fleur sash corona` 1-2, `veil1 prom1 plasma1 ball1` |
 | Brannok | `Magma`, `FxMagmaMesh` | магма в каменной корке, зверь, жерла | `crust` 1-3, `skull1 maw1 face1 hump1 lard1 paw1 bank1 vein1 vent1 lake1` |
-| Selka | `Tide`, `FxVoidMesh` | тяжесть: чёрная точка, иглы на нитях, чертёж орбит, планета, остров | `pin1 brim1`, `orbit` 1-2 (чертёж), `rock` 1-3, `disk pit` 1-2, `world1 belt1 isle1 turf1 seam1 fibre1` |
+| Selka | `Tide`, `Cube`, `FxVoidMesh` | тяжесть: чёрная точка, иглы на нитях, чертёж орбит, сжатый куб, остров | `pin1 brim1`, `orbit` 1-2 (чертёж), `rock` 1-3, `disk pit` 1-2, `plate1 cube1 isle1 turf1 seam1 fibre1` |
 | Hodrek | `Quake`, `FxQuakeMesh` | мир ломается: небо-стекло, смерч, волны плит | `glass1..`, `rent1 net1`, `storm gyre tooth berm` 1-2 |
 
 Посмотреть формы: `ONLY=storm,gyre python3 tools/film.py Tazo forms папка/имя --novideo` (имена без цифр). Существо: `KIT=SnapperMesh python3 tools/film.py Tazo sheet папка/имя --tiles 4x2 --novideo`.
@@ -175,6 +175,8 @@ python3 tools/peak.py Герой                              сколько д�
 
 **Вид**
 - Рябь полосами: две плоские детали на одной высоте. Разведи их.
+- Удар бьёт в яму: рисуй его от краёв ямы, а не со дна, иначе с игровой камеры его не видно (`top` в `Cube.luau`).
+- Тёмный предмет ночью сливается с землёй и похож на пустой каркас: крась его светлее земли и вози рядом живой свет (`lamp` в `Cube.luau`).
 - Одинаковые куски по кругу похожи на забор. Два вида, внахлёст, каждое кольцо поверни по-своему.
 - Полупрозрачный шар или купол на весь экран выглядит дёшево и прячет удар. Лучше рваная форма, лучи, плиты.
 - Существо кричит раньше, чем повернулось: поворот начинай на 0.1 с раньше.

@@ -226,25 +226,39 @@ return function(Rig, tools)
 			K(click + 1.3, stand(self), "slow"),
 		})
 	end
-	-- Undertow Throw: стукнул тростью о землю, поднял её, как дирижёр: над ней собирается чёрный шар. Склонил трость, и шар полетел
+	-- Undertow Throw: правая ладонь всё время на трости. Левая ведёт снизу вверх, и земля складывается в куб, потом тремя рывками сжимается в кулак. Стук трости, и кость падает
 	function DANCES.shoal(w, _, self)
 		local a, b = w + S.ShoalHold, w + S.ShoalHold + S.ShoalFly
-		local up = { y = 0, lean = -0.1, head = -0.1, tw = -0.55, aR = 2.35, oR = 0.2, eR = 0.45, wpR = 1.35, wyR = -0.1, aL = 0.05, oL = 0.18, eL = 0.4, iL = 0.3, lL = 0.15, lR = -0.12, sL = 0.08, sR = 0.1, heat = 1 }
-		local throw = { y = -0.18, z = -0.5, lean = 0.24, head = -0.24, tw = 0.42, aR = 1.4, oR = -0.05, eR = 0.05, wpR = -0.05, wyR = 0.05, aL = -0.2, oL = 0.25, eL = 0.5, iL = 0.2, lL = 0.42, lR = -0.36, sL = 0.1, sR = 0.14, heat = 1 }
+		local function lead(more)
+			-- трость стоит на земле, что бы ни делала левая
+			return stand(self, with({ y = 0, lean = 0, head = -0.05, aR = 0.42, eR = 0.62, wpR = -1.35, wyR = -0.1, lL = 0.16, lR = -0.14, sL = 0.1, sR = 0.1, heat = 1 }, more))
+		end
+		local up = { y = 0.04, lean = -0.1, head = 0.12, tw = -0.5, aL = 1.95, oL = 0.5, eL = 0.3, iL = 0 }
+		local g1 = { y = -0.02, lean = -0.04, head = 0.02, tw = -0.34, aL = 1.8, oL = 0.5, eL = 0.75, iL = 0.1 }
+		local g2 = { y = -0.07, lean = 0.03, head = -0.06, tw = -0.16, aL = 1.6, oL = 0.46, eL = 1.2, iL = 0.2 }
+		local g3 = { y = -0.12, lean = 0.1, head = -0.16, tw = 0.04, aL = 1.38, oL = 0.4, eL = 1.65, iL = 0.3 }
+		local tap = { y = -0.18, lean = 0.2, head = -0.26, tw = 0.3, aR = 0.4, eR = 0.6, wpR = -1.3, aL = 0.35, oL = 0.75, eL = 0.35, iL = 0.1, lL = 0.26, lR = -0.24 }
+		local t1, t2, t3 = w + S.ShoalHold * 0.4, w + S.ShoalHold * 0.555, w + S.ShoalHold * 0.7
 		return dance({
-			chain = "arm", hit = a, tool = "fistR", quiet = true, hits = { { w, 0.05, 0.3 }, { a, 0.12, 0.8 } }, steps = { { w - 0.01, "R", 0.9 }, { a - 0.02, "L", 0.9 } },
-			smear = { { a - 0.05, a + 0.07, "fistR", "E6CCFF", "5A16B8", 1.4 } },
+			chain = "arm", hit = a, tool = "fistR", quiet = true, hits = { { w, 0.06, 0.4 }, { t1, 0.03, 0.2 }, { t2, 0.03, 0.25 }, { t3, 0.04, 0.35 }, { a, 0.12, 0.8 } }, steps = { { w - 0.01, "L", 0.7 }, { a - 0.01, "R", 0.9 } },
+			smear = { { w - 0.05, w + 0.1, "fistL", "E6CCFF", "5A16B8", 1.2 } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.6, stand(self, { y = 0, lean = 0, head = 0, aR = 1.0, eR = 1.1, wpR = -1.35, wyR = -0.1 }), "slow"),
-			K(w, stand(self, { y = -0.14, lean = 0.12, head = -0.2, aR = 0.4, eR = 0.6, wpR = -1.3, wyR = -0.1 }), "snap"),
-			K(w + 0.1, stand(self, { y = -0.14, lean = 0.12, head = -0.2, aR = 0.4, eR = 0.6, wpR = -1.3, wyR = -0.1 }), "hold"),
-			K(w + 0.45, up, "slow"),
-			K(a - 0.08, with(up, { lean = -0.15, tw = -0.7, aR = 2.6, eR = 0.6, wpR = 1.75, head = -0.05 }), "slow"),
-			K(a, throw, "snap"),
-			K(a + 0.12, with(throw, { tw = 0.44, lean = 0.26 }), "hold"),
-			K(b + 0.1, with(throw, { tw = 0.36, lean = 0.2, aR = 1.3 }), "hold"),
-			K(b + 0.8, stand(self), "slow"),
+			K(w * 0.55, lead({ y = -0.06, lean = 0.12, head = -0.2, tw = 0.2, aL = 0.45, oL = 0.5, eL = 0.4, iL = 0.1 }), "slow"),
+			K(w - 0.06, lead({ y = -0.1, lean = 0.16, head = -0.24, tw = 0.28, aL = 0.3, oL = 0.55, eL = 0.35, iL = 0.1 }), "hold"),
+			K(w + 0.05, lead(up), "snap"),
+			K(t1 - 0.02, lead(with(up, { aL = 2.02, tw = -0.55 })), "hold"),
+			K(t1 + 0.06, lead(g1), "snap"),
+			K(t2 - 0.02, lead(g1), "hold"),
+			K(t2 + 0.06, lead(g2), "snap"),
+			K(t3 - 0.02, lead(g2), "hold"),
+			K(t3 + 0.06, lead(g3), "snap"),
+			-- тишина: кулак у груди, трость приподнялась
+			K(a - 0.08, lead(with(g3, { y = -0.02, lean = 0.02, head = -0.06, tw = -0.1, aR = 0.85, eR = 1.05, wpR = -1.45 })), "slow"),
+			K(a, lead(tap), "snap"),
+			K(a + 0.12, lead(with(tap, { lean = 0.22, tw = 0.33 })), "hold"),
+			K(b + 0.25, lead(with(tap, { y = -0.14, lean = 0.14, tw = 0.24, aL = 0.4 })), "hold"),
+			K(b + 0.95, stand(self), "slow"),
 		})
 	end
 	-- Drifting Skerry: поднял трость и один раз ударил ею о землю. Пласт земли вырвался, а он стоит, обе ладони на трости

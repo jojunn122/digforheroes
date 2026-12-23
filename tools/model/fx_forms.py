@@ -1349,26 +1349,26 @@ def orbits():
 orbits()
 
 
-# ------------------------------------------------------------- ПЛАНЕТА: угловатые глыбы слиплись, между ними щели. И обломки вокруг неё поясом
-cube = lambda p: tuple(c / max(abs(q) for q in p) for c in p)
-knob = lump(9, 0.2)
-tris, seg = plated(lambda p: tuple((a * 0.72 + b * 0.28) * 0.5 * knob(p) for a, b in zip(p, cube(p))), 24, 0.13, 0.17, 6)
-add("world1", tris, simple=seg)
+# ------------------------------------------------------------- СЖАТЫЙ КУБ: плита из девяти ровных плиток и одна плитка. Лежат в XZ, размер 1
+def tile(x, z, w, h, b, y=0.0):
+    """ровный брусок со снятой кромкой, середина в (x, y, z)"""
+    ring = lambda q, v: [(x - q, v, z - q), (x - q, v, z + q), (x + q, v, z + q), (x + q, v, z - q)]
+    r = w / 2
+    return skin([ring(r - b, y - h / 2), ring(r, y - h / 2 + b), ring(r, y + h / 2 - b), ring(r - b, y + h / 2)])
 
 
-def belt(name, seed, n, lo, hi):
-    r = random.Random(seed)
+def plate():
     tris, seg = [], []
-    for i in range(n):
-        a, d, w = TAU * (i + r.uniform(-0.3, 0.3)) / n, r.uniform(lo, hi), r.choice((0.045, 0.06, 0.08, 0.12))
-        c = (cos(a) * d, r.uniform(-0.035, 0.035), sin(a) * d)
-        tris += sphere(lambda p: (c[0] + p[0] * w * 1.2, c[1] + p[1] * w * 0.7, c[2] + p[2] * w), 0)
-        if i % 4 == 0:
-            seg.append((c[0] - w, c[1], c[2], c[0] + w, c[1], c[2], w * 1.7, w * 1.3))
-    add(name, tris, simple=seg)
+    for i in range(3):
+        for j in range(3):
+            x, z = (i - 1) / 3, (j - 1) / 3
+            tris += tile(x, z, 0.305, 0.075, 0.016)      # между плитками щель: в ней светится лист под ними
+            seg.append((x, 0, z - 0.15, x, 0, z + 0.15, 0.3, 0.075))
+    add("plate1", tris, simple=seg)
+    add("cube1", tile(0, 0, 1, 1, 0.06), simple=[(0, 0, -0.5, 0, 0, 0.5, 1, 1)])
 
 
-belt("belt1", 5, 34, 0.82, 1.12)
+plate()
 
 
 # тонкий диск: дуги разного радиуса, концы острые. Лежит в XZ, радиус 1
@@ -1454,7 +1454,7 @@ def isle():
 
 isle()
 
-flush("FxVoidMesh", "камни, иглы, круг орбит, тёмная планета, смятая земля, летучий остров")
+flush("FxVoidMesh", "камни, иглы, круг орбит, плиты куба, смятая земля, летучий остров")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
