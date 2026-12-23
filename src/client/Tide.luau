@@ -1,5 +1,5 @@
 -- ГРАВИТАЦИЯ SELKA: чёрное и густо-фиолетовое с раскалёнными белыми краями. needles (камни всплыли, схлопнулись в чёрную точку, из неё льются копья),
--- shoal (сжатый куб, лежит в Cube.luau), skerry (вырванный остров, падает метеором), moonfall (4 шага, меч, разрез, падает метеор; в катсцене луна).
+-- shoal (каменный куб, лежит в Cube.luau), skerry (вырванный остров, падает метеором), moonfall (4 шага, меч, разрез, падает метеор; в катсцене луна).
 -- Почти всё живёт в списке acts: функция вызывается каждый кадр, пока не выйдет срок, потом детали уходят в пул.
 -- Время ударов берём из фигур сервера и чисел SkillShapes, позу рисует Rig:dance. На телефоне частей вдвое меньше.
 return function(Fx, part, tween, Blade)
@@ -1053,8 +1053,8 @@ return function(Fx, part, tween, Blade)
 	end
 
 	-- ВОЛНА ПО КУБИКАМ: соседние кубики подпрыгивают кольцом и встают на место, в щели под ними виден свет.
-	-- Настоящие блоки не трогаем: сверху на миг ложится такой же. from: с какого ряда от середины, rows: сколько рядов, high: на сколько подпрыгнет первый
-	local function hopWave(g, from, rows, high, me)
+	-- Настоящие блоки не трогаем: сверху на миг ложится такой же. from: с какого ряда от середины, rows: сколько рядов, high: на сколько подпрыгнет первый, dim: насколько погасить свет в щелях (0..1)
+	local function hopWave(g, from, rows, high, me, dim)
 		local C = S.Cell
 		for x = -from - rows + 1, from + rows - 1 do
 			for z = -from - rows + 1, from + rows - 1 do
@@ -1082,7 +1082,7 @@ return function(Fx, part, tween, Blade)
 						return
 					end
 					local up = tall * 4 * u * (1 - u) * (1 + 0.5 * (0.5 - u))
-					q.Transparency, lit.Transparency = 0, ss(0.5, 1, u)
+					q.Transparency, lit.Transparency = 0, (dim or 0) + (1 - (dim or 0)) * ss(0.5, 1, u)
 					q.Size = V(C - 0.3, 3, C - 0.3)
 					q.CFrame = CF(base.p + V(0, up - 1.48, 0)) * ANG(tip.X * (1 - u) * 3 * u, 0, tip.Z * (1 - u) * 3 * u)
 					-- свет вырывается из щели: ровная полоса у земли вокруг подскочившего кубика
@@ -1137,8 +1137,8 @@ return function(Fx, part, tween, Blade)
 		end)
 	end
 
-	-- UNDERTOW THROW: сжатый куб, свой файл
-	local Cube = require(script.Parent.Cube)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hand = hand, ss = ss, out3 = out3, hold = hold, lie = lie, motes = motes, sparks = sparks, nudge = nudge })
+	-- UNDERTOW THROW: каменный куб, свой файл
+	local Cube = require(script.Parent.Cube)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hand = hand, ss = ss, out3 = out3, hold = hold, lie = lie, motes = motes, sparks = sparks, nudge = nudge, hopWave = hopWave })
 
 	local function needles(shapes, c, heroId, focus)
 		local s1 = shapes[1]

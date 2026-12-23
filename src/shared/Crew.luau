@@ -300,9 +300,9 @@ return function(Rig, tools)
 		end
 		local iai = self.iaiW and self:iaiWeight(d) or 0
 		if iai > 0 then
-			-- меч в ножнах перед животом: левая держит ножны, правая лежит на рукояти. Руки сами дотягиваются до места, out: рукоять отошла от устья
+			-- меч в ножнах перед животом: левая держит ножны, правая лежит на рукояти. Руки сами дотягиваются до места, out: рукоять отошла от устья, ix, iy, iz: меч держат правее, выше, дальше от тела
 			local dir = aim(root, P.wpL, P.wyL, 0).LookVector
-			local hilt = (root * CF(-0.12 * s, 2.72 * s, -0.98 * s)).Position - dir * (P.out or 0) * 0.9 * s
+			local hilt = (root * CF((-0.12 + (P.ix or 0)) * s, (2.72 + (P.iy or 0)) * s, (-0.98 - (P.iz or 0)) * s)).Position - dir * (P.out or 0) * 0.9 * s
 			for side, goal in { L = hilt + dir * (0.62 + (P.out or 0) * 0.9) * s, R = hilt } do
 				local sh, x = J["arm" .. side].Position, side == "L" and -1 or 1
 				local palm = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, iai)

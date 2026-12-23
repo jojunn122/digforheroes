@@ -1349,28 +1349,6 @@ def orbits():
 orbits()
 
 
-# ------------------------------------------------------------- СЖАТЫЙ КУБ: плита из девяти ровных плиток и одна плитка. Лежат в XZ, размер 1
-def tile(x, z, w, h, b, y=0.0):
-    """ровный брусок со снятой кромкой, середина в (x, y, z)"""
-    ring = lambda q, v: [(x - q, v, z - q), (x - q, v, z + q), (x + q, v, z + q), (x + q, v, z - q)]
-    r = w / 2
-    return skin([ring(r - b, y - h / 2), ring(r, y - h / 2 + b), ring(r, y + h / 2 - b), ring(r - b, y + h / 2)])
-
-
-def plate():
-    tris, seg = [], []
-    for i in range(3):
-        for j in range(3):
-            x, z = (i - 1) / 3, (j - 1) / 3
-            tris += tile(x, z, 0.305, 0.075, 0.016)      # между плитками щель: в ней светится лист под ними
-            seg.append((x, 0, z - 0.15, x, 0, z + 0.15, 0.3, 0.075))
-    add("plate1", tris, simple=seg)
-    add("cube1", tile(0, 0, 1, 1, 0.06), simple=[(0, 0, -0.5, 0, 0, 0.5, 1, 1)])
-
-
-plate()
-
-
 # тонкий диск: дуги разного радиуса, концы острые. Лежит в XZ, радиус 1
 def disk(name, arcs):
     tris, seg = [], []
@@ -1614,7 +1592,112 @@ def clod(k, seed):
 clod(1, 4)
 clod(2, 15)
 
-flush("FxGravityMesh", "вырванные кубики земли")
+# ------------------------------------------------------------- UNDERTOW THROW: камни, которые сбиваются в куб
+# gem1..14: тёсаный куб со стороной 1, расколотый на куски. Ноль у всех в середине куба: поставил все в одно место, и вышел куб.
+# stone1..3: отдельные гранёные камни. flag1..3: плиты земли, верх на y = 0. cube1: гладкий кубик со снятой кромкой
+UNIT = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
+BOX6 = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+
+
+def block(x, y0, y1, z):
+    C = [(a, b, c) for a in (-x, x) for b in (y0, y1) for c in (-z, z)]
+    return [[C[i] for i in f] for f in BOX6]
+
+
+def mesh(faces):
+    return solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+
+
+def middle(faces):
+    pts = {tuple(round(c, 5) for c in p) for f in faces for p in f}
+    return tuple(sum(p[i] for p in pts) / len(pts) for i in range(3)), pts
+
+
+def bone(faces):
+    """тот же кусок одним бруском, для игры без Mesh API"""
+    c, pts = middle(faces)
+    d = [max(abs(p[i] - c[i]) for p in pts) * 0.82 for i in range(3)]
+    return [(c[0], c[1], c[2] - d[2], c[0], c[1], c[2] + d[2], d[0] * 2, d[1] * 2)]
+
+
+def gems(n, seed):
+    r = random.Random(seed)
+    # тёсаный куб: у рёбер и углов сняты неровные куски
+    body = block(0.5, -0.5, 0.5, 0.5)
+    for _ in range(16):
+        v = [r.choice((-1, 1)) * r.uniform(0.55, 1) for _ in range(3)]
+        if r.random() < 0.6:
+            v[r.randrange(3)] *= 0.12       # это ребро, а не угол
+        v = UNIT(v)
+        far = sum(abs(c) for c in v) / 2
+        body = halves(body, v, far - r.uniform(0.02, 0.07))
+    pts = [tuple(r.uniform(-0.5, 0.5) for _ in range(3)) for _ in range(n)]
+
+    def cell(i):
+        c = body
+        for j, q in enumerate(pts):
+            if j != i:
+                d = tuple(b - a for a, b in zip(pts[i], q))
+                c = halves(c, d, sum(d[k] * (pts[i][k] + q[k]) / 2 for k in range(3)))
+        return c
+    for _ in range(3):      # куски примерно одного размера
+        pts = [middle(cell(i))[0] for i in range(n)]
+    for i in range(n):
+        c = cell(i)
+        m = middle(c)[0]
+        q, out = r.uniform(0.93, 0.965), r.uniform(-0.02, 0.05)
+        c = [[tuple(m[k] * (1 + out) + (p[k] - m[k]) * q for k in range(3)) for p in f] for f in c]
+        add(f"gem{i + 1}", mesh(c), simple=bone(c))
+
+
+gems(14, 31)
+
+
+def stone(k, seed, x, y, z):
+    r = random.Random(seed)
+    body = block(x / 2, -y / 2, y / 2, z / 2)
+    for i in range(15):
+        h = 1 - 2 * (i + 0.5) / 15
+        a, w = i * 2.4 + r.uniform(-0.35, 0.35), math.sqrt(1 - h * h)
+        v = UNIT((cos(a) * w, h, sin(a) * w))
+        far = math.sqrt((v[0] * x / 2) ** 2 + (v[1] * y / 2) ** 2 + (v[2] * z / 2) ** 2)
+        body = halves(body, v, far * r.uniform(0.9, 1.16))
+    add(f"stone{k}", mesh(body), simple=bone(body))
+
+
+stone(1, 3, 1.0, 0.84, 0.92)
+stone(2, 8, 0.78, 1.1, 0.8)
+stone(3, 21, 1.15, 0.62, 0.86)
+
+
+def flag(k, seed):
+    r = random.Random(seed)
+    body = block(0.55, -0.34, 0.0, 0.55)
+    for i in range(6):
+        a = TAU * (i + r.uniform(-0.25, 0.25)) / 6
+        v = UNIT((cos(a), -r.uniform(0.15, 0.6), sin(a)))      # книзу сужается, как выломанная
+        body = halves(body, v, 0.5 * v[0] * cos(a) + 0.5 * v[2] * sin(a) - r.uniform(0, 0.07))
+    for _ in range(2):
+        a = r.uniform(0, TAU)
+        v = UNIT((cos(a) * 0.5, -1, sin(a) * 0.5))
+        body = halves(body, v, 0.3 + r.uniform(0, 0.05))
+    add(f"flag{k}", mesh(body), simple=bone(body))
+
+
+for i, q in enumerate((2, 12, 33)):
+    flag(i + 1, q)
+
+
+def tile(x, z, w, h, b, y=0.0):
+    """ровный кубик со снятой кромкой"""
+    ring = lambda q, v: [(x - q, v, z - q), (x - q, v, z + q), (x + q, v, z + q), (x + q, v, z - q)]
+    r = w / 2
+    return skin([ring(r - b, y - h / 2), ring(r, y - h / 2 + b), ring(r, y + h / 2 - b), ring(r - b, y + h / 2)])
+
+
+add("cube1", tile(0, 0, 1, 1, 0.05), simple=[(0, 0, -0.5, 0, 0, 0.5, 1, 1)])
+
+flush("FxGravityMesh", "вырванные кубики земли, камни и куски куба")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
