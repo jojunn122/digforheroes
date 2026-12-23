@@ -447,7 +447,7 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.5 or kind == "spikes" and 0.65 or kind == "wail" and 0.9 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
@@ -455,7 +455,7 @@ function S.bossDelay(kind)
 	return kind == "maelstrom" and 1.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,

@@ -50,7 +50,8 @@ do
 	local h = List.ById[HERO]
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
-	Kit.load = function(name, ...) if name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	local EFFECTS = { FxForms = true, WraithMesh = HERO == "Skarn" or HERO == "WraithMesh" }
+	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -381,6 +382,22 @@ if WHAT == "model" or WHAT == "sheet" then
 		local far = EYE == "far" and 17 or 13
 		cam.CFrame = CF.lookAt(base + V3.new(math.sin(a) * far * k, 4.6 * k, -math.cos(a) * far * k), base + V3.new(0, (EYE == "far" and 4.2 or 3.3) * k, 0))
 	end) end
+elseif WHAT == "forms" then
+	-- все формы эффектов в ряд (Shared/FxFormsMesh)
+	local F, names = Fx.Forms, {}
+	for k in E.req(S.FxFormsMesh).bones do if not k:find("mirror") or k == "mirror1" then table.insert(names, k) end end
+	table.sort(names)
+	rig.model.Parent = nil
+	cam.FieldOfView = 40
+	run(0, 0.05, function()
+		if names.done then return end
+		names.done = true
+		for i, n in ipairs(names) do
+			local h = F.take(n, C3.fromHex(n:find("crystal") and "FFFFFF" or "9FDCFF"), n:find("cloud") and E.env.Enum.Material.SmoothPlastic or E.env.Enum.Material.SmoothPlastic, 0)
+			F.put(h, CF.new(((i - 1) % 7 - 3) * 2.5, 1006.5 - (i - 1) // 7 * 2.6, 0) * CF.Angles(n:find("fern") and 1.2 or n:find("pane") and 0.9 or 0.5, 0.4, 0), V3.new(1, n:find("pane") and 0.1 or n:find("fern") and 0.03 or 1, 1))
+		end
+		cam.CFrame = CF.lookAt(V3.new(0, 1003.5, 24), V3.new(0, 1002.8, 0))
+	end)
 elseif WHAT == "jab" then
 	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
@@ -447,9 +464,13 @@ else
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
 	end) end
+	-- рывок: в игре героя толкает Main.client (DASH), тут двигаем сами
+	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or nil
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
-	run(T0 or 0, T1 or wind + last + 1.8, function()
+	local gone = 0
+	run(T0 or 0, T1 or wind + last + 1.8, function(t)
+		if DASH and t > wind - 0.1 and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += shapes[1].d * V3.new(1, 0, 1) * d end
 		local f, k = V3.new(feet.Position.X, 1000, feet.Position.Z), math.sqrt(SIZE)
 		local e, a = V3.new(8, 15, 19) * k, V3.new(0, 2, -9)
 		if EYE == "side" then e, a = V3.new(24, 9, -7) * k, V3.new(0, 5, -7)

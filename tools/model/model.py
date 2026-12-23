@@ -184,7 +184,13 @@ def build(a):
         stop(f"нет {d.relative_to(ROOT)}/model.json. Заготовка: python3 tools/model/model.py new {a.name}")
     conf = json.loads((d / "model.json").read_text(encoding="utf-8"))
     paints, follow = conf["paints"], conf.get("follow", {})
+    # free: существо не из 15 частей (дух из фонаря): свои места суставов в joints, низ не на земле, запасной вид делаем всегда
+    free = conf.get("free", False)
     joints = dict(JOINTS)
+    for name, at in conf.get("joints", {}).items():
+        joints[name] = tuple(at)
+        if name in PAIRS:
+            joints[name[:-1] + "R"] = (-at[0], at[1], at[2])
     for name, f in follow.items():
         if name in JOINTS:
             stop(f"follow: сустав {name} уже есть у обычного героя, назови свой иначе")
@@ -263,8 +269,8 @@ def build(a):
             for t in triangles(f, verts):
                 out.append((joint, fin, paint, [verts[i] + (sky[i],) for i in t]))
 
-    whole = "pelvis" in near        # тело из 15 частей
-    if whole:
+    whole = "pelvis" in near or free        # тело из 15 частей
+    if whole and not free:
         for j in BODY15:
             if j not in near:
                 stop(f"у тела из 15 частей нет {j}")
@@ -313,13 +319,13 @@ def build(a):
         bad.append(f"кусков больше {MAX_PIECES}: кусок это сустав и покрытие, объедини покрытия")
     if spare > MAX_SIMPLE:
         bad.append(f"запасное тело из {spare} деталей, больше {MAX_SIMPLE}: лишнее выключи в simple, \"имя\": null")
-    if abs(low) > 0.06:
+    if abs(low) > 0.06 and not free:
         bad.append(f"низ модели на высоте {low:.2f}, а ступни должны стоять на 0")
     for j, r in near.items():
         if r > 0.75 and j not in ("root", "pelvis"):
             bad.append(f"{j}: до сустава {joints[j]} ближе {r:.2f} ничего нет, часть оторвётся при повороте")
     for j in ("head", "torso", "armL", "armR", "legL", "legR"):
-        if j not in near:
+        if j not in near and not free:
             bad.append(f"у модели нет {j}")
     unused = [p for p in paints if p not in {s[1] for s in shells}]
     if unused:

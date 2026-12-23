@@ -827,7 +827,7 @@ function on.act(userId, kind, pos)
 	end
 end
 -- рывок своего героя: толкаем скоростью, поэтому сквозь стены не пройти
-local DASH_SPEED, DASH_MAX = 85, { cross = 9, lunge = 15 }
+local DASH_SPEED, DASH_MAX = { cross = 85, lunge = 140 }, { cross = 9, lunge = 22 }
 local dash
 local function startDash(kind, shape, delay)
 	local root = rootOf(player)
@@ -835,7 +835,7 @@ local function startDash(kind, shape, delay)
 	d = d and Vector3.new(d.X, 0, d.Z)
 	if d and d.Magnitude > 4 then
 		local at = os.clock() + delay - 0.1
-		dash = { v = d.Unit * DASH_SPEED, from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX[kind]) / DASH_SPEED }
+		dash = { v = d.Unit * DASH_SPEED[kind], from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX[kind]) / DASH_SPEED[kind] }
 	end
 end
 local function stepDash(root)

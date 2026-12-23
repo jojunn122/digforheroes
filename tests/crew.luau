@@ -1,5 +1,6 @@
 -- Герои с телом из 15 частей (look.crew): модель, запасное тело, стойка, бег, ЛКМ, все скиллы, оружие в руке.
 -- Каждый проверяется на своей модели и на скине игрока R15 и R6: lune run tests/crew.luau [Герой]
+-- all.py гоняет героев отдельно, по одному на ядро, а общее (ЛКМ у всех разные, ступни Hodrek) отдельно: lune run tests/crew.luau common
 -- Физики и настоящих анимаций Roblox тут нет: скин стоит в позе, которую посчитал Avatar.
 local process = require("@lune/process")
 local E = require("./env")
@@ -108,10 +109,6 @@ for _, hero in Heroes.List do
 							step(speed)
 							drawn = drawn or i == 5 and (rig.grip.L or rig.grip.R or false)
 							lamp = lamp or seen_("lantern")
-							if i == 5 and speed == 0 and form == "mesh" and not skin then
-								local P = rig.lastP
-								jabs[hero.id] = string.format("%.1f %.1f %.1f %.1f %.1f", P.aR, P.aL, P.lR, P.xR or 0, P.wpR or 0)
-							end
 						end
 					end
 				end
@@ -141,8 +138,26 @@ for _, hero in Heroes.List do
 	end
 	Kit.kits[mesh] = kit
 end
--- Hodrek собран иначе (Titan), но ступни и у него смотрят вперёд
-if not ONLY then
+if not ONLY or ONLY == "common" then
+	-- ЛКМ: поза четвёртого удара стоя у каждого своя
+	for _, hero in Heroes.List do
+		if not hero.look.crew then continue end
+		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+		local feet = CF.new(0, 1000, 0)
+		for _ = 1, 60 do rig:step(1 / 60, feet, 0) end
+		for _ = 1, 4 do
+			rig:punch()
+			for i = 1, 17 do
+				rig:step(1 / 60, feet, 0)
+				if i == 5 then
+					local P = rig.lastP
+					jabs[hero.id] = string.format("%.1f %.1f %.1f %.1f %.1f", P.aR, P.aL, P.lR, P.xR or 0, P.wpR or 0)
+				end
+			end
+		end
+		rig:destroy()
+	end
+	-- Hodrek собран иначе (Titan), но ступни и у него смотрят вперёд
 	for _, hero in Heroes.List do
 		if hero.id ~= "Hodrek" then continue end
 		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1.7)
@@ -154,6 +169,9 @@ if not ONLY then
 end
 local same
 for a, x in jabs do for b, y in jabs do if a ~= b and x == y then same = a .. " and " .. b end end end
+local seenJabs = 0
+for _ in jabs do seenJabs += 1 end
+if not ONLY or ONLY == "common" then check(seenJabs .. " heroes measured in LMB", seenJabs == 8) end
 check("every hero has his own LMB" .. (same and ", but the same: " .. same or ""), same == nil)
 for e in E.errors do bad += 1; print("ERR", e) end
 print("crew test " .. (bad == 0 and "PASS" or "FAIL"))

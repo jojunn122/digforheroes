@@ -10,14 +10,15 @@ T = [
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "tide server", "tide skin",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
-    "mesh", "crew", "skin", "motion", "life", "beast",
+    "mesh", "crew common", "skin", "motion", "life", "beast",
 ]
+T = [f"crew {h}" for h in HEROES if h != "Hodrek"] + T  # самый долгий тест, поэтому по герою на ядро и первым
 args = sys.argv[1:]
 if "--bot" in args:
     args.remove("--bot")
     T.insert(0, "bot 1500 dodge x 1")
 if args and args[0] in HEROES:
-    T = [f"crew {h}" for h in args if h in HEROES] + [t for t in T if any(a in t for a in args)]
+    T = [f"crew {h}" for h in args if h in HEROES] + [t for t in T if any(a in t for a in args) and not t.startswith("crew ")]
 elif args:
     T = [t for t in T if any(a in t for a in args)]
 env0 = dict(os.environ, PATH=os.path.expanduser("~/.cache/dig-tools/bin") + os.pathsep + os.environ["PATH"])

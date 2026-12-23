@@ -323,6 +323,8 @@ local Cine = require(script.Parent.Cine)(Fx)
 Fx.Cine = Cine
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 Fx.kit = Blade.kit
+local Forms = require(script.Parent.Forms)(Fx, part, Blade.kit)
+Fx.Forms = Forms -- гладкие формы: полумесяцы, волны, кристаллы, осколки
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
@@ -366,6 +368,7 @@ function Fx.step(dt)
 	stepLimbs(dt)
 	Drop.step(dt)
 	Blade.step(dt)
+	Forms.step(dt)
 	Frost.step(dt)
 	Storm.step(dt)
 	Garden.step(dt)
