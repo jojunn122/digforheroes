@@ -52,6 +52,8 @@ return function(Fx, part, kit)
 				color = Color3.fromHex("1E62C8"):Lerp(Color3.fromHex("D6F1FF"), (tonumber(name:sub(7)) * 0.37) % 1)
 			elseif name:sub(1, 7) == "crystal" then
 				color = Color3.fromHex("5FB2FF")
+			elseif name:sub(1, 3) == "pin" then
+				color = Color3.fromHex("3B1A80")
 			end
 		end
 		local key = k and name or "bone"
@@ -127,6 +129,11 @@ return function(Fx, part, kit)
 		end
 	end
 	function Forms.give(h)
+		-- линия или картинка из Light возвращается сама
+		if h.give then
+			h:give()
+			return
+		end
 		if h.gone then
 			return
 		end

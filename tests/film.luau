@@ -13,6 +13,7 @@ local T0, T1 = tonumber(process.args[4]), tonumber(process.args[5])
 local FPS = tonumber(process.env.FPS or 30)
 local game = E.load(process.env.PLACE or "DigForHeroes.rbxl")
 
+local function lum(q) return 0.3 * q.R + 0.59 * q.G + 0.11 * q.B end
 -- ЧАСТИЦЫ: своя маленькая имитация
 local rng = E.Random.new(5)
 local bits, emitters = {}, {}
@@ -27,8 +28,23 @@ local function spawnBit(e)
 		local a = math.rad(e.SpreadAngle.X)
 		dir = (cf * E.CF.Angles(rng:NextNumber(-a, a), 0, rng:NextNumber(-a, a))).UpVector
 	end
+	local V = E.env.Vector3
+	local off = V.new(s.X * rng:NextNumber(-0.5, 0.5), s.Y * rng:NextNumber(-0.5, 0.5), s.Z * rng:NextNumber(-0.5, 0.5))
+	local shape, rim = e.Shape.Name, e.ShapeStyle.Name == "Surface"
+	if shape == "Disc" or shape == "Cylinder" then
+		local a, r = rng:NextNumber(0, 6.2832), rim and 0.5 or 0.5 * math.sqrt(rng:NextNumber())
+		off = V.new(math.cos(a) * r * s.X, shape == "Disc" and 0 or off.Y, math.sin(a) * r * s.Z)
+		if e.SpreadAngle.X < 100 and shape == "Disc" then dir = (cf * E.CF.Angles(math.rad(e.SpreadAngle.X) * rng:NextNumber(-1, 1), 0, math.rad(e.SpreadAngle.Y) * rng:NextNumber(-1, 1))).UpVector end
+	elseif shape == "Sphere" then
+		local u = rng:NextUnitVector() * (rim and 0.5 or 0.5 * rng:NextNumber() ^ (1 / 3))
+		off = V.new(u.X * s.X, u.Y * s.Y, u.Z * s.Z)
+		if u.Magnitude > 0.01 then dir = cf:VectorToWorldSpace(u.Unit) end
+	end
+	local way = e.ShapeInOut.Name
+	if way == "Inward" and shape ~= "Box" then dir = shape == "Sphere" and -dir or off.Magnitude > 0.01 and -cf:VectorToWorldSpace(off.Unit) or dir end
 	table.insert(bits, { e = e, sq = e.Size.Keypoints, tq = e.Transparency.Keypoints, cq = e.Color.Keypoints, em = e.LightEmission, soft = e.Texture:find("smoke") and 1 or 0,
-		p = (cf * E.CF.new(s.X * rng:NextNumber(-0.5, 0.5), s.Y * rng:NextNumber(-0.5, 0.5), s.Z * rng:NextNumber(-0.5, 0.5))).Position,
+		p = (cf * E.CF.new(off)).Position, tex = E.texOf(e.Texture), qq = e.Squash.Keypoints, rot = math.rad(rng:NextNumber(e.Rotation.Min, e.Rotation.Max)), spin = math.rad(rng:NextNumber(e.RotSpeed.Min, e.RotSpeed.Max)),
+		face = e.Orientation.Name, z = e.ZOffset, bright = e.Brightness, lock = e.LockedToPart and cf or nil, grid = e.FlipbookLayout.Name, loop = e.FlipbookMode.Name == "Loop" and rng:NextNumber(e.FlipbookFramerate.Min, e.FlipbookFramerate.Max) or nil, phase = e.FlipbookStartRandom and rng:NextInteger(0, 15) or 0,
 		v = dir * rng:NextNumber(sp.Min, sp.Max), acc = e.Acceleration, drag = e.Drag, t = 0, life = rng:NextNumber(life.Min, life.Max) })
 end
 E.emit = function(e, n) for _ = 1, n do spawnBit(e) end end
@@ -42,6 +58,16 @@ local function seq(k, t)
 		end
 	end
 	return k[#k].Value
+end
+
+-- номер картинки для film.c: по имени ключа в Shared/Textures (тот же порядок в film.py). nil: у картинки нет номера или она встроенная
+do
+	local lib = E.req(game.ReplicatedStorage.Shared.Textures).Lib
+	local names, byId = {}, {}
+	for k in lib do table.insert(names, k) end
+	table.sort(names)
+	for i, k in names do local n = tostring(lib[k]):match("%d+"); if n then byId[n] = i - 1 end end
+	E.texOf = function(id) return byId[tostring(id):match("(%d+)$") or ""] end
 end
 
 -- собираем только нужную модель: остальные в кадр не попадут, а времени берут много
@@ -185,12 +211,12 @@ local buf = buffer.create(2 ^ 24)
 local trails = {} -- [номер] = прошлые точки
 local function record()
 	count += 1
-	local at = 26 * 4
+	local at = 34 * 4
 	local n = { 0, 0, 0, 0, 0 }
 	local function w(...) for _, v in { ... } do buffer.writef32(buf, at, v); at += 4 end end
 	local view = shake and cam.CFrame * shake or cam.CFrame
 	local eye = view.Position
-	local all, lamps, ems, trs = {}, {}, {}, {}
+	local all, lamps, ems, trs, beams, sheets = {}, {}, {}, {}, {}, {}
 	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
@@ -206,6 +232,8 @@ local function record()
 			elseif c == "PointLight" then table.insert(lamps, p)
 			elseif c == "ParticleEmitter" then table.insert(ems, p)
 			elseif c == "Trail" then table.insert(trs, p)
+			elseif c == "Beam" then table.insert(beams, p)
+			elseif c == "SurfaceGui" then table.insert(sheets, p)
 			elseif c == "Highlight" and p.Enabled and p.Adornee then for _, q in p.Adornee:GetDescendants() do if q:IsA("BasePart") then marks[E.idOf(q)] = p end end end
 		end
 	end
@@ -226,7 +254,12 @@ local function record()
 			n[1] += 1
 		end
 	end
-	if BLACK then lamps, ems, trs, bits = {}, {}, {}, {} end
+	if BLACK then lamps, ems, trs, bits, beams, sheets = {}, {}, {}, {}, {}, {} end
+	local quads, live = {}, 0
+	-- a..d: углы по кругу, у каждого своя u, v и видимость
+	local function quad(a, b, c, d, u0, v0, u1, v1, col, a0, a1, tex, le, bright, z)
+		table.insert(quads, { a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z, d.X, d.Y, d.Z, u0, v0, u0, v1, u1, v1, u1, v0, col.R, col.G, col.B, a0, a0, a1, a1, tex or -1, le, bright, z })
+	end
 	-- частицы
 	local dt = 1 / FPS
 	for _, e in ems do
@@ -244,8 +277,34 @@ local function record()
 		b.p += b.v * dt
 		local k = b.t / b.life
 		local s, tr, c = seq(b.sq, k), seq(b.tq, k), seq(b.cq, k)
-		w(b.p.X, b.p.Y, b.p.Z, s, c.R, c.G, c.B, 1 - tr, b.em, b.soft)
-		n[2] += 1
+		live += 1
+		if not b.tex then
+			w(b.p.X, b.p.Y, b.p.Z, s, c.R, c.G, c.B, 1 - tr, b.em, b.soft)
+			n[2] += 1
+			continue
+		end
+		local at = b.p
+		if b.lock and b.e.Parent then
+			local h = b.e.Parent
+			at = (h:IsA("Attachment") and h.Parent.CFrame * h.CFrame or h.CFrame) * b.lock:Inverse() * at
+		end
+		local q = seq(b.qq, k)
+		local sx, sy = s / 2, s / 2 -- Squash: сколько точно, Roblox не пишет, это на глаз
+		if q > 0 then sx /= 1 + q; sy *= 1 + q elseif q < 0 then sx *= 1 - q; sy /= 1 - q end
+		local r, u = view.RightVector, view.UpVector
+		if b.face == "FacingCameraWorldUp" then u = V3.new(0, 1, 0); r = (view.LookVector:Cross(u)).Unit
+		elseif b.face == "VelocityParallel" and b.v.Magnitude > 0.01 then r = b.v.Unit; u = r:Cross(eye - at); u = u.Magnitude > 0.01 and u.Unit or view.UpVector
+		elseif b.face == "VelocityPerpendicular" and b.v.Magnitude > 0.01 then local f = CF.lookAt(V3.zero, b.v); r, u = f.RightVector, f.UpVector end
+		local a = -(b.rot + b.spin * b.t)
+		if b.face == "VelocityParallel" then a = 0 end
+		local ca, sa = math.cos(a), math.sin(a)
+		local X, Y = (r * ca + u * sa) * sx, (u * ca - r * sa) * sy
+		local u0, v0, z = 0, 0, 1
+		if b.grid == "Grid4x4" then
+			local f = b.loop and math.floor(b.t * b.loop + b.phase) % 16 or math.min(15, math.floor(k * 16))
+			u0, v0, z = f % 4 / 4, f // 4 / 4, 0.25
+		end
+		quad(at - X + Y, at - X - Y, at + X - Y, at + X + Y, u0 + 0.002, v0 + 0.002, u0 + z - 0.002, v0 + z - 0.002, c, 1 - tr, 1 - tr, b.tex, b.em, b.bright, b.z)
 	end
 	-- ленты
 	local alive = {}
@@ -264,10 +323,64 @@ local function record()
 			local k0, k1 = (E.now - h[i][1]) / t.Lifetime, (E.now - h[i + 1][1]) / t.Lifetime
 			local c = seq(cq, k0)
 			local p, q, r, s = h[i][2], h[i][3], h[i + 1][3], h[i + 1][2]
-			w(p.X, p.Y, p.Z, q.X, q.Y, q.Z, r.X, r.Y, r.Z, s.X, s.Y, s.Z, c.R, c.G, c.B, 1 - seq(tq, k0), 1 - seq(tq, k1))
-			n[3] += 1
+			local wq = t.WidthScale.Keypoints
+			local m0, m1, g0, g1 = (p + q) / 2, (r + s) / 2, seq(wq, k0), seq(wq, k1)
+			p, q, r, s = m0 + (p - m0) * g0, m0 + (q - m0) * g0, m1 + (r - m1) * g1, m1 + (s - m1) * g1
+			if t.FaceCamera then
+				local d = m1 - m0
+				local x0, x1 = d:Cross(eye - m0), d:Cross(eye - m1)
+				if x0.Magnitude > 1e-4 and x1.Magnitude > 1e-4 then
+					local w0, w1 = (p - q).Magnitude / 2, (r - s).Magnitude / 2
+					p, q, r, s = m0 + x0.Unit * w0, m0 - x0.Unit * w0, m1 - x1.Unit * w1, m1 + x1.Unit * w1
+				end
+			end
+			quad(p, q, r, s, k0, 0, k1, 1, c, 1 - seq(tq, k0), 1 - seq(tq, k1), E.texOf(t.Texture), t.LightEmission, t.Brightness, 0)
 		end
 	end
+	-- лучи: кривая Безье между двумя Attachment
+	for _, b in beams do
+		local a0, a1 = b.Attachment0, b.Attachment1
+		if not (b.Enabled and a0 and a1 and a0.Parent and a1.Parent) or b.Width0 + b.Width1 < 1e-3 then continue end
+		local c0, c1 = a0.Parent.CFrame * a0.CFrame, a1.Parent.CFrame * a1.CFrame
+		local p0, p3 = c0.Position, c1.Position
+		local p1, p2 = p0 + c0.RightVector * b.CurveSize0, p3 - c1.RightVector * b.CurveSize1
+		local N = math.max(1, b.Segments)
+		local cq, tq, tex = b.Color.Keypoints, b.Transparency.Keypoints, E.texOf(b.Texture)
+		local reps = b.TextureMode.Name == "Stretch" and b.TextureLength or (p3 - p0).Magnitude / math.max(0.01, b.TextureLength)
+		local shift = tex and -E.now * b.TextureSpeed or 0
+		local last
+		for i = 0, N do
+			local k = i / N
+			local m = 1 - k
+			local at = p0 * m ^ 3 + p1 * (3 * m * m * k) + p2 * (3 * m * k * k) + p3 * k ^ 3
+			local d = (p1 - p0) * (m * m) + (p2 - p1) * (2 * m * k) + (p3 - p2) * (k * k)
+			if d.Magnitude < 1e-4 then d = p3 - p0 end
+			local x = b.FaceCamera and d:Cross(eye - at) or d:Cross(c0.UpVector:Lerp(c1.UpVector, k))
+			x = x.Magnitude > 1e-4 and x.Unit or view.RightVector
+			local now = { at, x * (b.Width0 * m + b.Width1 * k) / 2, 1 - seq(tq, k), k * reps + shift }
+			if last and (last[3] > 0.003 or now[3] > 0.003) then
+				quad(last[1] + last[2], last[1] - last[2], now[1] - now[2], now[1] + now[2], last[4], 0, now[4], 1, seq(cq, k - 0.5 / N), last[3], now[3], tex, b.LightEmission, b.Brightness, b.ZOffset)
+			end
+			last = now
+		end
+	end
+	-- картинки на плоских деталях (Sprites.ground, Light.card)
+	for _, g in sheets do
+		local p, im = g.Parent, g:FindFirstChildOfClass("ImageLabel")
+		if p and p:IsA("BasePart") and im and im.ImageTransparency < 0.99 and E.texOf(im.Image) then
+			local cf, x, y, z = p.CFrame, p.Size.X / 2, p.Size.Y / 2, p.Size.Z / 2
+			local face, flip = g.Face.Name, im.ImageRectSize.X < 0
+			local a, b, c, d
+			if face == "Top" then a, b, c, d = V3.new(-x, y, -z), V3.new(-x, y, z), V3.new(x, y, z), V3.new(x, y, -z)
+			elseif face == "Front" then a, b, c, d = V3.new(x, y, -z), V3.new(x, -y, -z), V3.new(-x, -y, -z), V3.new(-x, y, -z)
+			elseif face == "Back" then a, b, c, d = V3.new(-x, y, z), V3.new(-x, -y, z), V3.new(x, -y, z), V3.new(x, y, z) end
+			local n = face == "Top" and cf.UpVector or face == "Front" and cf.LookVector or -cf.LookVector
+			if a and n:Dot(eye - cf.Position) > 0 then
+				quad(cf * a, cf * b, cf * c, cf * d, flip and 1 or 0, 0, flip and 0 or 1, 1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
+			end
+		end
+	end
+	for _, q in quads do w(table.unpack(q)); n[3] += 1 end
 	for id in trails do if not alive[id] then trails[id] = nil end end
 	for _, l in lamps do
 		local p = l.Parent
@@ -336,6 +449,11 @@ local function record()
 	at = 0
 	local R, U, L = view.RightVector, view.UpVector, view.LookVector
 	w(70, n[1], n[2], n[3], n[4], n[5], eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Fx.glow, b, c, s, tint.R, tint.G, tint.B)
+	-- ночь: насколько слабее солнце и тени и во что красит небо дымка
+	local Lt = game:GetService("Lighting")
+	local air = Lt:FindFirstChildOfClass("Atmosphere")
+	local o, m = Lt.OutdoorAmbient, 1 / E.day[2]
+	w(o.R * m, o.G * m, o.B * m, Lt.Brightness / E.day[1], air and air.Color.R or 0, air and air.Color.G or 0, air and air.Color.B or 0, air and math.clamp(air.Haze / 10, 0, 1) or 0)
 	-- сколько деталей именно у эффектов
 	local fx = 0
 	for _, p in ws.Fx:GetDescendants() do
@@ -347,13 +465,21 @@ local function record()
 	end
 	for _, p in ws.Fx:GetChildren() do if p:IsA("BasePart") and p.Transparency < 0.985 then fx += 1 end end
 	table.insert(busy, fx)
-	peakFx, peakBits = math.max(peakFx or 0, fx), math.max(peakBits or 0, n[2])
+	peakFx, peakBits = math.max(peakFx or 0, fx), math.max(peakBits or 0, live)
+	peakBeams = math.max(peakBeams or 0, #beams)
 	table.insert(chunks, buffer.readstring(buf, 0, stop))
 	return n
 end
 
 local most, mostP = 0, 0
 local function run(from, till, each)
+	local Lt = game:GetService("Lighting")
+	if not Lt:FindFirstChildOfClass("Atmosphere") then
+		-- в игре её ставит Main.client, без неё ночь не затемнит небо
+		local air = roblox.Instance.new("Atmosphere")
+		air.Haze, air.Parent = 0, Lt
+	end
+	E.day = E.day or { math.max(0.01, Lt.Brightness), math.max(0.01, lum(Lt.OutdoorAmbient)) }
 	local t0, nextAt = E.now, from
 	while E.now - t0 < till do
 		tick(1 / 60)

@@ -4,7 +4,7 @@
 -- Время ударов берём из фигур сервера и чисел SkillShapes, позу рисует Rig:dance. На телефоне частей вдвое меньше.
 return function(Fx, part, tween, Blade)
 	local Tide = {}
-	local kit, Drop, Cine, Forms = Blade.kit, Fx.Drop, Fx.Cine, Fx.Forms
+	local kit, Drop, Cine, Forms, Light = Blade.kit, Fx.Drop, Fx.Cine, Fx.Forms, Fx.Light
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local rng = Random.new()
 	local hex = Color3.fromHex
@@ -967,6 +967,491 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
+	-- ПРОЖИЛКИ СВЕТА по земле: тонкая ровная сетка от точки, ветвится, остывает
+	local function veins(g, n, r, life)
+		for i = 1, n do
+			local a, at, l = i / n * TAU + rng:NextNumber(-0.16, 0.16), g + V(0, 0.12, 0), r * rng:NextNumber(0.34, 0.46)
+			for q = 1, 3 do
+				local rot = ANG(0, a, 0)
+				Forms.stay("needle", at, rot, V(0.3 * (1.2 - q * 0.25), 0.08, l), q == 1 and WHITE or LILAC, life * rng:NextNumber(0.8, 1), { grow = 0.07, wait = (q - 1) * 0.04, mat = NEON })
+				at += rot.LookVector * l * 0.94
+				if q < 3 and not LOW then
+					Forms.stay("needle", at, ANG(0, a + (i % 2 == 0 and 0.75 or -0.75), 0), V(0.16, 0.08, l * 0.5), ORCHID, life * 0.7, { grow = 0.07, wait = q * 0.04, mat = NEON })
+				end
+				a += rng:NextNumber(-0.3, 0.3)
+				l *= 0.72
+			end
+		end
+	end
+
+	-- искры, которые никуда не спешат
+	local function motes(pos, n)
+		kit.puff(pos, n, { color = WHITE, color2 = ORCHID, size = 0.3, life = 1.5, speed = 5, up = 5 })
+	end
+
+	-- NEEDLE TIDE. Главная картинка: ночь, над целью чёрная точка, вокруг неё на нитях света ровным кругом висят иглы. Щелчок ножен, и они прошивают землю,
+	-- потом нити рвутся и в середину входит одна огромная. Всё из тонких точных линий: чертёж орбит, нити, ровные кольца. Камней и глыб тут нет
+	local INKY = hex("050208")
+	-- игла: tip остриё, dir куда смотрит, side широкая сторона, l длина, fat толщина (1 обычная)
+	local function pin(h, tip, dir, side, l, fat)
+		local z = -dir
+		local x = side - z * side:Dot(z)
+		x = x.Magnitude > 0.05 and x.Unit or (math.abs(z.Y) > 0.9 and Vector3.xAxis or z:Cross(UP).Unit)
+		local cf = CFrame.fromMatrix(tip, x, z:Cross(x), z)
+		for _, q in ipairs(h) do
+			Forms.put(q, cf, V(l * fat, l * fat, l))
+		end
+	end
+	-- чертёж орбит: шкала с фазами луны крутится в одну сторону, планеты в другую
+	local function chart(h, cf, r, t)
+		Forms.put(h[1], cf * ANG(0, t * 0.55, 0), V(r, 1, r))
+		Forms.put(h[2], cf * ANG(0, -t * 0.9, 0), V(r, 1, r))
+	end
+	-- комета бежит по пути path(u): тонкий хвост, яркая голова
+	local function comet(h, path, a, b, w, color, tr)
+		local e = 0.02
+		local p, q = path(a), path(b)
+		local d0, d1 = (path(a + e) - p) / e, (q - path(b - e)) / e
+		Light.put(h, p, q, 0, w, color, 1, tr, p + d0 * (b - a) / 3, q - d1 * (b - a) / 3)
+	end
+
+	-- толчок без тёмного кадра Cine.impact: ночью он съел бы сам удар
+	local function nudge(pos, shake, stop, focus)
+		Fx.addShake(shake, pos)
+		Fx.addGlow(shake * 0.6, pos)
+		if focus then
+			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + stop)
+			Cine.punch(6 * shake)
+		end
+	end
+
+	-- ЗАМАХ: темнеет, под курсором чертится круг, клинок вышел на палец, и вдоль ножен блеснуло
+	local function needlesReady(rig, s, wind, heroId, feet, k, focus)
+		local g = ground(s.a)
+		local size = math.clamp(s.r / 6.5, 0.8, 2)
+		if focus then
+			Cine.night(0.87, wind + 0.3)
+		end
+		local mouth = function()
+			return alive(rig) and hand(rig, "R", 1.75) or nil
+		end
+		local map = { hold("orbit1", ORCHID), hold("orbit2", LILAC) }
+		local sweep, edge = Light.hoop("solid", { bright = 2 }), Light.line("glow", { bright = 2.4, z = 0.6 })
+		local base = lie(g, wind)
+		Forms.act(wind, { map[1], map[2], sweep, edge }, function(t)
+			local at = mouth()
+			if not at then
+				return true
+			end
+			local f = t / wind
+			-- сначала тонкая линия обводит круг, по ней проявляется чертёж
+			local r = 6.2 * size
+			local cf = CF(base.p + V(0, 0.22, 0))
+			Light.putHoop(sweep, cf * ANG(0, -t * 2, 0), r, 0.16 * size * (1 - ss(0.75, 1, f) * 0.7), WHITE, 0, out3(f / 0.5))
+			local show = ss(0.3, 0.7, f)
+			chart(map, cf, r * (0.86 + 0.14 * show), t)
+			for _, h in ipairs(map) do
+				Forms.fade(h, 1 - show)
+			end
+			-- щель света у ножен
+			local open = ss(0.45, 0.6, f)
+			local out = rig.frames.root.RightVector
+			Light.put(edge, at - out * 2.4 * k * open, at + out * 2.4 * k * open, 0.5 * k * open, 0.5 * k * open, LILAC, 0)
+			Fx.keepGlow(0.35 * f, at)
+			if focus then
+				Cine.squeeze(0.45 * f * (1 - ss(0.94, 1, f)))
+			end
+		end)
+		task.delay(wind * 0.52, function()
+			if alive(rig) then
+				Light.flare(mouth, 3.6 * k, VIOLET, 0.24, { long = 0.7 })
+				Fx.heroSound(heroId, "k1", feet, 1.2)
+			end
+		end)
+	end
+
+	local function needles(shapes, c, heroId, focus)
+		local s1 = shapes[1]
+		local rig = c and c.rig
+		local g = ground(s1.a)
+		local k = math.clamp(s1.r / 6.5, 0.8, 2)
+		local color, mat = kit.stuff(g)
+		local pins, last = {}, shapes[#shapes]
+		for _, s in shapes do
+			if s.last then
+				last = s
+			elseif s.needle then
+				table.insert(pins, s)
+			end
+		end
+		local cam = workspace.CurrentCamera
+		local eye = cam and cam.CFrame.Position or g + V(0, 9, 14)
+		local END = last.t
+		if focus then
+			Cine.night(0.87, END + 0.7)
+			Cine.hold(8, S.NeedleAt)
+		end
+		Fx.heroSound(heroId, "l1", g)
+
+		-- 1. РАЗРЕЗ: один мазок клинка летит в цель и истончается в нитку
+		local from = alive(rig) and hand(rig, "R", 1.6) or g + V(0, 4, 0)
+		local way = g + V(0, 0.5, 0) - from
+		local dir = way.Magnitude > 0.5 and way.Unit or DOWN
+		-- мазок всегда развёрнут к камере: сбоку летит остриём в цель, а сзади дугой перечёркивает её
+		local face = (eye - g).Unit
+		local bow = dir - face * dir:Dot(face)
+		if bow.Magnitude < 0.5 then
+			bow = UP - face * face.Y
+		end
+		bow = bow.Magnitude > 0.05 and bow.Unit or Vector3.xAxis
+		local pose = CFrame.fromMatrix(Vector3.zero, bow:Cross(face), bow, face) * ANG(0, 0, -0.35)
+		local slim = false
+		for i, l in { { VIOLET, 1.14, 1.3, 0.36 }, { WHITE, 1, 2.2, 0.27 } } do
+			local card = Light.card("slash")
+			Forms.act(l[4], { card }, function(_, q)
+				local go = out3(q * 2.2)
+				local w = 15 * k * l[2] * (0.7 + 0.3 * go)
+				-- высота картинки сжимается: мазок становится тоньше, а не бледнее
+				Light.putCard(card, CF(from:Lerp(g + V(0, 1.6 * k, 0), 0.45 + 0.55 * go)) * pose, w, w * (1 - 0.8 * ss(0.25, 1, q)), l[1], ss(0.55, 1, q), l[3])
+			end)
+			slim = slim or card.bare
+		end
+		if slim then
+			-- картинки не загрузились: тот же мазок гладкой формой
+			Forms.blow("crescent", { core = WHITE, color = VIOLET, edge = INKY, life = 0.36, at = function(q)
+				local w = 7 * k * (0.7 + 0.3 * out3(q * 2.2))
+				return CF(from:Lerp(g + V(0, 1.6 * k, 0), 0.45 + 0.55 * out3(q * 2.2))) * pose * ANG(PI / 2, 0, 0), V(w, w * 0.6, w)
+			end })
+		end
+		Light.flare(g + V(0, 0.8, 0), 6.5 * k, VIOLET, 0.24, { wait = 0.06 })
+		Light.ripple(CF(g + V(0, 0.3, 0)), 1, s1.r * 1.25, 0.5 * k, WHITE, 0.4, { wait = 0.03 })
+		kit.light(g + V(0, 3, 0), ORCHID, 26, 5, 0.5)
+		sparks(g + V(0, 1, 0), 14, 26, 0.22)
+		nudge(g, 0.6, 0.06, focus)
+
+		-- точка висит над целью. Бьём себе под ноги: она выше головы, чтобы не закрыть героя
+		local top = 9.8 * k
+		if alive(rig) then
+			local d = rig.frames.torso * Vector3.zero - g
+			if V(d.X, 0, d.Z).Magnitude < 7 then
+				top = math.max(top, d.Y + 6 * rig.scale)
+			end
+		end
+		top = math.max(5, math.min(top, kit.room(g + V(0, 1, 0), 26) - 1))
+		local P = g + V(0, top, 0)
+		local high = P.Y
+		-- в яме круг собирается уже, чтобы не резался о стены
+		local function snug()
+			return 1 - 0.42 * ss(1.5, 5, high - P.Y)
+		end
+		-- вещь у самой камеры меньше: не закрывает героя
+		local function clear(pos, near, far)
+			local now = workspace.CurrentCamera
+			return now and math.clamp(((now.CFrame.Position - pos).Magnitude - near) / (far - near), 0, 1) or 1
+		end
+		local R = 5 * k
+		-- роем под собой: герой проваливается, и точка со всем кругом опускается за ним, иначе она уйдёт за верх экрана
+		act(END, function(_, _, dt)
+			if alive(rig) then
+				local d = rig.frames.torso * Vector3.zero
+				if V(d.X - g.X, 0, d.Z - g.Z).Magnitude < 7 then
+					local want = math.max(d.Y + 5 * rig.scale, ground(P).Y + 6.5 * k)
+					P = V(P.X, math.min(P.Y, P.Y + (want - P.Y) * math.min(1, dt * 5)), P.Z)
+				end
+			end
+		end)
+		local shut = S.LiftUp + S.Crush
+
+		-- 2. ЧЕРТЁЖ отрывается от земли и поднимается к точке, в конце падает вместе с большой иглой и впечатывается в землю
+		local map, mark = { hold("orbit1", ORCHID), hold("orbit2", LILAC) }, nil
+		Forms.act(END + 0.75, map, function(t)
+			local y = P.Y - 0.4 * k
+			local r = 6.2 * k * snug()
+			if t < END then
+				local up = out3(t / 0.45)
+				y = g.Y + 0.22 + (y - g.Y - 0.22) * up * up
+				r *= 1 + 0.06 * math.sin(math.min(1, t / 0.45) * PI)
+				if t > END - 0.09 then
+					y = P.Y + (g.Y + 0.4 - P.Y) * ((t - END + 0.09) / 0.09) ^ 2
+				end
+				chart(map, CF(P.X, y, P.Z), r, t * (1 + 2.5 * ss(END - 0.5, END, t)))
+				return
+			end
+			mark = mark or lie(V(P.X, ground(V(P.X, g.Y + 0.5, P.Z)).Y, P.Z), 1)
+			local u = (t - END) / 0.75
+			local wide = 6.2 * k * (1 + 0.75 * out3(u * 1.6))
+			for i, h in ipairs(map) do
+				Forms.paint(h, WHITE:Lerp(i == 1 and ORCHID or VIOLET, ss(0, 0.5, u)))
+				Forms.fade(h, ss(0.25, 1, u))
+			end
+			chart(map, CF(P.X, g.Y + 0.35, P.Z), wide, t)
+		end)
+
+		-- 3. МЕЛОЧЬ ИЗ БЛОКОВ всплывает ровными кубиками, кометы света закручиваются в точку
+		local n = LOW and 6 or 13
+		for i = 1, n do
+			local a, d = i * 2.4, s1.r * 1.05 * math.sqrt(i / n)
+			local at = g + V(math.cos(a) * d, 0.2, math.sin(a) * d)
+			local q = take("box", color:Lerp(NIGHT, rng:NextNumber(0, 0.3)), 0, mat)
+			local z, high, turn = rng:NextNumber(0.3, 0.8) * k, rng:NextNumber(1.5, 4.5) * k, rng:NextUnitVector() * 1.5
+			acting(shut, "box", { q }, function(t)
+				local p = at + V(0, high * out3(t / (S.LiftUp + 0.2)), 0)
+				local e = math.clamp((t - S.LiftUp) / (S.Crush - 0.04), 0, 1) ^ 2
+				p = P + ANG(0, e * 2.4, 0) * ((p - P) * (1 - e))
+				q.Size = Vector3.one * z * math.min(1, t / 0.08) * (1 - 0.85 * e) * (0.2 + 0.8 * clear(p, 5, 12))
+				q.CFrame = CF(p) * ANG(turn.X * t + i, turn.Y * t, turn.Z * t)
+			end)
+		end
+		for i = 1, LOW and 7 or 18 do
+			local a, d = i * 2.4 + 0.7, s1.r * rng:NextNumber(0.7, 1.5)
+			local from2, spin, lift = g + V(math.cos(a) * d, 0.3, math.sin(a) * d), rng:NextNumber(1.8, 3.2), rng:NextNumber(-0.5, 0.35)
+			local function path(u)
+				u = math.clamp(u, 0, 1)
+				local off = from2 - P
+				local w = (1 - u) ^ 1.3
+				return P + ANG(0, spin * u, 0) * V(off.X * w, 0, off.Z * w) + V(0, off.Y * (1 - u ^ (1.5 + lift)), 0)
+			end
+			local h = Light.line("solid", { bright = 2.2, n = 5 })
+			Forms.act(0.62, { h }, function(_, q)
+				local head = q * 1.35
+				comet(h, path, math.clamp(head - 0.35 * (1 - q * 0.4), 0, 0.98), math.clamp(head, 0.01, 1), 0.15 * k, i % 3 == 0 and WHITE or i % 3 == 1 and ORCHID or LILAC, 0)
+			end, 0.04 + 0.035 * (i % 9))
+		end
+
+		-- 4. ЧЁРНАЯ ТОЧКА: ровный чёрный круг с белой каймой и тонким поясом
+		local gone, floor = END - 0.34, nil
+		local ball = hold("ball1", INKY)
+		local rim, belt, swirl = Light.hoop("solid", { bright = 2.6 }), Light.hoop("solid", { bright = 1.6 }), Light.board("swirl", { bright = 1.5, z = -1 })
+		local halo, line = Light.board("glow", { bright = 1, z = -1.5 }), Light.line("glow", { bright = 2 })
+		Forms.act(END, { ball, rim, belt, swirl, halo, line }, function(t)
+			local r = 1.5 * k * ss(S.LiftUp * 0.6, shut, t) * (1 + 0.1 * math.sin(t * 9))
+			-- на щелчке вздрогнула, перед последней иглой схлопнулась в светящуюся точку
+			r *= 1 - 0.4 * ss(S.NeedleAt - 0.3, S.NeedleAt - 0.2, t) + 0.65 * ss(S.NeedleAt - 0.2, S.NeedleAt - 0.12, t)
+			r *= 0.5 + 0.5 * clear(P, 7, 15)
+			local die = ss(gone, gone + 0.12, t)
+			r *= 1 - 0.92 * die
+			Forms.put(ball, CF(P), Vector3.one * math.max(0.02, r * 2))
+			local now = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye
+			local to = now - P
+			Light.putHoop(rim, CFrame.lookAt(P, now) * ANG(PI / 2, 0, 0), r * 1.03, 0.13 * k + 0.05, WHITE, 0)
+			Light.putHoop(belt, CF(P) * ANG(0.35, 0, 0.3) * ANG(0, t * 6, 0), r * 2.1, 0.09 * k, ORCHID, die, 0.8)
+			Light.show(swirl, P - to.Unit * r, r * 5.2, VIOLET, 0.15 + 0.85 * die, -t * 7)
+			Light.show(halo, P, (3 + r * 5) * (1 + 1.2 * die * (1 - die) * 4), VIOLET:Lerp(LILAC, die), 0.45, 0)
+			-- тонкая отвесная линия: сначала короткая, перед последним ударом от неба до земли
+			local tall = 2.5 * k * ss(0.3, shut, t) + 30 * k * die
+			if t > gone and not floor then
+				floor = P.Y - ground(P).Y
+			end
+			Light.put(line, P - V(0, math.min(tall, floor or P.Y - g.Y - 0.2), 0), P + V(0, tall, 0), 0.3 + 0.35 * die, 0.3 + 0.35 * die, WHITE, 0)
+			Fx.keepGlow(0.3, P)
+			if focus and t < shut then
+				Cine.squeeze(0.55 * ss(S.LiftUp - 0.05, S.LiftUp + S.Crush * 0.8, t))
+			elseif focus and t > gone then
+				Cine.squeeze(0.7 * die)
+			end
+		end)
+		task.delay(shut - 0.06, function()
+			Fx.heroSound(heroId, "c1", g)
+			Light.flare(P, 4.5 * k, VIOLET, 0.2, { long = 0.8 })
+		end)
+		-- щелчок ножен: блик у руки и у точки в один миг
+		task.delay(S.NeedleAt - 0.2, function()
+			if alive(rig) then
+				Light.flare(hand(rig, "L", 1.6), 4 * rig.scale, VIOLET, 0.24, { long = 0.6 })
+			end
+			Light.flare(P, 7.5 * k * (0.5 + 0.5 * clear(P, 7, 15)), VIOLET, 0.24)
+			Light.ripple(CF(P - V(0, 0.4 * k, 0)), R * 0.4, R * 2.4, 0.3 * k, WHITE, 0.32)
+			if focus then
+				Cine.punch(4)
+			end
+		end)
+
+		-- 5. ИГЛЫ. Место в круге даём по углу цели, чтобы нити не путались
+		table.sort(pins, function(a, b)
+			return math.atan2(a.a.Z - g.Z, a.a.X - g.X) < math.atan2(b.a.Z - g.Z, b.a.X - g.X)
+		end)
+		local first = pins[1] and math.atan2(pins[1].a.Z - g.Z, pins[1].a.X - g.X) or 0
+		for i, s in pins do
+			local slot = first + (i - 1) / #pins * TAU
+			local born = S.LiftUp - 0.04 + 0.4 * i / #pins
+			local len = 6.4 * k * (0.94 + 0.12 * (i % 2))
+			local body, brim = hold("pin1", Color3.new(1, 1, 1)), hold("brim1", LILAC)
+			local both = { body, brim }
+			local thread, glow = Light.line("solid", { bright = 2.2, n = 6 }), not LOW and Light.line("glow", { bright = 1.2, z = -0.3 }) or nil
+			local aim, trail = Light.line("solid", { bright = 1.5 }), Light.line("glow", { bright = 1.6, z = -0.2 })
+			local to, base, hitDir, shed
+			local bye = END - 0.02 + 0.03 * (i % 5)
+			Forms.act(bye + 0.3 - born, { body, brim, thread, glow, aim, trail }, function(t0)
+				local t = t0 + born
+				local spin = slot + 1.1 * (1 - ss(born, S.NeedleAt - 0.25, t)) ^ 2
+				local rad = V(math.cos(spin), 0, math.sin(spin))
+				local tang = V(-rad.Z, 0, rad.X)
+				local hang = P + rad * R * snug() - V(0, 0.4 * k, 0)
+				local tip, way2, eyeAt
+				local l, fat = len, 1
+				if t < s.t then
+					-- выстрелила из точки спицей, повисла остриём вниз
+					local out, fall = out3(t0 / 0.16), Forms.over(math.clamp((t0 - 0.1) / 0.24, 0, 1))
+					way2 = (rad * math.cos(fall * PI / 2) + DOWN * math.sin(fall * PI / 2)).Unit
+					eyeAt = P:Lerp(hang, out)
+					l = len * (0.3 + 0.7 * out)
+					-- щелчок: чуть отошла назад и навелась
+					local ready = ss(S.NeedleAt - 0.2, S.NeedleAt - 0.08, t)
+					if t > s.t - 0.16 and not to then
+						local at = s.a
+						if alive(rig) then
+							-- бьём себе под ноги: игла втыкается рядом с героем, а не сквозь него
+							local me = rig.frames.root * Vector3.zero
+							local d = V(at.X - me.X, 0, at.Z - me.Z)
+							if d.Magnitude < 2.6 then
+								at = V(me.X, at.Y, me.Z) + (d.Magnitude > 0.2 and d.Unit or rad) * 2.6
+							end
+						end
+						to = ground(at)
+						hitDir = (to - hang).Unit
+					end
+					local want = to or s.a
+					local look2 = (want - hang).Unit
+					way2 = way2:Lerp(look2, ready).Unit
+					eyeAt -= way2 * 0.9 * k * ready
+					local go = to and math.clamp((t - s.t + 0.1) / 0.1, 0, 1) ^ 2 or 0
+					if go > 0 then
+						eyeAt = eyeAt:Lerp(to - hitDir * len * 0.76, go)
+						way2 = hitDir
+						Light.put(trail, eyeAt - way2 * len * 1.6 * go, eyeAt + way2 * len * 0.8, 0.2, 1.1 * k, ORCHID, 1, 0.1)
+					elseif ready > 0.8 then
+						-- прицельная нить от острия до земли
+						Light.put(aim, eyeAt + way2 * l, want, 0.05, 0.05, LILAC, 0.2, 0.2)
+					end
+					tip = eyeAt + way2 * l
+				else
+					if not base then
+						to = to or ground(s.a)
+						hitDir = hitDir or DOWN
+						base = lie(to, bye + 0.4 - s.t)
+						Light.off(aim)
+						Light.off(trail)
+						Light.ripple(CF(to + V(0, 0.2, 0)), 0.3, 2.7 * k, 0.2 * k, i % 2 == 0 and WHITE or ORCHID, 0.3, { n = 6 })
+						Light.flare(to + V(0, 0.4, 0), 4.6 * k, VIOLET, 0.2, { long = 0.45 })
+						sparks(to + V(0, 0.4, 0), LOW and 2 or 5, 20, 0.16)
+						if s.needle % 3 == 0 then
+							kit.light(to + V(0, 1.5, 0), ORCHID, 12, 4, 0.3)
+						end
+						Fx.addShake(0.22, to)
+						if s.needle % 2 == 1 then
+							Fx.heroSound(heroId, "n1", to, 0.9 + 0.02 * s.needle)
+						end
+					end
+					local u = t - s.t
+					local q = math.exp(-u * 9) * 0.1 * math.sin(u * 80)
+					way2 = (hitDir + tang * q).Unit
+					tip = base.p + way2 * len * 0.24
+					eyeAt = tip - way2 * len
+					Forms.paint(brim, WHITE:Lerp(ORCHID, ss(0.05, 0.4, u)))
+				end
+				-- в конце тает: сжимается в нитку
+				local melt = ss(bye, bye + 0.24, t)
+				fat = 1 - melt
+				if melt > 0 then
+					Forms.paint(brim, WHITE)
+					if base and not shed then
+						shed = true
+						motes(base.p + V(0, 1.5, 0), LOW and 1 or 5)
+					end
+				end
+				l *= 0.35 + 0.65 * clear(tip - way2 * l, 5, 12)
+				pin(both, tip, way2, tang, l, math.max(0.02, fat))
+				-- нить от точки до ушка: пока висит, провисает, после удара натянута и звенит
+				local pull = tip - way2 * l * 0.95
+				local mid = P:Lerp(pull, 0.5)
+				local slack = t < s.t - 0.1 and 0.5 * k or 0
+				local ring = base and 0.5 * math.exp(-(t - s.t) * 6) * math.sin((t - s.t) * 75) or 0
+				local bend = mid * 1.0 - V(0, slack, 0) + tang * ring
+				local start = P
+				if t > END - 0.03 then
+					-- порвалась: втягивается в иглу
+					start = P:Lerp(pull, out3((t - END + 0.03) / 0.16))
+				end
+				local w = 0.062 * k * (1 + 0.5 * ss(gone, END - 0.05, t))
+				Light.put(thread, start, pull, w * 0.7, w, WHITE:Lerp(LILAC, 0.4), 0, 0, start:Lerp(bend, 0.66), pull:Lerp(bend, 0.66))
+				if glow then
+					Light.put(glow, start, pull, 0.5 * k, 0.5 * k, VIOLET, 0.45)
+				end
+			end, born)
+		end
+
+		-- 6. ПОСЛЕДНЯЯ: тишина, одна линия от неба до земли, и по ней падает огромная игла
+		local len = 18 * k
+		local body, brim = hold("pin1", Color3.new(1, 1, 1)), hold("brim1", WHITE)
+		local both = { body, brim }
+		local stay = 1.15
+		local base, away
+		Forms.act(0.09 + stay, both, function(t0)
+			local u = t0 - 0.09
+			local flat = cam and flatDir(P - cam.CFrame.Position) or V(0, 0, -1)
+			local across = V(-flat.Z, 0, flat.X)
+			if u < 0 then
+				local q = (t0 / 0.09) ^ 2
+				pin(both, (P + V(0, 9 * k, 0)):Lerp(g + V(0, 0.5, 0), q), DOWN, across, len, 0.85)
+				return
+			end
+			if not base then
+				local at = last.a
+				if alive(rig) then
+					local me = rig.frames.root * Vector3.zero
+					local d = V(at.X - me.X, 0, at.Z - me.Z)
+					if d.Magnitude < 3.4 then
+						at = V(me.X, at.Y, me.Z) + flat * 3.4
+					end
+				end
+				local to = ground(at)
+				base = lie(to, stay)
+				away = to
+				local up = to + V(0, 1.2, 0)
+				Light.flare(up, 13 * k, VIOLET, 0.32)
+				Light.ripple(CF(V(to.X, g.Y + 0.4, to.Z)), 1.5, last.r * 2.7, 0.9 * k, WHITE, 0.5)
+				Light.ripple(CF(V(to.X, g.Y + 0.7, to.Z)), 1, last.r * 1.9, 0.6 * k, ORCHID, 0.6, { wait = 0.07 })
+				-- столб света
+				local shine = Light.line("glow", { bright = 2.2 })
+				local jet = Light.line("glow", { bright = 1.4, z = -0.5 })
+				Forms.act(0.42, { shine, jet }, function(_, q)
+					local w, high = (1 - q) ^ 1.7, 34 * k
+					Light.put(jet, to - V(0, 9, 0), to + V(0, high, 0), 9 * k * w, 9 * k * w, VIOLET, 0.1)
+					Light.put(shine, to - V(0, 6, 0), to + V(0, high, 0), 3.4 * k * w, 3.4 * k * w, WHITE, 0)
+				end)
+				-- мягкое ровное сияние под кольцами
+				local wash = Light.card("soft_glow")
+				Forms.act(0.5, { wash }, function(_, q)
+					local r = last.r * (1.6 + 2.6 * out3(q))
+					Light.putCard(wash, CF(V(to.X, g.Y + 0.5, to.Z)) * Light.FLAT, r * 2, r * 2, VIOLET, 0.3 + 0.7 * q, 1.1)
+				end)
+				veins(to, LOW and 6 or 11, last.r * 1.7, 1.7)
+				burstRocks(to, 9, 26, 0.5 * k, { color = color:Lerp(NIGHT, 0.25), mat = mat, life = 1 })
+				sparks(up, LOW and 10 or 34, 44, 0.24)
+				-- и долго ещё медленно всплывают искры
+				Forms.act(0.4, {}, function(t2)
+					if not away then
+						return true
+					end
+					local a, d = rng:NextNumber(0, TAU), last.r * 1.7 * math.sqrt(rng:NextNumber())
+					if not LOW or rng:NextNumber() < 0.4 then
+						motes(away + V(math.cos(a) * d, 0.5, math.sin(a) * d), LOW and 1 or 3)
+					end
+				end)
+				kit.light(to + V(0, 4, 0), LILAC, 40, 8, 0.6)
+				nudge(to, 1, 0.1, focus)
+				Fx.heroSound(heroId, "x1", to)
+			end
+			-- звенит, остывает и сжимается в линию света
+			local q = math.exp(-u * 8) * 0.05 * math.sin(u * 70)
+			local bye = ss(stay - 0.3, stay, u)
+			local d = (DOWN + across * q).Unit
+			Forms.paint(brim, WHITE:Lerp(ORCHID, ss(0.35, 0.9, u) * (1 - bye)))
+			pin(both, base.p + d * len * 0.13, d, across, len, math.max(0.02, 0.85 * (1 - bye)))
+		end, END - 0.09)
+	end
+
+	---------------------------------------------------------------------------
 	-- ЗАМАХ
 	function Tide.swing(rig, kind, shapes, wind, heroId, focus, lite)
 		local stand = rig.frames.root
@@ -980,41 +1465,11 @@ return function(Fx, part, tween, Blade)
 		casts[shapes] = { rig = rig, t0 = os.clock(), dir = dir, feet = feet }
 		rig.aim, rig.aimT = nil, 0
 		rig:dance(kind, wind, dir)
-		if focus and not lite then
+		if focus and not lite and kind ~= "needles" then
 			Cine.dim(1, math.max(0.55, wind))
 		end
 		if kind == "needles" then
-			-- клинок вышел на палец: полоска света у ножен, вокруг всё замирает, камешки всплывают
-			hover(feet, 5.5 * k, wind + 0.1, 18, 3 * k)
-			local mouth = function()
-				return alive(rig) and hand(rig, "R", 1.75) or nil
-			end
-			local slit = hold("needle", WHITE)
-			local ring1, ring2 = hold("disk1", VIOLET), hold("disk2", LILAC)
-			Forms.act(wind, { slit, ring1, ring2 }, function(t)
-				local at = mouth()
-				if not at then
-					return true
-				end
-				local f = t / wind
-				local open = ss(0.45, 0.62, f)
-				local w = 0.32 * k * open * (1 + 0.3 * math.sin(t * 40))
-				Forms.put(slit, kit.look(at, rig.frames.root.RightVector), V(w, w, 2.6 * k * open + 0.02))
-				-- круг тишины расходится от неё по земле и ждёт
-				local r = 6.5 * k * out3(math.max(0, f - 0.4) / 0.35) + 0.01
-				Forms.put(ring1, CF(feet + V(0, 0.2, 0)) * ANG(0, -t * 0.8, 0), V(r, 1.6, r))
-				Forms.put(ring2, CF(feet + V(0, 0.4, 0)) * ANG(0, t * 0.6, 0), V(r * 0.72, 1.6, r * 0.72))
-				Fx.keepGlow(0.3 * f, at)
-				if focus and not lite then
-					Cine.squeeze(0.6 * f * (1 - ss(0.94, 1, f)))
-				end
-			end)
-			task.delay(wind * 0.52, function()
-				if alive(rig) then
-					Forms.glint(mouth, 2.2 * k, WHITE, 0.16)
-					Fx.heroSound(heroId, "k1", feet, 1.2)
-				end
-			end)
+			needlesReady(rig, s, wind, heroId, feet, k, focus and not lite)
 		elseif kind == "shoal" then
 			local g = ground(s.a)
 			hover(g, s.r, wind + 0.15, 16, 1.8)
@@ -1046,188 +1501,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	-- NEEDLE TIDE. Главная картинка: всё замерло, камни медленно всплыли и схлопнулись в чёрную точку. Щелчок ножен, и из неё льётся дождь копий
-	local function needles(shapes, c, heroId, focus)
-		local s1 = shapes[1]
-		local rig = c and c.rig
-		local g = ground(s1.a)
-		local k = math.clamp(s1.r / 6.5, 0.8, 2)
-		local color, mat = kit.stuff(g)
-		crumple(g, s1.r * 1.05, 2.1 * k, 2.6)
-		Forms.cracks(g, 8, s1.r * 1.25, 2.8, NIGHT, VIOLET)
-		Forms.glint(g + V(0, 1, 0), s1.r * 1.5, WHITE, 0.12)
-		dust(g + V(0, 1, 0), 6 * k, 1.8 * k, 1.4)
-		feel(g, 0.75, 0.07, focus)
-		if focus then
-			Cine.hold(8, S.NeedleAt)
-			-- тишина: пока камни висят, вокруг темно
-			Cine.dim(0.65, S.NeedleAt + 0.1, hex("D9C8FF"))
-		end
-		Fx.heroSound(heroId, "l1", g)
-		-- точка висит над целью. Бьём себе под ноги: она выше головы, чтобы не закрыть героя
-		local top = 10.5 * k
-		if alive(rig) then
-			local d = rig.frames.torso * Vector3.zero - g
-			if V(d.X, 0, d.Z).Magnitude < 7 then
-				top = math.max(top, d.Y + 7 * rig.scale)
-			end
-		end
-		top = math.max(4, math.min(top, kit.room(g + V(0, 1, 0), 26) - 1))
-		local P = g + V(0, top, 0)
-		local rise, shut = S.LiftUp, S.LiftUp + S.Crush
-		-- камни всплывают медленно и висят, каждый на своей высоте, потом все разом рушатся в точку
-		local n = LOW and 9 or 24
-		for i = 1, n do
-			local a, d = i * 2.4, s1.r * 1.15 * math.sqrt(i / n)
-			local from = ground(g + V(math.cos(a) * d, 0, math.sin(a) * d))
-			local size = (i % 6 == 0 and 2.7 or rng:NextNumber(0.8, 1.7)) * k
-			local h = hold("rock" .. (i % 3 + 1), color:Lerp(NIGHT, rng:NextNumber(0, 0.45)), mat)
-			local high = math.min(top * 0.8, (1.8 + 5.5 * rng:NextNumber()) * k + (1 - d / s1.r) * 1.5)
-			local turn, late = rng:NextUnitVector() * 1.4, rng:NextNumber(0, 0.07)
-			Forms.act(shut, { h }, function(t)
-				local up = 1 - (1 - math.min(1, t / (rise + 0.2))) ^ 2.6
-				local p = from + V(0, high * up - size * 0.4 * (1 - up), 0)
-				local sq = math.clamp((t - rise - late) / (S.Crush - 0.08), 0, 1)
-				local z = size * math.min(1, t / 0.06)
-				if sq > 0 then
-					-- по спирали внутрь, вытягивается к точке
-					local e = sq * sq
-					local off = ANG(0, e * 2.2, 0) * (p - P)
-					p = P + off * (1 - e)
-					z *= 1 - 0.8 * e
-					local dir = off.Magnitude > 0.1 and off.Unit or UP
-					Forms.put(h, kit.look(p, dir), V(z * (1 - 0.5 * e), z * (1 - 0.5 * e), z * (1 + 3 * e * (1 - e))))
-				else
-					Forms.put(h, CF(p) * ANG(turn.X * t + i, turn.Y * t, turn.Z * t), V(z, z, z))
-				end
-			end)
-		end
-		if focus then
-			act(shut, function(t)
-				Cine.squeeze(0.85 * ss(rise - 0.05, rise + S.Crush * 0.8, t))
-			end)
-		end
-		local last = shapes[#shapes]
-		for _, s in shapes do
-			last = s.last and s or last
-		end
-		-- точка растёт, вбирая камни; на щелчке вздрагивает, к концу стягивается в большое копьё
-		local gone = last.t - 0.3
-		hole(gone, function(t)
-			local r = 1.9 * k * (0.12 + 0.88 * ss(rise + 0.05, shut, t)) * (1 - 0.45 * ss(S.NeedleAt - 0.32, S.NeedleAt - 0.2, t) + 0.5 * ss(S.NeedleAt - 0.2, S.NeedleAt - 0.12, t)) * (1 - 0.75 * ss(gone - 0.16, gone, t))
-			return P, r
-		end)
-		task.delay(shut - 0.06, function()
-			Fx.heroSound(heroId, "c1", g)
-			Forms.glint(P, 9 * k, LILAC, 0.14)
-		end)
-		-- щелчок ножен: блик у руки и у точки в один миг
-		task.delay(S.NeedleAt - 0.2, function()
-			if alive(rig) then
-				Forms.glint(hand(rig, "L", 1.6), 2.6 * rig.scale, WHITE, 0.14)
-			end
-			Forms.glint(P, 12 * k, WHITE, 0.16)
-			if focus then
-				Cine.punch(4)
-			end
-		end)
-		for _, s in shapes do
-			if not s.needle then
-				continue
-			end
-			local big = s.last and 2.5 or 1
-			local len = (s.last and 17 or rng:NextNumber(8.5, 11)) * k
-			local fat = len * (s.last and 1.35 or 1.15)
-			local tilt = (DOWN + (s.last and Vector3.zero or V(rng:NextNumber(-0.2, 0.2), 0, rng:NextNumber(-0.2, 0.2)))).Unit
-			local out, stay = 0.32, s.last and 1.5 or 1
-			local body, edge = hold(s.needle % 2 == 0 and "spear1" or "spear2", color:Lerp(NIGHT, 0.62), SLATE), hold("edge1", s.last and WHITE or s.needle % 3 == 0 and WHITE or VIOLET)
-			local streak = not LOW and hold("needle", VIOLET) or nil
-			local base, roll = nil, rng:NextNumber(0, TAU)
-			local to
-			Forms.act(out + stay, { body, edge, streak }, function(t)
-				if not to then
-					local at = s.a
-					if alive(rig) then
-						-- бьём себе под ноги: копьё втыкается рядом с героем, а не сквозь него
-						local me = rig.frames.root * Vector3.zero
-						local d, near = V(at.X - me.X, 0, at.Z - me.Z), s.last and 3.6 or 2.8
-						if d.Magnitude < near then
-							local cam = workspace.CurrentCamera
-							local away = s.last and cam and flatDir(me - cam.CFrame.Position) or d.Magnitude > 0.2 and d.Unit or flatDir(V(math.cos(s.needle), 0, math.sin(s.needle)))
-							at = V(me.X, at.Y, me.Z) + away * near
-						end
-						-- между камерой и героем копьё короче: героя видно
-						local cam = workspace.CurrentCamera
-						local eye = cam and flatDir(cam.CFrame.Position - me) or Vector3.zero
-						d = V(at.X - me.X, 0, at.Z - me.Z)
-						if d.Magnitude < 9 and d.Unit:Dot(eye) > 0.4 then
-							len, fat = len * 0.5, fat * 0.6
-						end
-					end
-					to = ground(at)
-				end
-				if t < out then
-					-- вылетело из точки, развернулось остриём вниз, ударило
-					local f = t / out
-					local over = to - tilt * math.max(len * 0.6, math.min(top - 1, 8 * k))
-					local a = ss(0, 0.55, f)
-					local dive = math.clamp((f - 0.55) / 0.45, 0, 1) ^ 2
-					local tip = P:Lerp(over, a):Lerp(to + tilt * len * 0.14, dive)
-					local way = over - P
-					local dir = (way.Magnitude > 0.5 and way.Unit or tilt):Lerp(tilt, ss(0.15, 0.6, f))
-					dir = dir.Magnitude > 0.05 and dir.Unit or tilt
-					local cf = kit.look(tip, -dir) * ANG(0, PI, roll)
-					local z = 0.25 + 0.75 * ss(0, 0.45, f)
-					cf = kit.look(tip, dir) * ANG(0, 0, roll)
-					Forms.put(body, cf, V(fat, fat, len) * z)
-					Forms.put(edge, cf, V(fat * 1.05, fat * 1.05, len) * z)
-					if streak then
-						local l = len * 1.8 * dive
-						Forms.put(streak, kit.look(tip - dir * (len * 0.9 + l * 0.4), dir), V(0.7 * big * k, 0.7 * big * k, math.max(0.05, l)))
-					end
-					return
-				end
-				if not base then
-					base = lie(to, stay)
-					if streak then
-						Forms.put(streak, HIDE, Vector3.one)
-					end
-					Forms.paint(edge, WHITE)
-					if s.last then
-						Forms.glint(to + V(0, 2, 0), s.r * 3, WHITE, 0.16)
-						crumple(to, s.r * 1.2, 2.8 * k, 1.9)
-						wave(base, s.r * 0.4, s.r * 1.5, 3 * k, 0.55, 0.12)
-						shaft(base, 1.8 * k, 22 * k, 0.5, 0.1)
-						debris(to, 16, 30, 1.6 * k)
-						Forms.cracks(to, 9, s.r * 1.5, 2.4, NIGHT, VIOLET)
-						dust(to + V(0, 1.4, 0), 8 * k, 2.2 * k, 1.6)
-						feel(to, 0.95, 0.08, focus)
-						Fx.heroSound(heroId, "x1", to)
-					else
-						Forms.glint(to + V(0, 0.6, 0), s.r * 1.3, LILAC, 0.1)
-						Forms.cracks(to, 3, s.r, 1.2, NIGHT, not LOW and VIOLET or nil)
-						debris(to, 3, 17, 0.8 * k)
-						sparks(to + V(0, 0.5, 0), 6, 16, 0.3)
-						Fx.addShake(0.3, to)
-						if s.needle % 2 == 1 then
-							Fx.heroSound(heroId, "n1", to, 0.9 + 0.02 * s.needle)
-						end
-					end
-				end
-				local u = t - out
-				-- звенит, свет в кромке остывает, потом уходит в землю
-				local q = math.exp(-u * 9) * 0.14 * math.sin(u * 70)
-				local bye = ss(stay - 0.35, stay, u)
-				local d = (tilt + V(q, 0, q * 0.6)).Unit
-				local cf = kit.look(base.p + d * len * (0.14 + 0.8 * bye), d) * ANG(0, 0, roll)
-				local thin = 1 - 0.6 * bye
-				Forms.put(body, cf, V(fat * thin, fat * thin, len))
-				Forms.put(edge, cf, V(fat * 1.05 * thin, fat * 1.05 * thin, len))
-				Forms.paint(edge, WHITE:Lerp(GRAPE, ss(0.1, stay * 0.7, u)))
-			end, s.t - out)
-		end
-	end
-
 	-- UNDERTOW THROW. Главная картинка: рядом с героем из глыб слипается тёмная планета с поясом обломков. Лёгкий жест, и она рушится, сминая землю внутрь
 	local function shoal(shapes, c, heroId, focus)
 		local s, b = shapes[1], shapes[2]

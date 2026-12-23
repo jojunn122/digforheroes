@@ -1248,28 +1248,105 @@ for i, (sx, sy, sz) in enumerate(((1, 0.8, 0.9), (0.8, 1.1, 0.75), (1.1, 0.6, 0.
     add(f"rock{i + 1}", rock(20 + i, sx, sy, sz), simple=[(0, 0, -0.3 * sz, 0, 0, 0.3 * sz, 0.75 * sx, 0.75 * sy)])
 
 
-# ------------------------------------------------------------- КОПЬЁ: остриё в нуле, тело вдоль +Z, длина 1. blade: светящаяся кромка
-def spear(name, seed, fins):
-    r = random.Random(seed)
-    prof = [(0, 0.001), (0.1, 0.045), (0.27, 0.088), (0.33, 0.1), (0.38, 0.05), (0.6, 0.058), (0.85, 0.034), (1, 0.002)]
-    ph = [r.uniform(0.82, 1.18) for _ in range(6)]
-    rows = [[(cos(TAU * j / 6 + z) * w * ph[j] * 1.15, sin(TAU * j / 6 + z) * w * ph[(j + i) % 6] * 0.8, z) for j in range(6)] for i, (z, w) in enumerate(prof)]
-    tris, seg = skin(rows), [(0, 0, 0.04, 0, 0, 0.34, 0.15, 0.1), (0, 0, 0.36, 0, 0, 0.95, 0.09, 0.07)]
-    for a, z, l in fins:        # отколотые зубья назад
-        c, s = cos(a), sin(a)
-        path = lambda u, c=c, s=s, z=z, l=l: (c * (0.03 + 0.1 * sin(u * 1.9)), s * (0.03 + 0.1 * sin(u * 1.9)), z + l * u)
-        tris += loft(path, lambda u: 0.035 * (1 - u) ** 0.7 + 0.001, flat=0.6, n=4, k=4)
-    add(name, tris, simple=seg)
+# ------------------------------------------------------------- ИГЛА: остриё в нуле, тело вдоль +Z, длина 1, сзади ушко для нити. Четыре ровные грани
+# pin1: само тело, от чёрного острия к фиолетовому ушку. brim1: та же игла чуть толще и ВЫВЕРНУТАЯ: видна только дальняя стенка, выходит ровный светлый контур
+PAINTS["Pin"] = ("9A5CFF", "06020C")
+PIN = [(0, 0.0), (0.05, 0.011), (0.18, 0.026), (0.4, 0.041), (0.6, 0.048), (0.7, 0.045), (0.77, 0.037), (0.82, 0.03)]
+EYE = (0.898, 0.037, 0.084)         # ушко: середина по Z, полуширина, полудлина
 
 
-spear("spear1", 3, ((0.4, 0.3, 0.3), (2.6, 0.32, 0.22), (4.4, 0.34, 0.27)))
-spear("spear2", 8, ((1.4, 0.28, 0.2), (3.9, 0.45, 0.25)))
-edge = []
-for a in (0.2, 0.2 + PI):
-    c, s = cos(a), sin(a)
-    path = lambda u, c=c, s=s: (c * (0.012 + 0.115 * sin(PI * min(1, u * 1.45)) ** 0.8), s * (0.01 + 0.09 * sin(PI * min(1, u * 1.45)) ** 0.8), 0.01 + 0.62 * u)
-    edge += loft(path, lambda u: 0.016 * sin(PI * (0.15 + 0.85 * u)) + 0.002, flat=0.8, n=7, k=4)
-add("edge1", edge, simple=[(0.1, 0.02, 0.1, 0.1, 0.02, 0.5, 0.03, 0.03), (-0.1, -0.02, 0.1, -0.1, -0.02, 0.5, 0.03, 0.03)])
+def needle(fat, tone):
+    """fat: на сколько толще. Тело: ромб в сечении, шире по X. Ушко: сплющенное кольцо"""
+    rows = []
+    for i, (z, w) in enumerate(PIN):
+        z = z - fat * 3.2 if i == 0 else z
+        x, y = (w + fat if i else 0.0004), (w * 0.52 + fat if i else 0.0004)
+        t = tone(z)
+        rows.append([(x, 0, z, t[0]), (0, y, z, t[1]), (-x, 0, z, t[0]), (0, -y, z, t[1])])
+    tris = skin(rows)
+    n, m, ring = 26, 4, []
+    for i in range(n):
+        a = TAU * i / n
+        c, d = (sin(a) * EYE[1], EYE[0] - cos(a) * EYE[2]), (sin(a) / EYE[1], -cos(a) / EYE[2])
+        l = math.hypot(*d)
+        d = (d[0] / l, d[1] / l)
+        w = 0.011 + 0.008 * (0.5 + 0.5 * cos(a)) + fat      # у тела толще
+        h = 0.011 + fat
+        t = tone(c[1])
+        ring.append([(c[0] + d[0] * w, 0, c[1] + d[1] * w, t[0]), (c[0], h, c[1], t[1]), (c[0] - d[0] * w, 0, c[1] - d[1] * w, t[0]), (c[0], -h, c[1], t[1])])
+    return tris + skin(ring, close=True)
+
+
+lines = [(0, 0, 0.02, 0, 0, 0.4, 0.05, 0.03), (0, 0, 0.3, 0, 0, 0.78, 0.075, 0.04), (-0.03, 0, 0.79, -0.03, 0, 0.97, 0.016, 0.016), (0.03, 0, 0.79, 0.03, 0, 0.97, 0.016, 0.016), (-0.03, 0, 0.97, 0.03, 0, 0.97, 0.016, 0.016)]
+add("pin1", needle(0, lambda z: (0.22 + 0.7 * max(0, z - 0.2) ** 1.2, 0.03 + 0.5 * max(0, z - 0.3) ** 1.2)), "Pin", simple=lines)
+add("brim1", [(a, c, b) for a, b, c in needle(0.014, lambda z: (1.0, 1.0))], simple=[(0, 0, -0.03, 0.055, 0, 0.3, 0.014, 0.014), (0, 0, -0.03, -0.055, 0, 0.3, 0.014, 0.014), (0.055, 0, 0.3, 0.05, 0, 0.8, 0.014, 0.014), (-0.055, 0, 0.3, -0.05, 0, 0.8, 0.014, 0.014)])
+
+
+# ------------------------------------------------------------- КРУГ ОРБИТ: тонкий ровный чертёж в плоскости XZ, радиус 1. orbit1: шкала и восемь фаз луны, orbit2: три орбиты с планетами
+def flat(tris):
+    """плоское видно с двух сторон. Две стороны чуть разведены: у детали без толщины игра делит на ноль"""
+    up = [tuple((x, 0.004, z) for x, _, z in t) for t in tris]
+    low = [tuple((x, -0.004, z) for x, _, z in t) for t in tris]
+    face = lambda t: (t[1][2] - t[0][2]) * (t[2][0] - t[0][0]) - (t[1][0] - t[0][0]) * (t[2][2] - t[0][2])
+    return [t if face(t) > 0 else (t[0], t[2], t[1]) for t in up] + [t if face(t) < 0 else (t[0], t[2], t[1]) for t in low]
+
+
+def band(path, w, n):
+    """ровная линия шириной w вдоль path(u) в плоскости XZ"""
+    out, row = [], []
+    for i in range(n + 1):
+        u = i / n
+        p, q = path(u - 1e-3), path(u + 1e-3)
+        dx, dz = q[0] - p[0], q[1] - p[1]
+        l = math.hypot(dx, dz)
+        c = path(u)
+        row.append(((c[0] - dz / l * w / 2, 0, c[1] + dx / l * w / 2), (c[0] + dz / l * w / 2, 0, c[1] - dx / l * w / 2)))
+    for a, b in zip(row, row[1:]):
+        out += [(a[0], a[1], b[1]), (a[0], b[1], b[0])]
+    return out
+
+
+def disc(cx, cz, r, n=14):
+    return [((cx, 0, cz), (cx + cos(TAU * i / n) * r, 0, cz + sin(TAU * i / n) * r), (cx + cos(TAU * (i + 1) / n) * r, 0, cz + sin(TAU * (i + 1) / n) * r)) for i in range(n)]
+
+
+loop = lambda r: lambda u: (cos(TAU * u) * r, sin(TAU * u) * r)
+bars = lambda r, w, n=18: [(cos(TAU * i / n) * r, 0, sin(TAU * i / n) * r, cos(TAU * (i + 1) / n) * r, 0, sin(TAU * (i + 1) / n) * r, w, 0.012) for i in range(n)]
+
+
+def orbits():
+    tris = band(loop(1.0), 0.024, 96) + band(loop(0.95), 0.009, 96) + band(loop(0.7), 0.011, 72)
+    for i in range(72):         # шкала
+        a, r0 = TAU * i / 72, 0.875 if i % 9 in (4, 5) else 0.91
+        if i % 9:
+            tris += band(lambda u, a=a, r0=r0: (cos(a) * (r0 + (0.95 - r0) * u), sin(a) * (r0 + (0.95 - r0) * u)), 0.01, 1)
+    for i in range(8):          # фазы луны между двумя кольцами
+        a, r, d = TAU * i / 8, 0.086, 0.825
+        cx, cz, f = cos(a) * d, sin(a) * d, abs(i - 4) / 4        # 1: новая, 0: полная
+        tris += band(lambda u: (cx + cos(TAU * u) * r, cz + sin(TAU * u) * r), 0.011, 24)
+        k, sx = 14, 1 if i < 4 else -1
+        for j in range(k):      # освещённая часть: между краем и терминатором
+            t0, t1 = -PI / 2 + PI * j / k, -PI / 2 + PI * (j + 1) / k
+            edge = lambda t, q: (sx * cos(t) * r * 0.8 * q, sin(t) * r * 0.8)
+            rot = lambda p: (cx + p[0] * cos(a) - p[1] * sin(a), 0, cz + p[0] * sin(a) + p[1] * cos(a))
+            q = 2 * f - 1
+            p = [rot(edge(t0, 1)), rot(edge(t1, 1)), rot(edge(t1, q)), rot(edge(t0, q))]
+            if f < 1:
+                tris += [(p[0], p[1], p[2]), (p[0], p[2], p[3])]
+    add("orbit1", flat(tris), simple=bars(1.0, 0.026, 20) + bars(0.7, 0.016, 14))
+    tris = band(loop(0.62), 0.015, 72) + band(loop(0.13), 0.013, 32) + disc(0, 0, 0.055, 16)
+    seg = bars(0.62, 0.016, 16)
+    for i in range(3):
+        b = PI * i / 3
+        ell = lambda u, b=b: (cos(TAU * u) * 0.6 * cos(b) - sin(TAU * u) * 0.22 * sin(b), cos(TAU * u) * 0.6 * sin(b) + sin(TAU * u) * 0.22 * cos(b))
+        tris += band(ell, 0.011, 56)
+        for u, r in ((0.09 + 0.31 * i, 0.042), (0.61 + 0.17 * i, 0.026)):
+            tris += disc(*ell(u), r)
+        seg += [(ell(j / 10)[0], 0, ell(j / 10)[1], ell((j + 1) / 10)[0], 0, ell((j + 1) / 10)[1], 0.012, 0.012) for j in range(10)]
+    add("orbit2", flat(tris), simple=seg)
+
+
+orbits()
 
 
 # ------------------------------------------------------------- ПЛАНЕТА: угловатые глыбы слиплись, между ними щели. И обломки вокруг неё поясом
@@ -1377,7 +1454,7 @@ def isle():
 
 isle()
 
-flush("FxVoidMesh", "камни, копья, тёмная планета, смятая земля, летучий остров")
+flush("FxVoidMesh", "камни, иглы, круг орбит, тёмная планета, смятая земля, летучий остров")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли

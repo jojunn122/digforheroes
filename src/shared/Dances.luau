@@ -208,7 +208,6 @@ return function(Rig, tools)
 		return dance({
 			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { click, 0.05, 0.4 } }, steps = { { w - 0.02, "R", 0.8 } },
 			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, lift + 0.3, "draw" }, { lift + 0.3, click + 0.75, "iai" } },
-			smear = { { w - 0.05, w + 0.08, "blade", "FFFFFF", "8A35F5" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.3, iai({ head = -0.05, tw = 0.12, y = -0.05 }), "slow"),

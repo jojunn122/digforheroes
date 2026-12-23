@@ -68,6 +68,7 @@ paints = {
 	{ "E9FAFF", "0E4FC8" }, -- Ice
 	{ "D6F1FF", "0F3F9E" }, -- Mirror
 	{ "FFFFFF", "FFFFFF" }, -- One
+	{ "9A5CFF", "06020C" }, -- Pin
 	{ "FFFFFF", "6F8FD8" }, -- Water
 },
 pieces = {

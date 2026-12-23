@@ -68,6 +68,7 @@ local function ambience()
 		return
 	end
 	ambienceKey = key
+	Fx.Cine.dawn() -- свет ставим от дня, а не от ночи посреди удара
 	local clock, ambient, haze, density
 	if dungeon and not dungeon.wb then
 		local el = dungeon.colors

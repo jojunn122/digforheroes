@@ -166,6 +166,7 @@ Fx.Cine = Cine
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 Fx.kit = Blade.kit
 local Forms = require(script.Parent.Forms)(Fx, part, Blade.kit)
+Fx.Light = require(script.Parent.Light)(Fx, part, Blade.kit) -- точный свет: линии, нити, кольца, блики
 Fx.Forms = Forms -- гладкие формы: полумесяцы, волны, кристаллы, осколки
 Fx.Creature = require(script.Parent.Creature)(Fx, part, Blade.kit.QUALITY < 1) -- туча, растение, рогатка: модели со своими суставами
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)

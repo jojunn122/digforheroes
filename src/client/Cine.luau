@@ -118,6 +118,48 @@ return function(Fx)
 		end
 		dim = { t0 = os.clock(), k = calm() and k * 0.4 or k, sec = sec, tint = tint }
 	end
+	-- НОЧЬ: темнеют солнце, тени и небо, а неон, лучи и частицы горят как горели. dim гасит весь экран вместе с ударом, ночь только мир вокруг.
+	-- sec: сколько держать, потом сама светлеет. Новый вызов продлевает
+	local night, day, dark = nil, nil, 0
+	function Cine.night(k, sec, tint)
+		night = { till = os.clock() + sec, k = calm() and k * 0.5 or k, tint = tint or Color3.fromHex("110A26") }
+	end
+	-- вернуть день сразу: мир сменился и сейчас поставит свой свет
+	function Cine.dawn()
+		if day then
+			Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient = day.sun, day.ambient, day.outdoor
+			if day.air then
+				day.air.Color, day.air.Decay, day.air.Haze = day.color, day.decay, day.haze
+			end
+			day = nil
+		end
+		night, dark = nil, 0
+	end
+	local function stepNight(now, dt)
+		if not night then
+			return
+		end
+		local goal = now < night.till and night.k or 0
+		dark += math.clamp(goal - dark, -dt * 3.4, dt * 9)
+		if goal == 0 and dark <= 0.001 then
+			Cine.dawn()
+			return
+		end
+		if not day then
+			local air = Lighting:FindFirstChildOfClass("Atmosphere")
+			day = { sun = Lighting.Brightness, ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, air = air }
+			if air then
+				day.color, day.decay, day.haze = air.Color, air.Decay, air.Haze
+			end
+		end
+		local f = dark * dark * (3 - 2 * dark)
+		local deep = night.tint:Lerp(Color3.fromHex("7A62C8"), 0.16)
+		Lighting.Brightness = day.sun * (1 - 0.9 * f)
+		Lighting.Ambient, Lighting.OutdoorAmbient = day.ambient:Lerp(deep, 0.9 * f), day.outdoor:Lerp(deep, 0.9 * f)
+		if day.air then
+			day.air.Color, day.air.Decay, day.air.Haze = day.color:Lerp(night.tint, f), day.decay:Lerp(night.tint, f), day.haze + (10 - day.haze) * f
+		end
+	end
 	-- гравитация тянет экран внутрь: угол обзора сжимается, края темнеют. Зовут каждый кадр, пока тянет. k: 0..1
 	function Cine.squeeze(k)
 		sqWant = math.max(sqWant, calm() and 0 or k)
@@ -306,6 +348,7 @@ return function(Fx)
 		local now = os.clock()
 		local dt = math.clamp(now - (last or now), 0, 0.05)
 		last = now
+		stepNight(now, dt)
 		-- угол обзора
 		local goal = now < wantTill and want or 0
 		vel += ((goal - x) * 190 - vel * 17) * dt
@@ -393,7 +436,7 @@ return function(Fx)
 
 	-- всё ли вернулось к обычному (для тестов)
 	function Cine.idle()
-		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not ink and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
+		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not night and not day and not ink and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
 	end
 
 	return Cine
