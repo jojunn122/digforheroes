@@ -6,8 +6,11 @@ return function(part, tween, kit, Drop)
 	local Sprites = {}
 	local Textures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Textures)
 	local WHITE = Color3.new(1, 1, 1)
-	-- одна картинка, не лист кадров
-	local FLAT = { ring = true, cracks = true, flare = true, soft_glow = true, star_white = true, shock_white = true, slash = true, vortex = true, frost = true, void = true, sky_glass = true }
+	-- листы 4x4 кадра: три старых и все *_sheet. Остальное одна картинка
+	local SHEET = { flame = true, burst = true, smoke = true }
+	local function animated(name)
+		return SHEET[name] or string.find(name, "_sheet$") ~= nil
+	end
 
 	Sprites.ready = Textures.ready
 
@@ -15,7 +18,7 @@ return function(part, tween, kit, Drop)
 	function Sprites.emitter(parent, name, o)
 		local e = Instance.new("ParticleEmitter")
 		e.Texture = Textures.id(name) or ""
-		if not FLAT[name] then
+		if animated(name) then
 			e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 			e.FlipbookMode = o.loop and Enum.ParticleFlipbookMode.Loop or Enum.ParticleFlipbookMode.OneShot
 			if o.loop then
