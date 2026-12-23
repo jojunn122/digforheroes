@@ -24,11 +24,12 @@ PAINTS = {"One": ("FFFFFF", "FFFFFF"), "Ice": ("E9FAFF", "0E4FC8"), "Mirror": ("
 num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 else "0" for c in v)
 
 
-def flush(file, about):
+def flush(file, about, more=""):
     """всё, что накопилось, в один файл. Файл больше 195 000 знаков Studio не откроет, поэтому формы лежат в нескольких"""
     rows = "\n".join(f"\t{k} = {{ {', '.join('{ ' + num(s) + ' }' for s in v)} }}," for k, v in bones.items())
     text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else f"glass = {GLASS},\n" if file == "FxQuakeMesh" else ""
     text += f"-- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина\nbones = {{\n{rows}\n}},"
+    text += "\n" + more if more else ""
     head = f"-- ФОРМЫ ЭФФЕКТОВ: {about}. Файл пишет tools/model/fx_forms.py, руками не править.\n-- {{pieces}} форм, {{tris}} треугольников. Собирает их MeshKit, рисует client/Forms.luau."
     pieces, tris, size = write(ROOT / f"src/shared/{file}.luau", head, shells, joints, PAINTS, text)
     print(f"{file}: {pieces} форм, {tris} треугольников, {size // 1000} КБ")
@@ -1561,14 +1562,20 @@ def halves(faces, n, d):
         q = []
         for a, b in zip(f, f[1:] + f[:1]):
             sa, sb = side(a), side(b)
-            if sa <= 0:
+            if abs(sa) < 1e-9:
+                # разрез прошёл ровно по углу: без этой точки в крышке осталась бы дыра
                 q.append(a)
-            if sa * sb < 0:
+                cut.append(a)
+                continue
+            if sa < 0:
+                q.append(a)
+            if sa * sb < 0 and abs(sb) >= 1e-9:
                 m = tuple(a[c] + (b[c] - a[c]) * sa / (sa - sb) for c in range(3))
                 q.append(m)
                 cut.append(m)
         if len(q) > 2:
             out.append(q)
+    cut = [p for i, p in enumerate(cut) if all(math.dist(p, q) > 1e-7 for q in cut[:i])]
     if len(cut) > 2:
         # крышка: точки среза по кругу
         mid = [sum(p[c] for p in cut) / len(cut) for c in range(3)]
@@ -1641,7 +1648,117 @@ def steel(i, z):
 add("blade1", blade(0, steel), "Pin", simple=[(0.01, 0, 0.01, 0.045, 0, 0.36, 0.06, 0.02), (0.045, 0, 0.36, 0.035, 0, 0.8, 0.08, 0.025), (0.035, 0, 0.79, 0.035, 0, 0.82, 0.1, 0.05), (0.03, 0, 0.82, 0.0, 0, 1.0, 0.055, 0.04)])
 add("bladerim1", [(a, c, b) for a, b, c in blade(0.013, lambda i, z: (1.0, 1.0, 1.0))], simple=[(0.02, 0, -0.03, 0.085, 0, 0.36, 0.014, 0.014), (0.085, 0, 0.36, 0.085, 0, 0.8, 0.014, 0.014), (-0.02, 0, 0.02, 0.0, 0, 0.8, 0.014, 0.014)])
 
-flush("FxGravityMesh", "вырванные кубики земли, клинок из трости")
+
+# ------------------------------------------------------------- КАМЕННЫЙ МЕЧ: остриё в нуле, тело вдоль +Z, длина 1, широкая сторона по X. В гарде круглое окно под чёрную точку (z = HEART)
+# stone1..22: куски, каждый вокруг своей середины (середины лежат в slots). 1-9 рукоять, крылья и кольцо гарды, 10-22 лезвие от гарды к острию
+# bladecore1: световое лезвие внутри, ноль у гарды, растёт к острию (-Z). swordrim1: ровный светлый контур всего меча
+HEART = 0.72
+unit3 = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
+tris_of = lambda faces: solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+
+
+def box3(x0, x1, y0, y1, z0, z1):
+    C = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    return [[C[i] for i in f] for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+
+
+def shave(body, n, p):
+    """срезать всё, что за плоскостью через точку p в сторону n"""
+    return halves(body, n, sum(a * b for a, b in zip(n, p)))
+
+
+def steelstone(w, h, end, fat=0.0):
+    """лезвие: четыре скоса к краям, косое остриё. w, h: полуширина и полутолщина"""
+    w, h = w + fat, h + fat
+    body = box3(-w, w, -h, h, -fat * 2, end)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            body = shave(body, unit3((sx / w, sy / (h * 1.9), 0)), (sx * w, 0, 0))
+            # остриё: длинный скос со стороны лезвия (+X), короткий со спинки
+            z = 0.2 if sx > 0 else 0.075
+            body = shave(body, unit3((sx * z, sy * 0.09, -(w + sx * 0.05))), (-0.05, 0, -fat * 2))
+    return body
+
+
+def swordparts():
+    r = random.Random(11)
+    out = []
+    grip = lambda z0, z1, w, h: box3(-w, w, -h, h, z0, z1)
+    tilt = lambda b, z, q: shave(shave(b, unit3((q, 0.1, 1)), (0, 0, z[1] - 0.004)), unit3((-q, 0.1, -1)), (0, 0, z[0] + 0.004))
+    # рукоять: два куска и навершие ромбом
+    out.append(tilt(grip(0.82, 0.92, 0.036, 0.03), (0.835, 0.905), 0.35))
+    out.append(tilt(grip(0.88, 0.99, 0.036, 0.03), (0.9, 0.972), 0.35))
+    cap = box3(-0.048, 0.048, -0.038, 0.038, 0.975, 1.035)
+    for sx in (-1, 1):
+        cap = shave(shave(cap, unit3((sx, 0, 1.1)), (sx * 0.026, 0, 1.035)), unit3((sx, 0, -1.1)), (sx * 0.038, 0, 0.975))
+    out.append(cap)
+    # крылья гарды: сужаются и чуть опущены к острию
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 0.106, sx * 0.29))
+        b = box3(x0, x1, -0.034, 0.034, 0.64, 0.78)
+        b = shave(b, unit3((sx * 0.42, 0, 1)), (sx * 0.108, 0, 0.77))
+        b = shave(b, unit3((sx * 0.05, 0, -1)), (sx * 0.108, 0, 0.678))
+        for sy in (-1, 1):
+            b = shave(b, unit3((sx * 0.5, sy, 0)), (sx * 0.2, sy * 0.034, 0.7))
+        out.append(b)
+    parts = [tris_of(b) for b in out]
+    # кольцо гарды: четыре дуги
+    for q in range(4):
+        rows = []
+        for i in range(7):
+            a = TAU * (q + 0.02 + 0.96 * i / 6) / 4 + TAU / 8
+            c, d = cos(a), sin(a)
+            rows.append([(c * R, y, HEART + d * R) for R, y in ((0.08, 0.022), (0.098, 0.042), (0.12, 0.026), (0.12, -0.026), (0.098, -0.042), (0.08, -0.022))])
+        parts.append(skin(rows))
+    # лезвие: семь поясов косыми трещинами, шесть из них ещё пополам
+    body, cuts = steelstone(0.108, 0.036, 0.606), []
+    for i in range(6):
+        z = 0.606 - 0.079 * (i + 1) + r.uniform(-0.008, 0.008)
+        cuts.append((unit3((r.uniform(0.25, 0.55) * (-1) ** i, r.uniform(-0.15, 0.15), 1)), z))
+    rest = body
+    gap = 0.0032
+    for i, (n, z) in enumerate(cuts):
+        d = n[2] * z
+        belt, rest = halves(rest, tuple(-c for c in n), -d - gap), halves(rest, n, d - gap)
+        m = unit3((1, r.uniform(-0.2, 0.2), r.uniform(0.35, 0.7) * (-1) ** (i // 2)))
+        e = sum(a * b for a, b in zip(m, (r.uniform(-0.022, 0.022), 0, z + 0.04)))
+        two = [halves(belt, m, e - gap), halves(belt, tuple(-c for c in m), -e - gap)]
+        parts += [tris_of(b) for b in (two if i % 2 else two[::-1])]
+    parts.append(tris_of(rest))
+    return parts
+
+
+SLOTS = []
+for i, tris in enumerate(swordparts()):
+    pts = [p for t in tris for p in t]
+    lo, hi = [min(p[c] for p in pts) for c in range(3)], [max(p[c] for p in pts) for c in range(3)]
+    mid = [(a + b) / 2 for a, b in zip(lo, hi)]
+    SLOTS.append(mid)
+    w, h, l = (b - a for a, b in zip(lo, hi))
+    add(f"stone{i + 1}", [tuple(tuple(p[c] - mid[c] for c in range(3)) for p in t) for t in tris], simple=[(0, 0, -l / 2, 0, 0, l / 2, w * 0.86, h * 0.9)])
+
+glow = [[(p[0] * 0.86, p[1] * 0.72, 0.012 + p[2] * 0.985 - 0.606) for p in f] for f in steelstone(0.108, 0.036, 0.606)]
+add("bladecore1", tris_of(glow), simple=[(0, 0, -0.45, 0, 0, 0, 0.18, 0.04), (-0.02, 0, -0.58, 0, 0, -0.45, 0.09, 0.035)])
+
+
+def rimring(fat):
+    rows = []
+    for i in range(28):
+        a = TAU * i / 28
+        rows.append([(cos(a) * R, y, HEART + sin(a) * R) for R, y in ((0.08 - fat, 0.022 + fat), (0.098, 0.042 + fat), (0.12 + fat, 0.026 + fat), (0.12 + fat, -0.026 - fat), (0.098, -0.042 - fat), (0.08 - fat, -0.022 - fat))])
+    return skin(rows, close=True)
+
+
+F = 0.0075
+hull = tris_of(steelstone(0.108, 0.036, 0.606, F)) + rimring(F) + tris_of(box3(-0.036 - F, 0.036 + F, -0.03 - F, 0.03 + F, 0.83, 0.98))
+for t in swordparts()[2:5]:
+    pts = [p for q in t for p in q]
+    c = [(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)]
+    e = [max(p[i] for p in pts) - c[i] for i in range(3)]
+    hull += [tuple(tuple(c[i] + (p[i] - c[i]) * (1 + F / e[i]) for i in range(3)) for p in q) for q in t]
+add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.114, 0, 0.2, 0.114, 0, 0.6, 0.012, 0.012), (-0.114, 0, 0.08, -0.114, 0, 0.6, 0.012, 0.012), (-0.05, 0, -0.01, 0.114, 0, 0.2, 0.012, 0.012), (-0.05, 0, -0.01, -0.114, 0, 0.08, 0.012, 0.012)])
+
+flush("FxGravityMesh", "вырванные кубики земли, клинок из трости, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
