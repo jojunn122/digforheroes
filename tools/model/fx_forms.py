@@ -1454,7 +1454,100 @@ def isle():
 
 isle()
 
-flush("FxVoidMesh", "камни, иглы, круг орбит, тёмная планета, смятая земля, летучий остров")
+# ------------------------------------------------------------- КРАТЕР от иглы, четыре детали: вал, воронка, трещины со светом, взрыв. Радиус у всех 1, лежат на y = 0
+def crater(name, seed, n):
+    """вал: рваные плиты встали дыбом и смотрят наружу. К середине пологий скат, снаружи обрыв. Высота самых больших около 0.6"""
+    r = random.Random(seed)
+    tris, seg = [], []
+    cut = [TAU * (i + r.uniform(-0.2, 0.2)) / n for i in range(n)]
+    for i in range(n):
+        a0, a1 = cut[i] + 0.03, (cut[(i + 1) % n] + (TAU if i == n - 1 else 0)) - 0.03
+        am = a0 + (a1 - a0) * r.uniform(0.3, 0.7)
+        h = r.uniform(0.42, 0.62) if i % 2 else r.uniform(0.2, 0.34)
+        q, o = r.uniform(0.44, 0.54), r.uniform(0.86, 1.04)
+        P = lambda a, d, y: (cos(a) * d, y, sin(a) * d)
+        low = [P(a0, q, 0.0), P(a1, q, 0.0), P(a1, o * 1.02, 0.0), P(am, o * 1.1, 0.0), P(a0, o * 1.02, 0.0)]
+        top = [P(a0, q + 0.02, 0.03), P(a1, q + 0.02, 0.03), P(a1, o * 0.96, h * r.uniform(0.45, 0.7)), P(am, o * 1.12, h), P(a0, o * 0.96, h * r.uniform(0.45, 0.7))]
+        tris += skin([low, top])
+        seg.append((*P(am, q, 0.02), *P(am, o, h * 0.7), (a1 - a0) * 0.75, 0.12))
+    add(name, tris, simple=seg)
+
+
+crater("crater1", 11, 11)
+crater("crater2", 23, 9)
+
+
+def star(name, seed, rays, r0, r1, wide):
+    """плоское пятно с рваным краем: чёрная воронка"""
+    r = random.Random(seed)
+    pts = []
+    for i in range(rays * 2):
+        d = r.uniform(*r1) if i % 2 else r.uniform(*r0)
+        a = TAU * (i + r.uniform(-0.25, 0.25)) / (rays * 2)
+        pts.append((cos(a) * d, 0, sin(a) * d))
+    add(name, flat([((0, 0, 0), pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))]), simple=wide)
+
+
+star("hole1", 5, 9, (0.6, 0.7), (0.84, 1.0), [(-0.62, 0, 0, 0.62, 0, 0, 0.8, 0.02), (0, 0, -0.62, 0, 0, 0.62, 0.8, 0.02)])
+
+
+def web(name, seed, rays, wide):
+    """трещины: ровные острые лучи с изломом, у каждого по отростку. Гребень чуть приподнят"""
+    r = random.Random(seed)
+    tris, seg = [], []
+
+    def crack(x, z, a, l, w, k):
+        """клинышек от точки: у начала толще, дальше тоньше"""
+        for j in range(k):
+            w1 = w * (1 - (j + 1) / k) ** 0.8
+            nx, nz = x + cos(a) * l / k, z + sin(a) * l / k
+            s, c = sin(a), cos(a)
+            A, B, C, D = (x - s * w, 0, z + c * w), (x + s * w, 0, z - c * w), (nx + s * w1, 0, nz - c * w1), (nx - s * w1, 0, nz + c * w1)
+            m0, m1 = (x, 0.02, z), (nx, 0.02, nz)
+            for t in ((A, m0, m1), (A, m1, D), (B, C, m1), (B, m1, m0)):
+                u, v = [q - p for p, q in zip(t[0], t[1])], [q - p for p, q in zip(t[0], t[2])]
+                if abs(u[0] * v[2] - u[2] * v[0]) > 1e-9:
+                    tris.append(t if u[2] * v[0] - u[0] * v[2] > 0 else (t[0], t[2], t[1]))
+            if j == 0:
+                seg.append((x, 0, z, nx, 0, nz, w * 1.6, 0.02))
+            x, z, w = nx, nz, w1
+            yield x, z, a
+            a += r.uniform(-0.55, 0.55)
+
+    for i in range(rays):
+        a = TAU * (i + r.uniform(-0.2, 0.2)) / rays
+        l = r.uniform(0.82, 1.0) if i % 2 else r.uniform(0.55, 0.72)
+        for j, (x, z, b) in enumerate(crack(cos(a) * 0.05, sin(a) * 0.05, a, l, wide, 3)):
+            if j == 0:
+                list(crack(x, z, b + r.choice((-0.8, 0.8)), l * 0.38, wide * 0.5, 2))
+    add(name, tris, simple=seg)
+
+
+web("web1", 3, 7, 0.05)
+web("web2", 9, 11, 0.022)
+
+
+def burst():
+    """взрыв: ёж из тонких острых лучей в верхнюю половину. Длины разные, самые длинные почти вверх"""
+    r = random.Random(8)
+    tris, seg = [], []
+    for ring, (up, n, lo, hi) in enumerate(((0.22, 9, 0.6, 0.95), (0.75, 7, 0.7, 1.0), (1.2, 4, 0.75, 1.0))):
+        for i in range(n):
+            a, e, l = TAU * (i + 0.5 * ring + r.uniform(-0.22, 0.22)) / n, up + r.uniform(-0.12, 0.12), r.uniform(lo, hi)
+            d = (cos(a) * cos(e), sin(e), sin(a) * cos(e))
+            u = (-sin(a), 0, cos(a))
+            v = (d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0])
+            w = 0.05
+            rows = [[tuple(d[c] * q + (u[c] * cos(TAU * j / 3) + v[c] * sin(TAU * j / 3)) * f for c in range(3)) for j in range(3)] for q, f in ((0.02, w * 0.5), (l * 0.3, w), (l, 0.0008))]
+            tris += skin(rows)
+            if i % 2 == 0:
+                seg.append((0, 0, 0, *[c * l for c in d], 0.05, 0.05))
+    add("burst1", tris, simple=seg)
+
+
+burst()
+
+flush("FxVoidMesh", "камни, иглы, круг орбит, кратер, тёмная планета, смятая земля, летучий остров")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли

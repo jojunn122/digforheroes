@@ -141,9 +141,9 @@ else
 	local ch = E.player.Character
 	local root, hum = ch.HumanoidRootPart, ch.Humanoid
 	local C2S = game.ReplicatedStorage.C2S
-	local log, sent, rideMsg, mine = {}, 0, 0, nil
+	local log, sent, rideMsg, mine, solid = {}, 0, 0, nil, false -- solid: удары только записываем, земля цела
 	local shapes0 = Mine.damageShapes
-	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); return shapes0(self, shapes, ...) end
+	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); if solid then return end; return shapes0(self, shapes, ...) end
 	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 elseif k == "ride" then rideMsg += 1 end end)
 	local home = CF.new(-150, 1004, -75)
 	root.CFrame = home
@@ -171,6 +171,34 @@ else
 	late:Destroy()
 
 	if MODE == "server" then
+		-- Needle Tide: первый и последний удар ровно 3 на 3 кубика, куда ни наведи. Иглы не выходят за этот квадрат и задевают все кубики
+		solid = true
+		for i, off in { V3.new(0, 0, 0), V3.new(2.9, 0, -2.4), V3.new(-4.1, 0, 5.3), V3.new(0, 0, 6) } do
+			root.CFrame = home; log = {}
+			C2S:FireServer("skill", 1, spot + off); run(4)
+			local function under(shapes)
+				local n, x0, x1, z0, z1 = 0, 99, -1, 99, -1
+				for x = 0, 8 do for z = 0, 8 do
+					local q = mine:pos(x, 0, z)
+					for _, sh in shapes do
+						if Sh.hits({ sh }, V3.new(q.X, sh.a.Y - 3, q.Z), 1, false) then
+							n += 1; x0, x1, z0, z1 = math.min(x0, x), math.max(x1, x), math.min(z0, z), math.max(z1, z)
+							break
+						end
+					end
+				end end
+				return n, x1 - x0 + 1, z1 - z0 + 1
+			end
+			local pins = {}
+			for k = 2, #log - 1 do table.insert(pins, log[k].shapes[1]) end
+			local n, w, h = under(log[1].shapes)
+			local n2 = under(log[#log].shapes)
+			local n3, w3, h3 = under(pins)
+			check(string.format("needle tide %d: %d x %d blocks, last %d, %d needles over %d", i, w, h, n2, #pins, n3), n == 9 and w == 3 and h == 3 and n2 == 9 and #pins == 13 and n3 == 8 and w3 == 3 and h3 == 3)
+			run(5)
+		end
+		root.CFrame, solid = home, false
+
 		-- Undertow Throw летит за прицелом
 		log = {}
 		C2S:FireServer("skill", 2, spot); run(0.3)

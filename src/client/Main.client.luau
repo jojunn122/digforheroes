@@ -1246,7 +1246,8 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	Ui.setArmed(pick)
 	if pick and root then
-		Aim.step(dt, root.Position, skillTarget(root))
+		local mine = not dungeon and blocks()
+		Aim.step(dt, root.Position, skillTarget(root), mine and mine.Parent:GetAttribute("Origin"))
 	end
 	flow(root)
 	for i = 1, #cds do
