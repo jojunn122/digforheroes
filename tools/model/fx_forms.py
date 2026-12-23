@@ -24,11 +24,12 @@ PAINTS = {"One": ("FFFFFF", "FFFFFF"), "Ice": ("E9FAFF", "0E4FC8"), "Mirror": ("
 num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 else "0" for c in v)
 
 
-def flush(file, about):
+def flush(file, about, more=""):
     """всё, что накопилось, в один файл. Файл больше 195 000 знаков Studio не откроет, поэтому формы лежат в нескольких"""
     rows = "\n".join(f"\t{k} = {{ {', '.join('{ ' + num(s) + ' }' for s in v)} }}," for k, v in bones.items())
     text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else f"glass = {GLASS},\n" if file == "FxQuakeMesh" else ""
     text += f"-- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина\nbones = {{\n{rows}\n}},"
+    text += "\n" + more if more else ""
     head = f"-- ФОРМЫ ЭФФЕКТОВ: {about}. Файл пишет tools/model/fx_forms.py, руками не править.\n-- {{pieces}} форм, {{tris}} треугольников. Собирает их MeshKit, рисует client/Forms.luau."
     pieces, tris, size = write(ROOT / f"src/shared/{file}.luau", head, shells, joints, PAINTS, text)
     print(f"{file}: {pieces} форм, {tris} треугольников, {size // 1000} КБ")
@@ -1248,41 +1249,6 @@ for i, (sx, sy, sz) in enumerate(((1, 0.8, 0.9), (0.8, 1.1, 0.75), (1.1, 0.6, 0.
     add(f"rock{i + 1}", rock(20 + i, sx, sy, sz), simple=[(0, 0, -0.3 * sz, 0, 0, 0.3 * sz, 0.75 * sx, 0.75 * sy)])
 
 
-# ------------------------------------------------------------- ИГЛА: остриё в нуле, тело вдоль +Z, длина 1, сзади ушко для нити. Четыре ровные грани
-# pin1: само тело, от чёрного острия к фиолетовому ушку. brim1: та же игла чуть толще и ВЫВЕРНУТАЯ: видна только дальняя стенка, выходит ровный светлый контур
-PAINTS["Pin"] = ("9A5CFF", "06020C")
-PIN = [(0, 0.0), (0.05, 0.011), (0.18, 0.026), (0.4, 0.041), (0.6, 0.048), (0.7, 0.045), (0.77, 0.037), (0.82, 0.03)]
-EYE = (0.898, 0.037, 0.084)         # ушко: середина по Z, полуширина, полудлина
-
-
-def needle(fat, tone):
-    """fat: на сколько толще. Тело: ромб в сечении, шире по X. Ушко: сплющенное кольцо"""
-    rows = []
-    for i, (z, w) in enumerate(PIN):
-        z = z - fat * 3.2 if i == 0 else z
-        x, y = (w + fat if i else 0.0004), (w * 0.52 + fat if i else 0.0004)
-        t = tone(z)
-        rows.append([(x, 0, z, t[0]), (0, y, z, t[1]), (-x, 0, z, t[0]), (0, -y, z, t[1])])
-    tris = skin(rows)
-    n, m, ring = 26, 4, []
-    for i in range(n):
-        a = TAU * i / n
-        c, d = (sin(a) * EYE[1], EYE[0] - cos(a) * EYE[2]), (sin(a) / EYE[1], -cos(a) / EYE[2])
-        l = math.hypot(*d)
-        d = (d[0] / l, d[1] / l)
-        w = 0.011 + 0.008 * (0.5 + 0.5 * cos(a)) + fat      # у тела толще
-        h = 0.011 + fat
-        t = tone(c[1])
-        ring.append([(c[0] + d[0] * w, 0, c[1] + d[1] * w, t[0]), (c[0], h, c[1], t[1]), (c[0] - d[0] * w, 0, c[1] - d[1] * w, t[0]), (c[0], -h, c[1], t[1])])
-    return tris + skin(ring, close=True)
-
-
-lines = [(0, 0, 0.02, 0, 0, 0.4, 0.05, 0.03), (0, 0, 0.3, 0, 0, 0.78, 0.075, 0.04), (-0.03, 0, 0.79, -0.03, 0, 0.97, 0.016, 0.016), (0.03, 0, 0.79, 0.03, 0, 0.97, 0.016, 0.016), (-0.03, 0, 0.97, 0.03, 0, 0.97, 0.016, 0.016)]
-add("pin1", needle(0, lambda z: (0.22 + 0.7 * max(0, z - 0.2) ** 1.2, 0.03 + 0.5 * max(0, z - 0.3) ** 1.2)), "Pin", simple=lines)
-add("brim1", [(a, c, b) for a, b, c in needle(0.014, lambda z: (1.0, 1.0))], simple=[(0, 0, -0.03, 0.055, 0, 0.3, 0.014, 0.014), (0, 0, -0.03, -0.055, 0, 0.3, 0.014, 0.014), (0.055, 0, 0.3, 0.05, 0, 0.8, 0.014, 0.014), (-0.055, 0, 0.3, -0.05, 0, 0.8, 0.014, 0.014)])
-
-
-# ------------------------------------------------------------- КРУГ ОРБИТ: тонкий ровный чертёж в плоскости XZ, радиус 1. orbit1: шкала и восемь фаз луны, orbit2: три орбиты с планетами
 def flat(tris):
     """плоское видно с двух сторон. Две стороны чуть разведены: у детали без толщины игра делит на ноль"""
     up = [tuple((x, 0.004, z) for x, _, z in t) for t in tris]
@@ -1291,62 +1257,6 @@ def flat(tris):
     return [t if face(t) > 0 else (t[0], t[2], t[1]) for t in up] + [t if face(t) < 0 else (t[0], t[2], t[1]) for t in low]
 
 
-def band(path, w, n):
-    """ровная линия шириной w вдоль path(u) в плоскости XZ"""
-    out, row = [], []
-    for i in range(n + 1):
-        u = i / n
-        p, q = path(u - 1e-3), path(u + 1e-3)
-        dx, dz = q[0] - p[0], q[1] - p[1]
-        l = math.hypot(dx, dz)
-        c = path(u)
-        row.append(((c[0] - dz / l * w / 2, 0, c[1] + dx / l * w / 2), (c[0] + dz / l * w / 2, 0, c[1] - dx / l * w / 2)))
-    for a, b in zip(row, row[1:]):
-        out += [(a[0], a[1], b[1]), (a[0], b[1], b[0])]
-    return out
-
-
-def disc(cx, cz, r, n=14):
-    return [((cx, 0, cz), (cx + cos(TAU * i / n) * r, 0, cz + sin(TAU * i / n) * r), (cx + cos(TAU * (i + 1) / n) * r, 0, cz + sin(TAU * (i + 1) / n) * r)) for i in range(n)]
-
-
-loop = lambda r: lambda u: (cos(TAU * u) * r, sin(TAU * u) * r)
-bars = lambda r, w, n=18: [(cos(TAU * i / n) * r, 0, sin(TAU * i / n) * r, cos(TAU * (i + 1) / n) * r, 0, sin(TAU * (i + 1) / n) * r, w, 0.012) for i in range(n)]
-
-
-def orbits():
-    tris = band(loop(1.0), 0.024, 96) + band(loop(0.95), 0.009, 96) + band(loop(0.7), 0.011, 72)
-    for i in range(72):         # шкала
-        a, r0 = TAU * i / 72, 0.875 if i % 9 in (4, 5) else 0.91
-        if i % 9:
-            tris += band(lambda u, a=a, r0=r0: (cos(a) * (r0 + (0.95 - r0) * u), sin(a) * (r0 + (0.95 - r0) * u)), 0.01, 1)
-    for i in range(8):          # фазы луны между двумя кольцами
-        a, r, d = TAU * i / 8, 0.086, 0.825
-        cx, cz, f = cos(a) * d, sin(a) * d, abs(i - 4) / 4        # 1: новая, 0: полная
-        tris += band(lambda u: (cx + cos(TAU * u) * r, cz + sin(TAU * u) * r), 0.011, 24)
-        k, sx = 14, 1 if i < 4 else -1
-        for j in range(k):      # освещённая часть: между краем и терминатором
-            t0, t1 = -PI / 2 + PI * j / k, -PI / 2 + PI * (j + 1) / k
-            edge = lambda t, q: (sx * cos(t) * r * 0.8 * q, sin(t) * r * 0.8)
-            rot = lambda p: (cx + p[0] * cos(a) - p[1] * sin(a), 0, cz + p[0] * sin(a) + p[1] * cos(a))
-            q = 2 * f - 1
-            p = [rot(edge(t0, 1)), rot(edge(t1, 1)), rot(edge(t1, q)), rot(edge(t0, q))]
-            if f < 1:
-                tris += [(p[0], p[1], p[2]), (p[0], p[2], p[3])]
-    add("orbit1", flat(tris), simple=bars(1.0, 0.026, 20) + bars(0.7, 0.016, 14))
-    tris = band(loop(0.62), 0.015, 72) + band(loop(0.13), 0.013, 32) + disc(0, 0, 0.055, 16)
-    seg = bars(0.62, 0.016, 16)
-    for i in range(3):
-        b = PI * i / 3
-        ell = lambda u, b=b: (cos(TAU * u) * 0.6 * cos(b) - sin(TAU * u) * 0.22 * sin(b), cos(TAU * u) * 0.6 * sin(b) + sin(TAU * u) * 0.22 * cos(b))
-        tris += band(ell, 0.011, 56)
-        for u, r in ((0.09 + 0.31 * i, 0.042), (0.61 + 0.17 * i, 0.026)):
-            tris += disc(*ell(u), r)
-        seg += [(ell(j / 10)[0], 0, ell(j / 10)[1], ell((j + 1) / 10)[0], 0, ell((j + 1) / 10)[1], 0.012, 0.012) for j in range(10)]
-    add("orbit2", flat(tris), simple=seg)
-
-
-orbits()
 
 
 # тонкий диск: дуги разного радиуса, концы острые. Лежит в XZ, радиус 1
@@ -1525,12 +1435,10 @@ def burst():
 
 burst()
 
-flush("FxVoidMesh", "камни, иглы, круг орбит, кратер, смятая земля, летучий остров")
+flush("FxVoidMesh", "камни, кратер, смятая земля, летучий остров")
 
 
-# ------------------------------------------------------------- SELKA, ВТОРОЙ ФАЙЛ (первый полон). clod: кубик земли, вырванный из блока. Ноль в середине верхней грани, размер 1.
-# Он треснул вкривь на острые куски, верх ровный, низ обломан. yolk: его начинка, светит в щели.
-# Резать ровно по осям нельзя: выходит подарок с лентой
+# ------------------------------------------------------------- SELKA, ВТОРОЙ ФАЙЛ (первый полон)
 def halves(faces, n, d):
     """выпуклое тело (список граней) режем плоскостью n*p = d. Отдаёт часть, где n*p < d"""
     side = lambda p: sum(a * b for a, b in zip(n, p)) - d
@@ -1539,14 +1447,20 @@ def halves(faces, n, d):
         q = []
         for a, b in zip(f, f[1:] + f[:1]):
             sa, sb = side(a), side(b)
-            if sa <= 0:
+            if abs(sa) < 1e-9:
+                # разрез прошёл ровно по углу: без этой точки в крышке осталась бы дыра
                 q.append(a)
-            if sa * sb < 0:
+                cut.append(a)
+                continue
+            if sa < 0:
+                q.append(a)
+            if sa * sb < 0 and abs(sb) >= 1e-9:
                 m = tuple(a[c] + (b[c] - a[c]) * sa / (sa - sb) for c in range(3))
                 q.append(m)
                 cut.append(m)
         if len(q) > 2:
             out.append(q)
+    cut = [p for i, p in enumerate(cut) if all(math.dist(p, q) > 1e-7 for q in cut[:i])]
     if len(cut) > 2:
         # крышка: точки среза по кругу
         mid = [sum(p[c] for p in cut) / len(cut) for c in range(3)]
@@ -1557,40 +1471,17 @@ def halves(faces, n, d):
     return out
 
 
-def clod(k, seed):
-    r = random.Random(seed)
-    unit = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
-    C = [(x, y, z) for x in (-0.5, 0.5) for y in (-1.0, 0.0) for z in (-0.5, 0.5)]
-    body = [[C[i] for i in f] for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
-    # низ обломан тремя косыми срезами
-    turn = r.uniform(0, TAU)
-    for i in range(3):
-        a = turn + TAU * i / 3 + r.uniform(-0.4, 0.4)
-        n = unit((cos(a), -r.uniform(0.7, 1.3), sin(a)))
-        body = halves(body, n, sum(q * w for q, w in zip(n, (cos(a) * 0.36, -0.72, sin(a) * 0.36))))
-    whole = lambda faces: solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
-    mid = (0, -0.46, 0)
-    shrink = lambda tris, c, q: [tuple(tuple(c[i] + (p[i] - c[i]) * q for i in range(3)) for p in t) for t in tris]
-    parts = [body]
-    for i in range(3):
-        a, up = turn + 0.5 + i * 1.15 + r.uniform(-0.25, 0.25), (0.25, -0.45, 1.5)[i] + r.uniform(-0.2, 0.2)
-        n = unit((cos(a), up, sin(a)))
-        d = sum(q * w for q, w in zip(n, mid)) + r.uniform(-0.1, 0.1)
-        parts = [h for b in parts for h in (halves(b, n, d), halves(b, tuple(-c for c in n), -d)) if len(h) > 3]
-    tris = []
-    for b in parts:
-        t = whole(b)
-        pts = [p for q in t for p in q]
-        c = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
-        # щель между кусками: каждый чуть меньше и чуть отъехал от середины
-        push = [(c[i] - mid[i]) * r.uniform(0.02, 0.07) * (i != 1) for i in range(3)]
-        tris += [tuple(tuple(p[i] + push[i] for i in range(3)) for p in q) for q in shrink(t, c, 0.93)]
-    add(f"clod{k}", tris, simple=[(0, 0, 0, 0, -0.95, 0, 0.95, 0.95)])
-    add(f"yolk{k}", shrink(whole(body), mid, 0.9), simple=[(0, -0.1, 0, 0, -0.8, 0, 0.8, 0.8)])
+# ------------------------------------------------------------- КАМЕННЫЙ МЕЧ: остриё в нуле, тело вдоль +Z, длина 1, широкая сторона по X. Узкий и прямой, как клинок из трости. Круглая гарда это обод вокруг чёрной точки (z = HEART)
+# stone1..22: куски, каждый вокруг своей середины (середины лежат в slots). 1-9 рукоять, муфта и обод гарды, 10-22 лезвие от гарды к острию
+# bladecore1: световое лезвие внутри, ноль у гарды, растёт к острию (-Z). swordrim1: ровный светлый контур всего меча
+HEART = 0.75
+unit3 = lambda v: tuple(c / math.sqrt(sum(q * q for q in v)) for c in v)
+tris_of = lambda faces: solid([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
 
 
-clod(1, 4)
-clod(2, 15)
+def box3(x0, x1, y0, y1, z0, z1):
+    C = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+    return [[C[i] for i in f] for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
 
 # ------------------------------------------------------------- UNDERTOW THROW: камни, которые сбиваются в куб
 # gem1..14: тёсаный куб со стороной 1, расколотый на куски. Ноль у всех в середине куба: поставил все в одно место, и вышел куб.
@@ -1697,33 +1588,97 @@ def tile(x, z, w, h, b, y=0.0):
 
 add("cube1", tile(0, 0, 1, 1, 0.05), simple=[(0, 0, -0.5, 0, 0, 0.5, 1, 1)])
 
-# ------------------------------------------------------------- КЛИНОК ИЗ ТРОСТИ: остриё в нуле, тело вдоль +Z, длина 1. Узкий, чуть изогнут, без гарды, сзади гладкая рукоять.
-# blade1: тело, лезвие (+X) светится, спинка чёрная. bladerim1: тот же клинок толще и вывернутый, ровный светлый контур
-def blade(fat, tone):
-    bend = lambda z: 0.2 * z * (1 - z)
+def shave(body, n, p):
+    """срезать всё, что за плоскостью через точку p в сторону n"""
+    return halves(body, n, sum(a * b for a, b in zip(n, p)))
+
+
+def steelstone(w, h, end, fat=0.0):
+    """лезвие: четыре скоса к краям, косое остриё. w, h: полуширина и полутолщина"""
+    w, h = w + fat, h + fat
+    body = box3(-w, w, -h, h, -fat * 2, end)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            body = shave(body, unit3((sx / w, sy / (h * 1.9), 0)), (sx * w, 0, 0))
+            # остриё: длинный скос со стороны лезвия (+X), короткий со спинки
+            z = 0.17 if sx > 0 else 0.05
+            body = shave(body, unit3((sx * z, sy * 0.09, -(w + sx * 0.042))), (-0.042, 0, -fat * 2))
+    return body
+
+
+def swordparts():
+    r = random.Random(11)
+    out = []
+    grip = lambda z0, z1, w, h: box3(-w, w, -h, h, z0, z1)
+    tilt = lambda b, z, q: shave(shave(b, unit3((q, 0.1, 1)), (0, 0, z[1] - 0.004)), unit3((-q, 0.1, -1)), (0, 0, z[0] + 0.004))
+    # рукоять: два куска и навершие ромбом
+    out.append(tilt(grip(0.84, 0.92, 0.037, 0.03), (0.858, 0.905), 0.35))
+    out.append(tilt(grip(0.885, 0.985, 0.037, 0.03), (0.9, 0.965), 0.35))
+    # навершие: косой срез, как у трости
+    cap = shave(box3(-0.043, 0.043, -0.035, 0.035, 0.955, 1.02), unit3((-0.2, -0.05, -1)), (0, 0, 0.967))
+    out.append(shave(cap, unit3((0.2, 0.05, 1)), (0, 0, 1.012)))
+    # муфта между лезвием и гардой: две половины
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * 0.002, sx * 0.084))
+        out.append(shave(box3(x0, x1, -0.042, 0.042, 0.618, 0.672), unit3((sx * 0.5, 0, 1)), (sx * 0.06, 0, 0.672)))
+    parts = [tris_of(b) for b in out]
+    # кольцо гарды: четыре дуги
+    for q in range(4):
+        rows = []
+        for i in range(7):
+            a = TAU * (q + 0.02 + 0.96 * i / 6) / 4 + TAU / 8
+            c, d = cos(a), sin(a)
+            rows.append([(c * R, y, HEART + d * R) for R, y in ((0.086, 0.02), (0.097, 0.038), (0.112, 0.024), (0.112, -0.024), (0.097, -0.038), (0.086, -0.02))])
+        parts.append(skin(rows))
+    # лезвие: семь поясов косыми трещинами, шесть из них ещё пополам
+    body, cuts = steelstone(0.074, 0.032, 0.618), []
+    for i in range(6):
+        z = 0.618 - 0.08 * (i + 1) + r.uniform(-0.008, 0.008)
+        cuts.append((unit3((r.uniform(0.25, 0.55) * (-1) ** i, r.uniform(-0.15, 0.15), 1)), z))
+    rest = body
+    gap = 0.0032
+    for i, (n, z) in enumerate(cuts):
+        d = n[2] * z
+        belt, rest = halves(rest, tuple(-c for c in n), -d - gap), halves(rest, n, d - gap)
+        m = unit3((1, r.uniform(-0.2, 0.2), r.uniform(0.35, 0.7) * (-1) ** (i // 2)))
+        e = sum(a * b for a, b in zip(m, (r.uniform(-0.022, 0.022), 0, z + 0.04)))
+        two = [halves(belt, m, e - gap), halves(belt, tuple(-c for c in m), -e - gap)]
+        parts += [tris_of(b) for b in (two if i % 2 else two[::-1])]
+    parts.append(tris_of(rest))
+    return parts
+
+
+SLOTS = []
+for i, tris in enumerate(swordparts()):
+    pts = [p for t in tris for p in t]
+    lo, hi = [min(p[c] for p in pts) for c in range(3)], [max(p[c] for p in pts) for c in range(3)]
+    mid = [(a + b) / 2 for a, b in zip(lo, hi)]
+    SLOTS.append(mid)
+    w, h, l = (b - a for a, b in zip(lo, hi))
+    add(f"stone{i + 1}", [tuple(tuple(p[c] - mid[c] for c in range(3)) for p in t) for t in tris], simple=[(0, 0, -l / 2, 0, 0, l / 2, w * 0.86, h * 0.9)])
+
+glow = [[(p[0] * 0.86, p[1] * 0.72, 0.012 + p[2] * 0.985 - 0.618) for p in f] for f in steelstone(0.074, 0.032, 0.618)]
+add("bladecore1", tris_of(glow), simple=[(0, 0, -0.45, 0, 0, 0, 0.125, 0.04), (-0.02, 0, -0.58, 0, 0, -0.45, 0.07, 0.035)])
+
+
+def rimring(fat):
     rows = []
-    #        z,    лезвие, спинка, полутолщина
-    for i, (z, e, b, h) in enumerate([(0, 0.0, 0.0, 0.0), (0.05, 0.026, 0.02, 0.007), (0.11, 0.046, 0.03, 0.011), (0.42, 0.048, 0.032, 0.014), (0.795, 0.046, 0.034, 0.015),
-                                      (0.796, 0.056, 0.046, 0.026), (0.812, 0.056, 0.046, 0.026), (0.813, 0.027, 0.027, 0.02), (0.985, 0.03, 0.03, 0.021), (1.0, 0.02, 0.02, 0.014)]):
-        q = z - fat * 3.0 if i == 0 else z + fat if i == 9 else z
-        # остриё скошено к спинке, как у настоящего клинка
-        x = bend(z) - (0.02 if i == 0 else 0)
-        e, b, h = (e + fat, b + fat, h + fat) if i else (0.0004, 0.0004, 0.0004)
-        t = tone(i, z)
-        rows.append([(x + e, 0, q, t[0]), (x, h, q, t[1]), (x - b, 0, q, t[2]), (x, -h, q, t[1])])
-    return skin(rows)
+    for i in range(28):
+        a = TAU * i / 28
+        rows.append([(cos(a) * R, y, HEART + sin(a) * R) for R, y in ((0.086 - fat, 0.02 + fat), (0.097, 0.038 + fat), (0.112 + fat, 0.024 + fat), (0.112 + fat, -0.024 - fat), (0.097, -0.038 - fat), (0.086 - fat, -0.02 - fat))])
+    return skin(rows, close=True)
 
 
-def steel(i, z):
-    if i in (5, 6):
-        return 1.0, 0.8, 1.0                       # светлое кольцо у рукояти
-    return (1.0, 0.34, 0.06) if i < 5 else (0.55, 0.3, 0.12)
+F = 0.0075
+hull = tris_of(steelstone(0.074, 0.032, 0.618, F)) + rimring(F) + tris_of(box3(-0.037 - F, 0.037 + F, -0.03 - F, 0.03 + F, 0.85, 1.0))
+for t in swordparts()[2:5]:
+    pts = [p for q in t for p in q]
+    c = [(min(p[i] for p in pts) + max(p[i] for p in pts)) / 2 for i in range(3)]
+    e = [max(p[i] for p in pts) - c[i] for i in range(3)]
+    hull += [tuple(tuple(c[i] + (p[i] - c[i]) * (1 + F / e[i]) for i in range(3)) for p in q) for q in t]
+add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 0, 0.6, 0.012, 0.012), (-0.08, 0, 0.06, -0.08, 0, 0.6, 0.012, 0.012), (-0.05, 0, -0.01, 0.08, 0, 0.17, 0.012, 0.012), (-0.05, 0, -0.01, -0.08, 0, 0.06, 0.012, 0.012)])
 
-
-add("blade1", blade(0, steel), "Pin", simple=[(0.01, 0, 0.01, 0.045, 0, 0.36, 0.06, 0.02), (0.045, 0, 0.36, 0.035, 0, 0.8, 0.08, 0.025), (0.035, 0, 0.79, 0.035, 0, 0.82, 0.1, 0.05), (0.03, 0, 0.82, 0.0, 0, 1.0, 0.055, 0.04)])
-add("bladerim1", [(a, c, b) for a, b, c in blade(0.013, lambda i, z: (1.0, 1.0, 1.0))], simple=[(0.02, 0, -0.03, 0.085, 0, 0.36, 0.014, 0.014), (0.085, 0, 0.36, 0.085, 0, 0.8, 0.014, 0.014), (-0.02, 0, 0.02, 0.0, 0, 0.8, 0.014, 0.014)])
-
-flush("FxGravityMesh", "вырванные кубики земли, камни и куски куба, клинок из трости")
+flush("FxGravityMesh", "камни и куски куба, плиты, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
