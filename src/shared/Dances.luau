@@ -102,11 +102,11 @@ return function(Rig, tools)
 			K(0, stand(self)),
 			K(w * 0.5, { y = -0.55, lean = 0.6, head = 0.35, tw = 0.6, aL = -1.0, oL = 0.4, eL = 0.8, aR = 0.7, oR = 0.1, eR = 1.6, lL = -0.5, lR = 0.7, sL = 0.18, sR = 0.16, heat = 0.8 }, "slow"),
 			K(w - 0.2, { y = -0.6, lean = 0.7, head = 0.4, tw = 0.72, aL = -1.15, oL = 0.45, eL = 0.8, aR = 0.75, oR = 0.1, eR = 1.7, lL = -0.55, lR = 0.75, sL = 0.18, sR = 0.16, heat = 1 }, "slow"),
-			K(w, { y = H - 1.2, yaw = -0.4, lean = -0.2, head = 0.3, tw = -0.1, aL = 2.7, oL = 0.3, eL = 0.3, aR = 1.4, oR = 0.8, eR = 0.8, lL = 0.9, kL = 1.7, lR = -0.35, kR = 0.1, fR = -0.8, heat = 1 }, "out"),
+			K(w, { y = H - 1.2, yaw = 0, lean = -0.2, head = 0.3, tw = -0.1, aL = 2.7, oL = 0.3, eL = 0.3, aR = 1.4, oR = 0.8, eR = 0.8, lL = 0.9, kL = 1.7, lR = -0.35, kR = 0.1, fR = -0.8, heat = 1 }, "out"),
 			-- колено к груди, таз ушёл назад
-			K(L1 - 0.22, { y = H, yaw = -0.7, tw = -0.75, lean = 0.15, roll = 0.1, head = 0.1, lR = 1.25, kR = 2.3, sR = 0.35, lL = -0.1, kL = 0.8, aL = 1.2, oL = 0.5, eL = 0.9, aR = -0.6, oR = 0.9, eR = 0.7, heat = 1 }, "slow"),
-			K(L1, { y = H + 0.25, yaw = TAU - 0.25, tw = 0.55, lean = -0.35, roll = 0.35, head = 0.1, lR = 1.6, sR = 0.75, kR = 0, fR = -0.5, lL = -0.35, kL = 1.3, aL = -0.6, oL = 1.1, eL = 0.4, aR = 0.9, oR = 0.8, eR = 0.8, heat = 1 }, "snap"),
-			K(L1 + 0.08, { y = H + 0.25, yaw = TAU - 0.15, tw = 0.6, lean = -0.37, roll = 0.35, head = 0.1, lR = 1.6, sR = 0.7, kR = 0, fR = -0.5, lL = -0.38, kL = 1.35, aL = -0.65, oL = 1.1, eL = 0.4, aR = 0.9, oR = 0.8, eR = 0.8, heat = 1 }, "hold"),
+			K(L1 - 0.2, { y = H, yaw = 0.6, tw = -0.7, lean = 0.15, roll = 0.1, head = 0.1, lR = 1.25, kR = 2.3, sR = 0.35, lL = -0.1, kL = 0.8, aL = 1.2, oL = 0.5, eL = 0.9, aR = -0.2, oR = 0.9, eR = 0.8, heat = 1 }, "slow"),
+			K(L1, { y = H + 0.25, yaw = TAU + 0.75, tw = 0.2, lean = -0.25, roll = 0.6, head = 0.1, lR = 1.35, sR = 0.75, kR = 0, fR = -0.5, lL = -0.35, kL = 1.3, aL = -0.6, oL = 1.1, eL = 0.4, aR = 0.9, oR = 0.8, eR = 0.8, heat = 1 }, "snap"),
+			K(L1 + 0.08, { y = H + 0.25, yaw = TAU + 0.85, tw = 0.24, lean = -0.27, roll = 0.62, head = 0.1, lR = 1.35, sR = 0.75, kR = 0, fR = -0.5, lL = -0.38, kL = 1.35, aL = -0.65, oL = 1.1, eL = 0.4, aR = 0.9, oR = 0.8, eR = 0.8, heat = 1 }, "hold"),
 			-- клубок через себя
 			K(L2 - 0.24, with(float, { y = H + 0.5, lean = 0.5, lL = 1.9, kL = 2.1, lR = 1.9, kR = 2.1, aL = 1.1, eL = 1.8, oL = 0.1, aR = 1.1, eR = 1.8, oR = 0.1 })),
 			K(L2 - 0.09, with(float, { y = H + 1.1, flip = -PI * 1.25, lean = 0.3, lL = 1.4, kL = 1.8, lR = 2.6, kR = 0.6, aL = 1.0, eL = 1.2, aR = 1.0, eR = 1.2 }), "lin"),

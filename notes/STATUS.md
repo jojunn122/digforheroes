@@ -12,8 +12,8 @@
 - [x] 2. Модели: [x] Brannok (Magma Admiral), [x] Bramble (Trickshot Sniper), [x] Selka (Gravity Swordsman)
 - [x] 3. Эффекты в новой теме: [x] Bramble, [x] Selka
 - [x] 4. Катсцены Worldforge и Moonfall: только новые модели
-- [ ] 5. Анимации 9 героев, ЛКМ и скиллы: [ ] Rukko [ ] Brannok [ ] Selka [ ] Bozzo [ ] Tazo [ ] Tilda [ ] Skarn [ ] Bramble [ ] Hodrek; [ ] бег, прыжок, падение, приземление, получение удара, победа, выход; [ ] тест движений; [ ] полосы кадров и оценки
-- [ ] 6. Скилл `hero-animation`, `hero-model` дополнен, AGENTS.md
+- [x] 5. Анимации 9 героев: ЛКМ, скиллы (`Dances`), бег, прыжок, падение, приземление, боль, победа, выход (`Life`), тесты `motion` и `life`, полосы кадров `tools/strip.py`
+- [x] 6. Скилл `hero-animation`, `hero-model` дополнен, AGENTS.md
 - [ ] 7. Полировка вида 9 героев, `notes/RELEASE_LOOK.md`
 - [ ] 8. Телефон: детали и частицы на пике, минус треть, таблица
 - [ ] 9. Мобы мира 1, NPC, Coral Colossus сетками
