@@ -1440,6 +1440,9 @@ function Rig:body()
 	if self.bare then
 		return self.realBody and self.realBody() or {}
 	end
+	if self.crewOn then
+		return self:crewBody()
+	end
 	local out = {}
 	for _, p in self.parts do
 		if p.CastShadow and p.Transparency < 1 then

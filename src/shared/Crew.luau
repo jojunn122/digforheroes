@@ -53,7 +53,7 @@ return function(Rig, tools)
 	-- кто какие вещи держит. state: что достал, nil = спокойная стойка. Список суставов, которые видны только в этом состоянии
 	local ITEMS = {}
 	local GRIPS = {} -- [кто][state]: какие руки держат оружие, "R", "L" или "LR"
-	local AFTER = {} -- сколько секунд оружие остаётся в руке после ЛКМ
+	local AFTER = {} -- { сколько секунд оружие остаётся в руке после ЛКМ, state }
 	local IDLE, WALK, JAB, STEP, MAKE = {}, {}, {}, {}, {}
 
 	function Rig:crew(look)
@@ -83,6 +83,24 @@ return function(Rig, tools)
 		self:equip(nil, true)
 	end
 
+	-- силуэт для теней и огненных двойников: по бруску на часть тела (рамка сетки с волосами и поясом была бы толще героя)
+	local SHAPE = {
+		head = { V(1.3, 1.35, 1.3), V(0, 0, 0) }, torso = { V(2.05, 1.6, 1.05), V(0, 0.15, 0) }, pelvis = { V(1.85, 0.6, 1), V(0, -0.8, 0) },
+		arm = { V(0.7, 1.05, 0.72), V(0, -0.18, 0) }, fore = { V(0.66, 0.66, 0.68), V(0, -0.32, 0) }, fist = { V(0.64, 0.62, 0.52), V(0, -0.3, 0) },
+		leg = { V(0.9, 1.05, 0.92), V(0, -0.45, 0) }, shin = { V(0.72, 0.9, 0.74), V(0, -0.4, 0) }, foot = { V(0.8, 0.36, 1.24), V(0, -0.14, -0.17) },
+	}
+	function Rig:crewBody()
+		local s, J, out = self.scale, self.frames, {}
+		for name, o in SHAPE do
+			for _, side in J[name] and { "" } or { "L", "R" } do
+				if J[name .. side] then
+					table.insert(out, { Size = o[1] * s, CFrame = J[name .. side] * CF(o[2] * s) })
+				end
+			end
+		end
+		return out
+	end
+
 	-- достать или убрать оружие
 	function Rig:equip(state, force)
 		if state == self.held and not force then
@@ -99,15 +117,30 @@ return function(Rig, tools)
 		end
 	end
 
+	-- клинки: self.blades[рука][1], вдоль -Z. По ним Fx пускает следы и красит сталь
+	local function blades(self, list)
+		self.blades = {}
+		local steel = {}
+		for _, p in self.steelEdge do
+			steel[p] = true
+		end
+		for hand, joint in list do
+			for _, i in self.at[joint] do
+				if steel[self.parts[i]] then
+					self.blades[hand] = { self.parts[i] }
+				end
+			end
+		end
+	end
 	-- след за клинком, посохом или ступнёй на время быстрого удара. a, b: концы следа на детали (в её размерах)
 	local function streak(self, part, a, b, c1, c2, life)
 		local t = Instance.new("Trail")
 		local p, q = Instance.new("Attachment"), Instance.new("Attachment")
-		p.Position, q.Position = a, b
+		p.CFrame, q.CFrame = CF(a), CF(b)
 		p.Parent, q.Parent = part, part
 		t.Attachment0, t.Attachment1 = p, q
 		t.Color = ColorSequence.new(Color3.fromHex(c1), Color3.fromHex(c2))
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
 		t.Lifetime, t.LightEmission, t.FaceCamera, t.Enabled = life or 0.14, 0.7, false, false
 		t.Parent = part
 		return t
@@ -134,7 +167,7 @@ return function(Rig, tools)
 	-- ЛКМ: удар приходится на 0.07 с, дальше рука возвращается. Следующий удар начинается из любой точки прошлого
 	function Rig:jabStart()
 		self.jab = { t = 0, side = self.side, keys = JAB[self.crewOn](self, self.side), from = self.lastP }
-		self.after = AFTER[self.crewOn] or 0
+		self.after = AFTER[self.crewOn] and AFTER[self.crewOn][1] or 0
 	end
 	local BACK = 0.22
 	function Rig:crewJab(dt, base)
@@ -208,6 +241,10 @@ return function(Rig, tools)
 	function Rig:crewStep(dt, P)
 		local s, J = self.scale, self.frames
 		local root = J.root
+		-- что сейчас в руках: в позе скилла решает она (keys.hold = { с, до, что }), после ЛКМ оружие ещё немного в руке
+		local d, A = self.dancing, AFTER[self.crewOn]
+		local h = d and d.keys.hold
+		self:equip(h and d.t >= h[1] and d.t < h[2] and h[3] or not d and A and self.after > 0 and A[2] or nil)
 		self.lastP, J.crew = P, true
 		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
 		-- НОГИ: сгибаются в колене, ступня не уходит под землю и лежит на ней ровно
@@ -219,6 +256,10 @@ return function(Rig, tools)
 			local shin = leg * CF(0, -THIGH * s, 0) * ANG(-bend, 0, 0)
 			local ankle = (shin * CF(0, -SHIN * s, 0)).Position
 			local low = ground + ANKLE * s
+			-- широкий выпад: ноги прямые и расставлены, ступни достают до земли, а не висят чуть выше
+			if bend < 0.05 and (P.y or 0) < 0.02 and ankle.Y > low and root.UpVector.Y > 0.9 then
+				ankle = V(ankle.X, low + math.max(0, ankle.Y - low - 0.5 * s) * 1.4 - 0.001, ankle.Z)
+			end
 			if ankle.Y < low then
 				local knee
 				knee, ankle = reach(leg.Position, V(ankle.X, low, ankle.Z), THIGH * s, SHIN * s, root.LookVector + root.RightVector * x * 0.2)
@@ -275,7 +316,16 @@ return function(Rig, tools)
 			J["hand" .. side] = grip
 		end
 		J.pick = G.fistR * CF(0, (1.45 - GRIP) * s, 0)
-		STEP[self.crewOn](self, dt, P, G)
+		if STEP[self.crewOn] then
+			STEP[self.crewOn](self, dt, P, G)
+		end
+		-- след быстрого удара
+		if self.trail then
+			local on = self.jab ~= nil and self.jab.t > 0.02 and self.jab.t < 0.17
+			if self.trail.Enabled ~= on then
+				self.trail.Enabled = on
+			end
+		end
 	end
 
 	-- резиновая рука: предплечье вытягивается и чуть худеет. У скина вместо его руки видна растянутая того же цвета
@@ -390,6 +440,88 @@ return function(Rig, tools)
 			K(w + 0.42, { y = -0.2, lean = 0.1, sL = 0.2, sR = 0.2, lL = -0.2, lR = 0.4, aL = 0.1, aR = 0.1, oL = 0.5, oR = 0.5, eL = 0.8, eR = 0.8 }),
 			K(w + 0.7, { y = -0.05, sL = 0.2, sR = 0.2, aL = 0.2, aR = 0.2, oL = 0.5, oR = 0.5, eL = 1.0, eR = 1.0 }),
 			free = w + 0.45,
+		}
+	end
+
+	---------------------------------------------------------------------------
+	-- TAZO, Three-Blade Swordsman: стоит спокойно и сурово, рука на рукояти. ЛКМ: белая катана наискось вниз и обратно вверх.
+	-- Чёрную достаёт левой рукой накрест от правого бедра (Gale Crescent), в Twin Cross Cut мечи в обеих руках и в зубах
+	ITEMS.tazo = {
+		handR = { one = true, cross = true }, handL = { left = true, cross = true }, jaw = { cross = true },
+		hilt1 = { rest = true, left = true }, hilt2 = { rest = true, one = true }, hilt3 = { rest = true, one = true, left = true },
+	}
+	GRIPS.tazo = { one = "R", left = "L", cross = "LR" }
+	AFTER.tazo = { 1.1, "one" }
+	IDLE.tazo = function(self, ph)
+		local b = math.sin(ph * 0.8)
+		local P = {
+			y = -0.04 + 0.02 * b, lean = 0.02 - 0.02 * b, head = -0.04 + 0.02 * b, tw = -0.1, sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, kR = 0.05,
+			aL = 0.06 + 0.02 * b, oL = 0.2, eL = 0.3, aR = 0.12, oR = 0.16, eR = 1.32 + 0.02 * b, iR = 0.5, wpR = -0.35, wyR = -0.25, wrR = 0,
+		}
+		if self.held == "one" then
+			P.aR, P.oR, P.eR, P.iR = 0.35, 0.35, 0.6, 0
+		elseif self.at.pick then
+			P.aR, P.oR, P.eR, P.iR = 0.1, 0.22, 0.4, 0
+		end
+		return P
+	end
+	WALK.tazo = function(self, w)
+		-- бежит с мечом: рука отведена, клинок сзади-сбоку
+		w.wpR, w.wyR = -0.5, -1.9
+		if self.held == "one" then
+			w.aR, w.oR, w.eR = -0.45, 0.5, 0.35
+		end
+		return w
+	end
+	JAB.tazo = function(_, side)
+		if side > 0 then
+			-- наискось сверху справа вниз влево
+			return {
+				K(0, { y = -0.08, lean = -0.05, tw = -0.55, head = 0.02, aR = 2.35, oR = 0.45, eR = 1.1, wpR = 1.3, wyR = -0.7, wrR = -0.7, aL = 0.5, oL = 0.3, eL = 1.1, lL = 0.35, lR = -0.3, sL = 0.15, sR = 0.18 }),
+				K(0.07, { y = -0.2, lean = 0.26, tw = 0.25, head = -0.08, aR = 1.35, oR = 0.05, eR = 0.1, wpR = -0.05, wyR = 0.35, wrR = -0.8, aL = -0.1, oL = 0.45, eL = 0.8, lL = 0.5, lR = -0.42, sL = 0.15, sR = 0.18 }),
+				K(0.13, { y = -0.22, lean = 0.32, tw = 0.6, head = -0.08, aR = 0.85, oR = -0.35, eR = 0.25, wpR = -0.6, wyR = 1.5, wrR = -0.9, aL = -0.4, oL = 0.5, eL = 0.8, lL = 0.5, lR = -0.45, sL = 0.15, sR = 0.18 }),
+				K(0.24, { y = -0.16, lean = 0.22, tw = 0.55, head = -0.05, aR = 0.75, oR = -0.35, eR = 0.45, wpR = -0.55, wyR = 1.65, wrR = -0.9, aL = -0.3, oL = 0.45, eL = 0.8, lL = 0.42, lR = -0.38, sL = 0.15, sR = 0.18 }),
+			}
+		end
+		-- обратно: снизу слева вверх направо
+		return {
+			K(0, { y = -0.2, lean = 0.28, tw = 0.62, head = -0.08, aR = 0.7, oR = -0.4, eR = 0.5, wpR = -0.65, wyR = 1.7, wrR = 1.6, aL = -0.3, oL = 0.45, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.15, sR = 0.18 }),
+			K(0.07, { y = -0.14, lean = 0.12, tw = 0.0, head = 0, aR = 1.4, oR = 0.2, eR = 0.1, wpR = 0.05, wyR = -0.05, wrR = 1.8, aL = 0.1, oL = 0.4, eL = 0.9, lL = 0.42, lR = -0.36, sL = 0.15, sR = 0.18 }),
+			K(0.13, { y = -0.06, lean = -0.06, tw = -0.5, head = 0.04, aR = 2.0, oR = 0.75, eR = 0.15, wpR = 0.6, wyR = -1.2, wrR = 2.0, aL = 0.4, oL = 0.35, eL = 1.1, lL = 0.35, lR = -0.3, sL = 0.15, sR = 0.18 }),
+			K(0.24, { y = -0.06, lean = -0.05, tw = -0.52, head = 0.04, aR = 2.15, oR = 0.65, eR = 0.6, wpR = 0.95, wyR = -1.1, wrR = 1.0, aL = 0.4, oL = 0.35, eL = 1.1, lL = 0.35, lR = -0.3, sL = 0.15, sR = 0.18 }),
+		}
+	end
+	MAKE.tazo = function(self)
+		blades(self, { R = "handR", L = "handL", M = "jaw" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.6), V(0, 0, -z), "F4FFF0", "7FCF5A")
+	end
+	-- Gale Crescent: присел, левая ладонь легла на чёрную рукоять у правого бедра, рывок корпусом, клинок описал полукруг и замер
+	function DANCES.crescent(w)
+		return {
+			hold = { w - 0.04, w + 0.95, "left" }, free = w + 0.55,
+			K(0, { sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, eL = 0.5, eR = 0.7 }),
+			K(w * 0.6, { y = -0.42, z = 0.15, lean = 0.34, tw = -0.72, head = 0.2, aL = 0.95, oL = -0.62, eL = 0.75, iL = 0.2, aR = -0.35, oR = 0.35, eR = 0.9, lL = 0.62, lR = -0.6, sL = 0.16, sR = 0.26, wpL = -0.5, wyL = -2.7, wrL = -0.6 }),
+			K(w - 0.03, { y = -0.5, z = 0.2, lean = 0.4, tw = -0.85, head = 0.22, aL = 0.92, oL = -0.66, eL = 0.8, iL = 0.2, aR = -0.4, oR = 0.35, eR = 0.9, lL = 0.68, lR = -0.66, sL = 0.16, sR = 0.26, wpL = -0.5, wyL = -2.7, wrL = -0.8 }),
+			K(w + 0.06, { y = -0.5, z = -0.5, lean = 0.32, tw = 0.05, head = 0.05, aL = 1.45, oL = -0.15, eL = 0.1, aR = -0.6, oR = 0.5, eR = 0.7, lL = 0.82, lR = -0.78, sL = 0.16, sR = 0.26, wpL = 0.0, wyL = -0.35, wrL = -1.4 }),
+			K(w + S.CutT, { y = -0.48, z = -0.7, lean = 0.24, tw = 0.75, head = -0.02, aL = 1.5, oL = 0.85, eL = 0.05, aR = -0.7, oR = 0.55, eR = 0.6, lL = 0.85, lR = -0.8, sL = 0.16, sR = 0.26, wpL = 0.12, wyL = 1.75, wrL = -1.5 }),
+			K(w + 0.5, { y = -0.46, z = -0.68, lean = 0.22, tw = 0.85, head = -0.04, aL = 1.48, oL = 0.95, eL = 0.1, aR = -0.65, oR = 0.55, eR = 0.65, lL = 0.82, lR = -0.78, sL = 0.16, sR = 0.26, wpL = 0.15, wyL = 2.0, wrL = -1.5 }),
+			-- возвращает меч в ножны
+			K(w + 0.85, { y = -0.12, z = -0.1, lean = 0.1, tw = -0.5, head = 0.1, aL = 0.95, oL = -0.55, eL = 0.8, iL = 0.2, aR = -0.1, oR = 0.3, eR = 0.8, lL = 0.25, lR = -0.22, sL = 0.17, sR = 0.2, wpL = -0.5, wyL = -2.6, wrL = -0.6 }),
+			K(w + 1.15, { tw = -0.1, sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, eL = 0.4, eR = 0.8, wpL = -0.5, wyL = -2.6 }),
+		}
+	end
+	-- Twin Cross Cut: три меча, руки накрест у груди, рывок и крест разлетается в стороны, третий клинок режет поперёк
+	function DANCES.cross(w)
+		return {
+			hold = { 0.05, w + 0.8, "cross" }, free = w + 0.45,
+			K(0, { sL = 0.17, sR = 0.17, aL = 0.9, aR = 0.9, eL = 1.0, eR = 1.0, wpR = 0.6, wpL = 0.6, wyR = 0.4, wyL = -0.4 }),
+			K(w * 0.7, { y = -0.42, z = 0.3, lean = 0.2, tw = -0.15, head = 0.1, aL = 1.75, oL = -0.5, eL = 1.0, aR = 1.6, oR = -0.5, eR = 1.0, lL = 0.6, lR = -0.55, sL = 0.15, sR = 0.22, wpR = 0.95, wyR = 1.0, wrR = 0.8, wpL = 0.95, wyL = -1.0, wrL = -0.8 }),
+			K(w, { y = -0.46, z = 0.1, lean = 0.32, tw = -0.1, head = 0.12, aL = 1.8, oL = -0.52, eL = 0.9, aR = 1.65, oR = -0.52, eR = 0.9, lL = 0.7, lR = -0.65, sL = 0.15, sR = 0.22, wpR = 1.0, wyR = 1.1, wrR = 0.8, wpL = 1.0, wyL = -1.1, wrL = -0.8 }),
+			K(w + 0.09, { y = -0.5, z = -0.6, lean = 0.5, tw = 0.1, head = -0.22, aL = 1.1, oL = 0.55, eL = 0.1, aR = 1.1, oR = 0.55, eR = 0.1, lL = 0.9, lR = -0.85, sL = 0.15, sR = 0.25, wpR = -0.15, wyR = -0.5, wrR = 1.0, wpL = -0.15, wyL = 0.5, wrL = -1.0 }),
+			K(w + 0.17, { y = -0.52, z = -0.7, lean = 0.52, tw = 0.25, head = -0.28, aL = 0.35, oL = 1.0, eL = 0.1, aR = 0.35, oR = 1.0, eR = 0.1, lL = 0.95, lR = -0.9, sL = 0.15, sR = 0.25, wpR = -0.35, wyR = -1.5, wrR = 1.1, wpL = -0.35, wyL = 1.5, wrL = -1.1 }),
+			K(w + 0.5, { y = -0.48, z = -0.62, lean = 0.46, tw = 0.25, head = -0.25, aL = 0.2, oL = 1.05, eL = 0.15, aR = 0.2, oR = 1.05, eR = 0.15, lL = 0.9, lR = -0.85, sL = 0.15, sR = 0.25, wpR = -0.4, wyR = -1.7, wrR = 1.1, wpL = -0.4, wyL = 1.7, wrL = -1.1 }),
+			K(w + 0.95, { y = -0.06, tw = -0.05, sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, aL = 0.3, aR = 0.3, oL = 0.4, oR = 0.4, eL = 0.7, eR = 0.8, wpR = -0.5, wpL = -0.5, wyR = -1.2, wyL = 1.2 }),
 		}
 	end
 end

@@ -181,6 +181,9 @@ return function(Fx, part, tween, Blade)
 	end
 	local function hipOf(rig)
 		local s = rig.scale
+		if rig.frames.hilt2 then
+			return rig.frames.hilt2.Position -- ножны у правого бедра (модель Three-Blade Swordsman)
+		end
 		local tor = rig.frames.torso
 		return tor and (tor * CF(-0.78 * s, -0.62 * s, -0.78 * s)).Position
 	end
@@ -266,9 +269,9 @@ return function(Fx, part, tween, Blade)
 				sparks(center, 6, EDGE, 14, 0.22)
 				-- след клинка: серебро в индиго, у креста второй меч тёмно-красный
 				if c.kind == "crescent" then
-					c.trails = { bladeTrail(rig, "R", EDGE, INDIGO, 0.2) }
+					c.trails = { bladeTrail(rig, rig.crewOn and "L" or "R", EDGE, INDIGO, 0.2) }
 				else
-					c.trails = { bladeTrail(rig, "R", EDGE, SILVER, 0.18), bladeTrail(rig, "L", RCORE, WINE, 0.18) }
+					c.trails = { bladeTrail(rig, "R", EDGE, SILVER, 0.18), bladeTrail(rig, "L", RCORE, WINE, 0.18), bladeTrail(rig, "M", EDGE, SILVER, 0.18) }
 				end
 			end
 			-- крест: три тающих силуэта за рывком

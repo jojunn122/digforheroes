@@ -10,7 +10,7 @@
 
 - [x] Инструмент: тело из 15 частей (локти, кисти, колени, ступни), запасное тело собирается из той же модели само (`simple` в `model.json`). Позы, стойки и удары ЛКМ лежат в `src/shared/Crew.luau`, оружие держится за настоящую кисть и на скине R15 и R6. Тест `tests/crew.luau`
 - [x] Bozzo, Rubber Captain: модель, стойка, ЛКМ (вытягивается рука), оба скилла
-- [ ] Tazo, Three-Blade Swordsman
+- [x] Tazo, Three-Blade Swordsman
 - [ ] Tilda, Storm Navigator
 - [ ] Rukko, Flame-Kick Cook
 - [ ] Skarn, Phantom Musician

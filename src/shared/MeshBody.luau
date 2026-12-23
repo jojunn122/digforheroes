@@ -77,7 +77,12 @@ return function(Rig, tools)
 			elseif f.sway then
 				self:hang(f.name, of, f.at, f.sway[3], -0.1, f.sway[1], -f.sway[2], f.sway[2], math.min(dt, 1 / 30), wind)
 			else
-				J[f.name] = of * CF(f.at * self.scale)
+				-- у скина игрока таз шире: ножны и сумки чуть дальше от бёдер
+				local at = f.at
+				if self.bare and f.of == "pelvis" then
+					at += Vector3.xAxis * math.sign(at.X) * 0.16
+				end
+				J[f.name] = of * CF(at * self.scale)
 			end
 		end
 		self.gust = math.max(0, wind - dt * 1.6)
