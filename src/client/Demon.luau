@@ -111,10 +111,13 @@ return function(Fx, part, kit)
 		local c, n = 0, 0
 		for i, s in d.shapes do
 			local u = t - (d.wind + s.t - 0.14)
+			if u > -0.1 then
+				n = i -- поворачивается чуть раньше, чем кричит: крик летит уже туда, куда он смотрит
+			end
 			if u > 0 then
 				local long = i == #d.shapes and 0.62 or 0.3
 				local k = ss(0, 0.07, u) * (1 - ss(long * 0.6, long, u) * 0.75)
-				c, n = u < long + 0.4 and k * (i == #d.shapes and 1 - ss(long, long + 0.25, u) or 1) or 0, i
+				c = u < long + 0.4 and k * (i == #d.shapes and 1 - ss(long, long + 0.25, u) or 1) or 0
 			end
 		end
 		return c, n

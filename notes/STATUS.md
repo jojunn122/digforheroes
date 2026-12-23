@@ -1,8 +1,24 @@
 # Состояние
 
-Обновлено: 2026-12-23, Claude (ночная очередь закончена)
+Обновлено: 2026-12-23, Claude (скиллы «вау», этап 1)
 
 Связано: [[DECISIONS]], [[LOG]]
+
+## СКИЛЛЫ «ВАУ» (ветка `claude/nice-babbage-9oq2sj`, задание [[SKILLS_WOW]])
+
+Этап 1 готов: руки Hodrek починены и вместе с прошлой работой влиты в main, Skarn переделан. **Ждём отзыв владельца о Skarn.** После отзыва: поправить Skarn, записать вкус владельца в скилл `hero-animation`, сделать остальных восемь без остановок, каждого отдельным коммитом. Новое в main без владельца не вливать.
+
+- [x] Skarn: [x] Frostbite Lunge, [x] Glacier Spikes, [x] Lantern Wail (дух: сетка `WraithMesh`)
+- [ ] Tilda: [ ] Bubble Barrage, [ ] Grumble Cloud, [ ] Skyfall Suds
+- [ ] Bramble: [ ] Seedling Siege, [ ] Harbor Breaker, [ ] Thousand Pip Storm
+- [ ] Bozzo: [ ] Twin Spring Cannon, [ ] Heel Quake
+- [ ] Tazo: [ ] Gale Crescent, [ ] Twin Cross Cut
+- [ ] Rukko: [ ] Falling Bonfire, [ ] Carnival Cyclone, [ ] Three Suns
+- [ ] Brannok: [ ] Slag Shot, [ ] Molten Crawl, [ ] Dozen Cinders
+- [ ] Selka: [ ] Needle Tide, [ ] Undertow Throw, [ ] Drifting Skerry
+- [ ] Hodrek: [ ] Skybreaker, [ ] Maelstrom Crown, [ ] Deepquake
+
+Не проверено: Studio, телефон, звук на слух. Картинки (`Sprites`) в этих ударах имитация показывает приблизительно.
 
 ## НОЧНАЯ ОЧЕРЕДЬ (ветка `claude/night-heroes-animations`)
 

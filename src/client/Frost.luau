@@ -128,7 +128,7 @@ return function(Fx, part, tween, Blade)
 			local w = (1 - k) ^ 1.6
 			for i, h in streak do
 				local fat = ({ 3.6, 2.3, 1 })[i] * w * r / 4
-				Forms.put(h, lay * CF(0, 0, len * 0.03), V(fat * 1.5, fat * (0.22 + i * 0.12), len * (1.12 - i * 0.04)))
+				Forms.put(h, lay * CF(0, 0, len * 0.03), V(fat * 1.5, w * r / 4 * ({ 1, 1.35, 1.7 })[i], len * (1.12 - i * 0.04)))
 			end
 		end)
 		for i = 1, many(6) do
@@ -143,19 +143,20 @@ return function(Fx, part, tween, Blade)
 			tiles[i] = Forms.take("mirror" .. i, WHITE, SMOOTH, 0)
 		end
 		local function show(k)
-			Forms.put(rim, lay, V(r * 2 * k + 0.3, 0.1, len + 0.5))
+			Forms.put(rim, lay, V(r * 2 * k + 0.3, 0.14, len + 0.5)) -- тоньше кусков: видна только в трещинах и по краю
 			for _, h in tiles do
 				Forms.put(h, lay, V(r * 1.96 * k, 0.26, len * 0.985))
 			end
 		end
 		show(0.02)
-		table.insert(tiles, rim)
-		Forms.act(s.t + 0.02, tiles, function(t)
+		local sheet = table.clone(tiles) -- кайма отдельно: в tiles она встала бы вровень с кусками и рябила
+		table.insert(sheet, rim)
+		Forms.act(s.t + 0.02, sheet, function(t)
 			show(0.02 + 0.98 * Forms.over(t / 0.13))
 		end)
 		local run = Forms.take("needle", WHITE, NEON, 0)
 		Forms.act(s.t - 0.04, { run }, function(_, k)
-			Forms.put(run, lay * CF(0, 0.2, len * (0.5 - k * 0.95)) * ANG(0, math.pi / 2 - 0.5, 0), V(1.1, 0.2, r * 2.1 * math.sin(math.min(1, k + 0.05) * math.pi) + 0.05))
+			Forms.put(run, lay * CF(0, 0.35, len * (0.5 - k * 0.95)) * ANG(0, math.pi / 2 - 0.5, 0), V(1.1, 0.2, r * 2.1 * math.sin(math.min(1, k + 0.05) * math.pi) + 0.05))
 		end)
 		-- 3. ЩЕЛЧОК
 		task.delay(s.t - 0.06, Fx.heroSound, heroId, "c1", s.b)

@@ -117,7 +117,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 		if (kind >= 10) {
 			int id = kind - 10; if (id >= MESHES) continue;
 			for (int t = 0; t < MTRI[id]; t++) {
-				float *q = MESH[id] + t * 27, sx[3], sy[3], sz[3]; V nn[3], lp[3]; int ok = 1;
+				float *q = MESH[id] + t * 27; double sx[3], sy[3], sz[3]; /* float рябил на длинных треугольниках у камеры */ V nn[3], lp[3]; int ok = 1;
 				for (int k = 0; k < 3; k++) {
 					lp[k] = v3(q[k * 3] * hx, q[k * 3 + 1] * hy, q[k * 3 + 2] * hz); nn[k] = v3(q[9 + k * 3], q[10 + k * 3], q[11 + k * 3]);
 					V w = add(rel, v3(p->r[0] * lp[k].x + p->r[1] * lp[k].y + p->r[2] * lp[k].z, p->r[3] * lp[k].x + p->r[4] * lp[k].y + p->r[5] * lp[k].z, p->r[6] * lp[k].x + p->r[7] * lp[k].y + p->r[8] * lp[k].z));
@@ -126,12 +126,12 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 				}
 				if (!ok) continue;
 				// видна только лицевая сторона: вершины против часовой стрелки (на экране Y вниз)
-				float ar = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]); if (ar >= -1e-4f) continue;
+				double ar = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]); if (ar >= -1e-4f) continue;
 				int ax = fmaxf(0, fminf(sx[0], fminf(sx[1], sx[2]))), bx = fminf(W - 1, fmaxf(sx[0], fmaxf(sx[1], sx[2]))), ay = fmaxf(0, fminf(sy[0], fminf(sy[1], sy[2]))), by = fminf(H - 1, fmaxf(sy[0], fmaxf(sy[1], sy[2])));
 				for (int y = ay; y <= by; y++) for (int x = ax; x <= bx; x++) {
-					float X = x + 0.5f, Y = y + 0.5f, b = ((X - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (Y - sy[0])) / ar, c = ((sx[1] - sx[0]) * (Y - sy[0]) - (X - sx[0]) * (sy[1] - sy[0])) / ar, a = 1 - b - c;
+					double X = x + 0.5, Y = y + 0.5, b = ((X - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (Y - sy[0])) / ar, c = ((sx[1] - sx[0]) * (Y - sy[0]) - (X - sx[0]) * (sy[1] - sy[0])) / ar, a = 1 - b - c;
 					if (a < 0 || b < 0 || c < 0) continue;
-					a /= sz[0]; b /= sz[1]; c /= sz[2]; float zz = 1 / (a + b + c); a *= zz; b *= zz; c *= zz;
+					a /= sz[0]; b /= sz[1]; c /= sz[2]; double zz = 1 / (a + b + c); a *= zz; b *= zz; c *= zz;
 					V n = add(mul(nn[0], a), add(mul(nn[1], b), mul(nn[2], c))); n = mul(n, 1 / (len(n) + 1e-6f));
 					V loc = add(mul(lp[0], a), add(mul(lp[1], b), mul(lp[2], c)));
 					float cr = p->cr * (a * q[18] + b * q[21] + c * q[24]), cg = p->cg * (a * q[19] + b * q[22] + c * q[25]), cb = p->cb * (a * q[20] + b * q[23] + c * q[26]), al = p->alpha, e = 0;

@@ -12,9 +12,9 @@
 | Bozzo | Heel Quake | 32 + 10 | 23 + 4 | 30 + 5 | 23% |
 | Tazo | Gale Crescent | 101 + 33 | 48 + 13 | 65 + 16 | 25% |
 | Tazo | Twin Cross Cut | 135 + 49 | 62 + 21 | 102 + 26 | 35% |
-| Skarn | Frostbite Lunge | 80 + 32 | 54 + 15 | 80 + 19 | 30% |
-| Skarn | Glacier Spikes | 66 + 73 | 45 + 23 | 45 + 34 | 14% |
-| Skarn | Lantern Wail | 85 + 77 | 60 + 27 | 64 + 37 | 14% |
+| Skarn | Frostbite Lunge (новый) | 117 + 46 | 87 + 19 | 80 + 19 | -7% |
+| Skarn | Glacier Spikes (новый) | 211 + 68 | 81 + 23 | 45 + 34 | -32% |
+| Skarn | Lantern Wail (новый) | 154 + 58 | 92 + 21 | 64 + 37 | -12% |
 | Tilda | Bubble Barrage | 111 + 68 | 73 + 32 | 61 + 39 | -5% |
 | Tilda | Grumble Cloud | 78 + 46 | 64 + 18 | 62 + 25 | 6% |
 | Tilda | Skyfall Suds | 176 + 85 | 116 + 31 | 119 + 43 | 9% |
