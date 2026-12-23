@@ -5,7 +5,7 @@ python3 tools/film.py Hodrek model out      герой со всех сторо�
 python3 tools/film.py Hodrek sheet out      восемь видов на одной картинке (--tiles 4x2 --novideo)
 Нужны lune, gcc, ffmpeg и Pillow. Ещё можно: --from 1 --to 3 (секунды), --fps 30, --size 960x540, --tiles 5x4,
 окружение SKIN, TOUCH, EYE, SIZE (см. tests/film.luau)."""
-import argparse, json, os, subprocess, sys, tempfile
+import argparse, json, os, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 ap = argparse.ArgumentParser()
@@ -20,7 +20,9 @@ tmp = tempfile.mkdtemp()
 exe = os.path.join(tempfile.gettempdir(), "dig_film")
 src = os.path.join(here, "film.c")
 if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
-    subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-o", exe, src, "-lm"], check=True)
+    new = os.path.join(tmp, "film")  # сначала в сторону: рядом могут снимать ещё несколько film.py
+    subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-o", new, src, "-lm"], check=True)
+    shutil.move(new, exe + str(os.getpid())); os.replace(exe + str(os.getpid()), exe)
 raw = os.path.join(tmp, "a.bin")
 cmd = ["lune", "run", "tests/film.luau", a.hero, raw, a.what, a.t0] + ([a.t1] if a.t1 else [])
 done = subprocess.run(cmd, check=True, cwd=os.path.dirname(here), env=dict(os.environ, FPS=a.fps, VIEW=f"{W}x{H}"), stdout=subprocess.PIPE, text=True).stdout
