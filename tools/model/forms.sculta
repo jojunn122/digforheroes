@@ -46,3 +46,7 @@ def plate(shape, d0, d, k=0.8) = loft([(0, shape), (d * 0.4, shape), (d, [(x * k
 # braid: плетёная тесьма вокруг тела: две нити, w переплетений, полуоси rx, ry, высота h, 6 точек на переплетение
 def strand(rx, ry, z, h, w, ph) = sweep(circle2d(h * 0.32, segs=5), [((rx + 0.03 * cos(2 * pi * i / 6 + ph)) * cos(2 * pi * i / (6 * w)), (ry + 0.03 * cos(2 * pi * i / 6 + ph)) * sin(2 * pi * i / (6 * w)), z + h * 0.24 * sin(2 * pi * i / 6 + ph)) for i in range(6 * w)], closed=true)
 def braid(rx, ry, z, h, w=9) = union([strand(rx, ry, z, h, w, 0), strand(rx, ry, z, h, w, pi)])
+# прядь: корень (x, y, z) глубоко в шапке волос, кончик острый и сдвинут на (dx, dy, dz), r толщина
+def lock(x, y, z, dx, dy, dz, r) = sweep(circle2d(r, segs=6), [(x, y, z), (x + dx * 0.4, y + dy * 0.4, z + dz * 0.5), (x + dx * 0.78, y + dy * 0.8, z + dz * 0.85), (x + dx, y + dy, z + dz)], scales=[1.0, 0.9, 0.45, 0])
+# прядь, которая внизу загибается наружу: сначала вниз, потом в сторону (dx, dy)
+def flick(x, y, z, dx, dy, dz, r) = sweep(circle2d(r, segs=6), [(x, y, z), (x + dx * 0.1, y + dy * 0.1, z + dz * 0.45), (x + dx * 0.45, y + dy * 0.45, z + dz * 0.85), (x + dx, y + dy, z + dz)], scales=[0.9, 1.0, 0.65, 0])

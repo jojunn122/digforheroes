@@ -313,9 +313,19 @@ return function(Rig, tools)
 			if self.grip[side] and not (calm and self.holdArm ~= side) then
 				grip = CF(grip.Position) * aim(root, P["wp" .. side], P["wy" .. side], P["wr" .. side])
 			end
+			-- раскрутка оружия в кисти: keys.spin = { с, до, обороты, ось (X, Y или Z героя) }, полные обороты, в конце стоит как стояло
+			local sp = d and d.keys.spin
+			if sp and self.grip[side] and d.t > sp[1] and d.t < sp[2] then
+				local a = ss(sp[1], sp[2], d.t) * sp[3] * math.pi * 2
+				grip = CF(grip.Position) * root.Rotation * ANG(sp[4].X * a, sp[4].Y * a, sp[4].Z * a) * root.Rotation:Inverse() * grip.Rotation
+			end
 			J["hand" .. side] = grip
 		end
 		J.pick = G.fistR * CF(0, (1.45 - GRIP) * s, 0)
+		if self.back then
+			-- руки заняты: кирка за спиной наискосок, железом к левому плечу
+			J.pick = G.torso * CF(0.2 * s, -0.25 * s, 0.76 * s) * CFrame.fromMatrix(Vector3.zero, V(0, 0, -1), V(0.7071, 0.7071, 0), V(0.7071, -0.7071, 0)) * CF(0, 1.45 * s, 0.75 * s)
+		end
 		if STEP[self.crewOn] then
 			STEP[self.crewOn](self, dt, P, G)
 		end
@@ -522,6 +532,102 @@ return function(Rig, tools)
 			K(w + 0.17, { y = -0.52, z = -0.7, lean = 0.52, tw = 0.25, head = -0.28, aL = 0.35, oL = 1.0, eL = 0.1, aR = 0.35, oR = 1.0, eR = 0.1, lL = 0.95, lR = -0.9, sL = 0.15, sR = 0.25, wpR = -0.35, wyR = -1.5, wrR = 1.1, wpL = -0.35, wyL = 1.5, wrL = -1.1 }),
 			K(w + 0.5, { y = -0.48, z = -0.62, lean = 0.46, tw = 0.25, head = -0.25, aL = 0.2, oL = 1.05, eL = 0.15, aR = 0.2, oR = 1.05, eR = 0.15, lL = 0.9, lR = -0.85, sL = 0.15, sR = 0.25, wpR = -0.4, wyR = -1.7, wrR = 1.1, wpL = -0.4, wyL = 1.7, wrL = -1.1 }),
 			K(w + 0.95, { y = -0.06, tw = -0.05, sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, aL = 0.3, aR = 0.3, oL = 0.4, oR = 0.4, eL = 0.7, eR = 0.8, wpR = -0.5, wpL = -0.5, wyR = -1.2, wyL = 1.2 }),
+		}
+	end
+
+	---------------------------------------------------------------------------
+	-- TILDA, Storm Navigator: рука на поясе, посох погоды стоит рядом. ЛКМ: посох наотмашь и обратно
+	GRIPS.tilda = { rest = "R" }
+	IDLE.tilda = function(self, ph)
+		local b, sw = math.sin(ph * 0.95), math.sin(ph * 0.45)
+		return {
+			y = -0.05 + 0.02 * b, lean = -0.04 - 0.015 * b, head = 0.03 + 0.03 * sw, tw = -0.14 + 0.03 * sw, roll = 0.03, sL = 0.15, sR = 0.12, lL = 0.12, lR = -0.06, kL = 0.12,
+			aL = -0.3, oL = 0.72 + 0.03 * b, eL = 1.75, iL = 1.1,
+			aR = 0.12 + 0.02 * b, oR = 0.42, eR = 1.2, iR = -0.12, wpR = 1.5, wyR = 0, wrR = 0,
+		}
+	end
+	WALK.tilda = function(_, w, _, sw)
+		-- бежит, посох наперевес: конец сзади-сверху
+		w.aR, w.oR, w.eR = -0.1 + 0.18 * sw, 0.34, 1.25
+		w.wpR, w.wyR = 0.55 + 0.1 * sw, 0.35
+		return w
+	end
+	JAB.tilda = function(_, side)
+		if side > 0 then
+			-- справа налево, горизонтально
+			return {
+				K(0, { y = -0.08, lean = 0, tw = -0.6, head = 0.02, aR = 1.0, oR = 0.9, eR = 0.8, wpR = 0.35, wyR = -1.7, aL = 0.6, oL = 0.3, eL = 1.3, lL = 0.36, lR = -0.3, sL = 0.15, sR = 0.16 }),
+				K(0.07, { y = -0.18, lean = 0.16, tw = 0.15, head = -0.04, aR = 1.4, oR = 0.2, eR = 0.15, wpR = 0, wyR = 0.05, aL = 0, oL = 0.5, eL = 1.0, lL = 0.48, lR = -0.4, sL = 0.15, sR = 0.16 }),
+				K(0.13, { y = -0.18, lean = 0.18, tw = 0.62, head = -0.04, aR = 1.25, oR = -0.3, eR = 0.4, wpR = -0.1, wyR = 1.35, aL = -0.3, oL = 0.6, eL = 0.9, lL = 0.48, lR = -0.42, sL = 0.15, sR = 0.16 }),
+				K(0.24, { y = -0.14, lean = 0.12, tw = 0.6, head = -0.02, aR = 1.15, oR = -0.32, eR = 0.65, wpR = 0, wyR = 1.6, aL = -0.25, oL = 0.55, eL = 1.0, lL = 0.42, lR = -0.36, sL = 0.15, sR = 0.16 }),
+			}
+		end
+		-- обратно: сверху вниз перед собой
+		return {
+			K(0, { y = -0.02, lean = -0.16, tw = -0.25, head = 0.1, aR = 2.5, oR = 0.25, eR = 0.9, wpR = 2.2, wyR = 0.1, aL = 1.0, oL = 0.3, eL = 0.9, lL = 0.36, lR = -0.3, sL = 0.15, sR = 0.16 }),
+			K(0.07, { y = -0.2, lean = 0.3, tw = 0.15, head = -0.1, aR = 1.55, oR = 0.05, eR = 0.15, wpR = 0.15, wyR = 0.08, aL = 0.1, oL = 0.45, eL = 1.0, lL = 0.52, lR = -0.42, sL = 0.15, sR = 0.16 }),
+			K(0.13, { y = -0.26, lean = 0.4, tw = 0.25, head = -0.16, aR = 1.05, oR = 0.0, eR = 0.15, wpR = -0.5, wyR = 0.1, aL = -0.2, oL = 0.5, eL = 0.9, lL = 0.56, lR = -0.46, sL = 0.15, sR = 0.16 }),
+			K(0.24, { y = -0.2, lean = 0.3, tw = 0.2, head = -0.12, aR = 1.05, oR = 0.05, eR = 0.35, wpR = -0.4, wyR = 0.1, aL = -0.15, oL = 0.5, eL = 1.0, lL = 0.46, lR = -0.4, sL = 0.15, sR = 0.16 }),
+		}
+	end
+	MAKE.tilda = function(self)
+		self.back, self.holdArm = true, "R"
+		-- древко: самая длинная деталь в руке
+		local best
+		for _, i in self.at.handR do
+			if not best or self.parts[i].Size.Z > best.Size.Z then
+				best = self.parts[i]
+			end
+		end
+		self.staffParts = { best }
+		local z = best.Size.Z / 2
+		self.trail = streak(self, best, V(0, 0, -z * 0.45), V(0, 0, -z), "E8FBFF", "55B8F0", 0.16)
+	end
+	STEP.tilda = function(self)
+		self.frames.storm = self.frames.handR * CF(0, 0, -2.75 * self.scale)
+	end
+	-- Bubble Barrage: посох крутится колесом перед собой, потом ведёт концом слева направо и сыплет пузырями
+	function DANCES.bubbles(w)
+		return {
+			free = w + 0.75, spin = { 0.02, w, 2, V(0, 0, -1) },
+			K(0, { sL = 0.15, sR = 0.15, aR = 1.0, eR = 0.8, wpR = 1.57, aL = 0.3, oL = 0.4, eL = 1.0 }),
+			K(w * 0.6, { y = -0.14, lean = -0.08, tw = 0.35, head = 0.02, aR = 1.6, oR = -0.1, eR = 0.35, wpR = 1.4, wyR = 0.4, aL = 0.4, oL = 0.7, eL = 1.0, lL = 0.4, lR = -0.35, sL = 0.16, sR = 0.2 }),
+			K(w, { y = -0.22, lean = 0.12, tw = 0.45, head = -0.02, aR = 1.6, oR = -0.25, eR = 0.15, wpR = 0.1, wyR = 0.55, aL = -0.2, oL = 0.7, eL = 0.9, lL = 0.55, lR = -0.45, sL = 0.16, sR = 0.2 }),
+			K(w + 0.4, { y = -0.22, lean = 0.12, tw = 0.0, head = -0.02, aR = 1.6, oR = 0.05, eR = 0.1, wpR = 0.06, wyR = 0.0, aL = -0.1, oL = 0.8, eL = 0.8, lL = 0.55, lR = -0.45, sL = 0.16, sR = 0.2 }),
+			K(w + 0.8, { y = -0.2, lean = 0.08, tw = -0.4, head = 0, aR = 1.55, oR = 0.35, eR = 0.15, wpR = 0.1, wyR = -0.55, aL = 0.2, oL = 0.7, eL = 0.9, lL = 0.5, lR = -0.42, sL = 0.16, sR = 0.2 }),
+			K(w + 1.1, { y = -0.06, tw = -0.14, aR = 0.5, oR = 0.42, eR = 1.2, wpR = 1.4, wyR = 0, aL = -0.2, oL = 0.7, eL = 1.6, iL = 0.9, sL = 0.15, sR = 0.13, lL = 0.12 }),
+		}
+	end
+	-- Grumble Cloud: вскинула посох к небу, указала на цель и держит тучу, пока бьют молнии (восемь, каждые 0.18 с)
+	function DANCES.cloud(w)
+		local keys = {
+			free = w + 1.45,
+			K(0, { sL = 0.15, sR = 0.13, aR = 0.6, oR = 0.4, eR = 1.2, wpR = 1.5 }),
+			K(w * 0.55, { y = 0.04, lean = -0.2, tw = -0.1, head = 0.22, aR = 2.85, oR = 0.2, eR = 0.15, wpR = 1.62, aL = 0.5, oL = 0.9, eL = 0.8, lL = 0.2, lR = -0.15, sL = 0.17, sR = 0.17 }),
+			K(w, { y = 0.06, lean = -0.24, tw = -0.1, head = 0.26, aR = 2.95, oR = 0.15, eR = 0.05, wpR = 1.66, aL = 0.4, oL = 1.0, eL = 0.7, lL = 0.22, lR = -0.18, sL = 0.17, sR = 0.17 }),
+			K(w + 0.13, { y = -0.2, lean = 0.2, tw = 0.2, head = -0.05, aR = 1.75, oR = 0.0, eR = 0.1, wpR = 0.4, aL = -0.2, oL = 0.8, eL = 0.7, lL = 0.5, lR = -0.42, sL = 0.17, sR = 0.2 }),
+		}
+		-- каждая молния: короткий рывок посоха
+		for i = 0, 6 do
+			local t = w + 0.2 + i * 0.18
+			table.insert(keys, K(t, { y = -0.2, lean = 0.14, tw = 0.16, head = 0, aR = 1.95, oR = 0.02, eR = 0.2, wpR = 0.62, wyR = 0.08 * (i % 2 * 2 - 1), aL = -0.15, oL = 0.85, eL = 0.7, lL = 0.5, lR = -0.42, sL = 0.17, sR = 0.2 }))
+			table.insert(keys, K(t + 0.09, { y = -0.23, lean = 0.2, tw = 0.2, head = -0.04, aR = 1.72, oR = 0.0, eR = 0.08, wpR = 0.32, wyR = 0.05 * (i % 2 * 2 - 1), aL = -0.2, oL = 0.8, eL = 0.7, lL = 0.52, lR = -0.44, sL = 0.17, sR = 0.2 }))
+		end
+		table.insert(keys, K(w + 1.8, { y = -0.05, tw = -0.14, aR = 0.3, oR = 0.42, eR = 1.2, wpR = 1.5, aL = -0.2, oL = 0.7, eL = 1.6, iL = 0.9, sL = 0.15, sR = 0.13, lL = 0.12 }))
+		return keys
+	end
+	-- Skyfall Suds: посох вертится над головой, прыжок и удар концом в землю
+	function DANCES.skyfall(w)
+		return {
+			free = w + 0.6, spin = { 0.04, w * 0.86, 3, V(0, 1, 0) },
+			K(0, { sL = 0.15, sR = 0.13, aR = 1.2, oR = 0.3, eR = 1.0, wpR = 0.6 }),
+			K(w * 0.25, { y = -0.22, lean = -0.05, head = 0.15, aR = 2.8, oR = 0.15, eR = 0.35, wpR = 0.06, aL = 0.6, oL = 0.9, eL = 0.8, lL = 0.3, lR = -0.25, sL = 0.2, sR = 0.2 }),
+			K(w * 0.6, { y = -0.1, lean = -0.1, head = 0.2, aR = 3.0, oR = 0.1, eR = 0.2, wpR = 0.05, aL = 0.8, oL = 1.1, eL = 0.6, lL = 0.25, lR = -0.2, sL = 0.2, sR = 0.2 }),
+			K(w * 0.88, { y = 1.1, lean = -0.22, head = 0.1, aR = 2.9, oR = 0.1, eR = 0.5, wpR = 0.3, aL = 1.4, oL = 0.7, eL = 0.8, lL = 0.7, lR = -0.4, kL = 1.0, kR = 1.2, sL = 0.12, sR = 0.12 }),
+			K(w, { y = 0.5, lean = 0.2, head = -0.1, aR = 2.0, oR = 0.05, eR = 0.3, wpR = -0.9, aL = 0.6, oL = 0.7, eL = 0.7, lL = 0.7, lR = -0.3, kL = 0.6, kR = 0.8, sL = 0.14, sR = 0.14 }),
+			K(w + 0.07, { y = -0.72, lean = 0.4, head = -0.2, aR = 1.25, oR = 0.15, eR = 0.35, wpR = -1.25, aL = -0.4, oL = 0.95, eL = 0.5, lL = 0.95, lR = -0.7, sL = 0.2, sR = 0.25 }),
+			K(w + 0.45, { y = -0.66, lean = 0.34, head = -0.05, aR = 1.25, oR = 0.15, eR = 0.4, wpR = -1.25, aL = -0.3, oL = 0.95, eL = 0.55, lL = 0.9, lR = -0.66, sL = 0.2, sR = 0.25 }),
+			K(w + 0.95, { y = -0.05, tw = -0.14, aR = 0.3, oR = 0.42, eR = 1.2, wpR = 1.2, aL = -0.2, oL = 0.7, eL = 1.6, iL = 0.9, sL = 0.15, sR = 0.13, lL = 0.12 }),
 		}
 	end
 end

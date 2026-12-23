@@ -22,6 +22,12 @@ if MODE == "fx" then
 	cam.CFrame = CF.new(0, 1010, 20)
 	local HIGH, LOWER = 1000, 970
 	E.floorY = HIGH
+	-- случайности одни и те же при любом числе деталей в игре: иначе сдвиг камеры от прогона к прогону разный и тест попадает на край
+	local new, count = E.Random.new, 0
+	E.Random.new = function(seed)
+		count += 1
+		return new(seed or 1000 + count * 7919)
+	end
 	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 	local FOV, base, rig = cam.FieldOfView, V3.new(0, HIGH, 0), nil
 	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))

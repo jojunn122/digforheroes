@@ -135,8 +135,9 @@ return function(Fx, part, tween, Blade)
 		if not shaft then
 			return
 		end
-		local h = shaft.Size.Y / 2
-		local items = kit.trail(shaft, V(0, h, 0), V(0, -h * 0.4, 0), YELLOW, WHITE, 0.22, 0.25)
+		-- у модели Storm Navigator посох лежит вдоль -Z, у старой был вдоль Y
+		local up = rig.crewOn and V(0, 0, -shaft.Size.Z / 2) or V(0, shaft.Size.Y / 2, 0)
+		local items = kit.trail(shaft, up, rig.crewOn and up * 0.45 or up * -0.4, rig.crewOn and AQUA or YELLOW, WHITE, 0.22, 0.25)
 		task.delay(life, function()
 			for _, i in items do
 				i:Destroy()
