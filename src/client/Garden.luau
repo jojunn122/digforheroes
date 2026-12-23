@@ -1,4 +1,5 @@
--- САД И РОГАТКА (Bramble): растение-пушка и корни (seedling), огромная рогатка из мачт (harbor), очередь семян (pips).
+-- СНАЙПЕР С РОГАТКОЙ (Bramble): шарик, из которого вырастает зубастое растение-пушка (seedling), огромная рогатка и один
+-- пробивающий выстрел с туннелем воздуха (harbor), очередь с рикошетами и взрывом в конце (pips). Везде блик прицела, дым и гильзы света.
 -- Время берём из фигур сервера: s.go, s.t. Семена, сегменты, лепестки и камни из пула готовых деталей.
 -- Частицы, свет, лента и «стягивание» берём из Blade.kit. На телефоне частиц и деталей меньше (kit.QUALITY).
 local Players = game:GetService("Players")
@@ -16,6 +17,7 @@ return function(Fx, part, tween, Blade)
 	local LEAF, LEAF2, LIME, STEM = hex("3FA34D"), hex("2E8B3E"), hex("B6F25A"), hex("4E9B3A")
 	local BARK, BARK2, DIRT, CRACK, STONE = hex("5C3B1E"), hex("7A5232"), hex("6B4A2B"), hex("24170D"), hex("6E6A64")
 	local BUD, LIP, COPPER, CREAM = hex("C8384E"), hex("FF8FB8"), hex("B87333"), hex("E8DCC0")
+	local STEEL, TOOTH, SMOKE, FLAME, ROPE = hex("8E949C"), hex("FFF8E6"), hex("D8D2C6"), hex("FF7A2A"), hex("D9C7A0")
 	local FLOWER = { hex("FF8FB8"), hex("FFE38A"), hex("C9A2FF"), hex("FFFFFF") }
 	local LOW = kit.QUALITY < 1 -- телефон
 	local HIDE = CF(0, 1e4, 0)
@@ -179,11 +181,12 @@ return function(Fx, part, tween, Blade)
 	local function groundCF(pos)
 		return CF(pos + V(0, 0.15, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
 	end
-	local function ring(cf, r0, r1, life, color, n, thick)
-		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1 }
+	-- smoke: не свет, а дым: матовое, толще, медленно тает. go: на сколько уезжает вперёд по своей оси
+	local function ring(cf, r0, r1, life, color, n, thick, smoke, go)
+		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1, smoke = smoke, go = go or 0 }
 		for i = 1, LOW and math.ceil(n * 0.6) or n do
 			local q = take("seg", newSeg)
-			q.Color, q.Material = i % 2 == 0 and color or PALE, NEON
+			q.Color, q.Material = smoke and color or i % 2 == 0 and color or PALE, smoke and SMOOTH or NEON
 			v.parts[i] = q
 		end
 		table.insert(rings, v)
@@ -204,9 +207,9 @@ return function(Fx, part, tween, Blade)
 			local n = #v.parts
 			for j, q in v.parts do
 				local a = j / n * TAU
-				q.Size = V((0.3 + 0.5 * (1 - k)) * v.thick, r * 6.6 / n + 0.15, (0.2 + 0.8 * (1 - k)) * v.thick)
-				q.CFrame = v.cf * CF(math.cos(a) * r, math.sin(a) * r, 0) * CFrame.Angles(0, 0, a)
-				q.Transparency = 0.2 + 0.8 * k * k
+				q.Size = v.smoke and V((0.5 + 0.7 * k) * v.thick, r * 6.6 / n + 0.2, (0.5 + 0.7 * k) * v.thick) or V((0.3 + 0.5 * (1 - k)) * v.thick, r * 6.6 / n + 0.15, (0.2 + 0.8 * (1 - k)) * v.thick)
+				q.CFrame = v.cf * CF(math.cos(a) * r, math.sin(a) * r, -v.go * (1 - (1 - k) ^ 2)) * CFrame.Angles(0, 0, a + (v.smoke and k * 0.8 or 0))
+				q.Transparency = v.smoke and 0.45 + 0.55 * k or 0.2 + 0.8 * k * k
 			end
 		end
 	end
@@ -251,6 +254,53 @@ return function(Fx, part, tween, Blade)
 	end
 	local function pollen(pos, n, speed)
 		kit.puff(pos, n, { color = GOLD, color2 = LIME, size = 0.35, life = 0.9, speed = speed or 8, up = 3 })
+	end
+
+	-- БЛИК ПРИЦЕЛА: крест из четырёх тонких лучей вспыхивает и гаснет. at(): где он сейчас
+	local glints = {}
+	local function glint(at, size, sec, delay, color)
+		local v = { at = at, size = size, sec = sec, t = -(delay or 0), parts = {} }
+		for i = 1, 3 do
+			local q = take("seg", newSeg)
+			q.Color, q.Material, q.Transparency = i == 3 and AMBER or color or hex("FFFFFF"), NEON, 1
+			v.parts[i] = q
+		end
+		table.insert(glints, v)
+	end
+	local function stepGlints(dt)
+		for i = #glints, 1, -1 do
+			local v = glints[i]
+			v.t += dt
+			local pos = v.t >= 0 and v.at()
+			if v.t >= v.sec or v.t >= 0 and not pos then
+				table.remove(glints, i)
+				for _, q in v.parts do
+					give("seg", q)
+				end
+				continue
+			end
+			if pos then
+				local k = v.t / v.sec
+				local f = math.sin(math.min(1, k * 1.05) * math.pi) ^ 0.6
+				local cam = workspace.CurrentCamera
+				local face = CFrame.lookAt(pos, cam and cam.CFrame.Position or pos + V(0, 0, 1)) * CFrame.Angles(0, 0, 0.3 + k * 1.2)
+				for n, q in v.parts do
+					local l = v.size * f * (n == 1 and 1 or n == 2 and 0.62 or 0.3)
+					q.Size = n == 3 and V(l, l, 0.05) or V(math.max(0.03, 0.07 * v.size * f), math.max(0.05, l), 0.05)
+					q.CFrame = face * CFrame.Angles(0, 0, n == 2 and math.pi / 2 or n == 3 and math.pi / 4 or 0)
+					q.Transparency = 0.05 + 0.6 * (1 - f)
+				end
+			end
+		end
+	end
+	-- короткий рикошет: искра отскакивает от удара и гаснет в полёте
+	local function ricochet(at, from, n, size)
+		local back = flatDir(from - at)
+		for _ = 1, n do
+			local d = (V(rng:NextNumber(-1, 1), rng:NextNumber(0.5, 1.4), rng:NextNumber(-1, 1)) - back * rng:NextNumber(0, 0.9)).Unit
+			local len = rng:NextNumber(3, 7) * size
+			fire({ from = at + V(0, 0.2, 0), to = at + d * len, dur = rng:NextNumber(0.12, 0.2), size = 0.16 * size, color = PALE, w = 0.13 * size, c1 = hex("FFFFFF"), c2 = FLAME, life = 0.1, arc = len * 0.12 })
+		end
 	end
 
 	-- мягкая янтарная вспышка по краям экрана (без белого)
@@ -326,16 +376,20 @@ return function(Fx, part, tween, Blade)
 		casts[shapes] = cast
 		local at = pouchOf(rig) or s.a
 		if kind == "seedling" then
-			-- светящееся семя ложится в кармашек, вокруг собираются искры
+			-- особый шарик ложится в кармашек, вокруг собираются искры, перед выстрелом блик
 			kit.gather(at, 5 * rig.scale, wind, AMBER, LIME, rig.scale)
+			glint(function() return pouchOf(rig) end, 3.4 * rig.scale, 0.2, wind - 0.2, LIME)
 			local seed = take("seed", newSeed)
 			seed.Size, seed.Color, seed.Material, seed.Transparency = Vector3.one * 0.55 * rig.scale, AMBER, NEON, 0
 			cast.held = seed
 		elseif kind == "harbor" and stand then
 			cast.sling = newSling(rig, flatDir(to - stand.Position), wind, heroId)
+			-- блик на очках: прицелился
+			glint(function() return not rig.dead and rig.frames.head and (rig.frames.head * CF(0.2 * rig.scale, 0, -0.8 * rig.scale)).Position end, 4 * rig.scale, 0.24, wind - 0.3)
 		elseif kind == "pips" then
 			kit.gather(at, 4 * rig.scale, wind, AMBER, GOLD, rig.scale)
 			cast.ret = newReticle(cast, s.a - s.off, wind)
+			glint(function() return not rig.dead and rig.frames.head and (rig.frames.head * CF(0.2 * rig.scale, 0, -0.8 * rig.scale)).Position end, 3.6 * rig.scale, 0.3, wind * 0.45)
 			if focus then
 				zoom.goal, zoom.stop = 1, os.clock() + wind + shapes[#shapes].t + 0.25
 			end
@@ -387,10 +441,17 @@ return function(Fx, part, tween, Blade)
 		for i = 1, 4 do
 			v.leaves[i] = { add(egg(i % 2 == 0 and LEAF or LEAF2)), add(part(Vector3.one, HIDE, LIME, 0, nil, SMOOTH)) }
 		end
-		v.bud = add(egg(BUD))
+		-- голова-капкан: верхняя и нижняя челюсть, зубы по краю, внутри светится глотка
+		v.jaws = { add(egg(BUD)), add(egg(BUD)) }
+		v.lipsJ = { add(egg(LIP)), add(egg(LIP)) }
 		v.core = add(egg(AMBER, NEON))
-		for i = 1, 5 do
-			v.lips[i] = add(egg(LIP))
+		v.teeth = {}
+		for i = 1, LOW and 8 or 14 do
+			v.teeth[i] = add(part(Vector3.one, HIDE, TOOTH, 1, nil, SMOOTH, "WedgePart"))
+		end
+		v.spots = {}
+		for i = 1, LOW and 2 or 4 do
+			v.spots[i] = add(egg(GOLD))
 		end
 		v.sepals = {}
 		for i = 1, 3 do
@@ -425,7 +486,9 @@ return function(Fx, part, tween, Blade)
 			cast.held = nil
 		end
 		kit.puff(from, 8, { color = AMBER, color2 = GOLD, size = 0.35, life = 0.3, speed = 14 })
-		fire({ from = from, to = g + V(0, 0.3, 0), dur = Shapes.SeedFly, size = 0.95 * k, color = AMBER, w = 0.45 * k, c1 = GOLD, c2 = LIME, life = 0.22, arc = (from - g).Magnitude * 0.25 + 2 })
+		local out = (g - from).Magnitude > 0.1 and (g - from).Unit or V(0, -1, 0)
+		ring(CFrame.lookAt(from, from + out), 0.4 * k, 2.6 * k, 0.55, SMOKE, 12, 0.6 * k, true, 3 * k)
+		fire({ from = from, to = g + V(0, 0.3, 0), dur = Shapes.SeedFly, size = 0.95 * k, color = LIME, w = 0.5 * k, c1 = hex("FFFFFF"), c2 = LIME, life = 0.26, arc = (from - g).Magnitude * 0.25 + 2 })
 		local v = buildPlant(g, k)
 		v.t, v.g, v.k, v.pods, v.heroId, v.focus = 0, g, k, pods, heroId, focus
 		v.dir = flatDir((pods[1] and pods[1].a or c + V(0, 0, -1)) - c)
@@ -441,6 +504,9 @@ return function(Fx, part, tween, Blade)
 			dust(g, 10, 1.4 * k, 0.9)
 			Fx.chunks(g + V(0, 0.8, 0), DIRT, LOW and 5 or 10, 30, SLATE, 0.8)
 			pollen(g + V(0, 1, 0), 14, 9)
+			-- шарик лопнул: скорлупа в стороны, зелёная вспышка
+			Fx.chunks(g + V(0, 1, 0), STEEL, LOW and 3 or 6, 40, METAL, 0.45)
+			kit.light(g + V(0, 2, 0), LIME, 26, 6, 0.35)
 			ring(groundCF(g), 0.5, 4.5 * k, 0.4, LIME, 14)
 			Fx.addShake(0.3, g)
 			Fx.heroSound(heroId, "h1", g, 0.8)
@@ -525,7 +591,7 @@ return function(Fx, part, tween, Blade)
 			local sink = ss(v.start - Shapes.Dive, v.start, t)
 			local alive = grow > 0.001 and sink < 0.999
 			if alive then
-				local H = 9.5 * k * grow
+				local H = 11 * k * grow
 				local down = V(0, -H * sink * 0.9, 0)
 				local sway = math.sin(t * 2.2) * 0.12
 				-- куда смотрит бутон: на ближайший следующий выстрел
@@ -553,7 +619,7 @@ return function(Fx, part, tween, Blade)
 					q.Transparency = 0
 				end
 				for n, q in v.stem do
-					rod(q, stemAt((n - 1) / 4), stemAt(n / 4), (1.75 - n * 0.17) * k * math.max(0.2, grow))
+					rod(q, stemAt((n - 1) / 4), stemAt(n / 4), (2.1 - n * 0.2) * k * math.max(0.2, grow))
 					q.Transparency = 0
 				end
 				-- листья: появляются чуть позже стебля и качаются
@@ -578,16 +644,34 @@ return function(Fx, part, tween, Blade)
 				local top = stemAt(1)
 				local look = (v.dir * 0.85 + V(0, -0.35, 0)).Unit
 				local bud = CFrame.lookAt(top + V(0, 1.3 * k, 0), top + V(0, 1.3 * k, 0) + look) * CF(0, 0, 0.6 * k * kick)
-				local bs = k * grow * (1 - sink)
+				local bs = 1.4 * k * grow * (1 - sink)
 				local sx, sz = 1 + 0.18 * squeeze + 0.22 * kick, 1 - 0.22 * squeeze + 0.3 * kick
-				v.bud.Size, v.bud.CFrame, v.bud.Transparency = V(3.1 * sx, 3.1 * sx, 3.5 * sz) * bs, bud, 0
-				v.core.Size, v.core.CFrame, v.core.Transparency = V(1.6, 1.6, 0.6) * bs * (1 + 0.5 * kick), bud * CF(0, 0, -1.7 * bs * sz), 0.05
+				-- пасть: перед выстрелом захлопнута, на выстреле распахивается, в паузах щёлкает
+				local chew = 0.5 + 0.5 * math.sin(t * 7)
+				local open = (0.16 + 0.1 * chew) * (1 - squeeze) + 0.85 * kick
+				local hinge = bud * CF(0, 0, 1.1 * bs)
+				local L = 3.6 * bs * sz
+				for m = 1, 2 do
+					local sign = m == 1 and 1 or -1
+					local jaw = hinge * CFrame.Angles(sign * open, 0, 0)
+					local h = (m == 1 and 1.7 or 1.25) * bs
+					v.jaws[m].Size, v.jaws[m].CFrame, v.jaws[m].Transparency = V(3.3 * sx * bs, h, L), jaw * CF(0, sign * h * 0.42, -L * 0.42), 0
+					v.lipsJ[m].Size, v.lipsJ[m].CFrame, v.lipsJ[m].Transparency = V(3.42 * sx * bs, 0.34 * bs, L * 1.03), jaw * CF(0, sign * 0.12 * bs, -L * 0.42), 0
+					local half = #v.teeth / 2
+					for n = 1, half do
+						local q = v.teeth[(m - 1) * half + n]
+						local a = ((n - 0.5) / half - 0.5) * math.pi * 1.15
+						local len = (n % 2 == 0 and 0.62 or 0.85) * bs
+						q.Size, q.Transparency = V(0.34 * bs, len, 0.34 * bs), 0
+						q.CFrame = jaw * CF(math.sin(a) * 1.5 * sx * bs, -sign * (len / 2 - 0.12 * bs), -L * 0.42 - math.cos(a) * L * 0.46) * CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, m == 1 and math.pi or 0)
+					end
+				end
+				v.core.Size, v.core.CFrame, v.core.Transparency = V(1.9, 1.0 + 1.6 * kick, 1.6) * bs, hinge * CF(0, 0, -1.3 * bs), 0.05
 				v.light.Brightness = 1.5 + 6 * kick
-				for n, q in v.lips do
-					local a = n / #v.lips * TAU
-					local flare = 0.35 + 0.5 * kick - 0.25 * squeeze
-					q.Size = V(1.05, 0.5, 1.6) * bs
-					q.CFrame = bud * CF(math.cos(a) * 1.15 * bs, math.sin(a) * 1.15 * bs, -1.55 * bs * sz) * CFrame.Angles(0, 0, a) * CFrame.Angles(0, -flare * math.sign(math.cos(a) + 1e-3) * 0, 0) * CFrame.Angles(flare, 0, 0)
+				for n, q in v.spots do
+					local a = n * 2.4
+					q.Size = V(0.55, 0.3, 0.55) * bs
+					q.CFrame = hinge * CFrame.Angles(open, 0, 0) * CF(math.sin(a) * 0.9 * bs, 1.42 * bs, -L * 0.42 + math.cos(a) * 0.8 * bs)
 					q.Transparency = 0
 				end
 				for n, q in v.sepals do
@@ -601,6 +685,7 @@ return function(Fx, part, tween, Blade)
 					if not v.fired[n] and t >= s.go then
 						v.fired[n] = true
 						local mouth = (bud * CF(0, 0, -2.1 * bs)).Position
+						ring(CFrame.lookAt(mouth, mouth + look), 0.5 * k, 2.2 * k, 0.5, SMOKE, 10, 0.55 * k, true, 2.5 * k)
 						kit.light(mouth, AMBER, 18, 5, 0.25)
 						kit.puff(mouth, 8, { color = GOLD, color2 = AMBER, size = 0.5, life = 0.3, speed = 18 })
 						pollen(mouth, 4, 6)
@@ -735,14 +820,14 @@ return function(Fx, part, tween, Blade)
 		local tips = {}
 		for _, x in { -1, 1 } do
 			local mast = CF(x * 1.05 * k, 0, 0) * CFrame.Angles(0, 0, -x * 0.3)
-			fixed(part(V(7.6 * k, 0.9 * k, 0.9 * k), HIDE, hex("6B4A2F"), 0, CYL, WOOD), mast * CF(0, 3.6 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
+			fixed(part(V(7.6 * k, 0.9 * k, 0.9 * k), HIDE, hex("8A5238"), 0, CYL, WOOD), mast * CF(0, 3.6 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
 			for _, h in { 2.1, 5.4 } do
 				fixed(part(V(0.32 * k, 1.08 * k, 1.08 * k), HIDE, COPPER, 0, CYL, METAL), mast * CF(0, h * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
 			end
 			for n, h in { 1.3, 3.1, 4.4, 6.3 } do
-				fixed(part(V(1.12 * k, 0.17 * k, 0.17 * k), HIDE, n % 2 == 0 and LEAF2 or STEM, 0, nil, SMOOTH), mast * CF(0, h * k, 0) * CFrame.Angles(0, n * 0.9, 0.45))
+				fixed(part(V(1.12 * k, 0.17 * k, 0.17 * k), HIDE, n % 2 == 0 and CREAM or ROPE, 0, nil, FABRIC), mast * CF(0, h * k, 0) * CFrame.Angles(0, n * 0.9, 0.45))
 			end
-			fixed(egg(LEAF), mast * CF(x * 0.55 * k, 3.7 * k, -0.2 * k) * CFrame.Angles(0, 0, x * 0.6)).Size = V(1.1, 0.12, 0.6) * k
+			fixed(part(V(1.7 * k, 1.12 * k, 1.12 * k), HIDE, CREAM, 0, CYL, FABRIC), mast * CF(0, 6.35 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
 			fixed(part(V(1.1 * k, 0.4 * k, 1.1 * k), HIDE, COPPER, 0, CYL, METAL), mast * CF(0, 7.35 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
 			table.insert(tips, F * mast * CF(0, 7.1 * k, 0))
 			-- корни-упоры у основания
@@ -763,11 +848,11 @@ return function(Fx, part, tween, Blade)
 		end
 		v.pouch = part(Vector3.one, HIDE, hex("5A3A20"), 0, nil, FABRIC)
 		table.insert(v.parts, v.pouch)
-		-- ядро: камень, обмотанный корнями, внутри светятся янтарные трещины
-		v.core = part(Vector3.one, HIDE, STONE, 0, BALL, SLATE)
+		-- ядро: стальной шар в обручах, внутри светятся янтарные щели
+		v.core = part(Vector3.one, HIDE, STEEL, 0, BALL, METAL)
 		v.coreParts = {}
 		for n = 1, 3 do
-			table.insert(v.coreParts, { part(Vector3.one, HIDE, BARK, 0, CYL, WOOD), CFrame.Angles(n * 1.1, n * 0.7, 0) * CFrame.Angles(0, 0, math.pi / 2), "ring" })
+			table.insert(v.coreParts, { part(Vector3.one, HIDE, hex("4A5058"), 0, CYL, METAL), CFrame.Angles(n * 1.1, n * 0.7, 0) * CFrame.Angles(0, 0, math.pi / 2), "ring" })
 		end
 		for n = 1, 3 do
 			table.insert(v.coreParts, { part(Vector3.one, HIDE, AMBER, 0, nil, NEON), CFrame.Angles(n * 2, n * 1.3, 0.4), "crack" })
@@ -917,7 +1002,8 @@ return function(Fx, part, tween, Blade)
 		Fx.chunks(g + V(0, 1.5, 0), BARK2, LOW and 3 or 6, 40, WOOD, 0.8)
 		dust(g + V(0, 1, 0), 22, 3 * k, 1.4)
 		kit.puff(g + V(0, 1.5, 0), 26, { color = AMBER, color2 = GOLD, size = 0.6, life = 0.5, speed = 40 })
-		burstPetals(g + V(0, 1, 0), 10, 18, { LEAF, LIME, LEAF2 }, 0.6)
+		ricochet(g + V(0, 1, 0), g + V(rng:NextNumber(-1, 1), 0, 1), LOW and 5 or 12, 2.4)
+		ring(CF(g + V(0, 2 * k, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r * 0.4, r * 1.1, 1.3, SMOKE, 14, 1.6 * k, true, -5 * k)
 		kit.light(g + V(0, 3, 0), AMBER, 60, 7, 0.55)
 		Fx.addShake(1.2, g)
 		if focus then
@@ -940,19 +1026,28 @@ return function(Fx, part, tween, Blade)
 		local fork = v and v.rest or from + d * 3
 		kit.light(fork, AMBER, 40, 6, 0.3)
 		kit.puff(fork, 18, { color = AMBER, color2 = PALE, size = 0.7, life = 0.35, speed = 34 })
-		for n = 0, 1 do
-			task.delay(0.03 + n * 0.07, function()
-				local at = from:Lerp(boom.a, math.min(1, (0.05 + n * 0.12)))
-				ring(CFrame.lookAt(at, at + d), 0.8 * k, (6 - n * 2) * k, 0.35, PALE, 16, 1.2)
+		-- ТУННЕЛЬ: ядро рвёт воздух, за ним остаются кольца, каждое раскрывается в тот миг, когда ядро его прошло
+		local far = (boom.a - from).Magnitude
+		local count = math.clamp(math.floor(far / (LOW and 7 or 4)), 3, LOW and 5 or 10)
+		for n = 0, count - 1 do
+			local u = (n + 0.4) / count
+			task.delay(boom.t * u, function()
+				local at = from:Lerp(boom.a, u)
+				local face = CFrame.lookAt(at, at + d)
+				ring(face, 1.3 * k, (n == 0 and 6.5 or 3.4 + 1.2 * (n % 2)) * k, n == 0 and 0.4 or 0.3, n % 2 == 0 and PALE or AMBER, n == 0 and 18 or 12, 1.1, false, -1.5 * k)
+				if n % 2 == 0 then
+					ring(face, 1.5 * k, 4.4 * k, 0.9, SMOKE, 11, 1.1 * k, true, 2 * k)
+				end
 			end)
 		end
+		Fx.chunks(from, STEEL, LOW and 2 or 4, 26, METAL, 0.3)
 		Fx.addShake(0.55, from)
 		if focus then
 			Fx.stopUntil = os.clock() + 0.04
 		end
 		-- ядро: своё, если замаха не было (скилл пришёл издалека)
-		local core = v or { k = k, core = part(Vector3.one, HIDE, STONE, 0, BALL, SLATE), coreParts = {}, own = true }
-		local l1 = kit.trail(core.core, V(0, 0.9 * k, 0), V(0, -0.9 * k, 0), AMBER, GOLD, 0.25, 0.1)
+		local core = v or { k = k, core = part(Vector3.one, HIDE, STEEL, 0, BALL, METAL), coreParts = {}, own = true }
+		local l1 = kit.trail(core.core, V(0, 0.9 * k, 0), V(0, -0.9 * k, 0), hex("FFFFFF"), AMBER, 0.28, 0.05)
 		local l2 = kit.trail(core.core, V(0, 1.8 * k, 0), V(0, -1.8 * k, 0), hex("B89A74"), hex("6B5A44"), 0.45, 0.55)
 		l2[3].LightEmission = 0
 		local em = kit.emitter(core.core, { texture = kit.PUFF, color = hex("A88B66"), size = 1 * k, size2 = 2.2 * k, tr = 0.5, life = 0.6, speed = 2, rate = 40 })
@@ -1009,18 +1104,23 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- THOUSAND PIP STORM: прицел из листьев, очередь семян с тонким следом, последний золотой
+	-- THOUSAND PIP STORM: снайперский прицел, очередь стальных шариков с рикошетами, последний взрывается
 	function newReticle(cast, at, wind)
-		local v = { cast = cast, t = 0, wind = wind, leaves = {}, at = at, pulse = 0 }
-		for i = 1, 6 do
-			local q = take("petal", newPetal)
-			q.Color, q.Material = i % 2 == 0 and LEAF or LIME, i % 2 == 0 and SMOOTH or NEON
-			v.leaves[i] = q
+		local v = { cast = cast, t = 0, wind = wind, ticks = {}, arcs = {}, at = at, pulse = 0 }
+		for i = 1, 4 do
+			local q = take("seg", newSeg)
+			q.Color, q.Material = hex("FFFFFF"), NEON
+			v.ticks[i] = q
+		end
+		for i = 1, LOW and 8 or 14 do
+			local q = take("seg", newSeg)
+			q.Color, q.Material = i % 2 == 0 and AMBER or GOLD, NEON
+			v.arcs[i] = q
 		end
 		v.disc = take("disc", newDisc)
 		v.disc.Color, v.disc.Material = AMBER, NEON
 		v.dot = take("disc", newDisc)
-		v.dot.Color, v.dot.Material = GOLD, NEON
+		v.dot.Color, v.dot.Material = hex("FF4A2A"), NEON
 		table.insert(reticles, v)
 		return v
 	end
@@ -1036,8 +1136,10 @@ return function(Fx, part, tween, Blade)
 			local stop = v.stop and v.t > v.stop
 			if stop or v.t > 6 then
 				table.remove(reticles, i)
-				for _, q in v.leaves do
-					give("petal", q)
+				for _, list in { v.ticks, v.arcs } do
+					for _, q in list do
+						give("seg", q)
+					end
 				end
 				give("disc", v.disc)
 				give("disc", v.dot)
@@ -1048,12 +1150,19 @@ return function(Fx, part, tween, Blade)
 			v.pulse = math.max(0, v.pulse - dt * 8)
 			local r = 7 * (1 - conv) + 1.9 + 0.4 * v.pulse
 			local fade = v.stop and ss(v.stop - 0.25, v.stop, v.t) or 0
-			for n, q in v.leaves do
-				local a = n / 6 * TAU + v.t * (3 - 2 * conv)
-				local pos = g + V(math.cos(a) * r, 0.1, math.sin(a) * r)
-				q.Size = V(0.55, 0.1, 1.3)
-				q.CFrame = CFrame.lookAt(pos, g + V(0, 0.1, 0)) * CFrame.Angles(0.25, 0, 0)
+			-- крест из четырёх штрихов сходится к точке, вокруг крутится пунктирное кольцо
+			local spin = v.t * (1.2 - conv) + 0.4 * (1 - conv)
+			for n, q in v.ticks do
+				local a = n / 4 * TAU
+				q.Size = V(1.7 + 0.5 * v.pulse, 0.08, 0.2)
+				q.CFrame = CF(g + V(0, 0.1, 0)) * CFrame.Angles(0, a, 0) * CF(r + 0.5, 0, 0)
 				q.Transparency = 0.05 + 0.95 * fade
+			end
+			for n, q in v.arcs do
+				local a = n / #v.arcs * TAU + spin
+				q.Size = V(0.16, 0.08, r * TAU / #v.arcs * 0.62)
+				q.CFrame = CF(g + V(0, 0.06, 0)) * CFrame.Angles(0, a, 0) * CF(r, 0, 0)
+				q.Transparency = 0.15 + 0.85 * fade
 			end
 			local rr = r * 2 + 0.3
 			v.disc.Size, v.disc.CFrame, v.disc.Transparency = V(0.05, rr, rr), flatAt(g), 0.7 + 0.3 * fade
@@ -1107,15 +1216,33 @@ return function(Fx, part, tween, Blade)
 				local dur = math.max(0.03, s.t - s.go)
 				if s.last then
 					kit.light(from, GOLD, 20, 4, 0.3)
+					local d1 = (to - from).Magnitude > 0.1 and (to - from).Unit or V(0, -1, 0)
+					ring(CFrame.lookAt(from, from + d1), 0.5 * k, 4 * k, 0.35, PALE, 14, 0.9 * k)
+					ring(CFrame.lookAt(from, from + d1), 0.6 * k, 3 * k, 0.9, SMOKE, 12, 0.8 * k, true, 4 * k)
+					glint(function() return pouchOf(rig) or from end, 6 * k, 0.22, 0)
 					Fx.heroSound(heroId, "s2", from, 1.4)
 					fire({ from = from, to = to, dur = dur, size = 1.1 * k, color = GOLD, w = 0.55 * k, c1 = GOLD, c2 = AMBER, life = 0.3, onHit = function(at)
 						local g = ground(at)
-						burstPetals(g + V(0, 1, 0), 26, 24, FLOWER, 0.6)
-						ring(groundCF(g), 0.6, s.r * 2, 0.4, GOLD, 18, 1.2)
-						cracks(g, 6, s.r * 1.2, 1.6)
-						kit.puff(g + V(0, 1, 0), 20, { color = GOLD, color2 = LIP, size = 0.6, life = 0.5, speed = 30 })
-						Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 4 or 8, 36, SLATE, 0.8)
-						kit.light(g + V(0, 2, 0), GOLD, 40, 6, 0.45)
+						-- взрыв: огненный шар, грибок дыма, кольца, рикошеты во все стороны
+						local r1 = s.r
+						for n = 1, LOW and 3 or 6 do
+							local q = take("petal", newPetal)
+							local a, up = n * 2.4, n / 6
+							q.Color, q.Material, q.Transparency = n % 3 == 0 and hex("FFF2C2") or n % 3 == 1 and GOLD or FLAME, NEON, 0.05
+							q.CFrame, q.Size = CF(g + V(0, 0.8, 0)), Vector3.one * r1 * 0.5
+							tween(q, 0.32, { Size = Vector3.one * r1 * (1.35 - 0.5 * up), CFrame = CF(g + V(math.cos(a) * r1 * 0.5, 0.8 + up * r1 * 1.1, math.sin(a) * r1 * 0.5)) }, Enum.EasingStyle.Quad)
+							task.delay(0.16, tween, q, 0.22, { Transparency = 1 })
+							task.delay(0.42, give, "petal", q)
+						end
+						dust(g + V(0, 2, 0), 16, 2.2, 1.2)
+						ring(groundCF(g), 0.6, r1 * 2, 0.4, GOLD, 18, 1.2)
+						ring(CF(g + V(0, 1.5, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r1 * 0.4, r1 * 1.2, 1.1, SMOKE, 12, 1.3, true, -6)
+						cracks(g, 6, r1 * 1.2, 1.6)
+						mark(g, r1 * 0.9, CRACK, 0.2, 2.2)
+						ricochet(g + V(0, 0.6, 0), from, LOW and 6 or 14, 2)
+						kit.puff(g + V(0, 1, 0), 20, { color = GOLD, color2 = FLAME, size = 0.6, life = 0.5, speed = 34 })
+						Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 4 or 8, 40, SLATE, 0.9)
+						kit.light(g + V(0, 2, 0), FLAME, 46, 8, 0.45)
 						Fx.addShake(0.7, g)
 						if focus then
 							Fx.stopUntil = os.clock() + 0.05
@@ -1132,18 +1259,30 @@ return function(Fx, part, tween, Blade)
 					end
 					return
 				end
-				kit.puff(from, 2, { color = GOLD, size = 0.25, life = 0.15, speed = 12 })
+				kit.puff(from, 3, { color = GOLD, size = 0.3, life = 0.15, speed = 14 })
+				if not LOW or i % 2 == 1 then
+					glint(function() return pouchOf(rig) or from end, 1.7 * k, 0.08, 0)
+				end
+				if i % 4 == 1 then
+					-- дымное колечко от рогатки
+					local d1 = (to - from).Magnitude > 0.1 and (to - from).Unit or V(0, -1, 0)
+					ring(CFrame.lookAt(from, from + d1), 0.25 * k, 1.1 * k, 0.45, SMOKE, 8, 0.3 * k, true, 2.2 * k)
+				end
 				if i % 2 == 1 then
 					Fx.heroSound(heroId, "p3", from, 1.7 + 0.5 * i / n)
 				end
-				fire({ from = from, to = to, dur = dur, size = 0.32 * k, color = AMBER, w = 0.12 * k, c1 = PALE, c2 = AMBER, life = 0.12, onHit = function(at)
-					kit.puff(at + V(0, 0.3, 0), 4, { color = GOLD, color2 = LIME, size = 0.3, life = 0.22, speed = 16 })
+				fire({ from = from, to = to, dur = dur, size = 0.5 * k, color = hex("FFF6D8"), w = 0.36 * k, c1 = hex("FFFFFF"), c2 = AMBER, life = 0.2, onHit = function(at)
+					kit.puff(at + V(0, 0.3, 0), 5, { color = GOLD, color2 = FLAME, size = 0.4, life = 0.25, speed = 20 })
+					if i % 2 == 0 then
+						dust(at + V(0, 0.4, 0), 2, 0.7, 0.6)
+					end
 					local d = take("disc", newDisc)
 					d.Color, d.Material, d.Size, d.CFrame, d.Transparency = AMBER, NEON, V(0.05, 0.4, 0.4), flatAt(at + V(0, 0.12, 0)), 0.2
-					tween(d, 0.14, { Size = V(0.05, s.r * 1.5, s.r * 1.5), Transparency = 1 })
-					task.delay(0.16, give, "disc", d)
+					tween(d, 0.18, { Size = V(0.05, s.r * 2.1, s.r * 2.1), Transparency = 1 })
+					task.delay(0.2, give, "disc", d)
 					if not LOW or i % 2 == 0 then
-						Fx.chunks(at + V(0, 0.4, 0), BARK2, 1, 18, WOOD, 0.35)
+						Fx.chunks(at + V(0, 0.4, 0), STEEL, 1, 18, METAL, 0.25)
+						ricochet(at + V(0, 0.2, 0), from, (LOW or i % 2 == 0) and 1 or 2, 1)
 					end
 					if i % 3 == 0 then
 						Fx.heroSound(heroId, "h3", at, rng:NextNumber(1.1, 1.5))
@@ -1170,6 +1309,7 @@ return function(Fx, part, tween, Blade)
 
 	function Garden.step(dt)
 		stepHeld()
+		stepGlints(dt)
 		stepShots(dt)
 		stepPetals(dt)
 		stepRings(dt)

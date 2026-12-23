@@ -1,5 +1,5 @@
--- ПРИЛИВ SELKA: притяжение луны. needles (блоки вверх, в частицы и иглами вниз), shoal (высосал камни и швырнул),
--- skerry (летает на скале), moonfall (4 шага, меч, разрез, падает луна).
+-- ГРАВИТАЦИЯ SELKA: чёрное и густо-фиолетовое с раскалёнными белыми краями. needles (тяжесть вдавила землю, обломки повисли и упали копьями),
+-- shoal (камни сжались в чёрный шар с белым кольцом), skerry (вырвал плиту и летит на ней), moonfall (4 шага, меч, разрез, падает метеор; в катсцене луна).
 -- Почти всё живёт в списке acts: функция вызывается каждый кадр, пока не выйдет срок, потом детали уходят в пул.
 -- Время ударов берём из фигур сервера и чисел SkillShapes, позу рисует Rig:dance. На телефоне частей вдвое меньше.
 return function(Fx, part, tween, Blade)
@@ -10,8 +10,8 @@ return function(Fx, part, tween, Blade)
 	local hex = Color3.fromHex
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON, SLATE, ROCK, FIELD, GLASS = Enum.Material.Neon, Enum.Material.Slate, Enum.Material.Rock, Enum.Material.ForceField, Enum.Material.Glass
-	local WHITE, VIOLET, GRAPE, DEEP, NIGHT = hex("FBF4FF"), hex("A24BFF"), hex("6A1FC9"), hex("3A0F7A"), hex("170A2E")
-	local ORCHID, LILAC, STEEL = hex("E27BFF"), hex("DDB8FF"), hex("9A86C8")
+	local WHITE, VIOLET, GRAPE, DEEP, NIGHT = hex("FFFAFF"), hex("8A35F5"), hex("5A16B8"), hex("2C0A62"), hex("0B0416")
+	local ORCHID, LILAC, STEEL = hex("BE62FF"), hex("E6CCFF"), hex("9A86C8")
 	local MOON, MARE, DUST = hex("D9CCF2"), hex("8672B0"), hex("8A7D9E")
 	local LOW = kit.QUALITY < 1
 	local HIDE = CF(0, 1e4, 0)
@@ -326,7 +326,8 @@ return function(Fx, part, tween, Blade)
 		local life = 0.5 + r * 0.012
 		ring(g, r * 0.08, r, life, VIOLET, { h = 1.2 * k, w = 1.0 * k, tr = 0.1 })
 		ring(g, r * 0.05, r * 0.86, life, LILAC, { h = 0.6 * k, w = 0.6 * k, delay = 0.06 })
-		ring(g, r * 0.05, r * 0.7, life * 1.1, DEEP, { h = 0.9 * k, w = 2.4 * k, delay = 0.13, tr = 0.35 })
+		ring(g, r * 0.05, r * 0.7, life * 1.1, DEEP, { h = 0.9 * k, w = 2.4 * k, delay = 0.13, tr = 0.2 })
+		ring(g, r * 0.08, r * 1.03, life, WHITE, { h = 0.35 * k, w = 0.22 * k, n = 12 })
 		dome(g, r * 0.1, r * 0.92, life, VIOLET)
 		dome(g, r * 0.05, r * 0.6, life * 0.8, LILAC, { delay = 0.08, tr = 0.3 })
 		if not LOW then
@@ -375,6 +376,35 @@ return function(Fx, part, tween, Blade)
 		end
 		kit.light(g + V(0, 3, 0), VIOLET, math.min(60, 12 + r * 1.6), 4 * k, 0.5)
 	end
+	-- ТЯЖЕСТЬ: чёрная линза падает и вдавливает землю, белая кромка схлопывается под ней, вниз хлещут тёмные струи
+	local function crush(g, r, life)
+		local lens, rim, glow = take("egg", NIGHT, 1, Enum.Material.SmoothPlastic), take("egg", WHITE, 1), take("egg", VIOLET, 1)
+		acting(life, "egg", { lens, rim, glow }, function(_, k)
+			local fall = math.min(1, k / 0.35)
+			local y = 6 * (1 - fall * fall) + 0.25
+			local w = r * 2 * (0.7 + 0.3 * fall)
+			local h = 1.6 * (1 - fall) + 0.35
+			local gone = ss(0.5, 1, k)
+			lens.Size, lens.CFrame, lens.Transparency = V(w, h, w), CF(g + V(0, y, 0)), 0.15 + 0.85 * gone
+			rim.Size, rim.CFrame, rim.Transparency = V(w * 1.05, h * 0.3, w * 1.05), CF(g + V(0, y, 0)), 0.1 + 0.9 * gone
+			glow.Size, glow.CFrame, glow.Transparency = V(w * 1.2, h * 0.7, w * 1.2), CF(g + V(0, y, 0)), 0.55 + 0.45 * gone
+		end)
+		local list, at = {}, {}
+		for i = 1, many(16) do
+			local a, d = rng:NextNumber(0, TAU), r * math.sqrt(rng:NextNumber(0.02, 0.9))
+			list[i] = take("egg", i % 3 == 0 and WHITE or i % 3 == 1 and GRAPE or NIGHT, 1, i % 3 == 2 and Enum.Material.SmoothPlastic or NEON)
+			at[i] = { g + V(math.cos(a) * d, 0, math.sin(a) * d), rng:NextNumber(0, 0.4), rng:NextNumber(4, 9) }
+		end
+		acting(life * 0.8, "egg", list, function(_, k)
+			for i, q in list do
+				local o = at[i]
+				local u = math.clamp((k - o[2]) / (1 - o[2]) * 1.4, 0, 1)
+				q.Size = V(0.16, o[3] * math.sin(u * PI) + 0.05, 0.16)
+				q.CFrame = CF(o[1] + V(0, 9 * (1 - u * u), 0))
+				q.Transparency = (u <= 0 or u >= 1 or close(q.CFrame.Position, 4)) and 1 or 0.15
+			end
+		end)
+	end
 	-- экран: тряска всем рядом, остальное только своему
 	local function feel(pos, shake, stop, focus)
 		Fx.addShake(shake, pos)
@@ -388,19 +418,22 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 
-	-- ГЛЫБА: ком из камней, в щелях светится фиолетовый. at(t): место и размер, nil = конец
+	-- ЧЁРНЫЙ ШАР: камни вдавлены в чёрное ядро, вокруг тонкое раскалённое кольцо и линза воздуха. at(t): место и размер, nil = конец
 	local function boulder(at, o)
 		o = o or {}
 		local color, mat = o.color or hex("A08A66"), o.mat or SLATE
 		local rocks, veins, info = {}, {}, {}
 		for i = 1, LOW and 8 or 18 do
-			rocks[i] = take("box", color:Lerp(rng:NextNumber() < 0.5 and WHITE or NIGHT, rng:NextNumber(0, 0.25)), 0, i % 4 == 0 and ROCK or mat)
-			info[i] = { rng:NextUnitVector(), rng:NextNumber(0.38, 0.62), rng:NextNumber(0, 6) }
+			rocks[i] = take("box", color:Lerp(NIGHT, rng:NextNumber(0.55, 0.9)), 0, i % 4 == 0 and ROCK or mat)
+			info[i] = { rng:NextUnitVector(), rng:NextNumber(0.3, 0.5), rng:NextNumber(0, 6) }
 		end
 		for i = 1, LOW and 3 or 7 do
 			veins[i] = take("egg", i % 2 == 0 and LILAC or VIOLET)
 		end
-		local core = take("egg", VIOLET)
+		local core = take("egg", NIGHT, 0, Enum.Material.SmoothPlastic)
+		-- кольца: белое тонкое, фиолетовое шире. bend: стеклянный шар, через него мир чуть кривится
+		local discs = { take("egg", WHITE), take("egg", VIOLET), take("egg", WHITE) }
+		local bend, halo = take("ball", LILAC, 0.8, GLASS), take("ball", VIOLET, 0, FIELD)
 		local spin = CF()
 		act(12, function(t, _, dt)
 			local pos, s = at(t)
@@ -409,7 +442,15 @@ return function(Fx, part, tween, Blade)
 			end
 			s = math.max(0.05, s)
 			spin = ANG(dt * 2.2, dt * 3.1, 0) * spin
-			core.Size, core.CFrame = Vector3.one * s * (0.74 + 0.05 * math.sin(t * 17)), CF(pos)
+			core.Size, core.CFrame = Vector3.one * s * (0.94 + 0.04 * math.sin(t * 17)), CF(pos)
+			for i, q in discs do
+				local wide = s * (i == 2 and 1.95 or 1.62) * (1 + 0.04 * math.sin(t * 23 + i))
+				q.Size = V(wide, s * (i == 2 and 0.1 or 0.05), wide)
+				q.CFrame = CF(pos) * (i == 3 and ANG(1.25, t * 3, 0) or ANG(0.35, 0, 0.3 + 0.1 * math.sin(t * 2)) * ANG(0, t * 6, 0))
+				q.Transparency = i == 2 and 0.45 or 0.05
+			end
+			bend.Size, bend.CFrame = Vector3.one * s * (2.1 + 0.08 * math.sin(t * 9)), CF(pos)
+			halo.Size, halo.CFrame = Vector3.one * s * 1.7, CF(pos)
 			for i, q in rocks do
 				local d = info[i]
 				q.Size = V(1, 0.8, 0.9) * s * d[2]
@@ -423,6 +464,11 @@ return function(Fx, part, tween, Blade)
 			Fx.keepGlow(0.2, pos)
 		end, function()
 			give("egg", core)
+			give("ball", bend)
+			give("ball", halo)
+			for _, q in discs do
+				give("egg", q)
+			end
 			for _, q in rocks do
 				give("box", q)
 			end
@@ -467,15 +513,15 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- ИГЛА: белая сердцевина, фиолетовое тело, розово-сиреневое кольцо. cf: остриё смотрит вниз по -Y
+	-- КОПЬЁ: чёрное каменное тело, раскалённое белое остриё и кромка, фиолетовая оболочка. cf: остриё смотрит вниз по -Y
 	local function newNeedle()
-		return { take("egg", WHITE, 1), take("egg", VIOLET, 1), take("egg", ORCHID, 1) }
+		return { take("egg", WHITE, 1), take("egg", NIGHT, 1, SLATE), take("egg", VIOLET, 1) }
 	end
 	local function setNeedle(p, tip, dir, len, w, tr)
 		local cf = along(tip - dir * len * 0.5, dir)
-		p[1].Size, p[1].CFrame, p[1].Transparency = V(w * 0.45, len * 1.02, w * 0.45), cf, tr
-		p[2].Size, p[2].CFrame, p[2].Transparency = V(w, len * 0.86, w), cf, 0.35 + 0.65 * tr
-		p[3].Size, p[3].CFrame, p[3].Transparency = V(w * 1.9, w * 0.45, w * 1.9), along(tip - dir * len * 0.72, dir), tr
+		p[1].Size, p[1].CFrame, p[1].Transparency = V(w * 0.62, len * 1.04, w * 0.62), cf, tr
+		p[2].Size, p[2].CFrame, p[2].Transparency = V(w * 1.15, len * 0.84, w * 0.75), along(tip - dir * len * 0.58, dir), tr
+		p[3].Size, p[3].CFrame, p[3].Transparency = V(w * 1.7, len * 1.02, w * 1.7), cf, 0.72 + 0.28 * tr
 	end
 
 	-- меч-стрелка: ромбовидный клинок, половина фиолетовая, половина орхидея, гарда-кольцо с крошечной луной
@@ -557,14 +603,22 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- ЛУНА: светлый камень с тёмными морями и кратерами, фиолетовые трещины, впереди раскалённая корона, сзади хвост
-	-- from -> to за life секунд, R радиус
-	local function moonDrop(from, to, R, life, heroId, silent)
-		local ball = take("ball", MOON, 0, SLATE)
+	-- from -> to за life секунд, R радиус. meteor: в мире это чёрная горящая глыба, в катсцене остаётся луна
+	local function moonDrop(from, to, R, life, heroId, silent, meteor)
+		R *= meteor and 1.15 or 1
+		local ball = take("ball", meteor and hex("1C1028") or MOON, 0, meteor and ROCK or SLATE)
+		local lumps = {}
+		if meteor then
+			for i = 1, LOW and 6 or 12 do
+				lumps[i] = { take("box", i % 3 == 0 and hex("33204A") or hex("150A20"), 0, ROCK), rng:NextUnitVector(), rng:NextNumber(0.7, 1.1), rng:NextNumber(0, 6) }
+			end
+		end
 		local spots, info = {}, {}
 		for i = 1, LOW and 9 or 22 do
 			local d = rng:NextUnitVector()
 			local seam = i % 3 == 0
-			spots[i] = take("egg", seam and VIOLET or i % 3 == 1 and MARE or hex("B6A3DA"), 0, seam and NEON or SLATE)
+			seam = seam or meteor ~= nil and meteor
+			spots[i] = take("egg", seam and (meteor and i % 3 == 1 and WHITE or meteor and i % 3 == 2 and ORCHID or VIOLET) or i % 3 == 1 and MARE or hex("B6A3DA"), 0, seam and NEON or SLATE)
 			info[i] = { d, seam, rng:NextNumber(0.2, 0.5) }
 		end
 		local shell, tails = {}, {}
@@ -594,7 +648,11 @@ return function(Fx, part, tween, Blade)
 				local at = CF(pos) * spin * CF(d * R * 0.96)
 				q.CFrame = seam and at * ANG(i, i * 1.7, 0) or CF(at.Position) * (along(Vector3.zero, spin:VectorToWorldSpace(d))).Rotation
 			end
-			local hot = ss(0.25, 0.8, k)
+			for i, e in lumps do
+				e[1].Size = V(1, 0.8, 0.9) * R * e[3]
+				e[1].CFrame = CF(pos) * spin * CF(e[2] * R * 0.62) * ANG(e[4], e[4] * 2, 0)
+			end
+			local hot = meteor and ss(0, 0.3, k) or ss(0.25, 0.8, k)
 			for i, e in shell do
 				local s = R * 2 * e[2] * (1 + 0.03 * math.sin(t * 40 + i * 2))
 				e[1].Size = V(s, s * (0.9 + 0.12 * i), s)
@@ -603,7 +661,7 @@ return function(Fx, part, tween, Blade)
 			end
 			for _, e in tails do
 				local wob = n1(e[5], t * 5)
-				local len = R * (2 + 5 * e[4]) * hot * (1 + 0.25 * wob)
+				local len = R * (2 + (meteor and 7 or 5) * e[4]) * hot * (1 + 0.25 * wob)
 				local side = CFrame.lookAt(Vector3.zero, dir, math.abs(dir.Y) > 0.95 and Vector3.xAxis or UP)
 				local off = side * V(math.cos(e[2]) * R * e[3], math.sin(e[2]) * R * e[3], 0)
 				local q = e[1]
@@ -619,6 +677,9 @@ return function(Fx, part, tween, Blade)
 			give("ball", ball)
 			for _, q in spots do
 				give("egg", q)
+			end
+			for _, e in lumps do
+				give("box", e[1])
 			end
 			for _, e in shell do
 				give("egg", e[1])
@@ -637,7 +698,7 @@ return function(Fx, part, tween, Blade)
 		end)
 	end
 	-- удар луны. r: радиус воронки, k: сила
-	local function moonHit(g, r, k)
+	local function moonHit(g, r, k, meteor)
 		flash(g + V(0, r * 0.2, 0), r * 1.5, 0.75, 0.9)
 		column(g, r * 0.62, r * 4.2, 1.5, LILAC)
 		column(g, r * 0.3, r * 5.5, 1.1, VIOLET)
@@ -650,7 +711,7 @@ return function(Fx, part, tween, Blade)
 		cracks(g, 18, r * 1.7, 5)
 		crown(g, r * 0.8, 20, r * 0.42, 4.4)
 		burstRocks(g, 46, 46 * math.sqrt(k), 2.3 * k, { r = r * 0.6, life = 2.6, up = 1.1 })
-		burstRocks(g, 26, 38 * math.sqrt(k), 1.9 * k, { r = r * 0.5, life = 3, color = MOON, mat = SLATE, up = 1.3 })
+		burstRocks(g, 26, 38 * math.sqrt(k), 1.9 * k, { r = r * 0.5, life = 3, color = meteor and hex("241634") or MOON, mat = SLATE, up = 1.3 })
 		-- стена пыли катится во все стороны и поднимается
 		local list, info = {}, {}
 		for i = 1, LOW and 12 or 28 do
@@ -671,7 +732,7 @@ return function(Fx, part, tween, Blade)
 		for i = 1, many(12) do
 			local a, d = i * 2.4, r * 0.55 * math.sqrt(i / 12)
 			local at = ground(g + V(math.cos(a) * d, 0, math.sin(a) * d))
-			local q, lit = take("box", MOON, 0, SLATE), take("box", VIOLET)
+			local q, lit = take("box", meteor and hex("1C1028") or MOON, 0, meteor and ROCK or SLATE), take("box", meteor and i % 2 == 0 and WHITE or VIOLET)
 			local s = r * rng:NextNumber(0.1, 0.22)
 			local cf = CF(at + V(0, s * 0.3, 0)) * ANG(rng:NextNumber(-0.7, 0.7), a, rng:NextNumber(-0.7, 0.7))
 			q.CFrame, lit.CFrame = cf, cf
@@ -699,11 +760,11 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- СКАЛА, на которой летает герой. Плоский верх с мхом и лужицей, снизу сталактиты и корни, фиолетовые жилы, ракушки, руны по кругу
+	-- СКАЛА, на которой летает герой: вырванный из земли пласт. Сверху грунт, снизу клинья и корни, по разлому белая раскалённая кромка, руны по кругу
 	local rides = {}
 	local function buildRock()
 		local list = {}
-		local grey, dark, light = hex("746C8C"), hex("463C60"), hex("938AAC")
+		local grey, dark, light = hex("5E5672"), hex("2C2440"), hex("7D7494")
 		local function add(size, cf, color, mat, o)
 			o = o or {}
 			local q = part(size, HIDE, color, o.tr or 0, o.shape, mat or SLATE, o.wedge and "WedgePart" or nil)
@@ -739,18 +800,18 @@ return function(Fx, part, tween, Blade)
 			local s = 0.6 + 0.5 * ((i * 0.43) % 1)
 			add(V(s, s * 0.7, s * 0.9), CF(math.cos(a) * 3.0, -0.02, math.sin(a) * 3.0) * ANG(0.2, a, 0.25), i % 3 == 0 and light or grey, ROCK)
 		end
-		-- мох, лужица, водоросли
+		-- вырванный пласт: сверху трава и земля с того места, по краю рваные корни
 		for i, o in { { -1.5, 1.2, 1.9 }, { 1.7, 0.9, 1.5 }, { 0.4, -1.9, 1.6 } } do
-			add(V(o[3], 0.16, o[3] * 0.75), CF(o[1], 0.0, o[2]) * ANG(0, i, 0), i == 2 and hex("8A55C4") or hex("6B3FA6"), Enum.Material.Grass, { egg = true })
+			add(V(o[3], 0.16, o[3] * 0.75), CF(o[1], 0.0, o[2]) * ANG(0, i, 0), i == 2 and hex("6A5A48") or hex("4E4238"), Enum.Material.Ground, { egg = true })
 		end
-		add(V(1.5, 0.1, 1.0), CF(1.0, 0.0, -1.1) * ANG(0, 0.6, 0), hex("C79BFF"), GLASS, { egg = true, tr = 0.25 })
-		for i = 1, LOW and 2 or 5 do
+		for i = 1, LOW and 3 or 7 do
 			local a = i * 1.9
-			add(V(0.18, 1.5 + 0.2 * (i % 3), 0.1), CF(math.cos(a) * 3.0, -1.4, math.sin(a) * 3.0) * ANG(0, -a, 0.12), hex("53308A"), Enum.Material.Grass)
+			add(V(0.13, 1.3 + 0.35 * (i % 3), 0.13), CF(math.cos(a) * 2.8, -1.5, math.sin(a) * 2.8) * ANG(0.25 * (i % 2 * 2 - 1), -a, 0.3), hex("3A2A20"), Enum.Material.Wood)
 		end
-		-- ракушки и морская звезда
-		for i, a in { 0.7, 2.9, 4.6 } do
-			add(V(0.5, 0.42, 0.3), CF(math.cos(a) * 2.75, -0.7, math.sin(a) * 2.75) * ANG(0, -a, 0), i == 2 and hex("F0B0FF") or hex("E6DAFA"), Enum.Material.SmoothPlastic, { egg = true })
+		-- раскалённая кромка разлома
+		for i = 1, LOW and 6 or 12 do
+			local a = i / (LOW and 6 or 12) * TAU
+			add(V(0.1, 0.12, 1.35), CF(math.cos(a) * 3.12, -0.95 + 0.14 * (i % 2), math.sin(a) * 3.12) * ANG(0, -a, 0) * ANG(0.12 * (i % 2 * 2 - 1), 0, 0), WHITE, NEON)
 		end
 		-- фиолетовые жилы: ломаные по бокам, ярче к низу
 		for i = 1, LOW and 5 or 10 do
@@ -888,7 +949,7 @@ return function(Fx, part, tween, Blade)
 					ring(at, 5.5, 1.2, 0.6, VIOLET, { h = 0.3, w = 0.5, n = 10, tr = 0.3 })
 					ring(at + V(0, v.h * 0.45, 0), 3.2, 1, 0.55, LILAC, { h = 0.18, w = 0.3, n = 8, tr = 0.4, delay = 0.12 })
 					if rng:NextNumber() < 0.6 then
-						fling(feet + V(rng:NextNumber(-2, 2), -4, rng:NextNumber(-2, 2)), V(0, -4, 0), 0.4, hex("746C8C"), SLATE, { floor = v.gy, life = 1 })
+						fling(feet + V(rng:NextNumber(-2, 2), -4, rng:NextNumber(-2, 2)), V(0, -4, 0), 0.4, hex("5E5672"), SLATE, { floor = v.gy, life = 1 })
 					end
 				end
 			end
@@ -905,7 +966,7 @@ return function(Fx, part, tween, Blade)
 				-- скала разлетается
 				boom(g, v.r * 0.95, 1.55)
 				crown(g, v.r * 0.5, 8, 3.4, 2.4)
-				burstRocks(g, 18, 34, 2, { r = 2.5, color = hex("746C8C"), mat = SLATE, life = 2.3 })
+				burstRocks(g, 18, 34, 2, { r = 2.5, color = hex("5E5672"), mat = SLATE, life = 2.3 })
 				task.delay(0.14, pulse, g, v.r * 2.5, 1.2, { light = true })
 				feel(g, 1.15, 0.08, v.focus)
 				Fx.heroSound(v.heroId, "h3", g)
@@ -1027,6 +1088,7 @@ return function(Fx, part, tween, Blade)
 		local s1 = shapes[1]
 		local g = ground(s1.a)
 		local k = math.clamp(s1.r / 6.5, 0.8, 2)
+		crush(g, s1.r * 1.15, 0.6)
 		flash(g + V(0, 0.6, 0), s1.r * 0.7, 0.32)
 		pulse(g, s1.r * 2.3, 1.25 * k, { stones = 20 })
 		task.delay(0.12, pulse, g, s1.r * 1.7, 0.8 * k, { light = true })
@@ -1248,6 +1310,7 @@ return function(Fx, part, tween, Blade)
 			boom(at, b.r, 1.5 * k)
 			burstRocks(at, 16, 38, 2.2 * k, { color = color, mat = mat, r = 2, life = 2.2 })
 			task.delay(0.1, pulse, at, b.r * 2.6, 1 * k, { light = true })
+			crush(at, b.r * 0.9, 0.45)
 			feel(at, 1.1, 0.09, focus)
 			Fx.heroSound(heroId, "h2", at)
 		end)
@@ -1338,7 +1401,33 @@ return function(Fx, part, tween, Blade)
 			end
 		end
 		if alive(rig) then
-			needleBlade(rig, S.MoonDraw - 0.25, S.MoonSheath + 0.05)
+			-- у героя с тростью клинок настоящий (Crew.luau), по нему бежит только свет
+			if rig.crewOn and rig.blades then
+				local steel = rig.blades.R[1]
+				local z = steel.Size.Z / 2
+				at(S.MoonDraw - 0.1, function()
+					if rig.dead then
+						return
+					end
+					local tr = kit.trail(steel, V(0, 0, z * 0.6), V(0, 0, -z), WHITE, VIOLET, 0.3, 0.1)
+					act(S.MoonSheath - S.MoonDraw + 0.1, function()
+						if rig.dead then
+							return true
+						end
+						steel.Color, steel.Material = LILAC, NEON
+					end, function()
+						-- модель убрали (SKIP): вместе с ней ушёл и след
+						if not rig.dead then
+							rig:glow(nil)
+							for _, o in tr do
+								o:Destroy()
+							end
+						end
+					end)
+				end)
+			else
+				needleBlade(rig, S.MoonDraw - 0.25, S.MoonSheath + 0.05)
+			end
 		end
 		at(S.MoonDraw - 0.7, function()
 			if quiet() or not alive(rig) then
@@ -1419,7 +1508,7 @@ return function(Fx, part, tween, Blade)
 		at(moon.t - FALL, function()
 			local g = ground(moon.a)
 			local sky = g + (moon.from or moon.d * 26 + V(18, 120, 0))
-			moonDrop(sky, g + V(0, R * 0.25, 0), R, FALL, heroId, quiet())
+			moonDrop(sky, g + V(0, R * 0.25, 0), R, FALL, heroId, quiet(), size == 1)
 			if not quiet() then
 				-- тень и сжимающееся кольцо: сюда упадёт
 				for i = 0, 3 do
@@ -1435,7 +1524,7 @@ return function(Fx, part, tween, Blade)
 				crown(g, moon.r * 0.8, 16, moon.r * 0.36, 4.4)
 				return
 			end
-			moonHit(g, moon.r, size > 1 and 1.35 or 1)
+			moonHit(g, moon.r, size > 1 and 1.35 or 1, size == 1)
 			feel(g, 1.2, 0.1, focus)
 			Fx.addShake(1.2)
 			Fx.heroSound(heroId, "h4", g)
