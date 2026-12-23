@@ -13,7 +13,7 @@
 - [x] Tazo, Three-Blade Swordsman
 - [x] Tilda, Storm Navigator
 - [x] Rukko, Flame-Kick Cook
-- [ ] Skarn, Phantom Musician
+- [x] Skarn, Phantom Musician
 - [ ] Катсцена Twin Leviathans
 
 ## Готово

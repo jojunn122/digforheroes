@@ -2400,9 +2400,11 @@ function Rig:step(dt, feet, speed)
 			J.vane = J.staff * CF(0, 6.25 * s, 0) * CFrame.Angles(0, math.sin(ph * 0.31) * 1.3, 0)
 		end
 		-- фонарь висит на поясе, а в крике плавно переходит в поднятую руку
-		local belt = torso * CF(0.62 * s, -0.8 * s, -0.84 * s)
-		local up = pose and pose.up or 0
-		J.lantern = up > 0 and belt:Lerp(root.Rotation + (J.armL * CF(0, -1.75 * s, 0)).Position, up) or belt
+		if not self.crewOn then
+			local belt = torso * CF(0.62 * s, -0.8 * s, -0.84 * s)
+			local up = pose and pose.up or 0
+			J.lantern = up > 0 and belt:Lerp(root.Rotation + (J.armL * CF(0, -1.75 * s, 0)).Position, up) or belt
+		end
 		if self.blades and not self.crewOn then
 			local q = pose or REST
 			J.back, J.hip = J.cape, torso

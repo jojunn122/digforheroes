@@ -762,4 +762,108 @@ return function(Rig, tools)
 			K(L3 + 1.95, { yaw = TAU, flip = -TAU, y = -0.05, lean = -0.07, tw = 0.1, aL = -0.12, oL = 0.24, eL = 0.92, iL = 1.2, aR = -0.12, oR = 0.24, eR = 0.92, iR = 1.2, sL = 0.12, sR = 0.16, lR = 0.16, kR = 0.14 }),
 		}
 	end
+
+	---------------------------------------------------------------------------
+	-- SKARN, Phantom Musician: стоит с тростью, покачивается и отбивает такт носком. ЛКМ: выхватил клинок из трости и колет.
+	-- Клинок в правой руке, пустая трость в левой. Фонарь появляется только в Lantern Wail
+	ITEMS.skarn = { handR = { draw = true }, lantern = { wail = true } }
+	GRIPS.skarn = { rest = "R", draw = "LR", wail = "R" }
+	AFTER.skarn = { 1.2, "draw" }
+	-- стойка фехтовальщика: клинок вперёд, трость за спиной
+	local function guard(P)
+		P.aR, P.oR, P.eR, P.iR, P.wpR, P.wyR = 0.7, 0.2, 1.05, 0, 0.3, 0.12
+		P.aL, P.oL, P.eL, P.iL, P.wpL, P.wyL = -0.5, 0.45, 0.9, 0.3, -0.5, 2.7
+		return P
+	end
+	IDLE.skarn = function(self, ph)
+		local b, beat = math.sin(ph * 0.9), math.sin(ph * 1.8)
+		local P = {
+			y = -0.03 + 0.02 * b, lean = 0.03 + 0.015 * b, head = 0.02 - 0.05 * math.max(0, beat), tw = -0.06 + 0.04 * b, roll = 0.035 * b, sL = 0.1, sR = 0.12, lL = 0.02, lR = 0.2, kR = 0.12, fR = -0.3 * math.max(0, beat),
+			aL = 0.12 + 0.03 * b, oL = 0.2, eL = 0.35, iL = 0.2, aR = 0.3 + 0.01 * b, oR = 0.24, eR = 0.62, iR = 0, wpR = -1.5, wyR = 0,
+		}
+		if self.held == "draw" then
+			P.lL, P.lR, P.kR, P.fR = -0.24, 0.3, 0, 0
+			P.y -= 0.08
+			return guard(P)
+		end
+		return P
+	end
+	WALK.skarn = function(self, w, _, sw)
+		if self.held == "draw" then
+			return guard(w)
+		end
+		-- трость в опущенной руке, концом вперёд и вниз
+		w.aR, w.oR, w.eR = 0.35 * sw, 0.24, 0.7
+		w.wpR, w.wyR = -0.55 + 0.25 * sw, 0
+		return w
+	end
+	JAB.skarn = function(_, side)
+		-- два укола подряд: в корпус и повыше
+		local up = side > 0 and 0 or 0.22
+		return {
+			K(0, { y = -0.08, lean = -0.06, tw = -0.55, aR = 0.5, oR = 0.2, eR = 1.75, wpR = 0.05 + up, wyR = 0.1, lL = -0.2, lR = 0.3, sL = 0.12, sR = 0.12, aL = -0.3, oL = 0.4, eL = 0.9, wpL = -0.5, wyL = 2.7 }),
+			K(0.07, { y = -0.28, z = -0.2, lean = 0.24, tw = 0.62, head = -0.06, aR = 1.5 + up, oR = -0.12, eR = 0.02, wpR = 0.02 + up, wyR = 0, lL = -0.6, lR = 0.72, sL = 0.14, sR = 0.1, aL = -0.9, oL = 0.6, eL = 0.5, wpL = -0.2, wyL = 2.6 }),
+			K(0.13, { y = -0.3, z = -0.24, lean = 0.27, tw = 0.66, head = -0.06, aR = 1.5 + up, oR = -0.14, eR = 0, wpR = 0.02 + up, wyR = 0, lL = -0.62, lR = 0.76, sL = 0.14, sR = 0.1, aL = -0.95, oL = 0.6, eL = 0.5, wpL = -0.2, wyL = 2.6 }),
+			K(0.24, { y = -0.14, lean = 0.08, tw = 0.1, aR = 0.95, oR = 0.1, eR = 0.8, wpR = 0.2, wyR = 0.08, lL = -0.32, lR = 0.4, sL = 0.12, sR = 0.12, aL = -0.6, oL = 0.45, eL = 0.8, wpL = -0.45, wyL = 2.7 }),
+		}
+	end
+	MAKE.skarn = function(self)
+		self.back, self.holdArm, self.up = true, "R", 0
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0.07 * self.scale, -z * 0.2), V(0, -0.05 * self.scale, -z), "FFFFFF", "9A6AE0", 0.12)
+	end
+	STEP.skarn = function(self, _, _, G)
+		local s, J = self.scale, self.frames
+		-- трость: в правой, а когда клинок вынут, в левой
+		J.cane = self.held == "draw" and J.handL or J.handR
+		-- фонарь висит в левой кисти и чуть качается
+		J.lantern = CF((G.fistL * CF(0, -GRIP * s, 0)).Position) * J.root.Rotation * ANG(0.08 * math.sin(self.phase * 3), 0, 0.12 * math.sin(self.phase * 2.3))
+	end
+	-- Frostbite Lunge: отвёл клинок к плечу, один длинный выпад, замер и щёлкнул клинком обратно в трость
+	function DANCES.lunge(w)
+		return {
+			hold = { 0.03, w + 0.72, "draw" }, free = w + 0.45,
+			K(0, { sL = 0.1, sR = 0.12, aR = 0.6, eR = 1.2, wpR = 0, aL = 0.3, eL = 0.8, wpL = -0.8, wyL = 0.4 }),
+			K(w * 0.75, { y = -0.4, z = 0.35, lean = -0.08, tw = -0.75, head = 0.08, aR = 0.9, oR = 0.35, eR = 2.1, wpR = 0.02, wyR = 0.05, aL = 1.2, oL = -0.1, eL = 0.35, wpL = 0.1, wyL = 0.2, lL = -0.5, lR = 0.4, sL = 0.16, sR = 0.12 }),
+			K(w - 0.02, { y = -0.46, z = 0.4, lean = -0.1, tw = -0.85, head = 0.08, aR = 0.9, oR = 0.35, eR = 2.2, wpR = 0.02, wyR = 0.05, aL = 1.25, oL = -0.1, eL = 0.3, wpL = 0.1, wyL = 0.2, lL = -0.55, lR = 0.42, sL = 0.16, sR = 0.12 }),
+			K(w + 0.05, { y = -0.55, z = -1.0, lean = 0.42, tw = 0.75, head = -0.12, aR = 1.6, oR = -0.15, eR = 0, wpR = 0, wyR = 0, aL = -1.1, oL = 0.6, eL = 0.2, wpL = 0.1, wyL = 2.8, lL = -0.95, lR = 1.05, sL = 0.14, sR = 0.08 }),
+			K(w + 0.38, { y = -0.55, z = -1.0, lean = 0.4, tw = 0.78, head = -0.1, aR = 1.58, oR = -0.15, eR = 0, wpR = 0, wyR = 0, aL = -1.05, oL = 0.6, eL = 0.25, wpL = 0.1, wyL = 2.8, lL = -0.92, lR = 1.02, sL = 0.14, sR = 0.08 }),
+			-- клинок входит в трость перед собой
+			K(w + 0.68, { y = -0.05, z = -0.1, lean = 0.05, tw = 0, head = -0.12, aR = 0.95, oR = 0.1, eR = 1.3, iR = 0.5, wpR = 0, wyR = 1.45, aL = 0.95, oL = 0.1, eL = 1.3, iL = 0.5, wpL = 0, wyL = 1.5, lL = -0.05, lR = 0.15, sL = 0.1, sR = 0.12 }),
+			K(w + 1.0, { sL = 0.1, sR = 0.12, lR = 0.2, kR = 0.12, aR = 0.3, oR = 0.24, eR = 0.62, wpR = -1.45, aL = 0.12, oL = 0.2, eL = 0.35 }),
+		}
+	end
+	-- Glacier Spikes: клинок к небу, поворот кисти, удар остриём в землю с колена
+	function DANCES.spikes(w)
+		return {
+			hold = { 0.04, w + 0.95, "draw" }, free = w + 0.6,
+			K(0, { sL = 0.1, sR = 0.12, aR = 0.6, eR = 1.2, wpR = 0.4, aL = 0.3, eL = 0.8, wpL = -0.8, wyL = 0.4 }),
+			K(w * 0.6, { y = 0.05, lean = -0.18, tw = -0.15, head = 0.24, aR = 2.8, oR = 0.15, eR = 0.25, wpR = 1.5, aL = 0.6, oL = 0.9, eL = 0.5, wpL = -0.2, wyL = 1.3, lL = -0.12, lR = 0.15, sL = 0.15, sR = 0.15 }),
+			K(w * 0.88, { y = 0.45, lean = -0.24, tw = -0.15, head = 0.2, aR = 2.75, oR = 0.1, eR = 0.7, wpR = -1.35, aL = 1.0, oL = 0.9, eL = 0.4, wpL = 0.2, wyL = 1.3, lL = -0.2, lR = 0.7, kL = 0.7, kR = 1.2, sL = 0.12, sR = 0.12 }),
+			K(w + 0.04, { y = -0.72, lean = 0.55, tw = 0.1, head = -0.15, aR = 1.05, oR = 0.0, eR = 0.35, wpR = -1.35, aL = -0.7, oL = 0.9, eL = 0.4, wpL = 0.1, wyL = 2.2, lL = -0.85, lR = 0.95, sL = 0.16, sR = 0.14 }),
+			K(w + 0.5, { y = -0.7, lean = 0.5, tw = 0.1, head = 0.05, aR = 1.05, oR = 0.0, eR = 0.4, wpR = -1.35, aL = -0.65, oL = 0.9, eL = 0.45, wpL = 0.1, wyL = 2.2, lL = -0.82, lR = 0.92, sL = 0.16, sR = 0.14 }),
+			K(w + 0.92, { y = -0.05, lean = 0.05, head = -0.12, aR = 0.95, oR = 0.1, eR = 1.3, iR = 0.5, wpR = 0, wyR = 1.45, aL = 0.95, oL = 0.1, eL = 1.3, iL = 0.5, wpL = 0, wyL = 1.5, lL = -0.05, lR = 0.15, sL = 0.1, sR = 0.12 }),
+			K(w + 1.25, { sL = 0.1, sR = 0.12, lR = 0.2, kR = 0.12, aR = 0.3, oR = 0.24, eR = 0.62, wpR = -1.45, aL = 0.12, oL = 0.2, eL = 0.35 }),
+		}
+	end
+	-- Lantern Wail: поднял фонарь, запрокинул голову и поёт. На каждую волну крика корпус бросает вперёд (0.2, 0.55 и 0.9 с)
+	function DANCES.wail(w)
+		local keys = {
+			hold = { 0.08, w + 1.45, "wail" }, free = w + 1.15,
+			K(0, { sL = 0.1, sR = 0.12, aR = 0.3, oR = 0.24, eR = 0.62, wpR = -1.5 }),
+			K(w * 0.35, { y = -0.15, lean = 0.3, tw = 0.25, head = -0.2, aL = 0.5, oL = 0.15, eL = 1.0, aR = 0.3, oR = 0.35, eR = 0.6, wpR = -1.4, lL = 0.25, lR = -0.2, sL = 0.14, sR = 0.14 }),
+			K(w * 0.8, { y = 0.03, lean = -0.22, tw = -0.1, head = 0.3, aL = 2.3, oL = 0.35, eL = 0.35, aR = 0.5, oR = 0.8, eR = 0.35, wpR = -1.2, wyR = -0.7, lL = 0.2, lR = -0.15, sL = 0.18, sR = 0.18 }),
+			K(w, { y = 0.04, lean = -0.32, tw = -0.1, head = 0.42, aL = 2.5, oL = 0.35, eL = 0.25, aR = 0.45, oR = 1.0, eR = 0.25, wpR = -1.0, wyR = -1.0, lL = 0.24, lR = -0.2, sL = 0.2, sR = 0.2 }),
+		}
+		for _, t in { 0.2, 0.55, 0.9 } do
+			table.insert(keys, K(w + t - 0.02, { y = -0.2, lean = 0.26, tw = 0.12, head = 0.12, aL = 1.9, oL = 0.25, eL = 0.15, aR = 0.2, oR = 1.15, eR = 0.15, wpR = -0.8, wyR = -1.2, lL = 0.5, lR = -0.4, sL = 0.18, sR = 0.2 }))
+			table.insert(keys, K(w + t + 0.16, { y = -0.06, lean = -0.18, tw = -0.02, head = 0.34, aL = 2.35, oL = 0.32, eL = 0.3, aR = 0.4, oR = 1.05, eR = 0.25, wpR = -0.95, wyR = -1.05, lL = 0.36, lR = -0.28, sL = 0.19, sR = 0.2 }))
+		end
+		table.insert(keys, K(w + 1.45, { y = -0.05, lean = 0.05, head = 0, aL = 0.8, oL = 0.25, eL = 0.8, aR = 0.3, oR = 0.35, eR = 0.6, wpR = -1.4, wyR = -0.2, sL = 0.12, sR = 0.13, lR = 0.1 }))
+		-- поклон музыканта
+		table.insert(keys, K(w + 1.7, { y = -0.08, lean = 0.42, head = -0.2, aL = 0.75, oL = 0.0, eL = 1.7, iL = 0.7, aR = 0.3, oR = 0.35, eR = 0.6, wpR = -1.45, sL = 0.1, sR = 0.12, lR = 0.15 }))
+		table.insert(keys, K(w + 2.1, { sL = 0.1, sR = 0.12, lR = 0.2, kR = 0.12, aR = 0.3, oR = 0.24, eR = 0.62, wpR = -1.5, aL = 0.12, oL = 0.2, eL = 0.35 }))
+		return keys
+	end
 end
