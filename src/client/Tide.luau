@@ -843,8 +843,15 @@ return function(Fx, part, tween, Blade)
 			Cine.hold(8, S.RideFall)
 		end
 	end
-	-- скала пропала без удара: сменил героя, ушёл в данж
+	-- скала пропала без удара: сменил героя, ушёл в данж или вышел из него
+	local casts = {}
 	function Tide.cancel(rig)
+		-- отмена могла прийти ещё во время замаха: тогда скала не должна появиться потом
+		for _, c in casts do
+			if c.rig == rig then
+				c.noRide = true
+			end
+		end
 		for i = #rides, 1, -1 do
 			if rides[i].rig == rig then
 				dropRide(table.remove(rides, i))
@@ -938,7 +945,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- ЗАМАХ
-	local casts = {}
 	function Tide.swing(rig, kind, shapes, wind, heroId, focus, lite)
 		local stand = rig.frames.root
 		if not stand then
@@ -1248,6 +1254,9 @@ return function(Fx, part, tween, Blade)
 	end
 
 	local function skerry(shapes, c, heroId, focus)
+		if c and c.noRide then
+			return
+		end
 		local s, land = shapes[1], shapes[2]
 		local rig = c and c.rig
 		local g = ground(s.a)
