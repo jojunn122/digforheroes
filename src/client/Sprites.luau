@@ -6,7 +6,8 @@ return function(part, tween, kit, Drop)
 	local Sprites = {}
 	local Textures = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Textures)
 	local WHITE = Color3.new(1, 1, 1)
-	local FLAT = { ring = true, cracks = true, flare = true } -- одна картинка, не лист кадров
+	-- одна картинка, не лист кадров
+	local FLAT = { ring = true, cracks = true, flare = true, soft_glow = true, star_white = true, shock_white = true, slash = true, vortex = true, frost = true, void = true, sky_glass = true }
 
 	Sprites.ready = Textures.ready
 

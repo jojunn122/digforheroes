@@ -4,6 +4,12 @@
 
 Связано: [[STATUS]], [[DECISIONS]]
 
+## 2026-12-23, Claude: картинки эффектов для всех героев
+
+- Ветка `claude/elegant-hawking-xnnf7n`, стоит поверх `claude/night-heroes-animations`. К 6 огненным картинкам добавил 12 новых в `assets/fx`: белые `soft_glow`, `star_white`, `shock_white`, `slash`, `vortex`, `bolt_sheet` (цвет даёт код) и цветные `frost`, `ice_sheet`, `splash_sheet`, `bloom_sheet`, `void`, `sky_glass`. Рисует `tools/fx_textures.py`, можно по имени: `python3 tools/fx_textures.py slash bolt`. Старые 6 не изменились ни на байт.
+- `Textures.ready({ "slash", "frost" })` проверяет только названные картинки, без списка проверяет набор для огня. Пустые новые строки огонь Rukko не отключают.
+- В самих скиллах новые картинки ещё не используются, номеров Roblox нет ни у одной. Смотрел глазами только сами файлы, в Studio не смотрел. `tests/all.py --bot` ALL PASS.
+
 ## 2026-12-23, Claude: ночная очередь
 
 - Пункт 1: влита ветка с исправлением бота и Drifting Skerry (скала больше не появляется после отмены). Обе стороны сохранены: у бота остался новый способ держаться в арене и старый подход к боссу между зонами. `tests/all.py` гоняет все тесты разом (около 2 минут), всё PASS, бот `dodge` сид 1 `errors 0`, `WORLD 1 CLEAR`.

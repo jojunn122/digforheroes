@@ -83,6 +83,8 @@ Tex.Lib.flame = "1"
 check("one id is not enough", not Tex.ready())
 for i, k in { "flame", "burst", "smoke", "ring", "cracks", "flare" } do Tex.Lib[k] = i % 2 == 0 and tostring(i) or "rbxassetid://" .. i end
 check("all ids: ready", Tex.ready())
+-- новые картинки пустые: огню это не мешает, а сами они не готовы
+check("new pictures are asked by name", not Tex.ready({ "slash" }) and not Tex.ready({ "flame", "slash" }) and Tex.ready({ "flame", "smoke" }))
 for i = 2, 3 do
 	local seen, _, left, vis = cast(1, i)
 	check("skill " .. i .. " with pictures: shown and gone", count(seen) >= 5 and count(left) == 0 and vis == 0)
