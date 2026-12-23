@@ -1,7 +1,7 @@
 -- Записывает скилл или катсцену героя для рисования: lune run tests/film.luau Герой файл.bin что [от] [до]
 -- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
--- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|front|close|tight|far (камера),
+-- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
 local E = require("./env")
@@ -453,6 +453,10 @@ else
 		local f, k = V3.new(feet.Position.X, 1000, feet.Position.Z), math.sqrt(SIZE)
 		local e, a = V3.new(8, 15, 19) * k, V3.new(0, 2, -9)
 		if EYE == "side" then e, a = V3.new(24, 9, -7) * k, V3.new(0, 5, -7)
+		elseif EYE == "show" then
+			-- для показа: ближе, чем side, и едет за героем вверх. Видно и тело, и удар
+			local up = math.max(0, rig.frames.torso.Position.Y - 1003 * 1) * 0.7
+			e, a = V3.new(12.5, 6.5 + up, 1.5) * SIZE ^ 0.8, V3.new(-0.5, 3.4 * SIZE + up, -4.6); cam.FieldOfView = 58
 		elseif EYE == "front" then e, a = V3.new(-9, 5, -20) * k, V3.new(0, 5, 0)
 		elseif EYE == "close" then e, a = V3.new(-6, 5.5, -10) * k, V3.new(0, 5, 0)
 		elseif EYE == "tight" then e, a = V3.new(-8, 5, -9) * k, V3.new(0, 3.4, -1.5); cam.FieldOfView = 45

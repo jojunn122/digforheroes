@@ -6,6 +6,7 @@ torso__Iron__hoops = union([hoop(1.16, 2.16, 0.08), hoop(1.18, 2.52, 0.07), hoop
 torso__WoodD__seams = union([box(0.04, 0.05, 1.9) | move(0, -1.09, 2.86) | rot(0, 0, i * 60 + 30) for i in range(6)])
 torso__Glow__heart = extrude2d([(-0.06, 3.36), (0.14, 3.2), (0.02, 3.06), (0.3, 2.86), (0.08, 2.72), (0.18, 2.42), (-0.2, 2.68), (-0.08, 2.84), (-0.32, 3.02), (-0.12, 3.16)], 0.9, 1.2) | rot(90, 0, 0)
 torso__Rope__rope = union([cyl(0.09, 2.7, segs=6) | rot(0, 52, 0) | move(0, -1.13, 2.86), cyl(0.09, 2.7, segs=6) | rot(0, 52, 0) | move(0, 1.13, 2.86)])
+torso__RopeD__neck = loft([(3.8, circle2d(0.66, segs=6)), (4.08, circle2d(0.6, segs=6))], segs=6, exact=true)
 torso__Stone__hip = loft([(1.62, ring(0.62, 0.52, 0, 8, 0.5)), (1.9, ring(0.82, 0.7, 0, 8, 0.5))])
 # сундук
 def chestB(z0, z1, o) = loft([(z0, bx(0.86 + o, 0.62 + o, 0.05, -0.1)), (z1, bx(0.94 + o, 0.68 + o, 0.05, -0.1))], exact=true)
