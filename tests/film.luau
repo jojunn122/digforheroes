@@ -618,6 +618,20 @@ else
 	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз
 	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -14)
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
+	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
+	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square = nil, nil; shapes = Shapes.make(sk.kind, 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
+	-- зона в кубиках встаёт ровно по блокам, как на сервере. Середина этой земли: x 0, z -9
+	if sk.cubes then
+		local org = V3.new(0, 1000, -9)
+		Shapes.shift(shapes, Shapes.middle(org, shapes[1].a, sk.cubes // 2) - shapes[1].a)
+		for _, sh in shapes do if sh.go then sh.org, sh.home = org, shapes[1].a end end
+		if process.env.AIM then
+			local x, z = process.env.AIM:match("([^,]+),([^,]+)")
+			local at = shapes[1].a + V3.new(tonumber(x), 0, tonumber(z))
+			for q = 0.1, 1.2, 0.1 do E.task.delay(Shapes.delay(sk.kind) + q, Fx.aimAt, rig, at) end
+			E.task.delay(Shapes.delay(sk.kind) + 1.4, function() for _, sh in shapes do if sh.go then sh.a = Shapes.square(sh, at, o) end end end)
+		end
+	end
 	local wind = Shapes.delay(sk.kind)
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)

@@ -219,6 +219,27 @@ else
 		end
 		root.CFrame, solid = home, false
 
+		-- Undertow Throw: оба удара ровно 3 на 3 блока, второй в том же квадрате, пока прицел над ним
+		solid = true
+		for i, off in { V3.new(0, 0, 0), V3.new(2.9, 0, -2.4), V3.new(-4.1, 0, 5.3) } do
+			root.CFrame = home; log = {}
+			C2S:FireServer("skill", 2, spot + off); run(0.7)
+			C2S:FireServer("aim", spot + off + V3.new(1, -6, -2)); run(3)
+			local got = {}
+			for k, one in log do
+				local sh, n = one.shapes[1], 0
+				for x = 0, 8 do for z = 0, 8 do
+					local q = mine:pos(x, 0, z)
+					if Sh.hits({ sh }, V3.new(q.X, sh.a.Y - 3, q.Z), 1, false) then n += 1 end
+				end end
+				got[k] = n
+			end
+			local a, b = log[1] and log[1].shapes[1].a, log[2] and log[2].shapes[1].a
+			check(string.format("undertow throw %d: %s and %s blocks, same square", i, tostring(got[1]), tostring(got[2])), #log == 2 and got[1] == 9 and got[2] == 9 and math.abs(a.X - b.X) + math.abs(a.Z - b.Z) < 0.1)
+			run(9)
+		end
+		root.CFrame, solid = home, false
+
 		-- Undertow Throw летит за прицелом
 		log = {}
 		C2S:FireServer("skill", 2, spot); run(0.3)

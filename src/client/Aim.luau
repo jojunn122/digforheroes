@@ -99,10 +99,10 @@ function Aim.step(dt, root, at, org)
 		at = root + d.Unit * reach
 	end
 	local r = (LINE[sk.kind] and sk.radius * 0.8 or sk.spread or sk.radius) * (1 + 0.05 * math.sin(armed.t * 7))
-	if sk.cubes and org then
+	if sk.cubes and (org or sk.square) then
 		-- зона в кубиках: квадрат лежит ровно по блокам, которые сломает
 		local f = flat(d)
-		at = Shapes.middle(org, at + (f.Magnitude > 0.05 and f.Unit or V(0, 0, -1)) * 0.4, sk.cubes // 2)
+		at = org and Shapes.middle(org, at + (f.Magnitude > 0.05 and f.Unit or V(0, 0, -1)) * 0.4, sk.cubes // 2) or at
 		local wide = sk.cubes * Config.Cell - 0.6 + 0.4 * math.sin(armed.t * 7)
 		armed.disc.Shape, armed.disc.Size, armed.disc.CFrame = Enum.PartType.Block, V(wide, 0.2, wide), CF(at + V(0, 0.15, 0))
 	else

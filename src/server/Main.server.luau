@@ -529,6 +529,12 @@ function H.skill(player, s, p, i, target)
 	if sk.cubes and not arenaC then
 		-- зона в кубиках встаёт ровно по блокам
 		SkillShapes.shift(shapes, SkillShapes.middle(s.mine.org, shapes[1].a, sk.cubes // 2) - shapes[1].a)
+		for _, sh in shapes do
+			if sh.go then
+				-- второй удар летит за прицелом: по этим двум точкам и сервер, и клиент одинаково найдут его квадрат
+				sh.org, sh.home = s.mine.org, shapes[1].a
+			end
+		end
 	end
 	if sk.kind == "bubbles" then
 		local mine, N = s.mine, Config.Grid
@@ -725,7 +731,7 @@ function H.skill(player, s, p, i, target)
 					list[k] = { a = landed[sh.lob] or sh.a, r = sh.r }
 				end
 			end
-			if first.burn or first.spin or first.sink or first.lob then
+			if (first.burn or first.spin or first.sink or first.lob) and not first.go then
 				list = settle(list)
 			end
 			if first.burn then
@@ -738,11 +744,17 @@ function H.skill(player, s, p, i, target)
 					seen = s.burnSeen, now = os.clock(), gap = Balance.Burn.gap,
 				})
 			end
-			if pips and not first.lob and pips.aim ~= pips.base then
+			-- рывок камней (gather) остаётся там, где его показали
+			if pips and not first.lob and not first.gather and pips.aim ~= pips.base then
 				list = {}
+				local from = rootPos(player) or origin
 				for _, sh in one.shapes do
-					table.insert(list, { a = pips.aim + sh.off, r = sh.r })
+					local at = pips.aim + sh.off
+					table.insert(list, { a = sh.org and SkillShapes.square(sh, at, from) or at, r = sh.r, box = sh.box, square = sh.square })
 				end
+			end
+			if first.go and first.sink then
+				list = settle(list)
 			end
 			strike(list, dmg * one.m, tally)
 		end)

@@ -364,8 +364,13 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local far = len or 26
 		local c = d.Magnitude > far and origin + d.Unit * far or target
 		local big = o.boomM or 3
-		table.insert(out, { a = c, off = Vector3.zero, r = radius, t = 0, m = 1 / (1 + big), pull = o.pull, gather = true, d = flat(d) })
-		table.insert(out, { a = c, off = Vector3.zero, r = o.boom or radius * 1.15, go = S.ShoalHold, t = S.ShoalHold + S.ShoalFly, m = big / (1 + big), boom = true, d = flat(d) })
+		-- cubes: оба удара берут ровно cubes на cubes блоков. Второй ложится на дно ямы (sink). Куда он встанет, решает S.square
+		local wide = o.cubes and o.cubes * CELL / 2
+		if wide then
+			c += flat(d) * 0.4
+		end
+		table.insert(out, { a = c, off = Vector3.zero, r = radius, t = 0, m = 1 / (1 + big), pull = o.pull, gather = true, d = flat(d), box = wide, square = o.square })
+		table.insert(out, { a = c, off = Vector3.zero, r = o.boom or radius * 1.15, go = S.ShoalHold, t = S.ShoalHold + S.ShoalFly, m = big / (1 + big), boom = true, d = flat(d), box = wide, square = o.square, sink = wide and true or nil })
 	elseif kind == "skerry" then
 		-- скала вырывается из земли под героем, потом падает. У живого игрока место и время падения решает сервер (второе нажатие),
 		-- здесь стоит самый поздний срок. Босс (hold) летит hold секунд и падает в target
@@ -645,6 +650,20 @@ function S.middle(org, p, edge)
 	return Vector3.new(org.X + at(x), p.Y, org.Z + at(z))
 end
 
+-- куда встанет квадрат, который летит за прицелом. sh.org: середина делянки, sh.home: где был первый удар (в данже их нет). from: где герой.
+-- Пока прицел над первым квадратом, второй ложится точно в него: курсор проваливается в яму, и без этого квадрат уехал бы на блок вперёд
+function S.square(sh, p, from)
+	if not sh.org then
+		return p
+	end
+	local d = p - sh.home
+	if math.max(math.abs(d.X), math.abs(d.Z)) <= sh.box + 0.5 then
+		return sh.home
+	end
+	local f = flat(p - from)
+	return S.middle(sh.org, p + f * 0.4, math.floor(sh.box / CELL))
+end
+
 -- сдвинуть весь удар: так сервер ставит квадрат ровно по блокам
 function S.shift(shapes, by)
 	for _, sh in shapes do
@@ -658,6 +677,14 @@ function S.hits(shapes, p, pad, is2d)
 	for _, sh in shapes do
 		if sh.box and not is2d then
 			if inBox(p, sh) then
+				return true
+			end
+			continue
+		end
+		if sh.square then
+			-- в данже нет блоков, но зона та же: квадрат на полу
+			local d = p - sh.a
+			if math.max(math.abs(d.X), math.abs(d.Z)) <= sh.box + pad then
 				return true
 			end
 			continue
