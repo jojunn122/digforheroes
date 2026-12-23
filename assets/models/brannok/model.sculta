@@ -81,11 +81,13 @@ cap__Navy__knob = tip(ball(0.07, 0.07, 0.05, 7, 4) | move(0, 0.05, 0.87))
 
 # ---------- ШИНЕЛЬ ----------
 coat__White_Lining_White__top = drape(coat_top, 15)
+coat__Fold__folds_LR = union([sweep(rect2d(0.05, 0.03), [cp(24, 1.98, 0.8, 0.1, 2.9), cp(34, 1.99, 0.76, 0.08, 3.3), cp(46, 1.97, 0.72, 0.07, 3.6)], scales=[1, 0.8, 0]), sweep(rect2d(0.05, 0.03), [cp(52, 2.0, 0.84, 0.1, 2.9), cp(56, 1.99, 0.78, 0.08, 3.2), cp(60, 1.97, 0.74, 0.07, 3.45)], scales=[1, 0.7, 0])])
 coat__Gold__edge_LR = drape_edge(coat_top)
 coat__White_LiningL_White__collar = coat_collar()
 coat__White__lapel_LR = coat_lapel()
 coat__Gold__loops_LR = union([sweep(circle2d(0.028, segs=4), [(x - 0.02, y - 0.05, z + 0.05), (x + 0.13, y, z + 0.04), (x + 0.13, y, z - 0.04), (x - 0.02, y - 0.05, z - 0.05)]) for (x, y, z) in [(1.86, -0.18, 3.45), (1.9, -0.06, 3.1)]])
 tail__White_Lining_White__low = drape(coat_low, 17, 0.06, 0.02)
+tail__Fold__folds_LR = union([drape_fold(coat_low, a) for a in [14, 38, 66]])
 tail__Gold__edge_LR = drape_edge(coat_low)
 tail__Gold__loops_LR = union([ball(0.06, 0.05, 0.07, 4, 3) | move(x, y, z) for (x, y, z) in [(2.0, -0.06, 2.6), (2.03, -0.09, 2.15), (2.09, -0.13, 1.7), (2.16, -0.18, 1.25), (2.22, -0.23, 0.8)]])
 def sl(m) = m | move(1.94, 0.1, 3.84)
