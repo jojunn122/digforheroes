@@ -8,7 +8,8 @@
 
 - Ветка `claude/elegant-hawking-xnnf7n`, стоит поверх `claude/night-heroes-animations`. К 6 огненным картинкам добавил 12 новых в `assets/fx`: белые `soft_glow`, `star_white`, `shock_white`, `slash`, `vortex`, `bolt_sheet` (цвет даёт код) и цветные `frost`, `ice_sheet`, `splash_sheet`, `bloom_sheet`, `void`, `sky_glass`. Рисует `tools/fx_textures.py`, можно по имени: `python3 tools/fx_textures.py slash bolt`. Старые 6 не изменились ни на байт.
 - `Textures.ready({ "slash", "frost" })` проверяет только названные картинки, без списка проверяет набор для огня. Пустые новые строки огонь Rukko не отключают.
-- В самих скиллах новые картинки ещё не используются, номеров Roblox нет ни у одной. Смотрел глазами только сами файлы, в Studio не смотрел. `tests/all.py --bot` ALL PASS.
+- Владелец загрузил все 18, номера вписаны. Огонь Rukko включился сам: Falling Bonfire на телефоне 84 детали вместо 147. 12 новых к скиллам ещё не подключены. Смотрел глазами только сами файлы, в Studio не смотрел. `tests/all.py --bot` ALL PASS.
+- Задание на переделку подачи скиллов: [[SKILLS_WOW]].
 
 ## 2026-12-23, Claude: ночная очередь
 

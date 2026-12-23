@@ -21,9 +21,9 @@
 | Bramble | Seedling Siege | 272 + 53 | 158 + 25 | 178 + 29 | 12% |
 | Bramble | Harbor Breaker | 327 + 68 | 163 + 27 | 187 + 40 | 16% |
 | Bramble | Thousand Pip Storm | 150 + 50 | 91 + 27 | 92 + 27 | 1% |
-| Rukko | Falling Bonfire | 403 + 51 | 147 + 21 | 208 + 27 | 29% |
-| Rukko | Carnival Cyclone | 449 + 97 | 161 + 33 | 236 + 46 | 31% |
-| Rukko | Three Suns | 566 + 93 | 206 + 34 | 287 + 47 | 28% |
+| Rukko | Falling Bonfire (с картинками; без них 403 + 51 и 147 + 21) | 230 + 70 | 84 + 26 | 208 + 27 | 60% |
+| Rukko | Carnival Cyclone | 449 + 110 | 161 + 39 | 236 + 46 | 31% |
+| Rukko | Three Suns | 561 + 113 | 202 + 42 | 287 + 47 | 28% |
 | Brannok | Slag Shot | 307 + 45 | 123 + 17 | 172 + 23 | 28% |
 | Brannok | Molten Crawl | 368 + 55 | 139 + 19 | 185 + 28 | 26% |
 | Brannok | Dozen Cinders | 950 + 173 | 318 + 63 | 553 + 84 | 40% |
