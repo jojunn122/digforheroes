@@ -5,7 +5,7 @@
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
-local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh) }
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh) }
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -252,6 +252,12 @@ return function(Fx, part, kit)
 			f.v = f.v * (1 - math.min(0.9, f.drag * go)) - V(0, f.g * go, 0)
 			f.p += f.v * go
 			f.r = ANG(f.axis.X * f.w * go, f.axis.Y * f.w * go, f.axis.Z * f.w * go) * f.r
+			if f.floor and f.p.Y < f.floor and f.v.Y < 0 and f.t >= (f.look or 0) then
+				-- блок под осколком могли уже сломать: тогда он летит дальше вниз
+				f.look = f.t + 0.12
+				local g = kit.ground(V(f.p.X, f.floor, f.p.Z))
+				f.floor = g and math.min(f.floor, g.Y + 0.2) or f.floor - 12
+			end
 			if f.floor and f.p.Y < f.floor and f.v.Y < 0 then
 				f.p = V(f.p.X, f.floor, f.p.Z)
 				f.v = V(f.v.X * 0.5, -f.v.Y * 0.32, f.v.Z * 0.5)

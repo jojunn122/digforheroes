@@ -1231,3 +1231,150 @@ vent()
 
 flush("FxMagmaMesh", "каменная корка, лавовый зверь, борозда, жерло")
 
+
+# ============================================================= ГРАВИТАЦИЯ SELKA: гранёный тёмный камень, всё падает внутрь
+def rock(seed, sx=1.0, sy=0.8, sz=0.9, times=1):
+    r = random.Random(seed)
+    seen = {}
+
+    def push(p):
+        key = tuple(round(c, 4) for c in p)
+        k = seen.setdefault(key, r.uniform(0.74, 1.1))
+        return (p[0] * 0.5 * sx * k, p[1] * 0.5 * sy * k, p[2] * 0.5 * sz * k)
+    return sphere(push, times)
+
+
+for i, (sx, sy, sz) in enumerate(((1, 0.8, 0.9), (0.8, 1.1, 0.75), (1.1, 0.6, 0.9))):
+    add(f"rock{i + 1}", rock(20 + i, sx, sy, sz), simple=[(0, 0, -0.3 * sz, 0, 0, 0.3 * sz, 0.75 * sx, 0.75 * sy)])
+
+
+# ------------------------------------------------------------- КОПЬЁ: остриё в нуле, тело вдоль +Z, длина 1. blade: светящаяся кромка
+def spear(name, seed, fins):
+    r = random.Random(seed)
+    prof = [(0, 0.001), (0.1, 0.045), (0.27, 0.088), (0.33, 0.1), (0.38, 0.05), (0.6, 0.058), (0.85, 0.034), (1, 0.002)]
+    ph = [r.uniform(0.82, 1.18) for _ in range(6)]
+    rows = [[(cos(TAU * j / 6 + z) * w * ph[j] * 1.15, sin(TAU * j / 6 + z) * w * ph[(j + i) % 6] * 0.8, z) for j in range(6)] for i, (z, w) in enumerate(prof)]
+    tris, seg = skin(rows), [(0, 0, 0.04, 0, 0, 0.34, 0.15, 0.1), (0, 0, 0.36, 0, 0, 0.95, 0.09, 0.07)]
+    for a, z, l in fins:        # отколотые зубья назад
+        c, s = cos(a), sin(a)
+        path = lambda u, c=c, s=s, z=z, l=l: (c * (0.03 + 0.1 * sin(u * 1.9)), s * (0.03 + 0.1 * sin(u * 1.9)), z + l * u)
+        tris += loft(path, lambda u: 0.035 * (1 - u) ** 0.7 + 0.001, flat=0.6, n=4, k=4)
+    add(name, tris, simple=seg)
+
+
+spear("spear1", 3, ((0.4, 0.3, 0.3), (2.6, 0.32, 0.22), (4.4, 0.34, 0.27)))
+spear("spear2", 8, ((1.4, 0.28, 0.2), (3.9, 0.45, 0.25)))
+edge = []
+for a in (0.2, 0.2 + PI):
+    c, s = cos(a), sin(a)
+    path = lambda u, c=c, s=s: (c * (0.012 + 0.115 * sin(PI * min(1, u * 1.45)) ** 0.8), s * (0.01 + 0.09 * sin(PI * min(1, u * 1.45)) ** 0.8), 0.01 + 0.62 * u)
+    edge += loft(path, lambda u: 0.016 * sin(PI * (0.15 + 0.85 * u)) + 0.002, flat=0.8, n=7, k=4)
+add("edge1", edge, simple=[(0.1, 0.02, 0.1, 0.1, 0.02, 0.5, 0.03, 0.03), (-0.1, -0.02, 0.1, -0.1, -0.02, 0.5, 0.03, 0.03)])
+
+
+# ------------------------------------------------------------- ПЛАНЕТА: угловатые глыбы слиплись, между ними щели. И обломки вокруг неё поясом
+cube = lambda p: tuple(c / max(abs(q) for q in p) for c in p)
+knob = lump(9, 0.2)
+tris, seg = plated(lambda p: tuple((a * 0.72 + b * 0.28) * 0.5 * knob(p) for a, b in zip(p, cube(p))), 24, 0.13, 0.17, 6)
+add("world1", tris, simple=seg)
+
+
+def belt(name, seed, n, lo, hi):
+    r = random.Random(seed)
+    tris, seg = [], []
+    for i in range(n):
+        a, d, w = TAU * (i + r.uniform(-0.3, 0.3)) / n, r.uniform(lo, hi), r.choice((0.045, 0.06, 0.08, 0.12))
+        c = (cos(a) * d, r.uniform(-0.035, 0.035), sin(a) * d)
+        tris += sphere(lambda p: (c[0] + p[0] * w * 1.2, c[1] + p[1] * w * 0.7, c[2] + p[2] * w), 0)
+        if i % 4 == 0:
+            seg.append((c[0] - w, c[1], c[2], c[0] + w, c[1], c[2], w * 1.7, w * 1.3))
+    add(name, tris, simple=seg)
+
+
+belt("belt1", 5, 34, 0.82, 1.12)
+
+
+# тонкий диск: дуги разного радиуса, концы острые. Лежит в XZ, радиус 1
+def disk(name, arcs):
+    tris, seg = [], []
+    for a0, a1, r0, r1, w in arcs:
+        path = lambda u: (cos(a0 + (a1 - a0) * u) * (r0 + (r1 - r0) * u), 0, sin(a0 + (a1 - a0) * u) * (r0 + (r1 - r0) * u))
+        out = lambda u: (0, 1, 0)
+        n = int(abs(a1 - a0) * 6) + 3
+        tris += loft(path, lambda u: w * sin(PI * min(1, 0.04 + u * 0.96)) ** 0.6, out=out, flat=0.3, n=n, k=4)
+        m = max(3, int(abs(a1 - a0) * 1.6))
+        seg += [(*path(j / m), *path((j + 1) / m), w * 1.6, 0.03) for j in range(m)]
+    add(name, tris, simple=seg)
+
+
+disk("disk1", ((0, 4.6, 1.0, 0.9, 0.05), (3.4, 6.9, 0.84, 0.94, 0.03), (1.2, 4.1, 1.12, 1.08, 0.018)))
+disk("disk2", ((0, 2.3, 1.0, 1.05, 0.02), (2.7, 4.2, 1.02, 0.96, 0.016), (4.6, 6.0, 1.0, 1.03, 0.022)))
+
+
+# ------------------------------------------------------------- СМЯТАЯ ЗЕМЛЯ: плиты по кругу наклонены ВНУТРЬ, к середине ниже. Радиус 1, высота 1
+def pit(name, seed, n, r0, r1, low):
+    r = random.Random(seed)
+    tris, seg = [], []
+    for i in range(n):
+        a0, a1 = TAU * (i + r.uniform(0.02, 0.1)) / n, TAU * (i + r.uniform(0.84, 0.98)) / n
+        o, h, q = r1 * r.uniform(0.88, 1.1), r.uniform(0.55, 1.0), r0 * r.uniform(0.85, 1.2)
+        am = (a0 + a1) / 2
+        top = [(cos(a0) * q, low, sin(a0) * q), (cos(a1) * q, low * 0.6, sin(a1) * q), (cos(a1) * o, h * r.uniform(0.7, 1), sin(a1) * o), (cos(am) * o * 1.06, h, sin(am) * o * 1.06), (cos(a0) * o, h * r.uniform(0.6, 1), sin(a0) * o)]
+        bot = [(x * 1.09, y - 0.42, z * 1.09) for x, y, z in top]
+        tris += skin([bot[::-1], top[::-1]])
+        seg.append((cos(am) * q, low, sin(am) * q, cos(am) * o, h * 0.8, sin(am) * o, (a1 - a0) * (q + o) / 2, 0.16))
+    add(name, tris, simple=seg)
+
+
+pit("pit1", 4, 13, 0.62, 1.0, 0.02)
+pit("pit2", 7, 9, 0.24, 0.64, -0.02)
+
+
+# ------------------------------------------------------------- ЛЕТУЧИЙ ОСТРОВ: сверху ровно, y = 0. Радиус 1, глубина 1.5
+def isle():
+    r = random.Random(17)
+    n = 16
+    side = [r.uniform(0.86, 1.1) for _ in range(n)]
+    prof = [(-0.02, 0.5), (-0.03, 0.97), (-0.2, 1.0), (-0.27, 0.84), (-0.5, 0.88), (-0.6, 0.66), (-0.86, 0.6), (-0.98, 0.38), (-1.26, 0.26), (-1.55, 0.02)]
+    rows = []
+    for i, (y, q) in enumerate(prof):
+        rows.append([(cos(TAU * j / n) * q * (side[j] if i > 0 else 1) * r.uniform(0.92, 1.08), y + (r.uniform(-0.07, 0.07) if i > 1 else 0), sin(TAU * j / n) * q * (side[j] if i > 0 else 1) * r.uniform(0.92, 1.08)) for j in range(n)])
+    tris = skin(rows)
+    seg = [(0, -0.12, -0.8, 0, -0.12, 0.8, 1.5, 0.24), (0, -0.4, -0.6, 0, -0.4, 0.6, 1.2, 0.35), (0, -0.75, -0.4, 0, -0.75, 0.4, 0.8, 0.4), (0, -1.0, 0, 0, -1.5, 0, 0.4, 0.4)]
+    for i in range(8):          # висячие клыки
+        a, d, h = i * 2.4, r.uniform(0.35, 0.8), r.uniform(0.35, 0.65)
+        top = -0.3 - 0.9 * (0.8 - d)
+        path = lambda u, a=a, d=d, h=h, top=top: (cos(a) * d * (1 - 0.15 * u), top - h * u, sin(a) * d * (1 - 0.15 * u))
+        tris += loft(path, lambda u: 0.12 * (1 - u) + 0.003, out=lambda u: (1, 0, 0), flat=0.8, n=3)
+        seg.append((*path(0), *path(0.9), 0.13, 0.13))
+    add("isle1", tris, simple=seg)
+    # дёрн сверху с рваным краем
+    turf = [[(cos(TAU * j / n) * side[j] * q * (1 + 0.05 * (-1) ** j * e), y - 0.1 * e * (j % 3 == 0), sin(TAU * j / n) * side[j] * q * (1 + 0.05 * (-1) ** j * e)) for j in range(n)] for y, q, e in ((-0.13, 0.99, 1), (-0.02, 1.01, 0), (0.0, 0.9, 0))]
+    add("turf1", skin(turf), simple=[(0, -0.04, -0.85, 0, -0.04, 0.85, 1.6, 0.1), (-0.85, -0.05, 0, 0.85, -0.05, 0, 1.1, 0.1)])
+    # раскалённые жилы по бокам, сходятся к низу
+    tris, seg = [], []
+    for i in range(9):
+        a, q = TAU * i / 9 + r.uniform(-0.2, 0.2), [r.uniform(-0.16, 0.16) for _ in range(6)]
+        R = lambda y: 1.03 - 0.12 * (-y) - 0.42 * y * y if y > -0.9 else max(0.03, 0.62 - (-y - 0.9) * 0.9)
+        def path(u, a=a, q=q):
+            f = u * 4.99
+            j = int(f)
+            b = a + (q[j] + (q[j + 1] - q[j]) * (f - j)) * (1 - u)
+            y = -0.22 - 1.24 * u
+            return (cos(b) * R(y), y, sin(b) * R(y))
+        tris += loft(path, lambda u: 0.022 + 0.035 * u * (1 - u) * 4, out=lambda u, a=a: (cos(a), 0, sin(a)), flat=1.0, n=10, k=4)
+        seg += [(*path(0), *path(0.45), 0.07, 0.07), (*path(0.45), *path(0.95), 0.07, 0.07)]
+    add("seam1", tris, simple=seg)
+    # корни свисают с краёв
+    tris, seg = [], []
+    for i in range(11):
+        a, h, s = TAU * i / 11 + r.uniform(-0.2, 0.2), r.uniform(0.5, 1.15), r.uniform(-0.3, 0.3)
+        path = lambda u, a=a, h=h, s=s: (cos(a + s * u) * (0.98 + 0.12 * sin(u * 3)), -0.1 - h * u, sin(a + s * u) * (0.98 + 0.12 * sin(u * 3)))
+        tris += loft(path, lambda u: 0.034 * (1 - u) + 0.004, out=lambda u, a=a: (cos(a), 0, sin(a)), flat=0.9, n=6, k=4)
+        seg.append((*path(0), *path(1), 0.05, 0.05))
+    add("fibre1", tris, simple=seg)
+
+
+isle()
+
+flush("FxVoidMesh", "камни, копья, тёмная планета, смятая земля, летучий остров")
