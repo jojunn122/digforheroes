@@ -1076,8 +1076,10 @@ return function(Fx, part, tween, Blade)
 	-- ТЯЖЕСТЬ: соседние кубики кольцом проседают к середине, будто на землю наступил великан, держатся и медленно возвращаются. По краям светится щель.
 	-- Настоящий блок только прячем на этом экране (LocalTransparencyModifier) и ставим такой же ниже. from: с какого ряда от середины, rows: сколько рядов, deep: глубина
 	-- early: за сколько секунд до удара земля уже начинает сдаваться под тяжестью
-	local function sag(g, from, rows, deep, me, early)
+	-- again: через сколько после удара навалится второй раз, ещё глубже
+	local function sag(g, from, rows, deep, me, early, again)
 		early = early or 0
+		local stay = again or 0
 		local C = S.Cell
 		for x = -from - rows + 1, from + rows - 1 do
 			for z = -from - rows + 1, from + rows - 1 do
@@ -1102,16 +1104,20 @@ return function(Fx, part, tween, Blade)
 				end
 				local far = V(at.X - g.X, 0, at.Z - g.Z)
 				local wait, low = far.Magnitude / 190, deep * (1 - 0.45 * row) * rng:NextNumber(0.85, 1.15)
-				local tip, base = V(-far.Z, 0, far.X).Unit * -0.07, lie(at, 1.1 + early)
+				local tip, base = V(-far.Z, 0, far.X).Unit * -0.07, lie(at, 1.1 + early + stay)
 				local q, lit = take("box", b.Color, 1, b.Material), take("box", ORCHID, 1)
-				act(1.05 + early, function(t)
+				act(1.05 + early + stay, function(t)
 					local u = t - early - wait
 					if u <= 0 and early == 0 then
 						return
 					end
 					-- вдавило за 0.07 с, держит, отпускает
 					local soft = early > 0 and 0.45 * ss(0, early, t) or 0
-					local down = u <= 0 and soft or (soft + (1 - soft) * math.min(1, u / 0.07)) * (1 + 0.18 * math.exp(-u * 16) * math.sin(u * 45)) * (1 - ss(0.3, 0.95, u))
+					local down = u <= 0 and soft or (soft + (1 - soft) * math.min(1, u / 0.07)) * (1 + 0.18 * math.exp(-u * 16) * math.sin(u * 45)) * (1 - ss(0.3 + stay, 0.95 + stay, u))
+					if again and u > again then
+						local n = u - again
+						down *= 1 + 0.6 * math.min(1, n / 0.06) * (1 + 0.2 * math.exp(-n * 16) * math.sin(n * 45))
+					end
 					if block then
 						b.LocalTransparencyModifier = 1
 						q.Size = V(C, C, C)
@@ -1123,7 +1129,7 @@ return function(Fx, part, tween, Blade)
 					end
 					q.Transparency = 0
 					-- свет по краю вмятины, гаснет раньше, чем земля встанет
-					local glow = down * (1 - ss(0.15, 0.6, u))
+					local glow = math.min(1, down) * (1 - ss(0.15 + stay, 0.6 + stay, u))
 					lit.Size, lit.CFrame = V(C + 0.02, 0.12, C + 0.02), CF(base.p + V(0, block and -low * down - 0.42 or -0.02, 0)) * ANG(tip.X * down, 0, tip.Z * down)
 					lit.Transparency = glow > 0.05 and 1 - glow or 1
 				end, function()
@@ -1292,27 +1298,39 @@ return function(Fx, part, tween, Blade)
 		local HEART = 0.75 -- где в гарде сидит чёрная точка
 		local OVER = S.NeedleShut -- щелчок ножен: точка схлопнулась, держать камни больше нечему
 		local DROP = END - 0.19 -- рука пошла вниз, меч за ней
+		local PUSH = S.NeedlePush -- второй толчок: тяжесть вдавливает его по гарду
 		local full = 15 * k
 		local L, swell, base = full, 1, nil
-		local stuck = 0.1 -- насколько вошёл в землю
+		-- насколько вошёл в землю (доля длины), t от удара. Пробил на треть, земля его держит: отдача, дрожь. Чуть подался назад, и второй толчок по самую гарду
+		local function depth(t)
+			local d = 0.17 + 0.17 * out3(math.clamp(t / 0.06, 0, 1))
+			d += t > 0 and 0.035 * math.exp(-t * 13) * math.sin(t * 46) or 0
+			local p = t - (PUSH - END)
+			d -= 0.03 * ss(-0.09, 0, p) * (p < 0 and 1 or 0)
+			if p >= 0 then
+				d += -0.03 + 0.215 * math.min(1, p / 0.07) ^ 1.6 + 0.018 * math.exp(-p * 14) * math.sin(p * 50)
+			end
+			return d
+		end
 		local function pose(t)
 			local turn = 0.55 * (1 - ss(0.5, END - 0.25, t)) -- пока собирается, медленно поворачивается к камере широкой стороной
 			local age = t - beat.t
 			local jolt = t < END and age > 0 and math.exp(-age * 14) * math.sin(age * 60) * 0.012 or 0
-			local ring = base and math.exp(-(t - END) * 8) * 0.045 * math.sin((t - END) * 70) or 0
+			-- дрожит, как воткнутый нож: сильно после удара, чуть после толчка
+			local ring = base and math.exp(-(t - END) * 7) * 0.075 * math.sin((t - END) * 52) + (t > PUSH and math.exp(-(t - PUSH) * 10) * 0.03 * math.sin((t - PUSH) * 60) or 0) or 0
 			local side = across * math.cos(turn) + flat * math.sin(turn)
 			local z = (UP + side * (jolt + ring)).Unit
 			local x = (side - z * side:Dot(z)).Unit
 			local cf = CFrame.fromMatrix(Vector3.zero, x, z:Cross(x), z)
 			local L, tip = L * swell, nil
 			if base then
-				tip = base.p - z * L * stuck
+				tip = base.p - z * L * depth(t - END)
 			else
 				tip = P - z * L * HEART
 				-- последние камни ещё садятся, а он уже уходит вверх за рукой героя, замирает и рушится с разгоном
 				tip += UP * 1.6 * k * ss(DROP - 0.26, DROP - 0.02, t)
-				local fall = math.clamp((t - DROP) / (END - DROP), 0, 1) ^ 2.2
-				tip = tip:Lerp(V(P.X, ground(P).Y, P.Z) - z * L * stuck, fall)
+				local fall = math.clamp((t - DROP) / (END - DROP), 0, 1) ^ 2.8
+				tip = tip:Lerp(V(P.X, ground(P).Y, P.Z) - z * L * depth(0), fall)
 			end
 			return cf + tip, L
 		end
@@ -1324,8 +1342,8 @@ return function(Fx, part, tween, Blade)
 			-- меч висит остриём у самой земли: низко, значит, и меч короче
 			local want = math.clamp((P.Y - ground(P).Y - 0.6) / HEART, 7 * k, full)
 			L = t < 0.55 and want or L + (want - L) * math.min(1, dt * 6)
-			-- в падении вырастает ещё: надвигается, и в яме над землёй стоит великан. Под собой в шахте камера вплотную: там не растёт, иначе гарда уйдёт за край экрана
-			local big = under and 1 or math.clamp(1.2 * full / L, 1.2, 1.4)
+			-- в падении вырастает ещё: надвигается. Уйдёт глубоко, поэтому над землёй всё равно поместится. Под собой в шахте камера вплотную: там растёт меньше
+			local big = under and 1.2 or math.clamp(1.4 * full / L, 1.4, 1.6)
 			swell = 1 + (big - 1) * ss(DROP, END - 0.02, t)
 		end)
 
@@ -1451,6 +1469,9 @@ return function(Fx, part, tween, Blade)
 					if not v then
 						local c = cf * CF(slot * l)
 						at, turn = c.Position, c.Rotation
+						if at.Y < ground(P).Y - 0.2 then
+							return true -- этот кусок клинка в земле, там и остался
+						end
 						local a = rng:NextNumber(0, TAU)
 						v, w = V(math.cos(a) * 5, rng:NextNumber(0, 5), math.sin(a) * 5), rng:NextUnitVector() * rng:NextNumber(2, 6)
 					end
@@ -1592,10 +1613,40 @@ return function(Fx, part, tween, Blade)
 			nudge(to, 0.95, 0.09, focus)
 			Fx.heroSound(heroId, "x1", to)
 		end)
+		-- ВТОРОЙ ТОЛЧОК: тяжесть падает на рукоять и вдавливает меч по гарду. Земля вокруг проседает ещё раз, из щели бьёт свет и камни
+		when(PUSH - 0.05, function()
+			-- кольцо давления рушится сверху по мечу
+			local press1 = { Light.hoop("solid", { bright = 2 }), Light.hoop("solid", { bright = 1.4 }) }
+			Forms.act(0.13, press1, function(t, q)
+				local cf, l = pose(PUSH - 0.05 + t)
+				local top1, foot = cf * V(0, 0, l * 1.05) + UP * 3 * k, base and base.p + V(0, 0.4, 0) or g
+				for i, h in press1 do
+					local y = math.clamp(q * 1.25 - 0.18 * (i - 1), 0, 1) ^ 1.5
+					Light.putHoop(h, CF(top1:Lerp(foot, y)), (1.6 + 2.6 * y) * k, 0.3 * k, i == 1 and WHITE or ORCHID, 0)
+				end
+			end)
+		end)
+		when(PUSH + 0.05, function()
+			local to = base and base.p or ground(P)
+			Light.flare(to + V(0, 1, 0), 6 * k, VIOLET, 0.18)
+			Light.ripple(CF(V(to.X, g.Y + 0.5, to.Z)), 1, last.r * 2, 0.5 * k, WHITE, 0.4)
+			-- трещины бегут дальше, земля у клинка встаёт дыбом
+			Forms.cracks(to, LOW and 5 or 9, last.r * 1.9, 1.2, NIGHT, ORCHID)
+			for i = 1, LOW and 5 or 9 do
+				local a = i / (LOW and 5 or 9) * TAU + rng:NextNumber(-0.2, 0.2)
+				local out = V(math.cos(a), 0, math.sin(a))
+				fling(to + out * 1.4 * k + V(0, 0.4, 0), out * rng:NextNumber(10, 17) + V(0, rng:NextNumber(24, 40), 0), k * rng:NextNumber(0.7, 1.3), soil, mat, { floor = to.Y, life = rng:NextNumber(0.7, 0.95), g = 95 })
+			end
+			dust(to + V(0, 0.8, 0), LOW and 4 or 10, 3 * k, 1.4)
+			sparks(to + V(0, 1, 0), LOW and 8 or 20, 36, 0.2)
+			kit.light(to + V(0, 3, 0), ORCHID, 30, 7, 0.3)
+			nudge(to, 0.6, 0.05, focus)
+			Fx.heroSound(heroId, "p1", to)
+		end)
 		-- земля сдаётся ещё до касания: меч падает, а под ним уже всё просело
 		when(DROP, function()
 			local to = ground(P)
-			sag(V(g.X, to.Y > g.Y - 3 and to.Y or g.Y, g.Z), 2, LOW and 1 or 2, 2, alive(rig) and rig.frames.root * Vector3.zero or nil, END - DROP)
+			sag(V(g.X, to.Y > g.Y - 3 and to.Y or g.Y, g.Z), 2, LOW and 1 or 2, 2, alive(rig) and rig.frames.root * Vector3.zero or nil, END - DROP, PUSH + 0.04 - END)
 		end)
 		-- 8. ТОЧКА СХЛОПНУЛАСЬ: вспышка в гарде, и меч снова просто камни
 		when(OVER - 0.02, function()

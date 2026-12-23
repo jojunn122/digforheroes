@@ -204,15 +204,17 @@ return function(Rig, tools)
 	function DANCES.needles(w, _, self)
 		-- взмах открыл точку, поднятый клинок тянет камни вверх, рубит вниз, и каменный меч падает за рукой. Щелчок ножен его рассыпает
 		local lift, hit, click = w + S.LiftUp, w + S.NeedleSeal, w + S.NeedleShut
-		local drop = hit - 0.19
+		local drop, push = hit - 0.19, w + S.NeedlePush
 		-- снизу слева вверх направо: рука и клинок одной линией, это видно с любой стороны
 		local cut = iai({ y = -0.26, z = -0.7, lean = 0.1, head = -0.2, tw = -0.32, aR = 2.05, oR = 0.35, eR = 0.02, iR = 0, wpR = 0.8, wyR = -0.3, wrR = 1.2, lR = 0.78, lL = -0.6, sR = 0.16, out = 1, heat = 1 })
 		-- клинок в небе, тело вытянуто за ним: видно и со спины
 		local high = with(cut, { y = 0.02, z = -0.2, lean = -0.16, tw = -0.12, head = 0.12, aR = 3.0, oR = 0.22, wpR = 1.35, wyR = 0, lR = 0.24, lL = -0.2 })
 		local down = with(cut, { y = -0.62, z = -0.62, lean = 0.52, tw = -0.3, head = -0.3, aR = 0.75, oR = 0.3, wpR = -0.35, wyR = -0.1, lR = 1.05, lL = -0.75, sL = 0.14, sR = 0.2 })
+		-- второй толчок: наваливается всем телом, рука давит в землю
+		local press = with(down, { y = -0.95, z = -0.7, lean = 0.72, head = -0.42, aR = 0.5, wpR = -0.5, lR = 1.25, lL = -0.95 })
 		return dance({
-			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { hit, 0.1, 1.3 } }, steps = { { w - 0.02, "R", 0.8 }, { hit - 0.02, "R", 1.4 } },
-			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, hit + 0.26, "draw" }, { hit + 0.26, click + 0.5, "iai" } },
+			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { hit, 0.1, 1.3 }, { push + 0.05, 0.08, 0.9 } }, steps = { { w - 0.02, "R", 0.8 }, { hit - 0.02, "R", 1.4 } },
+			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, hit + 0.38, "draw" }, { hit + 0.38, click + 0.5, "iai" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.3, iai({ head = -0.05, tw = 0.12, y = -0.05 }), "slow"),
@@ -227,9 +229,12 @@ return function(Rig, tools)
 			K(w + S.NeedleAt, with(high, { aR = 2.55, wpR = 1.05, lean = -0.02, y = -0.08 }), "slow"),
 			K(drop, high, "slow"),
 			K(hit - 0.03, down, "snap"),
-			K(hit + 0.18, with(down, { y = -0.66, lean = 0.55 }), "hold"),
+			-- меч упёрся: чуть отпустил и навалился
+			K(push - 0.02, with(down, { y = -0.5, lean = 0.4, aR = 0.98 }), "hold"),
+			K(push + 0.05, press, "snap"),
+			K(push + 0.15, with(press, { y = -0.98 }), "hold"),
 			-- спокойно убирает меч, щёлк
-			K(hit + 0.34, iai({ y = -0.24, z = -0.2, lean = 0.2, head = -0.3, tw = 0.0, aR = 1.2, oR = -0.1, eR = 0.9, wpR = -0.25, wyR = 2.35, out = 0.7, heat = 0.7 }), "out"),
+			K(hit + 0.45, iai({ y = -0.24, z = -0.2, lean = 0.2, head = -0.3, tw = 0.0, aR = 1.2, oR = -0.1, eR = 0.9, wpR = -0.25, wyR = 2.35, out = 0.7, heat = 0.7 }), "out"),
 			K(click, iai({ y = -0.12, head = -0.38, tw = 0.3, out = 0, heat = 1 }), "snap"),
 			K(click + 0.25, iai({ y = -0.1, head = -0.34, tw = 0.28, heat = 0.6 }), "hold"),
 			K(click + 0.75, stand(self), "slow"),
