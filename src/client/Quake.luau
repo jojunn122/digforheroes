@@ -799,6 +799,25 @@ return function(Fx, part, lib)
 			return CF(base.p), V(r, h, r)
 		end })
 	end
+	-- свет из-под земли: рваная корона и лучи встают между плитами
+	local function beams(base, r, h, n, life)
+		Forms.blow("crown", { core = WHITE, color = SEA, edge = ABYSS, edgeTr = 0, life = life, at = function(q)
+			local w = r * (0.55 + 0.45 * (1 - (1 - q) ^ 3))
+			return CF(base.p), V(w, h * 0.55 * Forms.over(math.min(1, q * 4)), w)
+		end })
+		n = LOW and math.ceil(n / 2) or n
+		for i = 1, n do
+			local a, tall = i / n * TAU + rng:NextNumber(-0.25, 0.25), h * rng:NextNumber(0.7, 1.3)
+			local out, w = V(math.cos(a), 0, math.sin(a)), h * rng:NextNumber(0.05, 0.1)
+			local q = hold("needle", i % 3 == 0 and WHITE or i % 3 == 1 and SEA or ICE)
+			Forms.act(life * rng:NextNumber(0.8, 1.2), { q }, function(_, k)
+				local z = math.max(0.01, w * (1 - k) ^ 1.3)
+				local up = tall * Forms.over(math.min(1, k * 5))
+				local at = base.p + out * r * 0.62
+				Forms.put(q, CFrame.lookAt(at, at + UP + out * 0.35) * CF(0, 0, -up * 0.42), V(z, z, up))
+			end, 0.02 * (i % 3))
+		end
+	end
 	-- из трещины вырывает плиту, за ней столб пыли
 	local function vent(p, h, w)
 		local color, mat = kit.stuff(p)
@@ -1233,6 +1252,7 @@ return function(Fx, part, lib)
 		local base = lie(g, total + 2.8)
 		Forms.glint(g + V(0, 1.5, 0), R * 1.7, WHITE, 0.16)
 		surge(base, R * 0.25, R * 1.35, 4.4, 0.65)
+		beams(base, R, 13 * k, 14, 0.6)
 		rise(base, R * 0.5, R * 1.5, 8 * k, LOW and 3 or 5, { gap = 0.07 })
 		hurl(g, 28, 42, 1.8 * k)
 		Forms.cracks(g, 9, R * 1.3, total + 1.2, NIGHT, SEA)
@@ -1251,6 +1271,7 @@ return function(Fx, part, lib)
 					-- последний толчок: плиты встали стеной и стоят
 					Forms.glint(at + V(0, 2, 0), s.r * 1.9, WHITE, 0.18)
 					surge(base, s.r * 0.25, s.r * 1.2, 5, 0.75)
+					beams(base, s.r, 18 * k, 18, 0.85)
 					rise(base, s.r * 0.35, s.r * 1.02, s.r * 0.72, 4, { gap = 0.07, stay = 1.5 })
 					hurl(at, 40, 52, 2.1 * k, 1.1)
 					for j = 1, LOW and 3 or 8 do
@@ -1271,6 +1292,7 @@ return function(Fx, part, lib)
 					local a, d = rng:NextNumber(0, TAU), s.r * rng:NextNumber(0.4, 0.9)
 					vent(ground(at + V(math.cos(a) * d, 0, math.sin(a) * d)), 8 + 5 * f, 2.2 + f)
 				end
+				beams(base, s.r * 0.9, (4 + 5 * f) * k, 6, 0.32)
 				-- камеру толчки не трогают
 				Fx.addGlow(0.35, at)
 				Fx.heroSound(heroId, "b3", at, 0.85 + 0.03 * s.pulse)
