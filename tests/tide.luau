@@ -26,6 +26,7 @@ if MODE == "fx" then
 	local FOV, base, rig = cam.FieldOfView, V3.new(0, HIGH, 0), nil
 	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
 	local hero = Heroes.ById.Selka
+	local stops = false -- true: стоп-кадры замораживают картинку, как в игре
 	local function tick(dt)
 		E.now += dt
 		local due = {}
@@ -34,6 +35,7 @@ if MODE == "fx" then
 			local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n))
 			if not ok then bad += 1; print("ERR", err) end
 		end
+		if stops then dt = Fx.pace(dt) end
 		if rig then
 			local cfs = rig:step(dt, feet, 0)
 			for i, p in rig.parts do p.CFrame = cfs[i] end
@@ -55,7 +57,7 @@ if MODE == "fx" then
 		return n
 	end
 	local LIMIT = E.touch and 560 or 1100
-	local function cast(i, len, dropAt, lookAt, during)
+	local function cast(i, len, dropAt, lookAt, during, step)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
 		rig.model.Parent = game.Workspace
@@ -67,7 +69,7 @@ if MODE == "fx" then
 		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Selka", "s" .. i, true)
 		local fell = false
 		while E.now - t0 < len do
-			tick(1 / 30)
+			tick(step or 1 / 30)
 			most = math.max(most, visible())
 			local t = E.now - t0 - wind
 			if during then during(t) end
@@ -112,6 +114,23 @@ if MODE == "fx" then
 	most = 0
 	cast(2, 8, nil, nil, function() most = math.max(most, hidden()) end)
 	check(string.format("Undertow Throw: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 9 and hidden() == 0)
+	-- куб падает вместе с уроном: стоп-кадры по дороге не должны задерживать картинку. Удар узнаём по звуку h2, его зовёт сам эффект
+	for _, fps in { 60, 30 } do
+		local play, zero, fell, body = Fx.heroSound, 0, nil, nil
+		Fx.heroSound = function(id, key, ...)
+			if key == "h2" then fell = fell or E.now - zero end
+			return play(id, key, ...)
+		end
+		stops = true
+		cast(2, 8, nil, nil, function(t)
+			zero = E.now - t
+			local d = rig.dancing
+			if not body and d and d.t >= d.keys.hit then body = t end
+		end, 1 / fps)
+		stops, Fx.heroSound = false, play
+		local due = Shapes.ShoalHold + Shapes.ShoalFly
+		check(string.format("Undertow Throw at %d fps: cube lands %+.3f s, cane strikes %+.3f s from the damage", fps, (fell or 9) - due, (body or 9) - due), math.abs((fell or 9) - due) < 0.06 and math.abs((body or 9) - due) < 0.06)
+	end
 	E.groundPart = nil
 	cast(1, 9, 2.1, 3.3)
 	-- земля уходит, когда плиты от удара уже стоят

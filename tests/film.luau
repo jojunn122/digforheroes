@@ -191,7 +191,7 @@ local function tick(dt)
 	for i = #E.q, 1, -1 do if E.q[i].t <= E.now then table.insert(due, table.remove(E.q, i)) end end
 	table.sort(due, function(a, b) return a.t < b.t end)
 	for _, q in due do local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n)); if not ok then print("ERR", err, debug.traceback(q.c)) end end
-	local move = E.now < Fx.stopUntil and 0 or dt
+	local move = if Fx.pace then Fx.pace(dt) else (E.now < Fx.stopUntil and 0 or dt) -- в старых сборках (--was) нагона нет
 	if rig then
 		local fy = E.floorAt and E.floorAt(feet.Position) or 1000
 		if fy < feet.Position.Y - 0.01 then feet += V3.new(0, math.max(fy - feet.Position.Y, -45 * dt), 0) end

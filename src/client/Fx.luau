@@ -208,6 +208,23 @@ function Fx.blade(rig, kind, shapes, wind, heroId, key, focus, lite)
 	end
 end
 
+-- СКОЛЬКО ВРЕМЕНИ проходит в этом кадре для моделей и эффектов. В стоп-кадре ноль. Сервер стоп-кадров не знает и бьёт по своим часам,
+-- поэтому каждый стоп-кадр до удара отодвигает картинку от урона. Fx.sync(sec): ближайшие sec секунд пропущенное нагоняем,
+-- после паузы кадры идут в полтора раза быстрее, пока картинка не догонит сервер
+local owe, syncTill = 0, 0
+function Fx.sync(sec)
+	syncTill = os.clock() + sec
+end
+function Fx.pace(dt)
+	if os.clock() < Fx.stopUntil then
+		owe += os.clock() < syncTill and dt or 0
+		return 0
+	end
+	local more = math.min(owe, dt * 0.5)
+	owe -= more
+	return dt + more
+end
+
 function Fx.step(dt)
 	Fx.Scene.step(dt)
 	Drop.step(dt)

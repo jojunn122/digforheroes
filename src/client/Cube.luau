@@ -404,6 +404,7 @@ return function(Fx, kit, lib)
 		local HOLD = b.go or S.ShoalHold
 		local FLY = b.t - HOLD
 		if focus then
+			Fx.sync(b.t) -- стоп-кадры на рывках не должны задержать падение: урон придёт по часам сервера
 			Cine.night(0.56, b.t + 0.8)
 			Cine.hold(4, HOLD)
 		end
