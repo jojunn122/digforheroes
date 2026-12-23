@@ -89,12 +89,15 @@ if MODE == "fx" then
 	end
 	-- земля из кубиков: Needle Tide прячет соседние под просевшими копиями и обязан вернуть все до одного
 	local blocks, most = {}, 0
+	-- в игре блок лежит в папке делянки. Блок без родителя эффект считает сломанным
+	local plot = E.env.Instance.new("Folder"); plot.Parent = game.Workspace
 	E.groundPart = function(o)
 		local x, z = math.floor(o.X / 6 + 0.5), math.floor(o.Z / 6 + 0.5)
 		local key = x .. "_" .. z
 		if not blocks[key] then
 			local b = E.env.Instance.new("Part")
 			b.Size, b.CFrame, b.LocalTransparencyModifier = V3.new(6, 6, 6), CF.new(x * 6, HIGH - 3, z * 6), 0
+			b.Parent = plot
 			blocks[key] = b
 		end
 		return blocks[key]
@@ -106,9 +109,13 @@ if MODE == "fx" then
 	end
 	cast(1, 9, nil, nil, function() most = math.max(most, hidden()) end)
 	check(string.format("Needle Tide: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 8 and hidden() == 0)
+	most = 0
+	cast(2, 8, nil, nil, function() most = math.max(most, hidden()) end)
+	check(string.format("Undertow Throw: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 9 and hidden() == 0)
 	E.groundPart = nil
 	cast(1, 9, 2.1, 3.3)
-	cast(2, 8, 1.5, 2.7)
+	-- земля уходит, когда плиты от удара уже стоят
+	cast(2, 8, Shapes.ShoalHold + Shapes.ShoalFly + 0.25, 2.95)
 	cast(3, 15)
 	-- живой игрок: скала держит, пока её не уронят
 	local top, held = 0, nil
@@ -255,7 +262,7 @@ else
 		check("ride: faster", math.abs(hum.WalkSpeed - B.WalkSpeed * B.RideSpeed) < 0.01)
 		C2S:FireServer("skill", 1, spot); C2S:FireServer("skill", 4, spot); run(0.3)
 		check("ride: other skills wait", sent == n0 + 1)
-		C2S:FireServer("skill", 2, spot); run(2)
+		C2S:FireServer("skill", 2, spot); run(Sh.delay("shoal") + Sh.ShoalHold + Sh.ShoalFly + 0.3) -- пока куб не упадёт
 		check("ride: the throw works in the air", sent == n0 + 2)
 		root.CFrame += V3.new(8, 0, 0); log = {}
 		C2S:FireServer("skill", 3, spot); C2S:FireServer("skill", 3, spot); run(1)
@@ -294,6 +301,21 @@ else
 			check("moonfall: no damage until the scene ends", made.hp == hp)
 			run(2.5); made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
+			-- Undertow Throw в данже: блоков нет, но зона тот же квадрат. Мобы стоят внутри, в углу и за краем
+			if not made.done then
+				local seen, old = {}, made.skill
+				made.skill = function(self, shapes, ...) table.insert(seen, shapes); return old(self, shapes, ...) end
+				made.hp = 1e9 -- мобы не должны убить нас, пока ждём
+				run(12); seen = {}
+				root.CFrame = CF.new(made.center + V3.new(0, 3, 0)); run(0.1)
+				C2S:FireServer("skill", 2, made.center); run(3)
+				local ok = #seen == 2
+				for _, shapes in seen do
+					local c = shapes[1].a
+					ok = ok and Sh.hits(shapes, c + V3.new(8.8, 0, 8.8), 0, true) and not Sh.hits(shapes, c + V3.new(9.3, 0, 0), 0, true) and not Sh.hits(shapes, c + V3.new(0, 0, -9.3), 0, true)
+				end
+				check("undertow throw in the dungeon: two square hits (" .. #seen .. (made.done and ", dungeon is over" or "") .. ")", ok)
+			end
 		end
 	else
 		local Ui = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Ui)

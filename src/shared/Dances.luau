@@ -258,8 +258,10 @@ return function(Rig, tools)
 		local down = { y = -0.3, lean = 0.34, head = -0.36, tw = -0.2, iy = -0.12, lL = 0.28, lR = -0.26 }
 		table.insert(hits, { b, 0.12, 0.8 })
 		for _, q in {
-			K(a + 0.1, cane(0, { y = 0.08, lean = -0.06, head = -0.04, iy = 0.45, tw = 0.05 }), "out"),
-			K(b - 0.02, cane(0, down), "snap"),
+			-- вскинул трость, замер и коротко ударил в землю
+			K(a + 0.12, cane(0, { y = 0.1, lean = -0.08, head = -0.02, iy = 0.68, tw = 0.08 }), "out"),
+			K(b - 0.09, cane(0, { y = 0.12, lean = -0.1, head = -0.02, iy = 0.78, tw = 0.1 }), "hold"),
+			K(b - 0.01, cane(0, down), "snap"),
 			K(b + 0.45, cane(0, with(down, { y = -0.22, lean = 0.26, iy = -0.2 })), "hold"),
 			K(b + 1.05, stand(self), "slow"),
 		} do

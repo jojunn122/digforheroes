@@ -300,7 +300,8 @@ return function(Fx, kit, lib)
 				local hit, fall = (j - 1) * 0.035, 0.5 + 0.12 * (j - 1) + rng:NextNumber(0, 0.1)
 				local floor, look, y, v, flat, broke = nil, 0, 0, 0, 1, false
 				Forms.act(fall + 0.3, { h }, function(t, _, dt)
-					if t > look then
+					-- первый кадр бывает ровно в ноль, и пол нужен уже в нём
+					if not floor or t > look then
 						-- блоки под плитой уже сломаны или ещё целы: на целых она лежит сверху
 						look = t + 0.1
 						floor = ground(V(pos.X, top - 3.4, pos.Z)).Y
