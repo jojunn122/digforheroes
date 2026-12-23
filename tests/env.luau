@@ -122,6 +122,26 @@ function E.r6(m, root)
 	root.Transparency = 1
 end
 
+-- суставы двигают части скина, как в игре: часть = откуда * C0 * Transform * C1 обратно.
+-- E.skinMoves = true: каждый кадр у персонажа игрока. Без этого рука скина стоит на месте, и тест не видит, что она крутится
+function E.pullBody(m)
+	local todo, done = {}, {}
+	for _, j in m:GetDescendants() do if j.ClassName == "Motor6D" and j.Part0 and j.Part1 then table.insert(todo, j) end end
+	local root = m:FindFirstChild("HumanoidRootPart")
+	done[root.Name] = root.CFrame
+	for _ = 1, #todo do
+		local moved = false
+		for _, j in todo do
+			local a, b = j.Part0, j.Part1
+			if done[a.Name] and not done[b.Name] then
+				local cf = done[a.Name] * j.C0 * (j.Transform or CF.new(0, 0, 0)) * j.C1:Inverse()
+				b.CFrame, done[b.Name], moved = cf, cf, true
+			end
+		end
+		if not moved then break end
+	end
+end
+
 local function deepcopy(v) -- RemoteEvent копирует таблицы и проверяет их
 	if type(v) ~= "table" then
 		if type(v) == "function" then error("function through remote") end
@@ -358,6 +378,7 @@ function E.step(dt)
 	E.stepTweens()
 	local RS = E.game:GetService("RunService")
 	sig(RS, "Stepped"):Fire(E.now, dt)
+	if E.skinMoves and ch then E.pullBody(ch) end
 	sig(RS, "Heartbeat"):Fire(dt)
 	sig(RS, "RenderStepped"):Fire(dt)
 end

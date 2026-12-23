@@ -422,7 +422,12 @@ return function(Rig, tools)
 		flat = V(flat.X, 0, flat.Z)
 		flat = flat.Magnitude > 0.05 and flat.Unit or V(0, 0, -1)
 		local face = CFrame.lookAt(Vector3.zero, flat)
-		if self.follow and self:acting() == 0 or not J.foreR then
+		local G = self.bare and self.G
+		if G and G.fistR and G.fistL then
+			-- скин в нашей позе: бисенто держится за его настоящие кисти
+			J.gripR = (G.fistR * CF(0, -Rig.GRIP * s, 0)).Position
+			J.gripL = (G.fistL * CF(0, -Rig.GRIP * s, 0)).Position
+		elseif self.follow and self:acting() == 0 or not J.foreR then
 			J.gripR = (J.armR * CF(0, -1.5 * s, 0)).Position
 			J.gripL = (J.armL * CF(0, -1.5 * s, 0)).Position
 		else
@@ -451,7 +456,7 @@ return function(Rig, tools)
 				-- крутится над головой в поднятых руках: сначала разгон, в конце торможение
 				local w = 21 * ss(sp[1], sp[1] + 0.7, t) * (1 - 0.8 * ss(sp[2] - 0.35, sp[2], t))
 				d.spinA = (d.spinA or 0) + w * dt
-				local top = (J.head * CF(0, 1.55 * s, 0)).Position
+				local top = ((G and G.head or J.head) * CF(0, 1.55 * s, 0)).Position
 				goal, mode = CF(top) * face * ANG(0.1 * math.sin(t * 5), 0, 0.1 * math.cos(t * 5)) * ANG(0, d.spinA, 0) * ANG(-PI / 2, 0, 0) * CF(0, 0.15 * s, 0), "spin"
 				self.spinW = w
 			end

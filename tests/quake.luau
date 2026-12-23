@@ -142,6 +142,7 @@ else
 		heroes = { Rukko = { l = 40, s = 0, r = {} }, Hodrek = { l = 40, s = 0, r = {} } },
 	}
 	E.run(game.ServerScriptService.Server.Main); E.join()
+	E.skinMoves = MODE == "skin" -- части скина идут за суставами, как в игре
 	if MODE == "skin" then E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end) end
 	for _ = 1, 40 do E.step(0.1) end
 	local B, Sh, H = E.req(S.Balance), E.req(S.SkillShapes), E.req(S.Heroes)
@@ -262,7 +263,19 @@ else
 			for _, p in Mesh.pieces do if p.joint == "bis" then bisLow += 1 end end
 			bisHigh = bisLow
 		end
-		-- имитация двигает корень, а рука скина стоит на месте: бисенто должна быть у руки
+		-- бисенто у настоящей руки скина, и рука в стойке не крутится (раньше набегало 7735 градусов за 3 с)
+		local function turns(sec)
+			local last, sum = arm.CFrame, 0
+			run(sec, function()
+				local _, a = (last:Inverse() * arm.CFrame):ToAxisAngle()
+				last, sum = arm.CFrame, sum + math.deg(math.min(math.abs(a), 2 * math.pi - math.abs(a)))
+			end)
+			return sum
+		end
+		local idle = turns(3)
+		check(string.format("own skin: the arm rests in the stance (%.0f degrees in 3 s)", idle), idle < 60)
+		local stance = shoulder.Transform
+		local function toStance() local _, a = (stance:Inverse() * shoulder.Transform):ToAxisAngle(); return math.abs(a) end
 		local top, seen = size(arm.CFrame.Position)
 		check(string.format("own skin: the bisento is there (%d parts, top %.1f)", seen, top), seen >= bisLow and seen <= bisHigh and top > Mesh.build.tip - 2) -- кисть ниже плеча примерно на 1.5, остальное наклон
 		C2S:FireServer("costume", "Hodrek", true); run(0.6)
@@ -279,7 +292,8 @@ else
 			run(len, function() most = math.max(most, bent()) end)
 			check(string.format("skill %d: the skin plays the pose (arm turns %.1f)", i, most), most > 0.8)
 			run(2); shoulder.Transform = CF.new(0, 0, 0); run(0.3)
-			check("skill " .. i .. ": then Roblox animations play again", bent() < 0.05)
+			local after = turns(1)
+			check(string.format("skill %d: then the hero stance is back and stands still (%.2f, %.0f degrees in 1 s)", i, toStance(), after), toStance() < 0.35 and after < 20)
 		end
 		root.CFrame = home
 		Ui.onSkill(4)

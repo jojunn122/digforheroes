@@ -2213,10 +2213,23 @@ function Rig:step(dt, feet, speed)
 		else
 			J.bend = nil
 		end
-		-- скин стоит или идёт сам: вещи держатся за его настоящие руки и голову
-		if self.follow and not self.crewOn and self:acting() == 0 then
-			self.follow(J)
-			torso, J.pick = J.torso, J.armR
+		if self.bare and not self.crewOn then
+			if self.reach and (self.own or self:acting() > 0) then
+				-- скин играет нашу позу. J не трогаем: по нему Avatar.pose ставит суставы, и поворот настоящей кисти,
+				-- записанный в плечо, прибавлялся бы каждый кадр (рука крутилась без конца). Настоящие кисти, корпус и голова лежат в G
+				local G = table.clone(J)
+				for k, v in self.reach(J, self.feetNow) do
+					G[k] = v
+				end
+				self.G = G
+			else
+				self.G = nil
+				if self.follow and self:acting() == 0 then
+					-- плывёт, лезет или сидит: играет анимация Roblox, вещи держатся за настоящие руки и голову
+					self.follow(J)
+					torso, J.pick = J.torso, J.armR
+				end
+			end
 		end
 		-- у новых героев макушка ниже, треуголка садится на волосы
 		J.hat = self.crewOn and self.G.head * CF(0, self.bare and 0 or -0.3 * s, 0) or J.head

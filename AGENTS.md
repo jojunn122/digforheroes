@@ -116,6 +116,7 @@ NOMESH=1 lune run tests/quake.luau fx
 NOMESH=1 lune run tests/quake.luau skin
 lune run tests/mesh.luau
 lune run tests/crew.luau
+lune run tests/skin.luau
 lune run tests/motion.luau
 lune run tests/life.luau
 lune run tests/beast.luau
