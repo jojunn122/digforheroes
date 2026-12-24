@@ -23,8 +23,8 @@ return function(Fx, part, lib)
 		return lib.implode(at, r, life, n, color, color == SEA and WHITE or SEA)
 	end
 	local casts = {}
-	local Sky = require(script.Parent.Sky)(Fx, kit, lib) -- Skybreaker: кулак из осколков неба
 	local Swell = require(script.Parent.Swell)(Fx, kit, lib) -- земля ходит волнами
+	local Sky = require(script.Parent.Sky)(Fx, kit, lib, Swell) -- Skybreaker: кулак из осколков неба
 	local Crown = require(script.Parent.Crown)(Fx, kit, lib, Swell) -- Maelstrom Crown: корона разрезов
 	local Deep = require(script.Parent.Deep)(Fx, kit, lib, Swell) -- Deepquake: земля как море
 
@@ -975,7 +975,7 @@ return function(Fx, part, lib)
 		rig.strikeY = s.d and s.d.Y or 0 -- Skybreaker бьёт и вниз
 		rig:dance(kind, wind, dir, kind == "airbreak" and shapes[#shapes].t - 0.03 or nil)
 		if kind == "airbreak" then
-			return Sky.ready(c, s, wind, heroId, focus)
+			return Sky.ready(c, shapes, wind, heroId, focus)
 		elseif kind == "maelstrom" then
 			return Crown.ready(c, shapes, wind, heroId, focus)
 		elseif kind == "tremor" then

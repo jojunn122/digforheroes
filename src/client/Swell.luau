@@ -134,7 +134,7 @@ return function(Fx, kit, lib)
 				return x.far < y.far
 			end)
 		end
-		local function glow(t, dt)
+		local function glow(t, dt, eye)
 			for _, e in seams do
 				local a, b = e.a, e.b
 				local want = 0
@@ -157,7 +157,7 @@ return function(Fx, kit, lib)
 						-- свет лежит у подножия того, что выше: на верхней грани нижнего
 						local low = math.min(a.p.Y + a.y, b.p.Y + b.y) + 0.1
 						local mid = V(e.at.X, low, e.at.Z)
-						local w = 0.07 + 0.5 * e.on
+						local w = (0.07 + 0.5 * e.on) * math.clamp((eye - mid).Magnitude / 30, 0.1, 1) ^ 1.4 -- у самой камеры тоньше: иначе вместо щели видна труба
 						if tall2 > 3.5 then
 							-- трещина между столбами: с внутренней стороны, снизу вверх
 							local inn = e.half * (e.half:Dot(V(g.X - e.at.X, 0, g.Z - e.at.Z)) > 0 and 1.1 or -1.1)
@@ -249,7 +249,7 @@ return function(Fx, kit, lib)
 				col.y = on and (lay and lay > 0 and 0 or y) or 0
 			end
 			if o.seams then
-				glow(t, dt)
+				glow(t, dt, eye)
 			end
 		end)
 		Swell.when(o.life - 0.02, function()
