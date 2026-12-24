@@ -179,35 +179,29 @@ return function(Rig, tools)
 			K(e + 1.25, stand(self), "slow"),
 		})
 	end
-	-- Dozen Cinders: ноги вросли, кулаки по очереди бьют в небо одними плечами. Потом медленно поднял обе руки и вбил кулаки вниз: куски падают
-	function DANCES.rain(w, _, self)
-		local G = S.LobGap
-		local keys = {
+	-- Dozen Cinders: один скупой жест. Ладонь идёт от бедра вверх, и магма у ног поднимается за ней в небо. Ладонь всё тянется, пока падают глыбы, это одно движение без остановок.
+	-- e: взрыв. Перед ним рука сжимается в кулак и отходит назад, в e рубит вниз. Потом он просто опускает её
+	function DANCES.rain(w, e, self)
+		local body = { y = -0.05, lean = 0.02, head = -0.12, tw = 0.1, aL = -0.12, oL = 0.16, eL = 0.24, iL = 0.2, lL = 0.14, lR = -0.12, sL = 0.12, sR = 0.14, heat = 1 }
+		local low = with(body, { y = -0.1, lean = 0.12, head = -0.3, tw = 0.24, aR = 0.2, oR = 0.34, eR = 0.35, xR = 0.5, heat = 0.7 })
+		local lift = with(body, { aR = 1.55, oR = 0.62, eR = 0.3, xR = 0.9, head = 0.05, tw = 0.2 })
+		local high = with(body, { y = 0.02, lean = -0.1, head = 0.3, tw = 0.26, aR = 2.8, oR = 0.52, eR = 0, xR = 0.9, aL = -0.2, oL = 0.24 })
+		local fist = with(high, { y = 0.04, lean = -0.16, head = 0.34, tw = 0.38, aR = 2.95, oR = 0.42, eR = 0.45, xR = 0 })
+		local drop = with(body, { y = -0.24, lean = 0.3, head = -0.12, tw = -0.34, aR = 0.42, oR = 0.24, eR = 0.05, xR = 0, aL = -0.42, oL = 0.4, lL = 0.34, lR = -0.3 })
+		return dance({
+			chain = "arm", hit = e, tool = "fistR", quiet = true, free = e + 0.45, hits = { { e, 0.08, 1.8 } }, steps = { { e, "L", 1.6 } },
+		}, {
 			K(0, stand(self)),
-			K(w * 0.6, { y = -0.34, lean = 0.28, head = -0.45, tw = -0.55, aR = -0.4, oR = 0.3, eR = 1.8, aL = 0.3, oL = 0.25, eL = 1.5, sL = 0.28, sR = 0.28, lL = 0.12, lR = -0.14, heat = 0.8 }, "slow"),
-			K(w - 0.1, { y = -0.42, lean = 0.34, head = -0.5, tw = -0.7, aR = -0.2, oR = 0.3, eR = 2.0, aL = 0.4, oL = 0.25, eL = 1.6, sL = 0.3, sR = 0.3, lL = 0.14, lR = -0.16, heat = 1 }, "slow"),
-		}
-		for i = 0, 11 do
-			local R = i % 2 == 0
-			local a, b = R and "R" or "L", R and "L" or "R"
-			local P = { y = -0.22, lean = -0.16, head = 0.42, tw = (R and 1 or -1) * 0.42, sL = 0.3, sR = 0.3, lL = 0.12, lR = -0.12, heat = 1,
-				["a" .. a] = 2.75, ["o" .. a] = 0.05, ["e" .. a] = 0.05, ["x" .. a] = 0.5, ["a" .. b] = 1.0, ["o" .. b] = 0.35, ["e" .. b] = 2.0 }
-			local t = w + i * G
-			-- первый кулак стоит чуть дольше: его видно лучше всех
-			table.insert(keys, K(i == 1 and t + 0.04 or t, P, i == 0 and "snap" or "slow"))
-			table.insert(keys, K(t + G * (i == 0 and 0.85 or i == 1 and 0.55 or 0.3), with(P, { lean = -0.18 }), "hold"))
-		end
-		local t = w + 11 * G
-		for _, k in {
-			K(t + 0.42, { y = 0.02, lean = -0.3, head = 0.5, tw = 0, aL = 2.5, oL = 0.85, eL = 0.35, aR = 2.5, oR = 0.85, eR = 0.35, sL = 0.3, sR = 0.3, heat = 1 }, "slow"),
-			K(t + 0.6, { y = 0.04, lean = -0.35, head = 0.52, tw = 0, aL = 2.65, oL = 0.8, eL = 0.4, aR = 2.65, oR = 0.8, eR = 0.4, sL = 0.3, sR = 0.3, heat = 1 }, "hold"),
-			K(t + 0.7, { y = -0.55, lean = 0.6, head = -0.35, tw = 0, aL = 0.65, oL = 0.25, eL = 0.3, aR = 0.65, oR = 0.25, eR = 0.3, sL = 0.34, sR = 0.34, lL = 0.2, lR = -0.2, heat = 1 }, "snap"),
-			K(t + 0.85, { y = -0.55, lean = 0.62, head = -0.35, tw = 0, aL = 0.62, oL = 0.25, eL = 0.3, aR = 0.62, oR = 0.25, eR = 0.3, sL = 0.34, sR = 0.34, lL = 0.2, lR = -0.2, heat = 1 }, "hold"),
-			K(t + 1.5, stand(self), "slow"),
-		} do
-			table.insert(keys, k)
-		end
-		return dance({ chain = "arm", hit = w, tool = "fistR", quiet = true, hits = { { w, 0.05, 1 }, { t + 0.7, 0.14, 2 } }, steps = { { w - 0.02, "L", 1.4 }, { w - 0.02, "R", 1.4 }, { t + 0.7, "L", 1.6 }, { t + 0.7, "R", 1.6 } }, mag = { w * 0.35, t + 0.9, "LR" } }, keys)
+			K(w * 0.42, low),
+			K(w, lift),
+			K(w + (e - w) * 0.45, with(high, { aR = 2.5, oR = 0.6, eR = 0.08, head = 0.22, lean = -0.05 })),
+			K(e - 0.42, high),
+			K(e - 0.09, fist, "slow"),
+			K(e, drop, "snap"),
+			K(e + 0.08, with(drop, { y = -0.27, lean = 0.33 }), "hold"),
+			K(e + 0.55, with(body, { aR = 0.3, oR = 0.22, eR = 0.22, tw = -0.1, heat = 0.6 })),
+			K(e + 1.05, stand(self), "slow"),
+		})
 	end
 
 	---------------------------------------------------------------------------

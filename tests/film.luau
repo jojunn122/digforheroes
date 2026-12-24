@@ -636,11 +636,21 @@ else
 		end
 	end
 	local wind = Shapes.delay(sk.kind)
+	-- глыбы вулкана: прицел приходит всё время, пока удар идёт. AIM=x,z: игрок постепенно уводит его на столько стадов
+	local rainAt = {}
+	if sk.kind == "rain" then
+		local x, z = (process.env.AIM or "0,0"):match("([^,]+),([^,]+)")
+		local a0 = shapes[1].a - shapes[1].off
+		local function aimAt(q) return a0 + V3.new(tonumber(x), 0, tonumber(z)) * math.clamp(q / 1.6, 0, 1) end
+		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
+		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
+	end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
+		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
 		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
 		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
 	end) end

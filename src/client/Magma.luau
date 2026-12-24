@@ -547,21 +547,21 @@ return function(Fx, part, tween, Blade)
 			end
 		end
 	end
-	-- лужи из фигур burn. from: откуда вылетают капли, places[i]: свои места (rain)
-	local function burnPools(shapes, rig, from, heroId, places)
+	-- лужи из фигур burn. from: откуда вылетают капли
+	local function burnPools(shapes, rig, from, heroId)
 		local group = newGroup(rig)
 		local count = 0
 		for _, s in shapes do
 			local id = s.pool or s.lob
 			if s.burn == 1 then
 				count += 1
-				local first = id == 1 or places and id % 4 == 1
-				local fly = places and 0.02 or 0.38
-				local start = places and shapes[id].t or s.t - fly - 0.05
+				local first = id == 1
+				local fly = 0.38
+				local start = s.t - fly - 0.05
 				task.delay(start, function()
-					local to = places and places[id] or s.a
+					local to = s.a
 					to = ground(to)
-					if from and not places then
+					if from then
 						-- капля летит из взрыва ровно туда, где будет лужа
 						local d = to - from
 						drop(from + V(0, 0.8, 0), V(d.X / fly, (d.Y - 0.8) / fly + 62 * fly / 2, d.Z / fly), s.r * 0.55, { hot = 0.75, floor = to.Y })
@@ -571,7 +571,7 @@ return function(Fx, part, tween, Blade)
 						return
 					end
 					group.till = os.clock() + (s.till - start - fly)
-					group.list[id] = newPool({ c = to, r = s.r * 1.08, till = group.till, light = first, small = places ~= nil })
+					group.list[id] = newPool({ c = to, r = s.r * 1.08, till = group.till, light = first })
 				end)
 			end
 			if s.burn and s.burn > 1 then
@@ -784,6 +784,17 @@ return function(Fx, part, tween, Blade)
 	local Slag = require(script.Parent.Slag)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup })
 	-- Molten Crawl (магма-акула) тоже
 	local Shark = require(script.Parent.Shark)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie })
+	-- Dozen Cinders (растущий вулкан) тоже. Куски магмы и вздыбленные блоки у него общие с акулой
+	local Volcano = require(script.Parent.Volcano)(Fx, kit, {
+		ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, lie = lie,
+		gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+		after = function(sec, fn)
+			Forms.act(1, {}, function()
+				fn()
+				return true
+			end, sec)
+		end,
+	})
 
 	---------------------------------------------------------------------------
 	-- ЗАМАХ
@@ -802,8 +813,8 @@ return function(Fx, part, tween, Blade)
 		rig:setHeat(1)
 		if focus and not lite then
 			-- вокруг темнеет, магма остаётся яркой
-			-- у акулы своя ночь, а герой должен быть виден, пока тает
-			Cine.dim(kind == "crawl" and 0.25 or 1, math.max(0.5, math.min(wind, 0.8)))
+			-- у акулы и вулкана своя ночь, а герой должен быть виден, пока тает
+			Cine.dim((kind == "crawl" or kind == "rain") and 0.25 or 1, math.max(0.5, math.min(wind, 0.8)))
 		end
 		local last = shapes[#shapes]
 		local cool = kind == "slag" and wind + 0.8 or kind == "forge" and wind + 2.4 or wind + (kind == "rain" and 2.6 or last.t + 0.8)
@@ -822,47 +833,13 @@ return function(Fx, part, tween, Blade)
 				Cine.hold(7, wind + last.t - 0.4)
 			end
 		elseif kind == "rain" then
-			rig:dance("rain", wind, dir)
-			rig.aim, rig.aimT = nil, 0
-			if focus then
-				Cine.hold(6, wind + 1.9)
-				-- небо наливается красным, пока падают куски
-				task.delay(wind * 0.6, function()
-					if alive(rig) then
-						Cine.dim(0.42, wind * 0.4 + last.t - 1.4, hex("FFC4B0"))
-					end
-				end)
-			end
-			-- лужа под ногами
-			newPool({ c = feet, r = 2.6 * k, till = os.clock() + wind + 1.6, light = true })
-			Forms.cracks(feet, 7, 4 * k, 2.6, CRUST, ORG)
-			kit.gather(feet + V(0, 2 * k, 0), 8 * k, wind, WHITE, RED, rig.scale)
-			-- из плеч встают два каменных жерла. На выстреле приседают и плюются
-			local final = shapes[1]
+			local boom = 0
 			for _, q in shapes do
-				if q.last and q.go then
-					final = q
-				end
+				boom = q.last and q.go and q.t or boom
 			end
-			c.vents = {}
-			for side = -1, 1, 2 do
-				local vent = { kick = 0, mouth = nil }
-				c.vents[side] = vent
-				local list = { hold("vent1", SLAB, BASALT), hold("lake1", YEL) }
-				local up, till = wind * 0.75, wind + final.go + 0.35
-				Forms.act(till, list, function(t, _, dt)
-					if not alive(rig) then
-						return true
-					end
-					vent.kick = math.max(0, vent.kick - dt * 6)
-					local z = rig.scale * 1.9 * Forms.over(math.min(1, t / up)) * (1 - ss(till - 0.25, till, t)) + 0.02
-					local cf = rig.frames.torso * CF(side * 0.95 * rig.scale, 0.72 * rig.scale, 0.3 * rig.scale) * ANG(0.22, 0, -side * 0.4)
-					local tall = z * (1 - 0.4 * vent.kick)
-					Forms.put(list[1], cf, V(z * (1 + 0.25 * vent.kick), tall, z * (1 + 0.25 * vent.kick)))
-					Forms.put(list[2], cf, V(z, tall * (1.02 + 0.1 * vent.kick), z))
-					vent.mouth = cf * V(0, tall, 0)
-				end)
-			end
+			rig:dance("rain", wind, dir, wind + boom)
+			rig.aim, rig.aimT = nil, 0
+			c.volcano = Volcano.ready(rig, shapes, wind, heroId, feet, focus)
 		else
 			-- WORLDFORGE: столб лавы поднимает героя, молот растёт из руки, вокруг кружат ленты магмы
 			rig:dance("forge", wind, dir)
@@ -921,106 +898,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	local function rain(shapes, c, heroId, focus)
-		local rig = c and c.rig
-		local places = {}
-		local n = 0
-		for _, s in shapes do
-			if s.fall then
-				n += 1
-			end
-		end
-		for i = 1, n do
-			local s = shapes[i]
-			local size = s.last and s.r * 1.9 or 3.6
-			local kk = math.clamp(s.r / 4, 0.7, 2)
-			task.delay(s.go, function()
-				local vent = c and c.vents and c.vents[i % 2 == 1 and 1 or -1]
-				local from = vent and alive(rig) and vent.mouth or alive(rig) and palm(rig, i % 2 == 1 and "R" or "L", 2) or s.a + V(0, 5, 0)
-				if vent then
-					vent.kick = 1
-				end
-				if focus then
-					Cine.punch(s.last and 3 or 1.4)
-				end
-				-- залп: язык огня из жерла и клуб дыма
-				Forms.glint(from + V(0, 0.6, 0), s.last and 6 or 3.4, YEL, 0.1)
-				splash(from, LOW and 1 or 3, 12, 0.4, 1, ground(from).Y)
-				Forms.puff(from + V(0, 1, 0), V(rng:NextNumber(-3, 3), 9, rng:NextNumber(-3, 3)), s.last and 2.6 or 1.5, i % 2 == 0 and FUME or DUSK, { life = 0.8, up = 5 })
-				Fx.heroSound(heroId, "k3", from, 0.9 + i * 0.02)
-				local up = kit.room(from, 60)
-				local high = from + V(s.off.X * 0.4, math.max(14, math.min(46, up)), s.off.Z * 0.4)
-				local rise, fall, land = s.fall - s.go, s.t - s.fall, nil
-				local top
-				clod({ life = s.t - s.go + 0.05, fire = true, smoke = s.last and 0.04 or 0.075, spin = 4, at = function(t)
-					if t < rise then
-						local f = t / rise
-						return from:Lerp(high, out3(f)), size * (s.last and 0.3 or 0.5) * (1 + 0.6 * f), 0.8 - 0.8 * f
-					end
-					if not land then
-						-- прицел запоминается здесь, как и на сервере
-						local aim = rig and rig.aim and os.clock() - (rig.aimT or 0) < 0.6 and rig.aim or s.a - s.off
-						land = ground(aim + s.off)
-						places[i] = land
-						top = V(land.X, math.max(land.Y + 16, high.Y), land.Z) + V(high.X - land.X, 0, high.Z - land.Z).Unit * 7
-						if focus then
-							-- тень на земле: сюда упадёт кусок
-							local shade = hold("ball1", hex("2A0F0A"), SMOOTH, 0.45)
-							Forms.act(fall, { shade }, function(_, q)
-								local r = s.r * (0.5 + 1.1 * q)
-								Forms.put(shade, CF(land + V(0, 0.05, 0)), V(r, 0.1, r))
-							end)
-						end
-					end
-					local f = (t - rise) / fall
-					if f >= 1 then
-						return nil
-					end
-					-- перелёт на высоте не виден: кусок появляется уже над целью и разгоняется
-					return top:Lerp(land + V(0, size * 0.25, 0), f * f * 0.75 + f * 0.25), size, 0.15 + 0.7 * f
-				end })
-			end)
-			task.delay(s.t, function()
-				local g = ground(places[i] or s.a)
-				local base = lie(g, 1.8)
-				if s.last then
-					Forms.glint(g + V(0, 2, 0), s.r * 3, WHITE, 0.16)
-					burstWall(base, s.r * 0.5, s.r * 1.5, 14, 1.05)
-					burstWall(base, s.r * 0.3, s.r * 0.85, 19, 0.85, 0.05, true)
-					for q = 1, LOW and 2 or 5 do
-						local a = q * 1.26
-						geyser(lie(ground(g + V(math.cos(a), 0, math.sin(a)) * s.r * 1.25), 1.4), 3.4, 12, 0.65, 0.1 + q * 0.05)
-					end
-					Forms.blow("surge", { core = YEL, color = ORG, edge = CRUST, edgeTr = 0, life = 0.65, wait = 0.1, at = function(q)
-						local r = s.r * (0.6 + 1.5 * (1 - (1 - q) ^ 2.4))
-						return CF(base.p), V(r, 3.6, r)
-					end })
-					shell(g, 20, 44, 2.2)
-					splash(g, 12, 30, 1, 1.2)
-					Forms.cracks(g, 12, s.r * 1.3, 3, CRUST, ORG)
-					smoke(g + V(0, 2, 0), 7, 2.4, 1.8, 0.45)
-					sparks(g + V(0, 1, 0), 40, 34, 0.5)
-					kit.light(g + V(0, 4, 0), ORG, 60, 7, 0.7)
-					feel(g, 1.15, 0.1, focus)
-					Fx.heroSound(heroId, "x3", g)
-				else
-					-- двенадцать полных взрывов подряд телефон не вытянет: здесь только главное
-					burstWall(base, s.r * 0.25, s.r * 0.8, 4.6 * kk, 0.42, 0, true)
-					Forms.glint(g + V(0, 1, 0), s.r * 1.6, YEL, 0.1)
-					shell(g, 4, 24, 1)
-					splash(g, 3, 18, 0.55, 1.1)
-					Forms.cracks(g, 4, s.r, 1.6, CRUST, not LOW and ORG or nil)
-					sparks(g + V(0, 1, 0), 12, 24, 0.4)
-					Forms.puff(g + V(0, 1, 0), V(0, 8, 0), 1.8, FUME, { life = 0.8, up = 5, wait = 0.1 })
-					Fx.addShake(0.5, g)
-					Fx.addGlow(0.5, g)
-					Fx.heroSound(heroId, "h3", g, 0.9 + (i % 4) * 0.06)
-				end
-			end)
-		end
-		burnPools(shapes, rig, nil, heroId, places)
-	end
-
 	local function forge(shapes, c, heroId, focus, lite)
 		local s, w = shapes[1], shapes[2]
 		local g = ground(s.a)
@@ -1060,7 +937,7 @@ return function(Fx, part, tween, Blade)
 		elseif kind == "crawl" then
 			return -- всё ведёт Shark.step: прыжок и укус по тем же часам
 		elseif kind == "rain" then
-			rain(shapes, c, heroId, focus)
+			return -- всё ведёт Volcano.step
 		else
 			forge(shapes, c, heroId, focus, lite)
 		end
@@ -1071,6 +948,7 @@ return function(Fx, part, tween, Blade)
 		stepGlobs(dt)
 		stepHammers(dt)
 		Shark.step(dt)
+		Volcano.step(dt)
 		stepDrops(dt)
 		stepWaves(dt)
 		stepGroups()
@@ -1083,7 +961,7 @@ return function(Fx, part, tween, Blade)
 	end
 	-- что ещё живо (для тестов)
 	function Magma.count()
-		return #drops + #splats + #pools + #globs + #waves + #hammers + Shark.count() + Inferno.count()
+		return #drops + #splats + #pools + #globs + #waves + #hammers + Shark.count() + Volcano.count() + Inferno.count()
 	end
 	-- самая высокая лужа: тест проверяет, что она не висит в воздухе
 	function Magma.poolY()

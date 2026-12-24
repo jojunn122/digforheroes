@@ -65,11 +65,13 @@ return function(Fx, kit, lib)
 		kit.puff(pos, n, { texture = kit.PUFF, color = color:Lerp(FUME, 0.4), color2 = color:Lerp(ASH, 0.6), size = size, size2 = size * 2.6, tr = 0.5, life = 0.9, speed = speed, up = 4 })
 	end
 	-- КУСОК МАГМЫ: чёрные грани, в щелях жар. Тяжёлый, крутится, упал: лепёшка с чёрной коркой и гаснущей серединой
-	local function gob(p, v, size, hot, floor)
-		local h, crust = hold("ball1", glow(hot)), hold("bomb" .. rng:NextInteger(1, 3), COAL, BASALT)
+	local function gob(p, v, size, hot, floor, wake)
+		local form0 = rng:NextInteger(1, 3)
+		local h, crust = hold("ember" .. form0, glow(hot)), hold("bomb" .. form0, COAL, BASALT)
 		local form = V(rnd(1.15, 1.6), rnd(0.8, 1.05), rnd(0.95, 1.25)) * size
+		local arc = wake and Light.line("glow", { bright = 2, n = LOW and 5 or 8 }) or nil
 		local axis, w, rot = rng:NextUnitVector(), rnd(4, 9), ANG(rnd(0, TAU), rnd(0, TAU), 0)
-		Forms.act(1.6, { h, crust }, function(t, _, dt)
+		Forms.act(1.6, { h, crust, arc }, function(t, _, dt)
 			v -= V(0, 78 * dt, 0)
 			p += v * dt
 			rot = ANG(axis.X * w * dt, axis.Y * w * dt, axis.Z * w * dt) * rot
@@ -84,9 +86,15 @@ return function(Fx, kit, lib)
 					return true
 				end
 			end
-			Forms.put(h, CF(p) * rot, form * 0.86)
+			Forms.put(h, CF(p) * rot, form)
 			Forms.paint(h, glow(hot - 0.12 * t))
 			Forms.put(crust, CF(p) * rot, form)
+			if arc then
+				-- где кусок был wake секунд назад: дуга точно по его пути
+				local back = math.min(t, wake)
+				local from = p - v * back - V(0, 39 * back * back, 0)
+				Light.put(arc, p, from, size * 1.5, size * 0.4, glow(hot + 0.06 - 0.25 * t), 0.05, 1, p - v * back / 3, from + (v + V(0, 78 * back, 0)) * back / 3)
+			end
 		end)
 	end
 	local function spit(pos, n, speed, size, up, floor, side)
@@ -128,9 +136,18 @@ return function(Fx, kit, lib)
 	local function heave(g, reach, pick, me, o)
 		local C, count = S.Cell, 0
 		local n = math.ceil(reach / C)
+		local spots = {}
 		for x = -n, n do
 			for z = -n, n do
-				local d = V(x * C, 0, z * C)
+				table.insert(spots, V(x * C, 0, z * C))
+			end
+		end
+		-- от ближних к дальним: иначе запас кончается на одной стороне, а вторая стоит
+		table.sort(spots, function(a, b)
+			return a.Magnitude < b.Magnitude
+		end)
+		do
+			for _, d in spots do
 				local h = count < o.max and pick(d) > 0 and kit.cast(g + d + V(0, 7, 0), V(0, -13, 0))
 				local b = h and h.Instance
 				if not b or not b:IsA("BasePart") or b.Transparency > 0.05 or #b:GetChildren() > 0 or o.seen[b] then

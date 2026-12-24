@@ -2028,35 +2028,6 @@ runs("runA", 2, 4)
 runs("runB", 5, 3)
 
 
-# ------------------------------------------------------------- СТОЛБ: густая лава бьёт вверх и тяжело валится в стороны. Низ в нуле, высота 1, лапы расходятся до радиуса 0.5
-def spout(name, seed, n, thick, reach):
-    r = random.Random(seed)
-    tris, seg = [], []
-    rows = []
-    for y, q in ((-0.04, 0.12), (0.08, 0.1), (0.22, 0.115), (0.36, 0.1), (0.5, 0.12), (0.64, 0.115), (0.78, 0.14), (0.9, 0.12), (0.97, 0.05)):
-        rows.append([(cos(TAU * j / 9 + y * 2) * q * thick * (1 + 0.2 * sin(j * 2.1 + y * 17)), y, sin(TAU * j / 9 + y * 2) * q * thick * (1 + 0.2 * sin(j * 2.1 + y * 17))) for j in range(9)])
-    tris += skin(rows)
-    seg.append((0, 0, 0, 0, 0.95, 0, 0.24 * thick, 0.24 * thick))
-    for i in range(n):
-        a, high, far = TAU * (i + r.uniform(-0.3, 0.3)) / n, r.uniform(0.82, 1.0), reach * r.uniform(0.65, 1.0)
-        from_, low = r.uniform(0.45, 0.72), r.uniform(0.3, 0.62)
-
-        def path(u, a=a, high=high, far=far, from_=from_, low=low):
-            # вверх по столбу, перевалило и тяжело вниз
-            y = from_ + (high - from_) * sin(min(1, u / 0.5) * PI / 2) if u < 0.5 else high - (high - low) * ((u - 0.5) / 0.5) ** 1.7
-            q = 0.05 + far * u ** 1.25
-            return (cos(a + 0.25 * u) * q, y, sin(a + 0.25 * u) * q)
-        w = r.uniform(0.045, 0.07) * thick
-        tris += loft(path, lambda u, w=w: w * (1.25 - 0.7 * u + 0.95 * math.exp(-((u - 0.88) / 0.11) ** 2)) * (1 if u < 0.97 else 0.35), out=lambda u, a=a: (cos(a), 0.6, sin(a)), flat=0.85, n=9, k=6)
-        m = 3
-        seg += [(*path(j / m), *path((j + 1) / m), w * 2, w * 2) for j in range(m)]
-    add(name, tris, simple=seg)
-
-
-spout("spout1", 4, 8, 1.0, 0.5)
-spout("spout2", 9, 5, 0.62, 0.3)
-
-
 # ------------------------------------------------------------- ГЛЫБА С НЕБА: неровный гранёный камень, крупные грани отдельными плитами, в щелях жар. Диаметр около 1
 def bomb(name, seed, n):
     r = random.Random(seed)
@@ -2084,13 +2055,17 @@ def bomb(name, seed, n):
         out += solid(t)
         seg.append((*(q * 0.74 for q in m), *(q * 1.02 for q in m), far * 1.35, far * 1.35))
     add(name, out, simple=seg)
+    # жар внутри повторяет те же грани: шар торчал бы сквозь ближние плиты круглым глазом
+    k = 0.9
+    core = [[tuple(q * k for q in p) for p in f] for f in body if len(f) >= 3]
+    add(name.replace("bomb", "ember"), mesh(core), simple=[(-0.3, 0, 0, 0.3, 0, 0, 0.62, 0.62)])
 
 
 bomb("bomb1", 3, 11)
 bomb("bomb2", 14, 9)
 bomb("bomb3", 27, 13)
 
-flush("FxVolcanoMesh", "вулкан ярусами, потоки по склону, столб, глыбы с неба")
+flush("FxVolcanoMesh", "вулкан ярусами, потоки по склону, глыбы с неба")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
