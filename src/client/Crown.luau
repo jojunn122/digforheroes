@@ -172,6 +172,36 @@ return function(Fx, kit, lib, Swell)
 				e.core, e.rim = nil, nil
 			end
 		end
+		-- вихрь по стене будущей короны: пока разрезов мало, круг держат длинные нити воздуха, они бегут следом за клинком и тают, когда корона встала сама
+		do
+			local m = LOW and 4 or 10
+			local air = {}
+			for i = 1, m do
+				air[i] = Light.line("solid", { bright = 1.4, n = LOW and 6 or 12 })
+			end
+			Forms.act(S.maelAt(9), air, function(t)
+				if not alive(rig) then
+					return true
+				end
+				local q = S.maelK(t, n)
+				local lens = flatDir(eye().Position - g)
+				local on = ss(0.05, 0.4, t) * (1 - ss(5, 8.6, q))
+				for i, h in air do
+					local lag = 0.16 + 0.27 * i
+					local r = birth * (0.86 + 0.07 * (i * 7 % 5))
+					local function at(e)
+						local p = wall(q - lag - e, r)
+						-- перед героем ниже и шире: он остаётся на виду
+						local near = ss(0.1, 0.8, flatDir(p):Dot(lens))
+						return g + V(p.X * (1 + 0.15 * near), p.Y * (1 - 0.72 * near) + (i * 3 % 4 - 1.5) * 0.7 * s * (1 - near), p.Z * (1 + 0.15 * near))
+					end
+					local w = 0.17 * s * on * (1 - 0.06 * i)
+					-- кривая ровно через четыре точки дуги, иначе нить срежет угол
+					local a, b, c1, d = at(0), at(0.12), at(0.24), at(0.36)
+					Light.put(h, a, d, w, 0.02, WHITE, 0.15 + 0.05 * i, 0.9, (a * -5 + b * 18 - c1 * 9 + d * 2) / 6, (a * 2 - b * 9 + c1 * 18 - d * 5) / 6)
+				end
+			end, wind)
+		end
 		local broke = nil -- когда корона лопнула
 		local fly = {}
 		local loop, beat = nil, 0
