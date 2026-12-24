@@ -107,13 +107,42 @@ if MODE == "fx" then
 	local wind = Shapes.delay("moonfall")
 	local cf0, type0 = cam.CFrame, cam.CameraType
 	local function play() Fx.Scene.play({ hero = hero, i = 4, wind = wind, onEnd = function() ended += 1 end }) end
+	-- формы сцены собираются заранее, пока игрок ходит
+	local Forms = E.req(game.StarterPlayer.StarterPlayerScripts.Client.SelkaShapes)
+	Fx.Scene.prepare(hero)
+	for _ = 1, 900 do if Forms.ready then break end; tick(1 / 60) end
+	check("scene: forms are " .. (E.noMesh and "plain parts" or "meshes"), (Forms.ready == true) == not E.noMesh)
+	local n, tris, top1 = Forms.count()
+	check(string.format("scene: %d forms, %d triangles, most in one %d of 20000", n, tris, top1), top1 < 20000)
+	-- детали сцены: спрятанные стоят далеко внизу
+	local function onStage()
+		local k = visible()
+		local st = game.Workspace:FindFirstChild("Stage")
+		for _, p in st and st:GetDescendants() or {} do
+			if (p.ClassName == "Part" or p.ClassName == "MeshPart") and p.Transparency < 0.98 and (p.CFrame.Position - cam.CFrame.Position).Magnitude < 2500 then k += 1 end
+		end
+		return k
+	end
+	local Light = game.Lighting
+	local day = { Light.Ambient, Light.OutdoorAmbient, Light.Brightness }
+	local function sameDay() return Light.Ambient == day[1] and Light.OutdoorAmbient == day[2] and Light.Brightness == day[3] end
 	play()
 	local t0 = E.now
-	local most = 0
-	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
+	local most, jump, last = 0, 0, nil
+	while Fx.Scene.active and E.now - t0 < 14 do
+		tick(1 / 60)
+		most = math.max(most, onStage())
+		-- один кадр без склеек: за 1/60 с камера не прыгает
+		if Fx.Scene.active then
+			if last then jump = math.max(jump, (cam.CFrame.Position - last).Magnitude) end
+			last = cam.CFrame.Position
+		end
+	end
+	check(string.format("scene: one take, camera moves at most %.1f studs a frame", jump), jump < 3)
+	check("scene over: light back", sameDay())
 	local len = E.now - t0
 	check(string.format("scene lasts %.1f s (9-10)", len), len >= 9 and len <= 10)
-	check(string.format("scene: most visible parts %d of %d", most, LIMIT), most <= LIMIT)
+	check(string.format("scene: most visible parts %d of %d, stage too", most, LIMIT), most > 100 and most <= LIMIT)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
@@ -122,7 +151,7 @@ if MODE == "fx" then
 		play()
 		for _ = 1, at * 30 do tick(1 / 30) end
 		Fx.Scene.skip()
-		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0)
+		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0 and sameDay())
 		for _ = 1, 270 do tick(1 / 30) end
 		check("after skip: no effects left (" .. visible() .. ")", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
 	end

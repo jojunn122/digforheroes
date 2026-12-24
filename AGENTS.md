@@ -49,9 +49,9 @@
 
 ## Где что лежит
 
-- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Crew` (герои с локтями и коленями: стойки, бег, удар ЛКМ, оружие в кисти), `Moves` (приёмы движения: доли удара, волна силы, следы, отставание), `Dances` (позы всех скиллов, кроме катсцен), `Life` (прыжок, приземление, боль, победа, выход), `Beast` (мобы, краб и колосс: движение и смерть), `Fmt` (числа).
+- `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Crew` (герои с локтями и коленями: стойки, бег, удар ЛКМ, оружие в кисти), `Moves` (приёмы движения: доли удара, волна силы, следы, отставание), `Dances` (позы всех скиллов и катсцены Selka, `moonshot`; позы двух других катсцен в `Rig` и `Titan`), `Life` (прыжок, приземление, боль, победа, выход), `Beast` (мобы, краб и колосс: движение и смерть), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
-- `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока: удары, стойка, бег, прыжок), `Motion` (пыль и камера в такт движению), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `MoonScene`, `TsunamiScene`), `Drop` (всё, что лежит на земле, падает вместе с ней).
+- `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока: удары, стойка, бег, прыжок), `Motion` (пыль и камера в такт движению), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `SelkaScene`, `TsunamiScene`; формы для `SelkaScene` считает код в `SelkaShapes`), `Drop` (всё, что лежит на земле, падает вместе с ней).
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
 - `tests`: имитация Roblox на Lune и бот.
 - `tools/film.py`: видео и раскадровка скилла без Studio, например `python3 tools/film.py Hodrek 1 папка/имя` (ещё `scene`, `model` и `sheet`). Внутри `tests/film.luau` и `tools/film.c`. Готовые видео в репозиторий не клади.
@@ -106,6 +106,8 @@ lune run tests/magma.luau boss
 lune run tests/magma.luau boss Selka
 lune run tests/magma.luau boss Hodrek
 lune run tests/tide.luau fx
+TOUCH=1 lune run tests/tide.luau fx
+NOMESH=1 lune run tests/tide.luau fx
 lune run tests/tide.luau server
 lune run tests/tide.luau skin
 lune run tests/quake.luau fx
@@ -127,6 +129,6 @@ lune run tests/bot.luau 1500 dodge x 1
 
 После сборки тесты друг от друга не зависят: они только читают `DigForHeroes.rbxl`. Запускай их одновременно одной командой, а не по очереди: `python3 tests/all.py --bot`. Так же запускай бота с разными сидами и героями, но не больше процессов, чем ядер у компьютера. Все тесты прогоняй полностью, ради скорости ничего не пропускай.
 
-`NOMESH=1`: как в игре, где не включён Mesh API, и Hodrek собран из обычных деталей.
+`NOMESH=1`: как в игре, где не включён Mesh API: Hodrek и катсцена Selka собраны из обычных деталей.
 
 Имитация проверяет логику, но не физику, звук, свет и вид в настоящей Studio.

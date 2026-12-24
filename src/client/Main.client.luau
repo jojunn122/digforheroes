@@ -418,6 +418,9 @@ local function stepPlayers(dt, cam)
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
+				if p == player then
+					Fx.Scene.prepare(hero)
+				end
 				if not p:GetAttribute("Costume") then
 					r.rig:setBare()
 					bindSkin(r, p.Character)

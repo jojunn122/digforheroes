@@ -1,0 +1,882 @@
+-- ФОРМЫ КАТСЦЕНЫ SELKA (client/SelkaScene). Всё считает код прямо в игре: ни моделей, ни картинок загружать не надо.
+-- Каждая форма это список треугольников, из него EditableMesh делает один MeshPart. Форма строится один раз, сцена берёт копии.
+-- Mesh API выключен или форма ещё не готова: та же вещь складывается из обычных Part (список boxes), вид проще, сцена та же.
+-- new(имя, цвет, материал, куда) отдаёт ручку: set(cf, размер), paint(цвет, материал), alpha(прозрачность), hide(), drop().
+local AssetService = game:GetService("AssetService")
+
+local Shapes = { ready = false, planet = {}, ground = {} }
+local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
+local PI, TAU = math.pi, math.pi * 2
+local sin, cos, abs, max, min = math.sin, math.cos, math.abs, math.max, math.min
+local BLOCK, BALL, CYL = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
+local HIDE = CF(0, 1e4, 0)
+
+-- считаем по чуть-чуть, чтобы игра не замирала. Вне загрузки (запасной вид) не ждём
+local loading, t0 = false, 0
+local function breathe()
+	if loading and os.clock() - t0 > 0.004 then
+		task.wait()
+		t0 = os.clock()
+	end
+end
+local recipes = {} -- [имя] = функция, которая считает форму
+local built = {} -- [имя] = { part, size, mid } или { boxes }
+
+---------------------------------------------------------------------------
+-- ПОМОЩНИКИ ГЕОМЕТРИИ
+-- треугольник: { a, b, c, тень }. Тень 0..1 домножает цвет детали, вершины против часовой, если смотреть снаружи
+local function fan(out, poly, shade)
+	for i = 2, #poly - 1 do
+		if (poly[i] - poly[1]):Cross(poly[i + 1] - poly[1]).Magnitude > 1e-7 then
+			table.insert(out, { poly[1], poly[i], poly[i + 1], shade })
+		end
+	end
+end
+-- стенка между двумя замкнутыми рядами точек (у обоих одинаковый обход)
+local function wall(out, low, high, shade)
+	for i = 1, #low do
+		local j = i % #low + 1
+		fan(out, { low[i], low[j], high[j], high[i] }, shade)
+	end
+end
+-- многогранник: список граней. Режем плоскостью, остаётся сторона p·n <= d, срез закрываем новой гранью
+local function cube(s)
+	local x, y, z = s.X / 2, s.Y / 2, s.Z / 2
+	local p = function(a, b, c)
+		return V(a * x, b * y, c * z)
+	end
+	return {
+		{ p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1) }, { p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1), p(-1, -1, -1) },
+		{ p(-1, 1, -1), p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1) }, { p(-1, -1, 1), p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1) },
+		{ p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1) }, { p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1) },
+	}
+end
+local function cut(faces, n, d)
+	local out, cap = {}, {}
+	for _, f in faces do
+		local keep = {}
+		for i, a in f do
+			local b = f[i % #f + 1]
+			local da, db = a:Dot(n) - d, b:Dot(n) - d
+			if da <= 0 then
+				table.insert(keep, a)
+			end
+			if da * db < 0 then
+				local q = a:Lerp(b, da / (da - db))
+				table.insert(keep, q)
+				local new = true
+				for _, c in cap do
+					if (c - q).Magnitude < 1e-4 then
+						new = false
+					end
+				end
+				if new then
+					table.insert(cap, q)
+				end
+			end
+		end
+		if #keep > 2 then
+			table.insert(out, keep)
+		end
+	end
+	if #cap > 2 then
+		local mid = Vector3.zero
+		for _, c in cap do
+			mid += c / #cap
+		end
+		local ex = (cap[1] - mid).Unit
+		local ey = n:Cross(ex)
+		table.sort(cap, function(a, b)
+			return math.atan2((a - mid):Dot(ey), (a - mid):Dot(ex)) < math.atan2((b - mid):Dot(ey), (b - mid):Dot(ex))
+		end)
+		table.insert(out, cap)
+	end
+	return out
+end
+-- тёсаный камень: брусок, у которого сбиты углы и рёбра. rough: насколько глубоко сбито
+local function hewn(seed, size, n, rough)
+	local r = Random.new(seed)
+	local f = cube(size)
+	local h = size / 2
+	for i = 1, n do
+		local d
+		if i <= 8 then
+			-- сначала восемь углов, потом случайные рёбра
+			local k = i - 1
+			d = V(k % 2 * 2 - 1, k // 2 % 2 * 2 - 1, k // 4 * 2 - 1) + r:NextUnitVector() * 0.35
+		else
+			local a = r:NextUnitVector()
+			d = abs(a.Y) > 0.6 and V(a.X, a.Y, 0) or V(a.X, a.Y * 0.4, a.Z)
+		end
+		d = d.Unit
+		local reach = abs(d.X) * h.X + abs(d.Y) * h.Y + abs(d.Z) * h.Z
+		f = cut(f, d, reach * (1 - rough * r:NextNumber(0.5, 1)))
+	end
+	return f, r
+end
+local function stone(seed, size, n, rough)
+	local faces, r = hewn(seed, size, n, rough)
+	local tris = {}
+	for _, f in faces do
+		local up = (f[2] - f[1]):Cross(f[3] - f[1])
+		up = up.Magnitude > 1e-6 and up.Unit.Y or 0
+		fan(tris, f, 0.8 + 0.14 * up + r:NextNumber(-0.07, 0.06))
+	end
+	return { tris = tris, boxes = { { CF(), size * (1 - rough * 0.5) } } }
+end
+-- лента вдоль кривой в плоскости XY: сечение ромб, кончик острый. path(u) -> x, y. width(u): полуширина, deep: толщина долей ширины
+local function ribbon(out, path, width, deep, n)
+	local rows = {}
+	for i = 0, n do
+		local u = i / n
+		local x, y = path(u)
+		local x1, y1 = path(min(1, u + 0.01))
+		local x0, y0 = path(max(0, u - 0.01))
+		local t = V(x1 - x0, y1 - y0, 0).Unit
+		local side, c, w = V(t.Y, -t.X, 0), V(x, y, 0), max(0.0015, width(u))
+		rows[i + 1] = { c + side * w, c + V(0, 0, w * deep), c - side * w, c - V(0, 0, w * deep) }
+	end
+	for i = 1, n do
+		wall(out, rows[i], rows[i + 1])
+	end
+	fan(out, { rows[1][4], rows[1][3], rows[1][2], rows[1][1] })
+	fan(out, rows[n + 1])
+end
+-- обрезать плоский многоугольник прямой: остаётся сторона x*nx + y*ny <= d
+local function trim(poly, nx, ny, d)
+	local out = {}
+	for i, a in poly do
+		local b = poly[i % #poly + 1]
+		local da, db = a[1] * nx + a[2] * ny - d, b[1] * nx + b[2] * ny - d
+		if da <= 0 then
+			table.insert(out, a)
+		end
+		if da * db < 0 then
+			local k = da / (da - db)
+			table.insert(out, { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k })
+		end
+	end
+	return out
+end
+local function middle(poly)
+	local x, y = 0, 0
+	for _, p in poly do
+		x, y = x + p[1] / #poly, y + p[2] / #poly
+	end
+	return x, y
+end
+
+---------------------------------------------------------------------------
+-- ПЛАНЕТА: 126 выпуклых плит, радиус 1. Соседние плиты собраны в 42 куска: каждый потом летит сам. Между плитами щели до ядра
+local CELLS, CHUNKS = 126, 42
+local function planet()
+	local r = Random.new(7)
+	local function ball(n, wob)
+		local out = {}
+		for i = 1, n do
+			local y = 1 - 2 * (i - 0.5) / n
+			local q, a = math.sqrt(1 - y * y), i * 2.39996
+			out[i] = (V(cos(a) * q, y, sin(a) * q) + r:NextUnitVector() * wob).Unit
+		end
+		return out
+	end
+	local seeds, homes, bags = ball(CELLS, 0.11), ball(CHUNKS, 0), {}
+	for i = 1, CHUNKS do
+		bags[i] = { tris = {}, boxes = {}, mid = Vector3.zero, n = 0 }
+	end
+	for _, c in seeds do
+		local ex = (abs(c.Y) < 0.95 and V(0, 1, 0) or V(1, 0, 0)):Cross(c).Unit
+		local ey = c:Cross(ex)
+		local poly = { { -0.6, -0.6 }, { 0.6, -0.6 }, { 0.6, 0.6 }, { -0.6, 0.6 } }
+		for _, o in seeds do
+			local d = o - c
+			if o ~= c and d.Magnitude < 0.9 then
+				poly = trim(poly, d:Dot(ex), d:Dot(ey), -d:Dot(c))
+			end
+		end
+		local mx, my = middle(poly)
+		local high = r:NextNumber(0.99, 1.06)
+		local tilt = V(r:NextNumber(-0.05, 0.05), r:NextNumber(-0.05, 0.05), 0)
+		local gap = r:NextNumber(0.02, 0.034)
+		-- кольцо плиты: k доля от середины до края, h радиус
+		local function ring(k, h)
+			local out = {}
+			for i, p in poly do
+				local x, y = p[1] - mx, p[2] - my
+				local e = k * (1 - gap / math.sqrt(x * x + y * y))
+				local dir = (c + ex * (mx + x * e) + ey * (my + y * e)).Unit
+				out[i] = dir * (h + (x * tilt.X + y * tilt.Y) * 2 * k)
+			end
+			return out
+		end
+		local mid = (c + ex * mx + ey * my).Unit
+		local tris = {}
+		local base = r:NextNumber(0.78, 1)
+		-- верх плиты в два уступа: сама плита и камень поверх неё
+		local top = ring(r:NextNumber(0.5, 0.68), high)
+		fan(tris, top, base)
+		wall(tris, ring(0.8, high - 0.014), top, base * 0.72)
+		wall(tris, ring(0.97, high - 0.05), ring(0.8, high - 0.014), base * 0.86)
+		wall(tris, ring(1, 0.88), ring(0.97, high - 0.05), base * 0.5)
+		local best, at = -1, 1
+		for i, h in homes do
+			if h:Dot(mid) > best then
+				best, at = h:Dot(mid), i
+			end
+		end
+		local bag = bags[at]
+		for _, t in tris do
+			table.insert(bag.tris, t)
+		end
+		local size = 0
+		for _, p in ring(1, 1) do
+			size += (p - mid).Magnitude / #poly * 1.5
+		end
+		table.insert(bag.boxes, { CFrame.lookAt(mid * 0.95, mid * 2, abs(mid.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis), V(size, size, 0.12) })
+		bag.mid += mid
+		bag.n += 1
+	end
+	local n = 0
+	for _, b in bags do
+		if b.n > 0 then
+			n += 1
+			recipes["plate" .. n] = function()
+				return b
+			end
+			Shapes.planet[n] = (b.mid / b.n).Unit
+		end
+	end
+end
+
+-- ЗЕМЛЯ: круг, расколотый ровно на 60 плит, размеры сразу в студах. Ноль плиты в её середине на верхней грани
+Shapes.SLABS, Shapes.DISC = 60, 42
+local function ground()
+	local r = Random.new(23)
+	local pts = { { 0, 6 } } -- под ногами героя своя плита
+	for i = 2, Shapes.SLABS do
+		local a = i * 2.39996 + r:NextNumber(-0.3, 0.3)
+		local d = Shapes.DISC * ((i - 0.4) / Shapes.SLABS) ^ 0.62
+		pts[i] = { cos(a) * d, sin(a) * d + 6 * (1 - d / Shapes.DISC) }
+	end
+	for i, c in pts do
+		local poly = {}
+		for k = 1, 20 do
+			local a = k / 20 * TAU
+			local d = Shapes.DISC * (1 + 0.06 * sin(k * 4.7))
+			poly[k] = { cos(a) * d, sin(a) * d }
+		end
+		for j, o in pts do
+			if j ~= i then
+				local nx, ny = o[1] - c[1], o[2] - c[2]
+				local len = math.sqrt(nx * nx + ny * ny)
+				-- щель: у героя узкая, к краю шире
+				local gap = 0.16 + 0.007 * math.sqrt(c[1] ^ 2 + c[2] ^ 2)
+				poly = trim(poly, nx / len, ny / len, (nx * (c[1] + o[1]) + ny * (c[2] + o[2])) / 2 / len - gap)
+			end
+		end
+		local mx, mz = middle(poly)
+		local deep = r:NextNumber(2.2, 4.2)
+		local wide = 0
+		-- обход: вверх смотрит грань с обратным порядком (Z вниз по экрану)
+		local function ring(k, y, wob)
+			local out = {}
+			for q = #poly, 1, -1 do
+				local p = poly[q]
+				wide = max(wide, math.sqrt((p[1] - mx) ^ 2 + (p[2] - mz) ^ 2))
+				table.insert(out, V((p[1] - mx) * k, y - (wob and r:NextNumber(0, wob) or 0), (p[2] - mz) * k))
+			end
+			return out
+		end
+		local tris, shade = {}, r:NextNumber(0.8, 1)
+		local top, lip, belt, low = ring(0.965, 0), ring(1, -0.16), ring(0.94, -deep * 0.45, 0.5), ring(0.5, -deep, 0.9)
+		fan(tris, top, shade)
+		wall(tris, lip, top, shade * 1.12)
+		wall(tris, belt, lip, shade * 0.62)
+		wall(tris, low, belt, shade * 0.5)
+		local under = {}
+		for q = #low, 1, -1 do
+			table.insert(under, low[q])
+		end
+		fan(tris, under, 0.4)
+		recipes["slab" .. i] = function()
+			return { tris = tris, boxes = { { CF(0, -deep * 0.4, 0) * ANG(0, r:NextNumber(0, 1), 0), V(wide * 1.15, deep * 0.8, wide * 1.15) } } }
+		end
+		Shapes.ground[i] = V(mx, 0, mz)
+	end
+end
+
+-- ДОЛИНА: гранёная земля вокруг круга плит. По бокам поднимается, впереди и сзади ровная
+function recipes.valley()
+	local r = Random.new(3)
+	local SEG, RINGS = 44, { 38, 50, 66, 88, 118, 160, 220, 310, 440 }
+	local rows, tris = {}, {}
+	for i, d in RINGS do
+		rows[i] = {}
+		for k = 1, SEG do
+			local a = (k + (i % 2) * 0.5) / SEG * TAU
+			local q = d * (i == 1 and 1 or r:NextNumber(0.94, 1.06))
+			local x, z = cos(a) * q, sin(a) * q
+			local side = math.clamp((abs(x) - 62) / 150, 0, 1)
+			local y = i == 1 and -0.5 or r:NextNumber(-0.5, 0.5) * min(1, i / 3) + side * side * 46 * r:NextNumber(0.6, 1.2) + (i > 7 and r:NextNumber(0, 6) or 0)
+			rows[i][k] = V(x, y, z)
+		end
+	end
+	for i = 1, #RINGS - 1 do
+		for k = 1, SEG do
+			local j = k % SEG + 1
+			local a, b, c, d = rows[i][k], rows[i][j], rows[i + 1][j], rows[i + 1][k]
+			local s1, s2 = r:NextNumber(0.76, 1), r:NextNumber(0.76, 1)
+			if i % 2 == 0 then
+				fan(tris, { a, b, d }, s1)
+				fan(tris, { b, c, d }, s2)
+			else
+				fan(tris, { a, b, c }, s1)
+				fan(tris, { a, c, d }, s2)
+			end
+		end
+	end
+	return { tris = tris, boxes = { { CF(0, -2.6, -240), V(920, 4, 380) }, { CF(0, -2.6, 255), V(920, 4, 410) }, { CF(-255, -2.6, 0), V(410, 4, 100) }, { CF(255, -2.6, 0), V(410, 4, 100) } } }
+end
+
+-- БАЗАЛЬТ: пучок шестигранных столбов ступенями, как у настоящего. Высота около 1, ширина около 1
+for v = 1, 4 do
+	recipes["basalt" .. v] = function()
+		local r = Random.new(50 + v)
+		local tris, boxes = {}, {}
+		local R = 0.115
+		for i = -4, 4 do
+			for j = -4, 4 do
+				local x, z = (i + (j % 2) * 0.5) * R * 1.76, j * R * 1.53
+				local d = math.sqrt(x * x + z * z)
+				if d < 0.5 + r:NextNumber(-0.06, 0.06) then
+					local h = max(0.12, (1 - d * 1.35) * 0.95 + r:NextNumber(-0.16, 0.16))
+					local low, high, lean = {}, {}, V(r:NextNumber(-0.02, 0.02), 0, r:NextNumber(-0.02, 0.02))
+					local slope = V(r:NextNumber(-0.25, 0.25), 0, r:NextNumber(-0.25, 0.25))
+					for k = 6, 1, -1 do
+						local a = k / 6 * TAU + 0.52
+						local p = V(cos(a), 0, sin(a)) * R * 0.985
+						table.insert(low, V(x, -0.08, z) + p)
+						table.insert(high, V(x, h + p:Dot(slope), z) + p + lean)
+					end
+					local s = r:NextNumber(0.62, 0.8)
+					wall(tris, low, high, s)
+					fan(tris, high, 1)
+					table.insert(boxes, { CF(x, h / 2, z) * ANG(0, 0, PI / 2), V(h, R * 1.9, R * 1.9), CYL })
+				end
+			end
+		end
+		-- без сеток хватит самых высоких столбов, зато потолще
+		table.sort(boxes, function(a, b)
+			return a[2].X > b[2].X
+		end)
+		for i = #boxes, 8, -1 do
+			boxes[i] = nil
+		end
+		for _, b in boxes do
+			b[2] = V(b[2].X, R * 3, R * 3)
+		end
+		return { tris = tris, boxes = boxes }
+	end
+end
+
+-- ТЁСАНЫЕ КАМНИ
+for i = 1, 5 do
+	recipes["rock" .. i] = function()
+		return stone(80 + i, V(1, 0.6 + 0.09 * i, 0.8 + 0.05 * i), 13, 0.3)
+	end
+end
+-- ГОЛЕМ: свои камни для груди, живота, головы, плеч, рук, кулаков и ног, размеры около 1
+for name, o in {
+	chest = { V(1.5, 1, 0.95), 12, 0.2 }, belly = { V(1, 0.7, 0.75), 11, 0.18 }, skull = { V(0.8, 0.72, 0.8), 13, 0.22 }, brow = { V(0.86, 0.22, 0.3), 9, 0.2 }, jaw = { V(0.62, 0.26, 0.5), 9, 0.2 },
+	pauldron = { V(0.95, 0.8, 1), 15, 0.32 }, arm = { V(0.5, 0.95, 0.5), 10, 0.2 }, fist = { V(0.85, 0.85, 0.9), 14, 0.26 }, thigh = { V(0.6, 0.8, 0.62), 10, 0.2 }, foot = { V(0.8, 0.5, 1), 12, 0.22 },
+} do
+	recipes["golem_" .. name] = function()
+		return stone(#name * 17 + string.byte(name), o[1], o[2], o[3])
+	end
+end
+
+-- ЯЗЫКИ СИЛЫ И ОГНЯ: изогнутый клинок пламени высотой 1, сбоку отрываются острые язычки
+for v = 1, 5 do
+	recipes["tongue" .. v] = function()
+		local r = Random.new(200 + v * 7)
+		local tris = {}
+		local ph, amp, bend = r:NextNumber(0, TAU), r:NextNumber(0.07, 0.12), r:NextNumber(-0.16, 0.16)
+		local function spine(u)
+			return amp * (sin(ph + u * 4.6) - sin(ph)) * u ^ 0.8 + bend * u * u, u
+		end
+		ribbon(tris, spine, function(u)
+			return 0.17 * (0.5 + 0.5 * sin(PI * min(1, 0.18 + u * 1.1))) * (1 - u) ^ 0.62
+		end, 0.42, 10)
+		for i = 1, 3 do
+			local side, u0 = i % 2 == 0 and 1 or -1, 0.08 + 0.17 * i + r:NextNumber(-0.04, 0.04)
+			local len, out = r:NextNumber(0.24, 0.4), r:NextNumber(0.1, 0.19)
+			local x0 = spine(u0)
+			ribbon(tris, function(u)
+				-- сначала отходит вбок, потом загибается вверх
+				return x0 + side * out * (1 - (1 - u) ^ 2) + bend * 0.3 * u, u0 + len * (0.35 * u + 0.65 * u * u)
+			end, function(u)
+				return 0.075 * (0.7 + 0.3 * sin(PI * u)) * (1 - u) ^ 0.7
+			end, 0.5, 6)
+		end
+		local x1, x2 = spine(0.3), spine(0.7)
+		return { tris = tris, boxes = { { CF(x1 * 0.5, 0.22, 0) * ANG(0, PI / 4, 0), V(0.22, 0.46, 0.22) }, { CF(x1, 0.52, 0) * ANG(0, PI / 4, -x2), V(0.16, 0.34, 0.16) }, { CF(x2, 0.8, 0) * ANG(0, PI / 4, -x2), V(0.08, 0.36, 0.08) } } }
+	end
+end
+
+-- ВЗМАХ: одна толстая дуга вокруг героя, лежит в XZ, радиус 1. Голова дуги (+угол) толстая, хвост тонкий
+local function sweep(from, till, fat, thick, seed)
+	local tris, boxes, rows, n = {}, {}, {}, 34
+	for i = 0, n do
+		local u = i / n
+		local a = from + (till - from) * u
+		local w = max(0.002, fat * (u ^ 0.75 * (1 - u) ^ 0.28) * 1.45)
+		local h = thick * (w / fat) ^ 0.7
+		local d = V(sin(a), 0, -cos(a))
+		-- наружный край чуть зубчатый: видно, что это рез, а не обруч
+		local out = 1 + (i % 2 == 0 and 0.018 or 0) * seed
+		rows[i + 1] = { d * out, d * (1 - w * 0.4) + V(0, h, 0), d * (1 - w), d * (1 - w * 0.4) - V(0, h, 0) }
+		if i % 3 == 1 then
+			table.insert(boxes, { CFrame.lookAt(d * (1 - w / 2), Vector3.zero), V((till - from) / n * 3.3, h * 1.4, w) })
+		end
+	end
+	for i = 1, n do
+		wall(tris, rows[i], rows[i + 1])
+	end
+	fan(tris, { rows[1][4], rows[1][3], rows[1][2], rows[1][1] })
+	fan(tris, rows[n + 1])
+	return { tris = tris, boxes = boxes }
+end
+function recipes.slash()
+	return sweep(-2.7, 2.35, 0.44, 0.11, 1)
+end
+function recipes.slashcore()
+	return sweep(-2.3, 2.33, 0.07, 0.035, 0)
+end
+
+-- БЛИК: четыре тонких луча в плоскости XY, радиус 1
+function recipes.glint()
+	local tris, boxes = {}, {}
+	local rim = {}
+	for i = 0, 7 do
+		local a = i / 8 * TAU
+		local d = i % 2 == 1 and 0.075 or i % 4 == 0 and 1 or 0.62
+		rim[8 - i] = V(cos(a) * d, sin(a) * d, 0)
+	end
+	for i = 1, 8 do
+		local a, b = rim[i], rim[i % 8 + 1]
+		fan(tris, { a, b, V(0, 0, -0.05) })
+		fan(tris, { b, a, V(0, 0, 0.05) })
+	end
+	table.insert(boxes, { CF(), V(1.5, 0.05, 0.05) })
+	table.insert(boxes, { CF(), V(0.05, 1, 0.05) })
+	return { tris = tris, boxes = boxes }
+end
+
+-- ТРЕЩИНА ЛАВЫ: плоская рваная молния длиной 1 вдоль -Z, у корня широкая
+for v = 1, 4 do
+	recipes["vein" .. v] = function()
+		local r = Random.new(310 + v)
+		local left, right, boxes, x, n = {}, {}, {}, 0, 13
+		local px, pz
+		for i = 0, n do
+			local u = i / n
+			local z = -u
+			if i > 0 then
+				-- длинный почти прямой кусок и короткий резкий скачок
+				x += (i % 2 == 0 and r:NextNumber(0.035, 0.06) or r:NextNumber(-0.018, 0.018)) * (i % 4 == 0 and -1 or 1)
+			end
+			local w = 0.026 * (1 - u) ^ 0.6 * r:NextNumber(0.6, 1.3) + 0.0012
+			left[i + 1], right[i + 1] = V(x - w, 0, z), V(x + w, 0, z)
+			if px then
+				local a, b = V(px, 0, pz), V(x, 0, z)
+				table.insert(boxes, { CFrame.lookAt((a + b) / 2, b), V(w * 2, 0.4, (b - a).Magnitude * 1.1) })
+			end
+			px, pz = x, z
+		end
+		local tris = {}
+		local up, down = V(0, 0.5, 0), V(0, -0.5, 0)
+		for i = 1, n do
+			local a, b, c, d = left[i], right[i], right[i + 1], left[i + 1]
+			fan(tris, { a + up, b + up, c + up, d + up })
+			fan(tris, { d + down, c + down, b + down, a + down })
+			fan(tris, { b + down, c + down, c + up, b + up })
+			fan(tris, { d + down, a + down, a + up, d + up })
+		end
+		-- боковые ветки
+		for _, k in { 3, 5, 8, 10 } do
+			local a, b, s = left[k], right[k + 1], k % 2 == 0 and 1 or -1
+			local tip = (a + b) / 2 + V(s * r:NextNumber(0.09, 0.17), 0, -r:NextNumber(0.04, 0.12))
+			local p, q = a + (b - a) * (s > 0 and 0.4 or 0), a + (b - a) * (s > 0 and 1 or 0.6)
+			local poly = s > 0 and { p, q, tip } or { p, q, tip }
+			if (poly[2] - poly[1]):Cross(poly[3] - poly[1]).Y < 0 then
+				poly = { poly[1], poly[3], poly[2] }
+			end
+			fan(tris, { poly[1] + up, poly[2] + up, poly[3] + up })
+			fan(tris, { poly[3] + down, poly[2] + down, poly[1] + down })
+		end
+		return { tris = tris, boxes = boxes }
+	end
+end
+
+-- НЕБО: чёрная половина над линией и под ней, край рваный и у обеих один и тот же: закрыто, и шва нет.
+-- X вдоль линии, Y поперёк, размеры в студах. Каждая половина из трёх полос: чернота тает от щели наружу
+Shapes.LONG = 2000
+Shapes.jag = {}
+do
+	-- рваный край: крупный излом, на нём средний, на нём мелкие зубцы. Шаги разные, поэтому на пилу не похоже
+	local r = Random.new(91)
+	local x, far = -Shapes.LONG / 2, 0
+	local slow, goal = 0, 20
+	while x < Shapes.LONG / 2 do
+		table.insert(Shapes.jag, { x, slow + r:NextNumber(-1, 1) * (r:NextNumber() < 0.34 and 36 or 15) })
+		local step = r:NextNumber() < 0.16 and r:NextNumber(30, 48) or r:NextNumber(6, 20)
+		x += step
+		far -= step
+		if far < 0 then
+			far, goal = r:NextNumber(50, 130), r:NextNumber(-26, 26)
+		end
+		slow += (goal - slow) * min(1, step / 45)
+	end
+	table.insert(Shapes.jag, { Shapes.LONG / 2, 0 })
+	Shapes.jag[1][2] = 0
+end
+-- полоса вдоль разрыва: near(x) и far(x) края поперёк, z толщина
+local function strip(near, far, side, thick)
+	local tris, boxes, z = {}, {}, V(0, 0, thick)
+	for i = 1, #Shapes.jag - 1 do
+		local a, b = Shapes.jag[i], Shapes.jag[i + 1]
+		local p, q = V(a[1], near(a, i), 0), V(b[1], near(b, i + 1), 0)
+		local s, t = V(b[1], far(b, i + 1), 0), V(a[1], far(a, i), 0)
+		local f = side > 0 and { p, q, s, t } or { t, s, q, p }
+		fan(tris, { f[1] + z, f[2] + z, f[3] + z, f[4] + z })
+		fan(tris, { f[4] - z, f[3] - z, f[2] - z, f[1] - z })
+		local e1, e2 = side > 0 and p or q, side > 0 and q or p
+		fan(tris, { e1 - z, e2 - z, e2 + z, e1 + z }) -- торец разрыва
+	end
+	-- запасной вид: излом грубее, только там, где его видит камера, иначе брусков выходит за сотню на каждый край
+	local i, n = 1, #Shapes.jag
+	while i < n do
+		local k = min(n, i + 1)
+		local gap = abs(Shapes.jag[i][1]) < 420 and 34 or 400
+		while k < n and Shapes.jag[k][1] - Shapes.jag[i][1] < gap do
+			k += 1
+		end
+		local a, b = Shapes.jag[i], Shapes.jag[k]
+		local p, q = V(a[1], near(a, i), 0), V(b[1], near(b, k), 0)
+		local s, t = V(b[1], far(b, k), 0), V(a[1], far(a, i), 0)
+		local mid, tip = (p + q + s + t) / 4, (q + s - p - t) / 2
+		table.insert(boxes, { CF(mid) * ANG(0, 0, math.atan2(tip.Y, tip.X)), V(tip.Magnitude, max(1, abs((s + t - p - q).Y) / 2), thick * 2) })
+		i = k
+	end
+	return { tris = tris, boxes = boxes }
+end
+for part, side in { up = 1, down = -1 } do
+	recipes[part .. 1] = function()
+		return strip(function(p)
+			return p[2]
+		end, function()
+			return side * 90
+		end, side, 2)
+	end
+	recipes[part .. 2] = function()
+		local h = 900
+		local z = V(Shapes.LONG, h, 4)
+		local tris = {}
+		for _, f in cube(z) do
+			fan(tris, f)
+		end
+		for _, t in tris do
+			for k = 1, 3 do
+				t[k] += V(0, side * (90 + h / 2), 0)
+			end
+		end
+		return { tris = tris, boxes = { { CF(0, side * (90 + h / 2), 0), z } } }
+	end
+	-- горящий край: белая рваная кромка и широкая цветная за ней
+	for name, o in { edge = { 2, 8 }, burn = { 4, 15 } } do
+		recipes[name .. part] = function()
+			local r = Random.new(#name + side)
+			local w = {}
+			for i in Shapes.jag do
+				w[i] = r:NextNumber(o[1], o[2]) 
+			end
+			return strip(function(p)
+				return p[2] - side * 0.6
+			end, function(p, i)
+				return p[2] + side * w[i]
+			end, side, name == "edge" and 3.4 or 2.7)
+		end
+	end
+end
+-- ТУМАННОСТЬ: плоская сетка, цвет в каждой точке свой, между точками он плавно перетекает. Облака считает шум.
+-- X вдоль разрыва. Вторая такая же, но красная: небо краснеет перед планетой
+local function cloud(x, y, seed)
+	-- шум на шуме: клубы закручиваются, а не лежат ровными пятнами
+	local n = math.noise
+	local wx, wy = n(x * 1.3, y * 1.3, seed) * 0.9, n(x * 1.3, y * 1.3, seed + 7.7) * 0.9
+	local v, amp, f = 0, 0.55, 1.5
+	for _ = 1, 5 do
+		v += amp * n((x + wx) * f, (y + wy) * f, seed + f)
+		amp, f = amp * 0.55, f * 2.03
+	end
+	return v
+end
+for name, C in {
+	nebula = { "05051C", "15218C", "3A1CC0", "9A28E0", "FF48B8", "FFD6F6", "2C5CFF" },
+	nebulared = { "160306", "4A0A12", "8A1418", "D0281C", "FF5A2A", "FFD0A0", "B01A3A" },
+} do
+	recipes[name] = function()
+		local W, H, NX, NY = 2040, 980, 136, 66 -- деталь в Roblox не бывает больше 2048, треугольников в сетке не больше 20000
+		local pal, tris, pts = {}, {}, {}
+		for i, c in C do
+			pal[i] = Color3.fromHex(c)
+		end
+		local function sm(a, b, v)
+			local k = math.clamp((v - a) / (b - a), 0, 1)
+			return k * k * (3 - 2 * k)
+		end
+		for i = 0, NX do
+			pts[i] = {}
+			for j = 0, NY do
+				local x, y = (i / NX - 0.5) * W, (j / NY - 0.5) * H + 60
+				local u, v = x / 260, y / 260
+				-- гуще вдоль разрыва, к краям редеет
+				local band = math.exp(-(y / 150) ^ 2)
+				local d = 0.34 + 0.5 * band + 1.15 * cloud(u, v, 3.1)
+				-- тёмный карман там, где загорится искра планеты: на ярком облаке её не видно
+				d -= 0.62 * math.exp(-((x - 325) / 125) ^ 2 - ((y + 2) / 95) ^ 2)
+				local tint = 0.56 + 1.35 * cloud(u * 0.7, v * 0.7, 11.4)
+				local c = pal[1]:Lerp(pal[2], sm(0.12, 0.6, d))
+				c = c:Lerp(pal[7], sm(0.35, 0.9, d) * sm(0.55, 0.15, tint) * 0.85)
+				c = c:Lerp(pal[3], sm(0.4, 0.8, d) * sm(0.25, 0.55, tint) * 0.9)
+				c = c:Lerp(pal[4], sm(0.55, 0.95, d) * sm(0.4, 0.7, tint) * 0.9)
+				c = c:Lerp(pal[5], sm(0.72, 1.12, d) * sm(0.5, 0.85, tint) * 0.9)
+				c = c:Lerp(pal[6], sm(1.05, 1.5, d) * 0.5)
+				-- тёмные жилы пыли
+				local vein = 1 - abs(cloud(u * 1.1 + 4, v * 1.6, 21.7)) * 5.5
+				c = c:Lerp(pal[1], math.clamp(vein, 0, 1) * 0.72 * sm(0.3, 0.7, d))
+				pts[i][j] = { V(x, y, 3 * d), c } -- рельеф чуть-чуть: у совсем плоской сетки размер ноль
+			end
+		end
+		for i = 0, NX - 1 do
+			for j = 0, NY - 1 do
+				local a, b, c, e = pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]
+				table.insert(tris, { a[1], b[1], c[1], { a[2], b[2], c[2] } })
+				table.insert(tris, { a[1], c[1], e[1], { a[2], c[2], e[2] } })
+			end
+			breathe()
+		end
+		return { tris = tris, boxes = { { CF(0, 60, 0), V(W, H, 1) } } }
+	end
+end
+
+-- осколок неба: плоский острый кусок
+for v = 1, 3 do
+	recipes["shard" .. v] = function()
+		local r = Random.new(400 + v)
+		local rim, n = {}, 4 + v % 2
+		for i = n, 1, -1 do
+			local a = i / n * TAU + r:NextNumber(-0.3, 0.3)
+			local d = i == 1 and 0.75 or r:NextNumber(0.25, 0.5)
+			table.insert(rim, V(cos(a) * d, sin(a) * d, 0))
+		end
+		local tris, z = {}, V(0, 0, 0.05)
+		for i = 1, n do
+			local a, b = rim[i], rim[i % n + 1]
+			fan(tris, { a, b, -z })
+			fan(tris, { b, a, z })
+		end
+		return { tris = tris, boxes = { { CF(), V(0.6, 0.7, 0.08) } } }
+	end
+end
+
+planet()
+ground()
+
+---------------------------------------------------------------------------
+-- СБОРКА: треугольники -> EditableMesh -> MeshPart
+local MIX = 14 -- сколько ступеней тени
+local function bake(tris)
+	local em = AssetService:CreateEditableMesh()
+	assert(em, "no memory for EditableMesh")
+	local lo, hi = tris[1][1], tris[1][1]
+	for _, t in tris do
+		for k = 1, 3 do
+			lo, hi = lo:Min(t[k]), hi:Max(t[k])
+		end
+	end
+	local mid = (lo + hi) / 2 -- MeshPart держит сетку за середину
+	local ids, tones, hues = {}, {}, {}
+	local function vertex(p)
+		local key = string.format("%.4f %.4f %.4f", p.X, p.Y, p.Z)
+		if not ids[key] then
+			ids[key] = em:AddVertex(p - mid)
+		end
+		return ids[key]
+	end
+	for i, t in tris do
+		local a, b, c = vertex(t[1]), vertex(t[2]), vertex(t[3])
+		if a ~= b and b ~= c and a ~= c then
+			local f = em:AddTriangle(a, b, c)
+			local n = em:AddNormal((t[2] - t[1]):Cross(t[3] - t[1]).Unit)
+			em:SetFaceNormals(f, { n, n, n })
+			if type(t[4]) == "table" then
+				-- свой цвет в каждой вершине
+				local set = {}
+				for k = 1, 3 do
+					local q = t[4][k]
+					local key = q:ToHex()
+					hues[key] = hues[key] or em:AddColor(q, 1)
+					set[k] = hues[key]
+				end
+				em:SetFaceColors(f, set)
+			elseif t[4] then
+				local q = math.floor(math.clamp(t[4], 0, 1) * MIX + 0.5)
+				if not tones[q] then
+					tones[q] = em:AddColor(Color3.new(q / MIX, q / MIX, q / MIX), 1)
+				end
+				em:SetFaceColors(f, { tones[q], tones[q], tones[q] })
+			end
+		end
+		if i % 150 == 0 then
+			breathe()
+		end
+	end
+	local content, keep = Content.fromObject(em), em
+	-- готовую сетку превращаем в обычную: так она почти не занимает память. Не вышло: держим как есть
+	local ok, result, baked = pcall(function()
+		return AssetService:CreateDataModelContentAsync(content)
+	end)
+	if ok and result == Enum.CreateContentResult.Success then
+		content, keep = baked, nil
+	end
+	local p = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+	if not keep then
+		em:Destroy()
+	end
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	return { part = p, size = hi - lo, mid = mid, keep = keep }
+end
+
+local asked
+-- считает все формы. Зовётся один раз, когда игрок взял Selka
+function Shapes.load()
+	if asked then
+		return
+	end
+	asked, loading, t0 = true, true, os.clock()
+	for name, make in recipes do
+		local ok, out = pcall(function()
+			return bake(make().tris)
+		end)
+		if not ok then
+			warn("SelkaShapes: the cutscene is built from simple parts. To see it in full turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. tostring(out))
+			loading = false
+			return
+		end
+		built[name] = out
+		breathe()
+	end
+	Shapes.ready, loading = true, false
+end
+
+---------------------------------------------------------------------------
+-- РУЧКА К ОДНОЙ ФОРМЕ
+local H = {}
+H.__index = H
+local plain = {} -- [имя] = список брусков, если сетки нет
+
+local function flat(p)
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	return p
+end
+function Shapes.new(name, color, mat, parent)
+	local b = built[name]
+	local h = setmetatable({ name = name, b = b, parts = {}, tr = 0 }, H)
+	if b then
+		h.parts[1] = b.part:Clone()
+	else
+		plain[name] = plain[name] or recipes[name]().boxes
+		h.boxes = plain[name]
+		for i, o in h.boxes do
+			local p = flat(Instance.new("Part"))
+			p.Shape = o[3] or BLOCK
+			h.parts[i] = p
+		end
+	end
+	for _, p in h.parts do
+		p.CFrame = HIDE
+		p.Parent = parent
+	end
+	h:paint(color, mat or Enum.Material.Slate)
+	return h
+end
+-- s: число или Vector3, во сколько раз больше самой формы
+function H:set(cf, s)
+	s = typeof(s) == "number" and V(s, s, s) or s or Vector3.one
+	self.shown = true
+	if self.b then
+		local z, p = self.b.size, self.parts[1]
+		p.Size = V(max(0.05, z.X * s.X), max(0.05, z.Y * s.Y), max(0.05, z.Z * s.Z))
+		p.CFrame = cf * CF(self.b.mid * s)
+		return
+	end
+	for i, o in self.boxes do
+		local at, z = o[1], o[2]
+		-- брусок может стоять наискось: растягиваем каждую его ось на столько, на сколько она растянулась в форме
+		local function k(axis)
+			return (axis * s).Magnitude
+		end
+		self.parts[i].Size = V(max(0.05, z.X * k(at.RightVector)), max(0.05, z.Y * k(at.UpVector)), max(0.05, z.Z * k(at.LookVector)))
+		self.parts[i].CFrame = cf * CF(at.Position * s) * at.Rotation
+	end
+end
+function H:hide()
+	if self.shown ~= false then
+		self.shown = false
+		for _, p in self.parts do
+			p.CFrame = HIDE
+		end
+	end
+end
+function H:paint(color, mat)
+	if color ~= self.color then
+		self.color = color
+		for _, p in self.parts do
+			p.Color = color
+		end
+	end
+	if mat and mat ~= self.mat then
+		self.mat = mat
+		for _, p in self.parts do
+			p.Material = mat
+		end
+	end
+end
+function H:alpha(tr)
+	if tr ~= self.tr then
+		self.tr = tr
+		for _, p in self.parts do
+			p.Transparency = tr
+		end
+	end
+end
+function H:drop()
+	for _, p in self.parts do
+		p:Destroy()
+	end
+	table.clear(self.parts)
+end
+
+-- для теста: сколько форм и треугольников
+function Shapes.count()
+	local n, tris, most = 0, 0, 0
+	for _, make in recipes do
+		local k = #make().tris
+		n, tris, most = n + 1, tris + k, max(most, k)
+	end
+	return n, tris, most
+end
+
+return Shapes

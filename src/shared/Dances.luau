@@ -1,4 +1,4 @@
--- УДАРЫ ВСЕХ ГЕРОЕВ: позы скиллов (кроме катсцен: forge и moonfall в Rig и Crew, tsunami в Titan). Приёмы и пометки: Moves.luau
+-- УДАРЫ ВСЕХ ГЕРОЕВ: позы скиллов (кроме катсцен: forge и moonfall в Rig и Crew, tsunami в Titan; moonshot здесь). Приёмы и пометки: Moves.luau
 -- Углы: a рука вперёд и вверх, o в сторону, e локоть, i внутрь, l нога вперёд, k колено, s нога в сторону, f носок вниз,
 -- lean наклон вперёд, tw правое плечо вперёд, head взгляд вверх, y выше, z назад, yaw поворот влево, flip сальто назад, roll колесо влево,
 -- wp, wy, wr куда смотрит оружие (вверх, влево, вокруг себя) в осях героя.
@@ -275,6 +275,71 @@ return function(Rig, tools)
 			K(w + 0.45, with(down, { lean = 0.46 }), "hold"),
 			K(w + 1.1, onCane({ heat = 0.4 }), "slow"),
 		})
+	end
+
+	-- MOONFALL, катсцена одним кадром (client/SelkaScene). Время от начала сцены, S.MoonShot. Спокойный: каждое движение одно и до конца
+	function DANCES.moonshot()
+		local T = S.MoonShot
+		-- низко присел: правая нога впереди согнута, левая далеко сзади, грудь почти на колене, рука на рукояти
+		local low = iai({ y = -1.05, lean = 0.62, head = 0.2, tw = 0.5, roll = 0.04, lR = 1.25, kR = 1.3, sR = 0.22, lL = -0.7, kL = 0.8, sL = 0.3, wpL = -0.08, wyL = 2.05, heat = 0.6 })
+		-- разрез слева направо: рука и клинок одной линией, корпус раскрылся вслед за ними
+		local cut = { y = -0.42, z = -0.5, lean = 0.16, head = -0.04, tw = -0.72, roll = -0.05, aR = 1.5, oR = 1.12, eR = 0.02, wpR = 0.12, wyR = -1.5, wrR = 1.5, aL = 0.1, oL = 0.3, eL = 1.1, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 0.92, kR = 0.75, sR = 0.2, lL = -0.78, kL = 0.2, sL = 0.2, heat = 1 }
+		-- стряхнул: встал прямо, клинок коротко хлестнул вниз и в сторону
+		local flick = { y = -0.06, z = -0.4, lean = 0.02, head = -0.12, tw = -0.24, aR = 0.42, oR = 0.62, eR = 0.05, wpR = -0.62, wyR = -0.75, wrR = 0.6, aL = 0.1, oL = 0.24, eL = 1.15, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 0.16, lL = -0.12, sL = 0.08, sR = 0.1, heat = 0.8 }
+		local home = iai({ y = -0.05, z = -0.4, lean = 0.05, head = -0.16, tw = 0.16, wpL = -0.24, wyL = 2.2 })
+		-- шаг с тростью: конец трости идёт вместе с левой ногой
+		local cane = { yaw = PI, lean = 0.05, head = -0.12, aL = 0.05, oL = 0.16, eL = 0.35, iL = 0.2, aR = 0.42, oR = 0.16, eR = 0.62, iR = -0.1, wpR = -1.13, wyR = -0.12, sL = 0.06, sR = 0.06, heat = 0.4 }
+		local WAY, FROM = 1.7, -0.4
+		local keys = {
+			K(0, with(low, { y = -0.6, lean = 0.42, lR = 0.95, kR = 0.95, tw = 0.36 })),
+			K(0.5, low, "slow"),
+			K(T.glint, with(low, { y = -1.12, lean = 0.68, tw = 0.6, out = 0.08, heat = 1 }), "slow"),
+			K(T.cut - 0.035, with(low, { y = -1.12, lean = 0.68, tw = 0.61, out = 0.1, heat = 1 }), "hold"),
+			K(T.cut + 0.02, cut, "snap"),
+			K(T.flick - 0.02, with(cut, { tw = -0.8, oR = 1.2, wyR = -1.62 }), "hold"),
+			K(T.flick + 0.13, with(flick, { aR = 0.75, oR = 0.95, eR = 0.55, wpR = 0.35, wyR = -1.0, tw = -0.4, y = -0.12 }), "slow"),
+			K(T.flick + 0.2, flick, "snap"),
+			K(T.face - 0.02, with(flick, { tw = -0.2 }), "hold"),
+			K(T.face + 0.2, with(home, { tw = 0.02, out = 1.55, aR = 1.05, oR = -0.05, eR = 0.8 }), "slow"),
+			K(T.click - 0.2, with(home, { out = 0.42 }), "slow"),
+			K(T.click - 0.035, with(home, { out = 0.38 }), "hold"),
+			K(T.click, with(home, { y = -0.08, out = 0, heat = 1 }), "snap"),
+			K(T.open, with(home, { heat = 1 }), "hold"),
+			K(T.star + 0.05, with(home, { lean = 0.03, head = -0.1, heat = 0.7 }), "hold"),
+			K(T.star + 0.24, with(cane, { yaw = PI * 0.4, z = FROM, tw = 0.1, lL = 0.14, lR = -0.12, y = -0.04 }), "slow"),
+			K(T.walk, with(cane, { z = FROM, y = -0.02 }), "slow"),
+		}
+		for k = 1, 4 do
+			local t, left = T.walk + k * T.step, k % 2 == 1
+			local a, b = left and "L" or "R", left and "R" or "L"
+			keys[#keys + 1] = K(t - T.step * 0.5, with(cane, {
+				z = FROM + WAY * (k - 0.5), y = 0.03, tw = 0, ["l" .. a] = 0.36, ["k" .. a] = 0.62, ["l" .. b] = -0.04, ["k" .. b] = 0,
+				aR = left and 0.72 or 0.3, eR = left and 0.72 or 0.5, wpR = left and -0.98 or -1.3,
+			}))
+			keys[#keys + 1] = K(t, with(cane, {
+				z = FROM + WAY * k, y = -0.05, tw = left and 0.07 or -0.07, ["l" .. a] = 0.34, ["l" .. b] = -0.36, ["k" .. b] = 0.12, ["f" .. b] = 0.2,
+				aR = left and 0.6 or 0.36, eR = left and 0.5 or 0.62, wpR = left and -1.02 or -1.28, aL = left and -0.12 or 0.22,
+			}))
+		end
+		local z = FROM + WAY * 4
+		local still = with(cane, { z = z, y = -0.03, lL = 0.02, lR = -0.02 })
+		-- конец: стоит прямо, трость чуть впереди, лишнего не делает
+		local last = with(still, { lean = 0.03, head = -0.08, tw = -0.08, aR = 0.5, oR = 0.08, aL = 0, oL = 0.2, heat = 0.7 })
+		for _, k in {
+			K(T.dark + 0.28, still, "slow"),
+			K(T.hit + 0.1, still, "hold"),
+			-- взрыв толкает в спину: качнулся и выпрямился, не обернулся
+			K(T.hit + 0.3, with(still, { y = -0.12, lean = 0.2, head = -0.22, lL = 0.2, lR = -0.22, aL = 0.35, oL = 0.35 }), "out"),
+			K(T.again + 0.4, with(still, { lean = 0.02 }), "slow"),
+			K(T.near + 0.25, last, "slow"),
+			K(T.len + 0.5, with(last, { lean = 0.02, head = -0.06 }), "hold"),
+		} do
+			keys[#keys + 1] = k
+		end
+		return dance({
+			chain = "arm", hit = T.cut, tool = "blade", quiet = true, hits = { { T.cut + 0.02, 0.12, 0.7 }, { T.click, 0.05, 0.8 }, { T.hit + 0.17, 0.1, 1.2 }, { T.again, 0.1, 1.2 } },
+			hold = { { 0, T.cut - 0.03, "iai" }, { T.cut - 0.03, T.face + 0.16, "draw" }, { T.face + 0.16, T.star + 0.16, "iai" } },
+		}, keys)
 	end
 
 	---------------------------------------------------------------------------
