@@ -12,7 +12,7 @@ return function(Fx, kit, lib)
 	local NEON, BASALT = Enum.Material.Neon, Enum.Material.Basalt
 	local hex = Color3.fromHex
 	local WHITE, YEL, ORG, RED, WINE, COAL = hex("FFF0B4"), hex("FFC23A"), hex("FF6A14"), hex("D42A08"), hex("5E0F06"), hex("1B1313")
-	local SOOT, ASH, DARK = hex("2A1F1D"), hex("4A3F3B"), hex("1C0705")
+	local SOOT, ASH, DARK, SMOG = hex("2A1F1D"), hex("4A3F3B"), hex("1C0705"), hex("5A4B46")
 	local LOW = kit.QUALITY < 1
 	local UP, TAU, HIDE = Vector3.yAxis, math.pi * 2, CF(0, 1e4, 0)
 	local rng = Random.new()
@@ -196,6 +196,10 @@ return function(Fx, kit, lib)
 	-- КУДА: вулкан, в который попала глыба. Мимо всех: на этом месте начинает расти новый
 	local function owner(v, land, aim, last)
 		for _, c in v.cones do
+			-- последней глыбе нужен большой вулкан: малый под ней дорастает новым
+			if last and c.small then
+				continue
+			end
 			if (c.hit - flat(aim)).Magnitude < c.R * 0.75 or (c.hit - flat(land)).Magnitude < c.R * 0.95 then
 				return c
 			end
@@ -366,51 +370,107 @@ return function(Fx, kit, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- СТОЛБ: белый свет бьёт из жерла, вокруг стоит густой венец лавы, из него дугами летят тяжёлые куски. Держится толчками и оседает обратно. Над ним валит чёрный дым
-	local function column(c, high, life, big)
-		local halo, body, core = Light.line("glow", { bright = 1.8, z = -0.5 }), Light.line("glow", { bright = 2.6 }), Light.line("solid", { bright = 2.4, z = 0.3 })
-		local crown, crown2 = hold("gush1", ORG), hold("gush2", YEL)
-		local a, plume = rnd(0, TAU), 0
-		Forms.act(life, { halo, body, core, crown, crown2 }, function(t, k, dt)
-			local up = out3(math.clamp(t / 0.14, 0, 1))
-			local down = ss(0.45, 1, k)
-			local beat = 1 + 0.09 * math.sin(t * 27) * (1 - k)
-			local h = high * up * (1 - 0.8 * down)
-			local w = c.R * 0.42 * beat * (1 - 0.85 * down)
-			local low = c.top - V(0, c.H * 0.14, 0)
-			Light.put(halo, low, low + V(0, h, 0), w * 3, w * 2, glow(0.62 - 0.1 * k), 0.15 + 0.6 * down, 1)
-			Light.put(body, low, low + V(0, h * 0.96, 0), w * 1.5, w * 0.9, glow(0.84 - 0.12 * k), 0.4 * down, 1)
-			Light.put(core, low, low + V(0, h * 0.8, 0), w * 0.42, w * 0.12, WHITE, 0.5 * down, 0.9)
-			local wide = c.R * (0.24 + 0.2 * out3(k * 1.6))
-			local tall = c.H * 0.95 * up * beat * (1 - ss(0.3, 1, k))
-			Forms.put(crown, CF(low) * ANG(0, a, 0), V(wide, tall + 0.05, wide))
-			Forms.paint(crown, glow(0.78 - 0.2 * k))
-			Forms.put(crown2, CF(low) * ANG(0, a + 1, 0), V(wide * 0.72, tall * 1.5 + 0.05, wide * 0.72))
-			Forms.paint(crown2, glow(0.92 - 0.2 * k))
-			plume -= dt
-			if plume <= 0 and k < 0.8 then
-				plume = LOW and 0.2 or 0.07
-				smoke(c.top + V(rnd(-3, 3), h * rnd(0.5, 0.9), rnd(-3, 3)) + c.v.away * 4 * c.size, 1, 6 * c.size, 12, 2)
+	-- КУСОК СТРУИ: у жерла белый, вытянут и слит с соседями, выше рыжеет, обрастает чёрной коркой, уходит дугой и падает глыбой. late 0..1: насколько струя уже ослабла
+	local turnNo = 0
+	local function lump(c, high, late, spray)
+		turnNo += 1
+		local form = rng:NextInteger(1, 3)
+		local h, crust = hold("ember" .. form, WHITE), hold("bomb" .. form, COAL, BASALT)
+		local d = round(turnNo * 2.4 + rnd(-0.4, 0.4))
+		-- на экран летят слабее: иначе камень закроет всё
+		local soft = d:Dot(c.v.away) < -0.2 and 0.5 or 1
+		local size = rnd(4.6, 6) * c.size * (LOW and 1.15 or 1) * (1 - 0.35 * late) * (spray and rnd(0.4, 0.75) or 1)
+		local side = d * rnd(7, 20) * soft * (spray or 1)
+		local p, vy = c.top + d * 0.7 * c.size - V(0, c.H * 0.16, 0), math.sqrt(156 * high) * rnd(0.9, 1.04)
+		local rot, axis, w = ANG(rnd(0, TAU), rnd(0, TAU), 0), rng:NextUnitVector(), rnd(2, 6)
+		local floor = c.base.p.Y
+		Forms.act(4, { h, crust }, function(t, _, dt)
+			vy -= 78 * dt
+			-- вширь расходятся только наверху: снизу столб узкий
+			p += (V(0, vy, 0) + side * ss(spray and 0 or 0.15, spray and 0.25 or 0.8, t)) * dt
+			rot = ANG(axis.X * w * dt, axis.Y * w * dt, axis.Z * w * dt) * rot
+			if vy < 0 and p.Y < floor + size * 0.2 then
+				local g = ground(p + V(0, 2, 0)) or V(p.X, floor, p.Z)
+				if g.Y < floor - 1.5 then
+					floor = g.Y
+				else
+					local flat = ANG(0, rnd(0, TAU), 0)
+					Forms.stay("pud1", g + V(0, 0.05, 0), flat, V(size * 0.7, 0.3, size * 0.7), glow(0.55), 1.3, { grow = 0.1, mat = NEON })
+					Forms.stay("scabs", g + V(0, 0.02, 0), flat, V(size * 0.76, 0.6, size * 0.76), COAL, 1.7, { grow = 0.12, mat = BASALT })
+					return true
+				end
 			end
+			local cool = ss(0.18, 0.85, t)
+			local z = size * (0.8 + 0.3 * ss(0, 0.35, t) - 0.55 * ss(0.7, 1.5, t))
+			local tall = 1 + 1.1 * (1 - ss(0, 0.6, t))
+			local cf, sz = CF(p) * CFrame.new():Lerp(rot, ss(0.1, 0.7, t)), V(z, z * tall, z)
+			Forms.put(h, cf, sz)
+			Forms.paint(h, glow(0.98 - 0.36 * cool - 0.08 * t))
+			Forms.put(crust, cool > 0.02 and cf or HIDE, sz * (0.8 + 0.2 * cool))
 		end)
-		for i = 1, big do
-			local d = round(a + i * 2.4)
-			lib.after((i - 1) / big * 0.5, function()
+	end
+	-- ТОЛЧОК: короткая белая струя и горсть кусков из жерла один за другим
+	local function spurt(c, force, n)
+		local jet = Light.line("glow", { bright = 2.6, z = 0.4 })
+		Forms.act(0.5, { jet }, function(_, k)
+			if not c.top then
+				return true
+			end
+			local low = c.top - V(0, c.H * 0.14, 0)
+			Light.put(jet, low, low + V(0, 15 * force * c.size * out3(k * 3), 0), c.R * 0.5 * (1 - k), c.R * 0.24 * (1 - k), glow(0.98 - 0.25 * k), 0.05 + 0.6 * k * k, 1)
+		end)
+		for i = 0, n - 1 do
+			lib.after(i * 0.03, function()
 				if c.top then
-					-- на экран летят слабее: иначе камень закроет всё
-					local soft = d:Dot(c.v.away) < -0.2 and 0.45 or 1
-					gob(c.top, d * rnd(9, 24) * soft + V(0, rnd(34, 58), 0), rnd(1.7, 3.2) * c.size * (soft + 1) / 2, rnd(0.7, 0.84), c.base.p.Y, 0.3)
+					lump(c, rnd(7, 15) * force * c.size, 0.3, 1.1)
 				end
 			end)
 		end
 	end
+	-- КЛУБ ДЫМА: рождается у жерла тёмно-красным, чернеет, раздувается и уходит вверх. Клубы идут вплотную, поэтому это один столб дыма, а не шары
+	local function billow(c, size, life)
+		local h = hold(rng:NextNumber() < 0.5 and "cloud1" or "cloud2", DARK, Enum.Material.SmoothPlastic)
+		local p = c.top + c.v.away * 5 * c.size + V(rnd(-1.5, 1.5), rnd(-1, 2), rnd(-1.5, 1.5)) * c.size
+		local side = round(rnd(0, TAU)) * rnd(1, 4) + c.v.away * 3
+		local rot, spin = ANG(rnd(0, TAU), rnd(0, TAU), 0), rnd(-1, 1)
+		Forms.act(life, { h }, function(t, k, dt)
+			p += (V(0, 12 + 26 * math.exp(-1.6 * t), 0) + side * ss(0, 0.6, k)) * dt
+			local z = size * (0.4 + 0.9 * out3(k)) * (1 - ss(0.62, 1, k))
+			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(z, z * 0.9, z))
+			Forms.paint(h, DARK:Lerp(SMOG, ss(0, 0.35, k)))
+		end)
+	end
+	-- СТОЛБ: тяжёлая лава бьёт из жерла кусок за куском, за ней встаёт чёрный дым
+	local function column(c, high, life, step)
+		local halo, core = Light.line("glow", { bright = 1.8, z = -0.5 }), Light.line("glow", { bright = 2.8, z = 0.4 })
+		local pour, plume = 0, 0
+		Forms.act(life, { halo, core }, function(t, k, dt)
+			if not c.top then
+				return true
+			end
+			local up = out3(math.clamp(t / 0.16, 0, 1))
+			local down = ss(0.4, 1, k)
+			local beat = 1 + 0.1 * math.sin(t * 27) * (1 - k)
+			local h = high * up * (1 - 0.85 * down)
+			local w = c.R * 0.5 * beat * (1 - 0.8 * down)
+			local low = c.top - V(0, c.H * 0.14, 0)
+			Light.put(halo, low, low + V(0, h, 0), w * 3.4, w * 2.4, glow(0.6 - 0.12 * k), 0.2 + 0.6 * down, 1)
+			Light.put(core, low, low + V(0, h * 0.75, 0), w * 1.2, w * 0.4, glow(1 - 0.2 * k), 0.1 + 0.6 * down, 1)
+			pour -= dt
+			if pour <= 0 and k < 0.72 then
+				pour = step * (1 + 1.2 * k * k)
+				lump(c, high * (1 - 0.6 * k * k), k)
+			end
+			plume -= dt
+			if plume <= 0 and k < 0.75 then
+				plume = LOW and 0.2 or 0.09
+				billow(c, rnd(9, 14) * c.size, rnd(1.7, 2.3))
+			end
+		end)
+	end
 
-	local function erupt(v, c)
-		local g = c.base.p
-		local size = c.size
-		c.want, c.pull = 1, 16
-		c.sv += 9
-		c.flash = 1
+	-- лава пошла по склонам
+	local function flows(v, c)
 		for i, name in { "runA", "runB" } do
 			if not (LOW and i == 2) and not c.small then
 				local r = { parts = {}, from = v.t + 0.06 + 0.24 * (i - 1) }
@@ -420,12 +480,25 @@ return function(Fx, kit, lib)
 				table.insert(c.runs, r)
 			end
 		end
+	end
+	local function erupt(v, c)
+		local g = c.base.p
+		local size = c.size
+		c.want, c.pull = 1, 16
+		c.sv += 9
+		c.flash = 1
+		flows(v, c)
 		local room = kit.room(c.top + V(0, 1, 0), 60)
-		column(c, math.min(30 * math.max(0.7, size), room), 1.6, many(16, 6))
+		column(c, math.min(27 * math.max(0.7, size), room), 1.5, LOW and 0.1 or 0.05)
 		-- пробку разнесло
-		crumbs(c.top + V(0, 1.5 * size, 0), many(6, 4), 2.6 * size, 30, 40, 4.6 * size, COAL, BASALT, g.Y)
+		local a0 = rnd(0, TAU)
+		for i = 1, many(6, 3) do
+			local d = round(a0 + i * 1.05 * (LOW and 2 or 1))
+			-- мимо героя и экрана: там сейчас стоят поднятые блоки, лужа легла бы под них
+			d -= v.away * math.min(0, d:Dot(v.away) + 0.1) * 1.6
+			gob(c.top + V(0, 1.5 * size, 0) + d * 2.4 * size, d * rnd(30, 44) + V(0, rnd(14, 30), 0), rnd(2, 3) * size, 0.86, g.Y, 0.2)
+		end
 		crumbs(c.top, many(8, 2), 2 * size, 40, 48, 1.8 * size, COAL, BASALT, g.Y)
-		smoke(c.top + V(0, 6 * size, 0), many(8, 3), 4.5 * size, 16, 1.9)
 		-- весь свет за вулканом: чёрный силуэт на вспышке
 		local rear = c.top + v.away * 6 * size + V(0, 3 * size, 0)
 		Light.flare(rear, 34 * size, ORG, 0.3, { long = 0.7 })
@@ -541,6 +614,19 @@ return function(Fx, kit, lib)
 				v.boom = true
 				if not v.cold then
 					erupt(v, v.final)
+					-- прицел увели: первый вулкан не стоит немым, его прорывает следом
+					for n, c in v.cones do
+						if c ~= v.final and not c.small and c.top then
+							c.want, c.pull, c.flash = 1, 12, 1
+							lib.after(0.12 * n, function()
+								if c.top then
+									jolt(c, 1.4)
+									flows(v, c)
+									spurt(c, 1.2, many(12, 6))
+								end
+							end)
+						end
+					end
 				end
 			end
 			-- последние удары скилла: вулкан толкает лаву ещё раз
@@ -551,16 +637,15 @@ return function(Fx, kit, lib)
 					if not v.cold and c.top then
 						jolt(c, c == v.final and 1.1 or 0.6)
 						if c == v.final then
-							local spill, turn = hold("gush1", YEL), ANG(0, rnd(0, TAU), 0)
-							Forms.act(0.45, { spill }, function(_, f)
-								local wide = c.R * (0.2 + 0.16 * out3(f))
-								Forms.put(spill, CF(c.top - V(0, c.H * 0.1, 0)) * turn, V(wide, c.H * 0.42 * math.sin(math.min(1, 0.1 + f * 0.9) * math.pi) + 0.05, wide))
-								Forms.paint(spill, glow(0.92 - 0.35 * f))
-							end)
-							for _ = 1, many(3, 1) do
-								gob(c.top, round(rnd(0, TAU)) * rnd(9, 20) + V(0, rnd(24, 40), 0), rnd(1.3, 2.2) * c.size, 0.76, c.base.p.Y, 0.22)
+							-- тот же густой толчок, только слабее: три куска подряд
+							spurt(c, 1 - 0.13 * (v.tick - 2), many(8, 4))
+							for n = 0, LOW and -1 or 4 do
+								lib.after(n * 0.09, function()
+									if c.top then
+										billow(c, (9 - n) * c.size, 1.7)
+									end
+								end)
 							end
-							smoke(c.top + V(0, 2, 0), many(2, 1), 3 * c.size, 12, 1.4)
 							Fx.addShake(0.3, c.top)
 						end
 					end
