@@ -56,7 +56,7 @@ return function(Fx, part, FLOOR)
 		elseif t < INK2 then
 			return 0
 		end
-		return 0.6 * math.exp(-13 * (t - INK2))
+		return 0.3 * math.exp(-16 * (t - INK2))
 	end
 
 	---------------------------------------------------------------------------
@@ -267,19 +267,35 @@ return function(Fx, part, FLOOR)
 		for i = 1, LOW and 6 or 18 do
 			n.smoke[i] = { h = hold("cloud" .. i % 2 + 1, "2A1A22", SMOOTH), a = i * 2.4, u = i / (LOW and 6 or 18), r = rng:NextNumber(0.3, 1), s = rng:NextNumber(0.7, 1.2) }
 		end
-		-- ВЗРЫВ: клубы огня, которые остывают в дым
-		n.puffs = {}
-		local P = LOW and 26 or 84
-		for i = 1, P do
-			local kind = i % 4 -- 0: столб, 1-2: струи в стороны, 3: низкая пыль
-			local a = i * 2.4
-			local d = kind == 0 and V(math.cos(a) * 0.24, 1, math.sin(a) * 0.24) or kind == 3 and V(math.cos(a), 0.08, math.sin(a)) or V(math.cos(a), 0.35 + (i % 7) * 0.13, math.sin(a) * 0.8).Unit
-			n.puffs[i] = { h = hold("cloud" .. i % 2 + 1, "FFF0B0", NEON), d = d, far = rng:NextNumber(0.5, 1.15) * (kind == 0 and 118 or kind == 3 and 74 or 84), s = rng:NextNumber(12, 27) * (kind == 3 and 0.8 or 1), cool = rng:NextNumber(0.35, 0.95) * (kind == 3 and 0.5 or 1), late = rng:NextNumber(0, 0.07), r = i }
+		-- ВЗРЫВ: стена рваных языков ЗА планетой, три слоя: тёмно-красный сзади, рыжий, жёлтый у корня. Планета и враг чернеют на её фоне.
+		-- Второй залп (wave) бьёт через 0.4 секунды: раскололось ядро
+		n.flames = {}
+		for j, l in { { 17, 205, 108, "D23A12", "4A1218", -30 }, { 15, 150, 80, "FF7A1C", "8E2010", -18 }, { 11, 88, 50, "FFC850", "E2500F", -8 } } do
+			local count = LOW and math.ceil(l[1] * 0.45) or l[1]
+			for wave = 0, 1 do
+				for i = 1, count do
+					local a = 0.06 + (PI - 0.12) * (i - 0.5 + rng:NextNumber(-0.35, 0.35)) / count
+					table.insert(n.flames, {
+						h = hold("lick" .. (i + j) % 3 + 1, l[4], NEON), d = V(math.cos(a), math.sin(a), rng:NextNumber(-0.25, 0.3)).Unit, z = l[6], roll = rng:NextNumber(0, TAU),
+						len = l[2] * rng:NextNumber(0.62, 1.2) * (wave == 1 and 1.12 or 1), w = l[3] * (0.3 + 0.7 * math.sin(a)) * rng:NextNumber(0.8, 1.25) * (LOW and 1.5 or 1), late = wave * 0.4 + rng:NextNumber(0, 0.05), life = rng:NextNumber(0.62, 1) + wave * 0.12 - j * 0.05, c0 = hex(l[4]), c1 = hex(l[5]), i = i,
+					})
+				end
+			end
+		end
+		-- горящие глыбы: летят дугой, за каждой язык огня. Две последние проносятся мимо камеры справа
+		n.comets = {}
+		for i = 1, LOW and 5 or 13 do
+			local a = 0.15 + (PI - 0.3) * ((i * 0.618) % 1)
+			local v = V(math.cos(a) * rng:NextNumber(60, 110), 40 + math.sin(a) * rng:NextNumber(40, 74), rng:NextNumber(-10, 46))
+			if i <= 2 then
+				v = V(i == 1 and 8 or 26, i == 1 and 37 or 30, i == 1 and 132 or 112)
+			end
+			n.comets[i] = { h = hold("rock" .. i % 3 + 1, "33262C"), f = hold("lick" .. i % 3 + 1, "FF7A1C", NEON), v = v, s = rng:NextNumber(6, 13) * (i <= 2 and 0.6 or 1), late = i <= 2 and 0.12 or rng:NextNumber(0, 0.45), r = i }
 		end
 		n.jets = {}
 		for i = 1, LOW and 8 or 20 do
 			local f = i * 2.4
-			n.jets[i] = { h = hold("needle", i % 3 == 0 and "FFF0B8" or i % 3 == 1 and "FFA02E" or "FF6A1C", NEON), d = V(math.cos(f), 0.25 + (i % 5) * 0.28, math.sin(f) * 0.7).Unit, len = rng:NextNumber(70, 135), w = rng:NextNumber(9, 19), late = rng:NextNumber(0, 0.06), life = rng:NextNumber(0.38, 0.7) }
+			n.jets[i] = { h = hold("needle", i % 3 == 0 and "FFC050" or i % 3 == 1 and "FF8A24" or "F0501A", NEON), d = V(math.cos(f), 0.25 + (i % 5) * 0.28, math.sin(f) * 0.7).Unit, len = rng:NextNumber(70, 135), w = rng:NextNumber(9, 19), late = rng:NextNumber(0, 0.06), life = rng:NextNumber(0.38, 0.7) }
 		end
 		n.slabs = {}
 		for i = 1, many(76) do
@@ -346,7 +362,7 @@ return function(Fx, part, FLOOR)
 		n.ash = Fx.kit.emitter(part(V(R * 1.6, R * 1.6, R * 1.6), CF(HIT), WHITE, 1), { color = hex("FFA050"), color2 = hex("6A5058"), size = 1.7, size2 = 0.4, life = 1.6, speed = 10, rate = 170, up = 8 })
 		n.ash.Acceleration = V(34, 7, 6)
 		-- дым картинкой: мягкий, поднимается, пока огонь гаснет
-		n.fume = Sprites.emitter(part(V(70, 16, 40), CF(PIT + V(0, 14, 0)), WHITE, 1), "smoke", { size = 34, life = 1.5, speed = 24, up = 12, color = hex("4A2F33"), tr = 0.25, rate = 16, spin = 20 })
+		n.fume = Sprites.emitter(part(V(70, 16, 40), CF(PIT + V(0, 14, 0)), WHITE, 1), "smoke", { size = 34, life = 1.5, speed = 24, up = 12, color = hex("3A2226"), tr = 0.25, rate = 16, spin = 20 })
 		n.embers.Enabled, n.ash.Enabled, n.fume.Enabled = false, false, false
 		n.loose = { core, air, n.ash.Parent, n.fume.Parent, n.lamps[1].p, n.lamps[2].p, n.lamps[3].p }
 		if not inker then
@@ -502,7 +518,7 @@ return function(Fx, part, FLOOR)
 			local y = o.top * up * (1 - drop * drop) + 0.2 * math.sin(t * 2 + o.r) * up * (1 - drop)
 			local push = blast and out3(a / 0.9) * 26 or 0 -- взрыв сметает их прочь
 			local d = (o.at - PIT).Unit
-			Forms.put(o.h, CF(o.at + V(0, y, 0) + V(d.X, blast and 0.25 * math.sin(math.min(a / 0.9, 1) * PI) or 0, d.Z) * push) * ANG(o.r + t * up, o.r * 2 + t * 0.7 * up, 0), Vector3.one * o.s)
+			Forms.put(o.h, CF(o.at + V(0, y, 0) + V(d.X, blast and 0.25 * math.sin(math.min(a / 0.9, 1) * PI) or 0, d.Z) * push) * ANG(o.r + t * up, o.r * 2 + t * 0.7 * up, 0), Vector3.one * (blast and o.at.Z > FLOOR.Z - 16 and 0.01 or o.s)) -- ближние убираем: иначе летят прямо в камеру
 		end
 
 		-- ПЛАНЕТА летит по одной прямой, только разгон, в конце стоит намертво
@@ -534,7 +550,7 @@ return function(Fx, part, FLOOR)
 			end
 			Forms.put(o.h, seen and k < 1 and CF(at) * face or HIDE, size)
 			if k > 0 then
-				Forms.paint(o.h, hex("F07A28"):Lerp(hex("7A2416"), math.min(1, k * 1.6)), NEON) -- отрывается и догорает
+				Forms.paint(o.h, hex("F07A28"):Lerp(hex("7A2416"), math.min(1, k * 2.6)), NEON) -- отрывается и догорает
 			elseif not mode then
 				-- передняя сторона раскалилась о воздух
 				Forms.paint(o.h, o.base:Lerp(hex("FF6A1E"), math.clamp(d:Dot(WAY) * 1.1 - 0.05, 0, 0.8) * hot))
@@ -572,8 +588,8 @@ return function(Fx, part, FLOOR)
 		end
 		local lit = seen and not mode and ss(0, 0.5, u) or 0
 		if lit > 0 then
-			local big = blast and 9 * math.exp(-2.2 * a) + 2.2 * (1 - gone) or 7.5 + 0.5 * math.sin(t * 27)
-			Light.show(n.halo, p, r * big, hex(blast and "FFB45A" or "FF6A22"), blast and 1 - 0.75 * math.exp(-1.6 * a) or 1 - 0.95 * lit)
+			local big = blast and 5 * math.exp(-2.2 * a) + 2.2 * (1 - gone) or 7.5 + 0.5 * math.sin(t * 27)
+			Light.show(n.halo, p, r * big, hex(blast and "FF8A34" or "FF6A22"), blast and 1 - 0.75 * math.exp(-1.6 * a) or 1 - 0.95 * lit)
 		else
 			Light.off(n.halo)
 		end
@@ -597,25 +613,28 @@ return function(Fx, part, FLOOR)
 		-- ВЗРЫВ
 		once(n, "boom", t >= INK2, function()
 			Fx.heroSound(HERO, "h4", FLOOR)
-			for i = 1, many(70) do
+			for i = 1, many(104) do
 				local q = i * 2.4
 				local at = PIT + V(math.cos(q) * 34, 4, math.sin(q) * 34)
 				local toCam = i % 7 == 0
 				local v = V(math.cos(q) * rng:NextNumber(26, 84), rng:NextNumber(44, 104), math.sin(q) * rng:NextNumber(26, 84))
 				if toCam then
-					at, v = PIT + V(rng:NextNumber(-10, 26), 8, 40), V(rng:NextNumber(-34, 30), rng:NextNumber(26, 46), rng:NextNumber(62, 96))
+					at, v = PIT + V(rng:NextNumber(4, 30), 8, 26), V(rng:NextNumber(-8, 40), rng:NextNumber(30, 50), rng:NextNumber(60, 92))
 				end
-				Forms.fling("cobble" .. i % 3 + 1, at, v, rng:NextNumber(1.6, 6.4) * (toCam and 0.6 or 1), hex(i % 4 == 0 and "FF8A2A" or "2E2430"), { mat = i % 4 == 0 and NEON or SLATE, g = 74, life = rng:NextNumber(1.5, 2.5), floor = FLOOR.Y, spin = 7 })
+				Forms.fling((i % 3 == 0 and "flag" or "rock") .. i % 3 + 1, at, v, rng:NextNumber(1.6, 8.5) * (toCam and 0.4 or 1) * (i % 4 == 0 and 0.5 or 1), hex(i % 4 == 0 and "FF8A2A" or "2E2430"), { mat = i % 4 == 0 and NEON or SLATE, g = 74, life = rng:NextNumber(1.5, 2.5), floor = FLOOR.Y, spin = 7 })
 			end
 			n.motes.Enabled, n.embers.Enabled, n.fume.Enabled = false, true, true
-			n.fume:Emit(LOW and 8 or 22)
-			for i = 1, LOW and 3 or 9 do
-				local q = i * 2.4
-				Sprites.emit(PIT + V(math.cos(q) * 34, 16 + (i % 4) * 15, 14 + math.sin(q) * 16), 1, "burst", { size = 62, life = 0.75, glow = 0.8, tilt = 180, color = hex(i % 2 == 0 and "FFD9A0" or "FFB070") })
-			end
+			
 			n.embers:Emit(LOW and 20 or 90)
 		end)
-		once(n, "smoke", t >= T.hit + 0.6, function()
+		-- дым встаёт за огнём, когда языки начинают отрываться
+		once(n, "soot", t >= T.hit + 0.5, function()
+			n.fume:Emit(LOW and 8 or 24)
+		end)
+		once(n, "crack", t >= T.hit + 0.5, function()
+			Fx.heroSound(HERO, "g2", FLOOR)
+		end)
+		once(n, "smoke", t >= T.hit + 1.1, function()
 			n.fume.Enabled = false
 		end)
 		once(n, "calm", t >= T.hit + 1.2, function()
@@ -626,7 +645,7 @@ return function(Fx, part, FLOOR)
 		end)
 		-- вспышка в середине взрыва и толстые языки, которые рвутся во все стороны
 		if blast and not mode and a < 0.75 then
-			Light.show(n.flash, PIT + V(0, 26, 0), 330 * (0.7 + 0.5 * out3(a / 0.3)), hex("FFD48A"), ss(0.1, 0.75, a), 0, 1.3)
+			Light.show(n.flash, PIT + V(0, 26, 0), 210 * (0.7 + 0.5 * out3(a / 0.3)), hex("FF9A3C"), 0.25 + 0.75 * ss(0.12, 0.5, a), 0, 1.3)
 		else
 			Light.off(n.flash)
 		end
@@ -640,18 +659,35 @@ return function(Fx, part, FLOOR)
 			local len, w = o.len * (0.35 + 0.65 * out3(k * 2)), o.w * (1 - k) ^ 1.2
 			Forms.put(o.h, CFrame.lookAt(PIT + V(0, 12, 0) + o.d * (R * 0.4 + len * (0.42 + 0.4 * k)), PIT + V(0, 12, 0) + o.d * 500), V(w, w, len))
 		end
-		for _, o in n.puffs do
-			local q = a - 0.06 - o.late
-			if q <= 0 or mode then
+		for _, o in n.flames do
+			local q = a - 0.1 - o.late
+			local k = q / o.life
+			if q <= 0 or k >= 1 or mode then
 				Forms.put(o.h, HIDE, Vector3.one)
 				continue
 			end
-			local go = 0.22 + 0.78 * out3(q / 1.1)
-			local size = o.s * (0.5 + 0.7 * out3(q / 0.4)) * (1 - ss(0.35 * o.cool + 0.12, 0.95 * o.cool + 0.42, q))
-			local c = q / o.cool
-			local color = c < 0.25 and hex("FFF3C4"):Lerp(hex("FFC24A"), c / 0.25) or c < 0.6 and hex("FFC24A"):Lerp(hex("FF6A1C"), (c - 0.25) / 0.35) or c < 1 and hex("FF6A1C"):Lerp(hex("A02A12"), (c - 0.6) / 0.4) or hex("7A2A1A"):Lerp(hex("33232A"), math.min(1, (c - 1) * 2))
-			Forms.paint(o.h, color, c < 1 and NEON or SMOOTH)
-			Forms.put(o.h, size > 0.5 and CF(PIT + V(0, 8 + 5 * q, 0) + o.d * o.far * go) * ANG(o.r, o.r * 1.7 + q * 0.5, 0) or HIDE, V(size * 0.85, size * 1.1, size))
+			-- вырвался сразу, потом тянется, отрывается от корня и истончается
+			local off = ss(0.4, 1, k)
+			local len = o.len * (0.4 + 0.6 * out3(q / 0.22) + 0.22 * q) * (1 - 0.35 * off)
+			local w = o.w * (0.6 + 0.4 * out3(q / 0.16)) * (1 - off) * (1 + 0.1 * math.sin(t * 34 + o.i * 2))
+			local d = (o.d + V(0.05 * math.sin(t * 11 + o.i), 0.45 * off, 0)).Unit
+			local root = PIT + V(0, 14, o.z) + d * (4 + 24 * off)
+			Forms.paint(o.h, o.c0:Lerp(o.c1, ss(0.2, 0.85, k)), NEON)
+			Forms.put(o.h, CFrame.lookAt(root, root + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0) * ANG(0, o.roll + q * 1.5, 0), V(w, len, w))
+		end
+		for _, o in n.comets do
+			local q = a - 0.12 - o.late
+			local at0 = PIT + V(0, 20, 10) + o.v * q - V(0, 34 * q * q, 0)
+			if q <= 0 or mode or at0.Y < FLOOR.Y - 8 or at0.Z > FLOOR.Z + 20 then
+				Forms.put(o.h, HIDE, Vector3.one)
+				Forms.put(o.f, HIDE, Vector3.one)
+				continue
+			end
+			local d = -(o.v - V(0, 68 * q, 0)).Unit
+			local heat = 1 - ss(0.5, 1.5, q)
+			Forms.put(o.h, CF(at0) * ANG(q * 5 + o.r, q * 3, o.r), Vector3.one * o.s)
+			Forms.paint(o.f, hex("FFA030"):Lerp(hex("B02C10"), ss(0, 0.8, q)), NEON)
+			Forms.put(o.f, heat > 0.02 and CFrame.lookAt(at0, at0 + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0) * ANG(0, t * 9, 0) or HIDE, V(o.s * 1.3 * heat, o.s * 4.2 * heat, o.s * 1.3 * heat))
 		end
 		for _, o in n.slabs do
 			local k = blast and Forms.over(math.clamp((a - o.late) / 0.13, 0, 1)) or 0
@@ -700,7 +736,7 @@ return function(Fx, part, FLOOR)
 
 		-- дрожь: гул нарастает, перед ударом замирает, удар сильный и быстро гаснет
 		if blast then
-			Fx.addShake(0.95 * math.exp(-3.4 * a))
+			Fx.addShake(1.1 * math.exp(-3 * a) + (a > 0.5 and 0.5 * math.exp(-5 * (a - 0.5)) or 0))
 			Fx.keepGlow(0.5 * math.exp(-1.6 * a), body)
 		elseif seen and t < T.dark then
 			Fx.addShake(0.02 + 0.16 * u ^ 3)
@@ -718,9 +754,11 @@ return function(Fx, part, FLOOR)
 		{ 3.8, V(5.1, 1.7, 12.8), V(11, 16.5, -40), 65, 0 },
 		{ 5.1, V(4.8, 1.8, 13.4), V(9.4, 14, -40), 63, -0.02 },
 		{ T.hit, V(4.7, 1.8, 13.2), V(8, 10.5, -40), 61, -0.02 },
-		{ T.hit + 0.2, V(5, 2.0, 14.2), V(7.8, 9, -40), 66, 0 },
-		{ 6.45, V(3.0, 3.9, 10.6), V(1.9, 5.4, -4), 50, 0.02 },
-		{ 6.95, V(2.8, 4.2, 10.1), V(1.9, 5.3, -4), 48, 0.01 },
+		{ INK2, V(4.7, 1.8, 13.3), V(8, 10.5, -40), 60, -0.02 },
+		{ INK2 + 0.13, V(5.6, 1.3, 17.2), V(8.6, 12.5, -40), 74, 0.1 },
+		{ INK2 + 0.42, V(5.2, 1.9, 15.4), V(7.6, 10.5, -40), 68, -0.035 },
+		{ 6.62, V(3.0, 3.9, 10.6), V(1.9, 5.4, -4), 51, 0.02 },
+		{ 7.0, V(2.8, 4.2, 10.1), V(1.9, 5.3, -4), 48, 0.01 },
 		{ T.len - 0.15, V(6.4, 10.5, 20), V(11, 3, -60), 62, 0 },
 		{ T.len + 0.4, V(6.8, 11.5, 21), V(11, 3, -60), 62, 0 },
 	}
