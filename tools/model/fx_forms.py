@@ -1681,110 +1681,54 @@ add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 
 flush("FxGravityMesh", "камни и куски куба, плиты, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
 
 
-# ============================================================= MAELSTROM CROWN (Hodrek): корона разрезов в воздухе
-# Разрез лежит на стене чаши радиусом 1, середина в -Z, влево угол растёт. Высота: sin фазы клинка (как Rig.crownAt), игра умножает её на размах.
-# cutA1: разрез вверх влево, cutB1: вниз влево; цифра: рисунок. Один край почти ровный, как от лезвия, другой рваный, от него отходят ветки, рядом висит крошка. cutA1a..e: тот же разрез пятью кусками по ходу клинка: ими он рождается и ими разлетается.
-# cutrimA1 и его куски: тёмный контур вокруг, вывернут наизнанку, торцы у кусков открыты: иначе на стыках видны чёрные скобки
-CUT_S, CUT_R, CUT_H, CUT_N, CUT_K = math.radians(40), 10.0, 6.5, 25, 5
-CUT_FLARE = 0.15        # корона к зубцам шире, как в Rig.crownAt
+# ============================================================= MAELSTROM CROWN (Hodrek): торнадо от бисенто
+# gust1..4: мазок ветра на стене вихря радиусом 1, середина в -Z, несётся влево (угол растёт). Голова острая и толстая, хвост длинный и рвётся на пряди. gustrim: тёмный контур, вывернут наизнанку.
+# mist1..2: широкая рваная полоса воздуха, прозрачная. Высота в тех же долях, что и радиус: игра растягивает её отдельно
+GUST_R = 10.0
 
 
-def cutshape(tag, sign, seed):
+def gustshape(name, seed, half, fat, strands, rim=0.0, rag=0.0, n=16):
     r = random.Random(seed)
+    half = math.radians(half)
+    out = []
 
-    def surf(u, v, out=0.0):
-        """u вдоль стены влево, v вверх, out наружу, всё в студах настоящей короны"""
-        rad = 1 + CUT_FLARE * v / CUT_H + out / CUT_R
-        return (-sin(u / CUT_R) * rad, v / CUT_H, -cos(u / CUT_R) * rad)
+    def surf(a, v, d=0.0):
+        rad = 1 + 0.06 * v / 4 + d / GUST_R
+        return (-sin(a) * rad, v / GUST_R, -cos(a) * rad)
 
-    def path(p):
-        a = p * CUT_S
-        q = (1, CUT_H * cos(a * 1.2) * 1.2 / CUT_R * sign)
-        n = math.hypot(*q)
-        return (a * CUT_R, CUT_H * sin(a * 1.2) * sign), (q[0] / n, q[1] / n)
-
-    def strip(pts, fat):
-        """лента с острым верхом и низом: точки (место, вправо по ходу, ширина вверх, вниз, толщина)"""
-        rows = []
-        thick = fat
-        for i, ((u, v), (tx, ty), up, dn, th) in enumerate(pts):
-            nx, ny = -ty, tx
-            fat = thick
-            if up + dn < 0.05 and i in (0, len(pts) - 1):      # остриё: контур тоже сходится в точку
-                fat, e = 0.01, thick * (2.5 if i else -2.5)
-                u, v = u + tx * e, v + ty * e
-            rows.append([surf(u + nx * (up + fat), v + ny * (up + fat)), surf(u, v, th + fat), surf(u - nx * (dn + fat), v - ny * (dn + fat)), surf(u, v, -th - fat)])
-        return skin(rows, caps=not thick)
-    main, wander, notch = [], 0, False
-    for i in range(CUT_N + 1):
-        p = i / CUT_N * 2 - 1
-        c, t = path(p)
-        body = max(0.0, 1 - abs(p) ** 2.2) ** 0.8 * (0.86 + 0.14 * p)
-        wander = wander * 0.6 + r.uniform(-0.15, 0.15)
-        c = (c[0] - t[1] * wander * body, c[1] + t[0] * wander * body)
-        # один край почти ровный, как от лезвия, другой рваный
-        notch = r.random() < 0.3 and not notch
-        up, dn = 0.55 * body * r.uniform(0.95, 1.05), 0.55 * body * (r.uniform(1.5, 2.1) if notch else r.uniform(0.6, 0.8))
-        if i in (0, CUT_N):
-            e = -2.6 if i == 0 else 2.6
-            c = (c[0] + t[0] * e, c[1] + t[1] * e)
-            up = dn = 0.012
-        main.append((c, t, up, dn, 0.03 + 0.3 * body))
-    step = CUT_N // CUT_K
-    twigs = [[] for _ in range(CUT_K)]
-    bits = [[] for _ in range(CUT_K)]
-    for i in (r.randint(4, 6), r.randint(8, 10), r.randint(12, 14), r.randint(16, 18), r.randint(20, 22)):
-        # ветки отходят вперёд по ходу лезвия и утончаются
-        c, t, up, dn, th = main[i]
+    def ribbon(p0, p1, v0, rise, w, bow, peak, wild):
+        """полоса от p0 (хвост) до p1 (голова), доли half. v0: высота, rise: подъём за всю полосу, bow: выгиб, peak: где она толще всего"""
+        rows, up0, dn0 = [], 1, 1
+        for i in range(n + 1):
+            q = i / n
+            body = (q / peak) ** 0.75 if q < peak else max(0.0, 1 - ((q - peak) / (1 - peak)) ** 2) ** 0.7
+            up0, dn0 = 0.5 * up0 + 0.5 * r.uniform(1 - wild, 1 + wild), 0.5 * dn0 + 0.5 * r.uniform(1 - wild, 1 + wild)
+            e = rim * (0.15 + 0.85 * min(1, body * 3))
+            hw_u, hw_d, th = w * body * up0 + e + 0.01, w * body * 0.8 * dn0 + e + 0.01, 0.05 + 0.32 * fat * body + e
+            a = (p0 + (p1 - p0) * q) * half
+            if rim and i in (0, n):
+                a += (0.02 if i else -0.02)
+            v = v0 + rise * (q - 0.5) + bow * sin(PI * q)
+            rows.append([surf(a, v + hw_u), surf(a, v, th), surf(a, v - hw_d), surf(a, v, -th)])
+        tris = skin(rows)
+        if rim:
+            tris = [(x, z, y) for x, y, z in tris]
+        out.extend(tris)
+        m = [surf((p0 + (p1 - p0) * q) * half, v0 + rise * (q - 0.5) + bow * sin(PI * q)) for q in (0.04, 0.28, 0.5, 0.73, 0.96)]
+        return [(*m[i], *m[i + 1], 0.02, k * w) for i, k in enumerate((0.05, 0.1, 0.15, 0.1))]
+    bone = ribbon(-1, 1, 0, 2.2, fat, r.uniform(-0.5, 0.5), 0.72, rag)
+    for _ in range(strands):
         x = r.choice((-1, 1))
-        turn, long = x * r.uniform(0.35, 0.6), r.uniform(2.6, 5.0)
-        pts, at, w = [], (c[0] - t[1] * x * up * 0.5, c[1] + t[0] * x * up * 0.5), r.uniform(0.15, 0.22)
-        d = (t[0] * cos(turn) - t[1] * sin(turn), t[0] * sin(turn) + t[1] * cos(turn))
-        for q in range(4):
-            pts.append((at, d, w * (1 - q / 3) + 0.01, w * (1 - q / 3) + 0.01, 0.1 * (1 - q / 3) + 0.01))
-            k = r.uniform(0.45, 0.8) * (1 if q % 2 else -1) * x      # зигзаг, а не дуга: иначе похоже на рога
-            d = (d[0] * cos(k) - d[1] * sin(k), d[0] * sin(k) + d[1] * cos(k))
-            at = (at[0] + d[0] * long / 3, at[1] + d[1] * long / 3)
-        twigs[min(CUT_K - 1, i // step)].append(pts)
-    for _ in range(7):
-        # крошка воздуха висит рядом
-        i, x = r.randint(4, CUT_N - 4), r.choice((-1, 1))
-        c, t, up, dn, th = main[i]
-        off = x * ((up if x > 0 else dn) + r.uniform(0.35, 1.1))
-        at, k, long, w = (c[0] - t[1] * off, c[1] + t[0] * off), r.uniform(-0.6, 0.6), r.uniform(0.3, 0.75), r.uniform(0.1, 0.22)
-        d = (t[0] * cos(k) - t[1] * sin(k), t[0] * sin(k) + t[1] * cos(k))
-        bits[min(CUT_K - 1, i // step)].append([((at[0] + d[0] * long * e, at[1] + d[1] * long * e), d, ww, ww, ww * 0.6 + 0.005) for e, ww in ((-1, 0.01), (0.2, w), (1, 0.01))])
-    for name, fat in ((f"cut{tag}", 0.0), (f"cutrim{tag}", 0.12)):
-        whole = []
-        for k in range(CUT_K):
-            tris = strip(main[k * step:(k + 1) * step + 1], fat)
-            for pts in twigs[k] + (bits[k] if not fat else []):
-                tris = tris + strip(pts, fat * 0.7)
-            if fat:
-                tris = [(a, c, b) for a, b, c in tris]
-            m = main[k * step + step // 2]
-            one = (*surf(*main[k * step][0]), *surf(*main[(k + 1) * step][0]), 0.03, 0.16 * m[2] / 0.55) if not fat else (0, 0, 0, 0, 0, 0.001, 0.001, 0.001)
-            add(name + "abcde"[k], tris, simple=[one])
-            whole.append((tris, one))
-        add(name, [t for q, _ in whole for t in q], simple=[o for _, o in whole][:1 if fat else 9])
+        ribbon(r.uniform(-1.1, -0.6), r.uniform(0.1, 0.75), x * fat * r.uniform(1.3, 3.4), 2.2 * r.uniform(0.5, 1.1), fat * r.uniform(0.16, 0.34), r.uniform(-0.6, 0.6), r.uniform(0.5, 0.75), rag)
+    add(name, out, simple=bone if not rim else [(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
 
 
-for j, seed in enumerate((3, 11)):
-    cutshape(f"A{j + 1}", 1, seed)
-    cutshape(f"B{j + 1}", -1, seed + 50)
-
-
-# spear1..3: осколок короны в полёте, остриё в -Z, длина 1, ширина по X. Плоский и гранёный
-for j in range(3):
-    r = random.Random(60 + j)
-    pts = [(0, -0.5), (r.uniform(0.3, 0.5), r.uniform(-0.12, 0.0)), (r.uniform(0.28, 0.45), r.uniform(0.1, 0.25)), (r.uniform(-0.1, 0.1), 0.5), (-r.uniform(0.2, 0.36), r.uniform(0.12, 0.3)), (-r.uniform(0.3, 0.5), r.uniform(-0.15, 0.05))]
-    hub = (r.uniform(-0.06, 0.06), 0.5, r.uniform(-0.05, 0.1))
-    tris = []
-    for a, b in zip(pts, pts[1:] + pts[:1]):
-        A, B = (a[0], 0, a[1]), (b[0], 0, b[1])
-        tris += [(A, hub, B), (B, (hub[0], -0.5, hub[2]), A)]
-    add(f"spear{j + 1}", solid(tris), simple=[(0, 0, 0.45, 0, 0, -0.45, 0.6, 0.5)])
-flush("FxCrownMesh", "разрезы в воздухе, из которых складывается корона, и её осколки", "")
+for j in range(4):
+    for rim in (0, 0.075):
+        gustshape(f"gust{'rim' if rim else ''}{j + 1}", 21 + j * 7, (62, 54, 70, 46)[j], (0.42, 0.28, 0.52, 0.34)[j], (3, 2, 4, 3)[j], rim, 0.12, 18)
+for j in range(2):
+    gustshape(f"mist{j + 1}", 90 + j, 80, (2.5, 2.0)[j], 3, 0, 0.25, 20)
+flush("FxTwisterMesh", "мазки ветра и полосы воздуха, из которых собрано торнадо Hodrek")
 
 
 # ============================================================= ТРЕЩИНА HODREK: воздух и камень ломаются одинаково во всех его скиллах

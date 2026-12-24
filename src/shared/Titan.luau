@@ -413,43 +413,39 @@ return function(Rig, tools)
 		local k = math.clamp((t - a) / (b - a), 0, 1)
 		return k * k * (3 - 2 * k)
 	end
-	-- MAELSTROM CROWN: клинок ходит вокруг героя наклонным кольцом, по одной формуле с позой (S.maelK). Держит его за конец древка обеими руками.
-	-- Возвращает, куда он смотрит на стене короны: угол вокруг героя, высоту над ногами в единицах модели и во сколько раз там шире (корона расходится кверху). По ним же эффект растит трещины
-	function Rig.crownAt(k)
-		local up = math.sin(k * PI)
-		return math.rad(S.MaelTurn) * (k - 1), 6 + 6.5 * up, 1 + 0.15 * up
+	-- MAELSTROM CROWN: крутит бисенто над головой, как винт. Угол даёт S.maelSpin, поза и эффект живут по нему же.
+	-- Куда смотрит клинок при угле a: винт чуть наклонён, спереди ниже, поэтому со спины виден весь круг
+	function Rig.rotor(a, dir)
+		local out = ANG(0, a, 0) * dir
+		local lift = -0.17 * out:Dot(dir) + 0.05 * math.sin(a * 0.31)
+		return out * math.cos(lift) + UP * math.sin(lift)
 	end
 	function Rig:bisOrbit(o, t, dir)
 		local s, J = self.scale, self.frames
-		local u, last = t - o.w, S.maelAt(o.n)
-		local k = S.maelK(u, o.n)
-		local turn, high, flare = Rig.crownAt(k)
+		local u, e = t - o.w, o.e - o.w
 		local hands = (J.gripR + J.gripL) / 2
-		local out = ANG(0, turn, 0) * dir
-		local side = V(out.Z, 0, -out.X) -- влево: туда идёт клинок
-		-- наклон древка: смотрит в точку на стене короны
-		local lift = math.atan2(high - (hands.Y - self.feetAt.Y) / s, 8.6 * flare - 1.6)
-		local edge = side + UP * 0.45 * math.cos(k * PI)
-		if u > last then
-			-- последний разрез уводит клинок за голову, там он замирает и рубит вниз перед собой
-			local e = o.e - o.w
-			local a = ss(last, last + 0.32, u)
-			local rate = PI * (S.maelK(last, o.n) - S.maelK(last - 0.02, o.n)) / 0.02 * 6.5 / 8.5
-			local q = math.clamp((u - last) / 0.32, 0, 1)
-			local from = math.atan2(6 - 3, 7)
-			local top = 2.2 + 0.12 * ss(last + 0.3, e - 0.08, u)
-			lift = from + rate * 0.32 * q * (1 - q) ^ 2 + (top - from) * a
-			local cut = math.clamp((u - e + 0.09) / 0.09, 0, 1)
+		local a = S.maelSpin(u, o.n)
+		local axis = Rig.rotor(a, dir)
+		local edge = V(axis.Z, 0, -axis.X) -- режет по ходу
+		local slide = 0.55 -- держит за середину древка
+		local stop = e - S.MaelChop
+		if u > stop then
+			-- клинок остановился за спиной: идёт вверх через голову и рубит вниз перед собой
+			local up = ss(stop, e - S.MaelCut, u)
+			local cut = math.clamp((u - e) / S.MaelCut + 1, 0, 1)
 			local low = -0.42 + 0.03 * math.exp(-math.max(0, u - e) * 9) * math.sin((u - e) * 70)
+			local lift = math.pi - 0.17 - 0.95 * up
 			lift += (low - lift) * cut * cut
 			-- отпустил: клинок поднимается вместе с телом
 			lift += (1.1 - lift) * ss(e + 0.45, e + 1.0, u)
-			edge = side:Lerp(-UP * math.cos(lift) + out * math.sin(lift), a)
+			axis = dir * math.cos(lift) + UP * math.sin(lift)
+			edge = edge:Lerp(dir * math.sin(lift) - UP * math.cos(lift), ss(stop, stop + 0.14, u))
+			slide += (BUTT - 0.6 - slide) * ss(stop, e - 0.05, u) -- перехватил за конец
 		end
-		local axis = (out * math.cos(lift) + UP * math.sin(lift)).Unit
+		axis = axis.Unit
 		edge -= axis * edge:Dot(axis)
-		edge = edge.Magnitude > 0.05 and edge.Unit or side
-		return CFrame.fromMatrix(hands + axis * (BUTT - 0.6) * s, axis:Cross(-edge), axis, -edge)
+		edge = edge.Magnitude > 0.05 and edge.Unit or V(axis.Z, 0, -axis.X).Unit
+		return CFrame.fromMatrix(hands + axis * slide * s, axis:Cross(-edge), axis, -edge)
 	end
 	function Rig:bisStep(dt)
 		local s, J = self.scale, self.frames

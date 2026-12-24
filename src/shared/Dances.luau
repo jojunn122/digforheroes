@@ -664,56 +664,54 @@ return function(Rig, tools)
 			K(e0 + 1.4, stand(self, { heat = 0.3 }), "slow"),
 		})
 	end
-	-- Maelstrom Crown: взял бисенто за конец древка и крутится сам, как метатель молота, пять оборотов с разгоном одной формулой (S.maelK, клинок ведёт Titan по ней же).
-	-- Кадры дают только вход, последний удар и выход. Между ними всё считает flow: корпус тянет вперёд, спина откинута против веса, руки ходят за клинком вверх и вниз
+	-- Maelstrom Crown: широко встал и крутит бисенто над головой, как винт (угол S.maelSpin, клинок ведёт Titan по нему же). Под конец клинок останавливается за спиной, и он рубит им вниз.
+	-- flow: кисти ходят по кругу вслед за древком, тело откинуто против клинка и качается: видно, что вещь тяжёлая
 	function DANCES.maelstrom(w, _, self)
 		local n = 12
 		local a, e = w + S.maelAt(n), w + S.maelAt(n) + S.MaelLast
-		local turn = math.rad(S.MaelTurn)
-		local grip = { y = -0.22, lean = -0.2, head = 0.1, aR = 1.45, oR = -0.62, eR = 0.12, aL = 1.45, oL = -0.62, eL = 0.12, sL = 0.34, sR = 0.34, lL = 0.14, lR = -0.14, heat = 1 }
-		local down = { yaw = TAU * 5, y = -0.6, z = -0.55, lean = 0.92, tw = -0.1, head = 0.3, aR = 1.28, oR = -0.5, eR = 0.05, aL = 1.28, oL = -0.5, eL = 0.05, lL = -0.7, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }
+		local grip = { y = -0.3, lean = -0.05, head = 0.16, aR = 2.72, oR = -0.16, eR = 0.42, aL = 2.72, oL = -0.16, eL = 0.42, sL = 0.36, sR = 0.36, lL = 0.34, lR = -0.34, kL = 0.25, kR = 0.25, heat = 1 }
+		local down = { y = -0.6, z = -0.55, lean = 0.92, tw = -0.42, head = 0.3, aR = 1.28, oR = -0.5, eR = 0.05, aL = 1.28, oL = -0.5, eL = 0.05, lL = -0.7, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }
 		return dance({
 			legs = true, chain = "arm", hit = e, tool = "bis", free = e + 0.45, orbit = { 0.1, e + 1.0, w = w, n = n, e = e },
 			hits = { { e, 0.14, 1.8 } }, steps = { { w - 0.1, "R", 1.4 }, { w + S.MaelUp, "L", 1.2 }, { e, "R", 2.2 } },
 			flow = function(P, t)
-				local u = t - w
-				local k = S.maelK(u + 0.025, n) -- корпус чуть впереди клинка
-				P.yaw = (k - 1) * turn
-				local on = math.clamp((t - w * 0.35) / (w * 0.6), 0, 1) * math.clamp((a + 0.16 - t) / 0.16, 0, 1)
+				local on = math.clamp((t - w * 0.5) / (w * 0.7), 0, 1) * math.clamp((a + 0.2 - t) / 0.2, 0, 1)
 				on = on * on * (3 - 2 * on)
 				if on > 0 then
-					local q = S.maelK(u, n) * PI
-					local up, go = math.sin(q), math.cos(q)
-					P.aR += 0.42 * up * on
-					P.aL += 0.42 * up * on
-					P.lean -= 0.14 * up * on
-					P.roll += 0.1 * go * on
-					P.y += 0.09 * up * on
-					P.head += 0.12 * up * on
-					-- переступает: то одна нога отрывается от земли, то другая
-					P.lL += 0.3 * go * on
-					P.lR -= 0.3 * go * on
-					P.kL = math.max(P.kL, 0.55 * math.max(0, go) * on)
-					P.kR = math.max(P.kR, 0.55 * math.max(0, -go) * on)
+					local q = S.maelSpin(t - w, n)
+					local x, z = math.sin(q), math.cos(q) -- клинок слева, клинок впереди
+					P.aR += (0.13 * z + 0.05 * x) * on
+					P.aL += (0.13 * z - 0.05 * x) * on
+					P.oR -= 0.13 * x * on
+					P.oL += 0.13 * x * on
+					-- тело тянет в другую сторону от клинка
+					P.lean += 0.07 * z * on
+					P.roll += 0.08 * x * on
+					-- и медленно налегает: вихрь тяжело держать
+					local slow = math.sin((t - w) * 2.6)
+					P.tw += 0.3 * slow * on
+					P.y -= 0.1 * math.abs(slow) * on
+					P.head += 0.06 * slow * on
 				end
 			end,
 		}, {
 			K(0, stand(self)),
-			-- скрутился вправо, клинок заносит за спину
-			K(w - 0.1, with(grip, { y = -0.5, lean = 0.12, tw = -0.55, head = 0.15, eR = 0.4, eL = 0.2, lL = 0.4, lR = -0.4 }), "slow"),
-			K(w + S.MaelUp, with(grip, { y = -0.34, tw = 0.12 })),
-			K(w + S.MaelUp + 0.7, grip),
-			K(a, with(grip, { y = -0.12, lean = -0.26 })),
-			-- клинок сам уходит наверх, корпус догоняет и вытягивается. Миг тишины
-			K(a + 0.3, { y = 0.22, lean = -0.42, head = 0.42, aR = 2.75, oR = -0.35, eR = 0.75, aL = 2.75, oL = -0.35, eL = 0.75, lL = 0.45, lR = -0.4, kL = 0.5, sL = 0.26, sR = 0.26, heat = 1 }),
-			K(e - 0.09, { y = 0.3, lean = -0.5, head = 0.45, aR = 2.95, oR = -0.35, eR = 0.9, aL = 2.95, oL = -0.35, eL = 0.9, lL = 0.55, lR = -0.45, kL = 0.6, sL = 0.26, sR = 0.26, heat = 1 }, "slow"),
+			-- присел, занёс бисенто справа внизу
+			K(w * 0.42, { y = -0.55, lean = 0.2, tw = -0.7, head = -0.05, aR = 0.9, oR = 0.3, eR = 0.8, aL = 1.1, oL = -0.45, eL = 0.7, sL = 0.3, sR = 0.3, lL = 0.4, lR = -0.35, kL = 0.4, kR = 0.4, heat = 0.6 }, "slow"),
+			-- вырвал его над головой
+			K(w * 0.9, with(grip, { y = 0.06, lean = -0.2, tw = 0.35, aR = 2.95, aL = 2.95, eR = 0.25, eL = 0.25 }), "out"),
+			K(w + S.MaelUp, grip),
+			K(a, with(grip, { y = -0.42, lean = -0.12 })),
+			-- клинок за спиной: вытянулся, скрутил корпус и замер, в ударе раскручивается
+			K(e - S.MaelChop, { y = 0.05, lean = -0.4, tw = 0.35, head = 0.4, aR = 2.85, oR = -0.35, eR = 0.8, aL = 2.85, oL = -0.35, eL = 0.8, lL = 0.45, lR = -0.4, kL = 0.4, sL = 0.26, sR = 0.26, heat = 1 }),
+			K(e - S.MaelCut, { y = 0.3, lean = -0.5, tw = 0.55, head = 0.45, aR = 2.95, oR = -0.35, eR = 0.9, aL = 2.95, oL = -0.35, eL = 0.9, lL = 0.55, lR = -0.45, kL = 0.6, sL = 0.26, sR = 0.26, heat = 1 }, "slow"),
 			K(e, down, "snap"),
 			-- просел под своим ударом, тяжело отпружинил, выдохнул и только потом поднимается
-			K(e + 0.12, with(down, { y = -0.74, z = -0.62, lean = 1.02, aR = 1.2, aL = 1.2, head = 0.05 }), "hold"),
+			K(e + 0.12, with(down, { y = -0.74, z = -0.62, lean = 1.02, tw = -0.5, aR = 1.2, aL = 1.2, head = 0.05 }), "hold"),
 			K(e + 0.34, with(down, { lean = 0.82, y = -0.5, head = 0.32, heat = 0.95 })),
 			K(e + 0.58, with(down, { lean = 0.74, y = -0.54, z = -0.45, head = 0.14, heat = 0.85 })),
 			K(e + 0.88, with(down, { y = -0.25, z = -0.2, lean = 0.3, tw = 0.05, head = 0.1, aR = 0.95, oR = 0.2, eR = 0.6, aL = 0.7, oL = 0.1, eL = 0.7, lL = -0.25, lR = 0.4, heat = 0.6 })),
-			K(e + 1.25, stand(self, { yaw = TAU * 5, heat = 0.3 }), "slow"),
+			K(e + 1.25, stand(self, { heat = 0.3 }), "slow"),
 		})
 	end
 	-- Deepquake: воткнул бисенто, раскрыл руки, вдохнул и одним долгим движением стянул силу в кулаки, всё ниже и туже. Прыжок, оба кулака в землю.

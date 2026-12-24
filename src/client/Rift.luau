@@ -44,21 +44,21 @@ return function(Fx, kit, lib, Swell)
 			Forms.fade(e.rim, s.X * 0.007 < far * 0.0016 and 1 or 0)
 		end
 	end
-	-- остывает от белого к холодному, тремя ступенями
-	local function cool(e, k)
+	-- остывает от белого к холодному (tint, если у скилла свой цвет), тремя ступенями
+	local function cool(e, k, tint)
 		k = math.floor(3 * math.clamp(k, 0, 1) + 0.5)
 		if k ~= e.tone then
 			e.tone = k
-			Forms.paint(e.core, WHITE:Lerp(ICE, k / 3))
+			Forms.paint(e.core, WHITE:Lerp(tint or ICE, tint and 0.35 + 0.65 * k / 3 or k / 3))
 		end
 	end
 
-	-- ОСКОЛКИ БИТОГО ВОЗДУХА: висят и дрожат на своих местах, потом разлетаются. list: { p, n (куда смотрит плоскость), v, size }. o: hang, life, g, base (таблица с p: сдвиг вместе с землёй)
+	-- ОСКОЛКИ БИТОГО ВОЗДУХА: висят и дрожат на своих местах, потом разлетаются. list: { p, n (куда смотрит плоскость), v, size }. o: hang, life, g, base (таблица с p: сдвиг вместе с землёй), tint (свой цвет стекла и кромки)
 	function Rift.panes(list, o)
 		local forms, items = {}, {}
 		for i, q in list do
 			local n = i % 6 + 1
-			local a, b = Forms.take("pane" .. n, PANE, SMOOTH, 0.62), Forms.take("paneline" .. n, WHITE, NEON)
+			local a, b = Forms.take("pane" .. n, o.tint or PANE, SMOOTH, 0.62), Forms.take("paneline" .. n, o.tint and WHITE:Lerp(o.tint, 0.45) or WHITE, NEON)
 			a.free, b.free = true, true
 			table.insert(forms, a)
 			table.insert(forms, b)
@@ -100,7 +100,7 @@ return function(Fx, kit, lib, Swell)
 
 	-- РАЗБИТЫЙ ВОЗДУХ. cf: плоскость XZ, туда смотрит её Y (или функция). R: докуда достают самые длинные трещины.
 	-- Вылетает кольцами от середины, стекло между трещинами ловит свет. Потом (snap, доля life) стекло вылетает осколками, а трещины истончаются и гаснут от середины наружу.
-	-- o: life, snap, panes (сколько осколков), push (куда их несёт), soft (0..1: насколько прозрачнее, если за ним герой), floor (ниже этой высоты осколков нет), quick (просто гаснет: у мелкой трещины волоски рябят)
+	-- o: life, snap, panes (сколько осколков), push (куда их несёт), soft (0..1: насколько прозрачнее, если за ним герой), floor (ниже этой высоты осколков нет), quick (просто гаснет: у мелкой трещины волоски рябят), tint (свой цвет: белая только середина)
 	local GLASS = { { WHITE, 0.84 }, { hex("CFE4FF"), 0.62 }, { hex("0C1E3A"), 0.5 } } -- светлые куски, яркие, тёмные
 	local seen = 0
 	function Rift.star(cf, R, o)
@@ -116,12 +116,12 @@ return function(Fx, kit, lib, Swell)
 			return h
 		end
 		for i = 1, 3 do
-			local e = { core = add("web" .. tag .. i, WHITE, NEON) }
+			local e = { core = add("web" .. tag .. i, o.tint and WHITE:Lerp(o.tint, 0.3 * (i - 1) + 0.1) or WHITE, NEON) }
 			e.rim = real and i < 3 and not LOW and add("webrim" .. tag .. i, NIGHT, SMOOTH) or nil
 			rings[i] = e
 		end
 		for i = 1, real and 3 or 0 do
-			glass[i] = add("glass" .. tag .. i, GLASS[i][1], i == 2 and NEON or SMOOTH, 1)
+			glass[i] = add("glass" .. tag .. i, o.tint and i < 3 and GLASS[i][1]:Lerp(o.tint, 0.75) or GLASS[i][1], i == 2 and NEON or SMOOTH, 1)
 		end
 		local spin = ANG(0, rng:NextNumber(0, TAU), 0)
 		local snap = o.snap or 0.4
@@ -136,7 +136,7 @@ return function(Fx, kit, lib, Swell)
 				if i > 1 and not o.quick and not e.thin and k > snap + (1 - snap) * (0.1 + 0.2 * (i - 1)) then
 					-- истончилось: та же линия, но волосом
 					e.thin = true
-					local h = Forms.take("web" .. tag .. i .. "t", WHITE:Lerp(ICE, 0.5), NEON)
+					local h = Forms.take("web" .. tag .. i .. "t", o.tint and WHITE:Lerp(o.tint, 0.7) or WHITE:Lerp(ICE, 0.5), NEON)
 					table.insert(list, h)
 					Forms.fade(e.core, 1)
 					e.core = h
@@ -170,11 +170,11 @@ return function(Fx, kit, lib, Swell)
 					table.insert(shards, { p = p, n = base.UpVector, v = d * rng:NextNumber(12, 30) + (o.push or Vector3.zero) * rng:NextNumber(0.4, 1.2) + V(0, rng:NextNumber(2, 14), 0), size = R * rng:NextNumber(0.1, 0.24) })
 				end
 			end
-			Rift.panes(shards, { life = 0.85, wait = (o.wait or 0) + o.life * snap })
+			Rift.panes(shards, { tint = o.tint, life = 0.85, wait = (o.wait or 0) + o.life * snap })
 		end
 	end
 
-	-- ЛУЧИ ПО КРУГУ на земле или в воздухе. o: n, life, wide, hole (откуда начинать, доля R)
+	-- ЛУЧИ ПО КРУГУ на земле или в воздухе. o: n, life, wide, hole (откуда начинать, доля R), tint
 	local function burst(cf, R, o)
 		local n = LOW and math.ceil(o.n * 0.6) or o.n
 		local rays, list = {}, {}
@@ -196,7 +196,7 @@ return function(Fx, kit, lib, Swell)
 				-- смыкается от середины к кончику
 				local from = hole + e.long * 0.75 * shut
 				lay(e, at * ANG(0, e.a, 0) * CF(0, 0, -from), e.long * math.max(0, on - 0.75 * shut), e.wide * flash * (1 - 0.85 * shut) / math.max(0.3, 1 - 0.75 * shut))
-				cool(e, k * 1.3)
+				cool(e, k * 1.3, o.tint)
 			end
 		end, o.wait)
 	end

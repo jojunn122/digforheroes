@@ -107,7 +107,7 @@ if MODE == "fx" then
 	end
 	cast(1, 7.5, 1.9, 2.9)
 	cast(1, 7.5, nil, nil, hero.size)
-	cast(2, 9, 4.2, 5.2)
+	cast(2, 11, 6.0, 7.0)
 	cast(3, 10, 2.6, 4.3)
 	cast(3, 10, nil, nil, hero.size)
 	cast(4, 15)
@@ -284,7 +284,7 @@ else
 		check("hero look: the camera looks higher", hum.CameraOffset.Y > 1.5)
 		C2S:FireServer("costume", "Hodrek", false); run(0.6)
 		check("skin back, camera back", hum.CameraOffset.Y == 0 and arm.Transparency == 0)
-		for i, len in { 4, 6, 7 } do
+		for i, len in { 4, 8, 7 } do
 			root.CFrame = home; run(0.3)
 			shoulder.Transform = CF.new(0, 0, 0)
 			Ui.onSkill(i)

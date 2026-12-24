@@ -12,8 +12,9 @@ return function(Fx, kit, lib, Swell, Rift)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON, FIELD = Enum.Material.Neon, Enum.Material.ForceField
 	local hex = Color3.fromHex
-	local WHITE, ICE, MIST = hex("FFFFFF"), hex("D6FFFA"), hex("7FA6DC")
-	local TINT = hex("0A1A33")
+	local WHITE, ICE, MIST = hex("FFFFFF"), hex("9AD0FF"), hex("1F74E0") -- голубой, без бирюзы: владелец просил заметно голубее (2026-12-24). MIST насыщенный: неон ярче своего цвета
+	local BLUE, PALE = hex("3F9CFF"), hex("B4DAFF") -- края, кольца и трещины; самые светлые линии. Лампы сиреневатые (A9B2FF): от чисто голубой песок зеленеет
+	local TINT = hex("082048")
 	local LOW = kit.QUALITY < 1
 	local UP, HIDE, PI, TAU = V(0, 1, 0), CF(0, 1e4, 0), math.pi, math.pi * 2
 	local C = S.Cell
@@ -143,7 +144,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			end })
 			return { q = q, tr = tr }
 		end
-		local shell, fog = round(WHITE, 0, FIELD), round(MIST, 0.66, NEON)
+		local shell, fog = round(BLUE, 0, FIELD), round(MIST, 0.5, NEON)
 		local halo, heart = put(Light.board("glow", { bright = 1.2, z = -0.5 })), put(Light.board("glow", { bright = 2, z = 0.5 }))
 		local rim = put(Light.hoop("solid", { bright = 2 }))
 		local ghosts, bands, cracks = {}, {}, {}
@@ -170,19 +171,19 @@ return function(Fx, kit, lib, Swell, Rift)
 			local face = facing(p)
 			ball(shell, p, R, gone)
 			ball(fog, p, R * 0.97, fog.tr + (1 - fog.tr) * gone)
-			Light.show(halo, p, R * 2.9, MIST, 0.72 + 0.28 * gone)
+			Light.show(halo, p, R * 3.1, BLUE, 0.55 + 0.45 * gone)
 			Light.show(heart, p, R * (1.15 + 0.2 * math.sin(t * 53)), WHITE, 0.6 + 0.4 * gone)
 			local w = math.clamp(R * 0.05, 0.05, 0.36)
-			Light.putHoop(rim, face, edge, w, WHITE, 0.05 + 0.95 * gone)
+			Light.putHoop(rim, face, edge, w, PALE, 0.05 + 0.95 * gone)
 			for _, h in ghosts do
-				Light.putHoop(h, face + rng:NextUnitVector() * shake * 2.6, edge * (1 + rng:NextNumber(0.01, 0.07) * (0.4 + power)), w * 0.4, WHITE, 0.45 + 0.55 * gone)
+				Light.putHoop(h, face + rng:NextUnitVector() * shake * 2.6, edge * (1 + rng:NextNumber(0.01, 0.07) * (0.4 + power)), w * 0.4, BLUE, 0.3 + 0.7 * gone)
 			end
 			-- волны дрожи бегут по шару от носа к хвосту
 			local axis = CFrame.lookAt(p, p + dir, math.abs(dir.Y) > 0.95 and Vector3.xAxis or UP) * ANG(PI / 2, 0, 0)
 			for i, h in bands do
 				local q = (t * 2.6 + i / #bands) % 1
 				local a = q * PI
-				Light.putHoop(h, axis * CF(0, -math.cos(a) * R, 0), math.sin(a) * R * 1.005, w * 0.55, WHITE, 1 - 0.6 * math.sin(a) * (1 - gone))
+				Light.putHoop(h, axis * CF(0, -math.cos(a) * R, 0), math.sin(a) * R * 1.005, w * 0.7, BLUE, 1 - 0.75 * math.sin(a) * (1 - gone))
 			end
 			-- короткие трещинки: вспыхнула, пропала, уже в другом месте
 			for _, c in cracks do
@@ -307,7 +308,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			-- перед самым ударом его сжимает в кулаке, поэтому с ударом он вырывается
 			draw(t, fist(rig), P.r0 * (0.12 + 0.98 * Forms.over(math.min(1, q * 1.2))) * (1 - 0.5 * ss(0.8, 0.96, q)), P.f, q, 0)
 		end, start)
-		Swell.lamp(wind, 30 * math.sqrt(k), hex("E9ECFF"), function(t)
+		Swell.lamp(wind, 30 * math.sqrt(k), hex("A9B2FF"), function(t)
 			if alive(rig) then
 				return fist(rig) + UP * 2 * k, 3.4 * ss(start, wind, t)
 			end
@@ -339,7 +340,7 @@ return function(Fx, kit, lib, Swell, Rift)
 					return tip + d * r + swirl * r * 0.55 * e.spin * (1 - q)
 				end
 				local a, b = math.max(0, u - 0.35), u
-				Light.put(h, on(a), on(b), 0.02, 0.1 * k * math.sin(u * PI), WHITE, 0.7, 0.1, on(a + (b - a) / 3), on(a + (b - a) * 2 / 3))
+				Light.put(h, on(a), on(b), 0.02, 0.12 * k * math.sin(u * PI), PALE, 0.6, 0.05, on(a + (b - a) / 3), on(a + (b - a) * 2 / 3))
 			end
 		end, start)
 		-- ЗЕМЛЯ ДРОЖИТ под ним, чем ближе удар, тем сильнее
@@ -349,7 +350,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			end
 			Swell.run({
 				at = c.feet, rows = many(3, 2), life = span, rig = rig, calm = 1.2,
-				seams = { n = many(24, 6), charge = function(e, t)
+				seams = { tint = BLUE, n = many(24, 6), charge = function(e, t)
 					return 0.55 * ss(0.2, 1, t / span) * math.exp(-((e.far - 7) / 7) ^ 2) * (0.6 + 0.4 * math.sin(t * 47 + e.far))
 				end },
 				move = function(col, t)
@@ -474,14 +475,14 @@ return function(Fx, kit, lib, Swell, Rift)
 		jolt(0.95, from)
 		Fx.heroSound(heroId, "s1", from)
 		Light.flare(from + f * 0.6, 7 * k, ICE, 0.2, { long = 0.7 })
-		kit.light(from + f * 2, WHITE, 34, 2.4, 0.25)
+		kit.light(from + f * 2, hex("C2C8FF"), 34, 2.4, 0.25)
 		do
 			-- трещины стоят в воздухе там, куда пришёлся кулак. Развёрнуты больше к камере, чем поперёк удара: с ребра их не видно
 			local to = (eye() - from).Unit:Lerp(f, 0.25)
 			local at = from + f * (P.drop and 3.5 or 0.8) + UP * (P.drop and 0 or 1.2)
 			local plane = CFrame.lookAt(at, at + to) * ANG(-PI / 2, 0, 0)
-			Rift.star(plane, (P.drop and 9.5 or 14) * math.sqrt(k), { life = 0.62, snap = 0.36, soft = P.drop and 0.3 or 0, panes = 12, push = f * 26, floor = P.feet.Y + 0.3 })
-			Light.ripple(CFrame.lookAt(from, from + aim) * ANG(PI / 2, 0, 0), 1 * k, 6.5 * k, 0.34 * k, WHITE, 0.3)
+			Rift.star(plane, (P.drop and 9.5 or 14) * math.sqrt(k), { life = 0.62, tint = BLUE, snap = 0.36, soft = P.drop and 0.3 or 0, panes = 12, push = f * 26, floor = P.feet.Y + 0.3 })
+			Light.ripple(CFrame.lookAt(from, from + aim) * ANG(PI / 2, 0, 0), 1 * k, 6.5 * k, 0.34 * k, BLUE, 0.3)
 		end
 		do
 			-- от удара пыль сносит назад и в стороны
@@ -530,7 +531,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			for i, h in tails do
 				local a = i / #tails * TAU + 0.3
 				local e = p + cf:VectorToWorldSpace(V(math.cos(a), math.sin(a), 0.12) * R * 1.03)
-				Light.put(h, e, e - v * (2 + 1.6 * (i % 3)), 0.3, 0.02, WHITE, t < T0 and 1 or 0.15, 1)
+				Light.put(h, e, e - v * (2 + 1.6 * (i % 3)), 0.34, 0.02, i % 3 == 0 and PALE or BLUE, t < T0 and 1 or 0.15, 1)
 			end
 			for i, q in past do
 				local was, wasR = pose(math.max(T0, t - 0.045 * i))
@@ -538,11 +539,11 @@ return function(Fx, kit, lib, Swell, Rift)
 			end
 		end)
 		-- свет от шара едет по земле вместе с ним
-		Swell.lamp(T1, 46, hex("D5DEFF"), function(t)
+		Swell.lamp(T1, 46, hex("98A6FF"), function(t)
 			local p, R = pose(t)
 			return p + UP * R * 0.8 + lens * R * 0.7, (P.drop and 1.7 or 2.6) * ss(0, 0.12, t)
 		end)
-		Swell.lamp(T1, 24, hex("E9ECFF"), function(t)
+		Swell.lamp(T1, 24, hex("A9B2FF"), function(t)
 			if alive(rig) then
 				return rig.frames.root * Vector3.zero + UP * 5 * k + lens * 5 * k, 1.8
 			end
@@ -562,7 +563,7 @@ return function(Fx, kit, lib, Swell, Rift)
 					side = not P.drop and P.right or nil, along = not P.drop and f * 9 or nil,
 				})
 				Swell.dust(V(p.X, spot.Y, p.Z), many(5, 2), R * 0.8, 18, 2.4, color)
-				Light.ripple(CFrame.lookAt(p, p + going, math.abs(going.Y) > 0.95 and Vector3.xAxis or UP) * ANG(PI / 2, 0, 0), R * 0.9, R * 1.75, 0.34, WHITE, 0.26)
+				Light.ripple(CFrame.lookAt(p, p + going, math.abs(going.Y) > 0.95 and Vector3.xAxis or UP) * ANG(PI / 2, 0, 0), R * 0.9, R * 1.75, 0.34, BLUE, 0.26)
 				jolt(0.55 + 0.05 * i, p)
 				if i % 2 == 1 then
 					Fx.heroSound(heroId, "a1", p, 1.15 - 0.05 * i)
@@ -570,10 +571,10 @@ return function(Fx, kit, lib, Swell, Rift)
 				if i == 2 and not P.drop and not P.wall then
 					-- ОТСКОК: ударился о землю, она треснула звездой, блоки взлетели кругом, шар пошёл выше и быстрее
 					local low = V(p.X, spot.Y, p.Z)
-					Rift.floor(low, R * 1.9, { n = 7, life = 1, wide = 0.85, hole = 0.25 })
-					Light.ripple(CF(low + UP * 0.6), R * 0.8, R * 2.6, 0.5, WHITE, 0.36)
+					Rift.floor(low, R * 1.9, { n = 7, life = 1, wide = 0.85, hole = 0.25, tint = BLUE })
+					Light.ripple(CF(low + UP * 0.6), R * 0.8, R * 2.6, 0.5, BLUE, 0.36)
 					cubes(low + UP * 0.6, color, mat, { n = many(12, 4), r = R * 0.9, out = 26, up = 44, size = 2.6, open = true })
-					Swell.rays(low + UP * 0.3, many(12, 4), R, R * 1.3, 0.5)
+					Swell.rays(low + UP * 0.3, many(12, 4), R, R * 1.3, 0.5, PALE)
 					jolt(0.75, p)
 					if focus then
 						Cine.punch(5)
@@ -597,7 +598,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			local ball, ballR, ballT, ballY = 0, P.r0, -1, p0.Y -- где шар вдоль пути: считаем раз за кадр
 			Swell.run({
 				at = P.goal, rows = LOW and 3 or 6, life = LAST, rig = rig, tall = C * 2.6, calm = P.drop and 0.8 or 1.6,
-				seams = { n = LOW and 14 or 34, keep = LOW and 5 or 12, charge = function(e, t)
+				seams = { tint = BLUE, n = LOW and 14 or 34, keep = LOW and 5 or 12, charge = function(e, t)
 					local on = 0
 					if t < T1 and not P.drop then
 						-- свет в щелях бежит рядом с шаром
@@ -690,7 +691,7 @@ return function(Fx, kit, lib, Swell, Rift)
 				local color, mat = kit.stuff(at)
 				Fx.heroSound(heroId, "a1", at)
 				Light.flare(at + UP * 1.5 + lens * H * 0.6, 1.1 * H, WHITE, 0.2)
-				Light.ripple(CF(at + UP * 0.6), 0.7 * H, 1.9 * H, 0.36, WHITE, 0.3)
+				Light.ripple(CF(at + UP * 0.6), 0.7 * H, 1.9 * H, 0.36, BLUE, 0.3)
 				Swell.rocks(at + UP * 0.5, color, mat, { n = many(12, 5), r = 0.7 * H, speed = 24, size = 0.12 * H, slab = 0.4, up = { 0.8, 1.7 }, life = 1.2, open = true })
 				jolt(0.95, at)
 				if focus then
@@ -718,12 +719,12 @@ return function(Fx, kit, lib, Swell, Rift)
 			Light.flare(p + lens * R * 0.5, 1.7 * R, WHITE, 0.24)
 			-- воздух трескается на полнеба
 			local crackAt = P.drop and p + UP * R * 1.3 or p + UP * R * 0.25
-			Rift.star(facing(crackAt), H * (P.drop and 1.9 or 2.6), { life = P.drop and 0.6 or 1, snap = 0.3, soft = P.drop and 0.3 or 0, panes = 13, push = lens * 16, floor = P.drop and at.Y - 9 or at.Y + 0.4 })
+			Rift.star(facing(crackAt), H * (P.drop and 1.9 or 2.6), { life = P.drop and 0.6 or 1, tint = BLUE, snap = 0.3, soft = P.drop and 0.3 or 0, panes = 13, push = lens * 16, floor = P.drop and at.Y - 9 or at.Y + 0.4 })
 			Light.ripple(function()
 				return facing(p)
-			end, R, R * 2.7, 0.55, WHITE, 0.4)
-			Light.ripple(CF(at + n0 * 0.6) * (P.wall and CFrame.lookAt(Vector3.zero, n0) * ANG(-PI / 2, 0, 0) or CF()), R * 0.8, R * 3, 0.5, WHITE, 0.5, { wait = 0.05 })
-			Swell.rays(at + n0 * 0.3, many(18, 6), 0.8 * R, (P.drop and 1.3 or 2.2) * R, 0.62)
+			end, R, R * 2.7, 0.55, BLUE, 0.4)
+			Light.ripple(CF(at + n0 * 0.6) * (P.wall and CFrame.lookAt(Vector3.zero, n0) * ANG(-PI / 2, 0, 0) or CF()), R * 0.8, R * 3, 0.5, BLUE, 0.5, { wait = 0.05 })
+			Swell.rays(at + n0 * 0.3, many(18, 6), 0.8 * R, (P.drop and 1.3 or 2.2) * R, 0.62, PALE)
 			cubes(P.drop and p + UP * R * 0.5 or at + n0 * 0.6, color, stone, { n = many(20, 7), r = 0.55 * R, out = P.drop and 24 or 30, up = P.drop and 50 or 48, size = P.drop and 2 or 3.3, open = true })
 			if not P.drop and not P.wall and not LOW then
 				-- три блока пролетают мимо камеры, по краям экрана: взрыв достаёт до игрока, а героя не закрывает
@@ -743,7 +744,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			end
 			Swell.rocks(at + n0 * 0.5, color, stone, { n = many(20, 7), r = 0.6 * R, speed = P.drop and 26 or 40, size = 0.12 * R, slab = 0.4, up = { 0.7, 1.9 }, life = 1.5, open = true })
 			Swell.dust(at, many(14, 6), 0.7 * R, 32, 0.4 * R, color)
-			kit.light(at + n0 * 5 + lens * 0.8 * R, WHITE, 60, P.drop and 2.4 or 4.5, 0.55)
+			kit.light(at + n0 * 5 + lens * 0.8 * R, hex("C2C8FF"), 60, P.drop and 2.4 or 4.5, 0.55)
 			jolt(1.15, at)
 			if focus then
 				Cine.punch(11)
@@ -758,10 +759,10 @@ return function(Fx, kit, lib, Swell, Rift)
 			local function soft(t)
 				return ss(0, 0.1, t) * (1 - ss(T - 0.55, T, t))
 			end
-			Swell.lamp(T, 50, hex("F4F1FF"), function(t)
+			Swell.lamp(T, 50, hex("C2C8FF"), function(t)
 				return spot + UP * 7 + lens * R, (P.drop and 0.9 or 2.6) * soft(t)
 			end)
-			Swell.lamp(T, P.drop and 34 or 26, hex("E9ECFF"), function(t)
+			Swell.lamp(T, P.drop and 34 or 26, hex("A9B2FF"), function(t)
 				if alive(rig) then
 					return rig.frames.root * Vector3.zero + UP * 5 * k + lens * 4 * k, (P.drop and 1.5 or 2) * soft(t)
 				end
@@ -773,9 +774,9 @@ return function(Fx, kit, lib, Swell, Rift)
 			local color, stone = kit.stuff(at)
 			Fx.heroSound(heroId, "r1", at)
 			Swell.rocks(at + (P.face or UP) * 0.5, color, stone, { n = many(12, 5), r = 0.9 * H, speed = P.drop and 20 or 28, size = 0.11 * H, slab = 0.5, up = { 0.8, 1.6 }, life = 1.2, open = true })
-			Swell.rays(at + (P.face or UP) * 0.3, many(12, 4), 1.2 * H, (P.drop and 0.9 or 1.4) * H, 0.45)
+			Swell.rays(at + (P.face or UP) * 0.3, many(12, 4), 1.2 * H, (P.drop and 0.9 or 1.4) * H, 0.45, PALE)
 			if not P.wall then
-				Light.ripple(CF(at + UP * 0.6), H, 3.4 * H, 0.34, WHITE, 0.45)
+				Light.ripple(CF(at + UP * 0.6), H, 3.4 * H, 0.34, BLUE, 0.45)
 				Swell.dust(at, many(8, 3), 1.1 * H, 20, 0.34 * H, color)
 			end
 			jolt(0.8, at)

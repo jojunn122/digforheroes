@@ -1,5 +1,5 @@
 -- ЗЕМЛЕТРЯСЕНИЯ HODREK. Здесь раздача скиллов по своим файлам и ульта tsunami (две волны с двух сторон).
--- airbreak: Sky.luau (удар кулаком и огромный шар), maelstrom: Crown.luau (корона разрезов), tremor: Deep.luau (земля как море). Землю всем троим двигает Swell.luau.
+-- airbreak: Sky.luau (удар кулаком и огромный шар), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (земля как море). Землю всем троим двигает Swell.luau.
 -- Для ульты и её катсцены: shatter, starburst, seismo, wave, splash.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий, обломки. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)
@@ -26,7 +26,7 @@ return function(Fx, part, lib)
 	local Swell = require(script.Parent.Swell)(Fx, kit, lib, part) -- земля ходит волнами
 	local Rift = require(script.Parent.Rift)(Fx, kit, lib, Swell) -- трещины в воздухе и в камне, общие
 	local Sky = require(script.Parent.Sky)(Fx, kit, lib, Swell, Rift) -- Skybreaker: удар кулаком, из него огромный шар
-	local Crown = require(script.Parent.Crown)(Fx, kit, lib, Swell, Rift) -- Maelstrom Crown: корона разрезов
+	local Twister = require(script.Parent.Twister)(Fx, kit, lib, Swell, Rift) -- Maelstrom Crown: торнадо от бисенто
 	local Deep = require(script.Parent.Deep)(Fx, kit, lib, Swell, Rift) -- Deepquake: земля как море
 
 	local function eye()
@@ -734,7 +734,7 @@ return function(Fx, part, lib)
 		if kind == "airbreak" then
 			return Sky.ready(c, shapes, wind, heroId, focus)
 		elseif kind == "maelstrom" then
-			return Crown.ready(c, shapes, wind, heroId, focus)
+			return Twister.ready(c, shapes, wind, heroId, focus)
 		elseif kind == "tremor" then
 			return Deep.ready(c, shapes, wind, heroId, focus)
 		end
@@ -945,7 +945,7 @@ return function(Fx, part, lib)
 		if kind == "airbreak" then
 			Sky.burst(shapes, c, heroId, focus)
 		elseif kind == "maelstrom" then
-			Crown.burst(shapes, c, heroId, focus)
+			Twister.burst(shapes, c, heroId, focus)
 		elseif kind == "tremor" then
 			Deep.burst(shapes, c, heroId, focus)
 		else

@@ -406,7 +406,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		table.insert(out, { a = origin + d * far, r = o.boom or 9, t = S.orbAt(far, 1) + 0.03, m = big / sum, boom = true, d = d })
 	elseif kind == "maelstrom" then
-		-- корона разрезов идёт за героем (aura): сервер подставляет место игрока. Босс крутит её на месте
+		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте
 		local base = origin - Vector3.new(0, 2.5, 0)
 		local n, fin = o.n or 12, o.lastM or 4
 		local sum = n + fin
@@ -525,31 +525,26 @@ S.SkyAgain = 0.2 -- после взрыва: второй толчок по зе
 function S.orbAt(far, q)
 	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
 end
--- MAELSTROM CROWN: один непрерывный разгон. MaelUp: первый разрез, MaelGap: пауза до второго, MaelFast: во сколько раз короче каждая следующая, MaelLast: от последнего разреза до удара
-S.MaelUp, S.MaelGap, S.MaelFast, S.MaelLast = 0.33, 0.34, 0.93, 0.5
-S.MaelTurn = 150 -- на сколько градусов поворачивается герой за один разрез: за 12 разрезов лезвие по разу проходит все 12 мест короны
--- когда разрез номер k (k бывает и дробным)
+-- MAELSTROM CROWN: крутит бисенто над головой, вокруг растёт торнадо и бьёт ровно, раз в MaelGap секунд. MaelUp: первый удар, MaelLast: от последнего ровного удара до большого
+S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.4, 0.6
+S.MaelTurns = 14 -- сколько полных оборотов делает бисенто
+S.MaelChop = 0.3 -- за сколько до большого удара клинок останавливается за спиной и идёт вверх
+S.MaelCut = 0.066 -- сколько длится сам рубящий удар
 function S.maelAt(k)
-	return S.MaelUp + S.MaelGap * (1 - S.MaelFast ^ (k - 1)) / (1 - S.MaelFast)
+	return S.MaelUp + S.MaelGap * (k - 1)
 end
--- где клинок в момент u после замаха: номер разреза, дробный. До первого разреза герой скручивается вправо и срывается, после последнего (n) докручивается лицом вперёд
-function S.maelK(u, n)
-	local rate = 1 / (S.MaelGap * -math.log(S.MaelFast) / (1 - S.MaelFast)) -- разрезов в секунду у первого
-	local last = S.maelAt(n)
-	local function glide(a, b, va, vb, T, q)
-		local q2, q3 = q * q, q * q * q
-		return (2 * q3 - 3 * q2 + 1) * a + (q3 - 2 * q2 + q) * va * T + (3 * q2 - 2 * q3) * b + (q3 - q2) * vb * T
+-- на какой угол повёрнуто бисенто в момент u после замаха: разогналось, крутится ровно, остановилось клинком назад. 0: клинок смотрит вперёд
+function S.maelSpin(u, n)
+	local a, b, c = -0.4, 0.45, S.maelAt(n) -- разгон от a до b, тормозит от c до d
+	local d = c + S.MaelLast - S.MaelChop
+	local function ramp(x) -- путь за плавный разгон от 0 до 1
+		x = math.clamp(x, 0, 1)
+		return x ^ 3 - x ^ 4 / 2
 	end
-	if u < S.MaelUp then
-		local T = S.MaelUp + 0.1
-		if u < -0.1 then
-			return 1 - 0.62 * glide(0, 1, 0, 0, 1, math.clamp(1 + (u + 0.1) / 0.42, 0, 1))
-		end
-		return glide(0.38, 1, 0, rate, T, (u + 0.1) / T)
-	elseif u <= last then
-		return 1 + math.log(1 - (u - S.MaelUp) * (1 - S.MaelFast) / S.MaelGap) / math.log(S.MaelFast)
-	end
-	return glide(n, n + 1, rate / S.MaelFast ^ (n - 1), 0, 0.3, math.min(1, (u - last) / 0.3))
+	local way = (b - a) * ramp((u - a) / (b - a)) + math.clamp(u - b, 0, c - b) + (d - c) * (0.5 - ramp((d - u) / (d - c)))
+	local full = (b - a) / 2 + (c - b) + (d - c) / 2
+	local start = -0.9 -- замах: клинок справа впереди
+	return start + (math.pi - start + math.pi * 2 * S.MaelTurns) * way / full
 end
 S.PulseGap = 0.3 -- шаг толчков Deepquake
 S.TsuTear = 1.4 -- шуба порвана

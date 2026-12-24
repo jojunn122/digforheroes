@@ -260,9 +260,19 @@ return function(Fx, kit, lib, Swell, Rift)
 			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4, open = true })
 			-- глыбы, которые выломало первым ударом, лежат вокруг островка, пока море не успокоится
 			Swell.rocks(at + V(0, 1, 0), color, mat, { n = LOW and 5 or 9, r = 6 * s, speed = 8, size = 1.9 * s, slab = 0.35, up = { 0.8, 1.5 }, life = fin + 1.2, spin = 4 })
+			-- и целые блоки: кулаки выбивают из земли кольцо, оно взлетает выше героя
+			for i = 1, LOW and 5 or 14 do
+				local a = i * 2.4
+				local out = V(math.cos(a), 0, math.sin(a))
+				if out:Dot(lens) < 0.5 then
+					local p = ground(at + out * rng:NextNumber(5, 11) + V(0, 3, 0))
+					local tint, stuff = kit.stuff(p)
+					Forms.fling("cube1", p + V(0, 1.5, 0), out * rng:NextNumber(9, 24) + V(0, rng:NextNumber(34, 56), 0), Vector3.one * rng:NextNumber(2.4, 4.4), Swell.shade(tint), { mat = stuff, floor = p.Y, life = rng:NextNumber(1.3, 1.8), spin = 6, g = 78 })
+				end
+			end
 			jolt(1.3, at)
 			-- от кулаков лопнуло всё сразу: земля рваными лучами, а над ней разбитый воздух
-			Rift.floor(at, 11 * math.sqrt(s), { n = 9, life = 1.1, wide = 0.72, hole = 0.2 })
+			Rift.floor(at, 13 * math.sqrt(s), { n = 9, life = 1.1, wide = 0.72, hole = 0.2 })
 			do
 				-- смотрят сверху: трещина уходит дальше за героя, иначе её лучи лягут на него
 				local back = at - flatDir(eye().Position - g) * (2 + 2.5 * math.max(0, -eye().LookVector.Y - 0.35)) * s + V(0, 5.5 * s, 0)
@@ -330,7 +340,7 @@ return function(Fx, kit, lib, Swell, Rift)
 				end
 				-- гребень срывает с земли камни и пыль и бросает их вперёд, как брызги
 				local turn = rng:NextNumber(0, TAU)
-				local m = LOW and 2 or 4 + math.floor(3 * f)
+				local m = LOW and 2 or 5 + math.floor(3 * f)
 				for i = 1, m do
 					local a = turn + i / m * TAU
 					local out = V(math.cos(a), 0, math.sin(a))
@@ -345,8 +355,8 @@ return function(Fx, kit, lib, Swell, Rift)
 							Forms.fling(q == 1 and "cobble" .. i % 3 + 1 or "flag" .. i % 3 + 1, p + V(0, 2.5 + 3 * f, 0), (out * rng:NextNumber(0.7, 1.2) + V(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0.7, 1.4), rng:NextNumber(-0.3, 0.3))) * (15 + 12 * f), q == 1 and rng:NextNumber(0.9, 2) or V(2.6, 0.8, 2.2) * rng:NextNumber(0.7, 1.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = rng:NextNumber(0.8, 1.2) })
 						end
 						-- гребень выбрасывает целый блок
-						if i % 2 == 1 and not LOW then
-							Forms.fling("cube1", p + V(0, 3 + 4 * f, 0), out * rng:NextNumber(10, 18) + V(0, 24 + 14 * f, 0), Vector3.one * rng:NextNumber(2, 3.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.25, spin = 7, g = 74 })
+						if i % (LOW and 2 or 3) ~= 0 then
+							Forms.fling("cube1", p + V(0, 3 + 4 * f, 0), out * rng:NextNumber(10, 22) + V(0, 26 + 18 * f, 0), Vector3.one * rng:NextNumber(2.2, 3 + 1.2 * f), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.25, spin = 7, g = 74 })
 						end
 						Swell.dust(p + V(0, 1.5, 0), 1, 0, 0, 3 + 2 * f, tint)
 					end)
@@ -366,6 +376,10 @@ return function(Fx, kit, lib, Swell, Rift)
 					local tint, stuff = kit.stuff(col.p)
 					for q = 1, LOW and 1 or 2 do
 						Forms.fling(q == 1 and "cobble" .. i % 3 + 1 or "flag" .. i % 3 + 1, p + V(0, 1, 0), (col.out * rng:NextNumber(0.2, 1.1) + V(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0.6, 1.3), rng:NextNumber(-0.4, 0.4))) * 20, q == 1 and rng:NextNumber(1.6, 3.4) or V(3.6, 1.1, 3) * rng:NextNumber(0.7, 1.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.5 })
+					end
+					-- стена ломается на блоки
+					if i % (LOW and 4 or 2) == 0 then
+						Forms.fling("cube1", p + V(0, 2, 0), col.out * rng:NextNumber(8, 22) + V(0, rng:NextNumber(18, 34), 0), Vector3.one * rng:NextNumber(2.4, 4.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.6, spin = 6 })
 					end
 					-- пыль встаёт валом за упавшей стеной
 					if i % (LOW and 2 or 1) == 0 then

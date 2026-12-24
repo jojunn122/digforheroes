@@ -2,7 +2,7 @@
 -- низ столба остаётся в земле, поэтому под поднятым блоком нет дыры. Блок сломали: столб пропал, дальше ходит тот, что открылся под ним.
 -- Swell.run{ at, rows, life, rig, move }: move(col, t) -> высота, крен (0: ровно, больше нуля: верх клонится от середины). col: p (верх блока), far (до середины), out (направление от неё), n (случайное число 0..1).
 -- Третье число от move, lay: верх столба отломился по линии земли и валится наружу, как стена (0 стоит, 1.5 лежит, больше: уходит под землю).
--- seams = { n, charge }: трещины в земле, из которых бьёт белый свет. Рваные, с тёмной кромкой, каждая чуть повёрнута и своей длины, и горит только половина стыков: по всем рёбрам подряд выходит сетка, а не излом.
+-- seams = { n, charge, tint }: трещины в земле, из которых бьёт белый свет. Рваные, с тёмной кромкой, каждая чуть повёрнута и своей длины, и горит только половина стыков: по всем рёбрам подряд выходит сетка, а не излом.
 -- Горят там, где соседние блоки разошлись по высоте, а между двумя высокими столбами трещина идёт вверх. charge(место, время) -> 0..1: сколько света в щели и без волны.
 -- Рядом с героем и у самой камеры земля не ходит. Сундуки, табличка руды и ворота стоят как стояли. Пол арены цельный: там поднимаются плиты того же цвета.
 -- Здесь же мелочи, общие для скиллов Hodrek: rocks, dust, rays, when, hold, shade.
@@ -45,7 +45,7 @@ return function(Fx, kit, lib, part)
 		end
 	end
 	-- столбики света из щелей вокруг удара: вылетают вверх и тают. r: на каком круге, high: высота
-	function Swell.rays(pos, n, r, high, wide)
+	function Swell.rays(pos, n, r, high, wide, tint)
 		local lines, info = {}, {}
 		for i = 1, n do
 			lines[i] = Light.line("solid", { bright = 1.6 })
@@ -56,7 +56,7 @@ return function(Fx, kit, lib, part)
 				local e = info[i]
 				local q = math.clamp((t - e.at) / 0.5, 0, 1)
 				local up = 1 - (1 - q) ^ 3
-				Light.put(h, e.p + V(0, e.h * up * 0.9 * q, 0), e.p + V(0, e.h * up + 0.01, 0), wide * (1 - q), 0.02, WHITE, 0.6 * q, 0.6 + 0.4 * q)
+				Light.put(h, e.p + V(0, e.h * up * 0.9 * q, 0), e.p + V(0, e.h * up + 0.01, 0), wide * (1 - q), 0.02, tint or WHITE, 0.6 * q, 0.6 + 0.4 * q)
 			end
 		end)
 	end
@@ -259,11 +259,11 @@ return function(Fx, kit, lib, part)
 							local tone = math.floor(4 * e.on + 0.5)
 							if tone ~= e.tone then
 								e.tone = tone
-								Forms.paint(e.h, ICE:Lerp(WHITE, tone / 4))
+								Forms.paint(e.h, (o.seams.tint or ICE):Lerp(WHITE, tone / (o.seams.tint and 7 or 4)))
 								Forms.fade(e.h, 0.55 * (1 - tone / 4) ^ 2)
 							end
 						else
-							Light.put(e.h, mid - e.half, mid + e.half, w, w, WHITE:Lerp(ICE, 1 - e.on), 0.75 * (1 - e.on) ^ 2)
+							Light.put(e.h, mid - e.half, mid + e.half, w, w, WHITE:Lerp(o.seams.tint or ICE, o.seams.tint and 0.6 or 1 - e.on), 0.75 * (1 - e.on) ^ 2)
 						end
 					end
 				elseif e.h then
