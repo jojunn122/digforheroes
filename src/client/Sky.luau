@@ -13,7 +13,7 @@ return function(Fx, kit, lib, Swell)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local hex = Color3.fromHex
-	local WHITE, ICE, SEA, NIGHT = hex("FFFFFF"), hex("D6FFFA"), hex("2FE3D6"), hex("04101C")
+	local WHITE, ICE = hex("FFFFFF"), hex("D6FFFA")
 	-- дневное небо: зенит, середина, у горизонта, облако
 	local ZENITH, DAY, HAZE, CLOUD = hex("16468C"), hex("2A6DB8"), hex("6E9FC6"), hex("AFC3D2")
 	local DAWN = hex("B07A4E") -- у самого горизонта небо тёплое: рваный край руки и хвост
@@ -51,12 +51,6 @@ return function(Fx, kit, lib, Swell)
 	local function eye()
 		local cam = workspace.CurrentCamera
 		return cam and cam.CFrame or CF(0, 20, 20)
-	end
-	local function round(a)
-		return V(math.cos(a), 0, math.sin(a))
-	end
-	local function spun()
-		return ANG(rng:NextNumber(0, TAU), rng:NextNumber(0, TAU), 0)
 	end
 	local function fist(rig)
 		local p, arm = rig.frames.gripL, rig.frames.foreL or rig.frames.armL
@@ -481,7 +475,7 @@ return function(Fx, kit, lib, Swell)
 		end
 		-- рука светит на землю, как день из окна: чем ближе кулак, тем ярче. И немного на героя, он не тонет в тени
 		Swell.lamp(HIT, 56, hex("DDE4FF"), function(t)
-			return pose(t).Position + flatDir(P.eye - P.goal) * 0.75 * L, 3.4 * ss(0.05, 0.4, t) + 2.4 * ss(T0, HIT, t)
+			return pose(t).Position + flatDir(P.eye - P.goal) * 0.75 * L, (3.4 * ss(0.05, 0.4, t) + 2.4 * ss(T0, HIT, t)) * (P.drop and 0.5 or 1)
 		end)
 		Swell.lamp(HIT, 24, hex("E9ECFF"), function(t)
 			if alive(rig) then
@@ -616,7 +610,6 @@ return function(Fx, kit, lib, Swell)
 			follow(t, dt)
 			local cf, z0 = pose(t), big(t)
 			local now = V(z0, z0, z0)
-			local broke = t >= over
 			for i, e in info do
 				local h = e.h
 				if t < e.born then
@@ -761,7 +754,7 @@ return function(Fx, kit, lib, Swell)
 						if t < EARLY then
 							-- кулак ещё в небе: свет по щелям сбегается к месту, куда он ударит
 							local f = t / EARLY
-							on = 0.75 * ss(0, 0.25, f) * math.exp(-((e.far - 15 * (1 - ss(0.1, 0.85, f)) - 3) / 3.6) ^ 2)
+							on = 0.75 * ss(0, 0.25, f) * math.exp(-((e.far - (LOW and 7 or 15) * (1 - ss(0.1, 0.85, f)) - 3) / 3.6) ^ 2)
 						end
 						for q = 0, 1 do
 							local u = t - EARLY - q * (AGAIN - HIT)
@@ -857,16 +850,21 @@ return function(Fx, kit, lib, Swell)
 				Cine.punch(3)
 			end
 		end)
-		if P.drop then
-			-- в яме темно: пока рука уходит, свет сверху остаётся на герое
-			for i = 0, 2 do
-				when(AGAIN + 0.12 + 0.3 * i, function()
-					if alive(rig) then
-						kit.light(rig.frames.root * V(0, 0, 0) + UP * 5 * k + lens * 3 * k, hex("D9ECFA"), 34, 4 - 0.7 * i, 0.7)
-					end
-				end)
+		-- после удара не темнеет: пока рука стоит и уходит, свет от неё лежит на воронке и на герое
+		when(HIT, function()
+			local T = over + 0.7 - HIT
+			local function soft(t)
+				return ss(0, 0.12, t) * (1 - ss(T - 0.5, T, t))
 			end
-		end
+			Swell.lamp(T, 50, hex("F4F1FF"), function(t)
+				return spot + UP * 7 + lens * 0.8 * H, (P.drop and 0.9 or 2.6) * soft(t)
+			end)
+			Swell.lamp(T, P.drop and 34 or 26, hex("E9ECFF"), function(t)
+				if alive(rig) then
+					return rig.frames.root * Vector3.zero + UP * 5 * k + lens * 4 * k, (P.drop and 1.5 or 2) * soft(t)
+				end
+			end)
+		end)
 		when(over, function()
 			-- РАСПАЛСЯ: осколки уходят обратно в небо
 			local cf = pose(over)

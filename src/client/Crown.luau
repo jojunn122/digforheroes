@@ -217,7 +217,7 @@ return function(Fx, kit, lib, Swell)
 				local slab = i % 3 == 0
 				local h = hold((slab and "flag" or "cobble") .. i % 3 + 1, color:Lerp(WHITE, 0.12 + 0.1 * (i % 3)), mat)
 				list[i] = h
-				local z = rng:NextNumber(1.7, 3.2) * s * (slab and 1.15 or 1)
+				local z = rng:NextNumber(1.7, 3.2) * math.sqrt(s) * (slab and 1.15 or 1)
 				-- первая половина вырвана ещё до второго разреза: в начале вокруг него тоже не пусто
 				stones[i] = { h = h, a = yaw0 - 0.5 - i * 2.4, r = birth * rng:NextNumber(0.78, 1.08), y = (1 + 5.5 * (i * 7 % m) / m) * s, z = slab and V(z * 1.3, z * 0.42, z * 1.1) or V(z, z, z), w = rng:NextUnitVector() * rng:NextNumber(2, 4), at = i <= m / 2 and 0.05 + 0.06 * i or S.maelAt(1 + 7 * i / m), pace = rng:NextNumber(0.3, 0.42) }
 			end

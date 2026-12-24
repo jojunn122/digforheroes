@@ -12,7 +12,6 @@ return function(Fx, kit, lib, part)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local WHITE, ICE, NIGHT = Color3.fromHex("FFFFFF"), Color3.fromHex("D6FFFA"), Color3.fromHex("04101C")
 	local SMOOTH = Enum.Material.SmoothPlastic
-	local LOW = kit.QUALITY < 1
 	local UP, HIDE, TAU = V(0, 1, 0), CF(0, 1e4, 0), math.pi * 2
 	local rng = Random.new()
 	local C = S.Cell
