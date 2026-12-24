@@ -163,6 +163,21 @@ if MODE == "fx" then
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
+	-- аура и горящий меч: крутятся, деталей мало, после stop ничего не остаётся
+	do
+		local aura, top, lit = Fx.Aura.new({ sword = true }), 0, 0
+		for i = 1, 60 do
+			aura.step(i / 30, CF.new(0, HIGH, 0), math.min(1, i / 10), CF.new(8, HIGH + 3, 0))
+			tick(1 / 30)
+			top = math.max(top, visible())
+		end
+		for _, b in game.Workspace:GetDescendants() do if b:IsA("Beam") and b.Enabled then lit += 1 end end
+		aura.stop()
+		tick(1 / 30)
+		local left = 0
+		for _, b in game.Workspace:GetDescendants() do if b:IsA("Beam") and b.Enabled then left += 1 end end
+		check(string.format("aura: %d parts, %d beams, nothing left after stop (%d, %d)", top, lit, visible(), left), top > 0 and top <= 120 and lit > 0 and visible() == 0 and left == 0)
+	end
 	for _, at in { 1.2, 4.6, 6.5 } do
 		local n = ended
 		play()

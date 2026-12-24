@@ -187,6 +187,7 @@ Fx.Avatar = require(script.Parent.Avatar)()
 local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire
 Fx.Magma = Magma
+Fx.Aura = require(script.Parent.Aura)(Fx, part) -- аура Selka и горящий меч
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
 require(script.Parent.Motion)(Fx) -- пыль из-под ног и толчки камеры в такт движению
 

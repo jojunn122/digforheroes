@@ -605,6 +605,39 @@ elseif WHAT == "life" then
 		local f = feet.Position - V3.new(0, h * 0.4, 0)
 		cam.CFrame = CF.lookAt(f + V3.new(-6, 4.4, -12) * SIZE, f + V3.new(0, 3.1, 0) * SIZE)
 	end)
+elseif WHAT == "aura" then
+	-- аура и горящий меч (client/Aura) на тёмной сцене. Камера и времена как в ролике владельца, 14.5 секунды по кругу
+	local function wall(size, cf, color, mat) local p = E.env.Instance.new("Part"); p.Size, p.CFrame, p.Color, p.Material = size, cf, C3.fromHex(color), mat; p.Parent = ground; return p end
+	local SLATE, NEON = E.env.Enum.Material.SmoothPlastic, E.env.Enum.Material.Neon
+	for x = -9, 9 do for z = -9, 9 do wall(V3.new(6, 1, 6), CF.new(x * 6 + 2, 999.5, z * 6 + 1), (x + z) % 2 == 0 and "30366E" or "252A58", SLATE) end end
+	for _, d in { V3.new(1, 0, 0), V3.new(-1, 0, 0), V3.new(0, 0, 1), V3.new(0, 0, -1), V3.new(0, 1, 0) } do wall(V3.new(1, 1, 1) * 400 - V3.new(math.abs(d.X), math.abs(d.Y), math.abs(d.Z)) * 398, CF.new(base + d * 190), "03030C", NEON) end
+	feet = CF.lookAt(base, base + V3.new(0, 0, 1))
+	local KEYS = {
+		{ 0, 3.5, 3.6, 13, 3.5, 3.2 }, { 0.45, 5, 3.6, 12, 6, 3.3 }, { 0.9, 5.5, 3.4, 13, 8, 3.2 }, { 1.4, 7.5, 3.2, 9, 8.2, 3.9 }, { 2.3, 7.2, 3.4, 8.6, 8.5, 4.2 }, { 2.75, 7.4, 4.5, 9, 8.6, 5.6 }, { 3.2, 7.6, 3.6, 9, 8, 4 }, { 3.65, 6.5, 3.4, 10, 7.5, 3.6 },
+		{ 4.05, 1.2, 4.6, 9, 0.4, 2.6 }, { 4.5, 0.5, 4.8, 12, 0.4, 2.8 }, { 5, 1, 5.2, 17, 0.6, 2.8 }, { 5.5, 1, 6, 18, 0.8, 2.8 }, { 6, 1.5, 6, 18, 1, 2.8 }, { 6.8, -4, 6, 14, 1.5, 3 }, { 7.3, -9.5, 6.5, 10, 0.5, 2.6 }, { 7.75, -13, 6.6, 2.2, 0.5, 2.6 },
+		{ 8.2, -11.5, 6.6, 6, 0.8, 2.7 }, { 8.6, -5, 6.5, 13, 1.5, 3 }, { 9.1, -2, 6, 13.5, 3, 3 }, { 9.5, 1, 5.5, 14.5, 3, 3 }, { 10, 1.5, 5, 15.5, 4, 3 }, { 10.4, 5.5, 4.2, 11.5, 6.2, 3.4 }, { 10.9, 7, 3.6, 9.5, 8, 4 }, { 11.35, 5, 3.8, 11, 6.5, 3.8 },
+		{ 11.8, 3, 4, 13, 3.8, 3.2 }, { 12.25, 2.5, 5, 18, 3.5, 3.2 }, { 14.6, 2.7, 5, 17.4, 3.6, 3.2 },
+	}
+	local aura = Fx.Aura.new({ sword = true })
+	cam.FieldOfView = 60
+	for _ = 1, 30 do tick(1 / 60) end
+	-- первые 0.3 секунды сцена ещё темнеет, их не пишем
+	run((T0 or 0) + 0.3, (T1 or 14.5) + 0.3, function(t)
+		t -= 0.3
+		local i = 1
+		while i < #KEYS - 1 and t >= KEYS[i + 1][1] do i += 1 end
+		local p0, a, b, p3 = KEYS[i - 1] or KEYS[i], KEYS[i], KEYS[i + 1], KEYS[i + 2] or KEYS[i + 1]
+		local h = b[1] - a[1]
+		local k = math.clamp((t - a[1]) / h, 0, 1)
+		local function at(f)
+			local m0, m1 = (b[f] - p0[f]) / math.max(0.01, b[1] - p0[1]), (p3[f] - a[f]) / math.max(0.01, p3[1] - a[1])
+			return a[f] * (2 * k ^ 3 - 3 * k * k + 1) + m0 * h * (k ^ 3 - 2 * k * k + k) + b[f] * (3 * k * k - 2 * k ^ 3) + m1 * h * (k ^ 3 - k * k)
+		end
+		cam.CFrame = CF.lookAt(base + V3.new(at(2), at(3), at(4)), base + V3.new(at(5), at(6), 0))
+		Fx.Cine.night(1, 0.4, C3.fromHex("1A1450"))
+		aura.step(t + 5, feet, 1, CF.new(base + V3.new(8.8, 1.95 + 0.12 * math.sin(t * 1.6), -1)) * CF.Angles(0.05, 0.3 * t, -0.03))
+	end)
+	aura.stop()
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
