@@ -199,7 +199,14 @@ return function(Fx, kit, lib, Swell)
 					-- земля набирает воздух: медленно пучится и дрожит
 					local f = ss(plant + 0.3, wind - 0.05, t)
 					local y = f * (0.5 + 0.9 * col.n) * math.exp(-((col.far - 11) / 7) ^ 2)
-					return y * low * (1 - ss(-0.07, 0, u)), 0.06 * f * (col.n - 0.5)
+					-- отдельные блоки медленно выходят из земли целиком и дрожат. Удар вбивает их обратно
+					local pick = ss(0.76, 0.8, col.n) * ss(9, 13, col.far) * (1 - ss(27, 34, col.far))
+					if pick > 0 then
+						local late = plant + 0.3 + col.far * 0.014
+						local h = ss(late, wind - 0.1, t)
+						y += pick * h * (2.6 + 26 * (col.n - 0.76)) * (1 - 0.5 * ss(-0.1, 0.5, side)) + 0.05 * h * math.sin(t * 43 + col.n * 90)
+					end
+					return y * low * (1 - ss(-0.07, 0, u)), (0.06 * f + 0.4 * pick * f) * (col.n - 0.5) * (1 - ss(-0.07, 0, u))
 				end
 				local y, slope = sea(col.far, u)
 				local go = ss(3, 11, col.far) * (1 - ss(28, 41, col.far)) * low
@@ -240,6 +247,7 @@ return function(Fx, kit, lib, Swell)
 				return ground(at + V(0, 2, 0)) + V(0, 0.7, 0) -- земля под кулаками сломалась: свет падает вместе с ней
 			end, 6.5 * s, ICE, 0.2)
 			kit.light(at + V(0, 4, 0), WHITE, 48, 7, 0.5)
+			kit.light(g + V(0, 12, 0), hex("F4F1FF"), 58, 3, 1) -- первая волна не тонет в темноте
 			Swell.rays(g + V(0, 0.3, 0), LOW and 5 or 16, 9 * s, 13 * s, 0.45 * s)
 			Swell.dust(at, LOW and 7 or 15, 3.5 * s, 30, 3.4, color)
 			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4, open = true })
@@ -267,7 +275,20 @@ return function(Fx, kit, lib, Swell)
 				local f = sh.pulse / n
 				Fx.heroSound(heroId, sh.last and "h3" or "b3", g, sh.last and 1 or 1.14 - 0.03 * sh.pulse)
 				Fx.addGlow(0.22, g)
-				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 2 + 1.6 * f, 0.42)
+				-- гребень светится изнутри: с каждым толчком волны видно всё лучше, между толчками свет не проваливается
+				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 2 + 1.6 * f, 0.6)
+				kit.light(g + V(0, 13, 0) - flatDir(eye().Position - g) * 6, hex("F4F1FF"), 60, 2.2 + 1.2 * f, 0.7)
+				-- пена: с верха волны срывает белые брызги, пока она бежит
+				for i = 1, LOW and 0 or 4 do
+					local a = i / 4 * TAU + sh.pulse * 0.7
+					local out = V(math.cos(a), 0, math.sin(a))
+					local r = 9 + 3 * (i % 3)
+					when((r - 5) / SPEED, function()
+						if out:Dot(lens) < 0.6 and not over() then
+							kit.puff(ground(g + out * r + V(0, 4, 0)) + V(0, crest(sh.pulse) * 0.8, 0), 3, { color = WHITE, color2 = ICE, size = 0.42, life = 0.55, speed = 13, up = 11 })
+						end
+					end)
+				end
 				if sh.last then
 					jolt(1.2, g)
 					Fx.fadeLoop(loop or {}, 0.9)
@@ -308,6 +329,7 @@ return function(Fx, kit, lib, Swell)
 			end
 			jolt(1.4, g)
 			Fx.heroSound(heroId, "f3", g)
+			kit.light(g + V(0, 11, 0), hex("F4F1FF"), 56, 2.6, 1.3) -- светает уже после падения, до этого держит лампа
 			for i, col in cols do
 				if col.q and math.abs(col.far - rim) < 4.4 and (not LOW or i % 3 == 0) then
 					local p = col.p + col.out * (S.Cell * 0.5 + rng:NextNumber(3, 10))

@@ -14,8 +14,9 @@ return function(Fx, kit, lib, Swell)
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local hex = Color3.fromHex
 	local WHITE, ICE, NIGHT = hex("FFFFFF"), hex("D6FFFA"), hex("06111C")
+	local COLD = hex("A9D2E2") -- остывшая трещина: в ней видно холодное небо
 	local LOW = kit.QUALITY < 1
-	local HIDE, PI, TAU = CF(0, 1e4, 0), math.pi, math.pi * 2
+	local PI, TAU = math.pi, math.pi * 2
 	local SOFT = 0.5 -- какая доля тряски осталась
 	local STEP = math.rad(S.MaelTurn)
 	local SPAN = math.rad(40) -- половина длины разреза, в радианах вокруг героя (как в fx_forms)
@@ -208,6 +209,49 @@ return function(Fx, kit, lib, Swell)
 		local loop, beat = nil, 0
 		local look, floor, lift = 0, 0, 0
 		local gone = false
+		-- глыбы из-под клинка: он выдирает их из земли, они носятся внутри короны следом за ним, их всё больше. Корона лопнула: летят наружу
+		do
+			local m = LOW and 5 or 11
+			local stones, list = {}, {}
+			for i = 1, m do
+				local slab = i % 3 == 0
+				local h = hold((slab and "flag" or "cobble") .. i % 3 + 1, color:Lerp(WHITE, 0.12 + 0.1 * (i % 3)), mat)
+				list[i] = h
+				local z = rng:NextNumber(1.7, 3.2) * s * (slab and 1.15 or 1)
+				-- первая половина вырвана ещё до второго разреза: в начале вокруг него тоже не пусто
+				stones[i] = { h = h, a = yaw0 - 0.5 - i * 2.4, r = birth * rng:NextNumber(0.78, 1.08), y = (1 + 5.5 * (i * 7 % m) / m) * s, z = slab and V(z * 1.3, z * 0.42, z * 1.1) or V(z, z, z), w = rng:NextUnitVector() * rng:NextNumber(2, 4), at = i <= m / 2 and 0.05 + 0.06 * i or S.maelAt(1 + 7 * i / m), pace = rng:NextNumber(0.3, 0.42) }
+			end
+			local T = fin.t + 0.6
+			Forms.act(T, list, function(t, _, dt)
+				if not alive(rig) or c.over then
+					return true
+				end
+				local lens = flatDir(eye().Position - g)
+				local k = S.maelK(t, n)
+				for _, e in stones do
+					local up = ss(e.at, e.at + 0.55, t)
+					if up <= 0 then
+						continue
+					end
+					if t >= fin.t then
+						if not e.v then
+							e.v = flatDir(e.p - g) * rng:NextNumber(34, 58) + V(0, rng:NextNumber(6, 24), 0)
+						end
+						e.v -= V(0, 85 * dt, 0)
+						e.p += e.v * dt
+					else
+						local a = e.a + k * STEP * e.pace
+						local d = V(-math.sin(a), 0, -math.cos(a))
+						-- перед героем низко и шире: он остаётся на виду
+						local near = ss(0.05, 0.75, d:Dot(lens))
+						local y = (e.y * (1 - 0.42 * steep) + 0.5 * s * math.sin(t * 5 + e.a)) * (1 - 0.86 * near)
+						e.p = g + d * e.r * (1 + 0.3 * near) * (1 - 0.25 * steep) + V(0, 0.4 + (y + lift * (1 - near)) * up, 0)
+					end
+					local z = ss(0, 0.35, up) * (1 - ss(T - 0.22, T, t)) * ((eye().Position - e.p).Magnitude < 7 and 0 or 1) + 0.01
+					Forms.put(e.h, CF(e.p) * ANG(e.w.X * t, e.w.Y * t, e.w.Z * t), e.z * z)
+				end
+			end, wind)
+		end
 		local total = wind + fin.t + 1.15
 		Forms.act(total, { ray, glow, table.unpack(tail) }, function(t, _, dt)
 			local u = t - wind
@@ -343,6 +387,22 @@ return function(Fx, kit, lib, Swell)
 						Forms.put(e.rim, cf, size)
 					end
 					e.cf, e.size = cf, size
+					-- только что прорезанная белая, старые остывают. Перед концом все раскаляются снова
+					local cold = math.floor(5 * ss(0.12, 0.9, age) * (1 - calm) * (1 - 0.5 * math.exp(-since * 9)) + 0.5)
+					local parts = e.core and 1 or #e.bits
+					if cold ~= e.cold or parts ~= e.parts then
+						e.cold, e.parts = cold, parts
+						local tint = WHITE:Lerp(COLD, cold / 5)
+						if e.core then
+							Forms.paint(e.core, tint)
+						else
+							for j = 1, 9, 2 do
+								if e.bits[j] then
+									Forms.paint(e.bits[j], tint)
+								end
+							end
+						end
+					end
 				end
 				Fx.keepGlow(0.16 * math.min(1, beat / n) + 0.1 * calm, g)
 				if focus then
