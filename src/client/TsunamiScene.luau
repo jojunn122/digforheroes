@@ -1,7 +1,8 @@
 -- РЕЖИССЁР TWIN LEVIATHANS (Hodrek): каменный остров из блоков посреди тёмно-синего моря. Вид тот же, что у Q, E и R: не кино и не мультик.
 -- Владелец (2026-12-24): тёмно-синие цвета, но без ночи и звёзд, 6 секунд, удар в обе стороны и силуэт в начале оставить. Первая сцена была «слишком кинематографично»,
 -- черновик с обводкой, шарами пены, облаками и пружинками «слишком мультяшно». Двигаться тяжело и мощно.
--- Пять простых планов: чёрный силуэт, замах и присед, удар в обе стороны, со спины встают две круглые волны и сталкиваются, огромный всплеск, герой в брызгах.
+-- Потом: «волны намного больше, реально цунами», «две волны столкнулись и всё разнесли», «удар мощнее», «волны ближе сразу», «богаче последний план».
+-- Планы: чёрный силуэт, замах и присед, удар в обе стороны, герой между двумя стенами воды, волны врезаются друг в друга и рвут остров, герой на обломке на фоне падающей воды.
 -- Чёрных полос нет. Время ударов в SkillShapes (S.Tsu*). Волны и всплеск рисует Leviathan, он же рисует замах и удар кулаками.
 return function(Fx, part, FLOOR)
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
@@ -10,12 +11,14 @@ return function(Fx, part, FLOOR)
 	local rng = Random.new(23)
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local FLASH, TAIL = 0.32, 1.7
+	local LAST = 1 -- через сколько после столкновения последний план
 	local PI, TAU = math.pi, math.pi * 2
 	local low = Fx.kit.QUALITY < 1
 	local UP, C = V(0, 1, 0), S.Cell
 	local SEA = FLOOR.Y - 2.6 -- уровень воды
-	local CRASH = V(FLOOR.X, SEA, FLOOR.Z - 47) -- здесь столкнутся волны
-	local HIGH = 31 -- высота волны
+	local HIGH, LONG = 80, 0.8 -- высота волны и длина (доля обычной)
+	local NEAR = V(FLOOR.X, SEA, FLOOR.Z - 58) -- середина волн: герой и камера стоят между ними
+	local CRASH = V(FLOOR.X, SEA, FLOOR.Z - 54) -- здесь рванёт стена воды
 	local D = { bars = false, dark = "0A1D5A", ink = "061342", sub = "CFE4FF", line = "6FA8FF", title = { "FFFFFF", "DCEBFF", "8DBBFF" }, FLASH = FLASH, font = Enum.Font.Garamond, stroke = 2, letters = 0.035, titleY = 0.2, titleW = 0.62 }
 	-- буквы вразрядку
 	function D.name(s)
@@ -61,7 +64,7 @@ return function(Fx, part, FLOOR)
 				if far < 4.3 then
 					local down = far < 2.9 and 0 or far < 3.7 and 1.1 or 2
 					local q = put(V(C - 0.12, 8, C - 0.12), CF(FLOOR + V(x * C, -4 - down, z * C)), ({ "4C5C80", "425173", "57688E" })[(x * 7 + z * 3) % 3 + 1], Enum.Material.Slate, true)
-					table.insert(land, { q = q, at = q.CFrame.Position, far = far * C })
+					table.insert(land, { q = q, at = q.CFrame.Position, far = far * C, x = x, z = z })
 				end
 			end
 		end
@@ -131,74 +134,110 @@ return function(Fx, part, FLOOR)
 		local T = t - w
 		local Lev = Fx.Quake.lev
 		local punch, hit = T - S.TsuPunch, T - S.TsuHit
-		-- блоки острова ходят волной, как в Deepquake: от бисенто, от кулаков и от столкновения. Под героем спокойно
+		-- блоки острова ходят волной, как в Deepquake: от бисенто и от кулаков. Крайние слева и справа удар выбивает наружу, столкновение срывает почти все остальные.
+		-- Под героем и между ним и камерой блоки целы
 		for _, e in land do
-			local y = e.far < 4 and 0 or hop(e.at, FLOOR, T, 1.3, 34, 4.5) + hop(e.at, FLOOR, punch, e.at.Z < FLOOR.Z and 0.9 or 3, 42, 5) + hop(e.at, CRASH, hit, 2.2, 60, 9) -- спереди камера: там блоки не закрывают героя
-			e.q.CFrame = CF(e.at + UP * y)
+			if not e.v and (punch > 0.02 + 0.004 * e.far and math.abs(e.x) >= 3 and math.abs(e.z) <= 2 or hit > 0.05 + 0.0025 * (e.at.Z - FLOOR.Z + 40) and e.far > 1.6 * C and (e.z < 1 or math.abs(e.x) >= 2)) then
+				local out = V(e.x, 0, hit > 0 and e.z * 0.6 or 0).Unit
+				e.v = out * rng:NextNumber(26, 60) + UP * rng:NextNumber(34, hit > 0 and 88 or 52)
+				e.w = V(rng:NextNumber(-4, 4), rng:NextNumber(-3, 3), rng:NextNumber(-4, 4))
+				e.p, e.r = e.q.CFrame.Position, CF()
+			end
+			if e.v then
+				e.v -= UP * 78 * dt
+				e.p += e.v * dt
+				e.r *= ANG(e.w.X * dt, e.w.Y * dt, e.w.Z * dt)
+				if e.p.Y < SEA - 2 and e.v.Y < 0 and not e.wet then
+					e.wet = true
+					Lev.drops(V(e.p.X, SEA + 1, e.p.Z), low and 2 or 4, { speed = 12, up = 34, size = 1.3, floor = SEA, life = 0.8 })
+				end
+				e.q.CFrame = CF(e.p) * e.r
+			else
+				local y = e.far < 4 and 0 or hop(e.at, FLOOR, T, 1.3, 34, 4.5) + hop(e.at, FLOOR, punch, e.z < 0 and 1.2 or 4.5, 46, 5) + hop(e.at, CRASH, hit, 2, 90, 9)
+				e.q.CFrame = CF(e.at + UP * y)
+			end
 		end
 		-- вода качается, перед волнами чуть отступает
 		local ebb = 1.2 * ss(S.TsuPunch, S.TsuRise + 0.4, T) * (1 - ss(S.TsuHit, S.TsuHit + 0.3, T))
 		for _, e in sea do
 			-- у самого острова вода только опускается, иначе плита вылезет сквозь камень или закроет героя
-			e.q.CFrame = CF(e.at + UP * (e.near and 0.3 * math.sin(e.s + t * 1.5) - 0.5 * ebb or 0.8 * math.sin(e.s + t * 1.5) - ebb + hop(e.at, CRASH, hit, 7, 75, 16) + hop(e.at, FLOOR, punch, 3.5, 55, 12)))
+			e.q.CFrame = CF(e.at + UP * (e.near and 0.3 * math.sin(e.s + t * 1.5) - 0.5 * ebb or 0.8 * math.sin(e.s + t * 1.5) - ebb + hop(e.at, CRASH, hit, 16, 95, 22) + hop(e.at, FLOOR, punch, 6, 60, 12)))
 		end
 		for _, e in foam do
-			local y = 0.5 * math.sin(e.s + t * 1.5) - ebb * (e.wide and 1 or 0.4) + hop(e.at, CRASH, hit, 9, 75, 16) + hop(e.at, FLOOR, punch, 3.5, 55, 12)
+			local y = 0.5 * math.sin(e.s + t * 1.5) - ebb * (e.wide and 1 or 0.4) + hop(e.at, CRASH, hit, 16, 95, 22) + hop(e.at, FLOOR, punch, 6, 60, 12)
+			if hit > 0 and not e.wide then -- острова больше нет: пену вокруг него уносит
+				e.at += V(e.at.X - FLOOR.X, 0, e.at.Z - FLOOR.Z) * 1.6 * dt
+			end
 			e.q.CFrame = CF(e.at + V(e.wide and 5 * math.sin(e.s + t * 0.9) or 0, y, 0)) * ANG(0, e.a, 0)
 		end
-		-- ДВЕ ВОЛНЫ: тяжело поднялись, нависли и всей массой пошли друг на друга
+		-- удар кулаками дошёл до моря и взорвал его с двух сторон
+		if punch >= 0.12 and not n.sea then
+			n.sea = true
+			for _, x in { -1, 1 } do
+				Lev.clash(V(FLOOR.X + x * 62, SEA, FLOOR.Z - 8), V(0, 0, 1), 34, 30, 0.9)
+			end
+		end
+		-- ДВА ЦУНАМИ: сразу рядом, тяжело нависли по обе стороны от героя и всей массой пошли друг на друга
 		if T >= S.TsuRise and T < S.TsuHit then
 			if not n.waves then
-				n.waves, n.spit = { Lev.wave(), Lev.wave() }, 0
+				n.waves, n.spit = { Lev.wave(LONG), Lev.wave(LONG) }, 0
 				n.loop = Fx.heroLoop(n.hero.id, "r4", FLOOR)
 				Fx.heroSound(n.hero.id, "u4")
 			end
 			local u = T - S.TsuRise
 			local go = math.clamp((T - S.TsuSweep) / (S.TsuHit - S.TsuSweep), 0, 1)
-			local h = HIGH * math.max(0.03, ss(-0.12, S.TsuSweep - S.TsuRise + 0.05, u)) * (1 + 0.1 * go)
-			local far = 62 - 46 * go ^ 1.9
+			local h = HIGH * (0.3 + 0.7 * ss(-0.1, 0.75, u)) * (1 + 0.08 * go)
+			local far = 118 - 14 * ss(0, S.TsuSweep - S.TsuRise, u) - (104 - 0.66 * HIGH) * go ^ 1.6
 			n.spit -= dt
 			for i, v in n.waves do
 				local x = i == 1 and -1 or 1
-				local at = CRASH + V(x * far, -1.5, 0)
+				local at = NEAR + V(x * far, -1.5, 0)
 				local cf = CFrame.lookAt(at, at - V(x, 0, 0))
 				v.put(cf, h, 0.24 * go - 0.05, dt)
 				if n.spit <= 0 then
-					Lev.drops(v.lip(cf, h, rng:NextNumber(-0.7, 0.7)), 2, { dir = V(-x, 0, 0), speed = 26, up = 14, size = 1.7, floor = SEA + 0.6, life = 1.2 })
-					Lev.mist(at + V(-x * h * 0.55, 2.5, rng:NextNumber(-1.1, 1.1) * h), 1, 0, 6, 1)
+					Lev.drops(v.lip(cf, h, rng:NextNumber(-0.7, 0.7)), 2, { dir = V(-x, 0, 0), speed = 34, up = 12, size = 2.4, floor = SEA + 0.6, life = 1.3 })
+					Lev.mist(at + V(-x * h * 0.6, 3, rng:NextNumber(-0.8, 0.8) * h), 1, 0, 11, 1)
 				end
 			end
 			if n.spit <= 0 then
-				n.spit = low and 0.26 or 0.09
+				n.spit = low and 0.26 or 0.07
 			end
-			Fx.addShake(0.12 + 0.3 * go)
+			Fx.addShake(0.16 + 0.4 * go)
 		end
-		n.cut = hit > 0.97
+		n.cut = hit > LAST
 		if n.cut then
 			-- капли бьют по камню вокруг героя: маленькие светлые кольца
 			n.rain = (n.rain or 0) - dt
 			if n.rain <= 0 then
 				n.rain = low and 0.16 or 0.035
-				local a, far = rng:NextNumber(0, TAU), rng:NextNumber(4, 17)
+				local a, far = rng:NextNumber(0, TAU), rng:NextNumber(3, 11)
 				Fx.Light.ripple(CF(FLOOR + V(math.cos(a) * far, 0.15, math.sin(a) * far)), 0.2, rng:NextNumber(1.2, 2.6), 0.14, hex("B9D8FF"), 0.32)
+			end
+			if not n.back then
+				-- за спиной героя рушится стена воды во весь экран
+				n.back = true
+				Lev.clash(FLOOR + V(-14, SEA - FLOOR.Y, 74), V(1, 0, 0.12).Unit, 78, 74, 1.1, { from = 0.42 })
+				Lev.clash(FLOOR + V(70, SEA - FLOOR.Y, 92), V(1, 0, -0.2).Unit, 62, 56, 1.2, { from = 0.36, flip = true })
+				Lev.mist(FLOOR + V(0, 2, 44), low and 4 or 10, 34, 15, 1.3, 6)
 			end
 		end
 		if hit >= 0 and not n.crashed then
 			n.crashed = true
+			local function gone()
+				return n.cut
+			end
 			for _, v in n.waves or {} do
-				v.fall(0.34)
+				v.fall(0.95, gone)
 			end
 			n.waves = nil
-			Lev.crash(CRASH, 72, { wave = 0.22, life = 1.75, floor = SEA + 0.6, gone = function()
-				return n.cut -- последний план смотрит герою в лицо, всплеск остался бы прямо в камере
-			end })
+			Lev.crash(CRASH, 118, { axis = V(1, 0, 0), long = 128, wide = 0.4, life = 1.7, floor = SEA + 0.6, surf = 44, gone = gone })
 			-- вода долетает до острова и падает вокруг героя
 			for i = 0, 2 do
-				Lev.drops(FLOOR + V(0, 34, -12), low and 6 or 28, { speed = 14, up = -4, size = 0.85, r = 24, floor = FLOOR.Y + 0.15, life = 1.3, g = 70, wait = 0.42 + 0.2 * i })
+				Lev.drops(FLOOR + V(0, 34, 2), low and 6 or 28, { speed = 14, up = -4, size = 0.85, r = 22, floor = FLOOR.Y + 0.15, life = 1.3, g = 70, wait = 0.42 + 0.2 * i })
 			end
 			Lev.mist(FLOOR + V(0, 1, 0), low and 4 or 9, 15, 6, 1.4, 5)
-			Fx.Cine.quake(0.9, 1)
-			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.07)
+			Fx.Cine.quake(1.3, 1.1)
+			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.1)
 			Fx.fadeLoop(n.loop or {}, 0.5)
 			n.loop = nil
 			Fx.heroSound(n.hero.id, "h4")
@@ -223,19 +262,19 @@ return function(Fx, part, FLOOR)
 		elseif T < S.TsuRise + 0.02 then
 			-- удар в обе стороны: камеру отбросило назад
 			local u = math.max(0, T - S.TsuPunch)
-			return P(0, 2.7, -9.6 - 3.6 * out3(u / 0.2)), P(0, 3.6, 0), 68 + 8 * push(u, 0.16)
+			return P(0, 2.7, -9.6 - 5.4 * out3(u / 0.2)), P(0, 3.8, 0), 70 + 10 * push(u, 0.16)
 		elseif T < S.TsuHit then
-			-- со спины: по бокам вырастают две волны, перед столкновением камеру тянет вниз и ближе
+			-- со спины, низко: по обе стороны нависли две стены воды и закрывают небо
 			local u, go = ss(S.TsuRise, S.TsuSweep, T), ss(S.TsuSweep, S.TsuHit, T)
-			return P(0, 4.6 + 1.6 * u - 1.6 * go, 12 + 5 * u - 2 * go), FLOOR + V(0, 9 + 3.5 * u, -30), 76 + 6 * u + 4 * go
-		elseif T < S.TsuHit + 0.98 then
-			-- всплеск на весь экран, герой маленький перед ним
-			local u = T - S.TsuHit
-			return P(-5 - 1.5 * out3(u), 2, 13 + 5 * out3(u / 0.5)), FLOOR + V(1, 23 - 3 * u, -38), 82 + 8 * push(u, 0.2), 0.02
+			return P(0, 3.4 + 0.8 * u - 0.6 * go, 12 + 3 * u - 2.5 * go), FLOOR + V(0, 15 + 5 * u + 3 * go, -30), 82 + 4 * u + 6 * go
+		elseif T < S.TsuHit + LAST then
+			-- взрыв: камеру отбросило далеко назад, за героем стена воды во весь экран, волны отлетают в стороны, блоки острова летят мимо
+			local u = math.max(0, T - S.TsuHit)
+			return FLOOR + V(4 + 3 * u, 7 + 3 * out3(u / 0.4), 24 + 15 * out3(u / 0.35) + 4 * u), FLOOR + V(0, 20 + 9 * out3(u / 0.4), -40), 82 + 8 * push(u, 0.2), 0.02
 		end
-		-- герой в брызгах: спереди снизу, спокойный наезд
-		local u = ss(S.TsuHit + 0.98, S.TsuHit + TAIL, T)
-		return P(-3.6 + 1 * u, 2 + 0.3 * u, -12 + 1.8 * u), P(0.2, 3.7, 0), 54, -0.02
+		-- герой на обломке острова, спереди снизу, спокойный наезд
+		local u = ss(S.TsuHit + LAST, S.TsuHit + TAIL, T)
+		return P(-3 + 1 * u, 1.7 + 0.3 * u, -12.5 + 2 * u), P(0.6, 4.4, 0), 62, -0.02
 	end
 	function D.shot(t, w, n)
 		local eye, at, fov, roll = shot(t, w, n)

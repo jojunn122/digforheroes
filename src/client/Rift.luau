@@ -208,6 +208,30 @@ return function(Fx, kit, lib, Swell)
 		return CFrame.lookAt(pos, V(e.X, pos.Y + (e.Y - pos.Y) * 0.65, e.Z)) * ANG(-PI / 2, 0, 0)
 	end
 
+	local RAY = hex("86B8F8")
+	-- РАЗЛЁТ СВЕТА: длинные полосы вылетают из точки во все стороны, лицом к камере. R: докуда
+	function Rift.rays(p, R, n)
+		local cf = Rift.behind(p)
+		local list, info = {}, {}
+		for i = 1, n do
+			list[i] = Light.line("solid", { bright = 1.6 })
+			local d = (cf * ANG(0, i / n * TAU + rng:NextNumber(-0.12, 0.12), 0)).LookVector
+			info[i] = { d = (d + UP * 0.25 * math.abs(d.Y)).Unit, r = R * rng:NextNumber(0.6, 1.25), w = R * rng:NextNumber(0.008, 0.026), at = rng:NextNumber(0, 0.05) }
+		end
+		Forms.act(0.42, list, function(t)
+			for i, h in list do
+				local e = info[i]
+				local q = (t - e.at) / 0.36
+				if q <= 0 or q >= 1 then
+					Light.off(h)
+				else
+					local a, b = e.r * (0.12 + 0.88 * out3(q * 0.9)), e.r * (0.1 + 0.8 * q ^ 1.6)
+					Light.put(h, p + e.d * b, p + e.d * a, 0.02, e.w * (1 - q), i % 3 == 0 and WHITE or RAY, 0.6, 0.1)
+				end
+			end
+		end)
+	end
+
 	-- НА ЗЕМЛЕ: лучи лежат на блоках и падают вместе с ними
 	-- rig: трещина под ступнёй героя. Он падает быстрее, чем Drop, поэтому она держится его ног
 	function Rift.floor(pos, R, o)

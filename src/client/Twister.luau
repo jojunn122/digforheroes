@@ -273,7 +273,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			lift += ((c.edge or 0) - lift) * math.min(1, dt * 5)
 			local cam = eye().Position
 			local bye = burst and (u - fin.t) / 0.42 or 0 -- после удара вихрь раздувается и рвётся
-			local puff = 1 + 1.5 * out3(bye)
+			local puff = 1 + 2.3 * out3(bye)
 
 			-- СТЕНА ВЕТРА
 			local cramped = 1 -- в узкой шахте нижние ярусы не шире неё
@@ -535,30 +535,55 @@ return function(Fx, kit, lib, Swell, Rift)
 				Forms.give(b.q)
 			end
 			table.clear(blocks)
+			-- торнадо рухнул: воздух рвёт во все стороны, по земле уходит кольцо ветра, за ним второй толчок
+			Rift.rays(at + V(0, 5 * s, 0) + lens * 2 * s, wide * 2, LOW and 9 or 24)
+			Light.ripple(Rift.behind(at + V(0, 6 * s, 0)), 3 * s, wide * 2.2, 0.5 * s, WHITE, 0.4)
+			Light.ripple(CF(at + V(0, 0.5, 0)), 3 * s, wide * 2.6, 0.45 * s, WHITE, 0.55)
+			do
+				local ring = { hold("surf", WIND, SMOOTH), hold("surfedge", SKY, SMOOTH), hold("surffoam", PALE, SMOOTH) }
+				local a = rng:NextNumber(0, TAU)
+				Forms.act(0.6, ring, function(tt, k)
+					local r = (3 + (wide * 1.9 - 3) * out3(k)) / 0.86
+					local tall = 6 * s ^ 0.5 / 0.33 * math.min(1, tt / 0.08) * (1 - k ^ 1.5) + 0.05
+					for _, h in ring do
+						Forms.put(h, CF(at + V(0, lift * ss(3, 9, r), 0)) * ANG(0, a + 1.4 * k, 0), V(r, tall, r)) -- из ямы поднимается на её край
+					end
+				end)
+			end
+			when(0.17, function()
+				if alive(rig) then
+					Swell.dust(at, LOW and 5 or 12, wide * 1.1, 26, 4.6, color:Lerp(WHITE, 0.3))
+					jolt(0.8, at)
+					if focus then
+						Cine.punch(6)
+					end
+				end
+			end)
 			local tip = rig:bisTip(1)
 			local hit = ground((tip and tip.Position or at + c.dir * 6) + V(0, 2, 0))
-			Light.flare(hit + V(0, 0.8, 0), 9 * s, BLUE, 0.2)
-			kit.light(at + V(0, 5, 0), LAMP, 46, 4.4, 0.35)
+			Light.flare(hit + V(0, 0.8, 0), 13 * s, BLUE, 0.26)
+			kit.light(at + V(0, 5, 0), LAMP, 56, 5.4, 0.4)
 			when(0.12, function()
 				kit.light(at + V(0, 9, 0), LAMP, 44, 2.4, 1.1)
 			end)
 			if focus then
-				Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.09)
-				Cine.punch(12)
-				Cine.roll(1.5)
-				Cine.hold(7, 0.7)
-				Cine.quake(0.6 * SOFT, 0.5)
+				Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.12)
+				Cine.punch(16)
+				Cine.roll(1.8)
+				Cine.hold(9, 0.8)
+				Cine.quake(0.9 * SOFT, 0.7)
 			end
-			jolt(1.3, at)
+			jolt(1.5, at)
 			Fx.heroSound(heroId, "h2", at)
 			when(0.2, function()
 				Fx.heroSound(heroId, "r2", at)
 			end)
-			-- торнадо больше нет. От ямы наружу уходит одна волна по самой земле, дно остаётся ломаным и садится на место.
+			-- торнадо больше нет. От ямы наружу уходят две волны по самой земле, дно остаётся ломаным и садится на место.
 			-- Каменных зубцов и глыб, которые появлялись и пропадали, нет: владелец просил убрать (2026-12-24)
-			Swell.run({ at = at, rows = LOW and 4 or 6, life = 2.2, rig = rig, tall = S.Cell * 3, calm = 1.25, clear = true, pale = 0.4, rim = 0.4, move = function(col, tt)
+			Swell.run({ at = at, rows = LOW and 4 or 7, life = 2.2, rig = rig, tall = S.Cell * 3, calm = 1.25, clear = true, pale = 0.4, rim = 0.4, move = function(col, tt)
 				local x = col.far - 6 - 46 * tt
-				local bump = math.exp(-(x / 4.5) ^ 2) * 5.5 * (1 - col.far / 50)
+				local x2 = x + 10 -- вторая идёт следом, пониже
+				local bump = (math.exp(-(x / 4.5) ^ 2) * 8.5 + math.exp(-(x2 / 4) ^ 2) * 4.5) * (1 - col.far / 56)
 				local late = tt - (col.far - 6) / 46
 				local sit = 1 - ss(0.9 + 0.5 * col.n, 1.6 + 0.4 * col.n, tt)
 				local bowl = 1 - ss(6, wide + 3, col.far)
@@ -569,9 +594,9 @@ return function(Fx, kit, lib, Swell, Rift)
 			Rift.floor(at, wide * 1.5, { n = LOW and 10 or 14, life = 1.8, wide = 0.75, hole = 0.3, tint = BLUE })
 			do
 				local back = at - lens * 5 * s + V(0, 8.5 * s + lift * (1 - steep), 0) -- из ямы трещина поднимается на её край. Смотрят сверху: остаётся ниже, иначе уйдёт за экран
-				Rift.star(Rift.behind(back), wide * 1.45, { tint = BLUE, life = 0.95, snap = 0.3, panes = 11, push = lens * 12, floor = at.Y + 0.4 })
+				Rift.star(Rift.behind(back), wide * 2, { tint = BLUE, life = 1.1, snap = 0.34, panes = 18, push = lens * 20, floor = at.Y + 0.4 })
 			end
-			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 6 or 12, r = wide * 0.55, speed = 34, size = 1.3 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.3, open = true })
+			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 7 or 16, r = wide * 0.55, speed = 50, size = 1.35 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.3, open = true })
 			Swell.dust(at, LOW and 7 or 16, wide * 0.7, 20, 4.4, tint)
 			Swell.dust(at, LOW and 4 or 9, wide * 1.25, 12, 3.6, tint)
 		end)
