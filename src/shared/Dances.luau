@@ -184,9 +184,9 @@ return function(Rig, tools)
 	function DANCES.rain(w, e, self)
 		local body = { y = -0.05, lean = 0.02, head = -0.12, tw = 0.1, aL = -0.12, oL = 0.16, eL = 0.24, iL = 0.2, lL = 0.14, lR = -0.12, sL = 0.12, sR = 0.14, heat = 1 }
 		local low = with(body, { y = -0.1, lean = 0.12, head = -0.3, tw = 0.24, aR = 0.2, oR = 0.34, eR = 0.35, xR = 0.5, heat = 0.7 })
-		local lift = with(body, { aR = 1.55, oR = 0.62, eR = 0.3, xR = 0.9, head = 0.05, tw = 0.2 })
-		local high = with(body, { y = 0.02, lean = -0.1, head = 0.3, tw = 0.26, aR = 2.8, oR = 0.52, eR = 0, xR = 0.9, aL = -0.2, oL = 0.24 })
-		local fist = with(high, { y = 0.04, lean = -0.16, head = 0.34, tw = 0.38, aR = 2.95, oR = 0.42, eR = 0.45, xR = 0 })
+		local lift = with(body, { aR = 1.6, oR = 1.0, eR = 0.25, xR = 0.9, head = 0.05, tw = 0.2 })
+		local high = with(body, { y = 0.02, lean = -0.1, head = 0.3, tw = 0.26, aR = 2.62, oR = 0.95, eR = 0, xR = 0.9, aL = -0.2, oL = 0.24 })
+		local fist = with(high, { y = 0.04, lean = -0.16, head = 0.34, tw = 0.38, aR = 2.85, oR = 0.8, eR = 0.5, xR = 0 })
 		local drop = with(body, { y = -0.24, lean = 0.3, head = -0.12, tw = -0.34, aR = 0.42, oR = 0.24, eR = 0.05, xR = 0, aL = -0.42, oL = 0.4, lL = 0.34, lR = -0.3 })
 		return dance({
 			chain = "arm", hit = e, tool = "fistR", quiet = true, free = e + 0.45, hits = { { e, 0.08, 1.8 } }, steps = { { e, "L", 1.6 } },
@@ -194,7 +194,7 @@ return function(Rig, tools)
 			K(0, stand(self)),
 			K(w * 0.42, low),
 			K(w, lift),
-			K(w + (e - w) * 0.45, with(high, { aR = 2.5, oR = 0.6, eR = 0.08, head = 0.22, lean = -0.05 })),
+			K(w + (e - w) * 0.45, with(high, { aR = 2.4, oR = 1.0, eR = 0.06, head = 0.22, lean = -0.05 })),
 			K(e - 0.42, high),
 			K(e - 0.09, fist, "slow"),
 			K(e, drop, "snap"),

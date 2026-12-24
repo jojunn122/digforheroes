@@ -269,8 +269,9 @@ return function(Fx, kit, lib)
 		local rel = s.last and Vector3.zero or flat(land - c.base.p)
 		-- падает у самого героя, со стороны экрана: мельче, чтобы не закрыть его
 		local near = flat(land - v.feet)
-		if not s.last and near.Magnitude < 11 and near:Dot(v.away) < 3 then
-			size *= 0.5
+		local close = not s.last and near.Magnitude < 11 and near:Dot(v.away) < 3
+		if close then
+			size *= 0.42
 		end
 		local own = rel.Magnitude < c.R * 1.1
 		local room = math.clamp(kit.room(land + V(0, 2, 0), 60), 12, 54)
@@ -309,6 +310,13 @@ return function(Fx, kit, lib)
 				return
 			end
 			local p = goal()
+			local d = (p - top).Unit
+			local glare, long = Light.line("glow", { bright = 1.6 }), size * (s.last and 2.8 or 3.6)
+			Forms.act(0.2, { glare }, function(_, q)
+				-- втягивается в глыбу, а не висит над ней
+				local at = goal() + d * size * 0.4
+				Light.put(glare, at, at - d * long * (1 - q) ^ 1.5, size * 1.9 * (1 - 0.6 * q), size * 0.4, glow(0.7 - 0.2 * q), 0.05 + 0.75 * q, 1)
+			end)
 			if s.last then
 				-- жерло забито: сжался, трещины добела
 				c.sv -= 5.5
@@ -331,7 +339,7 @@ return function(Fx, kit, lib)
 			local ring = hold("gush1", ORG)
 			local flatWay = ANG(0, rnd(0, TAU), 0)
 			Forms.act(0.42, { ring }, function(_, q)
-				local z = size * (0.45 + 0.3 * out3(q))
+				local z = size * (0.45 + 0.3 * out3(q)) * (close and 0.6 or 1)
 				Forms.put(ring, CF(goal() - V(0, size * 0.25, 0)) * flatWay, V(z, size * 0.55 * math.sin(math.min(1, q * 1.15) * math.pi) + 0.05, z))
 				Forms.paint(ring, glow(0.8 - 0.6 * q))
 			end)
@@ -341,7 +349,7 @@ return function(Fx, kit, lib)
 			-- сидит в склоне до конца, остывает и уходит вместе с ним
 			local keep = v.till + 0.5 - v.t
 			if not own then
-				keep = math.min(keep, 1.6)
+				keep = math.min(keep, close and 0.7 or 1.6)
 			end
 			Forms.act(keep, { b.h, b.hot }, function(t, q)
 				local seat = goal() - V(0, size * (own and 0.18 or 0.05), 0)
@@ -415,7 +423,8 @@ return function(Fx, kit, lib)
 		local room = kit.room(c.top + V(0, 1, 0), 60)
 		column(c, math.min(30 * math.max(0.7, size), room), 1.6, many(16, 6))
 		-- пробку разнесло
-		crumbs(c.top, many(8, 3), 2 * size, 34, 44, 2.6 * size, COAL, BASALT, g.Y)
+		crumbs(c.top + V(0, 1.5 * size, 0), many(6, 4), 2.6 * size, 30, 40, 4.6 * size, COAL, BASALT, g.Y)
+		crumbs(c.top, many(8, 2), 2 * size, 40, 48, 1.8 * size, COAL, BASALT, g.Y)
 		smoke(c.top + V(0, 6 * size, 0), many(8, 3), 4.5 * size, 16, 1.9)
 		-- весь свет за вулканом: чёрный силуэт на вспышке
 		local rear = c.top + v.away * 6 * size + V(0, 3 * size, 0)
@@ -473,9 +482,12 @@ return function(Fx, kit, lib)
 		local turn = ANG(0, rnd(0, TAU), 0)
 		Forms.act(stay, { pud, crust }, function(t)
 			local open, bye = out3(t / (wind * 0.9)), ss(stay - 0.6, stay, t)
-			Forms.put(pud, CF(base.p + V(0, 0.03, 0)) * turn, V(r * open, 0.3, r * open))
-			Forms.paint(pud, glow(0.42 + 0.3 * open - 0.65 * bye))
-			Forms.put(crust, CF(base.p + V(0, 0.08, 0)) * turn, V(r * 1.06 * open, (0.55 + 0.4 * bye) * (1 - 0.9 * ss(0.9, 1, t / stay)), r * 1.06 * open))
+			-- к концу почернела, съёжилась и ушла в землю
+			local gone = ss(stay - 0.35, stay, t)
+			local wide, y = r * open * (1 - 0.35 * gone), -0.75 * gone
+			Forms.put(pud, CF(base.p + V(0, 0.03 + y, 0)) * turn, V(wide, 0.3, wide))
+			Forms.paint(pud, glow((0.42 + 0.3 * open) * (1 - bye)))
+			Forms.put(crust, CF(base.p + V(0, 0.08 + y, 0)) * turn, V(wide * 1.06, 0.55 + 0.3 * bye, wide * 1.06))
 		end)
 		Forms.cracks(feet, many(8, 5), r * 1.4, wind + 1.8, COAL, ORG)
 		if focus then
@@ -522,7 +534,7 @@ return function(Fx, kit, lib)
 			end
 			-- небо одной плавной кривой: темнеет, пока он тянет руку, в тишине почти ночь, к концу рассвет
 			if v.focus then
-				local k = (0.58 * ss(0, v.wind, t) + 0.2 * ss(v.E - 0.6, v.E - 0.25, t) - 0.16 * ss(v.E + 0.5, v.E + 1.3, t)) * (1 - ss(v.till - 0.4, v.till + 1.1, t))
+				local k = (0.58 * ss(0, v.wind, t) + 0.15 * ss(v.E - 0.6, v.E - 0.25, t) - 0.12 * ss(v.E + 0.5, v.E + 1.3, t)) * (1 - ss(v.till - 0.4, v.till + 1.1, t))
 				Cine.night(k, 0.1, DARK)
 			end
 			if t >= v.E and not v.boom and v.final then

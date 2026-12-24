@@ -1993,7 +1993,7 @@ def stage(k, seed):
     ring = lambda y, q: [(cos(TAU * j / 12) * q * (1 + 0.03 * sin(j * 2.6 + y * 9)), y, sin(TAU * j / 12) * q * (1 + 0.03 * sin(j * 2.6 + y * 9))) for j in range(12)]
     top = y1 - 0.06
     add(f"hearth{k}", skin([ring(y0 + (top - y0) * i / 3, CONE(y0 + (top - y0) * i / 3) + 0.012) for i in range(4)] + [ring(top + 0.012, CONE(top) * 0.7)]),
-        simple=[(cos(a) * CONE(y0) * 0.45, y0, sin(a) * CONE(y0) * 0.45, cos(a) * CONE(top) * 0.4, top, sin(a) * CONE(top) * 0.4, CONE((y0 + top) / 2) * 1.1, CONE((y0 + top) / 2) * 0.9) for a in (0.4, 2.5, 4.6)])
+        simple=[(cos(a) * CONE(y0) * 0.45, y0, sin(a) * CONE(y0) * 0.45, cos(a) * CONE(top) * 0.4, top, sin(a) * CONE(top) * 0.4, CONE((y0 + top) / 2) * 0.62, CONE((y0 + top) / 2) * 0.62) for a in (0.4, 2.5, 4.6)])
 
 
 for i, q in enumerate((3, 12, 7)):
@@ -2054,11 +2054,12 @@ def bomb(name, seed, n):
             t += [(ma, a[j], a[q]), (mc, c[q], c[j]), (a[j], b[j], b[q]), (a[j], b[q], a[q]), (b[j], c[j], c[q]), (b[j], c[q], b[q])]
         out += solid(t)
         seg.append((*(q * 0.74 for q in m), *(q * 1.02 for q in m), far * 1.35, far * 1.35))
-    add(name, out, simple=seg)
+    # без сеток глыба это три бруска крест-накрест: их на экране бывает по дюжине
+    add(name, out, simple=[(-0.42, 0.05, 0, 0.42, -0.05, 0.05, 0.62, 0.7), (0, -0.42, 0.04, 0.06, 0.42, 0, 0.7, 0.6), (0.04, 0, -0.42, 0, 0.05, 0.42, 0.6, 0.66)])
     # жар внутри повторяет те же грани: шар торчал бы сквозь ближние плиты круглым глазом
     k = 0.9
     core = [[tuple(q * k for q in p) for p in f] for f in body if len(f) >= 3]
-    add(name.replace("bomb", "ember"), mesh(core), simple=[(-0.3, 0, 0, 0.3, 0, 0, 0.62, 0.62)])
+    add(name.replace("bomb", "ember"), mesh(core), simple=[(-0.36, 0, 0, 0.36, 0, 0, 0.74, 0.74)])
 
 
 bomb("bomb1", 3, 11)
