@@ -364,7 +364,7 @@ return function(Fx, kit, lib)
 				local at = V(c.X + e.off.X * wide, e.y, c.Z + e.off.Z * wide)
 				if e.hot then
 					-- один кусок на всю лужу не должен торчать из-под корки ярким ободком
-					local rim = LOW and 0.96 or 1.12
+					local rim = LOW and 0.84 or 1.12
 					Forms.put(e.hot, CF(at + V(0, 0.04, 0)) * turn, V(size * rim, 0.45 * (1 - bye), size * rim))
 					Forms.paint(e.hot, glow(heat - 0.14 * e.d + 0.04 * math.sin(t * 3 + e.seed)))
 				end
@@ -547,11 +547,26 @@ return function(Fx, kit, lib)
 		return b
 	end
 
+	-- корка на лету: плиты сначала сами раскалены докрасна, потом чернеют и становятся камнем. k: насколько остыла
+	local function chill(crust, hot, k)
+		if crust.stone then
+			return
+		end
+		Forms.paint(crust, glow(hot * (1 - k)):Lerp(COAL, ss(0.6, 1, k)))
+		if k >= 1 then
+			crust.stone = true
+			for _, q in crust.parts do
+				q.Material = BASALT
+			end
+		end
+	end
 	-- КУСОК ЛАВЫ: вылетел белым и вытянутым, по дороге обрастает коркой, упал лужицей
 	local function clot(p, v, size, floor)
 		local n = rng:NextInteger(1, 3)
-		local h, crust = hold("ember" .. n, WHITE), hold("bomb" .. n, COAL, BASALT)
+		local h, crust = hold("ember" .. n, WHITE), hold("bomb" .. n, ORG)
 		local rot, axis, w = ANG(rnd(0, TAU), rnd(0, TAU), 0), rng:NextUnitVector(), rnd(2, 6)
+		-- у каждого куска свой жар и своё время корки: вместе они не сливаются в одно жёлтое пятно
+		local hot, late = rnd(0.82, 1), rnd(0.34, 0.62)
 		Forms.act(3, { h, crust }, function(t, _, dt)
 			v -= V(0, 78 * dt, 0)
 			p += v * dt
@@ -572,16 +587,16 @@ return function(Fx, kit, lib)
 			local along = kit.look(p, v.Magnitude > 0.5 and v.Unit or V(0, 1, 0))
 			local cf, sz = along:Lerp(CF(p) * rot, ss(0.1, 0.6, t)), V(z, z, z * tall)
 			Forms.put(h, cf, sz)
-			Forms.paint(h, glow(1 - 0.32 * cool - 0.1 * t))
-			-- корка проступает изнутри наружу: сначала это сплошной жар, потом чёрный камень со щелями
-			Forms.put(crust, cf, sz * (0.6 + 0.38 * ss(0.34, 0.48, t)))
+			Forms.paint(h, glow(hot + (1 - hot) * (1 - ss(0.02, 0.12, t)) - 0.3 * cool * hot - 0.06 * t))
+			Forms.put(crust, cf, sz * 0.97)
+			chill(crust, hot * 0.86, ss(0.03, late, t))
 		end)
 	end
 
 	-- ГЛЫБА летит по дуге точно туда, где будет лужа
 	local function chunk(from, s, size, high, sec)
 		local to, look, n = ground(s.a), 0, rng:NextInteger(1, 3)
-		local h, crust = hold("ember" .. n, YEL), hold("bomb" .. n, COAL, BASALT)
+		local h, crust = hold("ember" .. n, YEL), hold("bomb" .. n, ORG)
 		local rot, axis = ANG(rnd(0, 6), rnd(0, 6), 0), rng:NextUnitVector()
 		local function arc(q)
 			return from:Lerp(to, q) + V(0, 4 * high * q * (1 - q), 0)
@@ -596,8 +611,9 @@ return function(Fx, kit, lib)
 			local z = size * (0.6 + 0.4 * ss(0, 0.2, q))
 			local cf = CF(pos) * CFrame.fromAxisAngle(axis, t * 6) * rot
 			Forms.put(h, cf, V(z * 1.15, z, z))
-			Forms.paint(h, glow(0.98 - 0.36 * q))
-			Forms.put(crust, cf, V(z * 1.15, z, z) * (0.6 + 0.38 * ss(0.42, 0.68, q)))
+			Forms.paint(h, glow(1 - 0.36 * q))
+			Forms.put(crust, cf, V(z * 1.15, z, z))
+			chill(crust, 0.8, ss(0.1, 0.95, q))
 		end)
 	end
 
@@ -760,7 +776,9 @@ return function(Fx, kit, lib)
 			for _, b in shapes do
 				if b.burn == 1 then
 					sec = b.t - s.t
-					chunk(mid, b, 3.6 * k * math.clamp(b.r / 3, 0.8, 1.25), rnd(6, 9) * k, sec)
+					-- глыба к ногам героя меньше: она пролетает прямо перед ним
+					local near = feet and flat(b.a - feet) < 6 and 0.6 or 1
+					chunk(mid, b, 3.6 * k * near * math.clamp(b.r / 3, 0.8, 1.25), rnd(6, 9) * k, sec)
 				end
 			end
 			-- весь свет за взрывом: чёрные плиты на вспышке
