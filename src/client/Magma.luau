@@ -787,7 +787,7 @@ return function(Fx, part, tween, Blade)
 	-- Dozen Cinders (растущий вулкан) тоже. Куски магмы и вздыбленные блоки у него общие с акулой
 	local Volcano = require(script.Parent.Volcano)(Fx, kit, {
 		ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, lie = lie,
-		gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+		raised = Shark.kit.raised, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
 		after = function(sec, fn)
 			Forms.act(1, {}, function()
 				fn()

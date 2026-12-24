@@ -38,9 +38,6 @@ return function(Fx, kit, lib)
 	local function slope(q)
 		return 1 - math.clamp((q - 0.2) / 0.8, 0, 1) ^ (1 / 1.7)
 	end
-	local function smoke(pos, n, size, up, life)
-		kit.puff(pos, n, { texture = kit.PUFF, color = SOOT, color2 = ASH, size = size, size2 = size * 2.6, tr = 0.35, life = life or 1.4, speed = 4, up = up })
-	end
 
 	---------------------------------------------------------------------------
 	-- ВУЛКАН. g: насколько вырос (пружина к want), sq: сжался или вытянулся от толчка, heat: жар в трещинах
@@ -288,7 +285,6 @@ return function(Fx, kit, lib)
 		local fall = s.last and s.t - s.fall - PLUG or s.t - s.fall
 		local b = boulder(size)
 		local tail, tip = Light.line("glow", { bright = 1.6, z = -0.5 }), Light.line("glow", { bright = 2.2 })
-		local puffAt = 0
 		if s.last then
 			top = c.top and V(c.top.X, land.Y + room + 6, c.top.Z) + v.away * 6 or top
 		end
@@ -306,11 +302,6 @@ return function(Fx, kit, lib)
 			local long = math.min((p - top).Magnitude + size, size * (s.last and 2.8 or 3.6))
 			Light.put(tail, p + d * size * 0.35, p - d * long, size * 1.9, size * 0.5, glow(0.56 + 0.1 * f), 0.05, 1)
 			Light.put(tip, p + d * size * 0.3, p - d * long * 0.55, size * 1.05, size * 0.1, glow(0.88), 0, 1)
-			puffAt -= dt
-			if puffAt <= 0 then
-				puffAt = LOW and 0.12 or 0.045
-				smoke(p - d * size * 1.2, 1, size * 0.55, 1, 0.8)
-			end
 		end)
 		v.bombs[i] = { b = b, land = land }
 		-- удар: глыба осталась в склоне, вулкан дрогнул и пошёл выше
@@ -398,6 +389,9 @@ return function(Fx, kit, lib)
 				local g = ground(p + V(0, 2, 0)) or V(p.X, floor, p.Z)
 				if g.Y < floor - 1.5 then
 					floor = g.Y
+				elseif lib.raised(g) then
+					crumbs(g + V(0, 2, 0), many(3, 1), size * 0.4, 9, 14, size * 0.4, COAL, BASALT, g.Y)
+					return true
 				else
 					local flat = ANG(0, rnd(0, TAU), 0)
 					Forms.stay("pud1", g + V(0, 0.05, 0), flat, V(size * 0.7, 0.3, size * 0.7), glow(0.55), 1.3, { grow = 0.1, mat = NEON })
@@ -596,7 +590,7 @@ return function(Fx, kit, lib)
 				q = v.lobs[v.up]
 			end
 			-- земля вспухает раньше первой глыбы: вулкан растёт всё время, пока идёт скилл
-			if t > v.wind + 0.2 and #v.cones == 0 and not v.cold then
+			if t > v.wind * 0.45 and #v.cones == 0 and not v.cold then
 				local s = v.lobs[1]
 				local aim = v.rig.aim and os.clock() - (v.rig.aimT or 0) < 0.6 and v.rig.aim or s.a - s.off
 				local c = owner(v, ground(aim) or aim, aim)
@@ -605,7 +599,8 @@ return function(Fx, kit, lib)
 				if stay > 0.9 then
 					heave(c.at, c.R * 1.9, function(d)
 						local m = d.Magnitude
-						local near = m < 0.1 and 0 or 1 - 0.6 * ss(0.1, 0.8, -d.Unit:Dot(v.away))
+						-- у ног героя не поднимаем: чуть приподнятый ряд виден одной прямой светящейся полосой
+						local near = m > 0.1 and -d.Unit:Dot(v.away) < 0.35 and 1 or 0
 						return m > c.R * 0.55 and m < c.R * 1.9 and (1.25 - 0.45 * m / c.R) * near or 0
 					end, v.feet, { high = 2.3 * c.size, lean = 0.26, life = stay, speed = 34, away = function(d)
 						return d.Unit

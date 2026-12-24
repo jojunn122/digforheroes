@@ -64,6 +64,20 @@ return function(Fx, kit, lib)
 	local function dust(pos, n, size, speed, color)
 		kit.puff(pos, n, { texture = kit.PUFF, color = color:Lerp(FUME, 0.4), color2 = color:Lerp(ASH, 0.6), size = size, size2 = size * 2.6, tr = 0.5, life = 0.9, speed = speed, up = 4 })
 	end
+	-- какие клетки сейчас подняты волной: лужа, упавшая туда, легла бы под блок и потом вынырнула
+	local lifted = {}
+	local function raised(p)
+		local C = S.Cell
+		for x = -0.4, 0.4, 0.8 do
+			for z = -0.4, 0.4, 0.8 do
+				local till = lifted[math.floor(p.X / C + x) .. "," .. math.floor(p.Z / C + z)]
+				if till and till > os.clock() then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	-- КУСОК МАГМЫ: чёрные грани, в щелях жар. Тяжёлый, крутится, упал: лепёшка с чёрной коркой и гаснущей серединой
 	local function gob(p, v, size, hot, floor, wake)
 		local form0 = rng:NextInteger(1, 3)
@@ -79,6 +93,9 @@ return function(Fx, kit, lib)
 				local g = ground(p + V(0, 2, 0)) or V(p.X, floor, p.Z)
 				if g.Y < floor - 1.5 then
 					floor = g.Y -- блок под ним сломали: летит дальше
+				elseif raised(g) then
+					crumbs(g + V(0, 2, 0), many(3, 1), size * 0.4, 9, 14, size * 0.5, COAL, BASALT, g.Y)
+					return true
 				else
 					local flat = ANG(0, rnd(0, TAU), 0)
 					Forms.stay("pud1", g + V(0, 0.05, 0), flat, V(size * 1.25, 0.3, size * 1.25), glow(hot - 0.1), 1.3, { grow = 0.1, mat = NEON })
@@ -172,6 +189,8 @@ return function(Fx, kit, lib)
 				local high, lean, yaw = o.high * force * rnd(0.75, 1.25), o.lean * force * rnd(0.75, 1.25), rnd(-0.08, 0.08)
 				local color, mat = b.Color, b.Material
 				local q, lit = box(color, mat), box(ORG, NEON)
+				local cell = math.floor(top.X / C) .. "," .. math.floor(top.Z / C)
+				lifted[cell] = os.clock() + o.life + wait
 				local own = {}
 				function own:give()
 					if b.Parent then
@@ -179,6 +198,7 @@ return function(Fx, kit, lib)
 					end
 					unbox(q)
 					unbox(lit)
+					lifted[cell] = nil
 				end
 				Forms.act(o.life + wait, { own }, function(t)
 					local u = t - wait
@@ -348,7 +368,7 @@ return function(Fx, kit, lib)
 		local k = math.clamp(rig.scale, 1, 1.5)
 		local v = {
 			rig = rig, t = 0, wind = wind, E = wind + last.t, R = last.r, k = k, dir = dir, heroId = heroId, focus = focus,
-			pos = feet, at = feet, y = feet.Y, vel = Vector3.zero, bank = 0, ring = 0, turn = math.atan2(dir.Z, dir.X) - 1.4, ph = rnd(0, TAU), mark = nil, drip = 0, seen = {}, weave = rnd(0, TAU),
+			pos = feet, at = feet, y = feet.Y, vel = Vector3.zero, bank = 0, ring = 0, turn = math.atan2(dir.Z, dir.X) - 1.4, ph = rnd(0, TAU), mark = nil, drip = 0, seen = {}, laid = {}, weave = rnd(0, TAU),
 		}
 		mouthpool(v, feet)
 		table.insert(list, v)
@@ -416,14 +436,15 @@ return function(Fx, kit, lib)
 		local down = dive * dive
 		local wave = math.sin(v.ph)
 		-- режет слаломом: со спины плавник то одним боком, то другим, а не ребром
-		v.weave += dt * 5.6
-		local sway = free * (1 - v.ring) * (1 - dive)
+		-- в нырке поворот замирает: плавник тонет прямо там, где резал, и край траншеи не делит акулу на две
+		v.weave += dt * 5.6 * (1 - dive) ^ 2
+		local sway = free * (1 - v.ring)
 		local side = math.sin(v.weave) * 2.3 * k * sway
 		-- ребром к экрану он узкий, как рог: в этот миг он сильнее накренён. Ускорять поворот нельзя: плавник перекидывает рывком
 		local yaw = math.cos(v.weave)
 		local calm = 1 - dive
 		local B = CFrame.lookAt(V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z), V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z) + v.dir)
-			* CF(side, 0, 0) * ANG(-0.75 * math.sin(dive * math.pi * 0.5) + 0.03 * math.sin(v.ph * 0.5), -0.85 * yaw * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.27 * math.sin(v.weave) * sway + 0.2 * ss(0, 0.9, dive))
+			* CF(side, 0, 0) * ANG(-0.3 * dive + 0.03 * math.sin(v.ph * 0.5), -0.85 * yaw * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.27 * math.sin(v.weave) * sway)
 		local home = KIND.home
 		local J = {}
 		for n in BACK do
@@ -451,6 +472,7 @@ return function(Fx, kit, lib)
 		if t > v.wind + 0.1 and dive < 0.5 and (not v.mark or (V(v.mark.X, 0, v.mark.Z) - V(gone.X, 0, gone.Z)).Magnitude > long * 0.82) then
 			local d = v.mark and flatDir(gone - v.mark) or v.dir
 			v.mark = gone
+			table.insert(v.laid, gone)
 			local floor = ground(gone) or gone
 			local soil, mat = kit.stuff(floor)
 			furrow(floor, d, 3.1 * k, long, soil, mat)
@@ -699,7 +721,7 @@ return function(Fx, kit, lib)
 			end
 			-- небо: весь скилл темнее (на солнце жар в щелях бледный), к прыжку почти ночь, потом рассвет. Одна плавная кривая, без ступенек
 			if v.focus then
-				local k = (0.58 * ss(0, 0.25, t) + 0.18 * ss(v.E - RISE - HUSH - 0.34, v.E - RISE, t)) * (1 - ss(v.E + 0.45, v.E + 1.9, t))
+				local k = (0.58 * ss(0, 0.25, t) + 0.18 * ss(v.E - RISE - HUSH - 0.34, v.E - RISE, t)) * (1 - ss(v.E + 0.12, v.E + 1.5, t))
 				Cine.night(k, 0.1, hex("1C0705"))
 			end
 			-- ушла вглубь: ряды блоков по кругу вздрагивают от края к середине, туда, где она выйдет
@@ -707,6 +729,12 @@ return function(Fx, kit, lib)
 				v.near = true
 				local g = V(feet.X, feet.Y, feet.Z)
 				heave(g, v.R * 2, function(d)
+					-- вдоль борозды не трогаем: там лежат лава и лужи, поднятый блок спрятал бы их
+					for _, m in v.laid do
+						if V(g.X + d.X - m.X, 0, g.Z + d.Z - m.Z).Magnitude < 10 then
+							return 0
+						end
+					end
 					return d.Magnitude < v.R * 2 and 1 or 0
 				end, nil, { high = 1.1 * v.k, lean = 0.1, life = 0.34, speed = v.R * 2 / 0.1, inward = true, quiet = true, away = function(d)
 					return d.Magnitude > 1 and -d.Unit or v.dir
@@ -733,6 +761,6 @@ return function(Fx, kit, lib)
 		return #list
 	end
 	-- общее с вулканом (Volcano.luau): кусок магмы, вздыбленные блоки, жар, крошка и пыль
-	Shark.kit = { gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
+	Shark.kit = { raised = raised, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
 	return Shark
 end
