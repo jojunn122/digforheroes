@@ -3,7 +3,7 @@
 -- Замах: он тянет небо за нити к своему кулаку. Удар: трещина бежит от кулака вверх, и небо лопается там, где он его натянул.
 -- ready: замах, burst: удар и всё после него. Время общее с сервером, из SkillShapes: S.SkyOpen рука собралась, S.SkyShut сжалась, S.orbAt(far, доля пути) полёт, S.SkyAgain второй толчок, S.SkyFree кулак рассыпался.
 -- Место кулака в любой миг считает одна функция pose: по ней живут осколки, хвост из обломков, кольца и волна по земле (Swell).
--- Формы из FxSkyMesh: sky1..50 (осколки руки, ноль у всех общий), skycore1, 2 (темнота в щелях), skyrim1 (контур сжатого кулака), skyhole1 (дыра в небе), skyprint1 (вмятина).
+-- Формы из FxSkyMesh: sky1..50 (осколки руки, ноль у всех общий), skyarm1..4 (контур колец предплечья), skycore1, 2 (темнота в щелях), skyrim1 (контур сжатого кулака), skyhole1 (дыра в небе), skyprint1 (вмятина).
 -- Осколки светятся сами и цвета настоящего дневного неба с облаками: ночью это окно в день, а не лёд.
 return function(Fx, kit, lib, Swell)
 	local Sky = {}
@@ -278,9 +278,9 @@ return function(Fx, kit, lib, Swell)
 	end
 
 	---------------------------------------------------------------------------
-	-- НЕБО ЛОПНУЛО: трещина бежит от кулака вверх, там паутина на полнеба и чёрная дыра, откуда тянется рука. Зарастает, когда рука ушла вниз
-	-- low: на сколько герой уже провалился, небо едет вместе с ним. shutAt: когда дыра закрывается
-	local function crackle(face0, R, from, low, shutAt)
+	-- НЕБО ЛОПНУЛО: трещина бежит от кулака вверх, там паутина на полнеба и чёрная дыра, откуда тянется рука. Зарастает, когда осколки вернулись
+	-- low: на сколько герой уже провалился, небо едет вместе с ним. shutAt: когда дыра закрывается, thin: когда тонкие трещины гаснут
+	local function crackle(face0, R, from, low, shutAt, thin)
 		local lines, list = {}, {}
 		local function line(a, b, t0, w, root)
 			local h = Light.line("solid", { bright = 1.6, z = 0.1, n = 1 })
@@ -342,7 +342,7 @@ return function(Fx, kit, lib, Swell)
 			local bye = ss(shutAt - 0.05, life, t)
 			for _, l in lines do
 				local on = math.clamp((front - l.from) * 4, 0, 1)
-				local gone = l.root and ss(0.2, 0.5, t) or bye
+				local gone = l.root and ss(0.2, 0.5, t) or l.from > 0.6 and math.max(bye, ss(thin, thin + 0.5, t) * (LOW and 1 or 0.45)) or bye
 				local w = l.w * (1 + 1.2 * math.exp(-t * 14)) * (1 - ss(0, 1, gone * 1.7 - 0.7 * (1 - l.from)))
 				if on > 0 and w > 0.004 then
 					Light.put(l.h, face * l.a, face * l.a:Lerp(l.b, on), w, w * 0.7, WHITE:Lerp(ICE, ss(0.1, 0.4, t)), 0.02 + 0.5 * gone)
@@ -400,24 +400,21 @@ return function(Fx, kit, lib, Swell)
 		if room < 14 then
 			P.big = math.min(P.big, 1.2)
 		end
-		-- рука висит над серединой пути, костяшками вниз
+		-- дыра в небе почти над целью, рука идёт из неё по прямой в цель
+		P.R = (drop and 1.05 or 1.25) * L
 		if drop then
-			P.at = feet + f * 1.05 * L + V(0, 1.1 * L, 0)
-			P.dig = (-UP - f * 0.3 + right * 0.12).Unit
+			P.web = feet + f * 1.35 * L + V(0, 1.75 * L, 0) + right * 0.1 * L
 		elseif P.wall then
-			P.at = feet + f * math.min(gap * 0.45, 0.9 * L) + V(0, 1.12 * L, 0)
-			P.dig = (d - UP * 0.15).Unit
+			P.web = feet + f * math.min(gap * 0.4, 0.9 * L) + V(0, 1.6 * L, 0)
 		else
-			P.at = feet + f * math.clamp(gap * 0.5, 0.75 * L, 1.5 * L) + V(0, 1.16 * L, 0)
-			P.dig = (-UP + f * 0.1 + right * 0.1).Unit
+			P.web = V(P.goal.X, math.max(P.goal.Y, feet.Y) + 2.2 * L, P.goal.Z) - f * 0.3 * L - right * 0.16 * L
 		end
-		P.axis = (P.dig + f * 0.12):Lerp(P.dig, 0.4).Unit
-		-- паутина за рукой, лицом к экрану
-		P.R = (drop and 1.05 or 1.3) * L
-		P.web = P.at - P.axis * 0.5 * L + f * 0.35 * L
+		P.dig = (P.goal - P.web).Unit
+		P.axis = P.dig
+		P.at = P.web + P.axis * 0.6 * L
 		local view = (P.web - cam.Position).Unit
 		view = view:Dot(f) > 0.05 and view or f
-		P.face0 = CFrame.lookAt(P.web, P.web + view:Lerp(f, 0.35))
+		P.face0 = CFrame.lookAt(P.web, P.web + view:Lerp(f, 0.35):Lerp(-P.axis, 0.25))
 		return P
 	end
 
@@ -438,7 +435,7 @@ return function(Fx, kit, lib, Swell)
 		local sink = 0
 		crackle(P.face0, P.R, from, function()
 			return sink
-		end, T0 + 0.12)
+		end, over + 0.62, T0)
 		Light.flare(from + P.f * 0.5, 5 * k, ICE, 0.16, { long = 0.5 })
 		Light.ripple(CFrame.lookAt(from, P.web) * ANG(PI / 2, 0, 0), 0.6 * k, 5 * k, 0.3 * k, WHITE, 0.26)
 		if focus then
@@ -565,9 +562,21 @@ return function(Fx, kit, lib, Swell)
 		local tail = {}
 		for j = 1, many(8, 3) do
 			local a = j * 2.4
-			local e = { a = a, off = 0.2 + 0.11 * (j % 3), back = 1.7 + 0.9 * (j / many(8, 3)) ^ 1.3, z = rng:NextNumber(0.55, 0.8) * (1 - 0.6 * j / many(8, 3)), tip = rng:NextUnitVector(), h = hold("glass" .. rng:NextInteger(1, Forms.glass), sky(0.7 + 0.3 * rng:NextNumber(), rng:NextNumber() < 0.3 and 0.6 or 0), NEON) }
+			local home = P.face0 * (V(math.cos(a), math.sin(a), 0) * P.R * 0.5)
+			local e = { turn = a, a = home, rot = P.face0.Rotation, off = 0.2 + 0.11 * (j % 3), back = 1.7 + 0.9 * (j / many(8, 3)) ^ 1.3, size = rng:NextNumber(0.55, 0.8) * (1 - 0.6 * j / many(8, 3)), z = L * 0.4, tip = rng:NextUnitVector(), h = hold("glass" .. rng:NextInteger(1, Forms.glass), sky(0.7 + 0.3 * rng:NextNumber(), rng:NextNumber() < 0.3 and 0.6 or 0), NEON) }
 			tail[j] = e
 			table.insert(list, e.h)
+		end
+		-- кольцо n предплечья: сколько его уже вышло из дыры
+		local RINGS = { [0] = 0.8, 1.2, 1.66, 2.18 }
+		local function outOf(n, t, cf, z0)
+			local p = cf * V(-0.045 * z0, 0.03 * z0, RINGS[n] * z0)
+			return ss(-0.22 * L, 0.1 * L, (p - P.web - V(0, sink, 0)):Dot(P.dig))
+		end
+		local arms = {}
+		for n = 0, LOW and 2 or 3 do
+			arms[n] = hold("skyarm" .. n + 1, TINT, NEON)
+			table.insert(list, arms[n])
 		end
 		local function paint(i, color)
 			if info[i].was ~= color then
@@ -575,18 +584,17 @@ return function(Fx, kit, lib, Swell)
 				Forms.paint(info[i].h, color)
 			end
 		end
-		-- осколок уходит вверх, в небо: сначала медленно, потом всё быстрее
-		local function ascend(e, dt, n, size, h)
-			if not e.v then
-				local out = e.p - (P.goal + V(0, 0.4 * L, 0))
-				e.v = V(out.X, 0, out.Z) * rng:NextNumber(0.5, 1.1) + V(0, rng:NextNumber(1, 5), 0)
-				e.w = rng:NextNumber(1.5, 3.5)
-			end
-			e.v += V(0, 58 * dt * math.min(1, n * 3), 0)
-			e.p += e.v * dt
-			e.r = ANG(e.tip.X * e.w * dt, e.tip.Y * e.w * dt, e.tip.Z * e.w * dt) * e.r
-			Forms.put(h, CF(e.p) * e.r, size * math.max(0.01, 1 - ss(0.35, 1, n)))
-			Forms.fade(h, 0.6 * ss(0.5, 1, n))
+		-- осколок уходит обратно вверх и встаёт на своё место в небе: дыра зарастает ими же
+		local function ascend(e, n, size, h)
+			local q = math.clamp(n / 0.62, 0, 1)
+			local u = q * q * (3 - 2 * q)
+			local home = e.a + V(0, sink, 0)
+			e.out = e.out or (e.p - P.goal) * V(0.35, 0, 0.35) * rng:NextNumber(0.6, 1.3) + V(0, L * 0.3, 0)
+			local p = e.p:Lerp(e.p + e.out, u):Lerp((e.p + e.out):Lerp(home, u), u)
+			local rot = e.r:Lerp(e.rot, u) * ANG(e.tip.X * 3 * q * (1 - q), e.tip.Y * 3 * q * (1 - q), 0)
+			local bye = ss(0.62, 0.95, n)
+			Forms.put(h, CF(p) * rot, size:Lerp(V(e.z, e.z, L * 0.1), u) * math.max(0.01, 1 - 0.3 * bye))
+			Forms.fade(h, bye)
 		end
 		Forms.act(over + 1.25, list, function(t, _, dt)
 			follow(t, dt)
@@ -599,10 +607,22 @@ return function(Fx, kit, lib, Swell)
 					continue
 				end
 				if t >= e.free then
-					ascend(e, dt, t - e.free, now, h)
+					ascend(e, t - e.free, now, h)
 					continue
 				end
 				-- кулак сжимается от указательного к мизинцу, большой палец ложится последним
+				if e.g == 4 then
+					local shown = outOf(e.n, t, cf, z0)
+					if shown < 0.02 then
+						Forms.put(h, HIDE, Vector3.one)
+						e.p, e.r = P.web, cf.Rotation
+						continue
+					end
+					local goal = cf * CF(e.mid * now)
+					Forms.put(h, goal, now * shown)
+					e.p, e.r = goal.Position, goal.Rotation
+					continue
+				end
 				local w = e.g == 3 and 0.05 or 0.014 * e.n + (e.g == 2 and 0 or 0.008)
 				local open = 1 - ss(S.SkyOpen + w, S.SkyShut - 0.05 + w, t)
 				local goal = cf * joint(e, open) * CF(e.mid * now)
@@ -630,13 +650,13 @@ return function(Fx, kit, lib, Swell)
 					continue
 				end
 				local n = t - over - 0.05 - 0.012 * j
-				local size = e.z * z0
+				local size = e.size * z0
 				if n > 0 then
-					ascend(e, dt, n, V(size, size, size), e.h)
+					ascend(e, n, V(size, size, size), e.h)
 					continue
 				end
 				local stretch = 1 + 0.5 * ss(T0, HIT, t) - 0.62 * ss(HIT, HIT + 0.14, t)
-				local a = e.a + t * 1.1
+				local a = e.turn + t * 1.1
 				local come = 1 + 1.4 * (1 - ss(born, born + 0.2, t))
 				local p = cf * (V(math.cos(a) * e.off * come, math.sin(a) * e.off * come, 1.6 + (e.back - 1.6) * stretch) * z0)
 				e.p, e.r = p, cf.Rotation * ANG(e.tip.X * 3 + t * e.tip.Y * 2, e.tip.Y * 3 + t * 1.3, a)
@@ -653,6 +673,11 @@ return function(Fx, kit, lib, Swell)
 			-- контур: белый в щелчке и в ударе, потом тёмный, как трещина в небе: пальцы видно по отдельности
 			Forms.paint(rim, TINT:Lerp(WHITE, math.min(1, snap * 1.3)))
 			Forms.fade(rim, 0)
+			for n, h in arms do
+				local shown = broke and 0 or outOf(n, t, cf, z0)
+				Forms.put(h, shown > 0.02 and cf * CF(V(-0.045, 0.03, RINGS[n]) * z0) * CF(V(0.045, -0.03, -RINGS[n]) * z0 * shown) or HIDE, now * math.max(0.02, shown))
+				Forms.paint(h, TINT:Lerp(WHITE, math.min(1, snap * 1.3)))
+			end
 		end)
 		when(S.SkyShut, function()
 			local cf = pose(S.SkyShut)
