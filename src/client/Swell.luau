@@ -4,7 +4,7 @@
 -- Третье число от move, lay: верх столба отломился по линии земли и валится наружу, как стена (0 стоит, 1.5 лежит, больше: уходит под землю).
 -- seams = { n, charge }: белый свет в щелях. Горит там, где соседние блоки разошлись по высоте, а между двумя высокими столбами идёт трещиной вверх. charge(место, время) -> 0..1: сколько света в щели и без волны.
 -- Рядом с героем и у самой камеры земля не ходит. Сундуки, табличка руды и ворота стоят как стояли. Пол арены цельный: там поднимаются плиты того же цвета.
--- Здесь же мелочи, общие для скиллов Hodrek: rocks, dust, when, hold, fissure.
+-- Здесь же мелочи, общие для скиллов Hodrek: rocks, dust, rays, when, hold, shade.
 return function(Fx, kit, lib)
 	local Swell = {}
 	local Forms, Drop, Light = Fx.Forms, Fx.Drop, Fx.Light
@@ -44,10 +44,31 @@ return function(Fx, kit, lib)
 			kit.puff(pos + d * r + V(0, size * 0.25, 0), 2, { texture = kit.PUFF, color = color:Lerp(WHITE, 0.25), color2 = color:Lerp(NIGHT, 0.3), size = size * 0.7, size2 = size * 1.8, tr = 0.55, life = 1.1, speed = speed, up = 2 })
 		end
 	end
-	-- камни. o: n, r (откуда), speed, size, up (от, до), slab (доля плит), life, g
+	-- столбики света из щелей вокруг удара: вылетают вверх и тают. r: на каком круге, high: высота
+	function Swell.rays(pos, n, r, high, wide)
+		local lines, info = {}, {}
+		for i = 1, n do
+			lines[i] = Light.line("solid", { bright = 1.6 })
+			info[i] = { p = pos + round((i + rng:NextNumber(-0.35, 0.35)) / n * TAU) * r * rng:NextNumber(0.75, 1.25), h = high * rng:NextNumber(0.45, 1.1), at = rng:NextNumber(0, 0.07) }
+		end
+		Forms.act(0.62, lines, function(t)
+			for i, h in lines do
+				local e = info[i]
+				local q = math.clamp((t - e.at) / 0.5, 0, 1)
+				local up = 1 - (1 - q) ^ 3
+				Light.put(h, e.p + V(0, e.h * up * 0.9 * q, 0), e.p + V(0, e.h * up + 0.01, 0), wide * (1 - q), 0.02, WHITE, 0.6 * q, 0.6 + 0.4 * q)
+			end
+		end)
+	end
+	-- камни. o: n, r (откуда), speed, size, up (от, до), slab (доля плит), life, g, open: не лететь в сторону камеры, герой остаётся на виду
 	function Swell.rocks(pos, color, mat, o)
+		local cam = o.open and workspace.CurrentCamera
+		local lens = cam and lib.flatDir(cam.CFrame.Position - pos)
 		for i = 1, o.n do
 			local d = round((i + rng:NextNumber(-0.4, 0.4)) / o.n * TAU + (o.turn or 0))
+			if lens and d:Dot(lens) > 0.25 then
+				continue
+			end
 			local v = (d + UP * rng:NextNumber((o.up or { 0.5, 1.5 })[1], (o.up or { 0.5, 1.5 })[2])) * o.speed * rng:NextNumber(0.6, 1.15)
 			local s = o.size * rng:NextNumber(0.5, 1.6)
 			local flat = rng:NextNumber() < (o.slab or 0)
@@ -224,6 +245,16 @@ return function(Fx, kit, lib)
 					if not col.q then
 						col.q = lib.take("box", col.b.Color, 0, col.b.Material)
 						col.q.Size = V(C * 0.985, tall, C * 0.985)
+						col.tone = 0
+					end
+					-- гребень светлее земли: ночью видно, как катится волна. Ступенями, чтобы не красить каждый кадр
+					local tone = math.floor(math.clamp((y - 0.8) / 7, 0, 1) * (0.75 + 0.5 * col.n) * 6 + 0.5)
+					if tone ~= col.tone then
+						col.tone = tone
+						-- тот же цвет, только светлее: днём столб не сереет
+						local c = col.b.Color
+						local m, k = 1 / math.max(c.R, c.G, c.B, 0.4), tone / 8
+						col.q.Color = c:Lerp(Color3.new(math.min(1, c.R * m), math.min(1, c.G * m), math.min(1, c.B * m)), k):Lerp(WHITE, 0.22 * k)
 					end
 					if not col.on and col.own then
 						col.b.LocalTransparencyModifier = 1

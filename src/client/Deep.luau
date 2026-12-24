@@ -47,7 +47,7 @@ return function(Fx, kit, lib, Swell)
 		-------------------------------------------------------------------------
 		-- ЗАМАХ
 		if focus then
-			Cine.night(0.68, wind + FALL + 0.1, hex("0A1A33"))
+			Cine.night(0.68, wind + FALL + 1, hex("0A1A33")) -- с запасом: стоп-кадр держит рассвет, а ночь считает по обычным часам
 			-- светает, пока стена падает
 			when(wind + FALL + 0.05, function()
 				Forms.act(1, nil, function(_, k)
@@ -239,9 +239,10 @@ return function(Fx, kit, lib, Swell)
 			Light.flare(function()
 				return ground(at + V(0, 2, 0)) + V(0, 0.7, 0) -- земля под кулаками сломалась: свет падает вместе с ней
 			end, 6.5 * s, ICE, 0.2)
-			kit.light(at + V(0, 4, 0), WHITE, 44, 5, 0.4)
+			kit.light(at + V(0, 4, 0), WHITE, 48, 7, 0.5)
+			Swell.rays(g + V(0, 0.3, 0), LOW and 5 or 16, 9 * s, 13 * s, 0.45 * s)
 			Swell.dust(at, LOW and 7 or 15, 3.5 * s, 30, 3.4, color)
-			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4 })
+			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4, open = true })
 			jolt(1.3, at)
 			if focus then
 				-- стоп-кадр чуть позже касания: первая волна уже встала вокруг него

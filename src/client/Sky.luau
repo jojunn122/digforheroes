@@ -439,7 +439,7 @@ return function(Fx, kit, lib, Swell)
 		Light.flare(from + P.f * 0.5, 5 * k, ICE, 0.16, { long = 0.5 })
 		Light.ripple(CFrame.lookAt(from, P.web) * ANG(PI / 2, 0, 0), 0.6 * k, 5 * k, 0.3 * k, WHITE, 0.26)
 		if focus then
-			Cine.night(0.68, over + 0.1, TINT)
+			Cine.night(0.68, over + 1, TINT) -- с запасом: стоп-кадр держит рассвет, а ночь считает по обычным часам
 			when(over + 0.08, function()
 				Forms.act(0.9, nil, function(_, q)
 					Cine.night(0.68 * (1 - ss(0, 1, q)), 0.1, TINT)
@@ -567,11 +567,11 @@ return function(Fx, kit, lib, Swell)
 			tail[j] = e
 			table.insert(list, e.h)
 		end
-		-- кольцо n предплечья: сколько его уже вышло из дыры
-		local RINGS = { [0] = 0.8, 1.2, 1.66, 2.18 }
-		local function outOf(n, t, cf, z0)
-			local p = cf * V(-0.045 * z0, 0.03 * z0, RINGS[n] * z0)
-			return ss(-0.22 * L, 0.1 * L, (p - P.web - V(0, sink, 0)):Dot(P.dig))
+		-- кольцо n предплечья: сколько его уже вышло из дыры. Растёт от запястья назад, поэтому рука не рвётся
+		local FROM, TILL = { [0] = 0.55, 0.98, 1.44, 1.9 }, { [0] = 0.98, 1.44, 1.9, 2.4 }
+		local function outOf(n, _, cf, z0)
+			local wrist = (cf * V(0, 0, FROM[n] * z0) - P.web - V(0, sink, 0)):Dot(P.dig)
+			return math.clamp((wrist + 0.06 * L) / ((TILL[n] - FROM[n]) * z0), 0, 1)
 		end
 		local arms = {}
 		for n = 0, LOW and 2 or 3 do
@@ -618,8 +618,8 @@ return function(Fx, kit, lib, Swell)
 						e.p, e.r = P.web, cf.Rotation
 						continue
 					end
-					local goal = cf * CF(e.mid * now)
-					Forms.put(h, goal, now * shown)
+					local goal = cf * CF(V(e.mid.X, e.mid.Y, FROM[e.n] + (e.mid.Z - FROM[e.n]) * shown) * z0)
+					Forms.put(h, goal, V(z0, z0, z0 * shown))
 					e.p, e.r = goal.Position, goal.Rotation
 					continue
 				end
@@ -675,7 +675,7 @@ return function(Fx, kit, lib, Swell)
 			Forms.fade(rim, 0)
 			for n, h in arms do
 				local shown = broke and 0 or outOf(n, t, cf, z0)
-				Forms.put(h, shown > 0.02 and cf * CF(V(-0.045, 0.03, RINGS[n]) * z0) * CF(V(0.045, -0.03, -RINGS[n]) * z0 * shown) or HIDE, now * math.max(0.02, shown))
+				Forms.put(h, shown > 0.02 and cf * CF(0, 0, FROM[n] * z0 * (1 - shown)) or HIDE, V(z0, z0, z0 * math.max(0.02, shown)))
 				Forms.paint(h, TINT:Lerp(WHITE, math.min(1, snap * 1.3)))
 			end
 		end)
@@ -796,10 +796,11 @@ return function(Fx, kit, lib, Swell)
 			-- вспышка под костяшками, свет и два кольца по земле
 			Light.flare(function()
 				return spot + n0 * 0.8 + lens * 0.45 * H
-			end, 0.75 * H, WHITE, 0.2)
-			Swell.rocks(at + n0 * 0.5, color, stone, { n = many(24, 9), r = 0.5 * H, speed = P.drop and 26 or 38, size = 0.13 * H, slab = 0.4, up = { 0.7, 1.9 }, life = 1.5 })
+			end, 1.1 * H, WHITE, 0.24)
+			Swell.rays(at + n0 * 0.3, many(14, 5), 0.72 * H, 1.25 * H, 0.5 * k)
+			Swell.rocks(at + n0 * 0.5, color, stone, { n = many(24, 9), r = 0.5 * H, speed = P.drop and 26 or 38, size = 0.13 * H, slab = 0.4, up = { 0.7, 1.9 }, life = 1.5, open = true })
 			Swell.dust(at, many(14, 6), 0.6 * H, 30, 0.36 * H, color)
-			kit.light(at + n0 * 5 + lens * 4, WHITE, 52, 6, 0.45)
+			kit.light(at + n0 * 5 + lens * 0.6 * H, WHITE, 60, 8, 0.6)
 			jolt(1.5, at)
 			if focus then
 				Cine.punch(6.5)
@@ -814,7 +815,7 @@ return function(Fx, kit, lib, Swell)
 			local at = P.goal
 			local color, stone = kit.stuff(at)
 			Fx.heroSound(heroId, "b3", at)
-			Swell.rocks(at + (P.face or UP) * 0.5, color, stone, { n = many(14, 5), r = 0.7 * H, speed = P.drop and 20 or 28, size = 0.11 * H, slab = 0.5, up = { 0.8, 1.6 }, life = 1.2 })
+			Swell.rocks(at + (P.face or UP) * 0.5, color, stone, { n = many(14, 5), r = 0.7 * H, speed = P.drop and 20 or 28, size = 0.11 * H, slab = 0.5, up = { 0.8, 1.6 }, life = 1.2, open = true })
 			if not P.wall then
 				Swell.dust(at, many(8, 3), 0.8 * H, 20, 0.3 * H, color)
 			end
