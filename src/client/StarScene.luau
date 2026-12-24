@@ -242,32 +242,22 @@ return function(Fx, part, FLOOR)
 			local h = hold("cobble" .. i % 3 + 1, i % 2 == 0 and "5B5368" or "443D52")
 			table.insert(n.floats, { h = h, at = FLOOR + V(x, 0.2, z), s = rng:NextNumber(0.35, 1.3), top = rng:NextNumber(1.2, high), late = rng:NextNumber(0, 0.7), r = i })
 		end
-		-- ПЛАНЕТА: раскалённое ядро, поверх плиты трёх размеров, несколько больших провалов до лавы
+		-- ПЛАНЕТА: светящееся ядро, поверх корка из ста с лишним выпуклых плит (FxPlanetMesh, 18 деталей). Свет виден только в ровных щелях
 		local core = part(Vector3.one * R * 1.9, HIDE, hex("FF8A2A"), 0, Enum.PartType.Ball, NEON)
 		n.core, n.plates = core, {}
-		local holes = { V(0.35, -0.2, 0.9).Unit, V(-0.75, 0.35, 0.55).Unit, V(0.5, 0.75, -0.3).Unit, V(-0.2, -0.85, 0.4).Unit }
-		local N = LOW and 34 or 74
-		for i = 1, N do
-			local y = 1 - 2 * (i - 0.5) / N
-			local a, q = i * 2.39996 + rng:NextNumber(-0.16, 0.16), math.sqrt(1 - y * y)
-			local d = V(math.cos(a) * q, y, math.sin(a) * q)
-			local near = false
-			for j, o in holes do
-				near = near or d:Dot(o) > (j == 1 and 0.9 or 0.955)
-			end
-			if not near then
-				local size = R * ({ 0.42, 0.62, 0.5, 0.78 })[i % 4 + 1] * (LOW and 1.95 or 1)
-				table.insert(n.plates, { h = hold("flag" .. i % 3 + 1, i % 2 == 0 and "3A2A33" or "2B2029"), d = d, s = V(size * 1.15, R * rng:NextNumber(0.22, 0.4), size), lift = rng:NextNumber(0.9, 0.97), r = rng:NextNumber(0, TAU), base = hex(i % 2 == 0 and "4A3640" or "33262F") })
-			end
+		for i = 1, 18 do
+			local h = hold("crustA" .. i, "33222E")
+			n.plates[i] = { h = h, d = Forms.mid("crustA" .. i).Unit, base = hex(({ "33222E", "3B2833", "2C1E2A" })[i % 3 + 1]) }
 		end
-		-- хвост: белая жила, оранжевое пламя, тёмный дым. Всё строго назад по пути
-		n.tail = { line("glow", { bright = 2 }), line("glow", { bright = 1.4 }), line("glow", { bright = 1 }) }
+		-- хвост кометы: ровные слои света один в другом, сужаются по пройденному пути. Без рваных языков
+		n.tail = { line("glow", { bright = 1.2 }), line("glow", { bright = 1.6 }), line("glow", { bright = 2 }), line("glow", { bright = 2.4 }) }
 		n.halo, n.spark, n.flash = line("glow", { bright = 1.3 }), line("star", { bright = 1.6 }), line("glow", { bright = 2.2, z = 40 })
-		-- комета: три длинных языка один в другом тянутся по пройденному пути, вокруг них рваные языки поменьше
-		n.comet = { hold("lick1", "B8260E", NEON), hold("lick2", "FF6A1A", NEON), hold("lick3", "FFC850", NEON) }
-		n.licks = {}
-		for i = 1, LOW and 9 or 26 do
-			n.licks[i] = { h = hold("lick" .. i % 3 + 1, i % 3 == 0 and "FFC24A" or i % 3 == 1 and "FF7A1C" or "D8380F", NEON), a = i * 2.4, r = rng:NextNumber(0.55, 0.95), l = rng:NextNumber(0.6, 1.3), w = i * 1.7 }
+		-- огненная оболочка вокруг планеты: светлый ободок и рыжий шире
+		n.shell = { line("glow", { bright = 2.2 }), line("glow", { bright = 5 }) }
+		-- искры срываются с плит и уходят назад вдоль хвоста
+		n.sparks = {}
+		for i = 1, LOW and 10 or 34 do
+			n.sparks[i] = { b = line("glow", { bright = 2 }), a = i * 2.4, u = (i * 0.618) % 1, r = rng:NextNumber(0.75, 1.3), l = rng:NextNumber(0.25, 0.7), v = rng:NextNumber(0.9, 1.7) }
 		end
 		-- осколки планеты падают раньше неё, по таким же прямым
 		n.rain = {}
@@ -290,10 +280,6 @@ return function(Fx, part, FLOOR)
 		table.insert(n.held, n.wake[1])
 		table.insert(n.held, n.wake[2])
 		n.edge = { line("glow", { bright = 1.6 }), line("solid") }
-		n.smoke = {}
-		for i = 1, LOW and 6 or 18 do
-			n.smoke[i] = { h = hold("cloud" .. i % 2 + 1, "2A1A22", SMOOTH), a = i * 2.4, u = i / (LOW and 6 or 18), r = rng:NextNumber(0.3, 1), s = rng:NextNumber(0.7, 1.2) }
-		end
 		-- ВЗРЫВ: стена рваных языков ЗА планетой, три слоя: тёмно-красный сзади, рыжий, жёлтый у корня. Планета и враг чернеют на её фоне.
 		-- Второй залп (wave) бьёт через 0.4 секунды: раскололось ядро
 		n.flames = {}
@@ -673,49 +659,52 @@ return function(Fx, part, FLOOR)
 		end
 		for _, o in n.plates do
 			local d = spin:VectorToWorldSpace(o.d)
-			local at = p + d * r * o.lift
-			local size = o.s * (r / R)
-			local face = CFrame.lookAt(Vector3.zero, d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0) * ANG(0, o.r, 0)
-			-- пепел: плиты отрываются с подветренной стороны и уходят по ветру
+			-- пепел: куски корки отрываются с подветренной стороны и уходят по ветру
 			local k = math.clamp((gone * 1.7 - (0.5 - 0.5 * d.X) * 1.15) / 0.5, 0, 1)
-			if k > 0 then
-				at += V(30 * k * k, 14 * k + 6 * k * k, 5 * k)
-				size *= (1 - k) ^ 1.7
-				face *= ANG(k * 2, k * 3, 0)
-			end
-			Forms.put(o.h, seen and k < 1 and CF(at) * face or HIDE, size)
+			local size = r * (1 - k) ^ 1.7
+			-- кусок сжимается к своей середине, а не к середине планеты
+			local at = p + d * (r - size) + V(30 * k * k, 14 * k + 6 * k * k, 5 * k)
+			Forms.put(o.h, seen and k < 1 and CF(at) * spin or HIDE, Vector3.one * size)
 			if k > 0 then
 				Forms.paint(o.h, hex("D85A1C"):Lerp(hex("7A2416"), math.min(1, k * 2.6)), NEON) -- отрывается и догорает
 			elseif not mode then
-				-- передняя сторона раскалилась о воздух
-				Forms.paint(o.h, o.base:Lerp(hex("FF6A1E"), math.clamp(d:Dot(WAY) * 1.1 - 0.05, 0, 0.8) * hot))
+				-- передняя сторона чуть теплее, но плиты остаются тёмными: светятся щели
+				Forms.paint(o.h, o.base:Lerp(hex("A8401C"), math.clamp(d:Dot(WAY) * 0.9, 0, 0.5) * hot))
 			end
 		end
 		-- хвост
 		local burn = seen and not blast and ss(0.04, 0.3, u) or 0
 		local back = -WAY
 		-- по честному пути хвост уходит почти вдоль взгляда и прячется за планетой, поэтому на экране он чуть развёрнут вправо и вверх
-		local wake = (back + V(0.62, 0.5, 0)).Unit
-		for i, l in { { 1.5, 6.5, "FFF2C0", 0.05 }, { 2.7, 9, "FF8A2A", 0.15 }, { 4.2, 12, "C8321A", 0.45 } } do
+		local wake = (back + V(1.15, 0.95, 0)).Unit
+		local way = (p - GATE).Magnitude + r * 2 -- длиннее пройденного пути хвосту быть нельзя
+		for i, l in { { 2.6, 13, "C42C10", 0.1 }, { 2.2, 9.5, "FF5A14", 0.05 }, { 1.7, 7, "FFA63A", 0 }, { 1.1, 5, "FFF0C0", 0 } } do
 			if burn > 0 then
-				Light.put(n.tail[i], p + WAY * r * 0.7, p + back * r * l[2] * (0.4 + 0.6 * burn), r * l[1], r * l[1] * 0.35, hex(l[3]), 1 - (1 - l[4]) * burn, 1)
+				local breath = 1 + 0.04 * math.sin(t * 23 + i * 2)
+				-- слой начинается чуть впереди середины планеты: корень закрыт шаром, наружу выходит ровный конус
+				local from = p - wake * r * l[2] * 0.12
+				Light.put(n.tail[i], from, p + wake * math.min(way, r * l[2]) * (0.4 + 0.6 * burn), r * l[1] * 1.5 * breath, r * l[1] * 0.3, hex(l[3]), 1 - (1 - l[4]) * burn, 1)
 			else
 				Light.off(n.tail[i])
 			end
 		end
-		local side = CFrame.lookAt(Vector3.zero, WAY)
-		for _, o in n.licks do
-			local wob = 1 + 0.3 * math.sin(t * 31 + o.w * 5)
-			local len = r * 2.6 * o.l * wob * burn
-			local ray = side:VectorToWorldSpace(V(math.cos(o.a), math.sin(o.a), 0))
-			local root = p + ray * r * o.r + back * r * 0.2
-			Forms.put(o.h, burn > 0 and along(root, (wake + ray * 0.28).Unit) * ANG(0, o.w + t * 3, 0) or HIDE, V(r * 1.1, math.max(0.1, len), r * 1.1))
+		for i, l in { { 4.4, "FF5A14", 0.1 }, { 3.6, "FFC060", 0 } } do
+			if burn > 0 then
+				Light.show(n.shell[i], p + back * r * 0.2, r * l[1] * (1 + 0.03 * math.sin(t * 29 + i)), hex(l[2]), 1 - (1 - l[3]) * burn)
+			else
+				Light.off(n.shell[i])
+			end
 		end
-		local way = (p - GATE).Magnitude + r * 2 -- длиннее пройденного пути хвосту быть нельзя
-		for i, h in n.comet do
-			local len = math.min(way, r * ({ 13, 9.5, 6 })[i]) * (1 + 0.05 * math.sin(t * 27 + i * 2))
-			local w = r * ({ 3.1, 2.4, 1.6 })[i] * (0.55 + 0.45 * burn)
-			Forms.put(h, burn > 0 and along(p + wake * r * 0.1, wake) * ANG(0, i * 2 + t * ({ 0.8, -1.3, 2 })[i], 0) or HIDE, V(w, len, w))
+		local side = CFrame.lookAt(Vector3.zero, WAY)
+		for _, o in n.sparks do
+			local k = (o.u + t * o.v) % 1
+			if burn > 0.15 then
+				local ray = side:VectorToWorldSpace(V(math.cos(o.a), math.sin(o.a), 0))
+				local at = p + ray * r * o.r * (1 - 0.5 * k) + wake * r * (0.2 + 7 * k)
+				Light.put(o.b, at, at + wake * r * o.l, r * 0.1 * (1 - k), r * 0.04, hex("FFD890"):Lerp(hex("FF6A1E"), k), 0, 0.4)
+			else
+				Light.off(o.b)
+			end
 		end
 		for _, o in n.rain do
 			local q = t - o.t
@@ -738,12 +727,6 @@ return function(Fx, part, FLOOR)
 					end
 				end
 			end
-		end
-		for _, o in n.smoke do
-			local k = (o.u + t * 0.9) % 1
-			local s = r * (0.5 + 1.1 * k) * o.s
-			local off = side:VectorToWorldSpace(V(math.cos(o.a) * o.r, math.sin(o.a) * o.r, 0)) * r * (0.8 + 0.6 * k)
-			Forms.put(o.h, burn > 0.2 and CF(p + off + wake * r * (1.6 + 7.5 * k)) * ANG(o.a, t, 0) or HIDE, Vector3.one * s * (1 - k ^ 4))
 		end
 		-- искра в щели, из которой вырастает планета
 		local star = ss(T.star - 0.35, T.star, t) * (1 - ss(T.star + 0.5, T.star + 1.1, t))

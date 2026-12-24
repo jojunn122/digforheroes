@@ -2337,3 +2337,74 @@ shatter("A", 77)
 flush("FxWebAMesh", "воздух, разбитый кулаком Hodrek: сеть трещин и куски стекла между ними")
 shatter("B", 91)
 flush("FxWebBMesh", "воздух, разбитый кулаком Hodrek: второй рисунок")
+
+
+# ------------------------------------------------------------- ПЛАНЕТА SELKA: тёмная корка из выпуклых плит, между ними ровные щели, внутри светится ядро
+# crustA1..18: по пять-восемь соседних плит одной деталью, ноль у всех в середине планеты, радиус 1. Поставил все в одно место, и вышел шар.
+# Каждая плита скруглена к краям, поэтому свет из щели ложится на скос, а не на плоский торец
+def planet(count, groups, seed):
+    r = random.Random(seed)
+
+    def spread(n, wob):
+        out = []
+        for i in range(n):
+            y = 1 - 2 * (i + 0.5) / n
+            a, q = i * 2.39996, math.sqrt(1 - y * y)
+            out.append(UNIT(tuple(c + r.uniform(-wob, wob) for c in (cos(a) * q, y, sin(a) * q))))
+        return out
+    dot = lambda a, b: sum(p * q for p, q in zip(a, b))
+    cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    seeds, homes = spread(count, 0.1), spread(groups, 0)
+    bag, seg = [[] for _ in homes], [[] for _ in homes]
+    for c in seeds:
+        ex = UNIT(cross((0, 1, 0) if abs(c[1]) < 0.95 else (1, 0, 0), c))
+        ey = cross(c, ex)
+        poly = [(-0.7, -0.7), (0.7, -0.7), (0.7, 0.7), (-0.7, 0.7)]
+        for o in seeds:                                                 # режем касательный квадрат посередине между соседями
+            if o is c or dot(o, c) < 0.4:
+                continue
+            d = tuple(a - b for a, b in zip(c, o))
+            f = lambda p: p[0] * dot(d, ex) + p[1] * dot(d, ey) + dot(d, c)
+            nxt = []
+            for p, q in zip(poly, poly[1:] + poly[:1]):
+                if f(p) >= 0:
+                    nxt.append(p)
+                if f(p) * f(q) < 0:
+                    k = f(p) / (f(p) - f(q))
+                    nxt.append((p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k))
+            poly = nxt
+        rim = []
+        for p, q in zip(poly, poly[1:] + poly[:1]):                     # длинную сторону чуть ломаем: край выломан, а не отрезан
+            rim.append(p)
+            if math.dist(p, q) > 0.12:
+                k = r.uniform(0.4, 0.6)
+                rim.append((p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k))
+        mx, my = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        high, wide = r.uniform(0.985, 1.045), [0.026 + r.uniform(-0.004, 0.012) for _ in rim]
+
+        def ring(k, h):
+            out = []
+            for p, w in zip(rim, wide):
+                x, y = p[0] - mx, p[1] - my
+                e = k * (1 - w / math.hypot(x, y))
+                v = UNIT(tuple(c[i] + ex[i] * (mx + x * e) + ey[i] * (my + y * e) for i in range(3)))
+                out.append(tuple(a * h for a in v))
+            return out
+        rows = [ring(0.62, high), ring(0.9, high - 0.022), ring(1, high - 0.06), ring(0.97, 0.86)]
+        mid = UNIT(tuple(c[i] + ex[i] * mx + ey[i] * my for i in range(3)))
+        top, low, n, tris = tuple(a * (high + 0.012) for a in mid), tuple(a * 0.84 for a in mid), len(rim), []
+        for j in range(n):
+            m = (j + 1) % n
+            tris += [(top, rows[0][j], rows[0][m]), (low, rows[-1][m], rows[-1][j])]
+            for a, b in zip(rows, rows[1:]):
+                tris += [(a[j], b[j], b[m]), (a[j], b[m], a[m])]
+        g = max(range(groups), key=lambda i: dot(homes[i], mid))
+        bag[g] += solid(tris)
+        size = sum(math.dist(a, mid) for a in ring(1, 1)) / n * 1.62
+        seg[g].append((*(a * 0.86 for a in mid), *(a * 1.0 for a in mid), size, size))
+    for i in range(groups):
+        add(f"crustA{i + 1}", bag[i], simple=seg[i])
+
+
+planet(118, 18, 5)
+flush("FxPlanetMesh", "планета Selka: корка из плит, между ними щели до ядра")

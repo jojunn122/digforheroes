@@ -957,6 +957,11 @@ return function(Rig, tools)
 		self.iaiW = true
 		self.back, self.holdArm = true, "R"
 		blades(self, { R = "handR" })
+		-- клинок в модели выше самих ножен и торчал из них ребром: он чуть уже, ножны чуть толще
+		self.blades.R[1].Size *= V(1, 0.78, 1)
+		for _, i in self.at.sheath do
+			self.parts[i].Size *= V(1.22, 1.22, 1)
+		end
 		local z = self.blades.R[1].Size.Z / 2
 		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.4), V(0, 0, -z), "FFFFFF", "8A3CF0", 0.18)
 		self.robeA = { F = 0, B = 0 }
@@ -977,7 +982,12 @@ return function(Rig, tools)
 		J.cane, J.sheath = J.handR, J.handL
 		if self.held == "iai" then
 			-- клинок лежит в ножнах: смотрит туда же, куда они, рукоять в правой ладони
-			J.handR = CF(J.handR.Position) * J.handL.Rotation
+			-- Рука может чуть не дотянуться, поэтому клинок ставим ровно на ось ножен, иначе он лежит рядом с ними
+			-- Сдвиг не больше 0.28: дальше рукоять вылетела бы из кулака
+			local q = J.handL:PointToObjectSpace(J.handR.Position)
+			local side = V(q.X, q.Y, 0)
+			side *= math.max(0, 1 - 0.28 / math.max(0.28, side.Magnitude))
+			J.handR = J.handL * CF(side.X, side.Y, q.Z)
 		end
 		-- полы халата идут за коленями: передняя за той ногой, что впереди, задняя за той, что сзади
 		local pel = J.pelvis
@@ -1024,59 +1034,85 @@ return function(Rig, tools)
 			aL = 0.6 + 0.08 * b, oL = 0.35, eL = 1.35, iL = 0.7, aR = 1.05 + 0.08 * b, oR = 0.35, eR = 1.25, wpR = 1.35, wyR = 0.2 * sw, wrR = 0,
 		}
 	end
-	-- SELKA, новая катсцена (client/StarScene), время от начала сцены: клинок медленно уходит в ножны, щелчок, смотрит, как открылось небо,
-	-- отворачивается от планеты и идёт на камеру. Взрыв толкает в спину, он не оборачивается
+	-- SELKA, новая катсцена (client/StarScene), время от начала сцены: взмах снизу вверх, стряхнул клинок в сторону, медленно задвинул его в ножны, щелчок,
+	-- смотрит, как открылось небо, отворачивается от планеты и идёт на камеру. Взрыв толкает в спину, он не оборачивается.
+	-- Пока меч у ножен, состояние "iai": клинок всегда на одной линии с ножнами, руки сами дотягиваются. "draw" только на взмах, иначе остриё лезет в рукав
 	DANCES.starfall = function()
 		local T = S.Star
-		local function sheathing(k) -- k: сколько клинка ещё снаружи
-			return scabbard({ y = -0.05, lean = 0.06, tw = 0.45 - 0.12 * k, head = -0.32, aR = 0.65 + 0.35 * k, oR = -0.6 + 0.1 * k, eR = 0.9 + 0.1 * k, wpR = -0.35, wyR = 2.6, lL = 0.14, lR = -0.14, sL = 0.12, sR = 0.12, heat = 1 })
+		local function with(p, more)
+			local out = table.clone(p)
+			for f, v in more do
+				out[f] = v
+			end
+			return out
 		end
-		local function away(p) -- спиной к планете, трость в правой руке
-			p.yaw, p.oL, p.oR, p.wpR, p.wyR = math.pi, p.oL or 0.2, p.oR or 0.2, p.wpR or -1.2, p.wyR or -0.15
-			return p
+		local function iai(more) -- ножны у левого бедра, out: насколько клинок вышел
+			return with({ y = -0.05, lean = 0.06, head = -0.16, tw = 0.3, wpL = -0.22, wyL = 1.72, aL = 0.3, oL = 0.1, eL = 1.15, iL = 0.35, aR = 0.7, oR = -0.42, eR = 1.25, iR = 0.45, wpR = 0.2, wyR = 2.85, lL = -0.08, lR = 0.14, sL = 0.1, sR = 0.12, heat = 1 }, more)
 		end
+		local function free(more) -- трость в правой руке, концом вниз
+			return with({ aL = 0.05, oL = 0.22, eL = 0.3, aR = 0.2, oR = 0.22, eR = 0.35, wpR = -1.2, wyR = -0.15, sL = 0.1, sR = 0.1, heat = 0.8 }, more)
+		end
+		local function away(more) -- то же, спиной к планете
+			return with(free({ yaw = math.pi }), more)
+		end
+		local cut, click = T.pre - 0.5, T.pre + T.click
+		local coil = iai({ y = -0.3, lean = 0.26, tw = 0.62, head = -0.2, lL = 0.45, lR = -0.4, kL = 0.4, kR = 0.3, sL = 0.16, sR = 0.2, out = 0.05, ix = -0.1 })
+		local slash = scabbard({ y = -0.1, z = -0.35, lean = -0.1, tw = -0.6, head = 0.14, aR = 2.5, oR = 0.6, eR = 0.02, wpR = 0.75, wyR = -0.6, wrR = 1, lL = 0.5, lR = -0.45, kL = 0.2, sL = 0.14, sR = 0.2, heat = 1 })
+		local flick = scabbard({ y = -0.16, z = -0.2, lean = 0.1, tw = -0.34, head = -0.12, aR = 0.75, oR = 0.85, eR = 0.12, wpR = -0.4, wyR = -0.95, wrR = 0.4, lL = 0.34, lR = -0.3, kL = 0.2, sL = 0.14, sR = 0.18, heat = 1 })
 		local keys = {
-			K(0, sheathing(1)), K(0.55, sheathing(0.5)), K(T.click - 0.14, sheathing(0.24)), K(T.click, sheathing(0)), K(T.click + 0.28, sheathing(0)),
-			K(1.9, { y = 0, lean = -0.05, head = 0.12, aL = 0.05, oL = 0.2, aR = 0.2, oR = 0.2, wpR = -1.2, wyR = -0.15, heat = 0.8 }),
-			K(2.9, { y = 0.02, lean = -0.08, head = 0.24, aL = 0.05, oL = 0.22, aR = 0.18, oR = 0.22, wpR = -1.2, wyR = -0.15, heat = 0.8 }),
-			K(3.25, { y = -0.03, yaw = math.pi * 0.45, lean = 0, head = -0.05, tw = 0.2, aL = 0.1, oL = 0.2, aR = 0.2, oR = 0.2, lL = 0.2, lR = -0.2, wpR = -1.2, wyR = -0.15, heat = 0.8 }),
-			K(3.6, away({ y = 0, lean = 0.02, head = -0.1, aL = 0.05, aR = 0.15, lL = 0.1, lR = -0.1, heat = 0.8 })),
+			anime = true, quiet = true, chain = "arm", hits = { { cut + 0.07, 0.1, 1 }, { click, 0.08, 0.6 }, { T.pre + T.hit + 0.2, 0.12, 1.2 } },
+			hold = { { 0, cut - 0.02, "iai" }, { cut - 0.02, 1.14, "draw" }, { 1.14, T.pre + T.open + 0.05, "iai" } },
+			-- присел, сжался, большой палец вытолкнул клинок
+			K(0, coil),
+			K(cut - 0.16, with(coil, { y = -0.5, lean = 0.36, tw = 0.95, head = -0.26, lL = 0.6, lR = -0.5, kL = 0.6, kR = 0.5, out = 0.12 }), "slow"),
+			K(cut - 0.03, with(coil, { y = -0.54, lean = 0.38, tw = 1, head = -0.28, lL = 0.62, lR = -0.52, kL = 0.62, kR = 0.52, out = 0.16 }), "hold"),
+			-- взмах с перелётом, замер, стряхнул клинок вправо вниз
+			K(cut + 0.07, slash, "snap"),
+			K(cut + 0.17, with(slash, { aR = 2.72, oR = 0.72, tw = -0.72, lean = -0.16 }), "out"),
+			K(cut + 0.32, with(slash, { aR = 2.62, oR = 0.68, tw = -0.66, lean = -0.13 }), "hold"),
+			K(cut + 0.5, flick, "over"),
+			K(1.14, iai({ y = -0.08, tw = 0.05, head = -0.12, out = 1.8 }), "slow"),
+			-- клинок уходит в ножны: долго и ровно, у самого края замирает, последний кусок одним щелчком
+			K(click - 0.22, iai({ tw = 0.34, head = -0.26, out = 0.47 }), "slow"),
+			K(click - 0.06, iai({ tw = 0.36, head = -0.3, out = 0.45 }), "hold"),
+			K(click, iai({ y = -0.12, lean = 0.12, tw = 0.22, head = -0.34, out = 0 }), "snap"),
+			K(click + 0.2, iai({ y = -0.1, lean = 0.1, tw = 0.22, head = -0.3, out = 0 }), "hold"),
+			K(T.pre + T.open - 0.04, iai({ y = -0.02, lean = -0.02, head = 0.04, tw = 0.1, out = 0 }), "slow"),
+			-- небо лопнуло: качнуло назад, руки разошлись, смотрит вверх
+			K(T.pre + T.open + 0.16, free({ y = -0.1, z = 0.12, lean = -0.2, head = 0.24, aL = -0.3, oL = 0.55, aR = 0.1, oR = 0.5, lL = 0.18, lR = -0.24, kR = 0.2, sL = 0.14, sR = 0.14 }), "out"),
+			K(T.pre + 2.75, free({ y = 0, lean = -0.1, head = 0.27, oL = 0.26, oR = 0.26 }), "slow"),
+			-- поворот: голова и плечи первыми, ноги следом
+			K(T.pre + 2.95, free({ y = -0.08, yaw = 0.35, lean = 0.02, head = 0.05, tw = 0.5, oL = 0.35, oR = 0.35 }), "slow"),
+			K(T.pre + 3.28, free({ y = -0.05, yaw = math.pi * 0.62, lean = 0.05, head = -0.08, tw = 0.36, aL = 0.35, oL = 0.42, aR = -0.1, oR = 0.42, lL = 0.36, lR = -0.3, kR = 0.3 }), "lin"),
+			K(T.pre + 3.6, away({ lean = 0.03, head = -0.1, tw = -0.06, aL = -0.1, aR = 0.3, lL = -0.12, lR = 0.16 }), "out"),
 		}
+		-- три тяжёлых шага: таз ныряет, плечи идут навстречу ногам, руки с широким махом
 		for k = 1, 3 do
-			local t, left, z = 3.6 + 0.48 * k, k % 2 == 1, 1.2 * k
-			local up = away({ y = 0.06, z = z - 0.55, lean = 0.02, head = -0.12, tw = left and 0.08 or -0.08, heat = 0.8 })
-			up[left and "lL" or "lR"], up[left and "kL" or "kR"], up[left and "lR" or "lL"] = 0.7, 0.8, -0.25
-			up[left and "aR" or "aL"], up[left and "aL" or "aR"] = 0.4, -0.3
-			local down = away({ y = -0.07, z = z, lean = 0.03, head = -0.12, tw = left and 0.12 or -0.12, heat = 0.8 })
-			down[left and "lL" or "lR"], down[left and "lR" or "lL"] = 0.4, -0.4
-			down[left and "aR" or "aL"], down[left and "aL" or "aR"] = 0.32, -0.28
+			local t, left, z = T.pre + 3.6 + 0.48 * k, k % 2 == 1, 1.2 * k
+			local x = left and 1 or -1
+			local up = away({ y = 0.07, z = z - 0.55, lean = 0.05, head = -0.13, tw = 0.04 * x, roll = 0.04 * x })
+			up[left and "lL" or "lR"], up[left and "kL" or "kR"], up[left and "lR" or "lL"] = 0.75, 0.9, -0.28
+			up[left and "aR" or "aL"], up[left and "aL" or "aR"] = 0.2, -0.05
+			local down = away({ y = -0.12, z = z, lean = 0.07, head = -0.15, tw = 0.24 * x, roll = -0.03 * x, oL = 0.26, oR = 0.26 })
+			down[left and "lL" or "lR"], down[left and "lR" or "lL"], down[left and "kR" or "kL"] = 0.46, -0.46, 0.15
+			down[left and "aR" or "aL"], down[left and "aL" or "aR"] = 0.55, -0.45
 			table.insert(keys, K(t - 0.2, up))
 			table.insert(keys, K(t, down))
 		end
+		local still = away({ z = 3.75, lean = 0, head = -0.16, aL = 0.02, aR = 0.3, lL = 0.12, lR = -0.14, sL = 0.12, sR = 0.12, heat = 1 })
+		local blown = away({ y = -0.3, z = 4.15, lean = 0.42, head = -0.32, tw = 0.2, aL = 0.75, oL = 0.75, eL = 0.7, aR = 0.6, oR = 0.5, lL = 0.6, lR = -0.5, kL = 0.45, sL = 0.16, sR = 0.16, heat = 1 })
 		for _, k in {
-			K(T.hit - 0.15, away({ y = 0, z = 3.7, lean = 0, head = -0.14, aL = 0.05, aR = 0.3, heat = 1 })),
-			K(T.hit + 0.13, away({ y = 0, z = 3.7, lean = 0, head = -0.14, aL = 0.05, aR = 0.3, heat = 1 })),
-			K(T.hit + 0.27, away({ y = -0.14, z = 4.0, lean = 0.24, head = -0.18, aL = 0.4, aR = 0.45, oL = 0.45, oR = 0.35, lL = 0.36, lR = -0.32, kL = 0.2, sL = 0.12, sR = 0.12, heat = 1 })),
-			K(T.hit + 0.95, away({ y = -0.02, z = 4.0, lean = 0.03, head = -0.08, aL = 0.05, aR = 0.32, lL = 0.08, lR = -0.08, heat = 0.9 })),
-			K(T.len, away({ y = 0, z = 4.0, lean = -0.04, head = 0.02, aL = 0.05, aR = 0.3, heat = 0.7 })),
-			K(T.len + 1, away({ z = 4.0, heat = 0.5 })),
+			K(T.pre + T.hit - 0.12, still, "slow"),
+			K(T.pre + T.hit + 0.13, still, "hold"),
+			-- взрыв бьёт в спину: бросило вперёд, удержался, выпрямился
+			K(T.pre + T.hit + 0.2, blown, "snap"),
+			K(T.pre + T.hit + 0.42, with(blown, { y = -0.26, z = 4.2, lean = 0.36, aL = 0.95, oL = 0.9, tw = 0.26 }), "out"),
+			K(T.pre + T.hit + 1.05, away({ y = -0.02, z = 4.1, lean = 0.02, head = -0.08, aL = 0.04, aR = 0.32, lL = 0.1, lR = -0.1, heat = 0.9 }), "over"),
+			K(T.pre + T.len, away({ z = 4.1, lean = -0.05, head = 0.03, aR = 0.3, lL = 0.06, lR = -0.06, heat = 0.7 }), "slow"),
+			K(T.pre + T.len + 1, away({ z = 4.1, heat = 0.5 }), "slow"),
 		} do
 			table.insert(keys, k)
 		end
-		-- взмах до начала: присел, разрезал небо снизу вверх, замер с поднятым клинком. Остальное сдвигаем на его длину
-		for _, k in keys do
-			k[1] += T.pre
-		end
-		local cut = T.pre - 0.5
-		for i, k in {
-			K(0, scabbard({ y = -0.3, lean = 0.26, tw = 0.7, head = -0.2, aR = 0.85, oR = -0.6, eR = 1.15, wpR = 0.1, wyR = 2.1, wrR = 1.3, lL = 0.4, lR = -0.34, kL = 0.4, kR = 0.3, sL = 0.14, sR = 0.16, heat = 1 })),
-			K(cut - 0.03, scabbard({ y = -0.5, lean = 0.36, tw = 1, head = -0.26, aR = 0.8, oR = -0.7, eR = 1.25, wpR = 0.1, wyR = 2.2, wrR = 1.3, lL = 0.55, lR = -0.45, kL = 0.6, kR = 0.5, sL = 0.16, sR = 0.2, heat = 1 })),
-			K(cut + 0.06, scabbard({ y = -0.12, z = -0.3, lean = -0.08, tw = -0.45, head = 0.1, aR = 2.35, oR = 0.55, eR = 0.05, wpR = 0.5, wyR = -0.6, wrR = 1, lL = 0.4, lR = -0.36, kL = 0.2, sL = 0.12, sR = 0.16, heat = 1 })),
-			K(cut + 0.28, scabbard({ y = -0.1, z = -0.3, lean = -0.1, tw = -0.52, head = 0.12, aR = 2.45, oR = 0.65, eR = 0.05, wpR = 0.55, wyR = -0.75, wrR = 1, lL = 0.36, lR = -0.32, kL = 0.15, sL = 0.12, sR = 0.14, heat = 1 })),
-		} do
-			table.insert(keys, i, k)
-		end
-		keys.hold = { { 0, cut - 0.02, "iai" }, { cut - 0.02, T.pre + T.click + 0.06, "draw" } }
 		return keys
 	end
 	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света
