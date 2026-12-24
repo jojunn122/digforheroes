@@ -1,14 +1,16 @@
 -- ЗЕМЛЯ ХОДИТ (Hodrek): настоящие блоки вокруг удара поднимаются, проседают и кренятся по одной формуле. Сам блок только прячем на этом экране, вместо него ездит такой же столб:
 -- низ столба остаётся в земле, поэтому под поднятым блоком нет дыры. Блок сломали: столб пропал, дальше ходит тот, что открылся под ним.
 -- Swell.run{ at, rows, life, rig, move }: move(col, t) -> высота, крен (0: ровно, больше нуля: верх клонится от середины). col: p (верх блока), far (до середины), out (направление от неё), n (случайное число 0..1).
+-- Третье число от move, lay: верх столба отломился по линии земли и валится наружу, как стена (0 стоит, 1.5 лежит, больше: уходит под землю).
+-- seams = { n, charge }: белый свет в щелях. Горит там, где соседние блоки разошлись по высоте, а между двумя высокими столбами идёт трещиной вверх. charge(место, время) -> 0..1: сколько света в щели и без волны.
 -- Рядом с героем и у самой камеры земля не ходит. Сундуки, табличка руды и ворота стоят как стояли. Пол арены цельный: там поднимаются плиты того же цвета.
 -- Здесь же мелочи, общие для скиллов Hodrek: rocks, dust, when, hold, fissure.
 return function(Fx, kit, lib)
 	local Swell = {}
-	local Forms, Drop = Fx.Forms, Fx.Drop
+	local Forms, Drop, Light = Fx.Forms, Fx.Drop, Fx.Light
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
-	local WHITE, NIGHT = Color3.fromHex("FFFFFF"), Color3.fromHex("04101C")
+	local WHITE, ICE, NIGHT = Color3.fromHex("FFFFFF"), Color3.fromHex("D6FFFA"), Color3.fromHex("04101C")
 	local SMOOTH = Enum.Material.SmoothPlastic
 	local LOW = kit.QUALITY < 1
 	local UP, HIDE, TAU = V(0, 1, 0), CF(0, 1e4, 0), math.pi * 2
@@ -97,7 +99,7 @@ return function(Fx, kit, lib)
 				if d.Magnitude > (o.rows + 0.5) * C or d.Magnitude < (o.from or 0) then
 					continue
 				end
-				table.insert(cols, { x = p.X, z = p.Z, far = d.Magnitude, out = d.Magnitude > 0.5 and d.Unit or V(0, 0, -1), n = rng:NextNumber(), look = 0 })
+				table.insert(cols, { i = x, j = z, y = 0, x = p.X, z = p.Z, far = d.Magnitude, out = d.Magnitude > 0.5 and d.Unit or V(0, 0, -1), n = rng:NextNumber(), look = 0 })
 			end
 		end
 		local function bare(col)
@@ -109,14 +111,82 @@ return function(Fx, kit, lib)
 				col.q = nil
 			end
 			col.on = false
+			col.y = 0
+		end
+		-- щели между соседями: ближние первыми, света хватит не всем
+		local seams, spare = {}, 0
+		if o.seams then
+			spare = o.seams.n
+			local map = {}
+			for _, col in cols do
+				map[col.i * 100 + col.j] = col
+			end
+			for _, a in cols do
+				for q = 1, 2 do
+					local b = map[(a.i + (q == 1 and 1 or 0)) * 100 + a.j + (q == 2 and 1 or 0)]
+					if b then
+						local at = V((a.x + b.x) / 2, 0, (a.z + b.z) / 2)
+						table.insert(seams, { a = a, b = b, at = at, half = q == 1 and V(0, 0, C / 2) or V(C / 2, 0, 0), far = V(at.X - g.X, 0, at.Z - g.Z).Magnitude, on = 0 })
+					end
+				end
+			end
+			table.sort(seams, function(x, y)
+				return x.far < y.far
+			end)
+		end
+		local function glow(t, dt)
+			for _, e in seams do
+				local a, b = e.a, e.b
+				local want = 0
+				local tall2 = 0 -- оба соседа стоят стеной: насколько
+				if a.p and b.p and a.b and b.b then
+					tall2 = math.min(a.y, b.y)
+					want = tall2 > 3.5 and math.clamp((tall2 - 3.5) / 3, 0, 1) or math.clamp((math.abs(a.y - b.y) - 0.7) / 3.2, 0, 1)
+					if o.seams.charge then
+						want = math.max(want, o.seams.charge(e, t))
+					end
+				end
+				e.on += (want - e.on) * math.min(1, dt * 14)
+				if e.on > 0.03 then
+					-- часть света бережём для стены: щели на полу ближе и разобрали бы всё
+					if not e.h and spare > (tall2 > 3.5 and 0 or o.seams.keep or 0) then
+						spare -= 1
+						e.h = Light.line("solid", { bright = 1.7, z = 0.25 })
+					end
+					if e.h then
+						-- свет лежит у подножия того, что выше: на верхней грани нижнего
+						local low = math.min(a.p.Y + a.y, b.p.Y + b.y) + 0.1
+						local mid = V(e.at.X, low, e.at.Z)
+						local w = 0.07 + 0.5 * e.on
+						if tall2 > 3.5 then
+							-- трещина между столбами: с внутренней стороны, снизу вверх
+							local inn = e.half * (e.half:Dot(V(g.X - e.at.X, 0, g.Z - e.at.Z)) > 0 and 1.1 or -1.1)
+							local foot = V(e.at.X, math.max(a.p.Y, b.p.Y) - 1, e.at.Z) + inn
+							Light.put(e.h, foot, V(foot.X, low, foot.Z), w * 1.7, 0.2, WHITE, 0, 0.1)
+						else
+							Light.put(e.h, mid - e.half, mid + e.half, w, w, WHITE:Lerp(ICE, 1 - e.on), 0.75 * (1 - e.on) ^ 2)
+						end
+					end
+				elseif e.h then
+					Forms.give(e.h)
+					e.h = nil
+					spare += 1
+				end
+			end
 		end
 		local function stop()
 			for _, col in cols do
 				bare(col)
 			end
+			for _, e in seams do
+				if e.h then
+					Forms.give(e.h)
+					e.h = nil
+				end
+			end
 		end
 		local ended = false
-		Forms.act(o.life, nil, function(t)
+		Forms.act(o.life, nil, function(t, _, dt)
 			if ended then
 				return true
 			end
@@ -139,7 +209,7 @@ return function(Fx, kit, lib)
 					end
 					col.p, col.b, col.own = at, b, mine
 				end
-				local y, tilt = o.move(col, t)
+				local y, tilt, lay = o.move(col, t)
 				if me and me.Y > col.p.Y - 2 then
 					-- под героем и рядом с ним спокойно
 					local calm = Forms.ss(C * 0.75, C * (o.calm or 1.5), V(me.X - col.p.X, 0, me.Z - col.p.Z).Magnitude)
@@ -160,10 +230,26 @@ return function(Fx, kit, lib)
 					end
 					col.on = true
 					col.q.Transparency = 0
-					col.q.CFrame = CF(col.p + V(0, y, 0)) * ANG(col.out.Z * tilt, 0, -col.out.X * tilt) * CF(0, -tall / 2, 0)
+					if lay and lay > 0 then
+						-- отломилось по линии земли: настоящий блок снова на месте, наружу валится только то, что торчало
+						if col.own then
+							col.b.LocalTransparencyModifier = 0
+						end
+						local edge = col.out * C * 0.5
+						local sink = V(0, -math.max(0, lay - 1.5) * C * 1.1, 0)
+						lay = math.min(lay, 1.5)
+						col.q.Size = V(C * 0.985, math.max(0.2, y), C * 0.985)
+						col.q.CFrame = CF(col.p + edge + sink) * ANG(col.out.Z * lay, 0, -col.out.X * lay) * CF(-edge) * ANG(col.out.Z * tilt, 0, -col.out.X * tilt) * CF(0, y / 2, 0)
+					else
+						col.q.CFrame = CF(col.p + V(0, y, 0)) * ANG(col.out.Z * tilt, 0, -col.out.X * tilt) * CF(0, -tall / 2, 0)
+					end
 				elseif col.on then
 					bare(col)
 				end
+				col.y = on and (lay and lay > 0 and 0 or y) or 0
+			end
+			if o.seams then
+				glow(t, dt)
 			end
 		end)
 		Swell.when(o.life - 0.02, function()

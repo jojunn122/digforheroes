@@ -709,47 +709,61 @@ return function(Rig, tools)
 			K(e + 1.25, stand(self, { yaw = TAU * 5, heat = 0.3 }), "slow"),
 		})
 	end
-	-- Deepquake: воткнул бисенто, вдохнул, две секунды сжимает кулаки: каждый толчок ниже и туже. Прыжок, скрутка, оба кулака в землю
+	-- Deepquake: воткнул бисенто, раскрыл руки, вдохнул и одним долгим движением стянул силу в кулаки, всё ниже и туже. Прыжок, оба кулака в землю.
+	-- Дальше кулаки в земле, спина качает волну за волной (flow), и последним рывком он поднимает стену
 	function DANCES.tremor(w, _, self)
 		local p, e = S.PlantAt, w + 10 * S.PulseGap
-		local keys = {
+		local fists = { y = -0.6, z = -0.6, lean = 1.1, head = 0.05, tw = 0.08, aR = 1.38, oR = 0.14, eR = 0.02, aL = 1.38, oL = 0.14, eL = 0.02, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }
+		return dance({
+			chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, e + 1.0 },
+			hits = { { p, 0.06, 0.6 }, { w, 0.14, 1.8 }, { e, 0.14, 1.6 } }, steps = { { p, "R", 1.2 }, { w, "L", 2.4 }, { w, "R", 2.4 }, { e, "L", 2 } },
+			flow = function(P, t)
+				local squeeze = math.clamp((t - p - 0.7) / (w - p - 0.85), 0, 1)
+				if squeeze > 0 and t < w - 0.12 then
+					-- сжимает: дрожь растёт, грудь ходит всё чаще
+					local j = squeeze * squeeze
+					P.tw += 0.035 * j * math.sin(t * 43)
+					P.eR += 0.06 * j * math.sin(t * 51)
+					P.eL += 0.06 * j * math.sin(t * 47 + 1)
+					P.y += 0.035 * squeeze * math.sin(t * 9)
+				end
+				-- волна за волной: спина поднялась и налегла. Качает не рывками, а ровной дугой, каждый раз глубже
+				local u = t - w
+				local on = math.clamp((u - 0.1) / 0.3, 0, 1) * math.clamp((e - 0.42 - t) / 0.25, 0, 1)
+				if on > 0 then
+					local q = u / S.PulseGap * TAU
+					local amp = on * (0.5 + 0.5 * math.min(1, u / 2.4))
+					P.lean -= 0.12 * amp * (1 - math.cos(q)) / 2
+					P.y += 0.13 * amp * (1 - math.cos(q)) / 2
+					P.head += 0.1 * amp * math.sin(q)
+					P.tw += 0.06 * amp * math.sin(q / 2)
+					P.aL += 0.1 * amp * (1 - math.cos(q)) / 2
+					P.aR += 0.1 * amp * (1 - math.cos(q)) / 2
+				end
+			end,
+		}, {
 			K(0, stand(self)),
-			K(p - 0.12, { y = 0.12, lean = -0.18, tw = 0.35, head = 0.05, aR = 2.1, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }, "slow"),
+			K(p - 0.13, { y = 0.14, lean = -0.2, tw = 0.36, head = 0.05, aR = 2.1, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }),
 			K(p, { y = -0.42, lean = 0.34, tw = -0.3, head = -0.1, aR = 1.0, oR = 0.45, eR = 0.3, aL = 0.3, oL = 0.5, eL = 0.9, lL = 0.3, lR = -0.3, sL = 0.36, sR = 0.36, heat = 0.7 }, "snap"),
-			-- развёл руки, хватает воздух
-			K(p + 0.35, { y = 0.05, lean = -0.32, head = 0.3, aR = 0.6, oR = 1.55, eR = 0.15, aL = 0.6, oL = 1.55, eL = 0.15, sL = 0.38, sR = 0.38, lL = 0.1, lR = -0.1, heat = 0.7 }, "slow"),
-		}
-		local n = 6
-		for i = 0, n do
-			local f = i / n
-			local side = i % 2 * 2 - 1
-			local t = p + 0.62 + (w - p - 1.05) * f
-			local P = { y = -0.3 - 0.28 * f, lean = 0.12 + 0.24 * f, head = -0.1 + 0.14 * f, tw = side * (0.08 + 0.1 * f), aR = 0.55 + 0.25 * f, oR = 0.55 - 0.15 * f, eR = 1.75 + 0.3 * f, iR = 0.5, aL = 0.55 + 0.25 * f, oL = 0.55 - 0.15 * f, eL = 1.75 + 0.3 * f, iL = 0.5,
-				sL = 0.42, sR = 0.42, lL = 0.12, lR = -0.12, heat = 0.7 + 0.3 * f }
-			table.insert(keys, K(t, P, "out"))
-		end
-		for _, k in {
-			K(w - 0.26, { y = -0.6, lean = 0.42, head = 0.1, tw = -0.7, aR = -0.3, oR = 0.5, eR = 1.9, aL = 0.3, oL = 0.5, eL = 1.9, sL = 0.42, sR = 0.42, lL = 0.2, lR = -0.2, heat = 1 }, "slow"),
-			K(w - 0.1, { y = 1.9, lean = -0.55, head = 0.35, tw = -0.55, aR = 3.2, oR = 0.2, eR = 0.7, aL = 3.2, oL = 0.2, eL = 0.7, lL = 0.5, lR = 0.4, kL = 1.2, kR = 1.2, sL = 0.3, sR = 0.3, heat = 1 }, "slow"),
-			K(w, { y = -0.6, z = -0.6, lean = 1.08, head = 0.1, tw = 0.12, aR = 1.42, oR = 0.12, eR = 0, aL = 1.42, oL = 0.12, eL = 0, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }, "snap"),
-			K(w + 0.12, { y = -0.6, z = -0.6, lean = 1.14, head = 0.1, tw = 0.12, aR = 1.36, oR = 0.12, eR = 0, aL = 1.36, oL = 0.12, eL = 0, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }, "hold"),
-		} do
-			table.insert(keys, k)
-		end
-		for i = 1, 9 do
-			local t = w + i * S.PulseGap
-			table.insert(keys, K(t - 0.05, { y = -0.56, z = -0.6, lean = 1.02, head = 0.0, aR = 1.42, oR = 0.14, eR = 0.05, aL = 1.42, oL = 0.14, eL = 0.05, lL = 0.8, lR = -0.6, sL = 0.42, sR = 0.42, heat = 0.8 }, "slow"))
-			table.insert(keys, K(t + 0.04, { y = -0.6, z = -0.6, lean = 1.13, head = 0.05, tw = (i % 2 * 2 - 1) * 0.07, aR = 1.33, oR = 0.12, eR = 0, aL = 1.33, oL = 0.12, eL = 0, lL = 0.8, lR = -0.6, sL = 0.42, sR = 0.42, heat = 1 }, "snap"))
-		end
-		for _, k in {
-			K(e - 0.1, { y = -0.2, z = -0.45, lean = 0.4, head = 0.1, tw = -0.45, aR = 2.5, oR = 0.2, eR = 0.8, aL = 2.5, oL = 0.2, eL = 0.8, lL = 0.7, lR = -0.55, sL = 0.42, sR = 0.42, heat = 1 }, "slow"),
-			K(e + 0.02, { y = -0.6, z = -0.7, lean = 1.16, head = 0.05, tw = 0.1, aR = 1.34, oR = 0.1, eR = 0, aL = 1.34, oL = 0.1, eL = 0, lL = 0.85, lR = -0.65, sL = 0.42, sR = 0.42, heat = 1 }, "snap"),
-			K(e + 0.4, { y = -0.58, z = -0.65, lean = 1.05, head = 0.2, tw = 0.08, aR = 1.4, oR = 0.12, eR = 0.05, aL = 1.4, oL = 0.12, eL = 0.05, lL = 0.8, lR = -0.6, sL = 0.42, sR = 0.42, heat = 0.8 }, "hold"),
-			K(e + 0.95, { y = -0.1, lean = -0.08, head = 0.08, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.3, oL = 0.5, eL = 0.8, sL = 0.3, sR = 0.3, lL = 0.15, lR = -0.15, heat = 0.6 }, "slow"),
-			K(e + 1.4, stand(self, { heat = 0.3 }), "slow"),
-		} do
-			table.insert(keys, k)
-		end
-		return dance({ chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, e + 0.75 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 1.8 }, { e + 0.02, 0.14, 1.6 } }, steps = { { p, "R", 1.2 }, { w, "L", 2.4 }, { w, "R", 2.4 }, { e + 0.02, "L", 2 } } }, keys)
+			-- раскрылся, вдохнул
+			K(p + 0.42, { y = 0.08, lean = -0.3, tw = 0.04, head = 0.3, aR = 0.75, oR = 1.5, eR = 0.25, aL = 0.75, oL = 1.5, eL = 0.25, sL = 0.38, sR = 0.38, lL = 0.1, lR = -0.1, heat = 0.7 }),
+			-- и одним движением тянет всё к себе: руки идут по дуге вперёд и вниз, спина горбится, колени садятся
+			K(p + 0.85, { y = -0.22, lean = 0.06, head = 0.05, aR = 1.05, oR = 0.75, eR = 1.35, iR = 0.3, aL = 1.05, oL = 0.75, eL = 1.35, iL = 0.3, sL = 0.42, sR = 0.42, lL = 0.16, lR = -0.16, kL = 0.2, kR = 0.2, heat = 0.8 }),
+			K(w - 0.34, { y = -0.72, lean = 0.5, head = -0.02, tw = -0.12, aR = 0.45, oR = 0.42, eR = 2.0, iR = 0.5, aL = 0.45, oL = 0.42, eL = 2.0, iL = 0.5, sL = 0.46, sR = 0.46, lL = 0.3, lR = -0.3, kL = 0.45, kR = 0.45, heat = 1 }),
+			-- прыжок: всё, что сжал, выбрасывает вверх. Кулаки над головой
+			K(w - 0.12, { y = 1.9, lean = -0.5, head = 0.3, tw = -0.2, aR = 3.0, oR = 0.2, eR = 0.8, aL = 3.0, oL = 0.2, eL = 0.8, lL = 0.5, lR = 0.4, kL = 1.2, kR = 1.2, sL = 0.3, sR = 0.3, heat = 1 }),
+			K(w, with(fists, { lean = 1.04 }), "snap"),
+			K(w + 0.14, with(fists, { y = -0.7, lean = 1.16, aR = 1.32, aL = 1.32 }), "hold"),
+			K(w + 0.4, fists),
+			K(e - 0.55, with(fists, { lean = 1.02 })),
+			-- последняя волна: выпрямился, поднял кулаки, миг, и вниз
+			K(e - 0.14, { y = -0.06, z = -0.45, lean = -0.12, head = 0.25, tw = -0.18, aR = 2.85, oR = 0.28, eR = 0.7, aL = 2.85, oL = 0.28, eL = 0.7, lL = 0.72, lR = -0.55, sL = 0.42, sR = 0.42, heat = 1 }),
+			K(e, with(fists, { z = -0.7, lean = 1.14 }), "snap"),
+			K(e + 0.14, with(fists, { y = -0.72, z = -0.7, lean = 1.2, aR = 1.3, aL = 1.3 }), "hold"),
+			-- стена стоит: он медленно поднимает голову и смотрит на неё, потом встаёт
+			K(e + 0.6, with(fists, { y = -0.52, z = -0.55, lean = 0.82, head = 0.45, heat = 0.9 })),
+			K(e + 1.05, { y = -0.14, z = -0.15, lean = 0.12, head = 0.2, aR = 0.95, oR = 0.45, eR = 0.5, aL = 0.4, oL = 0.45, eL = 0.7, sL = 0.34, sR = 0.34, lL = 0.3, lR = -0.25, heat = 0.6 }),
+			K(e + 1.5, stand(self, { heat = 0.3 }), "slow"),
+		})
 	end
 end

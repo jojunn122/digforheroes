@@ -26,6 +26,7 @@ return function(Fx, part, lib)
 	local Sky = require(script.Parent.Sky)(Fx, kit, lib) -- Skybreaker: кулак из осколков неба
 	local Swell = require(script.Parent.Swell)(Fx, kit, lib) -- земля ходит волнами
 	local Crown = require(script.Parent.Crown)(Fx, kit, lib, Swell) -- Maelstrom Crown: корона разрезов
+	local Deep = require(script.Parent.Deep)(Fx, kit, lib, Swell) -- Deepquake: земля как море
 
 	local function eye()
 		local cam = workspace.CurrentCamera
@@ -977,6 +978,8 @@ return function(Fx, part, lib)
 			return Sky.ready(c, s, wind, heroId, focus)
 		elseif kind == "maelstrom" then
 			return Crown.ready(c, shapes, wind, heroId, focus)
+		elseif kind == "tremor" then
+			return Deep.ready(c, shapes, wind, heroId, focus)
 		end
 		if focus and not lite then
 			Cine.dim(1, kind == "tremor" and wind or math.max(0.55, wind))
@@ -1336,7 +1339,7 @@ return function(Fx, part, lib)
 		elseif kind == "maelstrom" then
 			Crown.burst(shapes, c, heroId, focus)
 		elseif kind == "tremor" then
-			tremor(shapes, c, heroId, focus)
+			Deep.burst(shapes, c, heroId, focus)
 		else
 			tsunami(shapes, c, heroId, focus, lite)
 		end
