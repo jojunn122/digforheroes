@@ -1,7 +1,7 @@
 -- MAELSTROM CROWN (Hodrek), корона разрезов. Главная картинка: он крутится с бисенто, как метатель молота, и лезвие режет сам воздух. За клинком остаются висеть белые трещины,
--- 12 штук смыкаются вокруг него в зубчатую корону. Последний взмах, и вся корона разом лопается осколками наружу, а земля под ней расходится бороздами.
+-- 12 штук смыкаются вокруг него в зубчатую корону. Последний взмах, и вся корона разом лопается осколками наружу, а из земли на её месте встаёт каменная корона из настоящих блоков.
 -- Клинок, поза и трещины живут по одной формуле: S.maelK(время) это номер разреза, Rig.crownAt(номер) это место на стене короны. Поэтому трещина рождается ровно за лезвием.
--- ready: всё от нажатия до распада, burst: только метка, что сервер начал бить. Формы из FxCrownMesh: cutA/B (разрез вверх, вниз), cutrim (тёмный контур), буквы a..e: куски, gash и gashlip: борозды.
+-- ready: всё от нажатия до распада, burst: только метка, что сервер начал бить. Формы из FxCrownMesh: cutA/B (разрез вверх, вниз), cutrim (тёмный контур), буквы a..e: куски, spear: острые осколки.
 -- Трещины между героем и камерой ниже, поэтому его видно всё время.
 return function(Fx, kit, lib, Swell)
 	local Crown = {}
@@ -31,24 +31,6 @@ return function(Fx, kit, lib, Swell)
 	end
 
 	---------------------------------------------------------------------------
-	-- КАМЕННЫЙ КЛЫК: пласт вывернуло из земли наружу. Вылетел с перелётом, постоял, ушёл вниз. a: сторона, r: место, z: рост
-	local function fang(g, a, r, z, lean, life, wait)
-		local d = V(math.sin(a), 0, math.cos(a))
-		when(wait, function()
-			local p = ground(g + d * r + V(0, 3, 0))
-			local color, mat = kit.stuff(p)
-			local base = lie(p, life)
-			local h = hold("fang" .. rng:NextInteger(1, 4), color, mat)
-			local rot = CFrame.lookAt(Vector3.zero, d) * ANG(-lean, rng:NextNumber(-0.5, 0.5), 0)
-			local fat = z * rng:NextNumber(0.85, 1.35)
-			Forms.act(life, { h }, function(t, k)
-				local up = Forms.over(math.min(1, t / 0.2)) * (1 - ss(0.74, 1, k))
-				Forms.put(h, CF(base.p + V(0, -z * 1.1 * (1 - up), 0)) * rot, V(fat, z, fat))
-			end)
-		end)
-	end
-
-	---------------------------------------------------------------------------
 	function Crown.ready(c, shapes, wind, heroId, focus)
 		local rig, s = c.rig, math.clamp(c.rig.scale, 1, 2.2)
 		local n, fin = #shapes - 1, shapes[#shapes]
@@ -73,7 +55,13 @@ return function(Fx, kit, lib, Swell)
 		-------------------------------------------------------------------------
 		-- ЗАМАХ: темнеет, клинок уходит за спину и тянет за собой воздух, мелкие камни отрываются от земли
 		if focus then
-			Cine.night(0.68, wind + fin.t + 0.3, hex("0A1A33"))
+			Cine.night(0.68, wind + fin.t + 0.35, hex("0A1A33"))
+			-- светает не рывком, а почти секунду
+			when(wind + fin.t + 0.3, function()
+				Forms.act(0.9, nil, function(_, k)
+					Cine.night(0.68 * (1 - ss(0, 1, k)), 0.1, hex("0A1A33"))
+				end)
+			end)
 			Cine.hold(-4, wind)
 		end
 		do
@@ -126,6 +114,14 @@ return function(Fx, kit, lib, Swell)
 					Light.put(h, at(0), at(1.1), 0.15 * s * on, 0.02, WHITE, 0.25, 0.9, at(0.33), at(0.75))
 				end
 			end)
+			-- белый свет от клинка: герой не тонет в темноте
+			for i = 0, 2 do
+				when(0.12 + i * (wind - 0.2) / 2, function()
+					if alive(rig) then
+						kit.light(g + V(0, 6 * s, 0) + flatDir(eye().Position - g) * 5 * s, WHITE, 24, 0.9 + 0.5 * i, 0.55)
+					end
+				end)
+			end
 			when(wind - 0.16, function()
 				if alive(rig) then
 					Light.flare(function()
@@ -180,7 +176,6 @@ return function(Fx, kit, lib, Swell)
 		local fly = {}
 		local loop, beat = nil, 0
 		local look, floor, lift = 0, 0, 0
-		local room, hang = rest, rest
 		local gone = false
 		local total = wind + fin.t + 1.15
 		Forms.act(total, { ray, glow, table.unpack(tail) }, function(t, _, dt)
@@ -256,11 +251,19 @@ return function(Fx, kit, lib, Swell)
 						sum += p and math.clamp(p.Y - g.Y, 0, S.Cell * 1.1) / 6 or 0
 					end
 					floor = sum
-					-- в узкой шахте корона теснее: в стенах её не видно
-					room = sum > 2 and rest or math.clamp(Swell.free(g, 7, 16) / 1.12 - 0.4, math.min(birth * 0.72, rest), rest)
+					-- в узкой шахте каждая трещина жмётся к герою со своей стороны: в стене её не видно
+					for _, e in cuts do
+						local free = rest
+						if sum <= 2 then
+							for x = -1, 1 do
+								local a = e.a + x * SPAN * 0.8
+								free = math.min(free, Swell.free(g, V(-math.sin(a), 0, -math.cos(a)), 16) / 1.1 - 0.6)
+							end
+						end
+						e.room = math.clamp(free, math.min(birth * 0.55, rest), rest)
+					end
 				end
 				lift += (floor - lift) * math.min(1, dt * 5)
-				hang += (room - hang) * math.min(1, dt * 4)
 				local since = u - (beat > 0 and S.maelAt(beat) or -9)
 				local calm = ss(last + 0.05, last + 0.34, u)
 				local quake = 0.1 * math.exp(-since * 13) + 0.05 * calm
@@ -274,12 +277,13 @@ return function(Fx, kit, lib, Swell)
 					local off = math.acos(math.clamp(V(-math.sin(e.a), 0, -math.cos(e.a)):Dot(lens), -1, 1))
 					local face = ss(0.1, 0.92, math.cos(math.max(0, off - 0.3)))
 					e.near = e.near and e.near + (face - e.near) * math.min(1, dt * 8) or face
-					local rad = (birth + (hang - birth) * set) * (1 - 0.07 * calm) * (1 + quake * 0.25 * math.sin(t * 71 + e.i * 2))
+					e.hang = e.hang and e.hang + ((e.room or rest) - e.hang) * math.min(1, dt * 4) or e.room or rest
+					local rad = (math.min(birth, e.hang) + (e.hang - math.min(birth, e.hang)) * set) * (1 - 0.07 * calm) * (1 + quake * 0.25 * math.sin(t * 71 + e.i * 2))
 					rad *= 1 - 0.36 * steep
-					local near = e.near * (1 - steep) -- сверху трещины героя не закрывают
+					local near = e.near * (1 - 0.15 * steep) -- со стороны камеры ниже: и героя видно, и сама камера не внутри трещины
 					near *= 0.45 + 0.55 * set
 					local mid, amp = 6 * s * (1 - 0.6 * near) * (1 - 0.42 * steep), 6.5 * s * (1 - 0.68 * near) * (1 - 0.42 * steep) * (1 + 0.08 * calm)
-					mid += lift * set
+					mid += lift * set + 0.9 * steep * s
 					local cf = CF(g + V(0, mid + quake * math.sin(t * 83 + e.i), 0)) * ANG(0, e.a + quake * 0.1 * math.sin(t * 64 + e.i * 1.7), 0)
 					local size = V(rad, amp, rad)
 					if p < 1.05 then
@@ -316,8 +320,12 @@ return function(Fx, kit, lib, Swell)
 				for _, e in cuts do
 					clear(e)
 					if e.cf then
+						if LOW then
+							-- на телефоне вместо пяти кусков расходится и тает весь разрез, из него летит один осколок
+							table.insert(fly, { h = take("cut" .. e.tag), whole = true, p = e.cf.Position, rot = e.cf.Rotation, size = e.size, life = 0.3, t = 0 })
+						end
 						for j, b in BITS do
-							if LOW and j % 2 == 1 then
+							if LOW and j ~= 2 and j ~= 4 then
 								continue
 							end
 							local at = e.cf * (Forms.mid("cut" .. e.tag .. b) * e.size)
@@ -345,6 +353,11 @@ return function(Fx, kit, lib, Swell)
 						Forms.give(f.trail)
 					end
 					table.remove(fly, i)
+					continue
+				end
+				if f.whole then
+					Forms.fade(f.h, ss(0.2, 1, k))
+					Forms.put(f.h, CF(f.p) * f.rot, f.size * V(1 + 0.7 * k, 1 + 0.15 * k, 1 + 0.7 * k))
 					continue
 				end
 				f.v = f.v * (1 - math.min(0.9, 1.6 * dt)) - V(0, (f.long and 70 or 26) * dt, 0)
@@ -414,6 +427,9 @@ return function(Fx, kit, lib, Swell)
 			local hit = ground((tip and tip.Position or at + c.dir * 6) + V(0, 2, 0))
 			Light.flare(hit + V(0, 0.8, 0), 9 * s, ICE, 0.2)
 			kit.light(at + V(0, 5, 0), WHITE, 46, 5, 0.35)
+			when(0.12, function()
+				kit.light(at + V(0, 9, 0), ICE, 40, 2.2, 1.1) -- разрезы на камне ещё светят
+			end)
 			if focus then
 				Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.09)
 				Cine.punch(9)
@@ -422,27 +438,65 @@ return function(Fx, kit, lib, Swell)
 			end
 			jolt(1.3, at)
 			Fx.heroSound(heroId, "h2", at)
-			-- световой короны больше нет, на её месте из земли встаёт каменная: зубцы наклонены наружу. Перед камерой ниже
-			local many = LOW and 8 or 15
-			local spin = rng:NextNumber(0, TAU)
+			-- световой короны больше нет, на её месте встаёт каменная: блоки вокруг ямы поднимаются зубцами и валятся наружу. Со стороны камеры она низкая.
+			-- Волна прошла наружу, зубцы выросли с перелётом, постояли и медленно сели
 			local lens = flatDir(eye().Position - at)
-			for i = 1, many do
-				local a = spin + (i + rng:NextNumber(-0.25, 0.25)) / many * TAU
-				local near = ss(0.1, 0.9, V(math.sin(a), 0, math.cos(a)):Dot(lens))
-				fang(at, a, rng:NextNumber(6.2, 9.5) * s, (i % 2 == 0 and 6.5 or 4) * rng:NextNumber(0.8, 1.2) * (1 - 0.5 * near) * s, rng:NextNumber(0.35, 0.75), 2.6, 0.03 + rng:NextNumber(0, 0.07))
+			local rim = wide + 3
+			local function toothOf(col)
+				return math.max(0, math.cos(math.atan2(col.out.X, col.out.Z) * 7 + 0.6)) ^ 0.8, math.exp(-((col.far - rim) / 5.5) ^ 2)
 			end
-			-- волна по блокам: прошла наружу, у края они остаются вздыбленными и медленно садятся
-			Swell.run({ at = at, rows = LOW and 3 or 5, life = 2.7, rig = rig, move = function(col, tt)
+			local cols = Swell.run({ at = at, rows = LOW and 4 or 5, life = 3, rig = rig, tall = S.Cell * 3, calm = 1.25, move = function(col, tt)
 				local x = col.far - 6 - 62 * tt
 				local bump = math.exp(-(x / 5) ^ 2) * 5.5 * (1 - col.far / 44)
-				local rim = math.exp(-((col.far - wide - 3) / 6) ^ 2)
-				local up = ss(0, 0.1, tt - (col.far - 6) / 62) * (1 - ss(1.7, 2.6, tt))
+				local late = tt - (col.far - 6) / 62
+				local sit = 1 - ss(1.5 + 0.5 * col.n, 2.5 + 0.4 * col.n, tt)
+				local up = (late > 0 and Forms.over(math.min(1, late / 0.24)) or 0) * sit
+				local tooth, edge = toothOf(col)
+				local low = 1 - 0.8 * ss(0.15, 0.85, col.out:Dot(lens))
 				local bowl = 1 - ss(6, wide, col.far)
-				return bump + (rim * (0.8 + 2.2 * col.n) - (0.6 + 2.2 * col.n) * bowl) * up, (0.1 * bump * (x > 0 and 0.4 or -0.4) + (rim * (0.12 + 0.3 * col.n) + bowl * (col.n - 0.5) * 0.5) * up) * 0.8
+				local y = bump + (edge * (1 + 8 * tooth + 1.5 * col.n) * low - (0.6 + 2.2 * col.n) * bowl) * up
+				return y, (0.02 * bump * (x > 0 and 1 or -1) + edge * (0.16 + 0.4 * tooth) * low + bowl * (col.n - 0.5) * 0.7) * up
 			end })
+			-- свет перетёк в камень: на каждом зубце остаётся косой белый разрез, он остывает и гаснет
+			local marks, lines = {}, {}
+			for _, col in cols do
+				local tooth, edge = toothOf(col)
+				if tooth * edge > 0.45 and col.out:Dot(lens) < 0.35 and #marks < (LOW and 5 or 12) then
+					local n0 = math.abs(col.out.X) > math.abs(col.out.Z) and V(-math.sign(col.out.X), 0, 0) or V(0, 0, -math.sign(col.out.Z))
+					local h, h2 = Light.line("solid", { bright = 1.8 }), Light.line("solid", { bright = 1.8 })
+					table.insert(lines, h)
+					table.insert(lines, h2)
+					table.insert(marks, { col = col, h = h, h2 = h2, n = n0, x = col.n > 0.5 and 1 or -1, top = rng:NextNumber(0.6, 2), low = rng:NextNumber(5, 7.5), wait = 0.12 + rng:NextNumber(0, 0.12) })
+				end
+			end
+			Forms.act(2, lines, function(tt)
+				for _, m in marks do
+					local q = m.col.q
+					local grow = ss(0, 0.14, tt - m.wait)
+					if not q or grow <= 0 then
+						Light.off(m.h)
+						Light.off(m.h2)
+						continue
+					end
+					local face = q.CFrame * CF(0, q.Size.Y / 2, 0)
+					local side = V(m.n.Z, 0, -m.n.X) * m.x
+					local function on(x, y)
+						return face * (m.n * (S.Cell * 0.5 + 0.06) + side * x + V(0, -y, 0))
+					end
+					-- острый с обоих концов, чуть переломлен посередине
+					local a0, m0, b0 = on(-2.8, m.top), on(-0.5, m.top * 0.45 + m.low * 0.55), on(2.8, m.low)
+					local cool = ss(0.4, 1.9, tt)
+					local w, tr = 0.62 * (1 - 0.8 * cool), cool * 0.7
+					local color = WHITE:Lerp(ICE, cool)
+					Light.put(m.h, a0, a0:Lerp(m0, math.min(1, grow * 2)), 0.02, w, color, tr, tr)
+					Light.put(m.h2, m0, m0:Lerp(b0, math.max(0.01, grow * 2 - 1)), w, 0.02, color, tr, tr)
+				end
+			end)
 			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 10 or 26, r = wide * 0.55, speed = 34, size = 2.2 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.5 })
 			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 5 or 12, r = wide * 0.9, speed = 24, size = 2.8 * s, slab = 0.6, up = { 1, 2.2 }, life = 1.7, spin = 5 })
 			Swell.dust(at, LOW and 7 or 16, wide * 0.7, 20, 4.4, tint)
+			-- глыбы лежат вокруг, пока земля не сядет
+			Swell.rocks(at + V(0, 1, 0), tint, stuff, { n = LOW and 5 or 11, r = 5 * s, speed = 9, size = 2.4 * s, slab = 0.35, up = { 0.8, 1.6 }, life = 2.9, spin = 4 })
 			-- крошка разбитого воздуха ещё долго сыплется сверху
 			when(0.25, function()
 				for i = 1, LOW and 3 or 7 do

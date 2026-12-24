@@ -701,9 +701,11 @@ return function(Rig, tools)
 			K(a + 0.3, { y = 0.22, lean = -0.42, head = 0.42, aR = 2.75, oR = -0.35, eR = 0.75, aL = 2.75, oL = -0.35, eL = 0.75, lL = 0.45, lR = -0.4, kL = 0.5, sL = 0.26, sR = 0.26, heat = 1 }),
 			K(e - 0.09, { y = 0.3, lean = -0.5, head = 0.45, aR = 2.95, oR = -0.35, eR = 0.9, aL = 2.95, oL = -0.35, eL = 0.9, lL = 0.55, lR = -0.45, kL = 0.6, sL = 0.26, sR = 0.26, heat = 1 }, "slow"),
 			K(e, down, "snap"),
-			K(e + 0.16, with(down, { lean = 0.97, aR = 1.24, aL = 1.24 }), "hold"),
-			K(e + 0.5, with(down, { lean = 0.84, y = -0.52, heat = 0.9 })),
-			K(e + 0.85, with(down, { y = -0.25, z = -0.2, lean = 0.3, tw = 0.05, head = 0.1, aR = 0.95, oR = 0.2, eR = 0.6, aL = 0.7, oL = 0.1, eL = 0.7, lL = -0.25, lR = 0.4, heat = 0.6 })),
+			-- просел под своим ударом, тяжело отпружинил, выдохнул и только потом поднимается
+			K(e + 0.12, with(down, { y = -0.74, z = -0.62, lean = 1.02, aR = 1.2, aL = 1.2, head = 0.05 }), "hold"),
+			K(e + 0.34, with(down, { lean = 0.82, y = -0.5, head = 0.32, heat = 0.95 })),
+			K(e + 0.58, with(down, { lean = 0.74, y = -0.54, z = -0.45, head = 0.14, heat = 0.85 })),
+			K(e + 0.88, with(down, { y = -0.25, z = -0.2, lean = 0.3, tw = 0.05, head = 0.1, aR = 0.95, oR = 0.2, eR = 0.6, aL = 0.7, oL = 0.1, eL = 0.7, lL = -0.25, lR = 0.4, heat = 0.6 })),
 			K(e + 1.25, stand(self, { yaw = TAU * 5, heat = 0.3 }), "slow"),
 		})
 	end

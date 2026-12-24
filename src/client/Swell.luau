@@ -71,14 +71,15 @@ return function(Fx, kit, lib)
 		return at, b, own
 	end
 	Swell.top = top
-	-- сколько свободного места вокруг на высоте high: среднее по шести сторонам, не больше far
-	function Swell.free(p, high, far)
-		local sum = 0
-		for i = 1, 6 do
-			local h = kit.cast(p + V(0, high, 0), round(i / 6 * TAU) * far)
-			sum += (h and (h.Position - p - V(0, high, 0)).Magnitude or far) / 6
+	-- сколько свободного места от точки в сторону d: до ближайшей стены на двух высотах, не больше far
+	function Swell.free(p, d, far)
+		local best = far
+		for _, high in { 2, 7 } do
+			local from = p + V(0, high, 0)
+			local h = kit.cast(from, d * far)
+			best = h and math.min(best, (h.Position - from).Magnitude) or best
 		end
-		return sum
+		return best
 	end
 	function Swell.run(o)
 		local g, rig = o.at, o.rig
@@ -145,9 +146,9 @@ return function(Fx, kit, lib)
 					y *= calm
 					tilt *= calm
 				end
-				if (eye - col.p - V(0, math.max(0, y), 0)).Magnitude < C * 1.7 then
-					y = 0
-				end
+				-- у самой камеры блок не встаёт, иначе закроет весь экран
+				local close = Forms.ss(C * 1.3, C * 2.4, (eye - col.p).Magnitude)
+				y, tilt = y * close, tilt * close
 				local on = col.own and math.abs(y) + math.abs(tilt) * 4 > 0.05 or not col.own and y > 0.05
 				if on then
 					if not col.q then

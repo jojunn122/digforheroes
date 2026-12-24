@@ -1902,7 +1902,7 @@ flush("FxSkyMesh", "кулак из осколков неба, дыра на е�
 # ============================================================= MAELSTROM CROWN (Hodrek): корона разрезов в воздухе
 # Разрез лежит на стене чаши радиусом 1, середина в -Z, влево угол растёт. Высота: sin фазы клинка (как Rig.crownAt), игра умножает её на размах.
 # cutA1: разрез вверх влево, cutB1: вниз влево; цифра: рисунок. Один край почти ровный, как от лезвия, другой рваный, от него отходят ветки, рядом висит крошка. cutA1a..e: тот же разрез пятью кусками по ходу клинка: ими он рождается и ими разлетается.
-# cutrimA1 и его куски: тёмный контур вокруг, вывернут наизнанку. fang1..4: каменные клыки, каменная корона вокруг героя после взрыва
+# cutrimA1 и его куски: тёмный контур вокруг, вывернут наизнанку, торцы у кусков открыты: иначе на стыках видны чёрные скобки
 CUT_S, CUT_R, CUT_H, CUT_N, CUT_K = math.radians(40), 10.0, 6.5, 25, 5
 CUT_FLARE = 0.15        # корона к зубцам шире, как в Rig.crownAt
 
@@ -1932,16 +1932,17 @@ def cutshape(tag, sign, seed):
                 fat, e = 0.01, thick * (2.5 if i else -2.5)
                 u, v = u + tx * e, v + ty * e
             rows.append([surf(u + nx * (up + fat), v + ny * (up + fat)), surf(u, v, th + fat), surf(u - nx * (dn + fat), v - ny * (dn + fat)), surf(u, v, -th - fat)])
-        return skin(rows, caps=True)
-    main, wander = [], 0
+        return skin(rows, caps=not thick)
+    main, wander, notch = [], 0, False
     for i in range(CUT_N + 1):
         p = i / CUT_N * 2 - 1
         c, t = path(p)
         body = max(0.0, 1 - abs(p) ** 2.2) ** 0.8 * (0.86 + 0.14 * p)
-        wander = wander * 0.35 + r.uniform(-0.26, 0.26)
+        wander = wander * 0.6 + r.uniform(-0.15, 0.15)
         c = (c[0] - t[1] * wander * body, c[1] + t[0] * wander * body)
         # один край почти ровный, как от лезвия, другой рваный
-        up, dn = 0.55 * body * r.uniform(0.88, 1.1), 0.55 * body * (r.uniform(1.2, 1.7) if i % 3 == 1 else r.uniform(0.5, 0.85))
+        notch = r.random() < 0.3 and not notch
+        up, dn = 0.55 * body * r.uniform(0.95, 1.05), 0.55 * body * (r.uniform(1.5, 2.1) if notch else r.uniform(0.6, 0.8))
         if i in (0, CUT_N):
             e = -2.6 if i == 0 else 2.6
             c = (c[0] + t[0] * e, c[1] + t[1] * e)
@@ -1991,23 +1992,6 @@ for j, seed in enumerate((3, 11)):
     cutshape(f"B{j + 1}", -1, seed + 50)
 
 
-def fang(name, seed):
-    """каменный клык: обломок пласта, вывернутый из земли. Низ в нуле, остриё около (0, 1), наклон уже внутри нет: его даёт игра"""
-    r = random.Random(seed)
-    body = block(0.3, -0.35, 1.0, 0.2)
-    for _ in range(40):
-        # скошенные сколы: верх острый и косой, бока неровные
-        v = UNIT((r.uniform(-1, 1), r.uniform(-0.1, 0.75), r.uniform(-1, 1)))
-        d = v[0] * r.uniform(-0.06, 0.06) + v[1] * r.uniform(0.62, 0.98) + abs(v[0]) * 0.13 + abs(v[2]) * 0.09
-        cut = halves(body, v, d)
-        if len(cut) > 4 and max(p[1] for f in cut for p in f) > 0.86:
-            body = cut
-    tris = [tuple((*p[:3], max(0.0, min(1.0, 0.25 + 0.8 * p[1]))) for p in t) for t in mesh(body)]
-    add(name, tris, "Lip", [(0, -0.3, 0, 0, 0.85, 0, 0.4, 0.28)])
-
-
-for j, seed in enumerate((5, 19, 33, 47)):
-    fang(f"fang{j + 1}", seed)
 # spear1..3: осколок короны в полёте, остриё в -Z, длина 1, ширина по X. Плоский и гранёный
 for j in range(3):
     r = random.Random(60 + j)
@@ -2018,7 +2002,7 @@ for j in range(3):
         A, B = (a[0], 0, a[1]), (b[0], 0, b[1])
         tris += [(A, hub, B), (B, (hub[0], -0.5, hub[2]), A)]
     add(f"spear{j + 1}", solid(tris), simple=[(0, 0, 0.45, 0, 0, -0.45, 0.6, 0.5)])
-flush("FxCrownMesh", "разрезы в воздухе, из которых складывается корона, её осколки и каменные клыки", "", {"One": PAINTS["One"], "Lip": ("FFFFFF", "4A4A50")})
+flush("FxCrownMesh", "разрезы в воздухе, из которых складывается корона, и её осколки", "")
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
