@@ -159,7 +159,7 @@ return function(Fx, part, FLOOR)
 			local e = n.edges[i]
 			local show = line >= i / SLICES and 0 or 1
 			local z = rift.N * 3
-			local hum = 1 + 0.15 * math.sin(t * 13 + i * 2.1)
+			local hum = (1 + 0.15 * math.sin(t * 13 + i * 2.1)) * (1 + 2.6 * (1 - ss(T.open + 0.1, T.open + 0.5, t))) -- удар толще, потом тоньше
 			Light.put(e[1], a + AY * u0 + z, b + AY * u1 + z, 3.2 * hum, 3.2 * hum, WHITE, show, show)
 			Light.put(e[2], a + AY * u0 + z, b + AY * u1 + z, (22 + 44 * open) * hum, (22 + 44 * open) * hum, hex("B45CFF"):Lerp(hex("FF5A1E"), n.red), show, show)
 			if e[3] then
@@ -272,6 +272,16 @@ return function(Fx, part, FLOOR)
 			local at = PIT + V(i % 2 == 0 and rng:NextNumber(40, 74) or rng:NextNumber(-90, -48), 0, rng:NextNumber(20, 62))
 			n.rain[i] = { h = hold("rock" .. i % 3 + 1, "33262C"), f = hold("lick" .. i % 3 + 1, "FF8A2A", NEON), at = at, s = rng:NextNumber(8, 16), t = 3.7 + 1.4 * ((i * 0.618) % 1), r = i }
 		end
+		-- НАЧАЛО: сила втягивается в клинок, на щелчке рвётся наружу за спиной героя
+		n.pull, n.burst = {}, {}
+		for i = 1, LOW and 6 or 14 do
+			n.pull[i] = { h = hold("lick" .. i % 3 + 1, i % 3 == 0 and "E9D4FF" or i % 3 == 1 and "A65CFF" or "5A22C8", NEON), a = i * 2.4, u = (i * 0.618) % 1, s = rng:NextNumber(0.7, 1.3) }
+		end
+		for i = 1, LOW and 9 or 22 do
+			local a = 0.05 + (PI - 0.1) * (i - 0.5) / (LOW and 9 or 22)
+			n.burst[i] = { h = hold("lick" .. i % 3 + 1, i % 3 == 0 and "B06CFF" or i % 3 == 1 and "7A30F0" or "4216A8", NEON), a = a, l = rng:NextNumber(5, 11), w = rng:NextNumber(2.4, 4.4), late = rng:NextNumber(0, 0.05) }
+		end
+		n.edge = { line("glow", { bright = 1.6 }), line("solid") }
 		n.smoke = {}
 		for i = 1, LOW and 6 or 18 do
 			n.smoke[i] = { h = hold("cloud" .. i % 2 + 1, "2A1A22", SMOOTH), a = i * 2.4, u = i / (LOW and 6 or 18), r = rng:NextNumber(0.3, 1), s = rng:NextNumber(0.7, 1.2) }
@@ -439,7 +449,7 @@ return function(Fx, part, FLOOR)
 
 	---------------------------------------------------------------------------
 	local TINT = { -- свет всего мира по времени
-		{ 0, "2A2C5E" }, { 1.4, "2A2C5E" }, { T.open + 0.9, "7C3FE0" }, { 3.6, "7A3CC0" }, { 4.7, "C0502E" }, { T.dark, "D8642A" }, { T.hit - 0.05, "120A1C" },
+		{ 0, "17142F" }, { T.click - 0.02, "17142F" }, { T.click + 0.04, "7A48E8" }, { T.click + 0.45, "2A2C5E" }, { T.open - 0.02, "2A2C5E" }, { T.open + 0.06, "9A66FF" }, { T.open + 0.4, "5A34B0" }, { T.open + 0.9, "7C3FE0" }, { 3.6, "7A3CC0" }, { 4.7, "C0502E" }, { T.dark, "D8642A" }, { T.hit - 0.05, "120A1C" },
 		{ T.hit, "FFB060" }, { T.hit + 0.6, "F07A34" }, { 7.2, "B45A40" }, { T.len, "7A4660" },
 	}
 	local function tint(t)
@@ -458,6 +468,7 @@ return function(Fx, part, FLOOR)
 		end
 	end
 
+	local BACK, BACK_R = V(0.6, 0, 0.8), V(-0.8, 0, 0.6) -- от камеры сквозь героя в миг щелчка и вбок
 	-- форма, которая растёт вдоль Y: корень в at, остриё по d
 	local function along(at, d)
 		return CFrame.lookAt(at, at + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0)
@@ -472,14 +483,20 @@ return function(Fx, part, FLOOR)
 
 		once(n, "click", t >= T.click, function()
 			Fx.heroSound(HERO, "e4", FLOOR)
-			Fx.addShake(0.12)
+			Fx.addShake(0.5)
 		end)
 		once(n, "cut", t >= T.line, function()
 			Fx.heroSound(HERO, "c4", FLOOR)
 		end)
 		once(n, "open", t >= T.open, function()
 			Fx.heroSound(HERO, "g2", FLOOR)
-			Fx.addShake(0.3)
+			Fx.addShake(0.75)
+			-- небо лопнуло: куски тёмного неба сыплются из щели
+			for i = 1, many(46) do
+				local x = ((i * 0.618) % 1 - 0.5) * 0.8
+				local up = i % 2 == 0 and 1 or -1
+				Forms.fling((i % 3 == 0 and "flag" or "rock") .. i % 3 + 1, GAP + AX * x * LONG + AY * up * 18 + rift.N * 14, AY * up * rng:NextNumber(160, 420) + AX * rng:NextNumber(-60, 60) + rift.N * rng:NextNumber(40, 200), rng:NextNumber(22, 78), hex(i % 7 == 0 and "B47CFF" or i % 2 == 0 and "2C1760" or "1B0F3C"), { mat = i % 7 == 0 and NEON or SMOOTH, g = 170, life = rng:NextNumber(0.6, 1.15), spin = 5 })
+			end
 		end)
 		once(n, "fall", t >= T.star, function()
 			n.loop = Fx.heroLoop(HERO, "f4", FLOOR)
@@ -499,7 +516,7 @@ return function(Fx, part, FLOOR)
 		local hand = J.handL and J.handL.Position or J.torso.Position
 		local g = math.clamp(1 - math.abs(t - T.click - 0.03) / 0.16, 0, 1)
 		if g > 0 then
-			Light.show(n.gleam, hand:Lerp(J.handR and J.handR.Position or hand, 0.5), 1.5 * g, WHITE, 0, 0.3, 1.5)
+			Light.show(n.gleam, hand:Lerp(J.handR and J.handR.Position or hand, 0.42), 0.95 * g, WHITE, 0, 0.3, 1.5)
 		else
 			Light.off(n.gleam)
 		end
@@ -511,8 +528,58 @@ return function(Fx, part, FLOOR)
 				w.Color = hex(D.dark):Lerp(hex("4A100C"), n.red)
 			end
 		end
-		local line = ss(T.line, T.line + 0.26, t)
-		local open = 0.02 * line + 0.98 * (1 - (1 - math.clamp((t - T.open) / 1.1, 0, 1)) ^ 3)
+		-- клинок светится и сам освещает руки; к нему стягиваются фиолетовые языки
+		local right = J.handR and J.handR.Position or hand
+		local glow = ss(0.05, 0.5, t) * (t < T.click and 1 or 0)
+		if glow > 0 then
+			local tip = right:Lerp(hand, 0.96)
+			local beat = 0.8 + 0.2 * math.sin(t * 38)
+			Light.put(n.edge[1], right:Lerp(hand, 0.2), tip, 0.75 * glow * beat, 0.5 * glow, hex("9A4CFF"), 0.25, 0.1)
+			Light.put(n.edge[2], right:Lerp(hand, 0.24), tip, 0.075, 0.05, WHITE, 1 - glow, 1 - glow)
+		else
+			Light.off(n.edge[1])
+			Light.off(n.edge[2])
+		end
+		local mid = right:Lerp(hand, 0.8)
+		-- начало кончилось: его формы возвращаем в пул, чтобы взрыву хватило деталей
+		once(n, "spent", t >= T.open + 0.7, function()
+			for _, list in { n.pull, n.burst } do
+				for _, o in list do
+					table.remove(n.held, table.find(n.held, o.h))
+					Forms.give(o.h)
+				end
+			end
+			n.pull, n.burst = {}, {}
+		end)
+		for _, o in n.pull do
+			local k = (o.u + t * 1.9) % 1
+			local dir = (BACK_R * math.cos(o.a) + V(0, math.sin(o.a), 0) + BACK * 0.12).Unit -- в плоскости кадра: к камере не летят
+			local s0 = 0.5 * o.s * ss(0.55, 0.8, t) * glow * math.sin(k * PI)
+			Forms.put(o.h, s0 > 0.02 and along(mid + dir * 1.7 * (1 - k) ^ 1.4 + dir * 0.15, dir) * ANG(0, t * 6 + o.a, 0) or HIDE, V(s0 * 0.55, s0 * 2.4, s0 * 0.55))
+		end
+		for _, o in n.burst do
+			local q = t - T.click - 0.02 - o.late
+			local k = q / 0.5
+			local q2 = t - T.open - o.late * 2
+			local k2 = q2 / 0.5
+			if k2 > 0 and k2 < 1 then
+				-- те же языки, теперь огромные: свет рвётся из щели вверх и вниз
+				local x = (((o.a - 0.05) / (PI - 0.1)) - 0.5) * 0.86
+				local up = math.floor(o.a * 7) % 2 == 0 and 1 or -1
+				local d = (AY * up + AX * 0.35 + rift.N * 0.25).Unit
+				local w = o.w * 46 * (1 - ss(0.2, 1, k2))
+				Forms.put(o.h, along(GAP + AX * x * LONG - rift.N * 6 + d * 60 * k2, d) * ANG(0, o.a * 5, 0), V(w, o.l * 27 * (0.4 + 0.6 * out3(q2 / 0.16)) * (1 - ss(0.35, 1, k2)), w))
+			elseif k <= 0 or k >= 1 then
+				Forms.put(o.h, HIDE, Vector3.one)
+			else
+				-- камера в этот миг стоит перед героем, поэтому языки рвутся у него за спиной
+				local d = (BACK_R * math.cos(o.a) + V(0, math.sin(o.a) * 1.05, 0) + BACK * 0.4).Unit
+				local w = o.w * (1 - ss(0.3, 1, k))
+				Forms.put(o.h, along(J.torso.Position + V(0, -1.2, 0) + BACK * 2 + d * (0.6 + 3 * k), d) * ANG(0, o.a * 5, 0), V(w, o.l * (0.45 + 0.55 * out3(q / 0.13)), w))
+			end
+		end
+		local line = ss(T.line, T.line + 0.2, t)
+		local open = 0.02 * line + 0.98 * (0.82 * Forms.over(math.clamp((t - T.open) / 0.17, 0, 1)) + 0.18 * ss(T.open + 0.15, T.open + 1.3, t))
 		if mode then
 			for _, e in n.edges do
 				for _, h in e do
@@ -536,7 +603,8 @@ return function(Fx, part, FLOOR)
 		local drop = ss(T.dark - 0.1, T.dark + 0.12, t)
 		for _, o in n.floats do
 			local up = ss(T.open + o.late, T.open + o.late + 1.5, t)
-			local y = o.top * up * (1 - drop * drop) + 0.2 * math.sin(t * 2 + o.r) * up * (1 - drop)
+			local hop = math.clamp((t - T.click) / 0.5, 0, 1)
+			local y = 1.5 * o.s * math.sin(hop * PI) + o.top * up * (1 - drop * drop) + 0.2 * math.sin(t * 2 + o.r) * up * (1 - drop)
 			local push = blast and out3(a / 0.9) * 26 or 0 -- взрыв сметает их прочь
 			local d = (o.at - PIT).Unit
 			Forms.put(o.h, CF(o.at + V(0, y, 0) + V(d.X, blast and 0.25 * math.sin(math.min(a / 0.9, 1) * PI) or 0, d.Z) * push) * ANG(o.r + t * up, o.r * 2 + t * 0.7 * up, 0), Vector3.one * (blast and o.at.Z > FLOOR.Z - 16 and 0.01 or o.s)) -- ближние убираем: иначе летят прямо в камеру
@@ -704,6 +772,8 @@ return function(Fx, part, FLOOR)
 		-- вспышка в середине взрыва и толстые языки, которые рвутся во все стороны
 		if blast and not mode and a < 0.75 then
 			Light.show(n.flash, PIT + V(0, 26, 0), 210 * (0.7 + 0.5 * out3(a / 0.3)), hex("FF9A3C"), 0.25 + 0.75 * ss(0.12, 0.5, a), 0, 1.3)
+		elseif t >= T.open and t < T.open + 0.5 then
+			Light.show(n.flash, GAP + rift.N * 10, 560, hex("6A28E0"), 0.35 + 0.65 * ss(T.open, T.open + 0.5, t), 0.36, 2.4)
 		else
 			Light.off(n.flash)
 		end
@@ -796,8 +866,15 @@ return function(Fx, part, FLOOR)
 		rim.l.Color = c
 		rim.l.Brightness = blast and 9 * math.exp(-0.6 * a) or (2.6 + 3.4 * ss(T.open, 2.6, t) + 2 * ss(3.8, 5, t)) * (1 - 0.85 * ss(T.dark, T.hit, t))
 		fill.p.CFrame = CF(body + (t < 1.8 and V(-5, 2, 4.5) or V(3, 2.6, 8)))
+		if t < T.click + 0.4 then
+			local e = t < T.click and 0.4 + 0.6 * glow or 1
+			fill.p.CFrame = CF(mid + (body - mid) * -0.35 + V(-0.6, 0.4, -0.6))
+			fill.l.Range = 9
+		else
+			fill.l.Range = 22
+		end
 		fill.l.Color = hex("C9C4FF"):Lerp(hex("FFC9A0"), ss(T.hit, T.hit + 0.3, t))
-		fill.l.Brightness = (t < 1.8 and 3 or 1.7) * (1 - 0.7 * ss(T.dark, T.hit, t) * (blast and 0 or 1))
+		fill.l.Brightness = (t < T.click and 1.2 + 2.6 * glow or t < T.click + 0.4 and 7 - 10 * (t - T.click) or t < 1.8 and 3 or 1.7) * (1 - 0.7 * ss(T.dark, T.hit, t) * (blast and 0 or 1))
 		near.p.CFrame = CF(p + WAY * r + V(0, 0, 6))
 		near.l.Color, near.l.Brightness = hex("FF8A30"), seen and 7 * ss(0.6, 1, u) or 0
 
@@ -813,11 +890,16 @@ return function(Fx, part, FLOOR)
 	---------------------------------------------------------------------------
 	-- КАМЕРА: одна гладкая дорожка. Время, откуда, куда, угол, наклон
 	local KEYS = {
-		{ 0.0, V(-3.9, 2.7, -3.9), V(-0.5, 2.55, -0.5), 40, 0.05 },
-		{ 1.05, V(-3.3, 2.75, -3.6), V(-0.5, 2.6, -0.6), 35, 0.02 },
-		{ 1.5, V(-6.8, 2.5, 0), V(0.4, 3.3, -1.8), 47, 0 },
-		{ 2.0, V(-2.6, 2.0, 9.8), V(2.2, 7.6, -18), 60, 0 },
-		{ 2.65, V(4.0, 1.8, 11.8), V(8.5, 14.5, -40), 65, 0 },
+		-- лицо, вниз по руке к клинку, щелчок, рывок назад и облёт
+		{ 0.0, V(-2.5, 4.9, -3.6), V(0, 4.5, 0), 34, 0.09 },
+		{ 0.3, V(-2.4, 4.6, -3.6), V(0, 4.35, 0), 33, 0.07 },
+		{ 0.72, V(-2.7, 3.1, -3.6), V(-0.35, 2.75, -0.5), 34, 0.03 },
+		{ T.click, V(-2.8, 2.7, -3.3), V(-0.4, 2.6, -0.6), 32, 0.02 },
+		{ T.click + 0.16, V(-4.2, 2.3, -5.4), V(-0.3, 3.2, -0.3), 52, -0.05 },
+		{ 1.45, V(-7.2, 2.0, 0.6), V(0.6, 3.6, -2), 54, -0.03 },
+		{ T.open - 0.06, V(-2.4, 1.6, 9.6), V(3, 9.5, -22), 62, 0 },
+		{ T.open + 0.14, V(-1.6, 1.2, 11.4), V(4.6, 14.5, -28), 70, 0.06 },
+		{ 2.65, V(4.0, 1.6, 12.4), V(8.5, 15, -40), 65, 0 },
 		{ 3.8, V(5.1, 1.7, 12.8), V(11, 16.5, -40), 65, 0 },
 		{ 4.6, V(5.0, 1.1, 13.6), V(11, 17.5, -40), 65, -0.05 },
 		{ 5.15, V(4.9, 0.9, 13.8), V(11, 18, -40), 64, -0.08 },
