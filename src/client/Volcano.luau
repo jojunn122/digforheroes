@@ -602,10 +602,21 @@ return function(Fx, kit, lib)
 						-- у ног героя не поднимаем: чуть приподнятый ряд виден одной прямой светящейся полосой
 						local near = m > 0.1 and -d.Unit:Dot(v.away) < 0.35 and 1 or 0
 						return m > c.R * 0.55 and m < c.R * 1.9 and (1.25 - 0.45 * m / c.R) * near or 0
-					end, v.feet, { high = 2.3 * c.size, lean = 0.26, life = stay, speed = 34, away = function(d)
+					end, v.feet, { high = 2.3 * c.size, lean = 0.26, life = stay, speed = 60, away = function(d)
 						return d.Unit
 					end, max = many(18, 7), seen = {} })
 					dust(c.at + V(0, 1, 0), many(6, 3), 4 * c.size, 14, kit.stuff(c.at))
+					-- давление выходит наружу: кольцо по земле и лучи из щелей, пока камни ещё не упали
+					Light.ripple(CF(c.at + V(0, 0.5, 0)), c.R * 0.35, c.R * 1.9, 0.6 * c.size, YEL, 0.5, { bright = 1.9 })
+					for i = 1, many(7, 4) do
+						local d = round(i * 2.4 + rnd(-0.3, 0.3)) * c.R * rnd(0.3, 0.95)
+						local from, high = c.at + d, rnd(9, 17) * c.size
+						local ray = Light.line("glow", { bright = 2, z = -0.3 })
+						Forms.act(rnd(0.4, 0.6), { ray }, function(_, q)
+							local rise = out3(q * 1.6)
+							Light.put(ray, from + V(0, high * 0.75 * ss(0.35, 1, q), 0), from + V(0, 0.3 + high * rise, 0), 2.2 * c.size * (1 - 0.6 * q), 0.2, glow(0.95 - 0.35 * q), 0.05 + 0.6 * q * q, 1)
+						end, i * 0.02)
+					end
 					Fx.addShake(0.5, c.at)
 				end
 			end

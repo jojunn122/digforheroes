@@ -331,6 +331,9 @@ return function(Fx, kit, lib)
 				local up = Forms.over(math.clamp((t - q.wait) / 0.2, 0, 1))
 				local kick = s > 0 and 0.16 * math.exp(-s * 9) * math.sin(s * 34) or 0
 				local d = round(q.a)
+				-- окаменевшая голова валится на дальние плиты и вминает их: иначе они встают перед ней и закрывают, как она крошится
+				local under = v.aim and math.clamp(d:Dot(v.aim) * 1.6, 0, 1) or 0
+				kick += under * (1.42 - q.lean) * ss(0.62, 0.84, s)
 				local cf = basis(spots[i].p - d * q.r * 0.2 * (1 - up) - V(0, q.h * (1 - up) + q.h * 1.3 * bye, 0), -d:Cross(UP), UP) * ANG(0, q.yaw, 0) * ANG(0, 0, -(q.lean * up + kick))
 				Forms.put(h, cf, V(q.w, q.h, q.w))
 			end
