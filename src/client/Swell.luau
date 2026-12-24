@@ -60,6 +60,14 @@ return function(Fx, kit, lib)
 			end
 		end)
 	end
+	-- место для Light.flare, которое может пропасть (герой умер, сменился): вспышка догорает там, где было в последний раз
+	function Swell.track(fn)
+		local was = CF(0, 1e4, 0).Position
+		return function()
+			was = fn() or was
+			return was
+		end
+	end
 	-- камни. o: n, r (откуда), speed, size, up (от, до), slab (доля плит), life, g, open: не лететь в сторону камеры, герой остаётся на виду
 	function Swell.rocks(pos, color, mat, o)
 		local cam = o.open and workspace.CurrentCamera

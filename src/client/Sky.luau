@@ -264,9 +264,9 @@ return function(Fx, kit, lib, Swell)
 		-- кулак набрал силу
 		when(wind - 0.3, function()
 			if alive(rig) then
-				Light.flare(function()
+				Light.flare(Swell.track(function()
 					return alive(rig) and fist(rig) or nil
-				end, 4 * k, ICE, 0.3)
+				end), 4 * k, ICE, 0.3)
 				kit.light(c.feet + V(0, 5 * k, 0) - P.f * 5 * k, WHITE, 26, 1.8, 0.4)
 			end
 		end)

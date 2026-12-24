@@ -53,6 +53,17 @@
 
 В `Cube.luau`: `inside(i, n, half, квадрат, turn)` точка внутри зоны, `brink(угол, квадрат)` до края, `outline(квадрат, o)` тонкий край, `rain` отвесные струи, `lamp(радиус)` живой свет, `edge(rig, life, times)` свет клинка между руками, `flight` и `fly` камень вырвало и сорвало к середине, `blocks(rig, место, near)` закроет ли героя, `place` где встанет вещь, `crumbs` крошка, `shade` камни чуть разные.
 
+## Земля ходит волнами: `Swell`
+
+Файл общий, но пока его берёт только Hodrek. Настоящие блоки вокруг удара прячутся на своём экране, вместо них встают столбы того же цвета и ходят по одной формуле. Кончилось, и блоки возвращаются. Сервер об этом не знает.
+
+- `Swell.run{ at, rows, life, rig, tall, calm, move, seams }`: `move(col, t)` возвращает высоту, крен наружу и `lay` (столб падает: 0 стоит, 1.5 лежит, дальше уходит под землю). У столба `col.far` расстояние до середины, `col.out` куда наружу, `col.n` своя случайность.
+- Волна, которая катится: `x = col.far - скорость * t`, высота `exp(-(x / ширина)^2)`, впереди ширина меньше, чем сзади: передний склон крутой. Крен это наклон той же кривой.
+- `seams = { n, keep, charge(e, t) }`: белый свет в щелях между столбами, `charge` от 0 до 1. Кольцо света бежит чуть впереди волны.
+- Со стороны камеры множь высоту на `1 - 0.7..0.9 * ss(..., col.out:Dot(lens))`, иначе ближние столбы закроют героя.
+- Гребень сам становится чуть светлее земли, иначе ночью волны не видно.
+- `Swell.rays(место, n, радиус, высота, толщина)` лучи из щелей, `Swell.rocks{ open = true }` камни не летят в камеру, `Swell.dust`, `Swell.shade`, `Swell.top`.
+
 ## Зона и время
 
 - `Balance.HeroSkills`: `cubes = 3` квадрат ровно по блокам, `square = true` квадрат и в данже. Без них круг `radius`.
@@ -73,7 +84,8 @@
 | Tazo, старое | `Gale`, `FxInkMesh` | `stroke rift whirl` |
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
-| Hodrek, старое | `Quake`, `FxQuakeMesh` | `glass rent net storm gyre tooth berm` |
+| Hodrek | `Sky`, `Crown`, `Deep`, `Swell`, `FxSkyMesh`, `FxCrownMesh`, `FxQuakeMesh` | рука `sky skycore skyrim skyarm`, дыра `skyhole1`, отпечаток `skyprint1`, осколки `glass`; разрезы и осколки короны в `FxCrownMesh` |
+| Hodrek, ульта | `Quake` | `surge` и детали, своих форм нет |
 
 Переделал скилл: убери из набора формы, которые больше никто не берёт (поищи имя в `src/client`).
 

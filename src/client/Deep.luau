@@ -136,9 +136,9 @@ return function(Fx, kit, lib, Swell)
 			for j, side in { "L", "R" } do
 				when(wind - 0.62 + 0.1 * j, function()
 					if not over() then
-						Light.flare(function()
+						Light.flare(Swell.track(function()
 							return alive(rig) and fist(rig, side) or nil
-						end, 3.4 * s, ICE, 0.4)
+						end), 3.4 * s, ICE, 0.4)
 					end
 				end)
 			end
@@ -243,6 +243,8 @@ return function(Fx, kit, lib, Swell)
 			Swell.rays(g + V(0, 0.3, 0), LOW and 5 or 16, 9 * s, 13 * s, 0.45 * s)
 			Swell.dust(at, LOW and 7 or 15, 3.5 * s, 30, 3.4, color)
 			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4, open = true })
+			-- глыбы, которые выломало первым ударом, лежат вокруг островка, пока море не успокоится
+			Swell.rocks(at + V(0, 1, 0), color, mat, { n = LOW and 5 or 9, r = 6 * s, speed = 8, size = 1.9 * s, slab = 0.35, up = { 0.8, 1.5 }, life = fin + 1.2, spin = 4 })
 			jolt(1.3, at)
 			if focus then
 				-- стоп-кадр чуть позже касания: первая волна уже встала вокруг него

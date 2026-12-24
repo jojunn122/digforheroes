@@ -124,10 +124,10 @@ return function(Fx, kit, lib, Swell)
 			end
 			when(wind - 0.16, function()
 				if alive(rig) then
-					Light.flare(function()
-						local tip = rig:bisTip(0.6)
+					Light.flare(Swell.track(function()
+						local tip = alive(rig) and rig:bisTip(0.6)
 						return tip and tip.Position
-					end, 4.5 * s, ICE, 0.26)
+					end), 4.5 * s, ICE, 0.26)
 				end
 			end)
 		end
