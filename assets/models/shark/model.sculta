@@ -86,6 +86,13 @@ snout__Gum__bed = _pal | intersect(slot(3.32, 7))
 brow__Gum__bed = _pal | intersect(slot(1, 3.32))
 chin__Gum__bed = _bot | intersect(slot(2.88, 7))
 jowl__Gum__bed = _bot | intersect(slot(1, 2.88))
+# рёбра на нёбе и язык: пасть не плоская
+_ribs = union([slot(h, h + 0.17) for h in [1.75, 2.3, 2.85, 3.5, 4.1, 4.65]])
+snout__Fin__rib = _pal | scale(0.8, 1, 1) | intersect(_ribs) | intersect(slot(3.32, 7)) | move(0, 0, -0.07)
+brow__Fin__rib = _pal | scale(0.8, 1, 1) | intersect(_ribs) | intersect(slot(1, 3.32)) | move(0, 0, -0.07)
+_tongue = bed([(0.5, 1.3), (0.62, 2.0), (0.55, 2.8), (0.42, 3.6), (0.12, 4.15)], -0.32, -0.12)
+chin__Lava__tongue = _tongue | intersect(slot(2.88, 7))
+jowl__Lava__tongue = _tongue | intersect(slot(1, 2.88))
 # зубы: плоские треугольники в два ряда навстречу
 def tooth(x, h, z, l, w, a) = loft([(0, [(-w, 0), (0, -0.13), (w, 0), (0, 0.13)]), (l * 0.5, [(-w * 0.62, 0), (0, -0.1), (w * 0.62, 0), (0, 0.1)]), (l, [(-0.012, 0), (0, -0.012), (0.012, 0), (0, 0.012)])], segs=8, exact=true) | rot(0, 0, a) | move(x, -h, z)
 def upt(x, h, l, w, a) = tooth(x, h, 0, l, w, a) | scale(1, 1, -1) | move(0, 0, -0.12)

@@ -66,10 +66,13 @@ return function(Fx, kit, lib)
 	end
 	-- КУСОК МАГМЫ: чёрные грани, в щелях жар. Тяжёлый, крутится, упал: лепёшка с чёрной коркой и гаснущей серединой
 	local function gob(p, v, size, hot, floor)
-		local h, skin, chip = hold("ball1", glow(hot)), hold("cobble" .. rng:NextInteger(1, 3), COAL, BASALT), not LOW and hold("cobble" .. rng:NextInteger(1, 3), COAL, BASALT) or nil
-		local wide = V(rnd(0.8, 1.25), rnd(0.75, 1), rnd(0.9, 1.35))
+		local h, chips = hold("ball1", glow(hot)), {}
+		for i = 1, many(4, 2) do
+			chips[i] = hold("cobble" .. rng:NextInteger(1, 3), COAL, BASALT)
+		end
+		local spots = { CF(0.52, 0.1, 0.1), CF(-0.42, -0.12, 0.36), CF(-0.1, 0.5, -0.36), CF(0.02, -0.5, -0.24) }
 		local axis, w, rot = rng:NextUnitVector(), rnd(4, 9), ANG(rnd(0, TAU), rnd(0, TAU), 0)
-		Forms.act(1.6, { h, skin, chip }, function(t, _, dt)
+		Forms.act(1.6, { h, table.unpack(chips) }, function(t, _, dt)
 			v -= V(0, 78 * dt, 0)
 			p += v * dt
 			rot = ANG(axis.X * w * dt, axis.Y * w * dt, axis.Z * w * dt) * rot
@@ -84,12 +87,11 @@ return function(Fx, kit, lib)
 					return true
 				end
 			end
-			local back = CFrame.lookAt(p, p + v, math.abs(v.Unit.Y) > 0.95 and Vector3.xAxis or UP)
-			Forms.put(h, back * CF(0, 0, size * 0.25), V(size * 0.92, size * 0.92, size * math.clamp(0.8 + v.Magnitude * 0.018, 1, 1.7)))
+			Forms.put(h, CF(p) * rot, V(size, size * 0.85, size))
 			Forms.paint(h, glow(hot - 0.12 * t))
-			Forms.put(skin, back * CF(0, 0, -size * 0.35) * rot, wide * size * 1.25)
-			if chip then
-				Forms.put(chip, back * CF(size * 0.5, size * 0.3, size * 0.3) * rot, wide * size * 0.7)
+			for i, c in chips do
+				local z = size * (i == 1 and 1.3 or 1 - 0.1 * i)
+				Forms.put(c, CF(p) * rot * CF(spots[i].Position * size * (i == 1 and 0.85 or 1.15)) * ANG(i, i * 2, 0), V(z, z * 0.8, z * 0.9))
 			end
 		end)
 	end
@@ -184,7 +186,7 @@ return function(Fx, kit, lib)
 					b.LocalTransparencyModifier = 1
 					q.Size, q.CFrame, q.Transparency = V(C, C, C), at * CF(0, -C / 2, 0), 0
 					local heat = up * (1 - ss(0.25, o.life * 0.75, u))
-					lit.Size, lit.CFrame, lit.Color = V(C * 0.96, 0.3, C * 0.96), CF(top + V(0, -0.2, 0)), glow(0.12 + 0.6 * heat)
+					lit.Size, lit.CFrame, lit.Color = V(C, 0.3, C), CF(top + V(0, -0.1, 0)), glow(0.2 + 0.68 * heat)
 					lit.Transparency = heat > 0.03 and 0 or 1
 				end)
 			end
@@ -225,7 +227,7 @@ return function(Fx, kit, lib)
 		Forms.act(life, { pud, crust, lip, lip2 }, function(t)
 			local open = out3(t / 0.34)
 			local bye = ss(v.wind + 0.5, life, t)
-			local r = 4.4 * k * open
+			local r = 5.2 * k * open
 			local cf = CF(base.p) * turn
 			Forms.put(pud, cf * CF(0, 0.03, 0), V(r, 0.3, r))
 			Forms.paint(pud, glow(0.74 - 0.62 * bye))
@@ -254,9 +256,9 @@ return function(Fx, kit, lib)
 				local g = ground(V(p.X, at.Y + 8, p.Z))
 				if g then
 					local rot = CFrame.lookAt(Vector3.zero, round(a))
-					local w = R * (q == 1 and 0.1 or 0.06)
-					Forms.stay("needle", g + V(0, 0.04, 0), rot, V(w * 1.7, 0.14, long * 1.15), COAL, life, { grow = 0.12, wait = q * 0.04 - 0.04, mat = BASALT })
-					Forms.stay("needle", g + V(0, 0.1, 0), rot, V(w * 0.75, 0.16, long), ORG, life * 0.7, { grow = 0.12, wait = q * 0.04 - 0.04, mat = NEON })
+					local w = math.min(1.1, R * (q == 1 and 0.12 or 0.07))
+					Forms.stay("needle", g + V(0, 0.05, 0), rot, V(w * 1.6, 0.14, long * 1.15), COAL, life, { grow = 0.12, wait = q * 0.04 - 0.04, mat = BASALT })
+					Forms.stay("needle", g + V(0, 0.1, 0), rot, V(w * 0.7, 0.2, long), ORG, life * 0.7, { grow = 0.12, wait = q * 0.04 - 0.04, mat = NEON })
 				end
 				far += long * 0.85
 			end
@@ -335,6 +337,10 @@ return function(Fx, kit, lib)
 			pos = feet, at = feet, y = feet.Y, vel = Vector3.zero, bank = 0, ring = 0, turn = math.atan2(dir.Z, dir.X) - 1.4, ph = rnd(0, TAU), mark = nil, drip = 0, seen = {}, weave = rnd(0, TAU),
 		}
 		mouthpool(v, feet)
+		if focus then
+			-- весь скилл мир чуть темнее: на солнце жар в щелях бледный
+			Cine.night(0.34, v.E, hex("1C0705"))
+		end
 		table.insert(list, v)
 		return v
 	end
@@ -385,6 +391,15 @@ return function(Fx, kit, lib)
 		local g = ground(V(at.X, feet.Y + 1, at.Z))
 		local y = g and math.clamp(g.Y, feet.Y - 9, feet.Y + 2) or feet.Y
 		v.y += (y - v.y) * (1 - math.exp(-dt * 12))
+		-- в траншее спина идёт выше дна: плавник всегда торчит над краем
+		local edge = v.y
+		for x = -1, 1, 2 do
+			local p = v.dir:Cross(UP) * x * S.Cell * 1.3
+			local e = ground(V(at.X + p.X, feet.Y + S.Cell * 1.5, at.Z + p.Z))
+			edge = math.max(edge, e and e.Y or edge)
+		end
+		v.lift = (v.lift or 0) + (math.min(S.Cell, edge - v.y) * 0.55 - (v.lift or 0)) * (1 - math.exp(-dt * 7))
+		local ride = v.y + v.lift
 
 		local up = Forms.over(math.clamp((t - v.wind * 0.9) / 0.42, 0, 1))
 		local dive = math.clamp((t - (v.E - RISE - HUSH - 0.34)) / 0.34, 0, 1)
@@ -395,7 +410,7 @@ return function(Fx, kit, lib)
 		local sway = free * (1 - v.ring) * (1 - dive)
 		local side = math.sin(v.weave) * 2.3 * k * sway
 		local calm = 1 - dive
-		local B = CFrame.lookAt(V(at.X, v.y - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z), V(at.X, v.y - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z) + v.dir)
+		local B = CFrame.lookAt(V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z), V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z) + v.dir)
 			* CF(side, 0, 0) * ANG(-0.75 * math.sin(dive * math.pi * 0.5) + 0.03 * math.sin(v.ph * 0.5), -0.85 * math.cos(v.weave) * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.2 * math.sin(v.weave) * sway + 0.5 * ss(0, 0.9, dive))
 		local home = KIND.home
 		local J = {}
@@ -441,6 +456,8 @@ return function(Fx, kit, lib)
 				dust(nose, many(3, 1), 1.7 * k, 7, soil)
 			end
 			spit(gone, many(2, 1), 9, 0.95 * k, 16, v.y)
+			-- над бороздой тянется чёрный дым
+			kit.puff(floor + V(0, 1.2, 0), many(2, 1), { texture = kit.PUFF, color = hex("2A1F1D"), color2 = hex("4A3F3B"), size = 2.2 * k, size2 = 5.5 * k, tr = 0.45, life = 1.5, speed = 2, up = 7 })
 			if v.focus then
 				Fx.addShake(0.12, gone)
 			end
@@ -455,7 +472,7 @@ return function(Fx, kit, lib)
 	local WRECK = { trunkR = 0, rump = 0, neckR = 0, dorsal = 0.02, pecR = 0.02, jowl = 0.03, maw = 0, brow = 0.04, chin = 0.06, snout = 0.07, tail = 0 }
 	local function leap(v, dt, feet)
 		local t, k = v.t, v.k
-		local K = LEAP * k * math.clamp(v.R / 8, 0.8, 1.35)
+		local K = LEAP * math.clamp(k * v.R / 8, 0.8, 1.25)
 		local b, s = t - (v.E - RISE), t - v.E
 		if not v.jump then
 			-- вылетает там, где игрок сейчас, и до самого укуса идёт за ним
@@ -526,8 +543,8 @@ return function(Fx, kit, lib)
 			v.rub = v.rub or {}
 			for n, f in SHELL do
 				if s >= f[1] and not v.rub[n] then
-					local dir = v.right * f[2].X + v.away * f[2].Z
-					v.rub[n] = { cf = J[n], v = dir + V(0, f[2].Y, 0), w = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) * 1.6 + UP:Cross(dir) * 0.16, t = 0 }
+					local dir = (v.right * f[2].X + v.away * f[2].Z) * 1.25 * K / LEAP
+					v.rub[n] = { cf = J[n], v = dir + V(0, f[2].Y * 1.5, 0), w = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) * 1.6 + UP:Cross(dir) * 0.16, t = 0 }
 				end
 			end
 			if v.down then
@@ -597,15 +614,37 @@ return function(Fx, kit, lib)
 			local eye = workspace.CurrentCamera
 			local front = eye and at + (eye.CFrame.Position - at).Unit * 6 * k or at
 			-- лаву выдавило сквозь зубы в обе стороны
-			spit(at, many(9, 4), 32, 2 * k, 14, g.Y, v.right)
-			Forms.glint(front, 13 * k, WHITE, 0.1)
-			Light.flare(front, 9 * k, ORG, 0.14, { long = 0.7 })
-			Light.ripple(CF(g + V(0, 2.6, 0)), v.R * 0.6, v.R * 2.6, 2 * k, YEL, 0.36, { n = 6, bright = 1.6 })
+			spit(at - v.look * 3 * k, many(9, 4), 44, 1.5 * k, 20, g.Y, v.right)
+			-- весь свет бьёт из-за головы: морда чёрным силуэтом на вспышке
+			local rear = eye and at - (eye.CFrame.Position - at).Unit * 7 * k or at
+			Forms.glint(front, 8 * k, WHITE, 0.09)
+			Light.flare(rear, 30 * k, ORG, 0.3, { long = 0.5 })
+			local halo = Light.board("glow", { bright = 1.6, z = -1 })
+			Forms.act(0.34, { halo }, function(_, q)
+				local z = 34 * k * (0.75 + 0.35 * out3(q))
+				Light.show(halo, rear, z, YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
+			end)
+			for i = 1, many(14, 7) do
+				local a = i / many(14, 7) * TAU + rnd(-0.15, 0.15)
+				local d = (v.right * math.cos(a) + v.look * math.sin(a)).Unit
+				local long, w = rnd(9, 17) * k, rnd(0.5, 1.1) * k
+				local jet, core = hold("needle", ORG), hold("needle", WHITE)
+				Forms.act(0.3, { jet, core }, function(_, q)
+					local far = 6 * k + long * out3(q * 1.3)
+					local cf = CFrame.lookAt(rear + d * far, rear + d * (far + 1))
+					local thin = 1 - q * q
+					Forms.put(jet, cf, V(w * thin, w * thin, long * (1 - 0.6 * q)))
+					Forms.put(core, cf, V(w * 0.45 * thin, w * 0.45 * thin, long * 0.7 * (1 - 0.7 * q)))
+					Forms.paint(jet, glow(0.74 - 0.4 * q))
+				end)
+			end
+			local face = CFrame.fromMatrix(rear, v.right, -v.away, v.look)
+			Light.ripple(face, 6 * k, 24 * k, 0.7 * k, WHITE, 0.32, { n = 8, bright = 2 })
 			-- земля вокруг подпрыгивает от удара второй волной
 			heave(g, v.R * 2.4, function(d)
 				local m = d.Magnitude
 				return m > v.R * 0.8 and m < v.R * 2.4 and (1.15 - 0.36 * m / v.R) * near(v, d) or 0
-			end, nil, { high = 2.6 * k, lean = 0.34, life = 1.35, speed = 80, away = function(d)
+			end, nil, { high = 3.4 * k, lean = 0.42, life = 1.5, speed = 190, away = function(d)
 				return d.Unit
 			end, max = many(26, 9), seen = v.seen })
 			local soil, mat = kit.stuff(g)
@@ -664,7 +703,15 @@ return function(Fx, kit, lib)
 					Cine.night(0.72, RISE + HUSH + 0.5, hex("1C0705"))
 				end
 				local g = V(feet.X, feet.Y, feet.Z) + V(v.vel.X, 0, v.vel.Z) * HUSH * 0.6
-				web(g, v.R * 1.1, 2)
+				web(g, v.R * 1.25, 2)
+				local boil, skin = hold("dome1", RED), hold("scabs", COAL, BASALT)
+				local base = lie(ground(g) or g, 0.4)
+				Forms.act(HUSH + 0.12, { boil, skin }, function(_, q)
+					local rr = v.R * (0.35 + 0.35 * out3(q))
+					Forms.put(boil, CF(base.p), V(rr, v.R * 0.42 * q * q + 0.1, rr))
+					Forms.paint(boil, glow(0.45 + 0.45 * q))
+					Forms.put(skin, CF(base.p + V(0, v.R * 0.16 * q * q, 0)), V(rr * 1.05, v.R * 0.3 * q + 0.1, rr * 1.05))
+				end)
 				Fx.addShake(0.35, g)
 			end
 		end
