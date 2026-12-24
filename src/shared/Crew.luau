@@ -1063,7 +1063,20 @@ return function(Rig, tools)
 		} do
 			table.insert(keys, k)
 		end
-		keys.hold = { 0, T.click + 0.06, "draw" }
+		-- взмах до начала: присел, разрезал небо снизу вверх, замер с поднятым клинком. Остальное сдвигаем на его длину
+		for _, k in keys do
+			k[1] += T.pre
+		end
+		local cut = T.pre - 0.5
+		for i, k in {
+			K(0, scabbard({ y = -0.3, lean = 0.26, tw = 0.7, head = -0.2, aR = 0.85, oR = -0.6, eR = 1.15, wpR = 0.1, wyR = 2.1, wrR = 1.3, lL = 0.4, lR = -0.34, kL = 0.4, kR = 0.3, sL = 0.14, sR = 0.16, heat = 1 })),
+			K(cut - 0.03, scabbard({ y = -0.5, lean = 0.36, tw = 1, head = -0.26, aR = 0.8, oR = -0.7, eR = 1.25, wpR = 0.1, wyR = 2.2, wrR = 1.3, lL = 0.55, lR = -0.45, kL = 0.6, kR = 0.5, sL = 0.16, sR = 0.2, heat = 1 })),
+			K(cut + 0.06, scabbard({ y = -0.12, z = -0.3, lean = -0.08, tw = -0.45, head = 0.1, aR = 2.35, oR = 0.55, eR = 0.05, wpR = 0.5, wyR = -0.6, wrR = 1, lL = 0.4, lR = -0.36, kL = 0.2, sL = 0.12, sR = 0.16, heat = 1 })),
+			K(cut + 0.28, scabbard({ y = -0.1, z = -0.3, lean = -0.1, tw = -0.52, head = 0.12, aR = 2.45, oR = 0.65, eR = 0.05, wpR = 0.55, wyR = -0.75, wrR = 1, lL = 0.36, lR = -0.32, kL = 0.15, sL = 0.12, sR = 0.14, heat = 1 })),
+		} do
+			table.insert(keys, i, k)
+		end
+		keys.hold = { { 0, cut - 0.02, "iai" }, { cut - 0.02, T.pre + T.click + 0.06, "draw" } }
 		return keys
 	end
 	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света

@@ -1,5 +1,5 @@
--- РЕЖИССЁР НОВОЙ КАТСЦЕНЫ SELKA (черновик 2026-12-24): всё ОДНИМ КАДРОМ, без склеек, 8 секунд.
--- Владелец: «SELKA одним кадром». Ход: щелчок ножен крупно, камера отъезжает за спину, небо расходится рваной щелью в космос,
+-- РЕЖИССЁР НОВОЙ КАТСЦЕНЫ SELKA (черновик 2026-12-24): всё ОДНИМ КАДРОМ, без склеек, 9 секунд.
+-- Владелец: «SELKA одним кадром». Ход: взмах по небу, тишина, щелчок ножен крупно, камера отъезжает за спину, небо расходится рваной щелью в космос,
 -- из неё по одной прямой летит планета. Герой отворачивается от неё и идёт на камеру. Темнота, белый кадр, два кадра тушью, взрыв у него за спиной.
 -- Враг стоит под планетой, его сносит. Потом лицо, камера взлетает над кратером, планета уходит пеплом.
 -- Времена в SkillShapes (S.Star), поза starfall в Crew. Урон в мире идёт по старым временам Moonfall: сцена на него не влияет.
@@ -43,13 +43,16 @@ return function(Fx, part, FLOOR)
 	local FOE = FLOOR + V(13.5, 0, -50)
 
 	function D.length()
-		return T.len
+		return T.pre + T.len
 	end
 	function D.titleAt()
 		return 99, 99
 	end
+	local CUT = -0.5 -- взмах
 	local INK0, INK1, INK2 = T.hit + 0.034, T.hit + 0.084, T.hit + 0.134 -- белый кадр, тушь, тушь наоборот
+	-- внутри сцены время считаем от лица героя: взмах идёт раньше, от -T.pre до нуля
 	function D.white(t)
+		t -= T.pre
 		if t < T.hit then
 			return 0
 		elseif t < INK0 then
@@ -281,6 +284,11 @@ return function(Fx, part, FLOOR)
 			local a = 0.05 + (PI - 0.1) * (i - 0.5) / (LOW and 9 or 22)
 			n.burst[i] = { h = hold("lick" .. i % 3 + 1, i % 3 == 0 and "B06CFF" or i % 3 == 1 and "7A30F0" or "4216A8", NEON), a = a, l = rng:NextNumber(5, 11), w = rng:NextNumber(2.4, 4.4), late = rng:NextNumber(0, 0.05) }
 		end
+		-- разрез: полумесяц срывается с клинка и уходит в небо
+		n.cut = { hold("crescent2", "7A2CF0", NEON), hold("crescent1", "B47CFF", NEON), hold("crescent1", "F6ECFF", NEON) }
+		n.wake = { Light.hoop("glow", { bright = 1.6 }), Light.hoop("solid") }
+		table.insert(n.held, n.wake[1])
+		table.insert(n.held, n.wake[2])
 		n.edge = { line("glow", { bright = 1.6 }), line("solid") }
 		n.smoke = {}
 		for i = 1, LOW and 6 or 18 do
@@ -449,7 +457,7 @@ return function(Fx, part, FLOOR)
 
 	---------------------------------------------------------------------------
 	local TINT = { -- свет всего мира по времени
-		{ 0, "17142F" }, { T.click - 0.02, "17142F" }, { T.click + 0.04, "7A48E8" }, { T.click + 0.45, "2A2C5E" }, { T.open - 0.02, "2A2C5E" }, { T.open + 0.06, "9A66FF" }, { T.open + 0.4, "5A34B0" }, { T.open + 0.9, "7C3FE0" }, { 3.6, "7A3CC0" }, { 4.7, "C0502E" }, { T.dark, "D8642A" }, { T.hit - 0.05, "120A1C" },
+		{ CUT - 0.04, "17142F" }, { CUT + 0.02, "9A66FF" }, { CUT + 0.3, "2A2352" }, { 0.2, "17142F" }, { T.click - 0.02, "17142F" }, { T.click + 0.04, "7A48E8" }, { T.click + 0.45, "5B3CC0" }, { T.open - 0.02, "4A34A0" }, { T.open + 0.06, "9A66FF" }, { T.open + 0.4, "5A34B0" }, { T.open + 0.9, "7C3FE0" }, { 3.6, "7A3CC0" }, { 4.7, "C0502E" }, { T.dark, "D8642A" }, { T.hit - 0.05, "120A1C" },
 		{ T.hit, "FFB060" }, { T.hit + 0.6, "F07A34" }, { 7.2, "B45A40" }, { T.len, "7A4660" },
 	}
 	local function tint(t)
@@ -468,6 +476,7 @@ return function(Fx, part, FLOOR)
 		end
 	end
 
+	local SKYWARD = (GAP - FLOOR).Unit
 	local BACK, BACK_R = V(0.6, 0, 0.8), V(-0.8, 0, 0.6) -- от камеры сквозь героя в миг щелчка и вбок
 	-- форма, которая растёт вдоль Y: корень в at, остриё по d
 	local function along(at, d)
@@ -475,12 +484,17 @@ return function(Fx, part, FLOOR)
 	end
 
 	function D.step(n, t, _, dt)
+		t -= T.pre
 		local a = t - T.hit -- время после удара
 		local mode = t >= INK0 and t < INK1 and 1 or t >= INK1 and t < INK2 and 2 or nil
 		D.paint(n, mode)
 		local blast = t >= INK0
 		Cine.night(1, 0.4, tint(t))
 
+		once(n, "slash", t >= CUT, function()
+			Fx.heroSound(HERO, "s1", FLOOR)
+			Fx.addShake(0.6)
+		end)
 		once(n, "click", t >= T.click, function()
 			Fx.heroSound(HERO, "e4", FLOOR)
 			Fx.addShake(0.5)
@@ -541,6 +555,36 @@ return function(Fx, part, FLOOR)
 			Light.off(n.edge[2])
 		end
 		local mid = right:Lerp(hand, 0.8)
+		local coil = t < CUT and ss(-T.pre, CUT - 0.1, t) or 0 -- присел и копит силу
+		if t < 0.05 and t >= CUT and J.handR then
+			-- клинок в поднятой руке горит
+			local w = 1 - ss(-0.2, 0.05, t)
+			Light.put(n.edge[1], right, right + J.handR.LookVector * 3.2, 0.9 * w, 0.4 * w, hex("9A4CFF"), 0.2, 0.2)
+		end
+		-- след клинка висит в воздухе вокруг героя и тает
+		for i, h in n.wake do
+			local q = t - CUT - 0.02
+			local k = q / 0.45
+			local w = ({ 1.9, 0.2 })[i] * (1 - ss(0.1, 1, k))
+			if k > 0 and k < 1 and w > 0.02 then
+				-- дуга от пояса слева до поднятого клинка, открыта к герою: лицо не закрывает
+				Light.putHoop(h, CF(J.torso.Position + V(0, 0.4, 0)) * ANG(0, 0, -0.55) * ANG(0, PI * 1.06 + 0.25 * k, 0), 4 + 0.7 * out3(k), w, i == 1 and hex("9A4CFF") or WHITE, 0.1 + 0.5 * k, 0.55)
+			else
+				Light.off(h)
+			end
+		end
+		local cq = t - CUT
+		for i, h in n.cut do
+			if cq > 0 and cq < 0.5 then
+				local go = cq * cq * 420 + cq * 26
+				local size = 4.6 + 0.55 * go
+				local at = J.torso.Position + SKYWARD * (go - 1.5 + i * 0.15)
+				local thin = 1 - ss(0.25, 0.5, cq)
+				Forms.put(h, CFrame.lookAt(at, at + SKYWARD) * ANG(0, 0, 0.62) , V(size * ({ 1.08, 1, 0.94 })[i], size * 0.5 * ({ 0.8, 1.2, 1.7 })[i] * thin, size * ({ 1.2, 1, 0.62 })[i]))
+			else
+				Forms.put(h, HIDE, Vector3.one)
+			end
+		end
 		-- начало кончилось: его формы возвращаем в пул, чтобы взрыву хватило деталей
 		once(n, "spent", t >= T.open + 0.7, function()
 			for _, list in { n.pull, n.burst } do
@@ -554,12 +598,12 @@ return function(Fx, part, FLOOR)
 		for _, o in n.pull do
 			local k = (o.u + t * 1.9) % 1
 			local dir = (BACK_R * math.cos(o.a) + V(0, math.sin(o.a), 0) + BACK * 0.12).Unit -- в плоскости кадра: к камере не летят
-			local s0 = 0.5 * o.s * ss(0.55, 0.8, t) * glow * math.sin(k * PI)
-			Forms.put(o.h, s0 > 0.02 and along(mid + dir * 1.7 * (1 - k) ^ 1.4 + dir * 0.15, dir) * ANG(0, t * 6 + o.a, 0) or HIDE, V(s0 * 0.55, s0 * 2.4, s0 * 0.55))
+			local s0 = o.s * (0.5 * ss(0.55, 0.8, t) * glow + 1.1 * coil) * math.sin(k * PI)
+			Forms.put(o.h, s0 > 0.02 and along(mid + dir * (1.7 + 2.6 * coil) * (1 - k) ^ 1.4 + dir * 0.15, dir) * ANG(0, t * 6 + o.a, 0) or HIDE, V(s0 * 0.55, s0 * 2.4, s0 * 0.55))
 		end
 		for _, o in n.burst do
 			local q = t - T.click - 0.02 - o.late
-			local k = q / 0.5
+			local k = q / 0.62
 			local q2 = t - T.open - o.late * 2
 			local k2 = q2 / 0.5
 			if k2 > 0 and k2 < 1 then
@@ -602,9 +646,9 @@ return function(Fx, part, FLOOR)
 		-- камешки: поднялись, а перед ударом упали разом
 		local drop = ss(T.dark - 0.1, T.dark + 0.12, t)
 		for _, o in n.floats do
-			local up = ss(T.open + o.late, T.open + o.late + 1.5, t)
+			local up = ss(T.click + 0.1 + o.late * 0.6, T.click + 1.5 + o.late, t) -- щелчок снял тяжесть: камни всплывают
 			local hop = math.clamp((t - T.click) / 0.5, 0, 1)
-			local y = 1.5 * o.s * math.sin(hop * PI) + o.top * up * (1 - drop * drop) + 0.2 * math.sin(t * 2 + o.r) * up * (1 - drop)
+			local y = 1.5 * o.s * math.sin(hop * PI) + 1.2 * o.s * math.sin(math.clamp((t - CUT) / 0.4, 0, 1) * PI) + o.top * up * (1 - drop * drop) + 0.2 * math.sin(t * 2 + o.r) * up * (1 - drop)
 			local push = blast and out3(a / 0.9) * 26 or 0 -- взрыв сметает их прочь
 			local d = (o.at - PIT).Unit
 			Forms.put(o.h, CF(o.at + V(0, y, 0) + V(d.X, blast and 0.25 * math.sin(math.min(a / 0.9, 1) * PI) or 0, d.Z) * push) * ANG(o.r + t * up, o.r * 2 + t * 0.7 * up, 0), Vector3.one * (blast and o.at.Z > FLOOR.Z - 16 and 0.01 or o.s)) -- ближние убираем: иначе летят прямо в камеру
@@ -718,6 +762,11 @@ return function(Fx, part, FLOOR)
 
 		-- пятно света на земле: сначала фиолетовое от неба, потом растёт оранжевое от планеты
 		local tone, size, tr = hex("8A46FF"), 420, 1 - 0.34 * open * ss(T.open, T.open + 0.8, t)
+		if t < T.open + 0.8 then
+			-- пока неба ещё нет, землю освещают взмах и щелчок
+			local flash = math.max(t >= CUT and math.exp(-6 * (t - CUT)) or 0, t >= T.click and 1 - 0.45 * ss(T.click, T.open, t) or 0)
+			tr = math.min(tr, 1 - 0.42 * flash)
+		end
 		if u > 0.35 then
 			local k = ss(0.35, 1, u) * (1 - 0.8 * ss(T.dark, T.hit, t))
 			tone, size, tr = hex("8A46FF"):Lerp(hex("FF7A24"), ss(0.35, 0.7, u)), 420, 0.66 - 0.4 * k
@@ -867,14 +916,13 @@ return function(Fx, part, FLOOR)
 		rim.l.Brightness = blast and 9 * math.exp(-0.6 * a) or (2.6 + 3.4 * ss(T.open, 2.6, t) + 2 * ss(3.8, 5, t)) * (1 - 0.85 * ss(T.dark, T.hit, t))
 		fill.p.CFrame = CF(body + (t < 1.8 and V(-5, 2, 4.5) or V(3, 2.6, 8)))
 		if t < T.click + 0.4 then
-			local e = t < T.click and 0.4 + 0.6 * glow or 1
 			fill.p.CFrame = CF(mid + (body - mid) * -0.35 + V(-0.6, 0.4, -0.6))
 			fill.l.Range = 9
 		else
 			fill.l.Range = 22
 		end
 		fill.l.Color = hex("C9C4FF"):Lerp(hex("FFC9A0"), ss(T.hit, T.hit + 0.3, t))
-		fill.l.Brightness = (t < T.click and 1.2 + 2.6 * glow or t < T.click + 0.4 and 7 - 10 * (t - T.click) or t < 1.8 and 3 or 1.7) * (1 - 0.7 * ss(T.dark, T.hit, t) * (blast and 0 or 1))
+		fill.l.Brightness = (t < CUT and 1 + 3 * coil or t < 0 and 1.5 + 6 * math.exp(-8 * (t - CUT)) or t < T.click and 1.2 + 2.6 * glow or t < T.click + 0.4 and 7 - 10 * (t - T.click) or t < 1.8 and 3 or 1.7) * (1 - 0.7 * ss(T.dark, T.hit, t) * (blast and 0 or 1))
 		near.p.CFrame = CF(p + WAY * r + V(0, 0, 6))
 		near.l.Color, near.l.Brightness = hex("FF8A30"), seen and 7 * ss(0.6, 1, u) or 0
 
@@ -890,8 +938,13 @@ return function(Fx, part, FLOOR)
 	---------------------------------------------------------------------------
 	-- КАМЕРА: одна гладкая дорожка. Время, откуда, куда, угол, наклон
 	local KEYS = {
+		-- присел перед ударом, взмах отбрасывает камеру, она возвращается к лицу
+		{ -T.pre, V(-4.4, 1.0, -6.6), V(0.3, 2.9, 0), 46, -0.05 },
+		{ CUT - 0.04, V(-4.0, 0.9, -5.8), V(0.2, 2.6, 0), 41, -0.09 },
+		{ CUT + 0.12, V(-4.9, 0.8, -7.0), V(0.2, 3.9, 0), 60, 0.12 },
+		{ CUT + 0.3, V(-4.5, 2.0, -6.2), V(0.1, 4.0, 0), 50, 0.09 },
 		-- лицо, вниз по руке к клинку, щелчок, рывок назад и облёт
-		{ 0.0, V(-2.5, 4.9, -3.6), V(0, 4.5, 0), 34, 0.09 },
+		{ 0.05, V(-2.6, 4.9, -3.8), V(0, 4.5, 0), 36, 0.08 },
 		{ 0.3, V(-2.4, 4.6, -3.6), V(0, 4.35, 0), 33, 0.07 },
 		{ 0.72, V(-2.7, 3.1, -3.6), V(-0.35, 2.75, -0.5), 34, 0.03 },
 		{ T.click, V(-2.8, 2.7, -3.3), V(-0.4, 2.6, -0.6), 32, 0.02 },
@@ -928,6 +981,7 @@ return function(Fx, part, FLOOR)
 		return a[f] * (2 * k3 - 3 * k2 + 1) + m0 * (h * (k3 - 2 * k2 + k)) + b[f] * (3 * k2 - 2 * k3) + m1 * (h * (k3 - k2))
 	end
 	function D.shot(t)
+		t -= T.pre
 		return FLOOR + curve(t, 2), FLOOR + curve(t, 3), curve(t, 4), curve(t, 5)
 	end
 	return D

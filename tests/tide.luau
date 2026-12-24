@@ -158,7 +158,7 @@ if MODE == "fx" then
 	local most = 0
 	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (7.5-8.5)", len), len >= 7.5 and len <= 8.5)
+	check(string.format("scene lasts %.1f s (8.6-9.6)", len), len >= 8.6 and len <= 9.6)
 	check(string.format("scene: most visible parts %d of %d", most, LIMIT), most <= LIMIT)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
