@@ -458,7 +458,7 @@ return function(Fx, kit, lib, Swell)
 			Light.flare(hit + V(0, 0.8, 0), 9 * s, ICE, 0.2)
 			kit.light(at + V(0, 5, 0), WHITE, 46, 5, 0.35)
 			when(0.12, function()
-				kit.light(at + V(0, 9, 0), ICE, 40, 2.2, 1.1) -- разрезы на камне ещё светят
+				kit.light(at + V(0, 9, 0), hex("F4F1FF"), 44, 2.6, 1.1) -- разрезы на камне ещё светят
 			end)
 			if focus then
 				Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.09)

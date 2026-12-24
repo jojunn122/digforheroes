@@ -485,7 +485,7 @@ return function(Fx, kit, lib, Swell)
 			return hand(p, swing(P.axis, P.dig, ss(0, 0.8, u)), P.eye - p) * tilt
 		end
 		-- блоки под кулаком ломаются по пути и в ударе: каждый раз заново ищем, где пол
-		local look = 0
+		local look, rest = 0, nil
 		local function follow(t, dt)
 			if t < T0 and alive(rig) then
 				sink += math.clamp(math.min(0, (rig.frames.root * Vector3.zero).Y - P.me.Y) - sink, -60 * dt, 60 * dt)
@@ -502,7 +502,13 @@ return function(Fx, kit, lib, Swell)
 					P.goal = kit.ground(V(P.goal.X, P.goal.Y + 2, P.goal.Z), 16) or V(P.goal.X, math.max(P.goal.Y - 14, math.min(P.goal.Y, P.to.Y)), P.goal.Z)
 				end
 			end
-			local off = P.goal - spot
+			-- после удара кулак оседает вместе с землёй, но не тонет: костяшки остаются на виду
+			local to = P.goal
+			if t > HIT and not P.wall then
+				rest = rest or spot.Y
+				to = V(to.X, math.max(to.Y, rest - 0.16 * big(t)), to.Z)
+			end
+			local off = to - spot
 			if off.Magnitude > 0.05 then
 				drift += 260 * dt
 				spot += off.Unit * math.min(off.Magnitude, drift * dt)
@@ -533,7 +539,7 @@ return function(Fx, kit, lib, Swell)
 				g = g, n = n, mid = mid, color = color, was = nil,
 				a = P.face0 * tr, rot = (P.face0 * ANG(0, 0, a)).Rotation, bend = P.face0:VectorToWorldSpace(tr) * 0.55 + V(0, rng:NextNumber(0, 2), 0),
 				born = 0.05 + 0.05 * r, dock = S.SkyOpen * (0.72 + late), tip = rng:NextUnitVector(), z = L * rng:NextNumber(0.9, 1.25),
-				free = over + (mid.Z + 0.6) * 0.1 + rng:NextNumber(0, 0.05), v = nil, p = nil, r = nil,
+				free = over + (mid.Z + 0.6) * 0.05 + rng:NextNumber(0, 0.04), v = nil, p = nil, r = nil,
 			}
 			info[i].h = hold("sky" .. i, color, NEON)
 			table.insert(list, info[i].h)
@@ -588,12 +594,15 @@ return function(Fx, kit, lib, Swell)
 		local function ascend(e, n, size, h)
 			local q = math.clamp(n / 0.62, 0, 1)
 			local u = q * q * (3 - 2 * q)
+			local flat = 1 - (1 - math.clamp(n / 0.2, 0, 1)) ^ 2.5 -- кусок сразу становится плоским осколком неба, швы раскрываются: видно, что рука раскололась
 			local home = e.a + V(0, sink, 0)
 			e.out = e.out or (e.p - P.goal) * V(0.35, 0, 0.35) * rng:NextNumber(0.6, 1.3) + V(0, L * 0.3, 0)
-			local p = e.p:Lerp(e.p + e.out, u):Lerp((e.p + e.out):Lerp(home, u), u)
-			local rot = e.r:Lerp(e.rot, u) * ANG(e.tip.X * 3 * q * (1 - q), e.tip.Y * 3 * q * (1 - q), 0)
+			e.crack = e.crack or (e.p - e.axis).Unit * big(over) * 0.24
+			local at = e.p + e.crack * flat
+			local p = at:Lerp(at + e.out, u):Lerp((at + e.out):Lerp(home, u), u)
+			local rot = e.r:Lerp(e.rot, u) * ANG(e.tip.X * (0.5 * flat * (1 - u) + 3 * q * (1 - q)), e.tip.Y * (0.5 * flat * (1 - u) + 3 * q * (1 - q)), 0)
 			local bye = ss(0.62, 0.95, n)
-			Forms.put(h, CF(p) * rot, size:Lerp(V(e.z, e.z, L * 0.1), u) * math.max(0.01, 1 - 0.3 * bye))
+			Forms.put(h, CF(p) * rot, size:Lerp(V(e.z, e.z, L * 0.1), math.max(u, 0.75 * flat)) * math.max(0.01, 1 - 0.18 * flat - 0.25 * bye))
 			Forms.fade(h, bye)
 		end
 		Forms.act(over + 1.25, list, function(t, _, dt)
@@ -607,6 +616,7 @@ return function(Fx, kit, lib, Swell)
 					continue
 				end
 				if t >= e.free then
+					e.axis = e.axis or cf * V(0, 0, (e.g == 4 and e.mid.Z or 0.1) * z0) - V(0, 0.01, 0)
 					ascend(e, t - e.free, now, h)
 					continue
 				end
@@ -652,6 +662,7 @@ return function(Fx, kit, lib, Swell)
 				local n = t - over - 0.05 - 0.012 * j
 				local size = e.size * z0
 				if n > 0 then
+					e.axis = e.axis or cf.Position
 					ascend(e, n, V(size, size, size), e.h)
 					continue
 				end
@@ -664,17 +675,19 @@ return function(Fx, kit, lib, Swell)
 				Forms.put(e.h, CF(p) * e.r, V(s1, s1, s1))
 			end
 			-- ТЕМНОТА В ЩЕЛЯХ, контур вспыхивает в щелчке и в ударе
-			local snap = math.max(math.exp(-((t - S.SkyShut) / 0.05) ^ 2), 0.8 * math.exp(-((t - HIT) / 0.06) ^ 2))
+			local snap = math.max(math.exp(-((t - S.SkyShut) / 0.05) ^ 2), 0.8 * math.exp(-((t - HIT) / 0.06) ^ 2), ss(over - 0.12, over - 0.02, t)) -- третий раз перед распадом: рука трескается
 			local on = ss(0.18, S.SkyOpen + 0.02, t) * (1 - ss(over + 0.02, over + 0.12, t))
 			Forms.put(core, on > 0.02 and cf or HIDE, now * (0.6 + 0.4 * on))
-			local shut = t >= S.SkyShut and not broke
+			local thaw = ss(over + 0.02, over + 0.1, t) -- контур тает, пока швы раскрываются
+			local shut = t >= S.SkyShut and thaw < 1
 			Forms.put(claw, shut and cf or HIDE, now)
 			Forms.put(rim, shut and cf or HIDE, now)
 			-- контур: белый в щелчке и в ударе, потом тёмный, как трещина в небе: пальцы видно по отдельности
 			Forms.paint(rim, TINT:Lerp(WHITE, math.min(1, snap * 1.3)))
-			Forms.fade(rim, 0)
+			Forms.fade(rim, thaw)
 			for n, h in arms do
-				local shown = broke and 0 or outOf(n, t, cf, z0)
+				local shown = thaw >= 1 and 0 or outOf(n, t, cf, z0)
+				Forms.fade(h, thaw)
 				Forms.put(h, shown > 0.02 and cf * CF(0, 0, FROM[n] * z0 * (1 - shown)) or HIDE, V(z0, z0, z0 * math.max(0.02, shown)))
 				Forms.paint(h, TINT:Lerp(WHITE, math.min(1, snap * 1.3)))
 			end
@@ -797,7 +810,7 @@ return function(Fx, kit, lib, Swell)
 			Light.flare(function()
 				return spot + n0 * 0.8 + lens * 0.45 * H
 			end, 1.1 * H, WHITE, 0.24)
-			Swell.rays(at + n0 * 0.3, many(14, 5), 0.72 * H, 1.25 * H, 0.5 * k)
+			Swell.rays(at + n0 * 0.3, many(18, 6), 0.8 * H, (P.drop and 1.2 or 1.9) * H, 0.62 * k)
 			Swell.rocks(at + n0 * 0.5, color, stone, { n = many(24, 9), r = 0.5 * H, speed = P.drop and 26 or 38, size = 0.13 * H, slab = 0.4, up = { 0.7, 1.9 }, life = 1.5, open = true })
 			Swell.dust(at, many(14, 6), 0.6 * H, 30, 0.36 * H, color)
 			kit.light(at + n0 * 5 + lens * 0.6 * H, WHITE, 60, 8, 0.6)
@@ -816,6 +829,7 @@ return function(Fx, kit, lib, Swell)
 			local color, stone = kit.stuff(at)
 			Fx.heroSound(heroId, "b3", at)
 			Swell.rocks(at + (P.face or UP) * 0.5, color, stone, { n = many(14, 5), r = 0.7 * H, speed = P.drop and 20 or 28, size = 0.11 * H, slab = 0.5, up = { 0.8, 1.6 }, life = 1.2, open = true })
+			Swell.rays(at + (P.face or UP) * 0.3, many(12, 4), 1.05 * H, (P.drop and 0.9 or 1.3) * H, 0.45 * k)
 			if not P.wall then
 				Swell.dust(at, many(8, 3), 0.8 * H, 20, 0.3 * H, color)
 			end
@@ -825,6 +839,16 @@ return function(Fx, kit, lib, Swell)
 				Cine.punch(3)
 			end
 		end)
+		if P.drop then
+			-- в яме темно: пока рука уходит, свет сверху остаётся на герое
+			for i = 0, 2 do
+				when(AGAIN + 0.12 + 0.3 * i, function()
+					if alive(rig) then
+						kit.light(rig.frames.root * V(0, 0, 0) + UP * 5 * k + lens * 3 * k, hex("D9ECFA"), 30, 2.4 - 0.5 * i, 0.6)
+					end
+				end)
+			end
+		end
 		when(over, function()
 			-- РАСПАЛСЯ: осколки уходят обратно в небо
 			local cf = pose(over)

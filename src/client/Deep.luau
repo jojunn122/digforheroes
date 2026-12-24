@@ -156,7 +156,7 @@ return function(Fx, kit, lib, Swell)
 		-- МОРЕ. u: секунды после удара. Волна k: 0 это сам удар, дальше толчки
 		local lens = flatDir(eye().Position - g)
 		local function crest(k)
-			return k == 0 and 7.5 or 4 + 0.5 * k
+			return k == 0 and 7.5 or 3.4 + 0.9 * k -- четвёртый толчок заметно выше первого, девятый выше героя вдвое
 		end
 		local function sea(far, u)
 			local y, slope = 0, 0
@@ -265,13 +265,13 @@ return function(Fx, kit, lib, Swell)
 				local f = sh.pulse / n
 				Fx.heroSound(heroId, sh.last and "h3" or "b3", g, 0.85 + 0.03 * sh.pulse)
 				Fx.addGlow(0.22, g)
-				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 30, 1.3 + 1.2 * f, 0.34)
+				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 2 + 1.6 * f, 0.42)
 				if sh.last then
 					jolt(1.2, g)
 					Fx.fadeLoop(loop or {}, 0.9)
 					kit.light(g + V(0, 6, 0), WHITE, 52, 4, 0.7)
 					when(0.3, function()
-						kit.light(g + V(0, 9, 0), ICE, 56, 3, 1.1) -- стена стоит в белом свете
+						kit.light(g + V(0, 9, 0), hex("F4F1FF"), 58, 3.4, 1.2) -- стена стоит в белом свете
 					end)
 					if focus then
 						Cine.punch(5)
