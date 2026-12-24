@@ -80,6 +80,7 @@ do
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxQuake = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
 	EFFECTS.FxSlag = true
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
+	EFFECTS.FxVolcano = true
 	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()

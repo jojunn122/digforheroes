@@ -18,8 +18,8 @@ return function(Fx, kit, lib)
 	local rng = Random.new()
 	local S = require(game:GetService("ReplicatedStorage").Shared.SkillShapes)
 	local KIND = Creature.load("SharkMesh")
-	-- плывёт: над землёй видны только спина, плавник и хвост. Остальное собираем к прыжку
-	local BACK = { dorsal = true, neckL = true, neckR = true, trunkL = true, trunkR = true, rump = true, tail = true }
+	-- плывёт: над землёй видны только спина и плавник. Хвоста нет: он ближе к экрану и выглядел отдельным лезвием. Остальное собираем к прыжку
+	local BACK = { dorsal = true, neckL = true, neckR = true, trunkL = true, trunkR = true, rump = true }
 	local UNIT = 2.45 -- студов в единице модели, пока плывёт. Плавник тогда выше героя почти втрое
 	local LEAP = 3.3 -- и в прыжке: пасть накрывает всю зону последнего удара
 	local FIN = 1.3 -- плавник крупнее, чем у модели
@@ -66,13 +66,10 @@ return function(Fx, kit, lib)
 	end
 	-- КУСОК МАГМЫ: чёрные грани, в щелях жар. Тяжёлый, крутится, упал: лепёшка с чёрной коркой и гаснущей серединой
 	local function gob(p, v, size, hot, floor)
-		local h, chips = hold("ball1", glow(hot)), {}
-		for i = 1, many(4, 2) do
-			chips[i] = hold("cobble" .. rng:NextInteger(1, 3), COAL, BASALT)
-		end
-		local spots = { CF(0.52, 0.1, 0.1), CF(-0.42, -0.12, 0.36), CF(-0.1, 0.5, -0.36), CF(0.02, -0.5, -0.24) }
+		local h, crust = hold("ball1", glow(hot)), hold("bomb" .. rng:NextInteger(1, 3), COAL, BASALT)
+		local form = V(rnd(1.15, 1.6), rnd(0.8, 1.05), rnd(0.95, 1.25)) * size
 		local axis, w, rot = rng:NextUnitVector(), rnd(4, 9), ANG(rnd(0, TAU), rnd(0, TAU), 0)
-		Forms.act(1.6, { h, table.unpack(chips) }, function(t, _, dt)
+		Forms.act(1.6, { h, crust }, function(t, _, dt)
 			v -= V(0, 78 * dt, 0)
 			p += v * dt
 			rot = ANG(axis.X * w * dt, axis.Y * w * dt, axis.Z * w * dt) * rot
@@ -87,12 +84,9 @@ return function(Fx, kit, lib)
 					return true
 				end
 			end
-			Forms.put(h, CF(p) * rot, V(size, size * 0.85, size))
+			Forms.put(h, CF(p) * rot, form * 0.86)
 			Forms.paint(h, glow(hot - 0.12 * t))
-			for i, c in chips do
-				local z = size * (i == 1 and 1.3 or 1 - 0.1 * i)
-				Forms.put(c, CF(p) * rot * CF(spots[i].Position * size * (i == 1 and 0.85 or 1.15)) * ANG(i, i * 2, 0), V(z, z * 0.8, z * 0.9))
-			end
+			Forms.put(crust, CF(p) * rot, form)
 		end)
 	end
 	local function spit(pos, n, speed, size, up, floor, side)
@@ -130,7 +124,7 @@ return function(Fx, kit, lib)
 	end
 
 	-- ЗЕМЛЯ ВСТАЁТ: настоящие блоки поднимает и заваливает наружу, в щелях под ними жар. Блок на этом экране прячем, вместо него копия.
-	-- pick(d) -> сила 0..1 по сдвигу от середины. o: high (на сколько поднять), lean, life, speed (как быстро идёт волна), away(d) куда валит, max, seen (кого уже подняли)
+	-- pick(d) -> сила 0..1 по сдвигу от середины. o: high (на сколько поднять), lean, life, speed (как быстро идёт волна), inward (волна идёт от края к середине), away(d) куда валит, max, seen (кого уже подняли)
 	local function heave(g, reach, pick, me, o)
 		local C, count = S.Cell, 0
 		local n = math.ceil(reach / C)
@@ -157,7 +151,7 @@ return function(Fx, kit, lib)
 				o.seen[b] = true
 				local out = o.away(d)
 				local axis = UP:Cross(out)
-				local wait = d.Magnitude / o.speed
+				local wait = (o.inward and math.max(0, reach - d.Magnitude) or d.Magnitude) / o.speed
 				local high, lean, yaw = o.high * force * rnd(0.75, 1.25), o.lean * force * rnd(0.75, 1.25), rnd(-0.08, 0.08)
 				local color, mat = b.Color, b.Material
 				local q, lit = box(color, mat), box(ORG, NEON)
@@ -186,7 +180,8 @@ return function(Fx, kit, lib)
 					b.LocalTransparencyModifier = 1
 					q.Size, q.CFrame, q.Transparency = V(C, C, C), at * CF(0, -C / 2, 0), 0
 					local heat = up * (1 - ss(0.25, o.life * 0.75, u))
-					lit.Size, lit.CFrame, lit.Color = V(C, 0.3, C), CF(top + V(0, -0.1, 0)), glow(0.2 + 0.68 * heat)
+					-- чуть шире блока: виден ровным кантом по всему шву, а не случайной чёрточкой из-под угла
+					lit.Size, lit.CFrame, lit.Color = V(C + 0.44, 0.3, C + 0.44), CF(top + V(0, -0.1, 0)), glow(0.2 + (o.quiet and 0.4 or 0.68) * heat)
 					lit.Transparency = heat > 0.03 and 0 or 1
 				end)
 			end
@@ -245,7 +240,7 @@ return function(Fx, kit, lib)
 
 	---------------------------------------------------------------------------
 	-- ТРЕЩИНЫ ПО ВЕРХУ: идут от середины к краю зоны, каждая на своём блоке, внутри разгорается жар
-	local function web(at, R, life)
+	local function web(at, R, life, away)
 		for i = 1, many(11, 7) do
 			local a = i / many(11, 7) * TAU + rnd(-0.2, 0.2)
 			local far = R * 0.22
@@ -254,7 +249,8 @@ return function(Fx, kit, lib)
 				local long = R * rnd(0.36, 0.48) * (q == 1 and 1 or 0.85)
 				a += rnd(-0.4, 0.4)
 				local g = ground(V(p.X, at.Y + 8, p.Z))
-				if g then
+				-- та, что бежит прямо на экран, торчала бы колом перед героем
+				if g and not (q == 1 and away and round(a):Dot(away) < -0.55) then
 					local rot = CFrame.lookAt(Vector3.zero, round(a))
 					local w = math.min(1.1, R * (q == 1 and 0.12 or 0.07))
 					Forms.stay("needle", g + V(0, 0.05, 0), rot, V(w * 1.6, 0.14, long * 1.15), COAL, life, { grow = 0.12, wait = q * 0.04 - 0.04, mat = BASALT })
@@ -339,7 +335,7 @@ return function(Fx, kit, lib)
 		mouthpool(v, feet)
 		if focus then
 			-- весь скилл мир чуть темнее: на солнце жар в щелях бледный
-			Cine.night(0.34, v.E, hex("1C0705"))
+			Cine.night(0.58, v.E, hex("1C0705"))
 		end
 		table.insert(list, v)
 		return v
@@ -409,19 +405,20 @@ return function(Fx, kit, lib)
 		v.weave += dt * 5.6
 		local sway = free * (1 - v.ring) * (1 - dive)
 		local side = math.sin(v.weave) * 2.3 * k * sway
+		-- ребром к экрану он узкий, как рог: этот поворот проходит быстро и с большим креном
+		local yaw = math.cos(v.weave)
+		yaw *= 1.5 - 0.5 * yaw * yaw
 		local calm = 1 - dive
 		local B = CFrame.lookAt(V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z), V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z) + v.dir)
-			* CF(side, 0, 0) * ANG(-0.75 * math.sin(dive * math.pi * 0.5) + 0.03 * math.sin(v.ph * 0.5), -0.85 * math.cos(v.weave) * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.2 * math.sin(v.weave) * sway + 0.5 * ss(0, 0.9, dive))
+			* CF(side, 0, 0) * ANG(-0.75 * math.sin(dive * math.pi * 0.5) + 0.03 * math.sin(v.ph * 0.5), -0.95 * yaw * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.4 * math.sin(v.weave) * sway + 0.5 * ss(0, 0.9, dive))
 		local home = KIND.home
 		local J = {}
 		for n in BACK do
 			J[n] = B * CF(home[n] * K)
 		end
-		-- хвост бьёт с опозданием: волна идёт от плавника назад
+		-- спина изгибается с опозданием: волна идёт от плавника назад
 		local r = B * CF(0, 0, 3 * K) * ANG(0, (0.16 * math.sin(v.ph - 1) - v.bank * 0.4 + 0.3 * math.cos(v.weave - 0.5) * sway) * calm, 0)
 		J.rump = r * CF((home.rump - V(0, 0, 3)) * K)
-		local q = r * CF(0, 0, 2.3 * K) * ANG(0, ((0.2 + 0.1 * fast) * math.sin(v.ph - 1.9) - v.bank * 0.5 + 0.34 * math.cos(v.weave - 1) * sway) * calm, 0)
-		J.tail = q * CF((home.tail - V(0, 0, 5.3)) * K)
 		-- плавник растёт от спины, а не от своей середины
 		local fin = K * FIN
 		J.dorsal = B * CF(0, 1.2 * K, 0) * ANG(0, 0, 0.06 * math.sin(v.ph - 0.4)) * CF((home.dorsal - V(0, 1.2, 0)) * fin)
@@ -448,7 +445,7 @@ return function(Fx, kit, lib)
 			heave(gone + v.dir * 2 * K, 9, function(o)
 				local x, z = math.abs(o:Dot(cross)), math.abs(o:Dot(d))
 				return z < 4.5 and x > 3 and x < 8.6 and 1 - 0.09 * (x - 3) or 0
-			end, nil, { high = 1.5 * k, lean = 0.3, life = 1.5, speed = 60, away = function(o)
+			end, nil, { high = 1.3 * k, lean = 0.26, life = 0.95, speed = 60, away = function(o)
 				return cross * (o:Dot(cross) > 0 and 1 or -1)
 			end, max = many(4, 2), seen = v.seen, quiet = true })
 			crumbs(nose, many(4, 1), 1.6 * k, 13, 24, 0.75 * k, soil, mat, v.y)
@@ -607,6 +604,16 @@ return function(Fx, kit, lib)
 		v.bite = (top * V(0, 0, -2.6 * K) + low * V(0, 0, -2.6 * K)) / 2
 		v.look = look
 
+		if s >= -0.08 and not v.wave then
+			-- земля подпрыгивает второй волной. Начинает вместе с зубами: на стоп-кадре она уже стоит
+			v.wave = true
+			heave(V(v.pos.X, v.y, v.pos.Z), v.R * 2.6, function(d)
+				local m = d.Magnitude
+				return m > v.R * 0.8 and m < v.R * 2.6 and (1.2 - 0.32 * m / v.R) * near(v, d) or 0
+			end, nil, { high = 3.6 * k, lean = 0.42, life = 1.6, speed = 330, away = function(d)
+				return d.Unit
+			end, max = many(30, 9), seen = v.seen })
+		end
 		if s >= 0 and not v.shut then
 			v.shut = true
 			local at = v.bite
@@ -627,7 +634,7 @@ return function(Fx, kit, lib)
 			for i = 1, many(14, 7) do
 				local a = i / many(14, 7) * TAU + rnd(-0.15, 0.15)
 				local d = (v.right * math.cos(a) + v.look * math.sin(a)).Unit
-				local long, w = rnd(9, 17) * k, rnd(0.5, 1.1) * k
+				local long, w = rnd(5, 19) * k, rnd(0.35, 1.5) * k
 				local jet, core = hold("needle", ORG), hold("needle", WHITE)
 				Forms.act(0.3, { jet, core }, function(_, q)
 					local far = 6 * k + long * out3(q * 1.3)
@@ -640,13 +647,6 @@ return function(Fx, kit, lib)
 			end
 			local face = CFrame.fromMatrix(rear, v.right, -v.away, v.look)
 			Light.ripple(face, 6 * k, 24 * k, 0.7 * k, WHITE, 0.32, { n = 8, bright = 2 })
-			-- земля вокруг подпрыгивает от удара второй волной
-			heave(g, v.R * 2.4, function(d)
-				local m = d.Magnitude
-				return m > v.R * 0.8 and m < v.R * 2.4 and (1.15 - 0.36 * m / v.R) * near(v, d) or 0
-			end, nil, { high = 3.4 * k, lean = 0.42, life = 1.5, speed = 190, away = function(d)
-				return d.Unit
-			end, max = many(26, 9), seen = v.seen })
 			local soil, mat = kit.stuff(g)
 			for i = 1, many(10, 5) do
 				local a = i / many(10, 5) * TAU
@@ -696,14 +696,31 @@ return function(Fx, kit, lib)
 					drop(p, V(rnd(-1.5, 1.5), 0.5, rnd(-1.5, 1.5)), rnd(0.4, 0.85) * v.k, { hot = 0.42, floor = feet.Y, g = 30 })
 				end
 			end
+			-- рассвет ступенями: день не включается рывком
+			for i, q in v.focus and { { 0.62, 0.62, 0.45 }, { 0.98, 0.44, 0.4 }, { 1.32, 0.26, 0.35 } } or {} do
+				if t > v.E + q[1] and (v.dawn or 0) < i then
+					v.dawn = i
+					Cine.night(q[2], q[3], hex("1C0705"))
+				end
+			end
+			-- ушла вглубь: ряды блоков по кругу вздрагивают от края к середине, туда, где она выйдет
+			if t > v.E - RISE - HUSH - 0.3 and not v.near then
+				v.near = true
+				local g = V(feet.X, feet.Y, feet.Z)
+				heave(g, v.R * 2, function(d)
+					return d.Magnitude < v.R * 2 and 1 or 0
+				end, nil, { high = 1.1 * v.k, lean = 0.1, life = 0.34, speed = v.R * 2 / 0.1, inward = true, quiet = true, away = function(d)
+					return d.Magnitude > 1 and -d.Unit or v.dir
+				end, max = many(26, 8), seen = {} })
+			end
 			-- перед прыжком: тишина, земля трескается и светится там, где он выйдет
 			if t > v.E - RISE - HUSH and not v.hush then
 				v.hush = true
 				if v.focus then
-					Cine.night(0.72, RISE + HUSH + 0.5, hex("1C0705"))
+					Cine.night(0.76, RISE + HUSH + 0.75, hex("1C0705"))
 				end
 				local g = V(feet.X, feet.Y, feet.Z) + V(v.vel.X, 0, v.vel.Z) * HUSH * 0.6
-				web(g, v.R * 1.25, 2)
+				web(g, v.R * 1.25, 2, (screen(g)))
 				local boil, skin = hold("dome1", RED), hold("scabs", COAL, BASALT)
 				local base = lie(ground(g) or g, 0.4)
 				Forms.act(HUSH + 0.12, { boil, skin }, function(_, q)

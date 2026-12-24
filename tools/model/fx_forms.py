@@ -1953,6 +1953,146 @@ for i, q in enumerate((5, 8, 21)):
 flush("FxSharkMesh", "борозда за плавником, вывороченные плиты")
 
 
+# ============================================================= DOZEN CINDERS (Brannok): вулкан растёт ярусами, каждый выходит из жерла прошлого. Радиус подошвы 1, высота 1
+CONE = lambda y: 0.2 + 0.8 * max(0.0, 1 - y) ** 1.7 if y >= 0 else 1.0 - 0.5 * y
+STAGES = ((-0.1, 0.36, (9, 9)), (0.28, 0.69, (7, 7)), (0.62, 1.0, (6, 6)))
+
+
+def stage(k, seed):
+    """ярус: volcK корка плитами, hearthK лава под ней с озером наверху"""
+    r = random.Random(seed)
+    y0, y1, rows = STAGES[k - 1]
+    wide = CONE((y0 + y1) / 2)
+    round_ = TAU * wide
+    pts = []
+    for q, n in enumerate(rows):
+        y = y0 + (y1 - y0) * (q + 0.5) / len(rows)
+        for i in range(n):
+            pts.append((wide * TAU * (i + 0.5 * q + r.uniform(-0.2, 0.2)) / n, y + r.uniform(-0.05, 0.05)))
+    tris, seg = [], []
+    for i, (u, v) in enumerate(pts):
+        rim = [(u - round_ / 5, y0), (u + round_ / 5, y0), (u + round_ / 5, y1), (u - round_ / 5, y1)]
+        near = [(u, v)] + [(q + s * round_, w) for j, (q, w) in enumerate(pts) for s in (-1, 0, 1) if (j != i or s) and abs(q + s * round_ - u) < round_ / 2.5]
+        poly = cells(rim, near)[0]
+        cu, cv = sum(a for a, _ in poly) / len(poly), sum(b for _, b in poly) / len(poly)
+        poly = [(cu + (a - cu) * 0.9, cv + (b - cv) * 0.92) for a, b in poly]
+        fat, tip = r.uniform(0.045, 0.12) * (0.55 + 0.6 * wide), r.uniform(-0.25, 0.35)
+        # верхний край яруса рваный: плиты разной высоты
+        jag = r.uniform(-0.03, 0.09) if cv > (y0 + y1) / 2 else 0
+
+        def lay(a, y, h):
+            up = y + jag * max(0, (y - cv) / (y1 - y0)) * 2
+            q = CONE(min(y, 1)) - 0.03 + (fat + 0.03) * h * (1 + tip * (y - cv) / (y1 - y0) * 2)
+            return (cos(a / wide) * q, up, sin(a / wide) * q)
+        t = slate(poly, lay, 0.8, 1.0, 0.55, 0.0, 0.25)
+        tris += t
+        mid = lay(cu, cv, 0.5)
+        lo, hi = lay(cu, min(b for _, b in poly), 0.5), lay(cu, max(b for _, b in poly), 0.5)
+        seg.append((*lo, *hi, (max(a for a, _ in poly) - min(a for a, _ in poly)) * 0.8, 0.09))
+    add(f"volc{k}", tris, simple=seg)
+    ring = lambda y, q: [(cos(TAU * j / 12) * q * (1 + 0.03 * sin(j * 2.6 + y * 9)), y, sin(TAU * j / 12) * q * (1 + 0.03 * sin(j * 2.6 + y * 9))) for j in range(12)]
+    top = y1 - 0.06
+    add(f"hearth{k}", skin([ring(y0 + (top - y0) * i / 3, CONE(y0 + (top - y0) * i / 3) + 0.012) for i in range(4)] + [ring(top + 0.012, CONE(top) * 0.7)]),
+        simple=[(cos(a) * CONE(y0) * 0.45, y0, sin(a) * CONE(y0) * 0.45, cos(a) * CONE(top) * 0.4, top, sin(a) * CONE(top) * 0.4, CONE((y0 + top) / 2) * 1.1, CONE((y0 + top) / 2) * 0.9) for a in (0.4, 2.5, 4.6)])
+
+
+for i, q in enumerate((3, 12, 7)):
+    stage(i + 1, q)
+
+
+# ------------------------------------------------------------- ПОТОКИ по склону. runA1..5 и runB1..5: куски сверху вниз, у последнего лава расползлась по земле
+def runs(name, seed, n):
+    r = random.Random(seed)
+    parts, bone = [[] for _ in range(5)], [[] for _ in range(5)]
+    for i in range(n):
+        a0, ph, w0 = TAU * (i + r.uniform(-0.18, 0.18)) / n + seed, r.uniform(0, 6), r.uniform(0.05, 0.075)
+
+        def at(u):
+            # u: 0 жерло, 1 подошва, дальше по земле
+            y = 1.0 - min(u, 1) * 1.0
+            q = CONE(y) + 0.075 * (0.55 + 0.6 * CONE(y)) + max(0, u - 1) * 0.55
+            a = a0 + 0.16 * sin(u * 5 + ph) + 0.05 * sin(u * 13 + ph)
+            return (cos(a) * q, max(0.02, y), sin(a) * q)
+        cuts = (0.0, 0.2, 0.42, 0.64, 0.86, 1.3)
+        for k in range(5):
+            u0, u1 = cuts[k] - (0.03 if k else 0), cuts[k + 1] + (0.02 if k < 4 else 0)
+            wide = lambda t, u0=u0, u1=u1, k=k: w0 * (0.8 + 1.1 * (u0 + (u1 - u0) * t)) * (1 + 0.16 * sin((u0 + (u1 - u0) * t) * 21 + ph)) * ((1 + 0.9 * t) * (1 if t < 0.95 else 0.4) if k == 4 else 1)
+            out = lambda t, u0=u0, u1=u1: (cos(a0), 0.7, sin(a0))
+            parts[k] += loft(lambda t, u0=u0, u1=u1: at(u0 + (u1 - u0) * t), wide, out=out, flat=0.42, n=5, k=6)
+            bone[k].append((*at(u0), *at(u1), w0 * 2.4, 0.05))
+    for k in range(5):
+        add(f"{name}{k + 1}", parts[k], simple=bone[k])
+
+
+runs("runA", 2, 4)
+runs("runB", 5, 3)
+
+
+# ------------------------------------------------------------- СТОЛБ: густая лава бьёт вверх и тяжело валится в стороны. Низ в нуле, высота 1, лапы расходятся до радиуса 0.5
+def spout(name, seed, n, thick, reach):
+    r = random.Random(seed)
+    tris, seg = [], []
+    rows = []
+    for y, q in ((-0.04, 0.12), (0.08, 0.1), (0.22, 0.115), (0.36, 0.1), (0.5, 0.12), (0.64, 0.115), (0.78, 0.14), (0.9, 0.12), (0.97, 0.05)):
+        rows.append([(cos(TAU * j / 9 + y * 2) * q * thick * (1 + 0.2 * sin(j * 2.1 + y * 17)), y, sin(TAU * j / 9 + y * 2) * q * thick * (1 + 0.2 * sin(j * 2.1 + y * 17))) for j in range(9)])
+    tris += skin(rows)
+    seg.append((0, 0, 0, 0, 0.95, 0, 0.24 * thick, 0.24 * thick))
+    for i in range(n):
+        a, high, far = TAU * (i + r.uniform(-0.3, 0.3)) / n, r.uniform(0.82, 1.0), reach * r.uniform(0.65, 1.0)
+        from_, low = r.uniform(0.45, 0.72), r.uniform(0.3, 0.62)
+
+        def path(u, a=a, high=high, far=far, from_=from_, low=low):
+            # вверх по столбу, перевалило и тяжело вниз
+            y = from_ + (high - from_) * sin(min(1, u / 0.5) * PI / 2) if u < 0.5 else high - (high - low) * ((u - 0.5) / 0.5) ** 1.7
+            q = 0.05 + far * u ** 1.25
+            return (cos(a + 0.25 * u) * q, y, sin(a + 0.25 * u) * q)
+        w = r.uniform(0.045, 0.07) * thick
+        tris += loft(path, lambda u, w=w: w * (1.25 - 0.7 * u + 0.95 * math.exp(-((u - 0.88) / 0.11) ** 2)) * (1 if u < 0.97 else 0.35), out=lambda u, a=a: (cos(a), 0.6, sin(a)), flat=0.85, n=9, k=6)
+        m = 3
+        seg += [(*path(j / m), *path((j + 1) / m), w * 2, w * 2) for j in range(m)]
+    add(name, tris, simple=seg)
+
+
+spout("spout1", 4, 8, 1.0, 0.5)
+spout("spout2", 9, 5, 0.62, 0.3)
+
+
+# ------------------------------------------------------------- ГЛЫБА С НЕБА: неровный гранёный камень, крупные грани отдельными плитами, в щелях жар. Диаметр около 1
+def bomb(name, seed, n):
+    r = random.Random(seed)
+    body = block(0.5, -0.5, 0.5, 0.5)
+    for i in range(n):
+        h = 1 - 2 * (i + 0.5) / n
+        a, w = i * 2.4 + r.uniform(-0.5, 0.5), math.sqrt(1 - h * h)
+        body = halves(body, UNIT((cos(a) * w, h, sin(a) * w)), r.uniform(0.33, 0.5))
+    out, seg = [], []
+    for f in body:
+        if len(f) < 3:
+            continue
+        m = [sum(p[i] for p in f) / len(f) for i in range(3)]
+        far = max(math.dist(p, m) for p in f)
+        if far < 0.1:
+            continue
+        lift, k = r.uniform(0.98, 1.12), len(f)
+        to = lambda z, h: [tuple((m[i] + (p[i] - m[i]) * z) * h for i in range(3)) for p in f]
+        a, b, c = to(0.7, lift), to(0.92, lift * 0.94), to(0.84, 0.74)
+        ma, mc = tuple(q * lift * 1.04 for q in m), tuple(q * 0.74 for q in m)
+        t = []
+        for j in range(k):
+            q = (j + 1) % k
+            t += [(ma, a[j], a[q]), (mc, c[q], c[j]), (a[j], b[j], b[q]), (a[j], b[q], a[q]), (b[j], c[j], c[q]), (b[j], c[q], b[q])]
+        out += solid(t)
+        seg.append((*(q * 0.74 for q in m), *(q * 1.02 for q in m), far * 1.35, far * 1.35))
+    add(name, out, simple=seg)
+
+
+bomb("bomb1", 3, 11)
+bomb("bomb2", 14, 9)
+bomb("bomb3", 27, 13)
+
+flush("FxVolcanoMesh", "вулкан ярусами, потоки по склону, столб, глыбы с неба")
+
+
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
 # ------------------------------------------------------------- НЕБО: паутина в плоскости XY, радиус 1, середина продавлена в -Z. glass1..N: осколки, rent1: темнота за ними, net1: светлые трещины
 def sky():
