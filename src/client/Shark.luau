@@ -71,7 +71,7 @@ return function(Fx, kit, lib)
 		for x = -0.4, 0.4, 0.8 do
 			for z = -0.4, 0.4, 0.8 do
 				local till = lifted[math.floor(p.X / C + x) .. "," .. math.floor(p.Z / C + z)]
-				if till and till > os.clock() then
+				if till and till.till > os.clock() then
 					return true
 				end
 			end
@@ -90,6 +90,21 @@ return function(Fx, kit, lib)
 			Forms.paint(pud, glow(hot * (1 - ss(0.25, 0.85, k))))
 			Forms.put(lid, CF(base.p + V(0, 0.02, 0)) * rot, V(w * 1.08, 0.62 * thin, w * 1.08))
 		end)
+	end
+	-- поднятый блок под точкой: { top = его верх сейчас (CFrame), gone = опустился или сломан }. На него кусок может лечь и ехать вместе с ним
+	local function perch(p)
+		local C = S.Cell
+		local best, near = nil, C * 0.55
+		for x = -1, 1 do
+			for z = -1, 1 do
+				local own = lifted[math.floor(p.X / C + x) .. "," .. math.floor(p.Z / C + z)]
+				local d = own and own.top and math.max(math.abs(own.c.X - p.X), math.abs(own.c.Z - p.Z)) or near
+				if d < near then
+					best, near = own, d
+				end
+			end
+		end
+		return best
 	end
 	-- КУСОК МАГМЫ: чёрные грани, в щелях жар. Тяжёлый, крутится, упал: лепёшка с чёрной коркой и гаснущей серединой
 	local function gob(p, v, size, hot, floor, wake)
@@ -201,17 +216,23 @@ return function(Fx, kit, lib)
 				local color, mat = b.Color, b.Material
 				local q, lit = box(color, mat), box(ORG, NEON)
 				local cell = math.floor(top.X / C) .. "," .. math.floor(top.Z / C)
-				lifted[cell] = os.clock() + o.life + wait
-				local own = {}
+				-- rest = { sec, k, me }: опустился не до конца. Блок ещё sec секунд лежит вывернутым на высоте k, в шве тлеет жар; под героем (me) он садится на место
+				local rest = o.rest
+				local all, sunk = o.life + (rest and rest.sec or 0), 0
+				local own = { till = os.clock() + all + wait, c = top }
+				lifted[cell] = own
 				function own:give()
 					if b.Parent then
 						b.LocalTransparencyModifier = 0
 					end
 					unbox(q)
 					unbox(lit)
-					lifted[cell] = nil
+					own.top, own.gone = nil, true
+					if lifted[cell] == own then
+						lifted[cell] = nil
+					end
 				end
-				Forms.act(o.life + wait, { own }, function(t)
+				Forms.act(all + wait, { own }, function(t, _, dt)
 					local u = t - wait
 					if u <= 0 then
 						return
@@ -223,11 +244,21 @@ return function(Fx, kit, lib)
 						end
 						return true
 					end
-					local up = Forms.over(math.clamp(u / 0.17, 0, 1)) * (1 - ss(o.life - 0.5, o.life, u))
+					local up = Forms.over(math.clamp(u / 0.17, 0, 1)) * (1 - (1 - (rest and rest.k or 0)) * ss(o.life - 0.5, o.life, u))
+					if rest then
+						local p = u > o.life - 0.3 and rest.me()
+						local near = p and p.Y > top.Y - 1 and V(p.X - top.X, 0, p.Z - top.Z).Magnitude < C * 0.75
+						sunk = math.clamp(sunk + (near and dt or -dt) * 6, 0, 1)
+						up *= (1 - ss(0, 1, sunk)) * (1 - ss(all - 0.6, all, u))
+					end
 					local at = CF(top + V(0, high * up, 0) + out * high * 0.18 * up) * CFrame.fromAxisAngle(axis, lean * up) * ANG(0, yaw * up, 0)
+					own.top = at
 					b.LocalTransparencyModifier = 1
 					q.Size, q.CFrame, q.Transparency = V(C, C, C), at * CF(0, -C / 2, 0), 0
 					local heat = up * (1 - ss(0.25, o.life * 0.75, u))
+					if rest then
+						heat = math.max(heat, 0.42 * (1 - ss(o.life, all - 0.4, u)) * math.min(1, u))
+					end
 					-- чуть шире блока: виден ровным кантом по всему шву, а не случайной чёрточкой из-под угла
 					lit.Size, lit.CFrame, lit.Color = V(C + 0.44, 0.3, C + 0.44), CF(top + V(0, -0.1, 0)), glow(0.2 + (o.quiet and 0.4 or 0.68) * heat)
 					-- пока блок не поднялся, плитка накрыла бы его сверху красным квадратом
@@ -775,6 +806,6 @@ return function(Fx, kit, lib)
 		return #list
 	end
 	-- общее с вулканом (Volcano.luau): кусок магмы, вздыбленные блоки, жар, крошка и пыль
-	Shark.kit = { raised = raised, puddle = puddle, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
+	Shark.kit = { raised = raised, perch = perch, puddle = puddle, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
 	return Shark
 end

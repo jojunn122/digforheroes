@@ -150,8 +150,8 @@ return function(Rig, tools)
 			K(w, with(aim, { aR = A + 0.03, lean = aim.lean + 0.02 })),
 			K(w + 0.05, kick, "snap"),
 			K(w + 0.24, wide),
-			K(w + 0.8, calm),
-			K(w + 1.12, with(calm, { z = 0.55, aR = 0.5, oR = 1.1, tw = -0.2 })),
+			K(w + 0.9, calm),
+			K(w + 1.2, with(calm, { z = 0.55, aR = 0.5, oR = 1.1, tw = -0.2 })),
 			-- тряхнул кистью, и последние плиты осыпались
 			K(w + 1.4, with(body, { z = 0.3, aR = 0.2, oR = 0.5, eR = 0.15, tw = -0.12, head = -0.1, heat = 0.4 })),
 			K(w + 1.85, stand(self), "slow"),

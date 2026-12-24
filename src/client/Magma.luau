@@ -797,7 +797,7 @@ return function(Fx, part, tween, Blade)
 	-- Slag Shot (рука-пушка) тоже
 	local Slag = require(script.Parent.Slag)(Fx, kit, {
 		part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup,
-		raised = Shark.kit.raised, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+		raised = Shark.kit.raised, perch = Shark.kit.perch, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
 	})
 
 	---------------------------------------------------------------------------
