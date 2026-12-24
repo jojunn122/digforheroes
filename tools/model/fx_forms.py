@@ -1762,6 +1762,255 @@ for j in range(3):
 flush("FxTwisterMesh", "стена ветра, из которой собрано торнадо Hodrek, и светлые края её складок", paints=WIND)
 
 
+# ============================================================= TWIN LEVIATHANS (Hodrek): две круглые волны и всплеск
+# Язык тот же, что у торнадо: вода лежит складками, как скрученная ткань, по краям складок светлые нити, пена рваная. Без обводки и шаров: владелец назвал их слишком мультяшными.
+# Все размеры в долях высоты, ставь одним числом по всем осям. Волна идёт к -Z, длина по X 2.8.
+# roller: толща волны с завитком, губа рваная. rolleredge: светлые нити по складкам. rollerfoam: рваная белая кромка губы и подошвы.
+# gush, gushedge, gushfoam: всплеск, столб с закрученным верхом. surf, surfedge, surffoam: кольцо волны от его подножия. drip: осколок воды.
+def spline(pts, n):
+    """гладкая кривая через точки (Катмулл-Ром), n кусков на каждый отрезок"""
+    out = []
+    for i in range(len(pts) - 1):
+        p = [pts[max(0, min(len(pts) - 1, i + k))] for k in (-1, 0, 1, 2)]
+        for m in range(n):
+            t = m / n
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(*p)))
+    return out + [tuple(pts[-1])]
+
+
+def facing(t):
+    u, v = [t[1][k] - t[0][k] for k in range(3)], [t[2][k] - t[0][k] for k in range(3)]
+    return u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]
+
+
+def cover(grid, up):
+    """ряды замкнутых сечений -> грани наружу. up: точка внутри первой пары рядов, от неё и смотрим"""
+    out, N = [], len(grid[0])
+    for a, b in zip(grid, grid[1:]):
+        for j in range(N):
+            k = (j + 1) % N
+            out += [(a[j], b[k], a[k]), (a[j], b[j], b[k])]
+    good = sum(1 if sum(n * (t[0][k] - up(t)[k]) for k, n in enumerate(facing(t))) > 0 else -1 for t in out)
+    return out if good > 0 else [(a, c, b) for a, b, c in out]
+
+
+def thread(path, w):
+    """светлая нить: тонкая трёхгранная, острая с двух концов"""
+    rows, n = [], len(path) - 1
+    for m, c in enumerate(path):
+        a, b = path[max(0, m - 1)], path[min(n, m + 1)]
+        d = UNIT3(tuple(b[k] - a[k] for k in range(3)))
+        side = UNIT3((d[2] + 1e-4, 0.0, -d[0]))
+        up = (d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0])
+        q = w * sin(PI * (0.03 + 0.94 * m / n)) ** 0.8
+        rows.append([tuple(c[k] + (side[k] * sin(e) + up[k] * cos(e)) * q for k in range(3)) for e in (0, TAU / 3, 2 * TAU / 3)])
+    return cover(rows, lambda t: [sum(p[k] for row in rows[:2] for p in row) / 6 for k in range(3)]) if n == 1 else skin(rows)
+
+
+UNIT3 = lambda v: tuple(c / (math.sqrt(sum(q * q for q in v)) or 1) for c in v)
+# сечение завитка: (z, y) от задней подошвы вверх по спине, через гребень к губе и обратно по внутренней стороне
+BACK = [(1.0, 0.0), (0.74, 0.12), (0.5, 0.38), (0.28, 0.72), (0.0, 0.95), (-0.32, 0.97), (-0.6, 0.79), (-0.72, 0.55)]
+FACE = [(-0.72, 0.55), (-0.57, 0.68), (-0.4, 0.8), (-0.16, 0.76), (0.0, 0.6), (0.05, 0.4), (-0.03, 0.2), (-0.26, 0.07), (-0.62, 0.0)]
+back, face = spline(BACK, 2), spline(FACE, 2)
+SECT, LIP, HALF = back + face[1:], len(back) - 1, 1.4
+r = random.Random(41)
+FOLDS = 17
+US = (0.0, 0.16, 0.42, 0.7, 0.93)
+start = [(k + r.uniform(-0.36, 0.36)) / FOLDS * 2 - 1 for k in range(FOLDS + 1)]
+start[0], start[-1] = -1.0, 1.0
+deep = [r.uniform(0.45, 1.6) for _ in range(FOLDS)]
+tongue = [r.uniform(0.04, 0.3) * (1.35 if k % 3 == 1 else 0.8) for k in range(FOLDS)]   # насколько складка вытянула губу языком
+ph = [r.uniform(0, TAU) for _ in range(FOLDS + 1)]
+
+
+def rollerdot(k, u, j, lift=0.0):
+    """складка k, место поперёк складки u, точка сечения j -> точка волны и свет"""
+    z, y = SECT[j]
+    q = j / LIP if j <= LIP else (len(SECT) - 1 - j) / (len(SECT) - 1 - LIP)                # 0 у подошвы, 1 на губе
+    line = lambda i: start[i] + (0 if i in (0, FOLDS) else (0.17 * (q - 0.5) + 0.022 * sin(q * 5 + ph[i])) * (1 - start[i] ** 4))
+    x = line(k) * (1 - u) + line(k + 1) * u
+    (z0, y0), (z1, y1) = SECT[max(0, j - 1)], SECT[min(len(SECT) - 1, j + 1)]
+    d = math.hypot(z1 - z0, y1 - y0) or 1
+    n = ((y1 - y0) / d, -(z1 - z0) / d)                                                       # поперёк толщи
+    if j == LIP:
+        n = (-0.35, -0.94)
+    out = NSIGN * (0.075 * deep[k] * (u - 0.5) * (0.35 + 0.65 * q) * (0.6 if j < LIP - 3 else 1) + lift)
+    pull = max(0.0, 1 - abs(j - LIP) / 2.6) * tongue[k] * max(0.0, 1 - abs(u - 0.62) / 0.62) ** 1.2
+    z, y = z + n[0] * out - 0.45 * pull, y + n[1] * out - 0.9 * pull
+    s = max(0.0, 1 - abs(x) ** 2.7) ** 0.55 * (1 + 0.05 * sin(x * 5 + 0.6) + 0.035 * sin(x * 11))
+    curl = 0.55 + 0.45 * s
+    lit = (0.03 + 0.97 * u ** 1.25) * (0.35 + 0.65 * min(1, y * 1.15))
+    return (x * HALF, y * s, (z * curl if z < 0 else z) * (0.35 + 0.65 * s) + 0.06 * sin(x * 4.2), max(0.0, min(1.0, lit)))
+
+
+NSIGN = 1
+if rollerdot(8, 0.9, 8, 0.1)[1] < rollerdot(8, 0.9, 8, 0)[1]:
+    NSIGN = -1                                                                                # наружу у спины это вверх
+grid = [[rollerdot(k, u, j) for j in range(len(SECT))] for k in range(FOLDS) for u in US] + [[rollerdot(FOLDS - 1, 1.0, j) for j in range(len(SECT))]]
+body = cover(grid, lambda t: (t[0][0], 0.3, 0.45))
+crest = max(body, key=lambda t: sum(p[1] for p in t))
+body = body if facing(crest)[1] > 0 else [(a, c, b) for a, b, c in body]
+add("roller", body, "Wind", [(0, SECT[q][1], SECT[q][0], 0, SECT[q + 3][1], SECT[q + 3][0], 2.3, 0.09) for q in range(0, len(SECT) - 3, 3)])
+
+lines, seg = [], []
+END = len(SECT) - 1
+for k in range(1, FOLDS):
+    for side in (0, 1):                                                                       # спина и внутренняя сторона
+        a, b = (1, LIP - 1) if side == 0 else (LIP + 1, END - 1)
+        for thin in ((False, True, True) if side else (True,) if k % 3 else (False, True)):              # на спине нитей мало: частые ровные полосы похожи на панцирь
+            lo = a + (r.uniform(0, 0.45) if thin or not side else r.uniform(0, 0.2)) * (b - a)
+            hi = b - (r.uniform(0, 0.4) if thin else r.uniform(0, 0.12)) * (b - a)
+            u, path = (r.uniform(0.2, 0.75) if thin else 0.93), []
+            for m in range(9):
+                f = lo + (hi - lo) * m / 8
+                i = min(END - 1, int(f))
+                p, p2 = rollerdot(k, u, i, 0.008), rollerdot(k, u, i + 1, 0.008)
+                path.append(tuple(p[e] + (p2[e] - p[e]) * (f - i) for e in range(3)))
+            w = r.uniform(0.0022, 0.0042) if thin else r.uniform(0.005, 0.0105)
+            lines += thread(path, w)
+            if not thin and k % 3 == 0:
+                seg += [(*path[0], *path[4], w * 3, 0.02), (*path[4], *path[8], w * 3, 0.02)]
+add("rolleredge", lines, simple=seg)
+
+torn, seg = [], []
+cols = [(k, u) for k in range(FOLDS) for u in US]
+for at, reach, base in ((LIP, 2.8, 0), (END, 2.6, 1)):
+    edge = [(r.uniform(0.1, 0.45) if r.random() < 0.72 else r.uniform(0.6, 1.0)) * reach for _ in cols]
+    for c in range(len(cols) - 1):
+        for sign in ((-1, 1) if not base else (-1,)):
+            def spot(c, f):
+                j = max(0.0, min(END, at + sign * f))
+                i = min(END - 1, int(j))
+                p, p2 = rollerdot(*cols[c], i, 0.012), rollerdot(*cols[c], i + 1, 0.012)
+                return tuple(p[e] + (p2[e] - p[e]) * (j - i) for e in range(3))
+            back = 0.5 if sign < 0 and not base else 1                                         # на спину пены заходит меньше
+            A = [spot(c, edge[c] * back * h) for h in (0, 0.5, 1)]
+            B = [spot(c + 1, edge[c + 1] * back * h) for h in (0, 0.5, 1)]
+            for h in range(2):
+                for t in ((A[h], B[h], B[h + 1]), (A[h], B[h + 1], A[h + 1])):
+                    torn += [t, (t[0], t[2], t[1])]                                           # с двух сторон: рваный край виден отовсюду
+        if c % 12 == 6:
+            seg.append((*spot(c, 0), *spot(min(len(cols) - 1, c + 9), 0), 0.1, 0.05))
+add("rollerfoam", torn, simple=seg)
+# по чему бегут светлые мазки: внутренняя сторона завитка от подошвы к губе (y, z)
+track = [face[len(face) - 1 - int(q * (len(face) - 1) / 12)] for q in range(13)]
+flush("FxRollerMesh", "круглая волна Hodrek: вода складками, светлые нити, рваная пена", more="track = { " + ", ".join(f"{{ {y:.3f}, {z:.3f} }}" for z, y in track) + " },", paints=WIND)
+
+# всплеск: та же волна, только по кругу. Толстый столб складками, верх закручен наружу, как гребень, и рвётся языками. Отдельно кольцо волны, которое бежит от подножия
+def around(name, folds, prof, lipat, fold, twist, tongue, bumps, us, foam, wild=0.0, hats=0):
+    """prof: (радиус, высота) по кругу сечения, lipat: номер точки губы в prof. fold: глубина складок, tongue: насколько язык стекает с губы.
+    wild: насколько разные гребни у соседних складок (далеко и высоко или коротко), hats: сколько нитей сверху на гребне"""
+    sect = spline(prof, 2)
+    lip, last = lipat * 2, len(sect) - 1
+    begin = [(k + r.uniform(-0.34, 0.34)) / folds * TAU for k in range(folds)]
+    begin.append(begin[0] + TAU)
+    deep = [r.uniform(0.45, 1.6) for _ in range(folds)]
+    tong = [r.uniform(0.15, 1.0) * tongue * (1.4 if k % 3 == 1 else 0.7) for k in range(folds)]
+    wob = [r.uniform(0, TAU) for _ in range(folds)]
+    wob.append(wob[0])
+    # гребень собран в несколько больших струй: соседние складки летят вместе, дальше и выше или короче и ниже
+    turn3, turn5 = r.uniform(0, TAU), r.uniform(0, TAU)
+    swell = lambda a: 0.6 * sin(3 * a + turn3) + 0.4 * sin(5 * a + turn5)
+    own = [r.uniform(-0.25, 0.3) for _ in range(folds)]
+    gap = [r.uniform(0.12, 0.3) for _ in range(folds)]
+    gap.append(gap[0])
+
+    def at(k, u, j, lift=0.0):
+        R, y = sect[j]
+        q = j / lip if j <= lip else 1 - 0.6 * (j - lip) / (last - lip)
+        a = begin[k] * (1 - u) + begin[k + 1] * u + twist * q + 0.045 * sin(6 * q + wob[k] * (1 - u) + wob[k + 1] * u)
+        (r0, y0), (r1, y1) = sect[max(0, j - 1)], sect[min(last, j + 1)]
+        d = math.hypot(r1 - r0, y1 - y0) or 1
+        n = ((y1 - y0) / d, -(r1 - r0) / d) if j != lip else (0.94, -0.35)
+        out = fold * deep[k] * (u - 0.5) * (0.35 + 0.65 * q) + lift
+        pull = max(0.0, 1 - abs(j - lip) / 2.6) * tong[k] * max(0.0, 1 - abs(u - 0.62) / 0.62) ** 1.2
+        wide = 1 + bumps * q * (0.6 * sin(3 * a + 1.1) + 0.4 * sin(7 * a))
+        tall = 1 + bumps * (0.7 * sin(2 * a + 0.4) + 0.45 * sin(5 * a + 2))
+        R, y = (R + n[0] * out + 0.35 * pull) * wide, (y + n[1] * out) * tall - 0.9 * pull
+        if wild:
+            peak = max(0.0, 1 - abs(u - 0.55) / 0.55) ** 0.7
+            go = max(0.0, 1 - abs(j - lip) / (lip * 0.5 if j < lip else last - lip)) ** 0.8
+            big = swell(a)
+            reach = 1 + wild * (big + own[k] * peak) - (gap[k] * (1 - u) + gap[k + 1] * u) * (1 - peak)
+            neck = sect[int(lip * 0.6)][0]
+            R = neck + (R - neck) * (1 + go * (reach - 1)) if R > neck else R
+            y *= 1 + go * wild * 0.42 * (big + 0.6 * own[k] * peak)
+        R = max(0.0, R)
+        return -sin(a) * R, y, -cos(a) * R, max(0.0, min(1.0, (0.03 + 0.97 * u ** 1.25) * (0.4 + 0.6 * q)))
+
+    cols = [(k, u) for k in range(folds) for u in us]
+    grid = [[at(k, u, j) for j in range(last + 1)] for k, u in cols] + [[at(folds - 1, 1.0, j) for j in range(last + 1)]]
+    tris = []
+    for a, b in zip(grid, grid[1:]):
+        for j in range(last):
+            tris += [(a[j], b[j + 1], a[j + 1]), (a[j], b[j], b[j + 1])]
+    low = [t for t in tris if max(p[1] for p in t) < 0.6 * max(p[1] for p in prof)][: folds * 6]
+    good = sum(1 if facing(t)[0] * t[0][0] + facing(t)[2] * t[0][2] > 0 else -1 for t in low if math.hypot(t[0][0], t[0][2]) > 0.05)
+    tris = tris if good > 0 else [(a, c, b) for a, b, c in tris]
+    lines, torn, seg, seg2 = [], [], [], []
+    for k in range(folds):
+        for thin in (False, True, True) if k % 2 else (True, True):
+            lo, hi = (1 + r.uniform(0, 0.4 if thin else 0.12) * lip), lip - 1 - r.uniform(0, 0.4 if thin else 0.08) * lip
+            u, path = (r.uniform(0.2, 0.75) if thin else 0.93), []
+            for m in range(9):
+                f = lo + (hi - lo) * m / 8
+                i = min(last - 1, int(f))
+                p, p2 = at(k, u, i, 0.006), at(k, u, i + 1, 0.006)
+                path.append(tuple(p[e] + (p2[e] - p[e]) * (f - i) for e in range(3)))
+            w = r.uniform(0.0022, 0.0042) if thin else r.uniform(0.005, 0.0095)
+            lines += thread(path, w)
+            if not thin:
+                seg2 += [(*path[0], *path[4], w * 3, 0.02), (*path[4], *path[8], w * 3, 0.02)]
+        for q0, q1 in ((0, lip // 2), (lip // 2, lip)):
+            a, b = at(k, 0.5, q0)[:3], at(k, 0.5, q1)[:3]
+            seg.append((*a, *b, TAU / folds * max(0.12, math.hypot(b[0], b[2])) * 1.25, 0.06))
+    for k in range(folds):
+        for _ in range(hats):
+            u, path = r.uniform(0.1, 0.95), []
+            lo, hi = lip + 1 + r.uniform(0, 1.5), last - r.uniform(1.5, 4)
+            for m in range(7):
+                f = lo + (hi - lo) * m / 6
+                i = min(last - 1, int(f))
+                p, p2 = at(k, u, i, 0.007), at(k, u, i + 1, 0.007)
+                path.append(tuple(p[e] + (p2[e] - p[e]) * (f - i) for e in range(3)))
+            lines += thread(path, r.uniform(0.0025, 0.007))
+    for mark, reach in foam:
+        edge = [(r.uniform(0.1, 0.45) if r.random() < 0.72 else r.uniform(0.6, 1.0)) * reach for _ in cols]
+        edge.append(edge[0])
+        ring = cols + [(folds - 1, 1.0)]
+        for c in range(len(cols)):
+            for sign in (-1, 1):
+                def spot(c, f):
+                    j = max(0.0, min(last, mark * 2 + sign * f))
+                    i = min(last - 1, int(j))
+                    p, p2 = at(*ring[c], i, 0.01), at(*ring[c], i + 1, 0.01)
+                    return tuple(p[e] + (p2[e] - p[e]) * (j - i) for e in range(3))
+                A = [spot(c, edge[c] * h) for h in (0, 0.5, 1)]
+                B = [spot(c + 1, edge[c + 1] * h) for h in (0, 0.5, 1)]
+                for h in range(2):
+                    for t in ((A[h], B[h], B[h + 1]), (A[h], B[h + 1], A[h + 1])):
+                        torn += [t, (t[0], t[2], t[1])]
+    add(name, tris, "Wind", seg)
+    add(name + "edge", lines, simple=seg2)
+    add(name + "foam", torn, simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
+
+
+# два яруса: нижний широкий, из него бьёт узкая струя выше
+around("gush", 27, [(0.5, 0.0), (0.3, 0.07), (0.22, 0.22), (0.23, 0.37), (0.33, 0.5), (0.47, 0.55), (0.6, 0.41), (0.57, 0.53), (0.44, 0.63), (0.1, 0.5)], 6, 0.06, 0.6, 0.16, 0.05, (0.0, 0.55, 0.92), ((6, 0.45),), 0.55, 1)
+around("gush", 15, [(0.17, 0.42), (0.13, 0.62), (0.13, 0.8), (0.21, 0.95), (0.32, 0.98), (0.41, 0.85), (0.39, 0.95), (0.29, 1.06), (0.0, 1.0)], 5, 0.05, 0.8, 0.14, 0.05, (0.0, 0.55, 0.92), ((5, 0.45),), 0.6, 1)
+flush("FxGushMesh", "всплеск от столкновения двух волн Hodrek: столб воды в два яруса, гребни закручены наружу", paints=WIND)
+around("surf", 27, [(0.5, 0.0), (0.6, 0.06), (0.65, 0.19), (0.77, 0.24), (0.87, 0.15), (0.85, 0.28), (0.7, 0.33), (0.5, 0.2), (0.3, 0.0)], 4, 0.045, 0.1, 0.07, 0.05, (0.0, 0.55, 0.92), ((4, 0.6),), 0.12, 1)
+# осколок воды: шесть граней, острый с двух концов, тяжёлый конец внизу
+ring = [(0.17 * sin(k / 6 * TAU), -0.12 + 0.05 * (k % 2), 0.17 * cos(k / 6 * TAU)) for k in range(6)]
+drop = []
+for k in range(6):
+    A, B = ring[k], ring[(k + 1) % 6]
+    drop += [(A, B, (0, 0.5, 0)), (B, A, (0, -0.4, 0))]
+drop = drop if facing(drop[0])[2] * drop[0][0][2] + facing(drop[0])[0] * drop[0][0][0] > 0 else [(a, c, b) for a, b, c in drop]
+add("drip", drop, simple=[(0, -0.35, 0, 0, 0.45, 0, 0.26, 0.26)])
+flush("FxSurfMesh", "кольцо волны от подножия всплеска Hodrek и осколок воды", paints=WIND)
+
+
 # ============================================================= ТРЕЩИНА HODREK: воздух и камень ломаются одинаково во всех его скиллах
 # Лежит в плоскости XZ, толщина по Y. Рваная, с острыми изломами: на изломе ветка идёт прямо, а сама трещина сворачивает, как у стекла. Кончается иглой.
 # rib1..5: луч от нуля до -Z, длина 1. seam1..4: щель между блоками от -Z 0.5 до +Z 0.5, острая с двух концов.

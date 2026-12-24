@@ -122,12 +122,12 @@ if MODE == "fx" then
 	local most = 0
 	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (9.5-10)", len), len >= 9.5 and len <= 10)
+	check(string.format("scene lasts %.1f s (5.8-6.3)", len), len >= 5.8 and len <= 6.3)
 	check(string.format("scene: most visible parts %d of %d", most, STAGE), most <= STAGE)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
-	for _, at in { 1.2, 2.6, 4.7, 7 } do
+	for _, at in { 0.6, 1.7, 3.2, 4.6, 5.6 } do
 		local n = ended
 		play()
 		for _ = 1, at * 30 do tick(1 / 30) end
@@ -199,7 +199,7 @@ else
 
 		-- Twin Leviathans
 		run(24); root.CFrame = home; log = {}; n0 = sent
-		C2S:FireServer("skill", 4, spot); run(4)
+		C2S:FireServer("skill", 4, spot); run(2.5)
 		C2S:FireServer("skill", 1, spot); run(1)
 		check("leviathans: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
 		run(5)
@@ -227,7 +227,7 @@ else
 			run(3)
 			C2S:FireServer("skill", 4, made.center); run(0.3)
 			n0 = sent - 1; hp = made.hp
-			for _, t in { 0.1, 4, 4.5 } do run(t); made:hurtPlayer(1) end
+			for _, t in { 0.1, 2.5, 2.6 } do run(t); made:hurtPlayer(1) end
 			check(string.format("leviathans: no damage until the scene ends (hp %s of %s, sent %d)", made.hp, hp, sent - n0), made.hp >= hp)
 			run(2.5); hp = made.hp; made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)

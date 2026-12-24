@@ -430,7 +430,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 			end
 		end
 	elseif kind == "tsunami" then
-		-- бисенто в землю, рвёт шубу, бьёт кулаками влево и вправо (punch), с двух сторон идут волны (sweep = номер) и сходятся в c
+		-- бисенто в землю, присел (brace), бьёт кулаками влево и вправо (punch), с двух сторон идут волны (sweep = номер) и сходятся в c
 		local base = origin - Vector3.new(0, 2.5, 0)
 		local d = target - origin
 		local far = len or 12
@@ -440,7 +440,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local n, W, punch, crash = o.n or 6, o.side or 27, o.punchM or 2, o.crashM or 12
 		local sum = 2 + punch + n + crash
 		table.insert(out, { a = base, r = radius * 0.4, t = 0, m = 1 / sum, plant = true, d = f })
-		table.insert(out, { a = base, r = radius * 0.5, t = S.TsuTear, m = 1 / sum, tear = true, d = f })
+		table.insert(out, { a = base, r = radius * 0.5, t = S.TsuBrace, m = 1 / sum, brace = true, d = f })
 		for _, x in { -1, 1 } do
 			table.insert(out, { a = base + side * x * radius * 0.45, r = radius * 0.4, t = S.TsuPunch, m = punch / sum, punch = x, d = f })
 		end
@@ -553,10 +553,11 @@ end
 -- DEEPQUAKE: три удара ногой. StompAt: когда бьёт каждый, StompRings и RingGap: сколько раз и как часто ещё бьёт кольцо, которое расходится от ноги
 S.StompAt = { 0, 0.62, 1.42 } -- владелец просил быстрее (2026-12-24): от нажатия до последнего удара 2.4 с вместо 3.4
 S.StompRings, S.RingGap = 2, 0.14
-S.TsuTear = 1.4 -- шуба порвана
-S.TsuPunch = 3.5 -- кулаки ударили влево и вправо
-S.TsuRise = 3.9 -- волны встают вдалеке
-S.TsuSweep, S.TsuHit = 5.5, 6.7 -- волны дошли до края удара, волны столкнулись
+-- TWIN LEVIATHANS: владелец просил катсцену короче, 6 секунд вместо 9.8 (2026-12-24)
+S.TsuBrace = 0.4 -- присел, в кулаках копится сила
+S.TsuPunch = 1.3 -- кулаки ударили влево и вправо
+S.TsuRise = 1.6 -- с двух сторон встают волны
+S.TsuSweep, S.TsuHit = 2.55, 3.4 -- волны дошли до края удара, волны столкнулись
 -- когда случается последний удар долгого скилла (секунды после замаха): до этого герой стоит и неуязвим
 S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = S.StompAt[3], tsunami = S.TsuHit }
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
