@@ -128,6 +128,7 @@ return function(Fx, kit, lib, part)
 		end
 		return best
 	end
+	local AROUND = { 100, -100, 1, -1, 101, 99, -99, -101 } -- восемь соседей: угол ямы виден и наискосок
 	function Swell.run(o)
 		local g, rig = o.at, o.rig
 		local tall = o.tall or C * 2
@@ -146,6 +147,20 @@ return function(Fx, kit, lib, part)
 				end
 				table.insert(cols, { i = x, j = z, y = 0, x = p.X, z = p.Z, far = d.Magnitude, out = d.Magnitude > 0.5 and d.Unit or V(0, 0, -1), n = rng:NextNumber(), look = 0 })
 			end
+		end
+		-- край ямы (o.rim): сосед ниже. Такой блок виден сбоку целиком, поэтому он только подскакивает: столб или наклон смотрелись бы чужой плитой
+		local net = {}
+		for _, col in cols do
+			net[col.i * 100 + col.j] = col
+		end
+		local function brink(col)
+			for _, d in AROUND do
+				local e = net[col.i * 100 + col.j + d]
+				if e and e.p and (not e.b or not e.b.Parent or e.p.Y < col.p.Y - C * 0.6) then -- блок соседа уже сломан или ниже
+					return true
+				end
+			end
+			return false
 		end
 		local function bare(col)
 			if col.b and col.own and col.b.Parent then
@@ -329,12 +344,15 @@ return function(Fx, kit, lib, part)
 						y, tilt = y * cut, tilt * cut
 					end
 				end
+				local long = tall
+				if o.rim and brink(col) then
+					y, tilt, lay, long = math.clamp(y, 0, C * o.rim), 0, nil, C * 0.985
+				end
 				local on = col.own and math.abs(y) + math.abs(tilt) * 4 > 0.05 or not col.own and y > 0.05
 				if on then
 					if not col.q then
 						col.q = lib.take("box", col.b.Color, 0, col.b.Material)
-						col.q.Size = V(C * 0.985, tall, C * 0.985)
-						col.tone = 0
+						col.tone, col.long = 0, nil
 					end
 					-- гребень светлее земли: ночью видно, как катится волна. Ступенями, чтобы не красить каждый кадр
 					local tone = math.floor(math.clamp((y - 0.8) / 7, 0, 1) * (0.75 + 0.5 * col.n) * 6 * (o.pale or 1) + 0.5) -- pale: насколько гребень светлеет
@@ -358,10 +376,15 @@ return function(Fx, kit, lib, part)
 						local edge = col.out * C * 0.5
 						local sink = V(0, -math.max(0, lay - 1.5) * C * 1.1, 0)
 						lay = math.min(lay, 1.5)
+						col.long = nil
 						col.q.Size = V(C * 0.985, math.max(0.2, y), C * 0.985)
 						col.q.CFrame = CF(col.p + edge + sink) * ANG(col.out.Z * lay, 0, -col.out.X * lay) * CF(-edge) * ANG(col.out.Z * tilt, 0, -col.out.X * tilt) * CF(0, y / 2, 0)
 					else
-						col.q.CFrame = CF(col.p + V(0, y, 0)) * ANG(col.out.Z * tilt, 0, -col.out.X * tilt) * CF(0, -tall / 2, 0)
+						if col.long ~= long then
+							col.long = long
+							col.q.Size = V(C * 0.985, long, C * 0.985)
+						end
+						col.q.CFrame = CF(col.p + V(0, y, 0)) * ANG(col.out.Z * tilt, 0, -col.out.X * tilt) * CF(0, -long / 2, 0)
 					end
 				elseif col.on then
 					bare(col)

@@ -1,7 +1,7 @@
 -- DEEPQUAKE (Hodrek), три удара ногой. Главная картинка: старый великан медленно заносит ногу и бьёт в землю, и вокруг него всё взлетает. Каждый удар сильнее и шире прошлого, перед третьим нога взлетает выше головы. Бьёт всегда одной ногой, вторая от земли не отрывается.
--- Замах: по занесённой ноге бегут трещины света, свет по щелям земли стекается под неё, камни и блоки отрываются от земли и висят. Тихо.
--- Удар: всё, что висело, вбивает обратно. От ступни наружу катится крутой вал из настоящих блоков, целые блоки летят выше героя, за валом земля подпрыгивает и остаётся ломаной.
--- Третий удар: по краю встаёт стена, замирает и валится наружу. Время ударов в S.StompAt, их же берёт поза DANCES.tremor. Место удара это ступня в тот самый миг.
+-- Замах: по занесённой ноге бегут трещины света, свет по щелям земли стекается под неё, мелкие камешки дрожат в воздухе. Тихо.
+-- Удар: от ступни наружу катится крутой вал из настоящих блоков, за ним земля подпрыгивает и остаётся ломаной. Всё держится на самой земле: лишних глыб, плит и парящих блоков нет (владелец просил убрать, 2026-12-24), только камешки и немного мелких кусков.
+-- Третий удар: вокруг встаёт вал, замирает и рушится обратно на место. Время ударов в S.StompAt, их же берёт поза DANCES.tremor. Место удара это ступня в тот самый миг.
 return function(Fx, kit, lib, Swell, Rift)
 	local Deep = {}
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -17,7 +17,7 @@ return function(Fx, kit, lib, Swell, Rift)
 	local SPEED = 74 -- с какой скоростью катится вал, студов в секунду
 	local SIDE = "R" -- бьёт всегда одной и той же ногой: так просил владелец (2026-12-24)
 	local REST = 0.2 -- столько секунд после удара он снова поднимает ногу
-	local CREST = { 8, 12, 10 } -- высота вала. У третьего ниже: за ним встаёт стена
+	local CREST = { 8, 12, 10 } -- высота вала. У третьего ниже: за ним встаёт ещё один вал и стоит
 	local FORCE = { 0.6, 0.8, 1 }
 	local rng = Random.new()
 
@@ -47,8 +47,8 @@ return function(Fx, kit, lib, Swell, Rift)
 		for _, sh in shapes do
 			reach[sh.stomp] = math.max(reach[sh.stomp] or 0, sh.r)
 		end
-		-- когда стена встала, когда пошла вниз, когда легла. Стоит ближе края удара: дальше её не видно
-		local WALL, FALL, LIE = fin + 0.1, fin + 0.66, fin + 1.24
+		-- когда вал в конце встал, когда пошёл вниз, когда лёг. Стоит ближе края удара: дальше его не видно
+		local WALL, FALL, LIE = fin + 0.1, fin + 0.66, fin + 1.12
 		local rim = math.min(reach[n], 19) + 3
 		local at = {} -- куда пришлась ступня
 		for k = 1, n do
@@ -105,8 +105,8 @@ return function(Fx, kit, lib, Swell, Rift)
 					Fx.heroSound(heroId, "g3", g, 1.1 - 0.12 * k)
 				end
 			end)
-			-- камни и куски отрываются от земли и висят, пока он держит ногу. Удар вбивает их и тут же раскидывает
-			local m = LOW and 6 + 2 * k or 14 + 6 * k
+			-- мелкие камешки отрываются от земли и дрожат, пока он держит ногу. Крупных кусков нет: владелец просил убрать лишнее, что появляется и пропадает (2026-12-24)
+			local m = LOW and 5 or 8 + 2 * k
 			when(from, function()
 				if over() then
 					return
@@ -116,16 +116,11 @@ return function(Fx, kit, lib, Swell, Rift)
 				for i = 1, m do
 					local a, r = i * 2.4, (3.4 + (9 + 3 * k) * math.sqrt(i / m)) * one
 					local d = round(a)
-					local kind = i % 4 == 0 and "cube1" or i % 4 == 2 and "flag" .. i % 3 + 1 or "cobble" .. i % 3 + 1
-					if d:Dot(lens) > 0.45 and i % 4 == 0 then
-						kind = "cobble1" -- перед камерой только мелочь
-					end
 					local p = ground(me + d * r + V(0, 3, 0))
 					local tint, stuff = kit.stuff(p)
-					local h = hold(kind, kind == "cube1" and tint or Swell.shade(tint), stuff)
+					local h = hold("cobble" .. i % 3 + 1, Swell.shade(tint), stuff)
 					list[i] = h
-					local z = kind == "cube1" and rng:NextNumber(1.8, 2.5 + 0.5 * k) or kind:sub(1, 4) == "flag" and rng:NextNumber(1.6, 3) or rng:NextNumber(0.5, 1.5)
-					bits[i] = { h = h, p = p, d = d, r = r, z = z * one, up = rng:NextNumber(1.5, 4 + 2.2 * k) * one, w = rng:NextUnitVector(), slab = kind:sub(1, 4) == "flag" }
+					bits[i] = { h = h, p = p, d = d, r = r, z = rng:NextNumber(0.3, 0.85) * one, up = rng:NextNumber(1, 3 + k) * one, w = rng:NextUnitVector() }
 				end
 				local long = hit - from
 				Forms.act(long + 0.62, list, function(t)
@@ -144,7 +139,7 @@ return function(Fx, kit, lib, Swell, Rift)
 							z = 0.01
 						end
 						local turn = f * 1.7 + 9 * wake
-						Forms.put(e.h, CF(p) * ANG(e.w.X * turn, i + e.w.Y * turn, e.w.Z * turn), e.slab and V(z * 1.2, z * 0.4, z * 1.2) or V(z, z, z))
+						Forms.put(e.h, CF(p) * ANG(e.w.X * turn, i + e.w.Y * turn, e.w.Z * turn), V(z, z, z))
 					end
 				end)
 			end)
@@ -199,7 +194,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		-- ЗЕМЛЯ
 		local seen = 0 -- сколько ударов уже было
 		local cols = Swell.run({
-			at = g, rows = LOW and 4 or 6, life = wind + LIE + 1.5, rig = rig, tall = S.Cell * 3.6, calm = 1.2, deep = 44, quick = true, clear = true, pale = 0.35,
+			at = g, rows = LOW and 4 or 6, life = wind + LIE + 1.5, rig = rig, tall = S.Cell * 3.6, calm = 1.2, deep = 44, quick = true, clear = true, pale = 0.35, rim = 0.4,
 			seams = { n = LOW and 16 or 40, keep = LOW and 6 or 14, charge = function(e, t)
 				local u = t - wind
 				local on = 0
@@ -265,17 +260,17 @@ return function(Fx, kit, lib, Swell, Rift)
 				end
 				y *= low
 				tilt *= low
-				-- последний удар: по краю встаёт стена
+				-- последний удар: вокруг встаёт вал и на миг замирает
 				local edge = math.exp(-((col.far - rim) / 4.6) ^ 4)
 				local up = u > WALL and Forms.over(math.min(1, (u - WALL) / 0.26)) or 0
-				local wall = edge * 14 * up * (0.82 + 0.36 * col.n) * low
+				local wall = edge * 7.5 * up * (0.82 + 0.36 * col.n) * low
 				local fall = u - FALL - 0.16 * col.n
-				if fall > 0 and fall < 1.1 and wall > 0.3 then
-					-- верх отломился и падает с разгоном
-					return wall, 0.12, math.min(1.5, 4.6 * fall * fall + 0.4 * fall) + 1.1 * ss(0.56, 1.05, fall)
-				end
-				if fall >= 1.1 then
-					wall, up = 0, 0 -- упала и ушла в землю
+				if fall > 0 then
+					-- рухнул обратно: разгоняется, бьёт в землю и чуть подпрыгивает. Наружу ничего не валится
+					local drop = 1 - 7 * fall * fall
+					local back = fall - 0.38
+					wall *= drop > 0 and drop or math.max(0, 0.16 * math.sin(math.min(1, back / 0.2) * math.pi))
+					up *= 1 - ss(0.2, 0.58, fall)
 				end
 				return y * (1 - 0.7 * edge * up) + wall, tilt * (1 - edge * up) + edge * up * 0.1
 			end,
@@ -311,7 +306,7 @@ return function(Fx, kit, lib, Swell, Rift)
 				if over() then
 					return
 				end
-				local m = LOW and ({ 5, 8, 11 })[k] or ({ 18, 26, 38 })[k]
+				local m = LOW and ({ 3, 4, 5 })[k] or ({ 6, 8, 11 })[k]
 				local me = rig.frames.root * V(0, 0, 0)
 				for i = 1, m do
 					local d = round(i * 2.4 + k)
@@ -339,19 +334,19 @@ return function(Fx, kit, lib, Swell, Rift)
 				Light.flare(here, (5 + 1.6 * k) * s, ICE, 0.22)
 				kit.light(p + V(0, 9, 0) + lens * 5, LAMP, 44 + 6 * k, 1.5 + 0.5 * k, 0.4)
 				Fx.addGlow(0.12 + 0.05 * k, p)
-				Swell.rays(p + V(0, 0.3, 0), LOW and 3 + k or 5 + 3 * k, (4 + 2 * k) * one, (7 + 4 * k) * one, 0.36 * s)
+				Swell.rays(p + V(0, 0.3, 0), LOW and 2 or 3, (3 + k) * one, (4 + 1.5 * k) * one, 0.26 * s)
 				-- земля под ступнёй лопнула рваными лучами
 				Rift.floor(p, (8.5 + 3.5 * k) * one, { rig = rig, n = 6 + 2 * k, life = k == n and 1.6 or 0.95, wide = 0.6 + 0.14 * k, hole = 0.16 })
 				-- низкий вал пыли бежит за валом блоков
 				Swell.dust(p, LOW and 4 + 2 * k or 8 + 4 * k, 3 * s, 26 + 8 * k, 3.4 + 0.9 * k, tint:Lerp(WHITE, 0.3))
-				Swell.rocks(p + V(0, 0.5, 0), tint, stuff, { n = LOW and 5 + 2 * k or 9 + 5 * k, r = 3 * s, speed = 25 + 6 * k, size = (1.1 + 0.3 * k) * s, slab = 0.4, up = { 0.6, 1.7 }, life = 1.2 + 0.1 * k, open = true })
+				Swell.rocks(p + V(0, 0.5, 0), tint, stuff, { n = LOW and 4 + k or 6 + 2 * k, r = 3 * s, speed = 25 + 6 * k, size = (0.8 + 0.15 * k) * s, slab = 0.4, up = { 0.6, 1.7 }, life = 1.2 + 0.1 * k, open = true })
 				-- целые блоки взлетают кольцом, вслед за валом
 				for _, e in fly do
 					when(e.r / SPEED, function()
 						if over() then
 							return
 						end
-						local size = rng:NextNumber(2.6, 4 + 0.6 * k)
+						local size = rng:NextNumber(1.4, 2.2 + 0.2 * k)
 						Forms.fling("cube1", e.q + V(0, -size * 0.3, 0), e.d * rng:NextNumber(5, 12 + 6 * k) + V(0, rng:NextNumber(28, 40 + 9 * k), 0), Vector3.one * size, e.tone:Lerp(WHITE, rng:NextNumber(0, 0.14)), { mat = e.kind, floor = e.q.Y, life = rng:NextNumber(1.2, 1.5 + 0.2 * k), spin = 6, g = 80, cf = CF(e.q) })
 						if e.i % 3 == 0 then
 							kit.puff(e.q + V(0, 1.5, 0), 2, { texture = kit.PUFF, color = e.tone:Lerp(WHITE, 0.4), color2 = e.tone, size = 3, size2 = 8 + k, tr = 0.35, life = 0.9, speed = 6, up = 8 })
@@ -376,12 +371,12 @@ return function(Fx, kit, lib, Swell, Rift)
 				if k < n then
 					return
 				end
-				-- ТРЕТИЙ: над ним разбивается воздух, встаёт стена
+				-- ТРЕТИЙ: над ним разбивается воздух, вокруг встаёт вал
 				local back = p - flatDir(eye().Position - p) * (2 + 2.5 * math.max(0, -eye().LookVector.Y - 0.35)) * s + V(0, 6 * s, 0)
-				Rift.star(Rift.behind(back), 15 * one, { life = 0.85, snap = 0.34, panes = 13, push = V(0, 10, 0), floor = p.Y + 0.4 })
+				Rift.star(Rift.behind(back), 15 * one, { life = 0.85, snap = 0.34, panes = 6, push = V(0, 10, 0), floor = p.Y + 0.4 })
 				Fx.fadeLoop(loop or {}, 1.2)
 				when(WALL - fin + 0.12, function()
-					-- по вставшей стене сверху вниз бегут трещины: сейчас она рухнет
+					-- по вставшему валу сверху вниз бегут трещины: сейчас он рухнет
 					Rift.scars(cols, g, { n = 16, life = FALL - WALL + 0.2, hold = 0.75, late = function(col)
 						return 0.2 * col.n
 					end, pick = function(col, side)
@@ -391,28 +386,17 @@ return function(Fx, kit, lib, Swell, Rift)
 				end)
 			end)
 		end
-		-- стена легла: каждый столб бьёт в землю, глыбы и пыль
-		when(wind + FALL + 0.56, function()
+		-- вал рухнул обратно: глухой удар и пыль из-под каждого столба
+		when(wind + FALL + 0.46, function()
 			if over() then
 				return
 			end
 			jolt(0.8, g)
 			Fx.heroSound(heroId, "f3", g)
 			for i, col in cols do
-				if col.q and math.abs(col.far - rim) < 4.4 and (not LOW or i % 3 == 0) then
-					local p = col.p + col.out * (S.Cell * 0.5 + rng:NextNumber(3, 10))
-					local tint, stuff = kit.stuff(col.p)
-					for q = 1, LOW and 1 or 2 do
-						Forms.fling(q == 1 and "cobble" .. i % 3 + 1 or "flag" .. i % 3 + 1, p + V(0, 1, 0), (col.out * rng:NextNumber(0.2, 1.1) + V(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0.6, 1.3), rng:NextNumber(-0.4, 0.4))) * 20, q == 1 and rng:NextNumber(1.6, 3.4) or V(3.6, 1.1, 3) * rng:NextNumber(0.7, 1.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.5 })
-					end
-					-- стена ломается на блоки
-					if i % (LOW and 4 or 2) == 0 then
-						Forms.fling("cube1", p + V(0, 2, 0), col.out * rng:NextNumber(8, 22) + V(0, rng:NextNumber(18, 34), 0), Vector3.one * rng:NextNumber(2.4, 4.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.6, spin = 6 })
-					end
-					-- пыль встаёт валом за упавшей стеной
-					if i % (LOW and 2 or 1) == 0 then
-						kit.puff(p + V(0, 3, 0), 3, { texture = kit.PUFF, color = tint:Lerp(WHITE, 0.3), color2 = tint, size = 4, size2 = 11, tr = 0.35, life = 1.5, speed = 9, up = 5 })
-					end
+				if col.q and col.p and math.abs(col.far - rim) < 4.4 and i % (LOW and 3 or 1) == 0 then
+					local tint = kit.stuff(col.p)
+					kit.puff(col.p + V(0, 1.5, 0), 2, { texture = kit.PUFF, color = tint:Lerp(WHITE, 0.3), color2 = tint, size = 3, size2 = 10, tr = 0.4, life = 1.2, speed = 9, up = 4 })
 				end
 			end
 		end)
