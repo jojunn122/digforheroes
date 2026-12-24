@@ -1024,6 +1024,48 @@ return function(Rig, tools)
 			aL = 0.6 + 0.08 * b, oL = 0.35, eL = 1.35, iL = 0.7, aR = 1.05 + 0.08 * b, oR = 0.35, eR = 1.25, wpR = 1.35, wyR = 0.2 * sw, wrR = 0,
 		}
 	end
+	-- SELKA, новая катсцена (client/StarScene), время от начала сцены: клинок медленно уходит в ножны, щелчок, смотрит, как открылось небо,
+	-- отворачивается от планеты и идёт на камеру. Взрыв толкает в спину, он не оборачивается
+	DANCES.starfall = function()
+		local T = S.Star
+		local function sheathing(k) -- k: сколько клинка ещё снаружи
+			return scabbard({ y = -0.05, lean = 0.06, tw = 0.45 - 0.12 * k, head = -0.32, aR = 0.65 + 0.35 * k, oR = -0.6 + 0.1 * k, eR = 0.9 + 0.1 * k, wpR = -0.35, wyR = 2.6, lL = 0.14, lR = -0.14, sL = 0.12, sR = 0.12, heat = 1 })
+		end
+		local function away(p) -- спиной к планете, трость в правой руке
+			p.yaw, p.oL, p.oR, p.wpR, p.wyR = math.pi, p.oL or 0.2, p.oR or 0.2, p.wpR or -1.2, p.wyR or -0.15
+			return p
+		end
+		local keys = {
+			K(0, sheathing(1)), K(0.55, sheathing(0.5)), K(T.click - 0.14, sheathing(0.24)), K(T.click, sheathing(0)), K(T.click + 0.28, sheathing(0)),
+			K(1.9, { y = 0, lean = -0.05, head = 0.12, aL = 0.05, oL = 0.2, aR = 0.2, oR = 0.2, wpR = -1.2, wyR = -0.15, heat = 0.8 }),
+			K(2.9, { y = 0.02, lean = -0.08, head = 0.24, aL = 0.05, oL = 0.22, aR = 0.18, oR = 0.22, wpR = -1.2, wyR = -0.15, heat = 0.8 }),
+			K(3.25, { y = -0.03, yaw = math.pi * 0.45, lean = 0, head = -0.05, tw = 0.2, aL = 0.1, oL = 0.2, aR = 0.2, oR = 0.2, lL = 0.2, lR = -0.2, wpR = -1.2, wyR = -0.15, heat = 0.8 }),
+			K(3.6, away({ y = 0, lean = 0.02, head = -0.1, aL = 0.05, aR = 0.15, lL = 0.1, lR = -0.1, heat = 0.8 })),
+		}
+		for k = 1, 3 do
+			local t, left, z = 3.6 + 0.48 * k, k % 2 == 1, 1.2 * k
+			local up = away({ y = 0.06, z = z - 0.55, lean = 0.02, head = -0.12, tw = left and 0.08 or -0.08, heat = 0.8 })
+			up[left and "lL" or "lR"], up[left and "kL" or "kR"], up[left and "lR" or "lL"] = 0.7, 0.8, -0.25
+			up[left and "aR" or "aL"], up[left and "aL" or "aR"] = 0.4, -0.3
+			local down = away({ y = -0.07, z = z, lean = 0.03, head = -0.12, tw = left and 0.12 or -0.12, heat = 0.8 })
+			down[left and "lL" or "lR"], down[left and "lR" or "lL"] = 0.4, -0.4
+			down[left and "aR" or "aL"], down[left and "aL" or "aR"] = 0.32, -0.28
+			table.insert(keys, K(t - 0.2, up))
+			table.insert(keys, K(t, down))
+		end
+		for _, k in {
+			K(T.hit - 0.15, away({ y = 0, z = 3.7, lean = 0, head = -0.14, aL = 0.05, aR = 0.3, heat = 1 })),
+			K(T.hit + 0.13, away({ y = 0, z = 3.7, lean = 0, head = -0.14, aL = 0.05, aR = 0.3, heat = 1 })),
+			K(T.hit + 0.27, away({ y = -0.14, z = 4.0, lean = 0.24, head = -0.18, aL = 0.4, aR = 0.45, oL = 0.45, oR = 0.35, lL = 0.36, lR = -0.32, kL = 0.2, sL = 0.12, sR = 0.12, heat = 1 })),
+			K(T.hit + 0.95, away({ y = -0.02, z = 4.0, lean = 0.03, head = -0.08, aL = 0.05, aR = 0.32, lL = 0.08, lR = -0.08, heat = 0.9 })),
+			K(T.len, away({ y = 0, z = 4.0, lean = -0.04, head = 0.02, aL = 0.05, aR = 0.3, heat = 0.7 })),
+			K(T.len + 1, away({ z = 4.0, heat = 0.5 })),
+		} do
+			table.insert(keys, k)
+		end
+		keys.hold = { 0, T.click + 0.06, "draw" }
+		return keys
+	end
 	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света
 	for kind, hold in {
 		moonfall = function(w) return { w + S.MoonDraw - 0.2, w + S.MoonSheath + 0.1, "draw" } end,

@@ -17,7 +17,7 @@ return function(Fx, part)
 	local Avatar = Fx.Avatar
 	local DIRECTORS = {
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
-		moonfall = require(script.Parent.MoonScene)(Fx, part, FLOOR),
+		moonfall = require(script.Parent.StarScene)(Fx, part, FLOOR), -- прежняя сцена лежит в MoonScene
 		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
 	}
 	local gui
@@ -158,6 +158,11 @@ return function(Fx, part)
 				end
 			end
 		end
+		if D.dance then
+			-- режиссёр рисует всё сам: от скилла нужна только поза
+			rig:dance(D.dance, o.wind)
+			return
+		end
 		Fx.blade(rig, sk.kind, now.shapes, o.wind, o.hero.id, "w" .. o.i, false)
 	end
 
@@ -230,7 +235,9 @@ return function(Fx, part)
 		end
 		if not n.hit and t >= w then
 			n.hit = true
-			Fx.burst(n.shapes, Heroes.Elements[n.hero.element], n.kind, n.hero.id, "s" .. n.i, true)
+			if not D.dance then
+				Fx.burst(n.shapes, Heroes.Elements[n.hero.element], n.kind, n.hero.id, "s" .. n.i, true)
+			end
 		end
 		if D.step then
 			D.step(n, t, w, dt)

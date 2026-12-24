@@ -95,6 +95,7 @@ static void shade(Part *p, V n, V dd, V ls, V wp, float *day, Lamp *A, int nl, f
 	int mat = p->mat; float r = *pr, g = *pg, b = *pb, a = *pa, e = *pe;
 	float face = fabsf(dot(n, dd)) / len(dd);
 	if (mat == 1) { e = 1; }
+	else if (mat == 6) { r = p->cr; g = p->cg; b = p->cb; e = 0; } // подсветка Highlight: ровный цвет поверх рисунка сетки
 	else if (mat == 2) { a *= powf(1 - fminf(1, face), 2.2f) * 1.1f; e = 0.8f; }
 	else {
 		float nl0 = dot(n, ls), dif = 0.62f * fmaxf(0, nl0) * day[3];
