@@ -33,13 +33,13 @@ return function(Fx, part, FLOOR)
 
 	local D = { dark = "0B0716", ink = "1B0738", sub = "E0C2FF", line = "A24BFF", title = { "FFFFFF", "E0C2FF", "8A2BF0" }, FLASH = 0, dance = "starfall" }
 	local HERO = "Selka"
-	local R = 34 -- планета
-	local HIT = FLOOR + V(15, 21, -108) -- где встаёт её середина
+	local R = 56 -- планета
+	local HIT = FLOOR + V(24, 37, -124) -- где встаёт её середина
 	local PIT = V(HIT.X, FLOOR.Y, HIT.Z)
 	local GAP = FLOOR + V(34, 318, -640) -- середина щели в небе
 	local GATE = GAP + V(math.cos(0.36), math.sin(0.36), 0) * 335 -- отсюда вылетает планета: справа сверху, чтобы хвост был виден сбоку
 	local WAY = (HIT - GATE).Unit
-	local NEAR = 122 -- от камеры до места удара
+	local NEAR = 136 -- от камеры до места удара
 	local FOE = FLOOR + V(13.5, 0, -50)
 
 	function D.length()
@@ -161,11 +161,11 @@ return function(Fx, part, FLOOR)
 			local z = rift.N * 3
 			local hum = 1 + 0.15 * math.sin(t * 13 + i * 2.1)
 			Light.put(e[1], a + AY * u0 + z, b + AY * u1 + z, 3.2 * hum, 3.2 * hum, WHITE, show, show)
-			Light.put(e[2], a + AY * u0 + z, b + AY * u1 + z, (22 + 44 * open) * hum, (22 + 44 * open) * hum, hex("B45CFF"), show, show)
+			Light.put(e[2], a + AY * u0 + z, b + AY * u1 + z, (22 + 44 * open) * hum, (22 + 44 * open) * hum, hex("B45CFF"):Lerp(hex("FF5A1E"), n.red), show, show)
 			if e[3] then
 				local s2 = on and show or 1
 				Light.put(e[3], a + AY * d0 + z, b + AY * d1 + z, 3.2 * hum, 3.2 * hum, WHITE, s2, s2)
-				Light.put(e[4], a + AY * d0 + z, b + AY * d1 + z, 62 * hum, 62 * hum, hex("8A3CFF"), s2, s2)
+				Light.put(e[4], a + AY * d0 + z, b + AY * d1 + z, 62 * hum, 62 * hum, hex("8A3CFF"):Lerp(hex("FF3A14"), n.red), s2, s2)
 			end
 		end
 		for _, o in rift.stars do
@@ -175,7 +175,7 @@ return function(Fx, part, FLOOR)
 		end
 		for i, h in n.fog do
 			local w = n.fogAt[i]
-			Light.show(h, GAP + AX * w[1] + AY * w[2] * open + rift.N * 2.5, w[3] * (0.3 + 0.7 * open), w[4], 1 - w[5] * open, w[6], 2.2)
+			Light.show(h, GAP + AX * w[1] + AY * w[2] * open + rift.N * 2.5, w[3] * (0.3 + 0.7 * open), w[4]:Lerp(hex("FF3A1A"), n.red * 0.8), 1 - w[5] * open, w[6], 2.2)
 		end
 	end
 
@@ -184,7 +184,7 @@ return function(Fx, part, FLOOR)
 		local m = #n.sky
 		for i, h in n.sky do
 			local x = (i - 0.5) / m - 0.5
-			Light.show(h, GAP + AX * x * LONG * 0.92 - rift.N * 8, 760, hex("5A22B8"):Lerp(hex("9A3A5A"), warm), 1 - 0.5 * open, 0.36, 1.2)
+			Light.show(h, GAP + AX * x * LONG * 0.92 - rift.N * 8, 760, hex("5A22B8"):Lerp(hex("E0381A"), warm), 1 - (0.5 + 0.2 * warm) * open, 0.36, 1.2)
 		end
 	end
 
@@ -253,7 +253,7 @@ return function(Fx, part, FLOOR)
 				near = near or d:Dot(o) > (j == 1 and 0.9 or 0.955)
 			end
 			if not near then
-				local size = R * ({ 0.42, 0.62, 0.5, 0.78 })[i % 4 + 1] * (LOW and 1.6 or 1)
+				local size = R * ({ 0.42, 0.62, 0.5, 0.78 })[i % 4 + 1] * (LOW and 1.95 or 1)
 				table.insert(n.plates, { h = hold("flag" .. i % 3 + 1, i % 2 == 0 and "3A2A33" or "2B2029"), d = d, s = V(size * 1.15, R * rng:NextNumber(0.22, 0.4), size), lift = rng:NextNumber(0.9, 0.97), r = rng:NextNumber(0, TAU), base = hex(i % 2 == 0 and "4A3640" or "33262F") })
 			end
 		end
@@ -279,7 +279,7 @@ return function(Fx, part, FLOOR)
 		-- ВЗРЫВ: стена рваных языков ЗА планетой, три слоя: тёмно-красный сзади, рыжий, жёлтый у корня. Планета и враг чернеют на её фоне.
 		-- Второй залп (wave) бьёт через 0.4 секунды: раскололось ядро
 		n.flames = {}
-		for j, l in { { 17, 205, 108, "D23A12", "4A1218", -30 }, { 15, 150, 80, "FF7A1C", "8E2010", -18 }, { 11, 88, 50, "FFC850", "E2500F", -8 } } do
+		for j, l in { { 17, 290, 140, "D23A12", "4A1218", -30 }, { 15, 230, 110, "FF7A1C", "8E2010", -18 }, { 11, 170, 80, "FFC850", "E2500F", -8 } } do
 			local count = LOW and math.ceil(l[1] * 0.45) or l[1]
 			for wave = 0, 1 do
 				for i = 1, count do
@@ -308,7 +308,7 @@ return function(Fx, part, FLOOR)
 		end
 		n.slabs = {}
 		for i = 1, many(76) do
-			local a, d = i * 2.4, rng:NextNumber(0.4, 1.25) * R + 14 + i * 0.75
+			local a, d = i * 2.4, rng:NextNumber(0.4, 1.25) * 34 + 24 + i * 0.75
 			local at = PIT + V(math.cos(a) * d, 0, math.sin(a) * d)
 			if at.Z > FLOOR.Z - 58 then
 				continue
@@ -333,11 +333,11 @@ return function(Fx, part, FLOOR)
 				local bend = ((k * 0.618 + i * 0.37) % 1 - 0.5) * (i == 0 and 15 * (1 - u * 0.7) or 26)
 				local at = from + dir * (24 + (len - 24) * u) + side * bend
 				local w = ((i == 0 and 2.6 or 4) * (1 - u) ^ 0.7 + 0.25) * (0.7 + 0.6 * ((k * 0.37 + i * 0.7) % 1))
-				table.insert(n.veins, { p = part(V(1, 1, 1), HIDE, hex("FFB040"), 0, BLOCK, NEON), a = last, b = at, w = w, u0 = (k - 1) / steps, u1 = u })
+				table.insert(n.veins, { p = part(V(1, 1, 1), HIDE, hex("FFB040"), 0, BLOCK, NEON), a = last, b = at, w = w, u0 = (k - 1) / steps, u1 = u, i = i })
 				-- ветка
 				if k % 2 == 0 and not LOW then
 					local tip = at + (dir * 0.6 + side * (k % 4 == 0 and 1 or -1)).Unit * (i == 0 and 5 or 17) * (1.2 - u)
-					table.insert(n.veins, { p = part(V(1, 1, 1), HIDE, hex("FF8420"), 0, BLOCK, NEON), a = at, b = tip, w = w * 0.45, u0 = u, u1 = u + 0.2 })
+					table.insert(n.veins, { p = part(V(1, 1, 1), HIDE, hex("FF8420"), 0, BLOCK, NEON), a = at, b = tip, w = w * 0.45, u0 = u, u1 = u + 0.2, i = i })
 				end
 				last = at
 			end
@@ -504,6 +504,13 @@ return function(Fx, part, FLOOR)
 			Light.off(n.gleam)
 		end
 
+		-- небо наливается красным, пока планета летит; после удара остывает
+		n.red = ss(3.5, 5, t) * (1 - 0.65 * ss(INK2, INK2 + 0.12, t) - 0.2 * ss(T.hit + 0.7, 7.3, t))
+		if not mode then
+			for _, w in walls do
+				w.Color = hex(D.dark):Lerp(hex("4A100C"), n.red)
+			end
+		end
 		local line = ss(T.line, T.line + 0.26, t)
 		local open = 0.02 * line + 0.98 * (1 - (1 - math.clamp((t - T.open) / 1.1, 0, 1)) ^ 3)
 		if mode then
@@ -522,7 +529,7 @@ return function(Fx, part, FLOOR)
 			end
 		else
 			setRift(n, t, line, t < T.open and 0 or open)
-			setSky(n, t < T.open and 0 or open, ss(3.8, 5, t) * 0.7)
+			setSky(n, t < T.open and 0 or open, n.red)
 		end
 
 		-- камешки: поднялись, а перед ударом упали разом
@@ -540,7 +547,7 @@ return function(Fx, part, FLOOR)
 		local far = (HIT - GATE).Magnitude
 		-- на экране растёт всё быстрее: видимый размер идёт по показательной кривой, путь считаем из него
 		local small = NEAR / (NEAR + far)
-		local p = HIT - WAY * NEAR * (1 / small ^ (1 - u ^ 1.1) - 1)
+		local p = HIT - WAY * NEAR * (1 / small ^ (1 - u ^ 0.95) - 1)
 		local grow = ss(0, 0.32, u)
 		local seen = t >= T.star
 		local r = R * math.max(0.02, grow) * (1.25 - 0.25 * u)
@@ -561,12 +568,12 @@ return function(Fx, part, FLOOR)
 			local k = math.clamp((gone * 1.7 - (0.5 - 0.5 * d.X) * 1.15) / 0.5, 0, 1)
 			if k > 0 then
 				at += V(30 * k * k, 14 * k + 6 * k * k, 5 * k)
-				size *= 1 - k
+				size *= (1 - k) ^ 1.7
 				face *= ANG(k * 2, k * 3, 0)
 			end
 			Forms.put(o.h, seen and k < 1 and CF(at) * face or HIDE, size)
 			if k > 0 then
-				Forms.paint(o.h, hex("F07A28"):Lerp(hex("7A2416"), math.min(1, k * 2.6)), NEON) -- отрывается и догорает
+				Forms.paint(o.h, hex("D85A1C"):Lerp(hex("7A2416"), math.min(1, k * 2.6)), NEON) -- отрывается и догорает
 			elseif not mode then
 				-- передняя сторона раскалилась о воздух
 				Forms.paint(o.h, o.base:Lerp(hex("FF6A1E"), math.clamp(d:Dot(WAY) * 1.1 - 0.05, 0, 0.8) * hot))
@@ -722,7 +729,7 @@ return function(Fx, part, FLOOR)
 			local len = o.len * (0.4 + 0.6 * out3(q / 0.22) + 0.22 * q) * (1 - 0.35 * off)
 			local w = o.w * (0.6 + 0.4 * out3(q / 0.16)) * (1 - off) * (1 + 0.1 * math.sin(t * 34 + o.i * 2))
 			local d = (o.d + V(0.05 * math.sin(t * 11 + o.i), 0.45 * off, 0)).Unit
-			local root = PIT + V(0, 14, o.z) + d * (4 + 24 * off)
+			local root = PIT + V(0, 22, o.z) + d * (8 + 26 * off)
 			Forms.paint(o.h, o.c0:Lerp(o.c1, ss(0.2, 0.85, k)), NEON)
 			Forms.put(o.h, along(root, d) * ANG(0, o.roll + q * 1.5, 0), V(w, len, w))
 		end
@@ -747,7 +754,13 @@ return function(Fx, part, FLOOR)
 		local run, cold = out3((a - 0.12) / 0.4), ss(0.9, 2.3, a)
 		for _, o in n.veins do
 			local k = math.clamp((run * 1.2 - o.u0) / math.max(0.01, o.u1 - o.u0), 0, 1)
-			if not blast or k <= 0 or mode then
+			if not blast and o.i > 0 and not mode then
+				-- до удара: трещины ползут от места падения и тлеют
+				k = math.clamp((0.75 * ss(4.2, T.dark + 0.1, t) - o.u0) / math.max(0.01, o.u1 - o.u0), 0, 1)
+			elseif not blast then
+				k = 0
+			end
+			if k <= 0 or mode then
 				o.p.CFrame = HIDE
 				continue
 			end
@@ -756,6 +769,9 @@ return function(Fx, part, FLOOR)
 			o.p.Size = V(w, 0.5, (b - o.a).Magnitude + w * 0.5)
 			o.p.CFrame = CFrame.lookAt((o.a + b) / 2 + V(0, 0.06, 0), b + V(0, 0.06, 0))
 			o.p.Color = hex("FFD27A"):Lerp(hex("FF6A1C"), math.clamp(a * 1.4, 0, 1)):Lerp(hex("8A2412"), cold)
+			if not blast then
+				o.p.Color = hex("C23A12"):Lerp(hex("FF7A24"), 0.5 + 0.5 * math.sin(t * 13 + o.i))
+			end
 		end
 
 		-- ВРАГ: стоит, поднимает голову, дрожит, потом его уносит мимо камеры
@@ -803,10 +819,11 @@ return function(Fx, part, FLOOR)
 		{ 2.0, V(-2.6, 2.0, 9.8), V(2.2, 7.6, -18), 60, 0 },
 		{ 2.65, V(4.0, 1.8, 11.8), V(8.5, 14.5, -40), 65, 0 },
 		{ 3.8, V(5.1, 1.7, 12.8), V(11, 16.5, -40), 65, 0 },
-		{ 5.1, V(4.8, 1.8, 13.4), V(9.4, 14, -40), 63, -0.02 },
-		{ T.hit, V(4.7, 1.8, 13.2), V(8, 10.5, -40), 61, -0.02 },
-		{ INK2, V(4.7, 1.8, 13.3), V(8, 10.5, -40), 60, -0.02 },
-		{ INK2 + 0.13, V(5.6, 1.3, 17.2), V(8.6, 12.5, -40), 74, 0.1 },
+		{ 4.6, V(5.0, 1.1, 13.6), V(11, 17.5, -40), 65, -0.05 },
+		{ 5.15, V(4.9, 0.9, 13.8), V(11, 18, -40), 64, -0.08 },
+		{ T.hit, V(4.8, 1.2, 13.4), V(10, 15.5, -40), 63, -0.05 },
+		{ INK2, V(4.8, 1.3, 13.5), V(10, 15, -40), 63, -0.03 },
+		{ INK2 + 0.13, V(5.6, 1.3, 17.2), V(9, 14.5, -40), 78, 0.1 },
 		{ INK2 + 0.42, V(5.2, 1.9, 15.4), V(7.6, 10.5, -40), 68, -0.035 },
 		{ 6.62, V(3.0, 3.9, 10.6), V(1.9, 5.4, -4), 51, 0.02 },
 		{ 7.0, V(2.8, 4.2, 10.1), V(1.9, 5.3, -4), 48, 0.01 },
