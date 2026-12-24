@@ -120,14 +120,24 @@ if MODE == "fx" then
 	play()
 	local t0 = E.now
 	local most = 0
-	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
+	-- вся сцена одним кадром: между соседними кадрами камера не прыгает ни местом, ни взглядом. Без тряски, она добавляется отдельно
+	local eye0, look0, hop, spin = nil, nil, 0, 0
+	while Fx.Scene.active and E.now - t0 < 14 do
+		tick(1 / 30); most = math.max(most, visible())
+		if Fx.Scene.active then
+			local c = cam.CFrame
+			if eye0 then hop = math.max(hop, (c.Position - eye0).Magnitude); spin = math.max(spin, math.deg(math.acos(math.clamp(c.LookVector:Dot(look0), -1, 1)))) end
+			eye0, look0 = c.Position, c.LookVector
+		end
+	end
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (5.8-6.3)", len), len >= 5.8 and len <= 6.3)
+	check(string.format("scene lasts %.1f s (11.2-11.8)", len), len >= 11.2 and len <= 11.8)
+	check(string.format("scene is one shot: camera moves up to %.1f studs and turns up to %.1f degrees per frame", hop, spin), hop < 2.5 and spin < 6)
 	check(string.format("scene: most visible parts %d of %d", most, STAGE), most <= STAGE)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
-	for _, at in { 0.6, 1.7, 3.2, 4.6, 5.6 } do
+	for _, at in { 0.6, 2.3, 3.6, 4.5, 6.5, 8.7, 9.6, 11 } do
 		local n = ended
 		play()
 		for _ = 1, at * 30 do tick(1 / 30) end
@@ -200,9 +210,9 @@ else
 		-- Twin Leviathans
 		run(24); root.CFrame = home; log = {}; n0 = sent
 		C2S:FireServer("skill", 4, spot); run(2.5)
-		C2S:FireServer("skill", 1, spot); run(1)
+		C2S:FireServer("skill", 1, spot); run(4)
 		check("leviathans: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
-		run(5)
+		run(5.6)
 		check("leviathans: 10 hits, walks again (" .. #log .. ")", #log == 10 and hum.WalkSpeed == B.WalkSpeed)
 		local wave = log[4].shapes
 		check("leviathans: waves come from both sides", #wave == 2 and (wave[1].a.X - home.Position.X) * (wave[2].a.X - home.Position.X) < 0)
@@ -227,7 +237,7 @@ else
 			run(3)
 			C2S:FireServer("skill", 4, made.center); run(0.3)
 			n0 = sent - 1; hp = made.hp
-			for _, t in { 0.1, 2.5, 2.6 } do run(t); made:hurtPlayer(1) end
+			for _, t in { 0.1, 2.5, 2.6, 2.6, 2.6 } do run(t); made:hurtPlayer(1) end
 			check(string.format("leviathans: no damage until the scene ends (hp %s of %s, sent %d)", made.hp, hp, sent - n0), made.hp >= hp)
 			run(2.5); hp = made.hp; made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)

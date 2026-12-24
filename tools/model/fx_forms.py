@@ -1835,11 +1835,13 @@ def rollerdot(k, u, j, lift=0.0):
     if j == LIP:
         n = (-0.35, -0.94)
     out = NSIGN * (0.075 * deep[k] * (u - 0.5) * (0.35 + 0.65 * q) * (0.6 if j < LIP - 3 else 1) + lift)
+    ripple = sin(j * 1.7 + ph[k] * 2 + u * 2.4) * 0.6 + sin(j * 0.8 + ph[k + 1] * 3 - u * 3.1) * 0.4       # рябь: гладкая вода смотрится пустой (владелец, 2026-12-24)
+    out += NSIGN * 0.013 * ripple * (0 if j in (0, LIP, len(SECT) - 1) else 1)
     pull = max(0.0, 1 - abs(j - LIP) / 2.6) * tongue[k] * max(0.0, 1 - abs(u - 0.62) / 0.62) ** 1.2
     z, y = z + n[0] * out - 0.45 * pull, y + n[1] * out - 0.9 * pull
     s = max(0.0, 1 - abs(x) ** 2.7) ** 0.55 * (1 + 0.05 * sin(x * 5 + 0.6) + 0.035 * sin(x * 11))
     curl = 0.55 + 0.45 * s
-    lit = (0.03 + 0.97 * u ** 1.25) * (0.35 + 0.65 * min(1, y * 1.15))
+    lit = (0.03 + 0.97 * u ** 1.25) * (0.35 + 0.65 * min(1, y * 1.15)) * (0.84 + 0.2 * ripple) + 0.07 * ripple
     return (x * HALF, y * s, (z * curl if z < 0 else z) * (0.35 + 0.65 * s) + 0.06 * sin(x * 4.2), max(0.0, min(1.0, lit)))
 
 
@@ -1872,9 +1874,27 @@ for k in range(1, FOLDS):
                 seg += [(*path[0], *path[4], w * 3, 0.02), (*path[4], *path[8], w * 3, 0.02)]
 add("rolleredge", lines, simple=seg)
 
+# струи воды внутри складок: их много, но они почти того же цвета, что вода, и не светятся. Вода живая, а глаза не режет
+lines = []
+for k in range(FOLDS):
+    for side, m in ((0, 2), (1, 4)):
+        a, b = (1, LIP - 1) if side == 0 else (LIP + 1, END - 1)
+        for e in range(m):
+            lo = a + r.uniform(0, 0.6) * (b - a)
+            hi = min(b, lo + r.uniform(0.22, 0.6) * (b - a))
+            u, slip, path = r.uniform(0.12, 0.8), r.uniform(-0.12, 0.12), []
+            for q in range(6):
+                f = lo + (hi - lo) * q / 5
+                i = min(END - 1, int(f))
+                v = max(0.05, min(0.95, u + slip * (q / 5 - 0.5)))
+                p, p2 = rollerdot(k, v, i, 0.004), rollerdot(k, v, i + 1, 0.004)
+                path.append(tuple(p[c] + (p2[c] - p[c]) * (f - i) for c in range(3)))
+            lines += thread(path, r.uniform(0.003, 0.009))
+add("rollervein", lines, simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
+
 torn, seg = [], []
 cols = [(k, u) for k in range(FOLDS) for u in US]
-for at, reach, base in ((LIP, 1.35, 0), (END, 2.0, 1)):
+for at, reach, base in ((LIP, 0.55, 0), (END, 2.0, 1)):
     edge = [(r.uniform(0.1, 0.45) if r.random() < 0.72 else r.uniform(0.6, 1.0)) * reach for _ in cols]
     for c in range(len(cols) - 1):
         for sign in ((-1, 1) if not base else (-1,)):
@@ -2005,7 +2025,8 @@ def clash(folds, half, valley, fold, wild, us):
     begin[0], begin[-1] = -1.0, 1.0
     deep = [[r.uniform(0.45, 1.6) for _ in range(folds)] for _ in (0, 1)]
     tong = [[r.uniform(0.12, 0.42) * (1.5 if (k + e) % 3 == 1 else 0.7) for k in range(folds)] for e in (0, 1)]
-    jets = [r.uniform(0.3, 0.7) if k % 2 == 1 else r.uniform(0.05, 0.25) for k in range(folds)]                 # струи из середины, выше всего
+    jets = [r.uniform(0.35, 1.05) if k % 2 == 1 else r.uniform(0.05, 0.3) for k in range(folds)]                # струи из середины, выше всего
+    bend = [r.uniform(-0.3, 0.3) for _ in range(folds)]                                                        # каждую рвёт в свою сторону
     ph = [[r.uniform(0, TAU) for _ in range(4)] for _ in (0, 1)]
     wob = [r.uniform(0, TAU) for _ in range(folds + 1)]
     swell = lambda z, e: 0.6 * sin(3.4 * z + ph[e][0]) + 0.4 * sin(7.3 * z + ph[e][1])
@@ -2022,6 +2043,8 @@ def clash(folds, half, valley, fold, wild, us):
         n = ((y1 - y0) / d, -(x1 - x0) / d) if i != lip else (0.75, -0.66)
         uu = u if e == 0 else 1 - u
         out = fold * deep[e][k] * (uu - 0.5) * (0.35 + 0.65 * q) + lift
+        ripple = sin(i * 1.6 + wob[k] * 2 + u * 2.6) * 0.6 + sin(i * 0.75 + wob[k + 1] * 3 - u * 3) * 0.4
+        out += 0.016 * ripple * (0 if i in (0, lip, mid) else 1)
         peak = max(0.0, 1 - abs(uu - 0.6) / 0.6) ** 1.1
         near = max(0.0, 1 - abs(i - lip) / 2.6)
         pull = near * tong[e][k] * peak
@@ -2031,9 +2054,10 @@ def clash(folds, half, valley, fold, wild, us):
         x = (x + n[0] * out) * (1 + go * wild * big) + pull * 0.95
         y = (y + n[1] * out) * (1 + go * wild * 0.55 * swell(z + 0.35, e)) + pull * (0.75 - 0.9 * abs(big))
         core = max(0.0, 1 - (mid - i) / (0.6 * (mid - lip))) ** 1.2
-        y += core * jets[k] * max(0.0, 1 - abs(u - 0.5) / 0.5) ** 0.8
-        lit = (0.03 + 0.97 * uu ** 1.25) * (0.4 + 0.6 * min(1, y * 1.1))
-        return way * max(0.0, x) * (0.35 + 0.65 * end), max(0.0, y) * end, z, max(0.0, min(1.0, lit))
+        jet = core * jets[k] * max(0.0, 1 - abs(u - 0.5) / 0.5) ** 0.8
+        y += jet
+        lit = (0.03 + 0.97 * uu ** 1.25) * (0.4 + 0.6 * min(1, y * 1.1)) * (0.84 + 0.2 * ripple) + 0.07 * ripple
+        return way * max(0.0, x) * (0.35 + 0.65 * end) + bend[k] * jet, max(0.0, y) * end, z, max(0.0, min(1.0, lit))
 
     cols = [(k, u) for k in range(folds) for u in us] + [(folds - 1, 1.0)]
     grid = [[at(k, u, j) for j in range(last + 1)] for k, u in cols]
@@ -2082,6 +2106,15 @@ def clash(folds, half, valley, fold, wild, us):
                     torn += [t, (t[0], t[2], t[1])]
     add("clash", tris, "Wind", seg)
     add("clashedge", lines, simple=seg2)
+    lines = []
+    for k in range(folds):
+        for e in (0, 1):
+            for _ in range(5):
+                lo = 1 + r.uniform(0, 0.6) * lip
+                hi = min(mid - 1, lo + r.uniform(0.25, 0.7) * lip)
+                u = r.uniform(0.12, 0.88)
+                lines += thread(road(k, u, lo, hi, 0.004, 5) if e == 0 else road(k, u, last - lo, last - hi, 0.004, 5), r.uniform(0.004, 0.012))
+    add("clashvein", lines, simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
     add("clashfoam", torn, simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
 
 
