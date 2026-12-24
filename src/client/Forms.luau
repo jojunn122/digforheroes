@@ -5,7 +5,7 @@
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
-local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxCrown = require(Shared.FxCrownMesh) }
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxCrown = require(Shared.FxCrownMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh) }
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -71,6 +71,10 @@ return function(Fx, part, kit)
 			h.parts[i] = p
 		end
 		return h
+	end
+	-- есть ли настоящая сетка: без Mesh API форма собирается из брусков, и на каждую нужно по нескольку деталей
+	function Forms.solid(name)
+		return piece(name) ~= nil
 	end
 	-- где у формы середина (у куска зеркала это его место в полотне)
 	local mids = {}

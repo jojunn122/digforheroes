@@ -3,7 +3,7 @@
 -- Клинок, поза и трещины живут по одной формуле: S.maelK(время) это номер разреза, Rig.crownAt(номер) это место на стене короны. Поэтому трещина рождается ровно за лезвием.
 -- ready: всё от нажатия до распада, burst: только метка, что сервер начал бить. Формы из FxCrownMesh: cutA/B (разрез вверх, вниз), cutrim (тёмный контур), буквы a..e: куски, spear: острые осколки.
 -- Трещины между героем и камерой ниже, поэтому его видно всё время.
-return function(Fx, kit, lib, Swell)
+return function(Fx, kit, lib, Swell, Rift)
 	local Crown = {}
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
@@ -323,6 +323,26 @@ return function(Fx, kit, lib, Swell)
 					jolt(0.3 + 0.02 * beat, g)
 					-- корона освещает героя: с каждым разрезом ярче
 					kit.light(g + V(0, 7 * s, 0) + flatDir(eye().Position - g) * 4 * s, WHITE, 30, beat == n and 3.4 or 1.4 + 0.22 * beat, beat == n and 1.2 or 0.7)
+					if focus then
+						-- камера качается вслед за клинком: вправо, влево, с каждым разом сильнее
+						Cine.roll((beat % 2 == 0 and 1 or -1) * (0.3 + 0.035 * beat))
+						Cine.punch(1.4 + 0.12 * beat)
+					end
+					-- разрез выбивает из воздуха осколки, их несёт дальше по ходу клинка
+					local chips = {}
+					for i = 1, LOW and 1 or 3 do
+						local e = beat - 0.5 * i / 3
+						local p, ahead = wall(e, rest), wall(e + 0.1, rest)
+						if flatDir(p):Dot(lens) < 0.55 then
+							table.insert(chips, { p = g + p, n = flatDir(p), v = flatDir(ahead - p) * rng:NextNumber(18, 32) + flatDir(p) * rng:NextNumber(6, 18) + V(0, rng:NextNumber(4, 16), 0), size = rng:NextNumber(1.1, 2.4) * math.sqrt(s) })
+						end
+					end
+					Rift.panes(chips, { hang = 0.05, life = 0.6 })
+					-- за спиной героя от лезвия трескается сам воздух: стекло постояло и осыпалось
+					local hit = wall(beat, rest)
+					if flatDir(hit):Dot(lens) < (LOW and -0.5 or 0) and Forms.solid("webA1") then
+						Rift.star(CFrame.lookAt(g + hit * 1.02, g + V(0, hit.Y, 0)) * ANG(-PI / 2, 0, 0), 9 * s, { life = 0.5, snap = 0.4, quick = true, panes = 3, push = flatDir(hit) * 14, soft = 0.15, floor = g.Y + 0.4 })
+					end
 				end
 				-- герой уже в яме, а края целы: корона встаёт на её край
 				if u > 0 and t > look then
@@ -545,8 +565,9 @@ return function(Fx, kit, lib, Swell)
 			end)
 			if focus then
 				Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.09)
-				Cine.punch(9)
-				Cine.hold(6, 0.7)
+				Cine.punch(12)
+				Cine.roll(1.5)
+				Cine.hold(7, 0.7)
 				Cine.quake(0.6 * SOFT, 0.5)
 			end
 			jolt(1.3, at)
@@ -573,41 +594,27 @@ return function(Fx, kit, lib, Swell)
 				local y = bump + (edge * (1 + 8 * tooth + 1.5 * col.n) * low - (0.6 + 2.2 * col.n) * bowl) * up
 				return y, (0.02 * bump * (x > 0 and 1 or -1) + edge * (0.16 + 0.4 * tooth) * low + bowl * (col.n - 0.5) * 0.7) * up
 			end })
-			-- свет перетёк в камень: на каждом зубце остаётся косой белый разрез, он остывает и гаснет
-			local marks, lines = {}, {}
-			for _, col in cols do
+			-- свет перетёк в камень: по каждому зубцу снизу вверх бежит рваная трещина, горит и остывает
+			Rift.scars(cols, at, { n = 12, life = 2.1, wait = 0.06, hold = 0.4, late = function(col)
+				return (col.far - 6) / 62 + 0.05
+			end, pick = function(col)
 				local tooth, edge = toothOf(col)
-				if tooth * edge > 0.45 and col.out:Dot(lens) < 0.35 and #marks < (LOW and 5 or 12) then
-					local n0 = math.abs(col.out.X) > math.abs(col.out.Z) and V(-math.sign(col.out.X), 0, 0) or V(0, 0, -math.sign(col.out.Z))
-					local h, h2 = Light.line("solid", { bright = 1.8 }), Light.line("solid", { bright = 1.8 })
-					table.insert(lines, h)
-					table.insert(lines, h2)
-					table.insert(marks, { col = col, h = h, h2 = h2, n = n0, x = col.n > 0.5 and 1 or -1, top = rng:NextNumber(0.6, 2), low = rng:NextNumber(5, 7.5), wait = 0.12 + rng:NextNumber(0, 0.12) })
-				end
+				return tooth * edge > 0.42 and col.out:Dot(lens) < 0.35 and 0.75 + 0.5 * tooth or nil
+			end })
+			-- земля лопнула от середины ямы наружу, а воздух за спиной героя раскололся, как стекло
+			Rift.floor(at, wide * 1.35, { n = 10, life = 1.2, wide = 0.75, hole = 0.3 })
+			do
+				local back = at - lens * 5 * s + V(0, 8.5 * s + lift * (1 - steep), 0) -- из ямы трещина поднимается на её край. Смотрят сверху: остаётся ниже, иначе уйдёт за экран
+				Rift.star(Rift.behind(back), wide * 1.45, { life = 0.95, snap = 0.3, panes = 11, push = lens * 12, floor = at.Y + 0.4 })
 			end
-			Forms.act(2, lines, function(tt)
-				for _, m in marks do
-					local q = m.col.q
-					local grow = ss(0, 0.14, tt - m.wait)
-					if not q or grow <= 0 then
-						Light.off(m.h)
-						Light.off(m.h2)
-						continue
-					end
-					local face = q.CFrame * CF(0, q.Size.Y / 2, 0)
-					local side = V(m.n.Z, 0, -m.n.X) * m.x
-					local function on(x, y)
-						return face * (m.n * (S.Cell * 0.5 + 0.06) + side * x + V(0, -y, 0))
-					end
-					-- острый с обоих концов, чуть переломлен посередине
-					local a0, m0, b0 = on(-2.8, m.top), on(-0.5, m.top * 0.45 + m.low * 0.55), on(2.8, m.low)
-					local cool = ss(0.4, 1.9, tt)
-					local w, tr = 0.62 * (1 - 0.8 * cool), cool * 0.7
-					local color = WHITE:Lerp(ICE, cool)
-					Light.put(m.h, a0, a0:Lerp(m0, math.min(1, grow * 2)), 0.02, w, color, tr, tr)
-					Light.put(m.h2, m0, m0:Lerp(b0, math.max(0.01, grow * 2 - 1)), w, 0.02, color, tr, tr)
-				end
-			end)
+			-- стенка короны вылетает осколками стекла во все стороны
+			local shards = {}
+			for i = 1, LOW and 5 or 13 do
+				local a = i * 2.4
+				local d = V(math.cos(a), 0, math.sin(a))
+				table.insert(shards, { p = at + d * rest * 0.95 + V(0, (2 + 9 * (i * 7 % 13) / 13) * s * (1 - 0.7 * ss(0.2, 0.9, d:Dot(lens))), 0), n = d, v = d * rng:NextNumber(26, 48) + V(0, rng:NextNumber(4, 20), 0), size = rng:NextNumber(1.6, 3.6) * math.sqrt(s) })
+			end
+			Rift.panes(shards, { life = 0.9 })
 			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 10 or 26, r = wide * 0.55, speed = 34, size = 2.2 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.5, open = true })
 			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 5 or 12, r = wide * 0.9, speed = 24, size = 2.8 * s, slab = 0.6, up = { 1, 2.2 }, life = 1.7, spin = 5, open = true })
 			Swell.dust(at, LOW and 7 or 16, wide * 0.7, 20, 4.4, tint)

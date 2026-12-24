@@ -519,7 +519,7 @@ S.MoonHit = 6.6 -- луна упала
 S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 2, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
 -- SKYBREAKER: шар надулся на кулаке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
-S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 48, 1.5
+S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 52, 1.7
 S.SkyAgain = 0.2 -- после взрыва: второй толчок по земле (только вид)
 -- когда шар прошёл долю пути q
 function S.orbAt(far, q)

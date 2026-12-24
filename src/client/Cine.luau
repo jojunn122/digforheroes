@@ -99,6 +99,12 @@ return function(Fx)
 			vel += deg * 16
 		end
 	end
+	-- рывок наклона: удар справа или слева. k около 1, пружина сама вернёт
+	function Cine.roll(k)
+		if not calm() then
+			tiltV += k
+		end
+	end
 	function Cine.hold(deg, seconds)
 		if not calm() then
 			want, wantTill = deg, os.clock() + seconds

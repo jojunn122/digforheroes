@@ -2,7 +2,8 @@
 -- низ столба остаётся в земле, поэтому под поднятым блоком нет дыры. Блок сломали: столб пропал, дальше ходит тот, что открылся под ним.
 -- Swell.run{ at, rows, life, rig, move }: move(col, t) -> высота, крен (0: ровно, больше нуля: верх клонится от середины). col: p (верх блока), far (до середины), out (направление от неё), n (случайное число 0..1).
 -- Третье число от move, lay: верх столба отломился по линии земли и валится наружу, как стена (0 стоит, 1.5 лежит, больше: уходит под землю).
--- seams = { n, charge }: белый свет в щелях. Горит там, где соседние блоки разошлись по высоте, а между двумя высокими столбами идёт трещиной вверх. charge(место, время) -> 0..1: сколько света в щели и без волны.
+-- seams = { n, charge }: трещины в земле, из которых бьёт белый свет. Рваные, с тёмной кромкой, каждая чуть повёрнута и своей длины, и горит только половина стыков: по всем рёбрам подряд выходит сетка, а не излом.
+-- Горят там, где соседние блоки разошлись по высоте, а между двумя высокими столбами трещина идёт вверх. charge(место, время) -> 0..1: сколько света в щели и без волны.
 -- Рядом с героем и у самой камеры земля не ходит. Сундуки, табличка руды и ворота стоят как стояли. Пол арены цельный: там поднимаются плиты того же цвета.
 -- Здесь же мелочи, общие для скиллов Hodrek: rocks, dust, rays, when, hold, shade.
 return function(Fx, kit, lib, part)
@@ -170,13 +171,35 @@ return function(Fx, kit, lib, part)
 					local b = map[(a.i + (q == 1 and 1 or 0)) * 100 + a.j + (q == 2 and 1 or 0)]
 					if b then
 						local at = V((a.x + b.x) / 2, 0, (a.z + b.z) / 2)
-						table.insert(seams, { a = a, b = b, at = at, half = q == 1 and V(0, 0, C / 2) or V(C / 2, 0, 0), far = V(at.X - g.X, 0, at.Z - g.Z).Magnitude, on = 0 })
+						table.insert(seams, {
+							a = a, b = b, at = at, half = q == 1 and V(0, 0, C / 2) or V(C / 2, 0, 0), far = V(at.X - g.X, 0, at.Z - g.Z).Magnitude, on = 0,
+							cut = rng:NextNumber() < 0.52, -- у остальных трещина видна, только когда они встали стеной
+							turn = ANG(0, (q == 1 and 0 or math.pi / 2) + rng:NextNumber(-0.2, 0.2), 0) * ANG(0, 0, rng:NextNumber() < 0.5 and math.pi or 0), long = C * rng:NextNumber(0.95, 1.55), kind = rng:NextInteger(1, 4),
+						})
 					end
 				end
 			end
 			table.sort(seams, function(x, y)
 				return x.far < y.far
 			end)
+		end
+		-- одна трещина: светлая середина и тёмная кромка. Без Mesh API это просто линия
+		local real = Forms.solid("seam1")
+		local function open(e, wall, near) -- вдали без кромки: там она рябит точками
+			if not real then
+				e.h = Light.line("solid", { bright = 1.7, z = 0.25 })
+				return
+			end
+			e.wall = wall
+			e.h = Forms.take(wall and "rib" .. e.kind or "seam" .. e.kind, WHITE, Enum.Material.Neon)
+			e.rim = near and kit.QUALITY >= 1 and Forms.take(wall and "ribrim" .. e.kind or "seamrim" .. e.kind, NIGHT, SMOOTH) or nil
+		end
+		local function shut(e)
+			Forms.give(e.h)
+			if e.rim then
+				Forms.give(e.rim)
+			end
+			e.h, e.rim, e.tone = nil, nil, nil
 		end
 		local function glow(t, dt, eye)
 			for _, e in seams do
@@ -193,9 +216,13 @@ return function(Fx, kit, lib, part)
 				e.on += (want - e.on) * math.min(1, dt * 14)
 				if e.on > 0.03 then
 					-- часть света бережём для стены: щели на полу ближе и разобрали бы всё
-					if not e.h and spare > (tall2 > 3.5 and 0 or o.seams.keep or 0) then
+					if e.h and real and e.wall ~= (tall2 > 3.5) then
+						shut(e)
+						spare += 1
+					end
+					if not e.h and (e.cut or tall2 > 3.5) and spare > (tall2 > 3.5 and 0 or o.seams.keep or 0) then
 						spare -= 1
-						e.h = Light.line("solid", { bright = 1.7, z = 0.25 })
+						open(e, tall2 > 3.5, (eye - e.at).Magnitude < 44)
 					end
 					if e.h then
 						-- свет лежит у подножия того, что выше: на верхней грани нижнего
@@ -203,17 +230,44 @@ return function(Fx, kit, lib, part)
 						local mid = V(e.at.X, low, e.at.Z)
 						local w = (0.07 + 0.5 * e.on) * math.clamp((eye - mid).Magnitude / 30, 0.1, 1) ^ 1.4 -- у самой камеры тоньше: иначе вместо щели видна труба
 						if tall2 > 3.5 then
-							-- трещина между столбами: с внутренней стороны, снизу вверх
+							-- трещина между столбами: с внутренней стороны, от верха вниз
 							local inn = e.half * (e.half:Dot(V(g.X - e.at.X, 0, g.Z - e.at.Z)) > 0 and 1.1 or -1.1)
 							local foot = V(e.at.X, math.max(a.p.Y, b.p.Y) - 1, e.at.Z) + inn
-							Light.put(e.h, foot, V(foot.X, low, foot.Z), w * 1.7, 0.2, WHITE, 0, 0.1)
+							local head = V(foot.X, low, foot.Z)
+							if real then
+								local long = math.max(0.5, low - foot.Y)
+								local cf, size = CFrame.lookAt(head, foot, inn.Unit), V(long * math.min(1.6, w * 26 / long), long * 0.6, long)
+								Forms.put(e.h, cf, size)
+								if e.rim then
+									Forms.put(e.rim, cf, size)
+								end
+							else
+								Light.put(e.h, foot, head, w * 1.7, 0.2, WHITE, 0, 0.1)
+							end
+						elseif real then
+							-- лежит на нижнем блоке у подножия верхнего, поэтому не прячется в нём
+							local down = a.p.Y + a.y < b.p.Y + b.y and a or b
+							local off = V(down.x - e.at.X, 0, down.z - e.at.Z) * math.clamp(math.abs(a.y - b.y) / 3, 0, 1) * 0.22
+							local cf = CF(mid + off) * e.turn
+							local long = e.long * (0.35 + 0.65 * math.min(1, e.on * 1.6))
+							local size = V(w * 19, long * 0.8, long)
+							Forms.put(e.h, cf, size)
+							if e.rim then
+								Forms.put(e.rim, cf, size)
+							end
+							-- разгорается ступенями, чтобы не красить каждый кадр
+							local tone = math.floor(4 * e.on + 0.5)
+							if tone ~= e.tone then
+								e.tone = tone
+								Forms.paint(e.h, ICE:Lerp(WHITE, tone / 4))
+								Forms.fade(e.h, 0.55 * (1 - tone / 4) ^ 2)
+							end
 						else
 							Light.put(e.h, mid - e.half, mid + e.half, w, w, WHITE:Lerp(ICE, 1 - e.on), 0.75 * (1 - e.on) ^ 2)
 						end
 					end
 				elseif e.h then
-					Forms.give(e.h)
-					e.h = nil
+					shut(e)
 					spare += 1
 				end
 			end
@@ -224,8 +278,7 @@ return function(Fx, kit, lib, part)
 			end
 			for _, e in seams do
 				if e.h then
-					Forms.give(e.h)
-					e.h = nil
+					shut(e)
 				end
 			end
 		end

@@ -628,7 +628,7 @@ return function(Rig, tools)
 		local function mix(a, b)
 			return a + (b - a) * dn
 		end
-		local blow = { y = mix(-0.55, -0.68), z = mix(-1.35, -0.8), lean = mix(0.5, 0.86), tw = -0.95, head = mix(0.1, -0.05), aR = -0.75, oR = 0.85, eR = 0.8, aL = mix(1.7, 1.1), oL = -0.15, eL = 0, lL = 1.1, lR = -0.95, sL = 0.22, sR = 0.3, heat = 1 }
+		local blow = { y = mix(-0.55, -0.68), z = mix(-1.95, -0.8), lean = mix(0.56, 0.86), tw = -1.05, head = mix(0.1, -0.05), aR = -0.75, oR = 0.85, eR = 0.8, aL = mix(1.7, 1.1), oL = -0.15, eL = 0, lL = 1.1, lR = -0.95, sL = 0.22, sR = 0.3, heat = 1 }
 		local press = with(blow, { z = blow.z - 0.18, lean = blow.lean + 0.08, tw = -1.06, y = blow.y - 0.05 })
 		return dance({
 			chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, e0 + 0.7 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 2 }, { e0, 0.1, 1.2 } }, steps = { { p, "R", 1.2 }, { w - 0.02, "L", 2.2 } },
@@ -657,8 +657,8 @@ return function(Rig, tools)
 			K(w + 0.14, with(blow, { tw = -1.0, lean = blow.lean + 0.04 })),
 			K(e0 - 0.04, press),
 			-- взрыв: его толкнуло, но он устоял
-			K(e0 + 0.1, with(blow, { y = blow.y + 0.08, z = blow.z + 0.28, lean = mix(0.2, 0.55), tw = -0.78, head = 0.2, aL = blow.aL + 0.22, eL = 0.18 }), "out"),
-			K(e0 + 0.4, with(blow, { y = blow.y + 0.1, z = blow.z + 0.3, lean = mix(0.24, 0.5), tw = -0.7, head = 0.12, aL = blow.aL + 0.06, eL = 0.22, heat = 0.9 })),
+			K(e0 + 0.1, with(blow, { y = blow.y + 0.1, z = blow.z + mix(0.85, 0.28), lean = mix(0.02, 0.55), tw = mix(-0.55, -0.78), head = 0.24, aL = blow.aL + mix(0.5, 0.22), eL = 0.3 }), "out"),
+			K(e0 + 0.4, with(blow, { y = blow.y + 0.1, z = blow.z + mix(0.95, 0.3), lean = mix(0.18, 0.5), tw = mix(-0.6, -0.7), head = 0.12, aL = blow.aL + 0.06, eL = 0.22, heat = 0.9 })),
 			-- опускает руку и встаёт
 			K(e0 + 0.85, { y = -0.2, z = -0.25, lean = 0.04, tw = -0.25, head = 0, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.6, oL = 0.4, eL = 0.7, lL = 0.35, lR = -0.3, sL = 0.26, sR = 0.26, heat = 0.6 }),
 			K(e0 + 1.4, stand(self, { heat = 0.3 }), "slow"),

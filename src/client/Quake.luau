@@ -24,9 +24,10 @@ return function(Fx, part, lib)
 	end
 	local casts = {}
 	local Swell = require(script.Parent.Swell)(Fx, kit, lib, part) -- земля ходит волнами
-	local Sky = require(script.Parent.Sky)(Fx, kit, lib, Swell) -- Skybreaker: удар кулаком, из него огромный шар
-	local Crown = require(script.Parent.Crown)(Fx, kit, lib, Swell) -- Maelstrom Crown: корона разрезов
-	local Deep = require(script.Parent.Deep)(Fx, kit, lib, Swell) -- Deepquake: земля как море
+	local Rift = require(script.Parent.Rift)(Fx, kit, lib, Swell) -- трещины в воздухе и в камне, общие
+	local Sky = require(script.Parent.Sky)(Fx, kit, lib, Swell, Rift) -- Skybreaker: удар кулаком, из него огромный шар
+	local Crown = require(script.Parent.Crown)(Fx, kit, lib, Swell, Rift) -- Maelstrom Crown: корона разрезов
+	local Deep = require(script.Parent.Deep)(Fx, kit, lib, Swell, Rift) -- Deepquake: земля как море
 
 	local function eye()
 		local cam = workspace.CurrentCamera

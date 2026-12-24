@@ -2,7 +2,7 @@
 -- Замах: воткнул бисенто, сжимает кулаки. Тихо. Камни отрываются от земли, свет расходится по щелям между блоками всё дальше от него.
 -- Удар и десять толчков: каждый гонит волну выше прошлой. Высота блока это сумма волн по одной формуле (sea), поэтому гребень катится, а не блоки выскакивают по одному.
 -- Последняя волна встаёт стеной, замирает и валится наружу. Свет только в щелях: его рисует Swell (seams). Камера почти не трясётся (SOFT).
-return function(Fx, kit, lib, Swell)
+return function(Fx, kit, lib, Swell, Rift)
 	local Deep = {}
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
@@ -175,7 +175,7 @@ return function(Fx, kit, lib, Swell)
 		end
 		local cols = Swell.run({
 			at = g, rows = LOW and 4 or 6, life = wind + LIE + 2, rig = rig, tall = S.Cell * 3.4, calm = 1.6,
-			seams = { n = LOW and 18 or 72, keep = LOW and 6 or 22, charge = function(e, t)
+			seams = { n = LOW and 16 or 40, keep = LOW and 6 or 16, charge = function(e, t)
 				-- свет расходится по щелям от героя, перед ударом горит ярче всего
 				local f = ss(plant + 0.2, wind - 0.1, t)
 				local on = ss(0, 5, 3 + 21 * f - e.far) * (0.12 + 0.3 * f) * (1 - ss(0, 0.25, t - wind))
@@ -246,7 +246,7 @@ return function(Fx, kit, lib, Swell)
 			Light.flare(function()
 				return ground(at + V(0, 2, 0)) + V(0, 0.7, 0) -- земля под кулаками сломалась: свет падает вместе с ней
 			end, 6.5 * s, ICE, 0.2)
-			kit.light(at + V(0, 4, 0), WHITE, 48, 7, 0.5)
+			kit.light(at + V(0, 5, 0), WHITE, 48, 3.6, 0.5)
 			-- весь шторм над ним горит одна лампа и бьётся вместе с толчками: волны видно, между толчками свет не проваливается
 			Swell.lamp(FALL + 1.2, 60, hex("F4F1FF"), function(u)
 				if over() then
@@ -255,18 +255,26 @@ return function(Fx, kit, lib, Swell)
 				local beat = math.exp(-(u % S.PulseGap) * 7) * (1 - ss(fin, fin + 0.1, u))
 				return g + V(0, 13, 0) - flatDir(eye().Position - g) * 6, (1.5 + 1.3 * ss(0, fin, u) + 0.9 * beat) * ss(0, 0.12, u) * (1 - ss(FALL + 0.3, FALL + 1.2, u))
 			end)
-			Swell.rays(g + V(0, 0.3, 0), LOW and 5 or 16, 9 * s, 13 * s, 0.45 * s)
+			Swell.rays(g + V(0, 0.3, 0), LOW and 4 or 9, 9 * s, 13 * s, 0.45 * s)
 			Swell.dust(at, LOW and 7 or 15, 3.5 * s, 30, 3.4, color)
 			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4, open = true })
 			-- глыбы, которые выломало первым ударом, лежат вокруг островка, пока море не успокоится
 			Swell.rocks(at + V(0, 1, 0), color, mat, { n = LOW and 5 or 9, r = 6 * s, speed = 8, size = 1.9 * s, slab = 0.35, up = { 0.8, 1.5 }, life = fin + 1.2, spin = 4 })
 			jolt(1.3, at)
+			-- от кулаков лопнуло всё сразу: земля рваными лучами, а над ней разбитый воздух
+			Rift.floor(at, 11 * math.sqrt(s), { n = 9, life = 1.1, wide = 0.72, hole = 0.2 })
+			do
+				-- смотрят сверху: трещина уходит дальше за героя, иначе её лучи лягут на него
+				local back = at - flatDir(eye().Position - g) * (2 + 2.5 * math.max(0, -eye().LookVector.Y - 0.35)) * s + V(0, 5.5 * s, 0)
+				Rift.star(Rift.behind(back), 13.5 * math.sqrt(s), { life = 0.8, snap = 0.34, panes = 12, push = V(0, 10, 0), floor = g.Y + 0.4 })
+			end
 			if focus then
 				-- стоп-кадр чуть позже касания: первая волна уже встала вокруг него
 				when(0.075, function()
 					Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.1)
 				end)
-				Cine.punch(6)
+				Cine.punch(11)
+				Cine.roll(-1.2)
 				Cine.hold(9, fin + 1.4)
 				Cine.quake(2 * SOFT, 0.4)
 			end
@@ -280,9 +288,13 @@ return function(Fx, kit, lib, Swell)
 					return
 				end
 				local f = sh.pulse / n
+				if focus and not sh.last then
+					-- в такт толчкам камеру только отбрасывает назад. Качать её тут нельзя: владелец просил на R почти без тряски
+					Cine.punch(1.4 + 2 * f)
+				end
 				Fx.heroSound(heroId, sh.last and "h3" or "b3", g, sh.last and 1 or 1.14 - 0.03 * sh.pulse)
 				Fx.addGlow(0.22, g)
-				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 2 + 1.6 * f, 0.6)
+				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 1.3 + 1.1 * f, 0.6)
 				-- пена: с верха волны срывает белые брызги, пока она бежит
 				for i = 1, LOW and 0 or 4 do
 					local a = i / 4 * TAU + sh.pulse * 0.7
@@ -297,13 +309,23 @@ return function(Fx, kit, lib, Swell)
 				if sh.last then
 					jolt(1.2, g)
 					Fx.fadeLoop(loop or {}, 0.9)
-					kit.light(g + V(0, 6, 0), WHITE, 52, 4, 0.7)
+					kit.light(g + V(0, 6, 0), WHITE, 52, 2.4, 0.7)
 					when(0.3, function()
 						kit.light(g + V(0, 9, 0), hex("F4F1FF"), 58, 1.8, 1.2) -- стена стоит в белом свете
 					end)
 					if focus then
-						Cine.punch(5)
+						Cine.punch(8)
+						Cine.roll(1.2)
 					end
+					-- последний толчок раскалывает пол вокруг него: в шахте сверху стен почти не видно, а пол виден весь
+					local me = rig.frames.root * Vector3.zero -- за скилл яма стала глубже: ищем пол под ним сейчас, а не тот, с которого начинали
+					Rift.floor(ground(V(g.X, me.Y + 1, g.Z)), 12 * math.sqrt(s), { n = 9, life = FALL - WALL + 0.45, wide = 0.95, hole = 0.2 })
+					-- по вставшей стене снизу вверх бегут трещины: сейчас она рухнет
+					Rift.scars(cols, g, { n = 16, life = FALL - WALL + 0.3, wait = 0.12, hold = 0.75, late = function(col)
+						return 0.24 * col.n
+					end, pick = function(col, side)
+						return math.abs(col.far - rim) < 4 and col.out:Dot(side) < 0.25 and 1.1 or nil
+					end })
 					Swell.dust(g, LOW and 6 or 12, rim * 0.8, 10, 4, color)
 				end
 				-- гребень срывает с земли камни и пыль и бросает их вперёд, как брызги
@@ -321,6 +343,10 @@ return function(Fx, kit, lib, Swell)
 						local tint, stuff = kit.stuff(p)
 						for q = 1, LOW and 1 or 2 do
 							Forms.fling(q == 1 and "cobble" .. i % 3 + 1 or "flag" .. i % 3 + 1, p + V(0, 2.5 + 3 * f, 0), (out * rng:NextNumber(0.7, 1.2) + V(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0.7, 1.4), rng:NextNumber(-0.3, 0.3))) * (15 + 12 * f), q == 1 and rng:NextNumber(0.9, 2) or V(2.6, 0.8, 2.2) * rng:NextNumber(0.7, 1.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = rng:NextNumber(0.8, 1.2) })
+						end
+						-- гребень выбрасывает целый блок
+						if i % 2 == 1 and not LOW then
+							Forms.fling("cube1", p + V(0, 3 + 4 * f, 0), out * rng:NextNumber(10, 18) + V(0, 24 + 14 * f, 0), Vector3.one * rng:NextNumber(2, 3.2), Swell.shade(tint), { mat = stuff, floor = p.Y, life = 1.25, spin = 7, g = 74 })
 						end
 						Swell.dust(p + V(0, 1.5, 0), 1, 0, 0, 3 + 2 * f, tint)
 					end)

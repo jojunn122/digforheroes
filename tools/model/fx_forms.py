@@ -1785,3 +1785,210 @@ for j in range(3):
         tris += [(A, hub, B), (B, (hub[0], -0.5, hub[2]), A)]
     add(f"spear{j + 1}", solid(tris), simple=[(0, 0, 0.45, 0, 0, -0.45, 0.6, 0.5)])
 flush("FxCrownMesh", "разрезы в воздухе, из которых складывается корона, и её осколки", "")
+
+
+# ============================================================= ТРЕЩИНА HODREK: воздух и камень ломаются одинаково во всех его скиллах
+# Лежит в плоскости XZ, толщина по Y. Рваная, с острыми изломами: на изломе ветка идёт прямо, а сама трещина сворачивает, как у стекла. Кончается иглой.
+# rib1..5: луч от нуля до -Z, длина 1. seam1..4: щель между блоками от -Z 0.5 до +Z 0.5, острая с двух концов.
+# ribrim, seamrim: тёмный контур, вывернут наизнанку. На нём белое читается и ночью, и на песке.
+# pane1..6: осколок стекла около 1 в поперечнике, paneline: светлая кромка вокруг него
+def crackstrip(pts, fat=0.0):
+    """точки (x, z, ширина влево, вправо) по ходу. Сечение ромбом: сбоку трещина не пропадает"""
+    rows = []
+    for i, (x, z, a, b) in enumerate(pts):
+        p, q = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+        dx, dz = q[0] - p[0], q[1] - p[1]
+        n = math.hypot(dx, dz) or 1
+        dx, dz = dx / n, dz / n
+        f = fat
+        if a + b < 0.004 and i in (0, len(pts) - 1):                    # остриё: контур тоже сходится в точку
+            f, e = 0.0004, fat * (2.2 if i else -2.2)
+            x, z = x + dx * e, z + dz * e
+        th = (a + b) * 0.32 + f
+        rows.append([(x + dz * (a + f), 0, z - dx * (a + f)), (x, th, z), (x - dz * (b + f), 0, z + dx * (b + f)), (x, -th, z)])
+    return skin(rows)
+
+
+def crackline(r, n, wide, both=False, twigs=4, reach=0.4):
+    """вернуть [главная линия, ветки...]. Длинный почти прямой кусок, потом короткий резкий скачок вбок: так колется стекло. Плавные изгибы похожи на ветку дерева. both: острая с двух концов"""
+    zs, xs, x = [0.0], [0.0], 0.0
+    side = r.choice((-1, 1))
+    for i in range(n):
+        zs.append(zs[-1] + r.uniform(1.0, 2.2))                         # длинный кусок уводит в одну сторону
+        x += side * r.uniform(0.01, 0.035)
+        xs.append(x)
+        if i < n - 1:
+            zs.append(zs[-1] + r.uniform(0.12, 0.4))                    # скачок обратно
+            x -= side * r.uniform(0.035, 0.085)
+            xs.append(x)
+            side = -side if r.random() < 0.45 else side
+    zs = [z / zs[-1] for z in zs]
+    xs = [v - xs[-1] * q for v, q in zip(xs, zs)]
+    m, main = len(zs) - 1, []
+    for i, (q, x) in enumerate(zip(zs, xs)):
+        body = (1 - abs(2 * q - 1) ** 1.7) if both else (1 - q) ** 1.05
+        w = wide * max(0.0, body)
+        a, b = w * r.uniform(0.75, 1.15), w * r.uniform(0.75, 1.15)
+        if (both and i == 0) or i == m:
+            a = b = 0.001
+        main.append((x, -q, a, b))
+    out = [main]
+    spots = [i for i in range(1, m - 1, 2)]
+    r.shuffle(spots)
+    for k, i in enumerate(sorted(spots[:twigs])):
+        # ветка: прямая игла, продолжает длинный кусок туда, куда трещина шла до скачка
+        x1, z1, a, b = main[i]
+        x2 = main[i + 1][0]
+        d = (1 if x1 > x2 else -1) * r.uniform(0.32, 0.75)
+        long, w = reach * r.uniform(0.35, 1.0) * (1 - 0.55 * zs[i]), (a + b) * 0.3
+        jog = r.uniform(0.4, 0.6)
+        mx, mz = x1 + sin(d) * long * jog, z1 - cos(d) * long * jog
+        e = d * r.uniform(0.35, 0.7)
+        ex, ez = mx + sin(e) * long * (1 - jog), mz - cos(e) * long * (1 - jog)
+        out.append([(x1 - sin(d) * w, z1 + cos(d) * w, w, w), (mx, mz, w * 0.5, w * 0.5), (ex, ez, 0.001, 0.001)])
+        if r.random() < 0.6:                                            # волосок от излома ветки
+            h = d * r.uniform(1.5, 2.1)
+            out.append([(mx, mz, w * 0.34, w * 0.34), (mx + sin(h) * long * 0.4, mz - cos(h) * long * 0.4, 0.001, 0.001)])
+        # короткий шип на другой стороне скачка: откололся уголок
+        x3, z3, a3, b3 = main[i + 1]
+        g = -(1 if d > 0 else -1) * r.uniform(0.9, 1.7)
+        c = (a3 + b3) * r.uniform(0.9, 1.9)
+        out.append([(x3, z3, (a3 + b3) * 0.4, (a3 + b3) * 0.4), (x3 + sin(g) * c, z3 - cos(g) * c, 0.001, 0.001)])
+    return out
+
+
+def crackform(name, lines, fat, shift=0.0):
+    lines = [[(x, z + shift, a, b) for x, z, a, b in pts] for pts in lines]
+    add(name, [t for pts in lines for t in crackstrip(pts)],
+        # без сеток: пять длинных кусков и две ветки
+        simple=[(a[0], 0, a[1], b[0], 0, b[1], (a[2] + a[3] + b[2] + b[3]) / 2 + 0.004, 0.01) for a, b in zip(lines[0][::2], lines[0][2::2] + lines[0][-1:]) if a != b]
+        + [(p[0][0], 0, p[0][1], p[-1][0], 0, p[-1][1], p[0][2] + 0.003, 0.008) for p in [p for p in lines[1:] if len(p) > 2][:2]])
+    rim = [(a, c, b) for pts in lines for a, b, c in crackstrip(pts, fat)]
+    add(name[:-1] + "rim" + name[-1], rim, simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
+
+
+for j in range(5):
+    r = random.Random(300 + j * 7)
+    crackform(f"rib{j + 1}", crackline(r, 5 + j % 2, 0.03, twigs=3 + j % 3), 0.007)
+for j in range(4):
+    r = random.Random(420 + j * 5)
+    crackform(f"seam{j + 1}", crackline(r, 4, 0.032, both=True, twigs=2, reach=0.3), 0.009, 0.5)
+
+
+def panes():
+    for j in range(6):
+        r = random.Random(510 + j)
+        n = (3, 4, 4, 5, 3, 5)[j]
+        long = (1.0, 0.8, 1.15, 0.9, 0.75, 1.05)[j]
+        ang = sorted((i + r.uniform(-0.3, 0.3)) / n * TAU for i in range(n))
+        poly = [(cos(a) * 0.5 * r.uniform(0.6, 1.0) / long ** 0.5, sin(a) * 0.5 * long * r.uniform(0.8, 1.15)) for a in ang]
+        inn = [(x * 0.88, z * 0.88) for x, z in poly]
+        add(f"pane{j + 1}", skin([[(x, -0.012, z) for x, z in poly], [(x, 0.012, z) for x, z in poly]]), simple=[(0, 0, -0.4 * long, 0, 0, 0.4 * long, 0.5, 0.03)])
+        edge = []
+        for i in range(n):
+            k = (i + 1) % n
+            a, b, c, d = poly[i], poly[k], inn[k], inn[i]
+            edge += skin([[(p[0], y, p[1]) for p in (a, b, c, d)] for y in (-0.02, 0.02)])
+        add(f"paneline{j + 1}", edge, simple=[(*(poly[i][0], 0, poly[i][1]), *(poly[(i + 1) % n][0], 0, poly[(i + 1) % n][1]), 0.05, 0.03) for i in range(n)])
+
+
+panes()
+flush("FxRiftMesh", "трещины Hodrek в воздухе и в камне, осколки битого воздуха")
+
+
+# webA, webB: стекло от удара кулаком, радиус 1, плоскость XZ, середина продавлена в -Y. webA1..3: трещины кольцами от середины, ими сеть вылетает наружу.
+# webA2t, webA3t: те же, но истончились. webrimA1, 2: тёмная кромка. glassA1..3: куски стекла между трещинами трёх видов (светлые, яркие, тёмные): без них трещины похожи на паутину
+def shatter(tag, seed):
+    r = random.Random(seed)
+    n, RAD = 12, (0.0, 0.11, 0.25, 0.44, 0.68)
+    M = len(RAD) - 1
+    ring = (0, 0, 1, 2)                                                 # какому кольцу сети достаётся ступень луча
+    deep = lambda x, z: -0.2 * max(0.0, 1 - math.hypot(x, z)) ** 2
+    base = [(i + r.uniform(-0.26, 0.26)) / n * TAU for i in range(n)]
+    reach = [r.uniform(0.92, 1.0) if i % 3 == 0 else r.uniform(0.66, 0.84) for i in range(n)]
+    P = [[(0, 0)] + [(sin(base[i] + o) * q * k, cos(base[i] + o) * q * k) for q, o, k in ((q, r.uniform(-0.1, 0.1), r.uniform(0.82, 1.16)) for q in RAD[1:])] for i in range(n)]
+    wide = [r.uniform(1.0, 1.35) if i % 3 == 0 else r.uniform(0.45, 0.85) for i in range(n)]     # лучи разной толщины: главные и волосяные
+    cross = set()                                                       # какие линии перемычки
+    lines = [[], [], []]                                                # (точки, ширина в начале, в конце, на луче ли)
+    for i in range(n):
+        for j in range(M):
+            a, b = P[i][j], P[i][j + 1]
+            q = r.uniform(0.35, 0.65)
+            off = r.uniform(0.008, 0.024) * r.choice((-1, 1))
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            m = math.hypot(dx, dz)
+            mid = (a[0] + dx * q - dz / m * off, a[1] + dz * q + dx / m * off)
+            w0, w1 = ((0.021, 0.019, 0.016, 0.012, 0.0075)[j + o] * wide[i] for o in (0, 1))
+            lines[ring[j]].append([(*a, w0), (*mid, (w0 + w1) * r.uniform(0.32, 0.62)), (*b, w1)])
+            if j and r.random() < 0.8:                                 # игла от узла: продолжает излом мимо луча
+                e = math.atan2(b[0], b[1]) + r.choice((-1, 1)) * r.uniform(0.35, 0.8)
+                long = r.uniform(0.07, 0.16)
+                lines[ring[j]].append([(*mid, w1 * 0.7), (mid[0] + sin(e) * long, mid[1] + cos(e) * long, 0.0006)])
+        # дальше колец луч уходит иглой с одним скачком
+        a = P[i][M]
+        ang, far = math.atan2(*a), reach[i]
+        x = r.uniform(0.5, 0.7)
+        rr = math.hypot(*a)
+        k1 = ang + r.uniform(-0.09, 0.09)
+        k2 = k1 + r.choice((-1, 1)) * r.uniform(0.03, 0.06)
+        q1, q2 = rr + (far - rr) * x, rr + (far - rr) * (x + 0.07)
+        e = wide[i]
+        lines[2].append([(*a, 0.0075 * e), (sin(k1) * q1, cos(k1) * q1, 0.005 * e), (sin(k2) * q2, cos(k2) * q2, 0.004 * e), (sin(k2) * far, cos(k2) * far, 0.0006)])
+        if i % 2:
+            e = k1 + r.choice((-1, 1)) * r.uniform(0.4, 0.7)
+            lines[2].append([(sin(k1) * q1, cos(k1) * q1, 0.004), (sin(k1) * q1 + sin(e) * 0.13, cos(k1) * q1 + cos(e) * 0.13, 0.0006)])
+        for j in range(1, M + 1):                                       # перемычка: где-то толстая, где-то обрывается
+            b, c = P[i][j], P[(i + 1) % n][j]
+            u = r.random()
+            if u < (0.3, 0.1, 0.18, 0.4)[j - 1]:
+                continue
+            cut = r.uniform(0.45, 0.75) if u < (0.4, 0.28, 0.4, 0.65)[j - 1] else 1
+            c = (b[0] + (c[0] - b[0]) * cut, b[1] + (c[1] - b[1]) * cut)
+            w = (0.009, 0.0085, 0.007, 0.0055)[j - 1] * r.uniform(0.6, 1.4)
+            cross.add((ring[j - 1], len(lines[ring[j - 1]])))
+            lines[ring[j - 1]].append([(*b, w), ((b[0] + c[0]) / 2 * 0.97, (b[1] + c[1]) / 2 * 0.97, w * 0.55), (*c, w * 0.9 if cut == 1 else 0.0006)])
+    bend = lambda tris: [tuple((x, y + deep(x, z), z) for x, y, z in t) for t in tris]
+    for j in range(3):
+        for suf, k in (("", 1.0), ("t", 0.42)):
+            if suf and not j:
+                continue                                                # середина не истончается, а лопается первой
+            pts = [[(x, z, w * k * r.uniform(0.85, 1.15), w * k * r.uniform(0.85, 1.15)) for x, z, w in l] for l in lines[j]]
+            add(f"web{tag}{j + 1}{suf}", bend([t for l in pts for t in crackstrip(l)]),
+                # без сеток: изломы лучей и каждая четвёртая перемычка. Все перемычки прямыми брусками выглядят как паутина
+                simple=[(a[0], deep(a[0], a[1]), a[1], b[0], deep(b[0], b[1]), b[1], (a[2] + b[2]) * k + 0.004, 0.01)
+                        for q, l in enumerate(lines[j]) if len(l) > 2 and ((j, q) not in cross or q % 4 == 0)
+                        for a, b in (zip(l, l[1:]) if j < 2 and (j, q) not in cross else [(l[0], l[-1])])])
+        if j == 2:
+            continue                                                    # у тонких внешних линий кромка не видна
+        rim = [(a, c, b) for l in lines[j] for a, b, c in crackstrip([(x, z, w, w) for x, z, w in l], 0.0042)]
+        add(f"webrim{tag}{j + 1}", bend(rim), simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
+    bag = [[], [], []]
+    for i in range(n):
+        m = (i + 1) % n
+        for j in range(M + 1):
+            if j == 0:
+                polys = [[P[i][0], P[i][1], P[m][1]]]
+            elif j < M:
+                quad = [P[i][j], P[i][j + 1], P[m][j + 1], P[m][j]]
+                polys = [quad] if r.random() < 0.45 else [quad[:3], [quad[0], quad[2], quad[3]]]
+            else:
+                q = r.uniform(0.2, 0.55)
+                polys = [[P[i][M], tuple(v * (1 + q * (reach[i] / math.hypot(*P[i][M]) - 1)) for v in P[i][M]), P[m][M]]]
+            for poly in polys:
+                u = r.random()
+                if u > (1.0, 1.0, 0.95, 0.85, 0.6)[j]:
+                    continue
+                kind = 0 if u < 0.42 else 1 if u < 0.6 else 2
+                cx, cz = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+                tilt = [r.uniform(-0.12, 0.12), r.uniform(-0.12, 0.12)]  # каждый кусок повёрнут чуть по-своему
+                pts = [(cx + (x - cx) * 0.97, deep(x, z) + (x - cx) * tilt[0] + (z - cz) * tilt[1], cz + (z - cz) * 0.97) for x, z in poly]
+                bag[kind] += skin([[(x, y - 0.004, z) for x, y, z in pts], [(x, y + 0.004, z) for x, y, z in pts]])
+    for k in range(3):
+        add(f"glass{tag}{k + 1}", bag[k], simple=[(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
+
+
+# два рисунка в разных файлах: вместе Studio их не откроет
+shatter("A", 77)
+flush("FxWebAMesh", "воздух, разбитый кулаком Hodrek: сеть трещин и куски стекла между ними")
+shatter("B", 91)
+flush("FxWebBMesh", "воздух, разбитый кулаком Hodrek: второй рисунок")
