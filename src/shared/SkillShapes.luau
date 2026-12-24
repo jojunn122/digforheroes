@@ -406,15 +406,15 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		table.insert(out, { a = origin + d * far, r = o.boom or 9, t = S.orbAt(far, 1) + 0.03, m = big / sum, boom = true, d = d })
 	elseif kind == "maelstrom" then
-		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте
+		-- корона разрезов идёт за героем (aura): сервер подставляет место игрока. Босс крутит её на месте
 		local base = origin - Vector3.new(0, 2.5, 0)
 		local n, fin = o.n or 12, o.lastM or 4
 		local sum = n + fin
-		local till = S.MaelUp + (n - 1) * S.MaelTick + 0.1
+		local till = S.maelAt(n) + 0.1
 		for k = 1, n do
-			table.insert(out, { a = base, r = radius, t = S.MaelUp + (k - 1) * S.MaelTick, m = 1 / sum, spin = k, pull = o.pull, till = till, aura = true })
+			table.insert(out, { a = base, r = radius, t = S.maelAt(k), m = 1 / sum, spin = k, pull = o.pull, till = till, aura = true })
 		end
-		table.insert(out, { a = base, r = radius * (o.bloom or 1.4), t = S.MaelUp + n * S.MaelTick + 0.12, m = fin / sum, bloom = true, sink = true, aura = true })
+		table.insert(out, { a = base, r = radius * (o.bloom or 1.4), t = S.maelAt(n) + S.MaelLast, m = fin / sum, bloom = true, sink = true, aura = true })
 	elseif kind == "tremor" then
 		-- двойной удар в землю, потом толчки: каждый шире прошлого и бьёт глубже (sink). pulse = номер, последний самый сильный
 		local d = flat(target - origin)
@@ -525,7 +525,32 @@ S.SkyAgain, S.SkyFree = 0.2, 0.52 -- после попадания: второй
 function S.orbAt(far, q)
 	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
 end
-S.MaelUp, S.MaelTick = 0.35, 0.25 -- торнадо: раскрутка до первого удара, шаг ударов
+-- MAELSTROM CROWN: один непрерывный разгон. MaelUp: первый разрез, MaelGap: пауза до второго, MaelFast: во сколько раз короче каждая следующая, MaelLast: от последнего разреза до удара
+S.MaelUp, S.MaelGap, S.MaelFast, S.MaelLast = 0.33, 0.34, 0.93, 0.5
+S.MaelTurn = 150 -- на сколько градусов поворачивается герой за один разрез: за 12 разрезов лезвие по разу проходит все 12 мест короны
+-- когда разрез номер k (k бывает и дробным)
+function S.maelAt(k)
+	return S.MaelUp + S.MaelGap * (1 - S.MaelFast ^ (k - 1)) / (1 - S.MaelFast)
+end
+-- где клинок в момент u после замаха: номер разреза, дробный. До первого разреза герой скручивается вправо и срывается, после последнего (n) докручивается лицом вперёд
+function S.maelK(u, n)
+	local rate = 1 / (S.MaelGap * -math.log(S.MaelFast) / (1 - S.MaelFast)) -- разрезов в секунду у первого
+	local last = S.maelAt(n)
+	local function glide(a, b, va, vb, T, q)
+		local q2, q3 = q * q, q * q * q
+		return (2 * q3 - 3 * q2 + 1) * a + (q3 - 2 * q2 + q) * va * T + (3 * q2 - 2 * q3) * b + (q3 - q2) * vb * T
+	end
+	if u < S.MaelUp then
+		local T = S.MaelUp + 0.1
+		if u < -0.1 then
+			return 1 - 0.62 * glide(0, 1, 0, 0, 1, math.clamp(1 + (u + 0.1) / 0.42, 0, 1))
+		end
+		return glide(0.38, 1, 0, rate, T, (u + 0.1) / T)
+	elseif u <= last then
+		return 1 + math.log(1 - (u - S.MaelUp) * (1 - S.MaelFast) / S.MaelGap) / math.log(S.MaelFast)
+	end
+	return glide(n, n + 1, rate / S.MaelFast ^ (n - 1), 0, 0.3, math.min(1, (u - last) / 0.3))
+end
 S.PulseGap = 0.3 -- шаг толчков Deepquake
 S.TsuTear = 1.4 -- шуба порвана
 S.TsuPunch = 3.5 -- кулаки ударили влево и вправо

@@ -413,6 +413,44 @@ return function(Rig, tools)
 		local k = math.clamp((t - a) / (b - a), 0, 1)
 		return k * k * (3 - 2 * k)
 	end
+	-- MAELSTROM CROWN: клинок ходит вокруг героя наклонным кольцом, по одной формуле с позой (S.maelK). Держит его за конец древка обеими руками.
+	-- Возвращает, куда он смотрит на стене короны: угол вокруг героя, высоту над ногами в единицах модели и во сколько раз там шире (корона расходится кверху). По ним же эффект растит трещины
+	function Rig.crownAt(k)
+		local up = math.sin(k * PI)
+		return math.rad(S.MaelTurn) * (k - 1), 6 + 6.5 * up, 1 + 0.15 * up
+	end
+	function Rig:bisOrbit(o, t, dir)
+		local s, J = self.scale, self.frames
+		local u, last = t - o.w, S.maelAt(o.n)
+		local k = S.maelK(u, o.n)
+		local turn, high, flare = Rig.crownAt(k)
+		local hands = (J.gripR + J.gripL) / 2
+		local out = ANG(0, turn, 0) * dir
+		local side = V(out.Z, 0, -out.X) -- влево: туда идёт клинок
+		-- наклон древка: смотрит в точку на стене короны
+		local lift = math.atan2(high - (hands.Y - self.feetAt.Y) / s, 8.6 * flare - 1.6)
+		local edge = side + UP * 0.45 * math.cos(k * PI)
+		if u > last then
+			-- последний разрез уводит клинок за голову, там он замирает и рубит вниз перед собой
+			local e = o.e - o.w
+			local a = ss(last, last + 0.32, u)
+			local rate = PI * (S.maelK(last, o.n) - S.maelK(last - 0.02, o.n)) / 0.02 * 6.5 / 8.5
+			local q = math.clamp((u - last) / 0.32, 0, 1)
+			local from = math.atan2(6 - 3, 7)
+			local top = 2.2 + 0.12 * ss(last + 0.3, e - 0.08, u)
+			lift = from + rate * 0.32 * q * (1 - q) ^ 2 + (top - from) * a
+			local cut = math.clamp((u - e + 0.09) / 0.09, 0, 1)
+			local low = -0.42 + 0.03 * math.exp(-math.max(0, u - e) * 9) * math.sin((u - e) * 70)
+			lift += (low - lift) * cut * cut
+			-- отпустил: клинок поднимается вместе с телом
+			lift += (1.1 - lift) * ss(e + 0.45, e + 1.0, u)
+			edge = side:Lerp(-UP * math.cos(lift) + out * math.sin(lift), a)
+		end
+		local axis = (out * math.cos(lift) + UP * math.sin(lift)).Unit
+		edge -= axis * edge:Dot(axis)
+		edge = edge.Magnitude > 0.05 and edge.Unit or side
+		return CFrame.fromMatrix(hands + axis * (BUTT - 0.6) * s, axis:Cross(-edge), axis, -edge)
+	end
 	function Rig:bisStep(dt)
 		local s, J = self.scale, self.frames
 		local d = self.dancing
@@ -442,7 +480,7 @@ return function(Rig, tools)
 		local goal, mode = hold, "hold"
 		if d then
 			local keys, t = d.keys, d.t
-			local pl, sp = keys.plant, keys.spin
+			local pl, orb = keys.plant, keys.orbit
 			if pl and t > pl[1] - 0.3 and t < pl[2] then
 				-- поднял и с силой воткнул рядом с собой. Держится за землю, а не за руку
 				if not d.spot then
@@ -452,13 +490,8 @@ return function(Rig, tools)
 				local lift = t < pl[1] and 2.1 * s * (1 - ((t - pl[1] + 0.3) / 0.3) ^ 3) * ss(pl[1] - 0.3, pl[1] - 0.18, t) or 0
 				local ring = t > pl[1] and 0.05 * math.exp(-(t - pl[1]) * 5) * math.sin((t - pl[1]) * 46) or 0
 				goal, mode = CF(0, ground + (BUTT - 0.42) * s + lift, 0) * d.spot * ANG(ring, 0, ring * 0.7), "plant"
-			elseif sp and t > sp[1] and t < sp[2] then
-				-- крутится над головой в поднятых руках: сначала разгон, в конце торможение
-				local w = 21 * ss(sp[1], sp[1] + 0.7, t) * (1 - 0.8 * ss(sp[2] - 0.35, sp[2], t))
-				d.spinA = (d.spinA or 0) + w * dt
-				local top = ((G and G.head or J.head) * CF(0, 1.55 * s, 0)).Position
-				goal, mode = CF(top) * face * ANG(0.1 * math.sin(t * 5), 0, 0.1 * math.cos(t * 5)) * ANG(0, d.spinA, 0) * ANG(-PI / 2, 0, 0) * CF(0, 0.15 * s, 0), "spin"
-				self.spinW = w
+			elseif orb and t > orb[1] and t < orb[2] then
+				goal, mode = self:bisOrbit(orb, t, d.dir or flat), "orbit"
 			end
 		end
 		-- из одного положения в другое переходит плавно
@@ -467,7 +500,7 @@ return function(Rig, tools)
 			self.bisFrom = self.bisCf and root:Inverse() * self.bisCf
 		end
 		if self.bisK < 1 then
-			self.bisK = math.min(1, self.bisK + dt / (mode == "plant" and 0.12 or 0.24))
+			self.bisK = math.min(1, self.bisK + dt / (mode == "plant" and 0.12 or mode == "orbit" and 0.36 or 0.24))
 			goal = (root * self.bisFrom):Lerp(goal, ss(0, 1, self.bisK))
 		end
 		self.bisCf = goal

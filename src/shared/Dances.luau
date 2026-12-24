@@ -657,35 +657,55 @@ return function(Rig, tools)
 			K(e0 + 1.35, stand(self, { heat = 0.3 }), "slow"),
 		})
 	end
+	-- Maelstrom Crown: взял бисенто за конец древка и крутится сам, как метатель молота, пять оборотов с разгоном одной формулой (S.maelK, клинок ведёт Titan по ней же).
+	-- Кадры дают только вход, последний удар и выход. Между ними всё считает flow: корпус тянет вперёд, спина откинута против веса, руки ходят за клинком вверх и вниз
 	function DANCES.maelstrom(w, _, self)
-		local e = w + S.MaelUp + 12 * S.MaelTick + 0.12
-		local up = { y = 0.12, lean = -0.3, head = 0.45, tw = -0.35, aR = 2.95, oR = 0.18, eR = 0.15, aL = 2.95, oL = 0.18, eL = 0.15, sL = 0.38, sR = 0.38, lL = 0.16, lR = -0.16, heat = 1 }
-		local keys = {
+		local n = 12
+		local a, e = w + S.maelAt(n), w + S.maelAt(n) + S.MaelLast
+		local turn = math.rad(S.MaelTurn)
+		local grip = { y = -0.22, lean = -0.2, head = 0.1, aR = 1.45, oR = -0.62, eR = 0.12, aL = 1.45, oL = -0.62, eL = 0.12, sL = 0.34, sR = 0.34, lL = 0.14, lR = -0.14, heat = 1 }
+		local down = { yaw = TAU * 5, y = -0.6, z = -0.55, lean = 0.92, tw = -0.1, head = 0.3, aR = 1.28, oR = -0.5, eR = 0.05, aL = 1.28, oL = -0.5, eL = 0.05, lL = -0.7, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }
+		return dance({
+			legs = true, chain = "arm", hit = e, tool = "bis", free = e + 0.45, orbit = { 0.1, e + 1.0, w = w, n = n, e = e },
+			hits = { { e, 0.14, 1.8 } }, steps = { { w - 0.1, "R", 1.4 }, { w + S.MaelUp, "L", 1.2 }, { e, "R", 2.2 } },
+			flow = function(P, t)
+				local u = t - w
+				local k = S.maelK(u + 0.025, n) -- корпус чуть впереди клинка
+				P.yaw = (k - 1) * turn
+				local on = math.clamp((t - w * 0.35) / (w * 0.6), 0, 1) * math.clamp((a + 0.16 - t) / 0.16, 0, 1)
+				on = on * on * (3 - 2 * on)
+				if on > 0 then
+					local q = S.maelK(u, n) * PI
+					local up, go = math.sin(q), math.cos(q)
+					P.aR += 0.42 * up * on
+					P.aL += 0.42 * up * on
+					P.lean -= 0.14 * up * on
+					P.roll += 0.1 * go * on
+					P.y += 0.09 * up * on
+					P.head += 0.12 * up * on
+					-- переступает: то одна нога отрывается от земли, то другая
+					P.lL += 0.3 * go * on
+					P.lR -= 0.3 * go * on
+					P.kL = math.max(P.kL, 0.55 * math.max(0, go) * on)
+					P.kR = math.max(P.kR, 0.55 * math.max(0, -go) * on)
+				end
+			end,
+		}, {
 			K(0, stand(self)),
-			-- скрутился к бисенто, взял двумя руками
-			K(w * 0.62, { y = -0.58, z = 0.2, lean = 0.5, tw = 0.7, head = 0.2, aR = 0.35, oR = 0.4, eR = 0.7, aL = 0.85, oL = -0.35, eL = 0.6, iL = 0.4, lL = 0.45, lR = -0.45, sL = 0.36, sR = 0.36, heat = 0.7 }, "slow"),
-			K(w - 0.09, { y = -0.6, z = 0.22, lean = 0.56, tw = 0.8, head = 0.2, aR = 0.3, oR = 0.42, eR = 0.75, aL = 0.85, oL = -0.38, eL = 0.65, iL = 0.4, lL = 0.48, lR = -0.48, sL = 0.36, sR = 0.36, heat = 0.8 }, "slow"),
-			K(w, up, "snap"),
-			K(w + 0.1, with(up, { lean = -0.33 }), "hold"),
-		}
-		-- перехваты: руки ходят по очереди, тяжёлый корпус идёт за древком по кругу
-		local n = math.floor((e - 0.5 - w) / 0.22)
-		for i = 1, n do
-			local a, f = i * 1.9, i / n
-			table.insert(keys, K(w + 0.12 + 0.22 * i, { y = -0.2 - 0.16 * f + 0.06 * math.sin(a), lean = -0.08 + 0.16 * math.cos(a), roll = 0.1 * math.sin(a), tw = 0.42 * math.sin(a), head = 0.25,
-				aR = 2.85 + 0.28 * math.sin(a), aL = 2.85 - 0.28 * math.sin(a), oR = 0.22 + 0.18 * math.cos(a), oL = 0.22 - 0.18 * math.cos(a), eR = 0.45 + 0.38 * math.cos(a), eL = 0.45 - 0.38 * math.cos(a),
-				sL = 0.4, sR = 0.4, lL = 0.18, lR = -0.18, heat = 1 }))
-		end
-		for _, k in {
-			K(e - 0.1, { y = 0.12, lean = -0.4, tw = 1.0, head = 0.2, aR = 3.1, oR = 0.35, eR = 0.6, aL = 2.7, oL = 0.4, eL = 0.7, sL = 0.38, sR = 0.38, lL = 0.35, lR = -0.35, heat = 1 }, "slow"),
-			K(e, { y = -0.6, z = -0.7, lean = 0.8, tw = -0.95, head = 0.15, aR = 1.35, oR = -0.1, eR = 0.0, aL = -0.9, oL = 1.0, eL = 0.3, lL = -0.75, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }, "snap"),
-			K(e + 0.16, { y = -0.6, z = -0.72, lean = 0.84, tw = -1.0, head = 0.15, aR = 1.32, oR = -0.1, eR = 0.0, aL = -0.95, oL = 1.0, eL = 0.3, lL = -0.75, lR = 1.05, sL = 0.3, sR = 0.3, heat = 1 }, "hold"),
-			K(e + 0.5, { y = -0.55, z = -0.6, lean = 0.7, tw = -0.88, head = 0.2, aR = 1.2, oR = -0.05, eR = 0.1, aL = -0.7, oL = 0.95, eL = 0.4, lL = -0.65, lR = 0.95, sL = 0.3, sR = 0.3, heat = 0.9 }, "slow"),
-			K(e + 1.1, stand(self, { heat = 0.3 }), "slow"),
-		} do
-			table.insert(keys, k)
-		end
-		return dance({ legs = true, chain = "arm", hit = w, tool = "fistR", free = e + 0.2, spin = { w * 0.45, e - 0.06 }, hits = { { w, 0.1, 1 }, { e, 0.16, 1.8 } }, steps = { { w * 0.6, "R", 1.4 }, { w * 0.6, "L", 1.4 }, { e, "R", 2.2 } } }, keys)
+			-- скрутился вправо, клинок заносит за спину
+			K(w - 0.1, with(grip, { y = -0.5, lean = 0.12, tw = -0.55, head = 0.15, eR = 0.4, eL = 0.2, lL = 0.4, lR = -0.4 }), "slow"),
+			K(w + S.MaelUp, with(grip, { y = -0.34, tw = 0.12 })),
+			K(w + S.MaelUp + 0.7, grip),
+			K(a, with(grip, { y = -0.12, lean = -0.26 })),
+			-- клинок сам уходит наверх, корпус догоняет и вытягивается. Миг тишины
+			K(a + 0.3, { y = 0.22, lean = -0.42, head = 0.42, aR = 2.75, oR = -0.35, eR = 0.75, aL = 2.75, oL = -0.35, eL = 0.75, lL = 0.45, lR = -0.4, kL = 0.5, sL = 0.26, sR = 0.26, heat = 1 }),
+			K(e - 0.09, { y = 0.3, lean = -0.5, head = 0.45, aR = 2.95, oR = -0.35, eR = 0.9, aL = 2.95, oL = -0.35, eL = 0.9, lL = 0.55, lR = -0.45, kL = 0.6, sL = 0.26, sR = 0.26, heat = 1 }, "slow"),
+			K(e, down, "snap"),
+			K(e + 0.16, with(down, { lean = 0.97, aR = 1.24, aL = 1.24 }), "hold"),
+			K(e + 0.5, with(down, { lean = 0.84, y = -0.52, heat = 0.9 })),
+			K(e + 0.85, with(down, { y = -0.25, z = -0.2, lean = 0.3, tw = 0.05, head = 0.1, aR = 0.95, oR = 0.2, eR = 0.6, aL = 0.7, oL = 0.1, eL = 0.7, lL = -0.25, lR = 0.4, heat = 0.6 })),
+			K(e + 1.25, stand(self, { yaw = TAU * 5, heat = 0.3 }), "slow"),
+		})
 	end
 	-- Deepquake: воткнул бисенто, вдохнул, две секунды сжимает кулаки: каждый толчок ниже и туже. Прыжок, скрутка, оба кулака в землю
 	function DANCES.tremor(w, _, self)

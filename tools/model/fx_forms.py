@@ -1899,6 +1899,128 @@ flush("FxSkyMesh", "кулак из осколков неба, дыра на е�
       {"One": PAINTS["One"], "Print": ("FFFFFF", "26262B"), "Hole": ("3E6F96", "02060D")})
 
 
+# ============================================================= MAELSTROM CROWN (Hodrek): корона разрезов в воздухе
+# Разрез лежит на стене чаши радиусом 1, середина в -Z, влево угол растёт. Высота: sin фазы клинка (как Rig.crownAt), игра умножает её на размах.
+# cutA1: разрез вверх влево, cutB1: вниз влево; цифра: рисунок. Один край почти ровный, как от лезвия, другой рваный, от него отходят ветки, рядом висит крошка. cutA1a..e: тот же разрез пятью кусками по ходу клинка: ими он рождается и ими разлетается.
+# cutrimA1 и его куски: тёмный контур вокруг, вывернут наизнанку. fang1..4: каменные клыки, каменная корона вокруг героя после взрыва
+CUT_S, CUT_R, CUT_H, CUT_N, CUT_K = math.radians(40), 10.0, 6.5, 25, 5
+CUT_FLARE = 0.15        # корона к зубцам шире, как в Rig.crownAt
+
+
+def cutshape(tag, sign, seed):
+    r = random.Random(seed)
+
+    def surf(u, v, out=0.0):
+        """u вдоль стены влево, v вверх, out наружу, всё в студах настоящей короны"""
+        rad = 1 + CUT_FLARE * v / CUT_H + out / CUT_R
+        return (-sin(u / CUT_R) * rad, v / CUT_H, -cos(u / CUT_R) * rad)
+
+    def path(p):
+        a = p * CUT_S
+        q = (1, CUT_H * cos(a * 1.2) * 1.2 / CUT_R * sign)
+        n = math.hypot(*q)
+        return (a * CUT_R, CUT_H * sin(a * 1.2) * sign), (q[0] / n, q[1] / n)
+
+    def strip(pts, fat):
+        """лента с острым верхом и низом: точки (место, вправо по ходу, ширина вверх, вниз, толщина)"""
+        rows = []
+        thick = fat
+        for i, ((u, v), (tx, ty), up, dn, th) in enumerate(pts):
+            nx, ny = -ty, tx
+            fat = thick
+            if up + dn < 0.05 and i in (0, len(pts) - 1):      # остриё: контур тоже сходится в точку
+                fat, e = 0.01, thick * (2.5 if i else -2.5)
+                u, v = u + tx * e, v + ty * e
+            rows.append([surf(u + nx * (up + fat), v + ny * (up + fat)), surf(u, v, th + fat), surf(u - nx * (dn + fat), v - ny * (dn + fat)), surf(u, v, -th - fat)])
+        return skin(rows, caps=True)
+    main, wander = [], 0
+    for i in range(CUT_N + 1):
+        p = i / CUT_N * 2 - 1
+        c, t = path(p)
+        body = max(0.0, 1 - abs(p) ** 2.2) ** 0.8 * (0.86 + 0.14 * p)
+        wander = wander * 0.35 + r.uniform(-0.26, 0.26)
+        c = (c[0] - t[1] * wander * body, c[1] + t[0] * wander * body)
+        # один край почти ровный, как от лезвия, другой рваный
+        up, dn = 0.55 * body * r.uniform(0.88, 1.1), 0.55 * body * (r.uniform(1.2, 1.7) if i % 3 == 1 else r.uniform(0.5, 0.85))
+        if i in (0, CUT_N):
+            e = -2.6 if i == 0 else 2.6
+            c = (c[0] + t[0] * e, c[1] + t[1] * e)
+            up = dn = 0.012
+        main.append((c, t, up, dn, 0.03 + 0.3 * body))
+    step = CUT_N // CUT_K
+    twigs = [[] for _ in range(CUT_K)]
+    bits = [[] for _ in range(CUT_K)]
+    for i in (r.randint(4, 6), r.randint(8, 10), r.randint(12, 14), r.randint(16, 18), r.randint(20, 22)):
+        # ветки отходят вперёд по ходу лезвия и утончаются
+        c, t, up, dn, th = main[i]
+        x = r.choice((-1, 1))
+        turn, long = x * r.uniform(0.35, 0.6), r.uniform(2.6, 5.0)
+        pts, at, w = [], (c[0] - t[1] * x * up * 0.5, c[1] + t[0] * x * up * 0.5), r.uniform(0.15, 0.22)
+        d = (t[0] * cos(turn) - t[1] * sin(turn), t[0] * sin(turn) + t[1] * cos(turn))
+        for q in range(4):
+            pts.append((at, d, w * (1 - q / 3) + 0.01, w * (1 - q / 3) + 0.01, 0.1 * (1 - q / 3) + 0.01))
+            k = r.uniform(0.45, 0.8) * (1 if q % 2 else -1) * x      # зигзаг, а не дуга: иначе похоже на рога
+            d = (d[0] * cos(k) - d[1] * sin(k), d[0] * sin(k) + d[1] * cos(k))
+            at = (at[0] + d[0] * long / 3, at[1] + d[1] * long / 3)
+        twigs[min(CUT_K - 1, i // step)].append(pts)
+    for _ in range(7):
+        # крошка воздуха висит рядом
+        i, x = r.randint(4, CUT_N - 4), r.choice((-1, 1))
+        c, t, up, dn, th = main[i]
+        off = x * ((up if x > 0 else dn) + r.uniform(0.35, 1.1))
+        at, k, long, w = (c[0] - t[1] * off, c[1] + t[0] * off), r.uniform(-0.6, 0.6), r.uniform(0.3, 0.75), r.uniform(0.1, 0.22)
+        d = (t[0] * cos(k) - t[1] * sin(k), t[0] * sin(k) + t[1] * cos(k))
+        bits[min(CUT_K - 1, i // step)].append([((at[0] + d[0] * long * e, at[1] + d[1] * long * e), d, ww, ww, ww * 0.6 + 0.005) for e, ww in ((-1, 0.01), (0.2, w), (1, 0.01))])
+    for name, fat in ((f"cut{tag}", 0.0), (f"cutrim{tag}", 0.12)):
+        whole = []
+        for k in range(CUT_K):
+            tris = strip(main[k * step:(k + 1) * step + 1], fat)
+            for pts in twigs[k] + (bits[k] if not fat else []):
+                tris = tris + strip(pts, fat * 0.7)
+            if fat:
+                tris = [(a, c, b) for a, b, c in tris]
+            m = main[k * step + step // 2]
+            one = (*surf(*main[k * step][0]), *surf(*main[(k + 1) * step][0]), 0.03, 0.16 * m[2] / 0.55) if not fat else (0, 0, 0, 0, 0, 0.001, 0.001, 0.001)
+            add(name + "abcde"[k], tris, simple=[one])
+            whole.append((tris, one))
+        add(name, [t for q, _ in whole for t in q], simple=[o for _, o in whole][:1 if fat else 9])
+
+
+for j, seed in enumerate((3, 11)):
+    cutshape(f"A{j + 1}", 1, seed)
+    cutshape(f"B{j + 1}", -1, seed + 50)
+
+
+def fang(name, seed):
+    """каменный клык: обломок пласта, вывернутый из земли. Низ в нуле, остриё около (0, 1), наклон уже внутри нет: его даёт игра"""
+    r = random.Random(seed)
+    body = block(0.3, -0.35, 1.0, 0.2)
+    for _ in range(40):
+        # скошенные сколы: верх острый и косой, бока неровные
+        v = UNIT((r.uniform(-1, 1), r.uniform(-0.1, 0.75), r.uniform(-1, 1)))
+        d = v[0] * r.uniform(-0.06, 0.06) + v[1] * r.uniform(0.62, 0.98) + abs(v[0]) * 0.13 + abs(v[2]) * 0.09
+        cut = halves(body, v, d)
+        if len(cut) > 4 and max(p[1] for f in cut for p in f) > 0.86:
+            body = cut
+    tris = [tuple((*p[:3], max(0.0, min(1.0, 0.25 + 0.8 * p[1]))) for p in t) for t in mesh(body)]
+    add(name, tris, "Lip", [(0, -0.3, 0, 0, 0.85, 0, 0.4, 0.28)])
+
+
+for j, seed in enumerate((5, 19, 33, 47)):
+    fang(f"fang{j + 1}", seed)
+# spear1..3: осколок короны в полёте, остриё в -Z, длина 1, ширина по X. Плоский и гранёный
+for j in range(3):
+    r = random.Random(60 + j)
+    pts = [(0, -0.5), (r.uniform(0.3, 0.5), r.uniform(-0.12, 0.0)), (r.uniform(0.28, 0.45), r.uniform(0.1, 0.25)), (r.uniform(-0.1, 0.1), 0.5), (-r.uniform(0.2, 0.36), r.uniform(0.12, 0.3)), (-r.uniform(0.3, 0.5), r.uniform(-0.15, 0.05))]
+    hub = (r.uniform(-0.06, 0.06), 0.5, r.uniform(-0.05, 0.1))
+    tris = []
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        A, B = (a[0], 0, a[1]), (b[0], 0, b[1])
+        tris += [(A, hub, B), (B, (hub[0], -0.5, hub[2]), A)]
+    add(f"spear{j + 1}", solid(tris), simple=[(0, 0, 0.45, 0, 0, -0.45, 0.6, 0.5)])
+flush("FxCrownMesh", "разрезы в воздухе, из которых складывается корона, её осколки и каменные клыки", "", {"One": PAINTS["One"], "Lip": ("FFFFFF", "4A4A50")})
+
+
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
 # ------------------------------------------------------------- НЕБО: паутина в плоскости XY, радиус 1, середина продавлена в -Z. glass1..N: осколки, rent1: темнота за ними, net1: светлые трещины
 def sky():
