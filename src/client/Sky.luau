@@ -530,13 +530,16 @@ return function(Fx, kit, lib, Swell)
 			local a, r = i * 2.39996, math.sqrt((i - 0.5) / N)
 			local deep = math.clamp((mid.Z + 0.55) / 2.5, 0, 1)
 			-- облака плывут по руке пятнами, пальцы через один чуть светлее: видно, где кончился один и начался другой
-			local puff = math.noise(mid.X * 2.3 + 7, mid.Y * 2.3, mid.Z * 2.3 + 3) * 1.6 + 0.12
-			local cloud = math.clamp(puff, 0, 0.6) * ((g == 0 or g == 4) and 1 or 0.4) + (g == 3 and 0.16 or g > 0 and n % 2 * 0.14 + (g == 1 and 0.12 or 0) or 0)
-			local color = sky(deep, math.clamp(cloud, 0, 0.9))
+			local function tint(t)
+				local puff = math.noise(mid.X * 2.3 + 7, mid.Y * 2.3, mid.Z * 2.3 + 3 - t * 1.1) * 1.6 + 0.12
+				local cloud = math.clamp(puff, 0, 0.6) * ((g == 0 or g == 4) and 1 or 0.4) + (g == 3 and 0.16 or g > 0 and n % 2 * 0.14 + (g == 1 and 0.12 or 0) or 0)
+				return sky(deep, math.clamp(cloud, 0, 0.9))
+			end
+			local color = tint(0)
 			local tr = V(math.cos(a) * r, math.sin(a) * r, 0) * P.R * 0.75
 			local late = g == 0 and 0 or g == 4 and 0.25 + 0.3 * n or g == 3 and 0.22 or 0.08 + 0.07 * g + 0.02 * n
 			info[i] = {
-				g = g, n = n, mid = mid, color = color, was = nil,
+				g = g, n = n, mid = mid, color = color, tint = tint, look = 0.4 + 0.02 * (i % 6), was = nil,
 				a = P.face0 * tr, rot = (P.face0 * ANG(0, 0, a)).Rotation, bend = P.face0:VectorToWorldSpace(tr) * 0.55 + V(0, rng:NextNumber(0, 2), 0),
 				born = 0.05 + 0.05 * r, dock = S.SkyOpen * (0.72 + late), tip = rng:NextUnitVector(), z = L * rng:NextNumber(0.9, 1.25),
 				free = over + (mid.Z + 0.6) * 0.05 + rng:NextNumber(0, 0.04), v = nil, p = nil, r = nil,
@@ -621,6 +624,9 @@ return function(Fx, kit, lib, Swell)
 					continue
 				end
 				-- кулак сжимается от указательного к мизинцу, большой палец ложится последним
+				if t > e.look then
+					e.look, e.color = t + 0.12, e.tint(t) -- облака внутри руки плывут: это небо, а не лёд
+				end
 				if e.g == 4 then
 					local shown = outOf(e.n, t, cf, z0)
 					if shown < 0.02 then
@@ -630,6 +636,7 @@ return function(Fx, kit, lib, Swell)
 					end
 					local goal = cf * CF(V(e.mid.X, e.mid.Y, FROM[e.n] + (e.mid.Z - FROM[e.n]) * shown) * z0)
 					Forms.put(h, goal, V(z0, z0, z0 * shown))
+					paint(i, e.color)
 					e.p, e.r = goal.Position, goal.Rotation
 					continue
 				end
@@ -844,7 +851,7 @@ return function(Fx, kit, lib, Swell)
 			for i = 0, 2 do
 				when(AGAIN + 0.12 + 0.3 * i, function()
 					if alive(rig) then
-						kit.light(rig.frames.root * V(0, 0, 0) + UP * 5 * k + lens * 3 * k, hex("D9ECFA"), 30, 2.4 - 0.5 * i, 0.6)
+						kit.light(rig.frames.root * V(0, 0, 0) + UP * 5 * k + lens * 3 * k, hex("D9ECFA"), 34, 4 - 0.7 * i, 0.7)
 					end
 				end)
 			end

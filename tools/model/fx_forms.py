@@ -1748,7 +1748,7 @@ def skyfist():
                 e, q = r.uniform(-1.3, 1.3) * rag * 2, r.uniform(-1, 1) * rag * 2
                 v = UNIT((-sin(m) * e + cos(m) * q, cos(m) * e + sin(m) * q, sg))
                 lobe = halves(lobe, v, v[0] * (ax + cos(m) * 0.25) + v[1] * (ay + sin(m) * 0.2) + v[2] * z)
-            bodies.append((4, ring, lobe, 1))
+            bodies.append((4, ring, lobe, 2 if ring < 2 else 1))       # ближние к кулаку расколоты ещё раз, как ладонь
     meta, k, core, core2, rim, arms = [], 0, [], [], [], [[], [], [], []]
 
     def grow(body, q):
@@ -1774,6 +1774,8 @@ def skyfist():
             rim.extend([(a, c, b) for a, b, c in mesh(grow(body, 0.011))])
         else:       # у предплечья контур свой на каждое кольцо
             arms[i].extend([(a, c, b) for a, b, c in mesh(grow(body, 0.014))])
+            if i < 2:
+                arms[i].extend(mesh(grow(body, -0.03)))        # темнота в трещинах
         # расколоть: точки внутри тела, каждому осколку своя область
         c, pts = middle(body)
         d = [max(abs(p[q] - c[q]) for p in pts) for q in range(3)]
