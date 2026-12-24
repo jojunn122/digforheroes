@@ -115,8 +115,9 @@ return function(Fx, kit, lib)
 		if feet and flat(to - feet) < need then
 			R *= 0.8
 			need = R * 0.8 + 3.2
-			local away = screen(feet)
-			local d = V(to.X - feet.X, 0, to.Z - feet.Z)
+			local away, right = screen(feet)
+			-- и чуть левее героя: справа вытянут ствол, он закрыл бы половину пузыря
+			local d = V(to.X - feet.X, 0, to.Z - feet.Z) - right * 2.6 * k
 			-- сдвигаем только вглубь экрана и ровно настолько, чтобы герой остался перед пузырём
 			local along, side = d:Dot(away), d - away * d:Dot(away)
 			side *= math.min(1, need * 0.6 / math.max(0.01, side.Magnitude))
@@ -265,6 +266,8 @@ return function(Fx, kit, lib)
 	local function newPool(o)
 		local c, turn, r = ground(o.c), ANG(0, rnd(0, TAU), 0), o.r
 		local p = { till = os.clock() + o.life }
+		-- у ног героя лужа плоская и пузыри мелкие: иначе она закрывает его со спины
+		local tall = (LOW and 0.5 or 0.95) * (o.near and 0.65 or 1)
 		local list, cells = {}, {}
 		local function cell(h, off, d, g)
 			local e = { hot = h, off = off, d = d, y = g.Y, seed = rnd(0, 9), stone = STONES[rng:NextInteger(1, 3)] }
@@ -372,7 +375,7 @@ return function(Fx, kit, lib)
 				-- корка смыкается сразу, как упала глыба: сначала тёмно-красная, потом чёрная
 				local shut = 0.7 + 0.26 * ss(0.05, 0.5, t) + 0.05 * f - 0.05 * pulse
 				local jump = pulse * math.sin(math.min(1, (1 - pulse) * 3) * math.pi) * 0.7
-				Forms.put(e.lid, CF(at + V(0, 0.1 + 0.42 * (1 - e.d) + jump * (1.2 - e.d) - 0.3 * bye, 0)) * turn * ANG(0.16 * math.sin(e.seed) * jump, 0, 0.16 * math.cos(e.seed) * jump), V(size * shut, 0.95 * (1 - bye), size * shut))
+				Forms.put(e.lid, CF(at + V(0, 0.1 + 0.44 * tall * (1 - e.d) + jump * (1.2 - e.d) * tall - 0.3 * bye, 0)) * turn * ANG(0.16 * math.sin(e.seed) * jump, 0, 0.16 * math.cos(e.seed) * jump), V(size * shut, tall * (1 - bye), size * shut))
 				Forms.paint(e.lid, glow(0.4):Lerp(e.stone, ss(0, 0.45, t)))
 				if over > 0.1 and not e.broke then
 					e.broke = true
@@ -384,7 +387,7 @@ return function(Fx, kit, lib)
 			local u = popAt and 1 - (popAt - t) / 0.26 or 1
 			if u < 1 then
 				swap(true)
-				local b = math.clamp(r / 3, 0.7, 1.5) * (o.first and 4 or 2.8) * (1 - 0.45 * f) * math.sin(u * 1.5)
+				local b = math.clamp(r / 3, 0.7, 1.5) * (o.near and 1.5 or o.first and 4 or 2.8) * (1 - 0.45 * f) * math.sin(u * 1.5)
 				local cf = CF(V(c.X, mid.y, c.Z) + spot + V(0, 0.1 + 0.2 * b, 0)) * rot
 				Forms.put(bub, cf, V(b, b, b))
 				Forms.paint(bub, glow(0.6 + 0.36 * u))
@@ -522,11 +525,11 @@ return function(Fx, kit, lib)
 			local cf = CF(at) * b.turn
 			local fly = t > sec
 			-- лопнул: жар раздуло, и он сошёл на нет, плиты летят чёрными на белом
-			local pop = math.max(0, t - sec) / 0.14
-			Forms.put(yolk, cf, form * (1 + 0.04 * u + 0.4 * out3(pop)))
+			local pop = math.min(1, math.max(0, t - sec) / 0.05)
+			Forms.put(yolk, cf * CF(0, R * 0.25 * pop, 0), form * (1 + 0.04 * u) * V(1 - 0.25 * pop, 1 + 0.5 * pop, 1 - 0.25 * pop))
 			local heat = 0.72 + 0.16 * ss(0.1, 0.75, u) + 0.12 * ss(0.8, 1, u)
 			Forms.paint(yolk, glow(heat))
-			Forms.fade(yolk, ss(0.1, 1, pop))
+			Forms.fade(yolk, ss(0, 1, pop))
 			-- плиты улетели: детали возвращаем сразу, их тут же берут осколки
 			if fly and not b.open then
 				b.open = true
@@ -594,9 +597,9 @@ return function(Fx, kit, lib)
 			local along = kit.look(p, v.Magnitude > 0.5 and v.Unit or V(0, 1, 0))
 			local cf, sz = along:Lerp(CF(p) * rot, ss(0.1, 0.6, t)), V(z, z, z * tall)
 			Forms.put(h, cf, sz)
-			Forms.paint(h, glow(hot + (1 - hot) * (1 - ss(0.02, 0.12, t)) - 0.3 * cool * hot - 0.06 * t))
+			Forms.paint(h, glow(hot + (1 - hot) * (1 - ss(0.08, 0.2, t)) - 0.3 * cool * hot - 0.06 * t))
 			Forms.put(crust, cf, sz * 0.97)
-			chill(crust, hot * 0.86, ss(0.03, late, t))
+			chill(crust, math.max(hot * 0.86, 1.05 - 2.2 * t), ss(0.08, late, t))
 		end)
 	end
 
@@ -790,11 +793,11 @@ return function(Fx, kit, lib)
 			end
 			-- весь свет за взрывом: чёрные плиты на вспышке
 			local rear = mid + away * R * 0.8
-			Light.flare(rear, 40 * k, ORG, 0.32, { long = 0.9 })
+			Light.flare(rear, 54 * k, ORG, 0.34, { long = 0.9 })
 			local halo, core = Light.board("glow", { bright = 1.7, z = -1 }), Light.board("glow", { bright = 2.6 })
 			Forms.act(0.75, { halo, core }, function(_, q)
 				Light.show(halo, rear, 52 * k * (0.7 + 0.4 * out3(q)), YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
-				Light.show(core, mid, R * (4.4 - 1.6 * q), WHITE:Lerp(ORG, ss(0.1, 0.6, q)), ss(0.05, 0.7, q))
+				Light.show(core, mid, R * (5.6 - 2.4 * q), WHITE:Lerp(ORG, ss(0.15, 0.6, q)), ss(0.1, 0.7, q))
 			end)
 			local base = lie(V(to.X, to.Y, to.Z), 0.6)
 			Light.ripple(function()
@@ -817,7 +820,7 @@ return function(Fx, kit, lib)
 				end, max = 12, seen = seen })
 			end
 			dust(to + V(0, 1, 0), many(12, 4), 3.6 * k, 24, kit.stuff(to))
-			after(0.03, function()
+			after(0.06, function()
 				feel(to, 1, 0.08, focus)
 				if focus then
 					Cine.punch(8)
@@ -835,7 +838,7 @@ return function(Fx, kit, lib)
 				after(b.t, function()
 					if group.on then
 						group.till = os.clock() + (b.till - b.t)
-						group.list[b.pool] = newPool({ c = b.a, r = b.r * 1.08, life = b.till - b.t, first = lead })
+						group.list[b.pool] = newPool({ c = b.a, r = b.r * 1.08, life = b.till - b.t, first = lead, near = feet ~= nil and flat(b.a - feet) < 6 })
 						spit(ground(b.a), many(3, 1), 13, 0.9 * k, 1.1)
 						dust(ground(b.a) + V(0, 0.5, 0), many(3, 1), 1.8 * k, 10, ASH)
 						if lead then
