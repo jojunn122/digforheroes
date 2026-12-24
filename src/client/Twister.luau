@@ -3,7 +3,7 @@
 -- Каждый ярус крутится со своей скоростью, весь смерч изгибается, как живой. Светлые края складок: funneledge и huskedge.
 -- Урон идёт ровно, раз в S.MaelGap секунд (beat). На каждом ударе всё видно сразу: из земли вылетает новая пачка блоков, от тех, что уже летят, откалываются куски, торнадо становится шире и выше.
 -- По земле ветер тянет к нему всё издалека: длинные струи, камни, пыль, а настоящие блоки вокруг ходят воронкой.
--- Последний удар: вихрь сжимается в жгут, герой рубит вниз, стена разлетается, всё, что летало, разбрасывает, а из земли встаёт каменная корона.
+-- Последний удар: вихрь сжимается в жгут, герой рубит вниз, стена разлетается, всё, что летало, разбрасывает, по земле наружу уходит волна, дно трескается.
 -- Место любой вещи в вихре считает одна функция spot(высота 0..1, угол). Угол бисенто даёт S.maelSpin, позу и клинок ведут Dances и Titan по нему же.
 return function(Fx, kit, lib, Swell, Rift)
 	local Twister = {}
@@ -554,41 +554,25 @@ return function(Fx, kit, lib, Swell, Rift)
 			when(0.2, function()
 				Fx.heroSound(heroId, "r2", at)
 			end)
-			-- торнадо больше нет, на его месте встаёт каменная корона: блоки вокруг ямы поднимаются зубцами и валятся наружу. Со стороны камеры она низкая.
-			-- Волна прошла наружу, зубцы выросли с перелётом, постояли и медленно сели
-			local rim = wide + 3
-			local function toothOf(col)
-				return math.max(0, math.cos(math.atan2(col.out.X, col.out.Z) * 7 + 0.6)) ^ 0.8, math.exp(-((col.far - rim) / 5.5) ^ 2)
-			end
-			local cols = Swell.run({ at = at, rows = LOW and 4 or 5, life = 3, rig = rig, tall = S.Cell * 3, calm = 1.25, clear = true, pale = 0.5, move = function(col, tt)
-				local x = col.far - 6 - 62 * tt
-				local bump = math.exp(-(x / 5) ^ 2) * 5.5 * (1 - col.far / 44)
-				local late = tt - (col.far - 6) / 62
-				local sit = 1 - ss(1.5 + 0.5 * col.n, 2.5 + 0.4 * col.n, tt)
-				local up = (late > 0 and Forms.over(math.min(1, late / 0.24)) or 0) * sit
-				local tooth, edge = toothOf(col)
-				local low = 1 - 0.8 * ss(0.15, 0.85, col.out:Dot(lens))
-				local bowl = 1 - ss(6, wide, col.far)
-				local y = bump + (edge * (1 + 8 * tooth + 1.5 * col.n) * low - (0.6 + 2.2 * col.n) * bowl) * up
-				return y, (0.02 * bump * (x > 0 and 1 or -1) + edge * (0.16 + 0.4 * tooth) * low + bowl * (col.n - 0.5) * 0.7) * up
-			end })
-			-- свет перетёк в камень: по каждому зубцу снизу вверх бежит рваная трещина, горит и остывает
-			Rift.scars(cols, at, { n = 12, life = 2.1, tint = BLUE, wait = 0.06, hold = 0.4, late = function(col)
-				return (col.far - 6) / 62 + 0.05
-			end, pick = function(col)
-				local tooth, edge = toothOf(col)
-				return tooth * edge > 0.42 and col.out:Dot(lens) < 0.35 and 0.75 + 0.5 * tooth or nil
+			-- торнадо больше нет. От ямы наружу уходит одна волна по самой земле, дно остаётся ломаным и садится на место.
+			-- Каменных зубцов и глыб, которые появлялись и пропадали, нет: владелец просил убрать (2026-12-24)
+			Swell.run({ at = at, rows = LOW and 4 or 6, life = 2.2, rig = rig, tall = S.Cell * 3, calm = 1.25, clear = true, pale = 0.4, rim = 0.4, move = function(col, tt)
+				local x = col.far - 6 - 46 * tt
+				local bump = math.exp(-(x / 4.5) ^ 2) * 5.5 * (1 - col.far / 50)
+				local late = tt - (col.far - 6) / 46
+				local sit = 1 - ss(0.9 + 0.5 * col.n, 1.6 + 0.4 * col.n, tt)
+				local bowl = 1 - ss(6, wide + 3, col.far)
+				local rough = bowl * (late > 0 and Forms.over(math.min(1, late / 0.24)) or 0) * sit
+				return bump + (1.7 * col.n - 0.9) * rough, 0.02 * bump * (x > 0 and 1 or -1) + (col.n - 0.5) * 0.4 * rough
 			end })
 			-- земля лопнула от середины ямы наружу, а воздух за спиной героя раскололся, как стекло
-			Rift.floor(at, wide * 1.35, { n = 10, life = 1.2, wide = 0.75, hole = 0.3, tint = BLUE })
+			Rift.floor(at, wide * 1.5, { n = LOW and 10 or 14, life = 1.8, wide = 0.75, hole = 0.3, tint = BLUE })
 			do
 				local back = at - lens * 5 * s + V(0, 8.5 * s + lift * (1 - steep), 0) -- из ямы трещина поднимается на её край. Смотрят сверху: остаётся ниже, иначе уйдёт за экран
 				Rift.star(Rift.behind(back), wide * 1.45, { tint = BLUE, life = 0.95, snap = 0.3, panes = 11, push = lens * 12, floor = at.Y + 0.4 })
 			end
-			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 9 or 22, r = wide * 0.55, speed = 34, size = 2.2 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.5, open = true })
+			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 6 or 12, r = wide * 0.55, speed = 34, size = 1.3 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.3, open = true })
 			Swell.dust(at, LOW and 7 or 16, wide * 0.7, 20, 4.4, tint)
-			-- глыбы лежат вокруг, пока земля не сядет
-			Swell.rocks(at + V(0, 1, 0), tint, stuff, { n = LOW and 5 or 11, r = 5 * s, speed = 9, size = 2.4 * s, slab = 0.35, up = { 0.8, 1.6 }, life = 2.9, spin = 4 })
 			Swell.dust(at, LOW and 4 or 9, wide * 1.25, 12, 3.6, tint)
 		end)
 	end
