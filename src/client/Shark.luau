@@ -78,6 +78,19 @@ return function(Fx, kit, lib)
 		end
 		return false
 	end
+	-- ЛУЖИЦА от упавшего куска: растеклась, щели темнеют вместе с коркой, потом она оседает. Гаснуть раньше корки жар не может: сквозь щели видно землю, и выходит футбольный мяч
+	local function puddle(g, size, hot)
+		local pud, lid = hold("pud1", glow(hot)), hold("scabs", COAL, BASALT)
+		local life, rot = rnd(1.5, 1.9), ANG(0, rnd(0, TAU), 0)
+		local base = lie(g, life)
+		Forms.act(life, { pud, lid }, function(t, k)
+			local w = size * (0.25 + 0.75 * out3(t / 0.16)) * (1 - 0.35 * ss(0.78, 1, k))
+			local thin = 1 - ss(0.7, 1, k)
+			Forms.put(pud, CF(base.p + V(0, 0.05, 0)) * rot, V(w, 0.3 * thin, w))
+			Forms.paint(pud, glow(hot * (1 - ss(0.25, 0.85, k))))
+			Forms.put(lid, CF(base.p + V(0, 0.02, 0)) * rot, V(w * 1.08, 0.62 * thin, w * 1.08))
+		end)
+	end
 	-- КУСОК МАГМЫ: чёрные грани, в щелях жар. Тяжёлый, крутится, упал: лепёшка с чёрной коркой и гаснущей серединой
 	local function gob(p, v, size, hot, floor, wake)
 		local form0 = rng:NextInteger(1, 3)
@@ -97,9 +110,7 @@ return function(Fx, kit, lib)
 					crumbs(g + V(0, 2, 0), many(3, 1), size * 0.4, 9, 14, size * 0.5, COAL, BASALT, g.Y)
 					return true
 				else
-					local flat = ANG(0, rnd(0, TAU), 0)
-					Forms.stay("pud1", g + V(0, 0.05, 0), flat, V(size * 1.25, 0.3, size * 1.25), glow(hot - 0.1), 1.3, { grow = 0.1, mat = NEON })
-					Forms.stay("scabs", g + V(0, 0.02, 0), flat, V(size * 1.35, 0.6, size * 1.35), COAL, 1.7, { grow = 0.12, mat = BASALT })
+					puddle(g, size * 1.25, hot - 0.1)
 					return true
 				end
 			end
@@ -764,6 +775,6 @@ return function(Fx, kit, lib)
 		return #list
 	end
 	-- общее с вулканом (Volcano.luau): кусок магмы, вздыбленные блоки, жар, крошка и пыль
-	Shark.kit = { raised = raised, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
+	Shark.kit = { raised = raised, puddle = puddle, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
 	return Shark
 end

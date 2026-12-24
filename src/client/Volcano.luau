@@ -165,8 +165,9 @@ return function(Fx, kit, lib)
 			for k, h in r.parts do
 				local go = ss(0, 0.26, t - r.from - 0.15 * (k - 1))
 				local fall = ss(v.till + 0.35, v.till + 0.85, t)
-				local fat = (0.86 + 0.17 * go) * wide * (1 - 0.25 * fall)
-				Forms.put(h, go > 0 and CF(spot - V(0, H * 0.7 * fall, 0)) * ANG(0, c.turn, 0) or HIDE, V(fat, H * (1 + c.sq) * (0.9 + 0.1 * go), fat))
+				-- вулкан осыпается: застывшие потоки уходят внутрь него раньше, чем он осел, иначе торчат палками
+				local fat = (0.86 + 0.17 * go) * wide * (1 - 0.6 * fall)
+				Forms.put(h, go > 0 and fall < 0.95 and CF(spot - V(0, H * 0.7 * fall, 0)) * ANG(0, c.turn, 0) or HIDE, V(fat, H * (1 + c.sq) * (0.9 + 0.1 * go), fat))
 				Forms.paint(h, glow((0.88 - 0.035 * k + 0.12 * c.flash - 0.12 * ss(E + 0.6, v.till, t)) * (1 - 0.95 * cool)))
 			end
 		end
@@ -393,9 +394,7 @@ return function(Fx, kit, lib)
 					crumbs(g + V(0, 2, 0), many(3, 1), size * 0.4, 9, 14, size * 0.4, COAL, BASALT, g.Y)
 					return true
 				else
-					local flat = ANG(0, rnd(0, TAU), 0)
-					Forms.stay("pud1", g + V(0, 0.05, 0), flat, V(size * 0.7, 0.3, size * 0.7), glow(0.55), 1.3, { grow = 0.1, mat = NEON })
-					Forms.stay("scabs", g + V(0, 0.02, 0), flat, V(size * 0.76, 0.6, size * 0.76), COAL, 1.7, { grow = 0.12, mat = BASALT })
+					lib.puddle(g, size * 0.7, 0.55)
 					return true
 				end
 			end
@@ -434,9 +433,11 @@ return function(Fx, kit, lib)
 		local rot, spin = ANG(rnd(0, TAU), rnd(0, TAU), 0), rnd(-1, 1)
 		Forms.act(life, { h }, function(t, k, dt)
 			p += (V(0, 12 + 26 * math.exp(-1.6 * t), 0) + side * ss(0, 0.6, k)) * dt
-			local z = size * (0.4 + 0.9 * out3(k)) * (1 - ss(0.62, 1, k))
+			local z = size * (0.4 + 1.1 * out3(k))
 			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(z, z * 0.9, z))
-			Forms.paint(h, DARK:Lerp(SMOG, ss(0, 0.35, k)))
+			-- тает дымом, а не сжимается в чёрный шар
+			Forms.paint(h, DARK:Lerp(SMOG, ss(0, 0.3, k)))
+			Forms.fade(h, 0.08 + 0.92 * ss(0.3, 1, k))
 		end)
 	end
 	-- СТОЛБ: тяжёлая лава бьёт из жерла кусок за куском, за ней встаёт чёрный дым
