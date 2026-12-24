@@ -1,4 +1,4 @@
--- МАГМА BRANNOK: живой ком в чёрной корке (slag), лавовый зверь (crawl), жерла на плечах и 12 кусков с неба (rain), молот (forge, катсцена).
+-- МАГМА BRANNOK: рука-пушка (slag, она в Slag.luau), лавовый зверь (crawl), жерла на плечах и 12 кусков с неба (rain), молот (forge, катсцена).
 -- Крупное собрано из форм FxMagmaMesh: плиты корки, под ними светится лава. Капли, лужи и молот из неоновых шаров: рядом они сливаются.
 -- Капли падают по дуге и растекаются. Лужи лежат на блоках и падают вместе с землёй (Fx.Drop).
 -- Время ударов берём из фигур сервера, позу рисует Rig:dance. На телефоне частей вдвое меньше.
@@ -898,6 +898,9 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 
+	-- Slag Shot (рука-пушка) лежит в своём файле
+	local Slag = require(script.Parent.Slag)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup })
+
 	---------------------------------------------------------------------------
 	-- ЗАМАХ
 	local casts = {}
@@ -925,33 +928,7 @@ return function(Fx, part, tween, Blade)
 			end
 		end)
 		if kind == "slag" then
-			rig:dance("slag", wind, dir)
-			if focus then
-				Cine.hold(-5, wind)
-			end
-			-- магма поднимается из земли к кулаку, ком растёт и покрывается чёрной коркой
-			kit.gather(palm(rig, "R", 1.8), 6 * k, wind, WHITE, RED, rig.scale)
-			for j = 1, LOW and 2 or 7 do
-				task.delay(wind * 0.08 * j, function()
-					if alive(rig) then
-						local a = rng:NextNumber(0, TAU)
-						local from = feet + V(math.cos(a) * 2.4 * k, 0.2, math.sin(a) * 2.4 * k)
-						local to = palm(rig, "R", 2)
-						local t = 0.24
-						local d = to - from
-						drop(from, V(d.X / t, d.Y / t + 31 * t, d.Z / t), 0.6 * k, { life = t, hot = 0.7 })
-						Forms.fling("shard" .. (j % 3 + 1), from, V(d.X / t, d.Y / t + 31 * t, d.Z / t), 0.9 * k, SLAB, { mat = BASALT, g = 62, life = t })
-					end
-				end)
-			end
-			clod({ life = wind + 0.02, spin = 3, drip = feet.Y, at = function(t)
-				if t >= wind or not alive(rig) then
-					return nil
-				end
-				local grow = ss(0, wind * 0.8, t)
-				return palm(rig, "R", 1.7 + 1.1 * t / wind), (0.4 + 2.6 * grow) * k, 1 - grow
-			end })
-			Forms.cracks(feet, 5, 3 * k, 1.4, CRUST, ORG)
+			Slag.ready(c, s, wind, heroId, feet, focus)
 		elseif kind == "crawl" then
 			rig:dance("crawl", wind, dir, wind + last.t)
 			c.crawl = newCrawl(rig, s.r, os.clock() + wind * 0.7, os.clock() + wind + last.t, dir)
@@ -1075,56 +1052,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	local function slag(shapes, c, heroId, focus)
-		local s = shapes[1]
-		local rig = c and c.rig
-		local k = math.clamp(s.r / 5.5, 0.8, 2)
-		local to = ground(s.a)
-		local from = alive(rig) and palm(rig, "R", 2.6) or s.a + V(0, 6, 0)
-		local go = (to - from).Magnitude > 0.1 and (to - from).Unit or DOWN
-		splash(from, 7, 12, 0.5 * k, 0.5, to.Y)
-		-- кулак выбил ком: кольцо пара и вспышка
-		Forms.glint(from, 5 * k, WHITE, 0.12)
-		Forms.blow("surge", { core = YEL, color = ORG, life = 0.26, at = function(q)
-			local r = (0.8 + 2.4 * (1 - (1 - q) ^ 2)) * k
-			return kit.look(from + go * 1.5 * q, go) * ANG(PI / 2, 0, 0), V(r, 2.2 * k, r)
-		end })
-		if focus then
-			Cine.punch(4)
-		end
-		-- корка трескается прямо на лету, изнутри лезет свет
-		clod({ life = s.t + 0.05, fire = true, smoke = 0.045, drip = to.Y, spin = 9, at = function(t)
-			local f = t / s.t
-			if f >= 1 then
-				return nil
-			end
-			return from:Lerp(to, f) + V(0, math.sin(f * PI) * 1.6, 0), (2.9 + 0.7 * f) * k, 0.1 + 0.95 * f
-		end })
-		task.delay(s.t, function()
-			local base = lie(to, 1.6)
-			Forms.glint(to + V(0, 1.5, 0), s.r * 2.6, WHITE, 0.14)
-			-- лава встаёт стеной, за ней второй вал, ниже и шире
-			burstWall(base, s.r * 0.35, s.r * 1.15, 10 * k, 0.9)
-			burstWall(base, s.r * 0.2, s.r * 0.65, 13 * k, 0.75, 0.05, true)
-			Forms.blow("surge", { core = YEL, color = ORG, edge = CRUST, edgeTr = 0, life = 0.55, wait = 0.08, at = function(q)
-				local r = s.r * (0.5 + 1.1 * (1 - (1 - q) ^ 2.4))
-				return CF(base.p), V(r, 2.6 * k, r)
-			end })
-			shell(to, 13, 34, 1.3 * k)
-			splash(to, 9, 24, 0.8 * k, 1.1)
-			Forms.cracks(to, 9, s.r * 1.2, 2.6, CRUST, ORG)
-			for i = 1, LOW and 2 or 5 do
-				local a = i * 1.26
-				Forms.puff(to + V(math.cos(a), 0.6, math.sin(a)) * s.r * 0.5, V(math.cos(a), 0.6, math.sin(a)) * 10, 2.2 * k, i % 2 == 0 and FUME or DUSK, { life = 1.1, up = 6, wait = 0.35 })
-			end
-			sparks(to + V(0, 1, 0), 26, 30, 0.45)
-			kit.light(to + V(0, 3, 0), ORG, 40 * k, 6, 0.6)
-			feel(to, 0.9, 0.08, focus)
-			Fx.heroSound(heroId, "h1", to)
-		end)
-		burnPools(shapes, rig, to, heroId)
-	end
-
 	local function crawl(shapes, c, heroId, focus)
 		local last = shapes[#shapes]
 		local rig = c and c.rig
@@ -1293,7 +1220,7 @@ return function(Fx, part, tween, Blade)
 		local c = casts[shapes]
 		casts[shapes] = nil
 		if kind == "slag" then
-			slag(shapes, c, heroId, focus)
+			Slag.burst(shapes, c, heroId, focus)
 		elseif kind == "crawl" then
 			crawl(shapes, c, heroId, focus)
 		elseif kind == "rain" then

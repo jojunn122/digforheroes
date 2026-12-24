@@ -127,21 +127,33 @@ return function(Rig, tools)
 
 	---------------------------------------------------------------------------
 	-- BRANNOK (Legendary): ходячий вулкан. Замах почти незаметен: голова вниз, плечо проседает, кулак закрывается. Потом один короткий удар всем весом
-	-- Slag Shot
-	function DANCES.slag(w, _, self)
-		local coil = { y = -0.26, z = 0.12, lean = 0.12, head = -0.3, tw = -0.62, aR = -0.55, oR = 0.22, eR = 1.75, iR = 0.2, aL = 0.4, oL = 0.18, eL = 0.8, iL = 0.35, lL = 0.22, lR = -0.32, sL = 0.17, sR = 0.2, heat = 1 }
-		local blow = { y = -0.4, z = -1.0, lean = 0.5, head = -0.1, tw = 0.82, aR = 1.42, oR = -0.12, eR = 0, iR = 0, xR = 0.7, aL = -0.5, oL = 0.28, eL = 1.2, iL = 0.2, lL = 0.95, lR = -0.75, sL = 0.16, sR = 0.2, heat = 1 }
+	-- Slag Shot: одна рука, один выстрел. Левая просто висит, правая и оплывает, спокойно поднимается пушкой и замирает на цели.
+	-- Отдача сдвигает его на полшага, на взрыв он не вздрагивает. Потом опускает руку и одним движением стряхивает корку. e.pitch: наклон ствола к цели
+	function DANCES.slag(w, e, self)
+		local p = math.clamp(e and e.pitch or -0.2, -1.3, 0.95)
+		local A = PI / 2 + p
+		-- целится вниз: чуть наклонился и смотрит туда же
+		local bow = math.max(0, -p)
+		local body = { y = -0.1, lean = 0.02 + 0.1 * bow, head = -0.06 - 0.3 * bow, tw = -0.26, aL = -0.24, oL = 0.1, eL = 0.18, iL = 0.2, lL = 0.2, lR = -0.24, sL = 0.12, sR = 0.16, heat = 1 }
+		local aim = with(body, { aR = A, oR = 0.32, eR = 0, iR = 0, xR = 0 })
+		local kick = with(aim, { y = -0.2, z = 0.95, lean = -0.2 + 0.1 * bow, head = 0.02 - 0.25 * bow, tw = -0.5, aR = A + 0.42, oR = 0.36, lL = 0.62, lR = -0.5, sR = 0.2 })
+		local calm = with(aim, { y = -0.16, z = 0.8, lean = -0.03 + 0.08 * bow, tw = -0.2, lL = 0.42, lR = -0.4, sR = 0.18 })
 		return dance({
-			chain = "arm", hit = w, tool = "fistR", quiet = true, free = w + 0.5, hits = { { w, 0.12, 2 } }, steps = { { w - 0.015, "L", 2 } }, mag = { w * 0.45, w + 0.5, "R" },
-			smear = { { w - 0.05, w + 0.06, "fistR", "FFE08A", "FF4A0E", 1.6 } },
+			chain = "arm", hit = w + 0.05, tool = "fistR", quiet = true, free = w + 0.5, hits = { { w + 0.05, 0.08, 1.8 } }, steps = { { w + 0.07, "R", 1.6 } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.5, { y = -0.12, lean = 0.08, head = -0.42, tw = -0.3, aR = -0.12, oR = 0.18, eR = 0.9, iR = 0.3, aL = 0.12, oL = 0.17, eL = 0.4, iL = 0.35, lL = 0.08, lR = -0.12, sL = 0.14, sR = 0.15, heat = 0.7 }, "slow"),
-			K(w - 0.07, coil, "slow"),
-			K(w, blow, "snap"),
-			K(w + 0.12, with(blow, { tw = 0.86, lean = 0.53, xR = 0.45 }), "hold"),
-			K(w + 0.45, with(blow, { y = -0.36, tw = 0.74, lean = 0.42, head = 0.02, aR = 1.32, eR = 0.12, xR = 0 }), "slow"),
-			K(w + 1.15, stand(self), "slow"),
+			-- рука повисла чуть в сторону, с неё капает
+			K(w * 0.34, with(body, { aR = 0.3 + 0.12 * A, oR = 0.42, eR = 0.12, iR = 0.1, tw = -0.24, head = -0.2, roll = -0.03, heat = 0.7 }), "slow"),
+			K(w - 0.08, aim, "slow"),
+			K(w, with(aim, { lean = aim.lean + 0.03 }), "hold"),
+			K(w + 0.05, kick, "snap"),
+			K(w + 0.13, with(kick, { z = 1.0, aR = A + 0.38 }), "hold"),
+			K(w + 0.34, calm, "slow"),
+			K(w + 0.82, with(calm, { lean = calm.lean - 0.02 }), "hold"),
+			-- опустил, взмахнул кистью в сторону: корка осыпалась
+			K(w + 1.06, with(body, { z = 0.5, aR = 0.5, oR = 0.2, eR = 0.75, iR = 0.5, tw = 0.05, head = -0.25, heat = 0.6 }), "slow"),
+			K(w + 1.2, with(body, { z = 0.4, aR = 0.25, oR = 0.62, eR = 0.05, iR = 0, tw = -0.28, head = -0.1, heat = 0.4 }), "out"),
+			K(w + 1.7, stand(self), "slow"),
 		})
 	end
 	-- Molten Crawl: просто оседает, не сгибаясь. Вылетает из лужи одним восходящим ударом

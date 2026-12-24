@@ -5,7 +5,7 @@ local luau = require("@lune/luau")
 local E = { now = 0, errors = {}, log = {} }
 local Inst, V3 = roblox.Instance, roblox.Vector3
 local RCF = roblox.CFrame
-local CF = { new = RCF.new, Angles = RCF.Angles, lookAt = function(a, b, up)
+local CF = { new = RCF.new, Angles = RCF.Angles, fromAxisAngle = RCF.fromAxisAngle, lookAt = function(a, b, up)
 	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
 	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
 end, fromMatrix = function(a, x, y, z)

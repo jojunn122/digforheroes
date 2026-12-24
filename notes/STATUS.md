@@ -1,6 +1,6 @@
 # Состояние
 
-Обновлено: 2026-12-24, Claude (основа для новых скиллов Hodrek и Brannok в ветке `claude/elegant-bardeen-ngfxjf`)
+Обновлено: 2026-12-24, Claude (проба Slag Shot в ветке `claude/tender-thompson-cq2quq`, ждёт правок владельца)
 
 Связано: [[DECISIONS]], [[LOG]]
 
@@ -9,7 +9,7 @@
 Hodrek и Brannok, образы и правила в [[DECISIONS]]:
 
 - [ ] Проба: Hodrek Q Skybreaker, гигантский кулак из осколков неба (отдельный чат)
-- [ ] Проба: Brannok Q Slag Shot, рука-пушка (отдельный чат)
+- [ ] Проба: Brannok Q Slag Shot, рука-пушка. Сделана в ветке `claude/tender-thompson-cq2quq` (`src/client/Slag.luau`, формы `FxSlagMesh`), **владелец ещё не смотрел**. Прошли `magma fx` и `motion Brannok`. После его «принял»: `python3 tests/all.py --bot --hero Brannok` и разбор в `hero-effects/references`
 - [ ] После правок владельца: Hodrek E и R, Brannok E и R
 
 Владелец: «начало новой эры». Старые эффекты «вау» переделываем по одному скиллу, образцы и правила в `.claude/skills/hero-effects`. Скилл можно заменить новым, если так выйдет лучше.

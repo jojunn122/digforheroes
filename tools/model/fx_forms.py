@@ -1681,6 +1681,216 @@ add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 
 flush("FxGravityMesh", "камни и куски куба, плиты, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
 
 
+# ============================================================= SLAG SHOT (Brannok): рука-пушка из гранёных пластин, ядро, вздутая земля, лужа с коркой
+def cells(rim, pts):
+    """многоугольник rim, разбитый на куски вокруг точек pts. Куски сходятся точно"""
+    out = []
+    for i, (px, pz) in enumerate(pts):
+        poly = rim[:]
+        for j, (qx, qz) in enumerate(pts):
+            if i != j and poly:
+                poly = clip(poly, qx - px, qz - pz, (qx * qx + qz * qz - px * px - pz * pz) / 2)
+        clean = [p for a, p in enumerate(poly) if math.dist(p, poly[a - 1]) > 0.03]
+        out.append(clean)
+    return out
+
+
+def wound(poly):
+    """обход, при котором нормаль (вдоль, поперёк) смотрит наружу: дальше объём чинит solid"""
+    return poly if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) > 0 else poly[::-1]
+
+
+def slate(poly, lay, inset, top, waist, low, peak=0.0):
+    """гранёная пластина. lay(u, v, высота) -> точка. Верх уже краёв, середина чуть выше: грани ловят свет по-разному"""
+    poly = wound(poly)
+    n = len(poly)
+    cu, cv = sum(p[0] for p in poly) / n, sum(p[1] for p in poly) / n
+    to = lambda k, h: [lay(cu + (u - cu) * k, cv + (v - cv) * k, h) for u, v in poly]
+    a, b, c = to(inset, top), to(1, waist), to(0.97, low)
+    ca, cc = lay(cu, cv, top + peak), lay(cu, cv, low)
+    t = []
+    for j in range(n):
+        k = (j + 1) % n
+        t += [(ca, a[j], a[k]), (cc, c[k], c[j]), (a[j], b[j], b[k]), (a[j], b[k], a[k]), (b[j], c[j], c[k]), (b[j], c[k], b[k])]
+    return solid(t)
+
+
+def bar(tris, lift=0.0):
+    """один брусок по размеру куска: вид без Mesh API"""
+    lo, hi = [min(p[i] for t in tris for p in t) for i in range(3)], [max(p[i] for t in tris for p in t) for i in range(3)]
+    x, y = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2 + lift
+    return [(x, y, hi[2] - (hi[2] - lo[2]) * 0.06, x, y, lo[2] + (hi[2] - lo[2]) * 0.06, (hi[0] - lo[0]) * 0.8, (hi[1] - lo[1]) * 0.85)]
+
+
+# ------------------------------------------------------------- ПУШКА: ноль в локте, ствол вдоль -Z. Пластины не касаются руки (внутри радиус 0.72)
+BARREL = [(0.25, 0.86), (-0.1, 0.96), (-0.8, 1.02), (-1.4, 0.98), (-1.9, 1.04), (-2.4, 1.24)]
+
+
+def barrel(z):
+    for (z0, r0), (z1, r1) in zip(BARREL, BARREL[1:]):
+        if z >= z1:
+            return r0 + (r1 - r0) * min(1, max(0, (z0 - z) / (z0 - z1)))
+    return BARREL[-1][1]
+
+
+def cannon():
+    rnd = random.Random(23)
+    rows, k = ((-0.05, 4, 0.0), (-0.85, 5, 0.5), (-1.75, 6, 0.15)), 0
+    pts = []
+    for z, n, ph in rows:
+        for i in range(n):
+            pts.append((TAU * (i + ph + rnd.uniform(-0.16, 0.16)) / n, z + rnd.uniform(-0.16, 0.16)))
+    wide = 0.98       # радиус развёртки: угол в ту же меру, что и длина
+    flat_ = [(a * wide, z) for a, z in pts]
+    round_ = TAU * wide
+    for i, (u, v) in enumerate(flat_):
+        rim = [(u - 2.2, -2.45), (u + 2.2, -2.45), (u + 2.2, 0.25), (u - 2.2, 0.25)]
+        near = [(u, v)] + [(q + s * round_, w) for j, (q, w) in enumerate(flat_) for s in (-1, 0, 1) if (j != i or s) and abs(q + s * round_ - u) < 3.6]
+        poly = cells(rim, near)[0]
+        cu, cv = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        poly = [(cu + (a - cu) * 0.95, cv + (b - cv) * 0.95) for a, b in poly]
+        fat = rnd.uniform(-0.02, 0.09)
+        def lay(a, z, h):
+            r = 0.72 + (barrel(z) + fat - 0.72) * h
+            return (cos(a / wide) * r, sin(a / wide) * r, z)
+        k += 1
+        tris = slate(poly, lay, 0.82, 1.0, 0.6, 0.0, 0.2)
+        add(f"gun{k}", tris, simple=bar(tris))
+    # зубья губы: толстые клыки камня вокруг жерла
+    for i in range(7):
+        a, w, tip = TAU * (i + 0.3 + rnd.uniform(-0.05, 0.05)) / 7, rnd.uniform(0.41, 0.43), rnd.uniform(0.26, 0.55)
+        P = lambda da, r, z, a=a: (cos(a + da) * r, sin(a + da) * r, z)
+        rows_ = [[P(-w, 0.88, -2.05), P(0, 0.85, -2.05), P(w, 0.88, -2.05), P(w * 0.9, 1.26, -2.0), P(-w * 0.9, 1.26, -2.0)],
+                 [P(-w, 0.95, -2.5), P(0, 0.92, -2.5), P(w, 0.95, -2.5), P(w * 0.88, 1.46, -2.4), P(-w * 0.88, 1.46, -2.4)],
+                 [P(-w * 0.75, 1.04, -2.45 - tip), P(0, 1.0, -2.45 - tip * 1.1), P(w * 0.66, 1.04, -2.45 - tip * 0.9), P(w * 0.5, 1.33, -2.38 - tip * 0.9), P(-w * 0.58, 1.33, -2.38 - tip)]]
+        tris = skin(rows_)
+        k += 1
+        add(f"gun{k}", tris, simple=bar(tris))
+    return k
+
+
+GUN = cannon()
+# жар внутри: чаша, видна в щелях и с дула. Она же оплывшая рука, пока пластин ещё нет
+ring_ = lambda r, z, n=12, wob=0.0: [(cos(TAU * j / n) * r * (1 + wob * sin(j * 2.6 + z * 5)), sin(TAU * j / n) * r * (1 + wob * sin(j * 2.6 + z * 5)), z) for j in range(n)]
+add("bore1", skin([ring_(0.5, 0.3), ring_(0.74, 0.1, wob=0.07), ring_(0.8, -0.4, wob=0.09), ring_(0.76, -0.9, wob=0.1), ring_(0.84, -1.4, wob=0.08), ring_(0.86, -1.9, wob=0.05), ring_(0.95, -2.4), ring_(0.86, -2.4), ring_(0.6, -1.95), ring_(0.05, -1.8)]), simple=[(0, 0, 0.3, 0, 0, -2.0, 1.5, 1.5)])
+
+# рука оплыла: комковатый наплыв от локтя до кисти, снизу тяжелее
+add("melt1", skin([[(cos(TAU * j / 10) * r * (1 + 0.13 * sin(j * 1.9 + z * 4)), (sin(TAU * j / 10) - 0.18 * sin(-z * 2.4)) * r * (1 + 0.11 * sin(j * 2.7 - z * 5)), z) for j in range(10)]
+                   for z, r in ((0.3, 0.42), (0.05, 0.62), (-0.3, 0.74), (-0.65, 0.6), (-1.0, 0.72), (-1.35, 0.82), (-1.7, 0.66), (-2.0, 0.42), (-2.15, 0.1))]), simple=[(0, 0, 0.2, 0, 0, -1.9, 1.35, 1.35)])
+
+
+# ------------------------------------------------------------- ЯДРО: чёрный гранёный камень, каждая грань отдельной плитой, в щелях жар. Диаметр 1
+def shot(seed):
+    r = random.Random(seed)
+    body = block(0.5, -0.5, 0.5, 0.5)
+    for i in range(16):
+        h = 1 - 2 * (i + 0.5) / 16
+        a, w = i * 2.4 + r.uniform(-0.3, 0.3), math.sqrt(1 - h * h)
+        body = halves(body, UNIT((cos(a) * w, h, sin(a) * w)), 0.45 + r.uniform(-0.02, 0.03))
+    out, seg = [], []
+    for f in body:
+        if len(f) < 3:
+            continue
+        m = [sum(p[i] for p in f) / len(f) for i in range(3)]
+        far = max(math.dist(p, m) for p in f)
+        if far < 0.12:
+            continue
+        lift, n = r.uniform(1.0, 1.07), len(f)
+        to = lambda k, h: [tuple((m[i] + (p[i] - m[i]) * k) * h for i in range(3)) for p in f]
+        a, b, c = to(0.76, lift), to(0.9, lift * 0.955), to(0.8, 0.8)
+        ma, mc = tuple(q * lift * 1.02 for q in m), tuple(q * 0.8 for q in m)
+        t = []
+        for j in range(n):
+            q = (j + 1) % n
+            t += [(ma, a[j], a[q]), (mc, c[q], c[j]), (a[j], b[j], b[q]), (a[j], b[q], a[q]), (b[j], c[j], c[q]), (b[j], c[q], b[q])]
+        out += solid(t)
+        seg.append((*(q * 0.78 for q in m), *(q * 1.02 for q in m), far * 1.35, far * 1.35))
+    return out, seg
+
+
+tris, seg = shot(6)
+add("iron1", tris, simple=seg)
+
+
+# ------------------------------------------------------------- ВЗДУТАЯ ЗЕМЛЯ: неровный круг, расколотый на плиты. Верх на нуле, радиус 1. Середины нет: туда вошло ядро
+def blister():
+    r = random.Random(41)
+    rim = [(cos(TAU * i / 15) * q, sin(TAU * i / 15) * q) for i, q in enumerate([r.uniform(0.84, 1.04) for _ in range(15)])]
+    pts = [(0, 0)] + [(cos(TAU * (i + r.uniform(-0.2, 0.2)) / 5) * 0.42, sin(TAU * (i + r.uniform(-0.2, 0.2)) / 5) * 0.42) for i in range(5)]
+    pts += [(cos(TAU * (i + 0.4 + r.uniform(-0.22, 0.22)) / 9) * 0.8, sin(TAU * (i + 0.4 + r.uniform(-0.22, 0.22)) / 9) * 0.8) for i in range(9)]
+    k = 0
+    for poly in cells(rim, pts)[1:]:
+        thick, high = r.uniform(0.75, 1.1), r.uniform(-0.05, 0.07)
+        tris = slate(poly, lambda u, v, h: (u, h, v), 0.9, high, -0.07, -0.3 * thick, 0.03)
+        k += 1
+        add(f"blis{k}", tris, simple=bar(tris))
+    return k
+
+
+BLIS = blister()
+# лава под плитами: пологий бугор, высота 1 - r * r, как у вздутой земли
+add("dome1", skin([[(cos(TAU * j / 14) * r, (1 - r * r) * (1 + 0.05 * sin(j * 2.6 + r * 9)), sin(TAU * j / 14) * r) for j in range(14)] for r in (1.0, 0.86, 0.66, 0.42, 0.16)]), simple=[(-0.7, 0.2, 0, 0.7, 0.2, 0, 1.2, 0.4), (-0.4, 0.55, 0, 0.4, 0.55, 0, 0.8, 0.6)])
+
+
+# ------------------------------------------------------------- ЛУЖА: контур кляксой, корка кусками. Радиус 1, куски лежат на нуле
+def puddle():
+    r = random.Random(77)
+    rim = [(cos(TAU * i / 18) * q, sin(TAU * i / 18) * q) for i, q in enumerate([0.88 + 0.1 * sin(i * 1.05 + 1) + r.uniform(-0.05, 0.05) for i in range(18)])]
+    flat2 = lambda u, v, h: (u, h, v)
+    tris = slate(rim, flat2, 0.93, 0.5, 0.2, -0.5, 0.0)
+    add("pud1", tris, simple=[(-0.78, 0, 0, 0.78, 0, 0, 1.1, 1), (0, 0, -0.78, 0, 0, 0.78, 1.1, 0.9)])
+    pts = [(0.04, -0.05)] + [(cos(TAU * (i + r.uniform(-0.2, 0.2)) / 5) * r.uniform(0.58, 0.68), sin(TAU * (i + r.uniform(-0.2, 0.2)) / 5) * 0.62) for i in range(5)]
+    k, whole, seg, mids_ = 0, [], [], []
+    for poly in cells(rim, pts):
+        cu, cv = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        poly = [(cu + (a - cu) * 0.9, cv + (b - cv) * 0.9) for a, b in poly]
+        tris = slate(poly, flat2, 0.8, 0.5 + r.uniform(-0.12, 0.3), 0.1, -0.5, 0.12)
+        k += 1
+        add(f"scab{k}", tris, simple=bar(tris))
+        whole += tris
+        seg += bar(tris)
+    add("scabs", whole, simple=seg)
+    return k
+
+
+SCAB = puddle()
+
+
+# ------------------------------------------------------------- ВСПЛЕСК: лава густая, низкие толстые пальцы с каплей на конце, валятся наружу. Радиус 1, высота 1
+def gush(name, seed, n, thin):
+    r = random.Random(seed)
+    tris, seg = [], []
+    wall = []
+    for i in range(24):
+        a, h = TAU * i / 24, 0.2 + 0.1 * sin(i * 1.7) * (1 - thin)
+        wall.append([(cos(a) * q, y, sin(a) * q) for q, y in ((0.62, -0.05), (0.7, h), (0.84, h * 1.15), (0.92, -0.05))])
+    tris += skin(wall, close=True)
+    for i in range(n):
+        a, h, o = TAU * (i + r.uniform(-0.25, 0.25)) / n, r.uniform(0.5, 1.0), r.uniform(0.16, 0.42)
+        side = r.uniform(-0.12, 0.12)
+        def path(u, a=a, h=h, o=o, side=side):
+            q = 0.76 + o * u * u
+            return (cos(a + side * u * u) * q, h * (1 - (1 - u) ** 1.8), sin(a + side * u * u) * q)
+        w = r.uniform(0.13, 0.19) * (1 - 0.35 * thin)
+        out = lambda u, a=a: (cos(a), 0.3, sin(a))
+        # снизу широко, посередине шея, на конце тяжёлая капля
+        tris += loft(path, lambda u, w=w: w * (1.35 * (1 - u) ** 1.4 + 0.42 + 0.62 * math.exp(-((u - 0.86) / 0.13) ** 2)) * (1 if u < 0.97 else 0.35), out=out, flat=0.8, n=7, k=6)
+        seg.append((*path(0), *path(0.95), w * 2, w * 1.7))
+    for i in range(8):
+        a, b = TAU * i / 8, TAU * (i + 1) / 8
+        seg.append((cos(a) * 0.78, 0.08, sin(a) * 0.78, cos(b) * 0.78, 0.08, sin(b) * 0.78, 0.26, 0.3))
+    add(name, tris, simple=seg)
+
+
+gush("gush1", 5, 10, 0.0)
+gush("gush2", 9, 8, 0.7)
+
+# ------------------------------------------------------------- ТЯЖЁЛАЯ КАПЛЯ: голова впереди (-Z), хвост тянется назад. Длина 1, толщина 1
+add("gob1", spindle([(-0.5, 0.0), (-0.44, 0.26), (-0.3, 0.45), (-0.14, 0.48), (0.04, 0.32), (0.22, 0.15), (0.5, 0.0)], 7), simple=[(0, 0, -0.46, 0, 0, 0.0, 0.8, 0.8), (0, 0, 0, 0, 0, 0.45, 0.3, 0.3)])
+
+flush("FxSlagMesh", "рука-пушка, ядро, вздутая земля, лужа с коркой", f"-- сколько кусков у пушки (последние семь: зубья губы), у вздутой земли и у корки лужи\ngun = {GUN}, blis = {BLIS}, scab = {SCAB},")
+
+
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
 # ------------------------------------------------------------- НЕБО: паутина в плоскости XY, радиус 1, середина продавлена в -Z. glass1..N: осколки, rent1: темнота за ними, net1: светлые трещины
 def sky():
