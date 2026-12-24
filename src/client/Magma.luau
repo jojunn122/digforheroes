@@ -780,9 +780,7 @@ return function(Fx, part, tween, Blade)
 		end, wait)
 	end
 
-	-- Slag Shot (рука-пушка) лежит в своём файле
-	local Slag = require(script.Parent.Slag)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup })
-	-- Molten Crawl (магма-акула) тоже
+	-- Molten Crawl (магма-акула) лежит в своём файле
 	local Shark = require(script.Parent.Shark)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie })
 	-- Dozen Cinders (растущий вулкан) тоже. Куски магмы и вздыбленные блоки у него общие с акулой
 	local Volcano = require(script.Parent.Volcano)(Fx, kit, {
@@ -794,6 +792,12 @@ return function(Fx, part, tween, Blade)
 				return true
 			end, sec)
 		end,
+	})
+
+	-- Slag Shot (рука-пушка) тоже
+	local Slag = require(script.Parent.Slag)(Fx, kit, {
+		part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup,
+		raised = Shark.kit.raised, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
 	})
 
 	---------------------------------------------------------------------------
@@ -814,7 +818,7 @@ return function(Fx, part, tween, Blade)
 		if focus and not lite then
 			-- вокруг темнеет, магма остаётся яркой
 			-- у акулы и вулкана своя ночь, а герой должен быть виден, пока тает
-			Cine.dim((kind == "crawl" or kind == "rain") and 0.25 or 1, math.max(0.5, math.min(wind, 0.8)))
+			Cine.dim((kind == "crawl" or kind == "rain" or kind == "slag") and 0.25 or 1, math.max(0.5, math.min(wind, 0.8)))
 		end
 		local last = shapes[#shapes]
 		local cool = kind == "slag" and wind + 0.8 or kind == "forge" and wind + 2.4 or wind + (kind == "rain" and 2.6 or last.t + 0.8)

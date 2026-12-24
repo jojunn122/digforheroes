@@ -1,24 +1,27 @@
--- SLAG SHOT (Brannok): рука от локтя оплывает магмой и застывает короткой чёрной пушкой. Один выстрел, тяжёлое гранёное ядро уходит в землю,
--- земля вздувается раскалённым пузырём и лопается: плиты в стороны, пять самых больших кусков лавы падают и становятся лужами, лужи остывают от края к середине.
--- Магма тут не горит, а давит изнутри: ни языков пламени, ни высокого столба (он у вулкана в R), ни рыжего света на всю землю. Жар виден только в щелях камня.
--- ready: замах и пушка (она живёт сама и осыпается в конце), burst: выстрел, ядро, пузырь, взрыв и лужи. Время: S.slagFly полёт вместе с пузырём, S.SlagSwell сам пузырь, S.PoolStart куски долетели.
--- Формы из FxSlagMesh: gunN (пластины ствола, последние семь зубья), bore1 (жар внутри), iron1 (ядро), blisN (плиты земли), pud1 и scabN (лужа и её корка), gush1, 2 (низкий всплеск), gob1 (капля с хвостом).
+-- SLAG SHOT (Brannok): из руки вытекает раскалённый ствол, чёрные плиты нагоняют его и смыкаются в пушку ростом с самого героя. Один выстрел: огромное чёрное ядро уходит в землю,
+-- земля встаёт, из неё раздувается пузырь в чёрной корке. Плиты расходятся, в швах белеет жар, бьют лучи, и он лопается: вспышка, волна блоков, пять глыб летят дугой и становятся лужами.
+-- Магма тут не горит, а давит изнутри: ни языков пламени, ни высокого столба (он у вулкана в R), ни рыжего света на всю землю.
+-- ready: замах и пушка (она живёт сама и осыпается в конце), burst: выстрел, ядро, пузырь, взрыв и лужи. Время: S.slagFly полёт вместе с пузырём, S.SlagSwell сам пузырь, S.PoolStart глыбы долетели.
+-- Формы из FxSlagMesh: gunN (плиты ствола, последняя: заглушка сзади), bore1 (жар внутри), iron1 и ironcore (ядро), cystN и yolk1 (плиты пузыря и жар в нём), scabN (корка лужи). Глыбы те же, что у вулкана: bombN снаружи, emberN внутри.
 return function(Fx, kit, lib)
 	local Slag = {}
 	local Forms, Light, Cine, Drop = Fx.Forms, Fx.Light, Fx.Cine, Fx.Drop
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local S, Kit = require(Shared.SkillShapes), require(Shared.FxSlagMesh)
 	local ground, flatDir, alive, hold, ss, out3, drop, lie = lib.ground, lib.flatDir, lib.alive, lib.hold, lib.ss, lib.out3, lib.drop, lib.lie
+	-- общее с акулой и вулканом
+	local glow, crumbs, dust, gob, heave, puddle, raised = lib.glow, lib.crumbs, lib.dust, lib.gob, lib.heave, lib.puddle, lib.raised
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON, BASALT = Enum.Material.Neon, Enum.Material.Basalt
 	local hex = Color3.fromHex
 	local WHITE, YEL, ORG, RED, WINE, COAL = hex("FFF0B4"), hex("FFC23A"), hex("FF6A14"), hex("D42A08"), hex("5E0F06"), hex("1B1313")
-	local STONES = { hex("2C2322"), hex("372B29"), hex("231B1B") }
-	local HOTSTONE = hex("6B1A0C") -- земля, которую прожгло снизу
-	local FUME, ASH = hex("6A5B54"), hex("3B3230")
+	local STONES = { hex("1F1716"), hex("261C1B"), hex("191212") }
+	local FUME, ASH, DARK = hex("6A5B54"), hex("3B3230"), hex("1C0705")
 	local LOW = kit.QUALITY < 1
 	local TAU, HIDE = math.pi * 2, CF(0, 1e4, 0)
-	local GUN, TEETH, BLIS, SCAB = Kit.gun, 7, Kit.blis, Kit.scab
+	local GUN, CYST, SCAB = Kit.gun, Kit.cyst, Kit.scab
+	local LONG = 7.2 -- от кисти до дула, в размерах героя
+	local SIZE = 1.05
 	local rng = Random.new()
 
 	---------------------------------------------------------------------------
@@ -31,18 +34,6 @@ return function(Fx, kit, lib)
 	end
 	local function round(a)
 		return V(math.cos(a), 0, math.sin(a))
-	end
-	-- жар: 0 чёрный камень, 0.25 тёмно-красный, 0.5 красный, 0.7 оранжевый, 0.88 жёлтый, 1 жёлто-белый
-	local STEPS = { { 0, COAL }, { 0.25, WINE }, { 0.5, RED }, { 0.7, ORG }, { 0.88, YEL }, { 1, WHITE } }
-	local function glow(k)
-		k = math.clamp(k, 0, 1)
-		for i = 2, #STEPS do
-			local a, b = STEPS[i - 1], STEPS[i]
-			if k <= b[1] then
-				return a[2]:Lerp(b[2], (k - a[1]) / (b[1] - a[1]))
-			end
-		end
-		return WHITE
 	end
 	-- сделать позже по часам кадров: на стоп-кадре ждёт вместе со всем эффектом
 	local function after(sec, fn)
@@ -57,32 +48,14 @@ return function(Fx, kit, lib)
 	local function me(rig)
 		return alive(rig) and rig.frames.root * Vector3.zero or nil
 	end
-	local function shade(color)
-		return color:Lerp(rng:NextNumber() < 0.4 and Color3.new(1, 1, 1) or COAL, rnd(0, 0.16))
-	end
-	-- крошка: камешки летят и падают
-	local function crumbs(pos, n, speed, size, color, mat, floor, up)
-		for _ = 1, n do
-			local a = rnd(0, TAU)
-			Forms.fling("cobble" .. rng:NextInteger(1, 3), pos, round(a) * speed * rnd(0.3, 1) + V(0, speed * (up or 0.8) * rnd(0.6, 1.2), 0), size * rnd(0.5, 1.4), shade(color), { mat = mat, g = 85, floor = floor, life = rnd(0.5, 0.85) })
-		end
-	end
-	-- прожжённое место: чёрная клякса, в середине гаснет капля жара
-	local function scorch(at, size, life)
-		local rot = ANG(0, rnd(0, TAU), 0)
-		Forms.stay("pud1", at + V(0, 0.02, 0), rot, V(size, 0.16, size), COAL, life, { grow = 0.12, mat = BASALT })
-		Forms.stay("pud1", at + V(0, 0.05, 0), rot, V(size * 0.55, 0.18, size * 0.55), ORG, life * 0.6, { grow = 0.08, mat = NEON })
+	local function screen(at)
+		local cam = workspace.CurrentCamera
+		local d = cam and flatDir(at - cam.CFrame.Position) or V(0, 0, -1)
+		return d, d:Cross(V(0, 1, 0))
 	end
 	-- пар: прозрачные клубы, а не камни
 	local function steam(pos, n, size, speed)
 		kit.puff(pos, n, { texture = kit.PUFF, color = FUME, color2 = ASH, size = size, size2 = size * 2.6, tr = 0.55, life = 0.8, speed = speed, up = 5 })
-	end
-	-- брызги лавы: густые, оранжевые и красные, без жёлтых искр
-	local function spit(g, n, speed, size, up)
-		for _ = 1, n do
-			local d = round(rnd(0, TAU))
-			drop(g + d * 0.6 + V(0, 0.4, 0), d * speed * rnd(0.3, 1) + V(0, speed * up * rnd(0.6, 1.25), 0), size * rnd(0.6, 1.4), { hot = rnd(0.28, 0.46), floor = g.Y })
-		end
 	end
 	local function feel(pos, shake, stop, focus)
 		Fx.addShake(shake, pos)
@@ -90,32 +63,54 @@ return function(Fx, kit, lib)
 			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + stop)
 		end
 	end
+	local function spit(g, n, speed, size, up)
+		for _ = 1, n do
+			local d = round(rnd(0, TAU))
+			gob(g + d * 0.6 + V(0, 0.4, 0), d * speed * rnd(0.3, 1) + V(0, speed * up * rnd(0.6, 1.25), 0), size * rnd(0.6, 1.4), rnd(0.5, 0.7), g.Y)
+		end
+	end
+	-- КУДА: пузырь ростом с дом. Прицел под ногами: он меньше и встаёт за героем, чтобы не закрыть его
+	local function seat(aim, feet, k)
+		local to = ground(aim)
+		local R = 6 * k
+		local need = R * 0.8 + 2.2
+		if feet and flat(to - feet) < need then
+			R *= 0.8
+			need = R * 0.8 + 2.2
+			local away = screen(feet)
+			local d = V(to.X - feet.X, 0, to.Z - feet.Z)
+			-- сдвигаем только вглубь экрана и ровно настолько, чтобы герой остался перед пузырём
+			local along, side = d:Dot(away), d - away * d:Dot(away)
+			side *= math.min(1, need * 0.6 / math.max(0.01, side.Magnitude))
+			local deep = math.sqrt(math.max(0, need * need - side.Magnitude ^ 2))
+			to = ground(V(feet.X, to.Y, feet.Z) + side + away * math.max(along, deep)) or to
+		end
+		-- в низком туннеле пузырь не лезет в потолок
+		return to, math.min(R, math.max(3, kit.room(to + V(0, 1, 0), 16) * 0.75))
+	end
 
 	---------------------------------------------------------------------------
-	-- ПУШКА. Ноль в локте, ствол вдоль предплечья, под конец доворачивается точно на цель. Работает на скине и на модели: место берём от кисти
+	-- ПУШКА. Ноль в кисти, ствол смотрит в цель. Работает на скине и на модели: место берём от кисти
 	local function newGun(rig, wind, aim, floor)
-		local gun = { shed = wind + 1.0, kick = 0, lit = 0 }
-		local bore, core, melted = hold("bore1", RED), hold("ball1", YEL), hold("melt1", RED)
-		local list, info, hang = { bore, core, melted }, {}, {}
+		local gs = rig.scale * SIZE
+		local gun = { shed = wind + 0.8, kick = 0, lit = 0, floor = floor }
+		local bore, melted = hold("bore1", ORG), hold("melt1", ORG)
+		local eye, rear = Light.board("glow", { bright = 1.6, z = 0.6 }), Light.board("glow", { bright = 1.2, z = 0.2 })
+		local list, info = { bore, melted, eye, rear }, {}
 		for i = 1, GUN do
-			local m, tooth = Forms.mid("gun" .. i), i > GUN - TEETH
+			local m, cap = Forms.mid("gun" .. i), i == GUN
 			local h = hold("gun" .. i, STONES[i % 3 + 1], BASALT)
 			h.free = true
 			table.insert(list, h)
-			-- пластины растут от локтя к дулу, зубья смыкаются последними
-			local far = math.clamp((0.4 - m.Z) / 2.6, 0, 1)
+			-- плиты бегут от кисти к дулу следом за лавой
+			local far = math.clamp((1.4 - m.Z) / 7.4, 0, 1)
 			info[i] = {
-				h = h, name = "gun" .. i, m = m, out = V(m.X, m.Y, 0).Unit, tooth = tooth, stone = STONES[i % 3 + 1],
-				born = wind * (tooth and 0.66 + 0.02 * (i % 3) or 0.16 + 0.36 * far + rnd(0, 0.07)), len = wind * (tooth and 0.17 or 0.24),
-				fall = 0.3 * (1 - far) + rnd(0, 0.07), turn = rnd(-1.2, 1.2),
+				h = h, name = "gun" .. i, m = m, out = cap and V(0, 0, 1) or V(m.X, m.Y, 0).Unit, stone = STONES[i % 3 + 1], far = far,
+				born = wind * (cap and 0.3 or 0.2 + 0.42 * far + rnd(0, 0.06)), len = wind * 0.3,
+				fall = 0.42 * (1 - far) + rnd(0, 0.08), turn = rnd(-0.9, 0.9),
 			}
 		end
-		-- тяжёлые капли тянутся вниз с предплечья и отрываются
-		for i = 1, many(4, 2) do
-			hang[i] = { h = hold("gob1", i % 2 == 0 and ORG or RED), t0 = (i - 1) * 0.05, z = -0.5 * i, x = i % 2 == 0 and 0.3 or -0.25 }
-			table.insert(list, hang[i].h)
-		end
-		local dripAt, spots, mine = 0, 0, rig.dancing
+		local dripAt, mine, back = 0, rig.dancing, 0
 		Forms.act(wind + 4, list, function(t, _, dt)
 			if not alive(rig) then
 				return true
@@ -124,43 +119,58 @@ return function(Fx, kit, lib)
 			if rig.dancing ~= mine and t > 0.05 then
 				gun.shed = math.min(gun.shed, t)
 			end
-			local hand = rig.frames.fistR
-			local ax, gs = -hand.UpVector, rig.scale
+			local hand, root = rig.frames.fistR, rig.frames.root
+			local arm = -hand.UpVector
 			local want = aim - hand.Position
-			if want.Magnitude > 1 then
-				local a = math.acos(math.clamp(ax:Dot(want.Unit), -1, 1))
-				local turn = ss(wind * 0.45, wind * 0.9, t) * (1 - ss(gun.shed - 0.3, gun.shed, t)) * math.min(1, 0.4 / math.max(a, 0.01))
-				ax = ax:Lerp(want.Unit, turn).Unit
-			end
-			gun.kick = math.max(0, gun.kick - dt * 5)
-			local kick = gun.kick * gun.kick
-			local cf = CFrame.lookAt(hand.Position, hand.Position + ax, hand.LookVector) * CF(0, 0, (1.0 + 0.5 * kick) * gs)
-			gun.cf, gun.mouth, gun.axis = cf, cf * V(0, 0, -2.7 * gs), ax
-			-- жар: рука плавится, перед выстрелом нутро белеет, потом остывает
+			want = want.Magnitude > 1 and want.Unit or root.LookVector
+			-- круче 60 градусов вниз не смотрит: иначе это столб у ноги, а не пушка
+			local level = V(want.X, 0, want.Z)
+			level = level.Magnitude > 0.1 and level.Unit or flatDir(root.LookVector)
+			local pitch = math.clamp(math.asin(math.clamp(want.Y, -1, 1)), -1.05, 1.2)
+			local goal = level * math.cos(pitch) + V(0, math.sin(pitch), 0)
 			local shed = t - gun.shed
-			gun.lit = math.max(0, gun.lit - dt * 1.3)
-			local melt = ss(0, wind * 0.3, t)
-			local hot = 0.3 + 0.28 * melt + 0.37 * ss(wind * 0.7, wind, t)
+			-- отдача уводит ствол за рукой вбок: он не стоит перед взрывом, и видно его целиком
+			local turn = ss(wind * 0.12, wind * 0.62, t) * (1 - ss(wind + 0.03, wind + 0.24, t))
+			local ax = arm:Lerp(goal, turn)
+			ax = ax.Magnitude > 0.05 and ax.Unit or goal
+			gun.kick = math.max(0, gun.kick - dt * 3.4)
+			local kick = gun.kick * gun.kick
+			-- отдача: ствол вскинуло
+			local right = ax:Cross(V(0, 1, 0))
+			right = right.Magnitude > 0.05 and right.Unit or root.RightVector
+			ax = CFrame.fromAxisAngle(right, 0.3 * kick) * ax
+			-- лава вытекает из кисти стволом
+			local grow = ss(wind * 0.08, wind * 0.6, t) * (1 - ss(0.05, 0.6, shed))
+			local pos = hand.Position + root.RightVector * 0.55 * gs * grow - ax * 1.7 * gs * kick
+			-- дуло не лезет в землю: пушка поднимается вдоль ствола, казённик встаёт над плечом
+			local low = pos.Y + ax.Y * LONG * gs * math.max(grow, 0.3) - (floor + 1.9 * gs)
+			local need = low < 0 and ax.Y < -0.05 and math.min(low / ax.Y, 5.5 * gs) or 0
+			back += (need - back) * (1 - math.exp(-dt * 22))
+			local up = math.abs(ax.Y) > 0.95 and level or V(0, 1, 0)
+			local shake = 0.05 * gs * ss(wind * 0.6, wind, t) * (t < wind and 1 or 0)
+			local cf = CFrame.lookAt(pos, pos + ax, up) * CF(math.sin(t * 91) * shake, math.cos(t * 83) * shake, back)
+			gun.cf, gun.mouth, gun.axis = cf, cf * V(0, 0, -(LONG - 0.2) * gs), ax
+			-- жар: вытек оранжевым, под плитами притих, перед выстрелом швы белеют от кисти к дулу, потом остывает
+			gun.lit = math.max(0, gun.lit - dt * 1.5)
+			local hot = 0.72 - 0.12 * ss(wind * 0.3, wind * 0.6, t) + 0.4 * ss(wind * 0.6, wind * 0.98, t)
 			if t > wind then
-				hot = 0.42 + 0.58 * gun.lit - 0.42 * ss(wind + 0.5, gun.shed + 0.2, t)
+				hot = 0.56 + 0.44 * gun.lit - 0.56 * ss(wind + 0.35, gun.shed + 0.35, t)
 			end
-			local gone = ss(0.18, 0.5, shed)
-			-- сначала рука просто оплыла, потом внутри встаёт гладкое жерло, а наплыв прячется под пластинами
-			local fat = (0.55 + 0.45 * ss(wind * 0.3, wind * 0.6, t)) * (1 - 0.45 * gone)
-			Forms.put(bore, (gone >= 1 or t < wind * 0.3) and HIDE or cf, V(fat, fat, 1 - 0.3 * gone) * gs)
+			Forms.put(bore, grow > 0.02 and cf * CF(0, 0, 1.2 * gs * (1 - grow)) or HIDE, V(0.72 + 0.28 * grow, 0.72 + 0.28 * grow, 0.12 + 0.88 * grow) * gs)
 			Forms.paint(bore, glow(hot))
-			local ooze = (0.62 + 0.42 * melt) * (1 - 0.35 * ss(wind * 0.5, wind * 0.75, t))
-			Forms.put(melted, t > wind * 0.8 and HIDE or cf * CF(0, 0, -0.9 * (1 - melt) * gs), V(ooze * (1 + 0.04 * math.sin(t * 31)), ooze * (1 + 0.05 * math.sin(t * 24)), 0.35 + 0.65 * melt) * gs)
-			Forms.paint(melted, glow(hot - 0.08))
-			for _, g in hang do
-				local u = (t - g.t0) / (wind * 0.36)
-				local z = u > 0 and t < wind * 0.72 and u % 1 or 0
-				local at = cf * V(g.x * gs, 0, g.z * gs)
-				Forms.put(g.h, z > 0 and CFrame.lookAt(at - V(0, (0.45 + 0.75 * z) * gs, 0), at - V(0, 9, 0), ax) or HIDE, V(0.62 - 0.2 * z, 0.62 - 0.2 * z, 0.7 + 1.1 * z) * gs)
+			-- рука от локтя до кисти оплыла
+			local ooze = ss(0, wind * 0.25, t) * (1 - ss(0.2, 0.7, shed))
+			Forms.put(melted, ooze > 0.02 and CFrame.lookAt(hand.Position, hand.Position + arm, hand.LookVector) * CF(0, 0, 1.1 * gs) or HIDE, V(1, 1, 0.8) * (0.4 + 0.75 * ooze) * gs)
+			Forms.paint(melted, glow(0.66 * ooze * (1 - ss(-0.4, 0.4, shed))))
+			-- свет в жерле и в казённике: со спины видно, как он набирает силу
+			local charge = ss(wind * 0.5, wind, t) * (t < wind and 1 or 0) + gun.lit * (t >= wind and 1 or 0)
+			if charge > 0.02 then
+				Light.show(eye, gun.mouth + ax * 0.4 * gs, (4 + 11 * charge) * gs, glow(0.7 + 0.25 * charge), 0.25 + 0.75 * (1 - charge))
+				Light.show(rear, cf * V(0, 0, 1.6 * gs), (2 + 4.5 * charge) * gs, glow(0.62 + 0.2 * charge), 0.35 + 0.65 * (1 - charge))
+			else
+				Light.off(eye)
+				Light.off(rear)
 			end
-			local eye = ss(wind * 0.35, wind * 0.6, t) * (1 - ss(-0.3, 0.1, shed))
-			Forms.put(core, eye > 0 and cf * CF(0, 0, -2.0 * gs) or HIDE, V(1.35 * eye, 1.35 * eye, 0.7) * gs)
-			Forms.paint(core, glow(hot + 0.2))
 			for i, p in info do
 				if p.off then
 					continue
@@ -168,9 +178,10 @@ return function(Fx, kit, lib)
 				if shed >= p.fall then
 					p.off = true
 					Forms.put(p.h, HIDE, Vector3.one)
-					if not LOW or i % 2 == 0 then
-						local at = cf * CF(p.m * gs)
-						Forms.fling(p.name, at.Position, cf:VectorToWorldSpace(p.out) * rnd(1.5, 4) + V(0, rnd(0, 3), 0), V(gs, gs, gs), p.stone:Lerp(ASH, 0.4), { cf = at, mat = BASALT, g = 70, spin = 7, floor = floor, life = rnd(0.55, 0.8) })
+					local at = cf * CF(p.m * gs)
+					Forms.fling(p.name, at.Position, cf:VectorToWorldSpace(p.out) * rnd(1.5, 4) + V(0, rnd(0, 3), 0), V(gs, gs, gs), p.stone, { cf = at, mat = BASALT, g = 70, spin = 5, floor = floor, life = rnd(0.6, 0.9) })
+					if i % many(3, 6) == 0 then
+						crumbs(at.Position, 1, 0.5, 4, 3, 0.5 * gs, COAL, BASALT, floor)
 					end
 					continue
 				end
@@ -178,38 +189,33 @@ return function(Fx, kit, lib)
 				if u <= 0 then
 					continue
 				end
-				-- выдавило из лавы наружу, повернулась и захлопнулась на место
+				-- выдавило из лавы наружу и захлопнуло на место
 				local q = math.min(1, u)
-				local grow = 0.3 + 0.7 * out3(q * 1.3)
-				local off = (p.tooth and 0.55 or 0.75) * math.sin(math.min(1, q) * math.pi) ^ 0.8 * (1 - 0.35 * q) + (p.tooth and 0.06 or 0.18) * kick + 0.05 * ss(-0.35, 0, shed)
-				local lean = (1 - q) ^ 2 * (p.tooth and 1.1 or 0.7) + (p.tooth and 0.03 or 0.09) * kick
+				local size = 0.25 + 0.75 * out3(q * 1.25)
+				-- выстрел раздвигает плиты, волна бежит к дулу
+				local gape = (0.16 + 0.34 * p.far) * kick
+				local off = 0.95 * math.sin(q * math.pi) ^ 0.8 * (1 - 0.4 * q) + gape + 0.07 * charge * (t < wind and 1 or 0) + 0.06 * ss(-0.3, 0, shed)
 				local side = p.out:Cross(V(0, 0, 1))
-				local at = cf * CF((p.m + p.out * off) * gs) * CFrame.fromAxisAngle(side, -lean) * ANG(0, 0, p.turn * (1 - q) ^ 2)
-				Forms.put(p.h, at, V(gs, gs, gs) * grow)
-				Forms.paint(p.h, glow(0.34):Lerp(p.stone, ss(0.3, 1.5, u)))
+				local tilt = side.Magnitude > 0.1 and CFrame.fromAxisAngle(side, -(1 - q) ^ 2 * 0.8 - 0.1 * kick * p.far) or CF()
+				local at = cf * CF((p.m + p.out * off + V(0, 0, 1.2 * (1 - grow) * (t < wind and 1 or 0))) * gs) * tilt * ANG(0, 0, p.turn * (1 - q) ^ 2)
+				Forms.put(p.h, at, V(gs, gs, gs) * size)
+				Forms.paint(p.h, glow(0.34):Lerp(p.stone, ss(0.2, 1, u)))
 			end
-			-- капает: сначала с кисти густо, потом изредка с губы
-			if t >= dripAt and hot > 0.3 and shed < 0 then
-				local early = t < wind * 0.55
-				dripAt = t + (early and many(0.05, 0.12) or many(0.22, 0.4)) * rnd(0.8, 1.3)
-				local at = cf * V(rnd(-0.4, 0.4) * gs, -0.5 * gs, (early and rnd(-2, -0.6) or rnd(-2.7, -1.9)) * gs)
-				local g = ground(at)
-				drop(at, V(rnd(-1, 1), -1, rnd(-1, 1)), rnd(0.24, 0.42) * gs, { hot = 0.38, floor = g.Y, g = 60 })
-				if spots < many(6, 2) and at.Y > g.Y then
-					spots += 1
-					after(math.sqrt(2 * (at.Y - g.Y) / 60), function()
-						scorch(g, rnd(0.45, 0.8) * gs, 1.8)
-						steam(g + V(0, 0.2, 0), 1, 0.5 * gs, 2)
-					end)
+			-- тяжёлые капли падают с руки и ствола и прожигают землю
+			if t >= dripAt and hot > 0.45 and shed < 0 and t < wind + 0.5 then
+				dripAt = t + many(0.07, 0.16) * rnd(0.8, 1.3)
+				local at = cf * V(rnd(-0.8, 0.8) * gs, -1.1 * gs, -rnd(0, 6) * gs * grow)
+				if at.Y > floor + 0.5 then
+					gob(at, V(rnd(-1, 1), -2, rnd(-1, 1)), rnd(0.6, 1.1) * gs, 0.72, ground(at).Y)
 				end
 			end
-			return shed > 0.6
+			return shed > 0.75
 		end)
 		return gun
 	end
 
 	---------------------------------------------------------------------------
-	-- ЛУЖА: упал кусок лавы и растёкся. Каждый кусок лежит на своём блоке и падает вместе с ним. Корка нарастает от края к середине, в конце крошится
+	-- ЛУЖА: глыба упала и растеклась тяжёлой лавой под чёрной коркой. Каждая плита лежит на своём блоке и падает вместе с ним. На каждом ударе плиты подбрасывает, швы вспыхивают, из середины вздувается и лопается пузырь
 	local function newPool(o)
 		local c, turn, r = ground(o.c), ANG(0, rnd(0, TAU), 0), o.r
 		local p = { till = os.clock() + o.life }
@@ -218,16 +224,12 @@ return function(Fx, kit, lib)
 			local e = { hot = h, off = off, d = d, y = g.Y, seed = rnd(0, 9), stone = STONES[rng:NextInteger(1, 3)] }
 			e.drop = Drop.add({ pos = g, move = function(dy)
 				e.y += dy
-			end, land = function(speed)
-				if speed > 16 and not LOW then
-					spit(V(c.X + e.off.X, e.y, c.Z + e.off.Z), 1, 7, 0.4, 1)
-				end
 			end })
 			table.insert(cells, e)
 			return e
 		end
 		if LOW then
-			local e = cell(hold("pud1", RED), Vector3.zero, 0.6, c)
+			local e = cell(hold("pud1", RED), Vector3.zero, 0.3, c)
 			e.lid = hold("scabs", STONES[1], BASALT)
 			list = { e.hot, e.lid }
 		else
@@ -249,83 +251,61 @@ return function(Fx, kit, lib)
 			return p
 		end
 		local mid = cells[1]
-		local warm, core, bub = not LOW and hold("pud1", ORG) or nil, hold("pud1", YEL), (not LOW or o.first) and hold("ball1", YEL) or nil
-		for _, h in { warm or core, warm and core or bub, warm and bub or nil } do
-			table.insert(list, h)
-		end
-		local lamp = o.first and lib.part(Vector3.one * 0.1, CF(c + V(0, 1.4, 0)), RED, 1) or nil
-		local bulb
-		if lamp then
-			bulb = Instance.new("PointLight")
-			bulb.Color, bulb.Range, bulb.Brightness, bulb.Shadows = RED, 11, 0, false
-			bulb.Parent = lamp
-		end
-		local f, tick, pulse, popAt, spot = 0, 0, 0, nil, Vector3.zero
+		local bub, crust = hold("ember1", YEL), hold("bomb1", COAL, BASALT)
+		table.insert(list, bub)
+		table.insert(list, crust)
+		local f, tick, pulse, popAt, spot, rot = 0, 0, 1, nil, Vector3.zero, ANG(0, 0, 0)
 		Forms.act(o.life + 6, list, function(t, _, dt)
 			local over = os.clock() - p.till
 			if over >= 0.75 then
 				for _, e in cells do
 					e.drop.dead = true
 				end
-				if lamp then
-					lamp:Destroy()
-				end
 				return true
 			end
 			-- f: насколько остыла. Лужу погасили раньше срока: корка догоняет быстро, но не рывком
 			f += (math.clamp(1 + over / o.life, 0, 1) - f) * math.min(1, dt * 8)
-			local bye = ss(0.12, 0.7, over)
-			local wide = 0.4 + 0.6 * Forms.over(math.min(1, t / 0.32))
-			pulse = math.max(0, pulse - dt * 2.6)
+			local bye = ss(0.1, 0.7, over)
+			local wide = 0.4 + 0.6 * Forms.over(math.min(1, t / 0.3))
+			pulse *= math.exp(-dt * 5)
 			if math.floor(t / S.BurnTick) > tick and over < -0.2 then
-				-- тик урона: лужа вздулась и лопнула каплями
 				tick += 1
-				pulse, popAt = 1, f < 0.6 and t + 0.2 or popAt
-				spot = round(rnd(0, TAU)) * r * rnd(0.05, 0.3) * (1 - 0.6 * f)
+				pulse = 1
+				if f < 0.8 then
+					popAt = t + 0.26
+					spot = round(rnd(0, TAU)) * r * rnd(0.05, 0.4)
+					rot = ANG(rnd(0, TAU), rnd(0, TAU), 0)
+				end
 			end
+			local heat = (0.74 - 0.3 * f + 0.24 * pulse) * (1 - ss(-0.5, 0.1, over))
 			for _, e in cells do
 				local at = V(c.X + e.off.X * wide, e.y, c.Z + e.off.Z * wide)
-				local cold = LOW and ss(0.04, 0.7, f) or ss(0.02 + 0.74 * (1 - e.d), 0.2 + 0.74 * (1 - e.d), f)
-				local size = r * wide
-				Forms.put(e.hot, CF(at + V(0, 0.03, 0)) * turn, V(size * 1.1, (0.3 + 0.12 * pulse) * (1 - bye), size * 1.1))
-				Forms.paint(e.hot, glow((0.34 + 0.3 * (1 - e.d) + 0.05 * math.sin(t * 3 + e.seed) + 0.16 * pulse) * (1 - (LOW and 0.25 or 0.5) * cold) * (1 - ss(-0.4, 0.15, over))))
-				if cold > 0.02 then
-					local lid = LOW and size or size * (0.35 + 0.65 * cold)
-					Forms.put(e.lid, CF(at + V(0, (LOW and 0.02 + 0.13 * cold or 0.12) + 0.1 * pulse * e.d - 0.1 * bye, 0)) * turn * ANG(0.05 * math.sin(e.seed) * pulse, 0, 0.05 * pulse), V(lid, 0.42 * (0.3 + 0.7 * cold) * (1 - bye), lid) * (1 - 0.3 * bye))
-					Forms.paint(e.lid, glow(0.45):Lerp(e.stone, ss(0.2, 1, cold)))
-				else
-					Forms.put(e.lid, HIDE, Vector3.one)
-				end
-				-- корка треснула: из-под неё сыплется крошка
+				local size = r * wide * (1 - 0.35 * bye)
+				Forms.put(e.hot, CF(at + V(0, 0.04, 0)) * turn, V(size * 1.12, 0.45 * (1 - bye), size * 1.12))
+				Forms.paint(e.hot, glow(heat - 0.14 * e.d + 0.04 * math.sin(t * 3 + e.seed)))
+				-- корка смыкается сразу, как упала глыба: сначала тёмно-красная, потом чёрная
+				local shut = 0.7 + 0.26 * ss(0.05, 0.5, t) + 0.05 * f - 0.05 * pulse
+				local jump = pulse * math.sin(math.min(1, (1 - pulse) * 3) * math.pi) * 0.7
+				Forms.put(e.lid, CF(at + V(0, 0.1 + 0.42 * (1 - e.d) + jump * (1.2 - e.d) - 0.3 * bye, 0)) * turn * ANG(0.16 * math.sin(e.seed) * jump, 0, 0.16 * math.cos(e.seed) * jump), V(size * shut, 0.95 * (1 - bye), size * shut))
+				Forms.paint(e.lid, glow(0.4):Lerp(e.stone, ss(0, 0.45, t)))
 				if over > 0.1 and not e.broke then
 					e.broke = true
-					crumbs(at + V(0, 0.3, 0), many(1, 3), 5, 0.42, e.stone, BASALT, at.Y, 1)
+					crumbs(at + V(0, 0.3, 0), many(1, 2), 0.8, 4, 5, 0.5, COAL, BASALT, at.Y)
 				end
 			end
-			-- раскалённая середина сжимается, пока корка идёт от края
-			local rest = (1 - f) ^ 0.7
-			local at = V(c.X, mid.y, c.Z)
-			if warm then
-				Forms.put(warm, rest > 0.05 and CF(at + V(0, 0.12, 0)) * turn * ANG(0, 1, 0) or HIDE, V(r * 0.62 * rest * wide, 0.2 + 0.1 * pulse, r * 0.62 * rest * wide))
-				Forms.paint(warm, glow(0.62 + 0.12 * pulse - 0.12 * f))
-			end
-			local z = r * (LOW and 0.5 or 0.36) * rest * wide
-			Forms.put(core, rest > 0.08 and CF(at + V(0, LOW and 0.2 + 0.26 * ss(0.04, 0.7, f) or 0.17, 0)) * turn * ANG(0, 2.1, 0) or HIDE, V(z, 0.2 + 0.12 * pulse, z))
-			Forms.paint(core, glow(0.86 + 0.14 * pulse - 0.2 * f))
-			if bub then
-				local u = popAt and 1 - (popAt - t) / 0.2 or 1
-				if u < 1 then
-					local b = math.clamp(r / 3, 0.7, 1.5) * 1.25 * (1 - f) * math.sin(u * 1.5)
-					Forms.put(bub, CF(at + spot + V(0, 0.1, 0)), V(b, b * 0.9, b))
-					Forms.paint(bub, glow(0.6 + 0.3 * u))
-				elseif popAt then
-					popAt = nil
-					Forms.put(bub, HIDE, Vector3.one)
-					spit(at + spot, 1, 7, 0.36, 1.2)
-				end
-			end
-			if bulb then
-				lamp.CFrame, bulb.Brightness = CF(at + V(0, 1.4, 0)), (1 + 0.5 * pulse) * (1 - f) * wide
+			-- пузырь: вздулся сквозь корку, побелел, лопнул
+			local u = popAt and 1 - (popAt - t) / 0.26 or 1
+			if u < 1 then
+				local b = math.clamp(r / 3, 0.7, 1.5) * 2.1 * (1 - 0.5 * f) * math.sin(u * 1.5)
+				local cf = CF(V(c.X, mid.y, c.Z) + spot + V(0, 0.1 + 0.2 * b, 0)) * rot
+				Forms.put(bub, cf, V(b, b, b))
+				Forms.paint(bub, glow(0.6 + 0.36 * u))
+				Forms.put(crust, cf, V(b, b, b) * (0.96 + 0.05 * u))
+			elseif popAt then
+				popAt = nil
+				Forms.put(bub, HIDE, Vector3.one)
+				Forms.put(crust, HIDE, Vector3.one)
+				spit(V(c.X, mid.y, c.Z) + spot, many(2, 1), 8, 0.7, 1.5)
 			end
 		end)
 		return p
@@ -335,156 +315,222 @@ return function(Fx, kit, lib)
 	-- ЗАМАХ
 	function Slag.ready(c, s, wind, heroId, feet, focus)
 		local rig = c.rig
+		local k = math.clamp(s.r / 5.5, 0.8, 2)
 		local stand = rig.frames.root * Vector3.zero
-		local to = ground(s.a)
+		c.seat, c.wide = seat(s.a, feet, k)
+		local to = c.seat
 		-- стреляет почти под себя: смотрит туда же, куда и смотрел
 		if flat(s.a - stand) < 1.2 then
-			c.dir = flatDir(rig.frames.root.LookVector)
+			c.dir = flatDir(to - stand)
 		end
 		-- на сколько опустить или поднять руку
 		local from = rig.frames.torso * V(1.4 * rig.scale, 0.6 * rig.scale, 0)
 		local pitch = math.atan2(to.Y - from.Y, math.max(0.6, flat(to - from)))
 		rig:dance("slag", wind, c.dir, { pitch = pitch })
 		if focus then
-			Cine.hold(-4, wind)
+			Cine.hold(6, wind + s.t)
 		end
-		c.gun = newGun(rig, wind, to, feet.Y)
-		-- пластины сомкнулись
+		c.gun = newGun(rig, wind, to + V(0, 1.5, 0), feet.Y)
+
+		-- под ним плавится земля: чёрная корка, в щелях жар
+		local stay = wind + s.t + 0.7
+		local r, turn, base = 3.6 * math.clamp(rig.scale, 1, 1.6), ANG(0, rnd(0, TAU), 0), lie(feet, stay)
+		local pud, lid = hold("pud1", RED), hold("scabs", COAL, BASALT)
+		Forms.act(stay, { pud, lid }, function(t)
+			local open, gone = out3(t / (wind * 0.9)), ss(stay - 0.4, stay, t)
+			local wide, y = r * open * (1 - 0.35 * gone), -0.7 * gone
+			Forms.put(pud, CF(base.p + V(0, 0.03 + y, 0)) * turn, V(wide, 0.3, wide))
+			Forms.paint(pud, glow((0.4 + 0.3 * open) * (1 - ss(stay - 0.7, stay - 0.1, t))))
+			Forms.put(lid, CF(base.p + V(0, 0.08 + y, 0)) * turn, V(wide * 1.06, 0.6, wide * 1.06))
+		end)
+		-- небо одной плавной кривой: темнеет, пока растёт пушка, темнее всего у пузыря, потом сразу светлеет
+		if focus then
+			local E = wind + s.t
+			Forms.act(E + 1.3, {}, function(t)
+				Cine.night((0.5 * ss(0, wind, t) + 0.12 * ss(E - 0.3, E - 0.05, t)) * (1 - ss(E + 0.2, E + 1.2, t)), 0.1, DARK)
+			end)
+		end
+		-- плиты сомкнулись
 		after(wind * 0.8, function()
 			if alive(rig) then
 				Fx.heroSound(heroId, "k1", feet)
-				crumbs(c.gun.mouth, many(4, 1), 6, 0.3 * rig.scale, STONES[1], BASALT, feet.Y, 0.6)
+				crumbs(c.gun.mouth, many(5, 1), 1.5, 7, 6, 0.7 * rig.scale, COAL, BASALT, feet.Y)
 			end
 		end)
 	end
 
 	---------------------------------------------------------------------------
-	-- ЯДРО: чёрный камень, в трещинах жар, за ним тянется густая лава и отрывается каплями
-	local function shot(from, to, size, sec, floor)
-		local list = { hold("ball1", YEL), hold("iron1", STONES[1], BASALT), hold("ball1", ORG), hold("ball1", RED), not LOW and hold("ball1", RED) or nil }
+	-- ЯДРО: больше героя, чёрное, в швах жар, за ним раскалённый след. Блоки под ним расступаются
+	local function shot(from, to, size, sec, floor, feet)
+		local core, crust = hold("ironcore", YEL), hold("iron1", COAL, BASALT)
+		local tail, tip = Light.line("glow", { bright = 1.7, z = -0.5 }), Light.line("glow", { bright = 2.4 })
 		local d = to - from
 		local go = d.Magnitude > 0.05 and d.Unit or V(0, -1, 0)
-		local high, dripAt, spin = math.min(1.3, d.Magnitude * 0.06), 0, rng:NextUnitVector()
-		local function way(t)
-			local f = math.clamp(t / sec, 0, 1)
-			return from + d * f + V(0, math.sin(f * math.pi) * high, 0)
+		local spin = rng:NextUnitVector()
+		Forms.act(sec + 0.05, { core, crust, tail, tip }, function(t)
+			local f = t / sec
+			local pos = from + d * math.min(1, f) + go * size * 0.55 * math.max(0, f - 1) * sec / 0.05
+			local z = size * (0.55 + 0.45 * ss(0, 0.05, t))
+			local rot = CFrame.fromAxisAngle(spin, 0.6 + t * 7)
+			Forms.put(core, CF(pos) * rot, V(z, z, z))
+			Forms.paint(core, glow(0.88))
+			Forms.put(crust, CF(pos) * rot, V(z, z, z))
+			local long = math.min((pos - from).Magnitude + 1, size * 3.2)
+			Light.put(tail, pos + go * z * 0.3, pos - go * long, z * 1.7, z * 0.5, glow(0.58), 0.05, 1)
+			Light.put(tip, pos + go * z * 0.2, pos - go * long * 0.6, z * 0.9, z * 0.1, glow(0.9), 0, 1)
+		end)
+		-- след по земле: ряды блоков по бокам приподняло
+		local path = V(d.X, 0, d.Z)
+		if path.Magnitude > 9 then
+			local dir = path.Unit
+			local cross = dir:Cross(V(0, 1, 0))
+			local mid = V(from.X, floor, from.Z) + path * 0.5
+			heave(mid, path.Magnitude * 0.5, function(o)
+				local x = math.abs(o:Dot(cross))
+				return x > 1.5 and x < 7.5 and math.abs(o:Dot(dir)) < path.Magnitude * 0.4 and 1 or 0
+			end, feet, { high = 1.3, lean = 0.24, life = 0.8, speed = 90, quiet = true, away = function(o)
+				return cross * (o:Dot(cross) > 0 and 1 or -1)
+			end, max = many(10, 3), seen = {} })
 		end
-		Forms.act(sec + 0.07, list, function(t)
-			local f = math.min(1, t / sec)
-			-- долетело и уходит в землю целиком
-			local deep = math.max(0, t - sec) / 0.07
-			local pos = way(t) + go * size * deep
-			local s = size * (0.66 + 0.34 * ss(0, 0.07, t))
-			local dir = (d / sec + V(0, math.cos(f * math.pi) * math.pi * high / sec, 0)).Unit
-			local rot = CFrame.fromAxisAngle(spin, 0.6 + t * 5)
-			Forms.put(list[1], CF(pos) * rot, V(s, s, s) * 0.87)
-			Forms.paint(list[1], glow(0.78 + 0.12 * math.sin(t * 40)))
-			Forms.put(list[2], CF(pos) * rot, V(s, s, s))
-			for i = 3, 5 do
-				if list[i] then
-					-- отстают всё дальше, вытянуты вдоль пути и чуть провисают
-					local at = way(t - (i == 3 and 0.026 or i == 4 and 0.06 or 0.105)) - V(0, 0.18 * (i - 3), 0)
-					local w = s * (i == 3 and 0.74 or i == 4 and 0.5 or 0.28)
-					Forms.put(list[i], f < 1 and kit.look(at, dir) or HIDE, V(w, w, w * 1.45))
-					Forms.paint(list[i], glow(0.74 - 0.13 * (i - 3)))
+	end
+
+	-- ПУЗЫРЬ: лава давит из-под земли, чёрные плиты расходятся, швы белеют, бьют лучи. Отдаёт ручку: взрыв раскидает плиты с тех же мест
+	local function swell(to, R, sec)
+		local b = { plates = {}, base = lie(to, sec), turn = ANG(0, rnd(0, TAU), 0) }
+		local yolk = hold("yolk1", ORG)
+		local halo = Light.board("glow", { bright = 1.3, z = -R })
+		local list = { yolk, halo }
+		for i = 1, CYST do
+			local m = Forms.mid("cyst" .. i)
+			local h = hold("cyst" .. i, STONES[i % 3 + 1], BASALT)
+			h.free = true
+			b.plates[i] = { h = h, name = "cyst" .. i, m = m, d = m.Unit, seed = rnd(0.7, 1.3) }
+			table.insert(list, h)
+		end
+		local rays = {}
+		for i = 1, many(9, 5) do
+			local a, y = i * 2.4 + rnd(-0.3, 0.3), rnd(0.25, 1)
+			rays[i] = { h = Light.line("glow", { bright = 2.2, z = 0.3 }), d = (round(a) + V(0, y, 0)).Unit, t0 = rnd(0.3, 0.6), long = rnd(0.9, 1.7) }
+			table.insert(list, rays[i].h)
+		end
+		Forms.act(sec + 0.14, list, function(t)
+			local u = math.min(1, t / sec)
+			-- два толчка: вспучился, осел и раздулся до предела. За миг до взрыва дрожит
+			local z = 0.62 * ss(0, 0.42, u) - 0.07 * ss(0.42, 0.58, u) + 0.45 * ss(0.55, 1, u)
+			local tremble = 0.025 * R * ss(0.6, 1, u)
+			local at = b.base.p + V(math.sin(t * 131) * tremble, R * (-0.62 + 0.95 * z), math.cos(t * 117) * tremble)
+			local size = R * (0.45 + 0.55 * z)
+			-- приплюснут и ходит ходуном: кипит, а не катится мячом
+			local boil = 0.05 * math.sin(t * 46) * u
+			local form = V(1.14 - boil, 0.84 + boil * 1.6, 1.14 + boil * 0.6) * size
+			local cf = CF(at) * b.turn
+			local fly = t > sec
+			-- лопнул: жар раздуло, и он сошёл на нет, плиты летят чёрными на белом
+			local pop = math.max(0, t - sec) / 0.14
+			Forms.put(yolk, cf, form * (1 + 0.04 * u + 0.4 * out3(pop)))
+			local heat = 0.52 + 0.34 * ss(0.1, 0.75, u) + 0.14 * ss(0.8, 1, u)
+			Forms.paint(yolk, glow(heat))
+			Forms.fade(yolk, ss(0.1, 1, pop))
+			for _, p in b.plates do
+				local out = 0.13 * ss(0.3, 1, u) * p.seed
+				p.cf = cf * CF((p.m + p.d * out) * form)
+				p.size = form
+				Forms.put(p.h, fly and HIDE or p.cf, form)
+			end
+			Light.show(halo, at + V(0, size * 0.4, 0), size * (2.6 + 1.6 * u), glow(heat - 0.12), math.min(1, 0.7 - 0.5 * u + pop))
+			for _, r in rays do
+				local q = ss(r.t0, 1, u)
+				local bye = math.max(0, t - sec) / 0.1
+				local dir = b.turn * r.d
+				if q > 0 then
+					Light.put(r.h, at + dir * size * (0.8 + bye), at + dir * size * (1 + r.long * q + bye), size * 0.3 * (1 - 0.6 * bye), size * 0.75 * (1 - 0.6 * bye), glow(0.92), 0.1 + 0.9 * bye, 1)
 				end
 			end
-			if t >= dripAt and f < 1 then
-				dripAt = t + many(0.045, 0.09)
-				drop(pos - dir * s * 0.4 + rng:NextUnitVector() * s * 0.3, dir * rnd(5, 14) + V(rnd(-3, 3), rnd(-3, 2), rnd(-3, 3)), rnd(0.3, 0.6) * s / 3, { hot = 0.38, floor = floor })
+		end)
+		return b
+	end
+
+	-- КУСОК ЛАВЫ: вылетел белым и вытянутым, по дороге обрастает коркой, упал лужицей
+	local function clot(p, v, size, floor)
+		local n = rng:NextInteger(1, 3)
+		local h, crust = hold("ember" .. n, WHITE), hold("bomb" .. n, COAL, BASALT)
+		local rot, axis, w = ANG(rnd(0, TAU), rnd(0, TAU), 0), rng:NextUnitVector(), rnd(2, 6)
+		Forms.act(3, { h, crust }, function(t, _, dt)
+			v -= V(0, 78 * dt, 0)
+			p += v * dt
+			rot = ANG(axis.X * w * dt, axis.Y * w * dt, axis.Z * w * dt) * rot
+			if v.Y < 0 and p.Y < floor + size * 0.25 then
+				local g = ground(p + V(0, 2, 0)) or V(p.X, floor, p.Z)
+				if g.Y < floor - 1.5 then
+					floor = g.Y
+				elseif raised(g) then
+					crumbs(g + V(0, 2, 0), many(3, 1), size * 0.4, 9, 14, size * 0.4, COAL, BASALT, g.Y)
+					return true
+				else
+					puddle(g, size * 1.05, 0.6)
+					return true
+				end
 			end
+			local cool = ss(0.1, 0.6, t)
+			local tall = 1 + 1.3 * (1 - ss(0, 0.45, t))
+			local z = size * (0.7 + 0.3 * ss(0, 0.12, t))
+			local along = kit.look(p, v.Magnitude > 0.5 and v.Unit or V(0, 1, 0))
+			local cf, sz = along:Lerp(CF(p) * rot, ss(0.1, 0.6, t)), V(z, z, z * tall)
+			Forms.put(h, cf, sz)
+			Forms.paint(h, glow(0.98 - 0.34 * cool - 0.1 * t))
+			Forms.put(crust, cool > 0.02 and cf or HIDE, sz * (0.8 + 0.2 * cool))
 		end)
 	end
 
-	-- ПУЗЫРЬ: земля просела, вздулась двумя толчками, в щелях между плитами лава. Отдаёт плиты: взрыв раскидает их с тех же мест
-	local function swell(to, R, k, near, sec, calm)
-		local turn, plates = ANG(0, rnd(0, TAU), 0), {}
-		local list = { hold("dome1", RED), hold("dome1", YEL) }
-		for i = 1, BLIS do
-			local m = Forms.mid("blis" .. i)
-			local off = turn * V(m.X, 0, m.Z)
-			local g = ground(to + off * R)
-			if g.Y < to.Y + 1.2 then
-				local color, mat = kit.stuff(g)
-				local h = hold("blis" .. i, color, mat)
-				h.free = true
-				local p = { h = h, name = "blis" .. i, at = g, off = off, far = off.Magnitude, color = shade(color), mat = mat, m = m, seed = rnd(0.85, 1.15), calm = near and 0.2 + 0.8 * ss(1.5, 5.5, flat(near - g)) or 1 }
-				table.insert(plates, p)
-				table.insert(list, h)
-			end
-		end
-		local high = 2.9 * k * calm
-		Forms.act(sec, list, function(t)
-			local u = t / sec
-			local b = 0.55 * ss(0.12, 0.45, u) + 0.45 * ss(0.58, 0.96, u) - 0.07 * math.sin(math.min(1, u / 0.2) * math.pi)
-			-- бугор 1 - r * r: край остаётся на земле, середина встаёт
-			Forms.put(list[1], CF(to - V(0, 0.32, 0)) * turn, V(R * 0.97, math.max(0.1, high * b + 0.32), R * 0.97))
-			Forms.paint(list[1], glow(0.36 + 0.24 * u))
-			Forms.put(list[2], CF(to - V(0, 0.24, 0)) * turn, V(R * 0.6, math.max(0.1, high * b + 0.2), R * 0.6))
-			Forms.paint(list[2], glow(0.66 + 0.34 * u))
-			for _, p in plates do
-				local up = high * b * (1 - p.far * p.far) * p.calm * p.seed
-				local side = p.far > 0.01 and V(p.off.Z, 0, -p.off.X).Unit or Vector3.xAxis
-				p.cf = CF(p.at + V(0, up, 0) + p.off * 0.1 * math.max(0, up)) * CFrame.fromAxisAngle(side, 0.95 * math.atan(2 * p.far * high * b * p.calm / R)) * turn
-				p.size = V(R, 2.2 * k, R)
-				Forms.put(p.h, p.cf * CF(0, -0.28 * k + 0.05, 0), p.size)
-				p.now = p.color:Lerp(HOTSTONE, 0.9 * ss(0.05, 0.75, u) * (1 - 0.35 * p.far))
-				Forms.paint(p.h, p.now)
-			end
-		end)
-		return plates
-	end
-
-	-- КУСОК ЛАВЫ летит по дуге точно туда, где будет лужа
+	-- ГЛЫБА летит по дуге точно туда, где будет лужа
 	local function chunk(from, s, size, high, sec)
-		local to, look = ground(s.a), 0
-		local list = { hold("ball1", ORG), hold("crust2", STONES[1], BASALT), not LOW and hold("ball1", ORG) or nil, not LOW and hold("ball1", RED) or nil }
-		local rot, axis, last, dripAt = ANG(rnd(0, 6), rnd(0, 6), 0), rng:NextUnitVector(), from, 0
+		local to, look, n = ground(s.a), 0, rng:NextInteger(1, 3)
+		local h, crust = hold("ember" .. n, YEL), hold("bomb" .. n, COAL, BASALT)
+		local tail, tip = Light.line("glow", { bright = 1.6, z = -0.5, n = 6 }), not LOW and Light.line("glow", { bright = 2.2, n = 6 }) or nil
+		local rot, axis = ANG(rnd(0, 6), rnd(0, 6), 0), rng:NextUnitVector()
 		local function arc(q)
 			return from:Lerp(to, q) + V(0, 4 * high * q * (1 - q), 0)
 		end
-		Forms.act(sec, list, function(t, q, dt)
+		Forms.act(sec, { h, crust, tail, tip }, function(t, q)
 			-- взрыв сломал блоки: место, куда падать, могло уйти вниз
 			if t > look then
 				look = t + 0.08
 				to = ground(s.a)
 			end
 			local pos = arc(q)
-			local v = pos - last
-			last = pos
-			local z = size * (0.55 + 0.45 * ss(0, 0.25, q))
-			local spin = CFrame.fromAxisAngle(axis, t * 6) * rot
-			Forms.put(list[1], CF(pos) * spin, V(z, z, z) * 0.96)
-			Forms.paint(list[1], glow(0.82 - 0.14 * q))
-			Forms.put(list[2], CF(pos) * spin, V(z, z, z))
-			for i = 3, 4 do
-				-- густая нить рвётся на капли: они отстают и тяжело провисают
-				local late = q - 0.1 * (i - 2) - 0.04
-				if list[i] then
-					local w = z * (i == 3 and 0.56 or 0.36) * (1 - 0.5 * q)
-					Forms.put(list[i], late > 0 and CF(arc(late) - V(0, 0.35 * (i - 2) * q, 0)) or HIDE, V(w, w * 1.15, w))
-				end
-			end
-			if t >= dripAt then
-				dripAt = t + many(0.1, 0.2)
-				drop(pos, v / math.max(dt, 0.01) * 0.3, z * rnd(0.16, 0.26), { hot = 0.38, floor = to.Y })
+			local z = size * (0.6 + 0.4 * ss(0, 0.2, q))
+			local cf = CF(pos) * CFrame.fromAxisAngle(axis, t * 6) * rot
+			Forms.put(h, cf, V(z * 1.15, z, z))
+			Forms.paint(h, glow(0.98 - 0.22 * q))
+			Forms.put(crust, cf, V(z * 1.15, z, z) * (0.86 + 0.14 * ss(0, 0.4, q)))
+			local back = arc(math.max(0, q - 0.34))
+			local bend = arc(math.max(0, q - 0.17)) * 2 - (pos + back) * 0.5
+			Light.put(tail, pos, back, z * 1.6, z * 0.4, glow(0.6), 0.1, 1, pos:Lerp(bend, 0.66), back:Lerp(bend, 0.66))
+			if tip then
+				Light.put(tip, pos, back:Lerp(pos, 0.3), z * 0.8, z * 0.1, glow(0.88), 0.05, 1, pos:Lerp(bend, 0.5), back:Lerp(pos, 0.3):Lerp(bend, 0.4))
 			end
 		end)
 	end
 
-	-- ВСПЛЕСК: лава густая, встаёт низкой тяжёлой короной и валится наружу
-	local function gush(base, R, high)
-		for i, l in { { "gush1", RED, 1, 1 }, { "gush1", ORG, 0.84, 0.9 }, { "gush2", YEL, 0.6, 0.8 } } do
-			if not (LOW and i == 2) then
-				local h, turn = hold(l[1], l[2]), ANG(0, rnd(0, TAU), 0)
-				Forms.act(0.62, { h }, function(t, q)
-					local up = Forms.over(math.min(1, 0.25 + t / 0.13)) * (1 - ss(0.38, 1, q))
-					local w = R * l[3] * (0.36 + 0.62 * out3(q * 1.15))
-					Forms.put(h, CF(base.p - V(0, 0.25, 0)) * turn, V(w, math.max(0.08, high * l[4] * up), w))
-					Forms.paint(h, l[2]:Lerp(WINE, ss(0.45, 1, q) * 0.8))
-				end)
+	-- ПЛИТА ПУЗЫРЯ: тяжёлая, крутится, остывает, бьётся о землю и крошится
+	local function shell(p, v, floor)
+		local cf, axis, w = p.cf, rng:NextUnitVector(), rnd(3, 7)
+		local h = hold(p.name, COAL, BASALT)
+		h.free = true
+		Forms.act(2, { h }, function(t, _, dt)
+			v -= V(0, 84 * dt, 0)
+			cf = CF(cf.Position + v * dt) * CFrame.fromAxisAngle(axis, w * dt) * cf.Rotation
+			Forms.put(h, cf, p.size)
+			if v.Y < 0 and cf.Position.Y < floor + p.size.X * 0.12 then
+				local g = ground(cf.Position + V(0, 3, 0))
+				if g and g.Y < floor - 1.5 then
+					floor = g.Y
+					return
+				end
+				crumbs(cf.Position + V(0, 0.4, 0), many(3, 1), p.size.X * 0.25, 9, 11, p.size.X * 0.17, COAL, BASALT, floor)
+				return true
 			end
-		end
+		end)
 	end
 
 	---------------------------------------------------------------------------
@@ -492,86 +538,121 @@ return function(Fx, kit, lib)
 	function Slag.burst(shapes, c, heroId, focus)
 		local s, rig = shapes[1], c and c.rig
 		local k = math.clamp(s.r / 5.5, 0.8, 2)
-		local to = ground(s.a)
-		local fly = math.max(0.06, s.t - S.SlagSwell)
+		local feet = me(rig) and ground(me(rig)) or nil
+		local to, R
+		if c and c.seat then
+			to, R = ground(c.seat), c.wide
+		else
+			to, R = seat(s.a, feet, k)
+		end
 		local gun = c and c.gun
-		local from = alive(rig) and gun and gun.mouth or s.a + V(0, 6, 0)
+		local from = alive(rig) and gun and gun.mouth or to + V(0, 8, 0)
+		-- ядро летит быстрее, чем считает сервер: лишнее время уходит пузырю, урон всё равно в s.t
+		local fly = math.max(0.06, (s.t - S.SlagSwell) * 0.62)
 		local go = (to - from).Magnitude > 0.1 and (to - from).Unit or V(0, -1, 0)
+		local away, right = screen(to)
 		if focus then
 			-- стоп-кадр выстрела не сдвигает взрыв от урона
 			Fx.sync(s.t)
-			Cine.punch(4)
+			Cine.punch(5)
 		end
 
-		-- ВЫСТРЕЛ: короткая вспышка в жерле, кольцо поперёк ствола, чёрная окалина
+		-- ВЫСТРЕЛ: белая вспышка в жерле, кольцо поперёк ствола, пар бьёт из казённика назад
 		if gun then
 			gun.kick, gun.lit = 1, 1
 		end
-		Light.flare(from, 4.4 * k, ORG, 0.12, { long = 0.6 })
-		Light.ripple(kit.look(from + go * 0.7, go) * ANG(math.pi / 2, 0, 0), 0.9 * k, 3.4 * k, 0.4 * k, YEL, 0.2)
-		for _ = 1, many(7, 3) do
-			local d = (go * 1.2 + rng:NextUnitVector()).Unit
-			Forms.fling("shard" .. rng:NextInteger(1, 3), from + d * 0.8, d * rnd(14, 28) + V(0, 4, 0), rnd(0.6, 1.1) * k, STONES[rng:NextInteger(1, 3)], { mat = BASALT, g = 80, floor = to.Y, life = rnd(0.4, 0.65) })
+		Light.flare(from, 26 * k, ORG, 0.2, { long = 0.9 })
+		Light.ripple(kit.look(from + go * 1.2, go) * ANG(math.pi / 2, 0, 0), 1.6 * k, 7.5 * k, 0.7 * k, YEL, 0.26, { bright = 2 })
+		for i = 1, many(4, 2) do
+			local d = (go * 1.1 + rng:NextUnitVector()).Unit
+			gob(from + d, d * rnd(16, 30) + V(0, 6, 0), rnd(0.8, 1.4) * k, 0.9, feet and feet.Y or to.Y)
 		end
-		steam(from + go * 0.8, many(5, 2), 1.1 * k, 6)
-		after(0.035, function()
-			feel(from, 0.35, 0.05, focus)
+		if gun and gun.cf then
+			local rear = gun.cf * V(0, 0, 2 * (rig.scale or 1))
+			steam(rear, many(7, 3), 1.5 * k, 9)
+		end
+		dust((feet or to) + V(0, 0.6, 0), many(8, 3), 2.4 * k, 16, kit.stuff(feet or to))
+		after(0.03, function()
+			feel(from, 0.6, 0.05, focus)
 		end)
-		shot(from, to, 3.8 * k, fly, to.Y)
+		shot(from, to, 6 * k * math.min(1, R / (6 * k) + 0.1), fly, feet and feet.Y or to.Y, feet)
 
-		-- ПОПАДАНИЕ: ядро ушло в землю, вокруг тёмно-красные трещины, земля вздувается
-		local plates, near, calm
+		-- ПОПАДАНИЕ: ядро ушло в землю, она встаёт кругом, из середины раздувается пузырь
+		local bub
+		local seen = {}
 		after(fly, function()
-			near = me(rig)
-			calm = near and 0.4 + 0.6 * ss(1.5, 6.5, flat(near - to)) or 1
+			to = ground(to)
 			local color, mat = kit.stuff(to)
-			crumbs(to + V(0, 0.4, 0), many(9, 3), 15, 0.75 * k, color, mat, to.Y)
-			Forms.cracks(to, 8, s.r * 1.25, s.t - fly + 0.25, COAL, RED)
-			plates = swell(to, s.r * 0.86, k, near, s.t - fly, calm)
-			Fx.addShake(0.25, to)
-			if focus then
-				-- мир темнеет чуть-чуть: видно, что светится земля, а не экран
-				Cine.night(0.4, s.t - fly + 0.3, hex("1A0B08"))
-			end
+			crumbs(to + V(0, 1, 0), many(10, 4), R * 0.4, 18, 24, 1.6 * k, color, mat, to.Y)
+			dust(to + V(0, 1, 0), many(8, 3), 3 * k, 18, color)
+			Forms.cracks(to, 9, R * 1.9, s.t - fly + 0.5, COAL, ORG)
+			bub = swell(to, R, s.t - fly)
+			heave(to, R * 1.7, function(d)
+				local m = d.Magnitude
+				local near = m < 0.1 and 0 or 1 - 0.8 * ss(-0.1, 0.75, -d.Unit:Dot(away))
+				return m > R * 0.55 and m < R * 1.7 and (1.2 - 0.4 * m / R) * near or 0
+			end, feet, { high = 3.4 * k, lean = 0.42, life = s.t - fly + 1.3, speed = 90, away = function(d)
+				return d.Unit
+			end, max = many(9, 4), seen = seen })
+			Fx.addShake(0.45, to)
 			Fx.heroSound(heroId, "u1", to)
 		end)
 
 		-- ВЗРЫВ ровно в миг урона
 		after(s.t, function()
-			local base = lie(to, 1.2)
-			for i, p in plates or {} do
+			local g = ground(to)
+			local floor = math.min(g.Y, to.Y)
+			local mid = to + V(0, R * 0.45, 0)
+			for i, p in bub and bub.plates or {} do
 				if p.cf and not (LOW and i % 2 == 0) then
-					local d = p.far > 0.01 and p.off.Unit or Vector3.zero
-					-- в сторону экрана летят слабее: не закрывают картинку
-					local cam = workspace.CurrentCamera
-					local push = cam and d:Dot(flatDir(cam.CFrame.Position - to)) > 0.4 and 0.55 or 1
-					Forms.fling(p.name, p.cf.Position, d * push * rnd(15, 27) * k ^ 0.5 + V(0, rnd(11, 21) * (0.5 + 0.5 * p.calm), 0), p.size, p.now, { cf = p.cf, mat = p.mat, g = 85, spin = 9, floor = to.Y, life = rnd(0.7, 1.05) })
+					local d = bub.turn * p.d
+					-- те, что летели бы на экран, уходят вбок: не закрывают ни героя, ни картинку
+					local side = V(d.X, 0, d.Z)
+					side -= away * math.min(0, side:Dot(away)) * 1.8
+					if side.Magnitude < 0.5 then
+						side = right * (d:Dot(right) > 0 and 0.6 or -0.6)
+					end
+					shell(p, side * rnd(20, 34) * k ^ 0.5 + V(0, (10 + 22 * math.max(0, d.Y)) * rnd(0.8, 1.2), 0), floor)
 				end
 			end
-			gush(base, s.r, 3.7 * k * calm)
-			local sec = nil
+			-- лава: тяжёлая корона из кусков, ниже дома, валится наружу
+			local a0 = rnd(0, TAU)
+			for i = 1, many(9, 5) do
+				local d = round(a0 + i / many(9, 5) * TAU + rnd(-0.2, 0.2))
+				local soft = d:Dot(away) < -0.3 and 0.45 or 1
+				clot(mid + d * R * 0.35, d * rnd(10, 22) * soft * k ^ 0.5 + V(0, rnd(22, 36), 0), rnd(2, 3.4) * k * (soft < 1 and 0.7 or 1), floor)
+			end
+			local sec
 			for _, b in shapes do
 				if b.burn == 1 then
 					sec = b.t - s.t
-					chunk(to + V(0, 0.8, 0), b, 2.5 * k * math.clamp(b.r / 3, 0.8, 1.3) * (0.65 + 0.35 * calm), rnd(3, 4.4) * k * (0.2 + 0.8 * calm), sec)
+					chunk(mid, b, 3.6 * k * math.clamp(b.r / 3, 0.8, 1.25), rnd(6, 9) * k, sec)
 				end
 			end
-			-- средние куски и чёрная корка
-			spit(to, many(9, 4), 19, 0.55 * k, 0.8)
-			for i = 1, many(9, 3) do
-				local d = round(i * 2.4 + rnd(-0.4, 0.4))
-				Forms.fling("cobble" .. (i % 3 + 1), to + d * 1.5 * k + V(0, 1, 0), d * rnd(10, 24) + V(0, rnd(12, 22), 0), rnd(0.7, 1.4) * k, STONES[i % 3 + 1], { mat = BASALT, g = 80, floor = to.Y, life = rnd(0.6, 1) })
-			end
-			Light.flare(to + V(0, 1, 0), s.r * 1.1, ORG, 0.12, { long = 0.7 })
+			-- весь свет за взрывом: чёрные плиты на вспышке
+			local rear = mid + away * R * 0.8
+			Light.flare(rear, 40 * k, ORG, 0.32, { long = 0.9 })
+			local halo, core = Light.board("glow", { bright = 1.7, z = -1 }), Light.board("glow", { bright = 2.6 })
+			Forms.act(0.45, { halo, core }, function(_, q)
+				Light.show(halo, rear, 52 * k * (0.7 + 0.4 * out3(q)), YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
+				Light.show(core, mid, R * (4.4 - 1.6 * q), WHITE:Lerp(ORG, ss(0.1, 0.6, q)), ss(0.05, 0.7, q))
+			end)
+			local base = lie(V(to.X, to.Y, to.Z), 0.6)
 			Light.ripple(function()
-				return CF(base.p + V(0, 0.3, 0))
-			end, s.r * 0.6, s.r * 1.3, 0.5 * k, RED, 0.3)
-			steam(to + V(0, 1, 0), many(9, 3), 1.8 * k * calm, 12)
-			kit.light(to + V(0, 1.5, 0), RED, 11 * k, 1.6, 0.4)
-			after(0.035, function()
-				feel(to, 0.7, 0.07, focus)
+				return CF(base.p + V(0, 0.8, 0))
+			end, R * 0.7, R * 3, 1.1 * k, WHITE, 0.42, { bright = 2 })
+			heave(to, R * 2.5, function(d)
+				local m = d.Magnitude
+				local near = m < 0.1 and 0 or 1 - 0.7 * ss(-0.1, 0.75, -d.Unit:Dot(away))
+				return m > R * 1.1 and m < R * 2.5 and (1.3 - 0.35 * m / R) * near or 0
+			end, feet, { high = 4.4 * k, lean = 0.4, life = 1.3, speed = 170, away = function(d)
+				return d.Unit
+			end, max = many(15, 6), seen = seen })
+			dust(to + V(0, 1, 0), many(12, 4), 3.6 * k, 24, kit.stuff(to))
+			after(0.03, function()
+				feel(to, 1, 0.08, focus)
 				if focus then
-					Cine.punch(5)
+					Cine.punch(8)
 				end
 			end)
 			Fx.heroSound(heroId, "h1", to)
@@ -586,10 +667,11 @@ return function(Fx, kit, lib)
 				after(b.t, function()
 					if group.on then
 						group.till = os.clock() + (b.till - b.t)
-						group.list[b.pool] = newPool({ c = b.a, r = b.r * 1.06, life = b.till - b.t, first = lead })
-						spit(ground(b.a), many(2, 1), 11, 0.4 * k, 0.8)
+						group.list[b.pool] = newPool({ c = b.a, r = b.r * 1.08, life = b.till - b.t, first = lead })
+						spit(ground(b.a), many(3, 1), 13, 0.9 * k, 1.1)
+						dust(ground(b.a) + V(0, 0.5, 0), many(3, 1), 1.8 * k, 10, ASH)
 						if lead then
-							Fx.addShake(0.2, b.a)
+							Fx.addShake(0.35, b.a)
 						end
 					end
 				end)
