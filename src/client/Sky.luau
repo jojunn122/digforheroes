@@ -3,7 +3,7 @@
 -- Замах: он тянет небо за нити к своему кулаку. Удар: трещина бежит от кулака вверх, и небо лопается там, где он его натянул.
 -- ready: замах, burst: удар и всё после него. Время общее с сервером, из SkillShapes: S.SkyOpen рука собралась, S.SkyShut сжалась, S.orbAt(far, доля пути) полёт, S.SkyAgain второй толчок, S.SkyFree кулак рассыпался.
 -- Место кулака в любой миг считает одна функция pose: по ней живут осколки, хвост из обломков, кольца и волна по земле (Swell).
--- Формы из FxSkyMesh: sky1..38 (осколки, ноль у всех общий), skycore1, 2 (темнота в щелях), skyrim1 (контур сжатого кулака), skyhole1 (дыра в небе), skyprint1 (вмятина).
+-- Формы из FxSkyMesh: sky1..50 (осколки руки, ноль у всех общий), skycore1, 2 (темнота в щелях), skyrim1 (контур сжатого кулака), skyhole1 (дыра в небе), skyprint1 (вмятина).
 -- Осколки светятся сами и цвета настоящего дневного неба с облаками: ночью это окно в день, а не лёд.
 return function(Fx, kit, lib, Swell)
 	local Sky = {}
@@ -15,8 +15,8 @@ return function(Fx, kit, lib, Swell)
 	local hex = Color3.fromHex
 	local WHITE, ICE, SEA, NIGHT = hex("FFFFFF"), hex("D6FFFA"), hex("2FE3D6"), hex("04101C")
 	-- дневное небо: зенит, середина, у горизонта, облако
-	local ZENITH, DAY, HAZE, CLOUD = hex("16468C"), hex("2A6DB8"), hex("8FB4CF"), hex("DCE6EA")
-	local DAWN = hex("C98F5E") -- у самого горизонта небо тёплое: рваный край руки и хвост
+	local ZENITH, DAY, HAZE, CLOUD = hex("16468C"), hex("2A6DB8"), hex("6E9FC6"), hex("AFC3D2")
+	local DAWN = hex("B07A4E") -- у самого горизонта небо тёплое: рваный край руки и хвост
 	local TINT = hex("0A1A33")
 	local LOW = kit.QUALITY < 1
 	local UP, HIDE, PI, TAU = V(0, 1, 0), CF(0, 1e4, 0), math.pi, math.pi * 2
@@ -365,18 +365,16 @@ return function(Fx, kit, lib, Swell)
 		local me = rig and rig.frames.root * Vector3.zero or shapes[1].a - d * 3.5
 		local feet = ground(V(me.X, me.Y + 1, me.Z))
 		-- drop: бьёт под себя. Тогда рука тянется сверху экрана и бьёт прямо перед героем
-		local drop = d.Y < -0.82
-		local look = flatDir(cam.LookVector)
-		local f = drop and look or flatDir(d)
+		-- так же и наискосок, если камера смотрит круто вниз: дальнее место ушло бы за верх экрана
+		local drop = d.Y < -0.82 or d.Y < -0.35 and cam.LookVector.Y < -0.72
+		local f = d.Y < -0.94 and flatDir(cam.LookVector) or flatDir(d)
 		local right = f:Cross(UP)
 		local P = { me = me, feet = feet, f = f, right = right, k = k, drop = drop, d = d, boom = boom, eye = cam.Position }
 		-- куда упрётся: пол под концом удара или стена на пути
 		local to = boom.a or feet + d * 20
 		local away = V(to.X - me.X, 0, to.Z - me.Z)
-		local need = (drop and 4.6 or 9) * math.sqrt(k) - away:Dot(f)
-		if need > 0 then
-			to += f * need
-		end
+		local have, one = away:Dot(f), math.sqrt(k)
+		to += f * (math.clamp(have, (drop and 4.6 or 9) * one, drop and 6.5 * one or 1e3) - have)
 		P.to = to
 		local start = feet + V(0, 2.6 * k, 0)
 		if not drop then
@@ -522,27 +520,31 @@ return function(Fx, kit, lib, Swell)
 		local list, info = {}, {}
 		for i = 1, N do
 			local g, n = WHO[i][1], WHO[i][2]
+			if LOW and g == 4 and n == 3 then
+				continue -- на телефоне рука короче
+			end
 			local mid = Forms.mid("sky" .. i)
 			local a, r = i * 2.39996, math.sqrt((i - 0.5) / N)
-			local deep = math.clamp((mid.Z + 0.55) / 1.5, 0, 1)
+			local deep = math.clamp((mid.Z + 0.55) / 2.5, 0, 1)
 			-- облака плывут по руке пятнами, пальцы через один чуть светлее: видно, где кончился один и начался другой
 			local puff = math.noise(mid.X * 2.3 + 7, mid.Y * 2.3, mid.Z * 2.3 + 3) * 1.6 + 0.12
-			local cloud = math.clamp(puff, 0, 0.6) * (g == 0 and 1 or 0.4) + (g == 3 and 0.16 or g > 0 and n % 2 * 0.14 + (g == 1 and 0.12 or 0) or 0)
+			local cloud = math.clamp(puff, 0, 0.6) * ((g == 0 or g == 4) and 1 or 0.4) + (g == 3 and 0.16 or g > 0 and n % 2 * 0.14 + (g == 1 and 0.12 or 0) or 0)
 			local color = sky(deep, math.clamp(cloud, 0, 0.9))
 			local tr = V(math.cos(a) * r, math.sin(a) * r, 0) * P.R * 0.75
-			local late = g == 0 and (n == 1 and 0.1 or 0) or g == 3 and 0.22 or 0.08 + 0.07 * g + 0.02 * n
+			local late = g == 0 and 0 or g == 4 and 0.25 + 0.3 * n or g == 3 and 0.22 or 0.08 + 0.07 * g + 0.02 * n
 			info[i] = {
 				g = g, n = n, mid = mid, color = color, was = nil,
 				a = P.face0 * tr, rot = (P.face0 * ANG(0, 0, a)).Rotation, bend = P.face0:VectorToWorldSpace(tr) * 0.55 + V(0, rng:NextNumber(0, 2), 0),
 				born = 0.05 + 0.05 * r, dock = S.SkyOpen * (0.72 + late), tip = rng:NextUnitVector(), z = L * rng:NextNumber(0.9, 1.25),
 				free = over + (mid.Z + 0.6) * 0.1 + rng:NextNumber(0, 0.05), v = nil, p = nil, r = nil,
 			}
-			list[i] = hold("sky" .. i, color, NEON)
-			list[i].free = true -- ставим по своей середине: в полёте каждый осколок крутится сам
+			info[i].h = hold("sky" .. i, color, NEON)
+			table.insert(list, info[i].h)
+			info[i].h.free = true -- ставим по своей середине: в полёте каждый осколок крутится сам
 		end
 		-- суставы: где сгибается палец n. Раскрыт на open (1: ладонь, 0: кулак)
 		local function joint(e, open)
-			if e.g == 0 or open <= 0.001 then
+			if e.g == 0 or e.g == 4 or open <= 0.001 then
 				return CF()
 			end
 			if e.g == 3 then
@@ -561,16 +563,16 @@ return function(Fx, kit, lib, Swell)
 		table.insert(list, rim)
 		-- ХВОСТ: рваное предплечье из кусков неба, тянется за кулаком назад к дыре
 		local tail = {}
-		for j = 1, many(18, 7) do
+		for j = 1, many(8, 3) do
 			local a = j * 2.4
-			local e = { a = a, off = 0.2 + 0.11 * (j % 3), back = 0.84 + 0.85 * (j / many(18, 7)) ^ 1.3, z = rng:NextNumber(0.55, 0.8) * (1 - 0.6 * j / many(18, 7)), tip = rng:NextUnitVector(), h = hold("glass" .. rng:NextInteger(1, Forms.glass), sky(0.7 + 0.3 * rng:NextNumber(), rng:NextNumber() < 0.3 and 0.6 or 0), NEON) }
+			local e = { a = a, off = 0.2 + 0.11 * (j % 3), back = 1.7 + 0.9 * (j / many(8, 3)) ^ 1.3, z = rng:NextNumber(0.55, 0.8) * (1 - 0.6 * j / many(8, 3)), tip = rng:NextUnitVector(), h = hold("glass" .. rng:NextInteger(1, Forms.glass), sky(0.7 + 0.3 * rng:NextNumber(), rng:NextNumber() < 0.3 and 0.6 or 0), NEON) }
 			tail[j] = e
 			table.insert(list, e.h)
 		end
 		local function paint(i, color)
 			if info[i].was ~= color then
 				info[i].was = color
-				Forms.paint(list[i], color)
+				Forms.paint(info[i].h, color)
 			end
 		end
 		-- осколок уходит вверх, в небо: сначала медленно, потом всё быстрее
@@ -591,8 +593,8 @@ return function(Fx, kit, lib, Swell)
 			local cf, z0 = pose(t), big(t)
 			local now = V(z0, z0, z0)
 			local broke = t >= over
-			for i = 1, N do
-				local e, h = info[i], list[i]
+			for i, e in info do
+				local h = e.h
 				if t < e.born then
 					continue
 				end
@@ -623,7 +625,7 @@ return function(Fx, kit, lib, Swell)
 			end
 			-- хвост: сходится к запястью, в полёте вытягивается, в ударе догоняет кулак
 			for j, e in tail do
-				local born = S.SkyOpen * 0.55 + 0.012 * j
+				local born = S.SkyShut + 0.015 * j
 				if t < born then
 					continue
 				end
@@ -636,7 +638,7 @@ return function(Fx, kit, lib, Swell)
 				local stretch = 1 + 0.5 * ss(T0, HIT, t) - 0.62 * ss(HIT, HIT + 0.14, t)
 				local a = e.a + t * 1.1
 				local come = 1 + 1.4 * (1 - ss(born, born + 0.2, t))
-				local p = cf * (V(math.cos(a) * e.off * come, math.sin(a) * e.off * come, 0.8 + (e.back - 0.8) * stretch) * z0)
+				local p = cf * (V(math.cos(a) * e.off * come, math.sin(a) * e.off * come, 1.6 + (e.back - 1.6) * stretch) * z0)
 				e.p, e.r = p, cf.Rotation * ANG(e.tip.X * 3 + t * e.tip.Y * 2, e.tip.Y * 3 + t * 1.3, a)
 				local s1 = size * ss(born, born + 0.1, t)
 				Forms.put(e.h, CF(p) * e.r, V(s1, s1, s1))
@@ -717,7 +719,7 @@ return function(Fx, kit, lib, Swell)
 					end },
 					move = function(col, t)
 						local u = t - EARLY
-						local near = 1 - (P.drop and ss(-0.35, 0.3, col.out:Dot(lens)) or 0.75 * ss(0.2, 0.9, col.out:Dot(lens)) * ss(5, 16, col.far)) -- со стороны камеры ниже
+						local near = 1 - (P.drop and ss(-0.35, 0.3, col.out:Dot(lens)) or 0.85 * ss(0, 0.75, col.out:Dot(lens)) * ss(4, 9, col.far)) -- со стороны камеры ниже
 						local bye = ss(over - HIT + 0.05, LAST - HIT - 0.1, u + 0.25 * col.n)
 						-- под кулаком просело, сдалась чуть раньше касания
 						local under = 1 - ss(lip - C * 0.9, lip - C * 0.2, col.far)
@@ -729,7 +731,7 @@ return function(Fx, kit, lib, Swell)
 						local edge = math.exp(-((col.far - lip) / (C * 0.62)) ^ 4)
 						local up = Forms.over(math.min(1, math.max(0, u - 0.02) / 0.16)) + 0.35 * Forms.over(math.clamp((u - (AGAIN - HIT)) / 0.16, 0, 1))
 						local tall = edge * up * (P.drop and 3.4 or 8.5) * (0.75 + 0.6 * col.n) * near
-						local tilt = edge * math.min(1, up) * (0.3 + 0.22 * col.n) * near
+						local tilt = edge * math.min(1, up) * (P.drop and 0 or 0.3 + 0.22 * col.n) * near
 						-- и две волны наружу
 						for q = 0, 1 do
 							local x = col.far - lip - 48 * (u - q * (AGAIN - HIT))
