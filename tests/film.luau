@@ -668,6 +668,8 @@ else
 			if d and d.tool then bodySide = (d.tool:sub(-1) == "R" or d.tool == "blade" or d.tool == "bis") and 1 or -1 end
 			local x = process.env.LEFT and -(bodySide or -1) or bodySide or -1
 			e, a = V3.new(9.2 * x, 3.0, -7.0) * SIZE + V3.new(0, at.Y - 1003, at.Z - f.Z), V3.new(0, 2.9 * SIZE + (at.Y - 1003), at.Z - f.Z); cam.FieldOfView = 36
+			-- SPINE=1: тоже вплотную, но со спины, как видит игрок. Нужно для ударов вбок
+			if process.env.SPINE then e = V3.new(3.2, 5.4, 10) * SIZE + V3.new(0, at.Y - 1003, at.Z - f.Z) end
 		elseif EYE == "dive" then
 			-- следом за героем сверху, как камера игры в узкой шахте
 			local y = feet.Position.Y - 1000

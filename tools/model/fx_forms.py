@@ -1684,16 +1684,17 @@ flush("FxGravityMesh", "камни и куски куба, плиты, каме�
 # ============================================================= MAELSTROM CROWN (Hodrek): торнадо от бисенто
 # funnel1..3: ярус воронки. Стена ветра складками, как скрученная ткань: складка светлая по краю и тёмная у корня. Радиус 1 в середине, высота от -0.5 до 0.5, кверху шире, края рваные.
 # Видна только изнутри (лицо к оси): поэтому стена стоит за спиной героя и никогда его не закрывает, с какой стороны ни смотри. Складки закручены так, что при вращении влево ползут вверх.
+# husk1..3 и huskedge1..3: та же стена, но лицом наружу и со складками глубже. Стоит спереди, выше головы героя: с ней вихрь круглый, а не половинка.
 # funneledge1..3: светлые края тех же складок, острые ленты. Крутить вместе с ярусом. Красит игра.
-WIND = {"One": PAINTS["One"], "Wind": ("FFFFFF", "5C6675")}
+WIND = {"One": PAINTS["One"], "Wind": ("FFFFFF", "7488AE")}
 
 
-def funnel(j, folds, twist, seed):
+def funnel(j, folds, twist, seed, name="funnel", out=False):
     r = random.Random(seed)
     US = (0.0, 0.14, 0.36, 0.62, 0.84)                                  # точки поперёк складки: корень, склон, край
     NY = 7
     start = [(k + r.uniform(-0.16, 0.16)) / folds * TAU for k in range(folds)]
-    deep = [r.uniform(0.75, 1.25) for _ in range(folds)]
+    deep = [r.uniform(0.75, 1.25) * (1.35 if out else 1) for _ in range(folds)]
     ph = [r.uniform(0, TAU) for _ in range(folds)]
     edge = lambda k, y: start[k % folds] + TAU * (k // folds) + twist * y + 0.07 * sin(y * 5 + ph[k % folds])
     flare = lambda y: 1 + 0.3 * y + 0.1 * y * y
@@ -1710,7 +1711,7 @@ def funnel(j, folds, twist, seed):
         a = edge(k, y) * (1 - u) + edge(k + 1, y) * u
         a += TAU * (i // len(cols))
         d = 0.11 * deep[k]
-        rad = flare(y) * (1 + d * (0.5 - u))                            # от корня (дальше от оси) к краю (ближе к оси), потом скачок
+        rad = flare(y) * (1 + d * (u - 0.5 if out else 0.5 - u))                            # от корня (дальше от оси) к краю (ближе к оси), потом скачок
         lit = 0.02 + 0.98 * u ** 1.25
         lit *= 0.82 + 0.18 * q + w * 0.6
         return (-sin(a) * rad, y, -cos(a) * rad, max(0.0, min(1.0, lit)))
@@ -1721,40 +1722,43 @@ def funnel(j, folds, twist, seed):
             q0, q1 = m / NY, (m + 1) / NY
             A, B, C, D = dot(i, q0), dot(i + 1, q0), dot(i + 1, q1), dot(i, q1)
             for t in ((A, B, C), (A, C, D)):
-                tris.append((t[0], t[2], t[1]))                         # лицом к оси. Обход у всех один: у корня складки грань почти боковая, и по направлению её не угадать
+                tris.append(t if out else (t[0], t[2], t[1]))                         # лицом к оси. Обход у всех один: у корня складки грань почти боковая, и по направлению её не угадать
     # без сеток: восемь досок по кругу, игра гасит те, что перед героем
     slabs = []
     for i in range(8):
         a = i / 8 * TAU
         p = [(-sin(a + twist * y * 0.5) * flare(y), y, -cos(a + twist * y * 0.5) * flare(y)) for y in (-0.55, 0.55)]
         slabs.append((*p[0], *p[1], 0.55, 0.02))
-    add(f"funnel{j}", tris, "Wind", slabs)
+    add(f"{name}{j}", tris, "Wind", slabs)
 
-    out, seg = [], []
-    for k in range(folds):
-        y0 = r.uniform(-0.55, -0.2)
-        y1 = min(0.6, y0 + r.uniform(0.5, 1.0))
-        w = r.uniform(0.016, 0.042)
+    band, seg = [], []
+    for i in range(folds * (3 if out else 1)):                           # снаружи ещё по две тонкие нити на каждой складке: видно, что это ветер
+        k, thin = i // 3 if out else i, out and i % 3 > 0
+        side = r.uniform(0.2, 0.75) if thin else 0
+        y0 = r.uniform(-0.6 if thin else -0.55, 0.1 if thin else -0.2)
+        y1 = min(0.6, y0 + (r.uniform(0.3, 0.7) if thin else r.uniform(0.5, 1.0)))
+        w = r.uniform(0.006, 0.013) if thin else r.uniform(0.016, 0.042)
         rows = []
         for m in range(13):
             q = m / 12
             y = y0 + (y1 - y0) * q
             body = w * (sin(PI * q ** 0.7) ** 0.8) + 0.0006
-            a = edge(k, y)
-            rad = flare(y) * (1 - 0.05 * deep[(k - 1) % folds]) - 0.012
+            a = edge(k, y) * (1 - side) + edge(k + 1, y) * side
+            rad = flare(y) * (1 + 0.11 * deep[k % folds] * (side - 0.5)) + 0.012 if thin else flare(y) * (1 + 0.05 * deep[(k - 1) % folds] * (0.75 if out else -1)) + (0.014 if out else -0.012)
             rows.append([(-sin(a + e) * rad, y, -cos(a + e) * rad) for e in (-body, body, 0)])
         for m in range(12):                                             # тоже только лицом к оси: перед героем лент нет
             A, B, C, D = rows[m][0], rows[m][1], rows[m + 1][1], rows[m + 1][0]
-            out += [(A, C, B), (A, D, C)]
-        if k % 2 == 0:
+            band += [(A, B, C), (A, C, D)] if out else [(A, C, B), (A, D, C)]
+        if k % 2 == 0 and not thin:
             for m in (0, 4, 8):
                 p, q = rows[m][2], rows[m + 4][2]
                 seg.append((*p, *q, w * 1.6, 0.02))
-    add(f"funneledge{j}", out, simple=seg)
+    add(f"{name}edge{j}", band, simple=seg)
 
 
 for j in range(3):
-    funnel(j + 1, (7, 6, 8)[j], (-1.25, -1.0, -1.45)[j], 700 + j * 13)
+    funnel(j + 1, (7, 6, 8)[j], (-1.7, -1.45, -1.9)[j], 700 + j * 13)
+    funnel(j + 1, (9, 8, 10)[j], (-1.9, -1.65, -2.1)[j], 760 + j * 13, "husk", True)
 flush("FxTwisterMesh", "стена ветра, из которой собрано торнадо Hodrek, и светлые края её складок", paints=WIND)
 
 

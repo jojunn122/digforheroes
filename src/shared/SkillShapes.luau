@@ -551,7 +551,7 @@ function S.maelSpin(u, n)
 	return start + (math.pi - start + math.pi * 2 * S.MaelTurns) * way / full
 end
 -- DEEPQUAKE: три удара ногой. StompAt: когда бьёт каждый, StompRings и RingGap: сколько раз и как часто ещё бьёт кольцо, которое расходится от ноги
-S.StompAt = { 0, 0.95, 2.35 }
+S.StompAt = { 0, 0.95, 2.15 }
 S.StompRings, S.RingGap = 2, 0.14
 S.TsuTear = 1.4 -- шуба порвана
 S.TsuPunch = 3.5 -- кулаки ударили влево и вправо
