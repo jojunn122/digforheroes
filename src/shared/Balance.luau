@@ -21,7 +21,8 @@ B.HeroSkills = {
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
-		{ radius = 4, len = 26, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
+		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком
+		{ radius = 4, len = 26, dive = 0.7, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
 		{ radius = 9, mult = 5, cd = 10 }, -- Glacier Spikes
 		-- Lantern Wail. waves: r = доля радиуса, m = доля урона (в сумме 1), t = когда волна бьёт, секунды от начала крика
 		{ radius = 14, mult = 12.5, cd = 24, waves = { { r = 0.5, m = 0.25, t = 0.2 }, { r = 0.75, m = 0.33, t = 0.55 }, { r = 1, m = 0.42, t = 0.9 } } },
@@ -68,10 +69,12 @@ B.HeroSkills = {
 	},
 	-- Selka: Legendary, как Brannok. mult на весь скилл, cap: доля скилла на одну цель
 	Selka = {
-		-- radius: удар в землю, len: как далеко от себя, n: сколько игл, needle: радиус одной, slamM: доля удара, lastM: доля последней, большой
-		{ radius = 6.5, len = 9, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
-		-- radius: откуда высасывает камни, pull: на сколько студов тянет мелкого моба, boom: взрыв глыбы, boomM: его доля против рывка
-		{ radius = 6.5, len = 26, pull = 5, boom = 7.5, boomM = 3, cap = 0.8, mult = 8, cd = 11 }, -- Undertow Throw
+		-- radius: удар в землю, cubes: сколько блоков по стороне квадрата берут первый и последний удар, len: как далеко от себя, n: сколько игл,
+		-- needle: радиус одной, slamM: доля удара, lastM: доля последней, большой
+		{ radius = 9, cubes = 3, len = 9, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
+		-- cubes: оба удара берут квадрат 3 на 3 блока, square: в данже, где блоков нет, это тоже квадрат. radius и boom: половина его стороны,
+		-- pull: на сколько студов тянет мелкого моба, boomM: доля падения куба против рывка
+		{ radius = 9, cubes = 3, square = true, len = 26, pull = 5, boom = 9, boomM = 3, cap = 0.8, mult = 8, cd = 11 }, -- Undertow Throw
 		-- radius: удар упавшей скалы, rise: радиус места, откуда она вырвана, landM: доля падения против взлёта
 		{ radius = 9, rise = 5, landM = 4, cap = 0.8, mult = 8, cd = 16 }, -- Drifting Skerry
 		-- radius: падение луны, len: как далеко от себя, step: радиус волны первого шага (каждая следующая шире на stepUp),

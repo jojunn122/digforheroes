@@ -1,0 +1,11 @@
+{"free": true, "joints": {"torso": [0,0,0]},
+ "paints": {"Dirt":["7A5636","24140A"],"Stone":["8D8378","2B241F"],"Bark":["7A5232","24120A"],"Leaf":["5FCB4E","0F4A2C"],"LeafD":["2E8B3E","08301F"],"Stem":["6CB23E","123F1E"],"Vine":["A4D94A","2C5A1C"],"Tooth":["FFF8E6","B89A6A"],"Shell":["3FB155","0A3F2A"],"Gum":["E8327A","5A0A34"],"Petal":["FFB43B","B0361A"],"PetalD":["FF7A5A","8A1A34"],"Ink":["1A0E14","0A0408"],"Eye":["FFE24A","FFE24A","eye"],"Sac":["FFC24A","A84A1A"],"Fire":["FFD21F","FFD21F","gem"],"Tongue":["FF9CC0","B02A5E"]},
+ "follow": {
+  "s1":{"of":"torso","at":[0,0,0.3],"own":true},"s2":{"of":"torso","at":[0,0,1.8],"own":true},"s3":{"of":"torso","at":[0,0,3.3],"own":true},"s4":{"of":"torso","at":[0,0,4.8],"own":true},
+  "skirt":{"of":"torso","at":[0,0,0.2],"own":true},
+  "pawL":{"of":"torso","at":[0.4,0,2.6],"own":true},"pawR":{"of":"torso","at":[-0.4,0,2.6],"own":true},
+  "skull":{"of":"torso","at":[0,0,6.3],"own":true},
+  "mane":{"of":"skull","at":[0,0.35,6.55],"own":true},
+  "jawU":{"of":"skull","at":[0,0.45,6.6],"own":true},"jawD":{"of":"skull","at":[0,0.45,6.6],"own":true},
+  "sac":{"of":"skull","at":[0,-0.2,6.1],"own":true},"glow":{"of":"skull","at":[0,-0.1,6.62],"own":true},"tongue":{"of":"skull","at":[0,0.1,6.64],"own":true}},
+ "simple": {}}

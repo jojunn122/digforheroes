@@ -1,5 +1,5 @@
--- СНАЙПЕР С РОГАТКОЙ (Bramble): шарик, из которого вырастает зубастое растение-пушка (seedling), огромная рогатка и один
--- пробивающий выстрел с туннелем воздуха (harbor), очередь с рикошетами и взрывом в конце (pips). Везде блик прицела, дым и гильзы света.
+-- СНАЙПЕР С РОГАТКОЙ (Bramble): семя, из которого вырывается хищное растение (seedling, само растение в Snapper), рогатка вдвое выше героя
+-- и раскалённое ядро (harbor), сплошная очередь с сетью рикошетов, которую последний выстрел стягивает в цветок (pips).
 -- Время берём из фигур сервера: s.go, s.t. Семена, сегменты, лепестки и камни из пула готовых деталей.
 -- Частицы, свет, лента и «стягивание» берём из Blade.kit. На телефоне частиц и деталей меньше (kit.QUALITY).
 local Players = game:GetService("Players")
@@ -22,6 +22,9 @@ return function(Fx, part, tween, Blade)
 	local LOW = kit.QUALITY < 1 -- телефон
 	local HIDE = CF(0, 1e4, 0)
 	local TAU = math.pi * 2
+	local ANG, UP = CFrame.Angles, Vector3.yAxis
+	local Forms, Creature = Fx.Forms, Fx.Creature
+	local Snapper = require(script.Parent.Snapper)(Fx, kit)
 
 	---------------------------------------------------------------------------
 	-- ПУЛ: детали не удаляются, а прячутся и ждут следующего скилла
@@ -40,14 +43,6 @@ return function(Fx, part, tween, Blade)
 			q:Destroy()
 		end
 	end
-	-- шар, который можно сплющить: деталь-блок с мешем-сферой
-	local function egg(color, mat)
-		local q = part(Vector3.one, HIDE, color, 1, nil, mat or SMOOTH)
-		local m = Instance.new("SpecialMesh")
-		m.MeshType = Enum.MeshType.Sphere
-		m.Parent = q
-		return q
-	end
 	local function newSeed()
 		local q = part(Vector3.one, HIDE, AMBER, 1, BALL)
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
@@ -61,27 +56,13 @@ return function(Fx, part, tween, Blade)
 	local function newSeg()
 		return part(Vector3.one, HIDE, BARK, 1, nil, SMOOTH)
 	end
-	local function newPetal()
-		return egg(LIP)
-	end
 	local function newDisc()
 		return part(V(0.08, 1, 1), HIDE, CRACK, 1, CYL, SMOOTH)
-	end
-	local function newRock()
-		return part(Vector3.one, HIDE, STONE, 1, nil, SLATE)
 	end
 
 	local function ss(a, b, t)
 		local k = math.clamp((t - a) / (b - a), 0, 1)
 		return k * k * (3 - 2 * k)
-	end
-	-- пружинка: перелёт и возврат
-	local function spring(x)
-		if x <= 0 then
-			return 0
-		end
-		x = math.min(x, 1)
-		return 1 - math.exp(-6 * x) * math.cos(x * 9)
 	end
 	local function ground(pos)
 		return kit.ground(pos + V(0, 3, 0)) or pos
@@ -92,12 +73,6 @@ return function(Fx, part, tween, Blade)
 	local function flatDir(v)
 		local f = V(v.X, 0, v.Z)
 		return f.Magnitude > 0.05 and f.Unit or V(0, 0, -1)
-	end
-	-- цилиндр от a до b
-	local function rod(q, a, b, w)
-		local len = math.max(0.05, (b - a).Magnitude)
-		q.Size = V(len, w, w)
-		q.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
 	end
 	-- блок от a до b (длина по Z)
 	local function beam(q, a, b, w, h)
@@ -142,77 +117,9 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- ЛЕПЕСТКИ: разлетаются, кружатся и медленно падают
-	local petals = {}
-	local function burstPetals(pos, n, speed, colors, size)
-		for i = 1, math.ceil(n * kit.QUALITY) do
-			if #petals > 150 then
-				return
-			end
-			local q = take("petal", newPetal)
-			q.Color, q.Material, q.Transparency = colors[i % #colors + 1], SMOOTH, 0
-			local v = rng:NextUnitVector() * speed * rng:NextNumber(0.4, 1)
-			table.insert(petals, {
-				q = q, pos = pos + rng:NextUnitVector() * 0.4, v = V(v.X, math.abs(v.Y) * 0.7 + speed * 0.35, v.Z), t = 0,
-				life = rng:NextNumber(1, 1.8), spin = rng:NextUnitVector() * 7, s = (size or 0.5) * rng:NextNumber(0.7, 1.2), ph = rng:NextNumber(0, 6),
-			})
-		end
-	end
-	local function stepPetals(dt)
-		for i = #petals, 1, -1 do
-			local v = petals[i]
-			v.t += dt
-			if v.t >= v.life then
-				petals[i] = petals[#petals]
-				petals[#petals] = nil
-				give("petal", v.q)
-				continue
-			end
-			v.v = v.v * math.max(0, 1 - dt * 2.4) - V(0, 18 * dt, 0)
-			v.pos += (v.v + V(math.sin(v.t * 5 + v.ph) * 1.6, 0, math.cos(v.t * 4 + v.ph) * 1.6)) * dt
-			v.q.CFrame = CF(v.pos) * CFrame.Angles(v.spin.X * v.t, v.spin.Y * v.t, v.spin.Z * v.t)
-			v.q.Size = V(v.s, v.s * 0.14, v.s * 0.72)
-			v.q.Transparency = ss(v.life * 0.65, v.life, v.t)
-		end
-	end
 
 	---------------------------------------------------------------------------
 	-- КОЛЬЦО: лежит в плоскости XY у cf. Для земли cf = ground(pos), для воздуха cf смотрит по полёту
-	local rings = {}
-	local function groundCF(pos)
-		return CF(pos + V(0, 0.15, 0)) * CFrame.Angles(math.pi / 2, 0, 0)
-	end
-	-- smoke: не свет, а дым: матовое, толще, медленно тает. go: на сколько уезжает вперёд по своей оси
-	local function ring(cf, r0, r1, life, color, n, thick, smoke, go)
-		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1, smoke = smoke, go = go or 0 }
-		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
-			local q = take("seg", newSeg)
-			q.Color, q.Material = smoke and color or i % 2 == 0 and color or PALE, smoke and SMOOTH or NEON
-			v.parts[i] = q
-		end
-		table.insert(rings, v)
-	end
-	local function stepRings(dt)
-		for i = #rings, 1, -1 do
-			local v = rings[i]
-			v.t += dt
-			local k = math.min(1, v.t / v.life)
-			if k >= 1 then
-				table.remove(rings, i)
-				for _, q in v.parts do
-					give("seg", q)
-				end
-				continue
-			end
-			local r = v.r0 + (v.r1 - v.r0) * (1 - (1 - k) ^ 3)
-			local n = #v.parts
-			for j, q in v.parts do
-				local a = j / n * TAU
-				q.Size = v.smoke and V((0.5 + 0.7 * k) * v.thick, r * 6.6 / n + 0.2, (0.5 + 0.7 * k) * v.thick) or V((0.3 + 0.5 * (1 - k)) * v.thick, r * 6.6 / n + 0.15, (0.2 + 0.8 * (1 - k)) * v.thick)
-				q.CFrame = v.cf * CF(math.cos(a) * r, math.sin(a) * r, -v.go * (1 - (1 - k) ^ 2)) * CFrame.Angles(0, 0, a + (v.smoke and k * 0.8 or 0))
-				q.Transparency = v.smoke and 0.45 + 0.55 * k or 0.2 + 0.8 * k * k
-			end
-		end
-	end
 
 	-- ТРЕЩИНЫ в земле: ломаные из двух кусков, растут и гаснут
 	local function cracks(pos, n, len, life)
@@ -252,9 +159,6 @@ return function(Fx, part, tween, Blade)
 
 	local function dust(pos, n, size, life)
 		kit.puff(pos, n, { texture = kit.PUFF, color = hex("A88B66"), color2 = hex("6B5A44"), size = size, size2 = size * 2.2, tr = 0.45, life = life or 1, speed = size * 4, up = 2 })
-	end
-	local function pollen(pos, n, speed)
-		kit.puff(pos, n, { color = GOLD, color2 = LIME, size = 0.35, life = 0.9, speed = speed or 8, up = 3 })
 	end
 
 	-- БЛИК ПРИЦЕЛА: крест из четырёх тонких лучей вспыхивает и гаснет. at(): где он сейчас
@@ -384,7 +288,7 @@ return function(Fx, part, tween, Blade)
 			seed.Size, seed.Color, seed.Material, seed.Transparency = Vector3.one * 0.55 * rig.scale, AMBER, NEON, 0
 			cast.held = seed
 		elseif kind == "harbor" and stand then
-			cast.sling = newSling(rig, flatDir(to - stand.Position), wind, heroId)
+			cast.sling = newSling(rig, to, wind, heroId, focus)
 			-- блик на очках: прицелился
 			glint(function() return not rig.dead and rig.frames.head and (rig.frames.head * CF(0.2 * rig.scale, 0, -0.8 * rig.scale)).Position end, 4 * rig.scale, 0.24, wind - 0.3)
 		elseif kind == "pips" then
@@ -410,72 +314,95 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- SEEDLING SIEGE: семя дугой, растение-пушка с бутоном, выстрелы, нырок, корни и цветы
-	local plants = {}
+	-- SEEDLING SIEGE. Главная картинка: из-под земли вырывается зубастое чудище выше героя, плюётся семенами, ныряет, и корни рвут землю
+	local function blossom(pos, size, color, life, wait, up, stalk)
+		-- бутон, раскрылся, перезрел, осыпался. pos двигается: блок сломали, цветок падает
+		local at = { y = 0 }
+		local drop = Fx.Drop.add({ pos = pos, life = life + (wait or 0), move = function(dy)
+			at.y += dy
+		end })
+		local base = CFrame.lookAt(Vector3.zero, up and kit.look(Vector3.zero, up).LookVector or V(0.02, 1, 0)) * ANG(-math.pi / 2, rng:NextNumber(0, 6), 0)
+		local list, stage = {}, 0
+		Forms.act(life, list, function(t, k)
+			local want = t < 0.06 and 1 or t < life * 0.72 and 2 or 3
+			if want ~= stage then
+				stage = want
+				for q = 1, #list > 0 and 2 or 0 do
+					Forms.give(list[q])
+				end
+				list[1] = Forms.take("bloom" .. stage, color, SMOOTH, 0)
+				list[2] = Forms.take("heart1", GOLD, NEON, 0)
+			end
+			local s = size * (0.25 + 0.75 * Forms.over(math.min(1, t / 0.22))) * (1 - ss(life * 0.86, life, t))
+			local high = (stalk or 0) * Forms.over(math.min(1, t / 0.2)) * (1 - ss(life * 0.86, life, t))
+			if stalk then
+				-- на стебле: из ямы цветок видно
+				list[3] = list[3] or Forms.take("needle", STEM, SMOOTH, 0)
+				Forms.put(list[3], CF(pos + V(0, at.y + high * 0.4, 0)) * ANG(math.pi / 2, 0, 0), V(size * 0.22, size * 0.22, high * 1.4 + 0.1))
+			end
+			local cf = CF(pos + V(0, at.y + 0.1 + high, 0)) * base * ANG(0, 0.6 * (1 - Forms.over(math.min(1, t / 0.3))), 0)
+			Forms.put(list[1], cf, V(s, s * (stage == 1 and 1.25 or 1), s))
+			Forms.put(list[2], cf * CF(0, 0.05 * s, 0), V(s, s, s) * 0.95)
+			if k > 0.84 and not at.fell then
+				at.fell = true
+				for i = 1, LOW and 2 or 5 do
+					local a = i * 1.3
+					Forms.fling("petal1", pos + V(math.cos(a) * size * 0.4, at.y + size * 0.3, math.sin(a) * size * 0.4), V(math.cos(a) * 9, 9, math.sin(a) * 9), size * 0.55, color, { life = rng:NextNumber(0.8, 1.3), g = 22, spin = 7, drag = 1.5 })
+				end
+			end
+		end, wait)
+		return drop
+	end
 
 	local function podHit(s, heroId)
 		local g = ground(s.a)
-		ring(groundCF(g), 0.4, s.r * 1.3, 0.28, LIME, 10)
-		kit.puff(g + V(0, 0.5, 0), 10, { color = GOLD, color2 = LIME, size = 0.45, life = 0.4, speed = 22 })
-		Fx.chunks(g + V(0, 0.6, 0), DIRT, LOW and 2 or 4, 26, SLATE, 0.6)
-		cracks(g, 4, s.r * 1.1, 1.2)
-		burstPetals(g + V(0, 0.6, 0), 3, 9, FLOWER, 0.4)
-		mark(g, s.r * 0.7, CRACK, 0.35, 1.4)
-		Fx.addShake(0.15, g)
+		local r = s.r
+		Forms.blow("surge", { core = not LOW and PALE or nil, color = AMBER, edge = LEAF2, edgeTr = 0, life = 0.3, at = function(k)
+			local q = r * (0.35 + 0.95 * (1 - (1 - k) ^ 3))
+			return CF(g) * ANG(0, s.pod, 0), V(q, 3 * (1 - 0.7 * k), q)
+		end })
+		-- семя лопнуло колючками
+		for i = 1, LOW and 3 or 6 do
+			local a = i * 2.4 + s.pod
+			Forms.fling("needle", g + V(0, 0.6, 0), V(math.cos(a) * 24, 18, math.sin(a) * 24), V(0.35, 0.35, 1.5), i % 2 == 0 and LIME or GOLD, { mat = NEON, life = 0.35, g = 70, cf = kit.look(g, V(math.cos(a), 0.8, math.sin(a))), spin = 1 })
+		end
+		Forms.glint(g + V(0, 1, 0), r * 2.6, GOLD, 0.13)
+		local color, mat = kit.stuff(g)
+		Fx.chunks(g + V(0, 0.8, 0), color, LOW and 2 or 5, 32, mat, 0.75)
+		cracks(g, 5, r * 1.3, 1.2)
+		mark(g, r * 0.75, CRACK, 0.3, 1.4)
+		blossom(g, r * 0.7, FLOWER[s.pod % 3 + 1], 0.9, 0.06)
+		Fx.addShake(0.25, g)
 		Fx.heroSound(heroId, "h1", g, rng:NextNumber(0.9, 1.25))
 	end
 
-	local function buildPlant(g, k)
-		local v = { parts = {}, stem = {}, leaves = {}, lips = {} }
-		local function add(q)
-			table.insert(v.parts, q)
-			return q
+	-- кусок корня от a до b вырывается из земли горбом
+	local function rootPiece(a, b, w, life, seed)
+		local from, to = ground(a), ground(b)
+		local d = to - from
+		if d.Magnitude < 0.3 then
+			return
 		end
-		v.mound = add(egg(DIRT, SLATE))
-		v.clods = {}
-		for i = 1, 3 do
-			v.clods[i] = add(part(Vector3.one * 0.6 * k, HIDE, BARK2, 0, nil, SLATE))
-		end
-		for i = 1, 4 do
-			v.stem[i] = add(part(Vector3.one, HIDE, i % 2 == 0 and STEM or LEAF2, 0, CYL, SMOOTH))
-		end
-		for i = 1, 4 do
-			v.leaves[i] = { add(egg(i % 2 == 0 and LEAF or LEAF2)), add(part(Vector3.one, HIDE, LIME, 0, nil, SMOOTH)) }
-		end
-		-- голова-капкан: верхняя и нижняя челюсть, зубы по краю, внутри светится глотка
-		v.jaws = { add(egg(BUD)), add(egg(BUD)) }
-		v.lipsJ = { add(egg(LIP)), add(egg(LIP)) }
-		v.core = add(egg(AMBER, NEON))
-		v.teeth = {}
-		for i = 1, LOW and 6 or 14 do
-			v.teeth[i] = add(part(Vector3.one, HIDE, TOOTH, 1, nil, SMOOTH, "WedgePart"))
-		end
-		v.spots = {}
-		for i = 1, LOW and 2 or 4 do
-			v.spots[i] = add(egg(GOLD))
-		end
-		v.sepals = {}
-		for i = 1, 3 do
-			v.sepals[i] = add(egg(LEAF2))
-		end
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = AMBER, 12 * k, 1.5
-		l.Parent = v.core
-		v.light = l
-		return v
+		local h = Forms.take(seed % 2 == 0 and "root1" or "root2", seed % 3 == 0 and BARK2 or hex("9A6A3C"), SMOOTH, 0)
+		local at = { y = 0 }
+		Fx.Drop.add({ pos = (from + to) / 2, life = life, move = function(dy)
+			at.y += dy
+		end })
+		local cf = CFrame.lookAt(from, to)
+		Forms.put(h, HIDE, Vector3.one)
+		Forms.act(life, { h }, function(t)
+			local grow, out = Forms.over(math.min(1, t / 0.14)), ss(life - 0.35, life, t)
+			local fat = w * (0.3 + 0.7 * grow) * (1 - 0.6 * out)
+			Forms.put(h, CF(0, at.y - out * w * 0.16, 0) * cf, V(fat, fat * 2 * (0.4 + 0.6 * grow), d.Magnitude * 1.12 * math.min(1, 0.3 + t / 0.12)))
+		end)
 	end
 
 	local function seedling(shapes, cast, heroId, focus)
 		local rig = cast and cast.rig
-		local seed, pods, roots, blooms = shapes[1], {}, {}, {}
+		local seed, pods = shapes[1], {}
 		for _, s in shapes do
 			if s.pod then
 				table.insert(pods, s)
-			elseif s.root then
-				roots[s.root] = roots[s.root] or {}
-				roots[s.root][s.q] = s
-			elseif s.bloom then
-				blooms[s.bloom] = s
 			end
 		end
 		local c = seed.a
@@ -486,428 +413,182 @@ return function(Fx, part, tween, Blade)
 			give("seed", cast.held)
 			cast.held = nil
 		end
-		kit.puff(from, 8, { color = AMBER, color2 = GOLD, size = 0.35, life = 0.3, speed = 14 })
+		-- выстрел навесом
 		local out = (g - from).Magnitude > 0.1 and (g - from).Unit or V(0, -1, 0)
-		ring(CFrame.lookAt(from, from + out), 0.4 * k, 2.6 * k, 0.55, SMOKE, 12, 0.6 * k, true, 3 * k)
-		fire({ from = from, to = g + V(0, 0.3, 0), dur = Shapes.SeedFly, size = 0.95 * k, color = LIME, w = 0.5 * k, c1 = hex("FFFFFF"), c2 = LIME, life = 0.26, arc = (from - g).Magnitude * 0.25 + 2 })
-		local v = buildPlant(g, k)
-		v.t, v.g, v.k, v.pods, v.heroId, v.focus = 0, g, k, pods, heroId, focus
-		v.dir = flatDir((pods[1] and pods[1].a or c + V(0, 0, -1)) - c)
-		v.start = Shapes.PodFirst + (#pods - 1) * Shapes.PodStep + Shapes.PodFly + Shapes.Dive
-		v.bloomT = v.start + 3 * Shapes.RootStep + Shapes.Bloom
-		v.endT = v.bloomT + 1.2
-		v.roots, v.blooms = roots, blooms
-		v.fired = {}
-		table.insert(plants, v)
-		-- семя воткнулось: трещины, комья, пыльца, растение пошло в рост
+		Forms.glint(from, 5 * k, LIME, 0.14)
+		local hoop = Forms.take("hoop1", PALE, NEON, 0)
+		Forms.act(0.22, { hoop }, function(_, q)
+			Forms.put(hoop, CFrame.lookAt(from + out * (1 + 4 * q), from + out * 9), V(2.4 * q + 0.5, 2.4 * q + 0.5, 1.5) * k * (1 - 0.3 * q))
+		end)
+		fire({ from = from, to = g + V(0, 0.3, 0), dur = Shapes.SeedFly, size = 1 * k, color = LIME, w = 0.6 * k, c1 = hex("FFFFFF"), c2 = LIME, life = 0.26, arc = (from - g).Magnitude * 0.25 + 2 })
+		if focus then
+			Fx.Cine.punch(2)
+		end
+		local color, mat = kit.stuff(g)
+		local start = Shapes.PodFirst + (#pods - 1) * Shapes.PodStep + Shapes.PodFly + Shapes.Dive
+		Snapper.grow(g, k, pods, flatDir((pods[1] and pods[1].a or c + V(0, 0, -1)) - c), start, function(mouth, s, n)
+			if not s then
+				-- нырнуло головой в землю
+				dust(mouth.Position, 10, 1.8 * k, 1)
+				Fx.chunks(mouth.Position + V(0, 1, 0), color, LOW and 4 or 12, 42, mat, 1)
+				Forms.blow("surge", { color = hex("C9A27A"), edge = CRACK, life = 0.4, at = function(q)
+					local r = 5.5 * k * (0.4 + 0.8 * q)
+					return CF(ground(c)), V(r, 4 * k * (1 - 0.7 * q), r)
+				end })
+				Fx.addShake(0.5, mouth.Position)
+				Fx.heroSound(heroId, "r1", mouth.Position)
+				return
+			end
+			local p, look = mouth.Position, mouth.LookVector
+			Forms.glint(p, 5.5 * k, GOLD, 0.12)
+			kit.light(p, AMBER, 20, 5, 0.2)
+			-- слюна и огонь из глотки
+			for i = 1, LOW and 2 or 5 do
+				Forms.fling("orb1", p, look * 26 + rng:NextUnitVector() * 8, 0.7 * k, i % 2 == 0 and GOLD or LIME, { life = 0.3, g = 60, mat = NEON })
+			end
+			Forms.puff(p + look, look * 10, 2 * k, PALE, { life = 0.35, tr = 0.3 })
+			Fx.addShake(0.12, p)
+			Fx.heroSound(heroId, "p1", p, rng:NextNumber(0.9, 1.2))
+			fire({ from = p, to = ground(s.a) + V(0, 0.3, 0), dur = Shapes.PodFly, size = 0.85 * k, color = GOLD, w = 0.8 * k, c1 = hex("FFFFFF"), c2 = AMBER, life = 0.16, arc = 1.2, onHit = function()
+				podHit(s, heroId)
+			end })
+		end)
+		-- семя воткнулось: земля вспучилась и лопнула
 		task.delay(Shapes.SeedFly, function()
-			cracks(g, 6, 3.6 * k, 1.6)
-			dust(g, 10, 1.4 * k, 0.9)
-			Fx.chunks(g + V(0, 0.8, 0), DIRT, LOW and 3 or 10, 30, SLATE, 0.8)
-			pollen(g + V(0, 1, 0), 14, 9)
-			-- шарик лопнул: скорлупа в стороны, зелёная вспышка
-			Fx.chunks(g + V(0, 1, 0), STEEL, LOW and 2 or 6, 40, METAL, 0.45)
+			Forms.blow("crown", { core = not LOW and hex("D9B07A") or nil, color = hex("A87A48"), edge = CRACK, edgeTr = 0, life = 0.45, at = function(q)
+				local r = 4.2 * k * (0.4 + 0.6 * Forms.over(math.min(1, q * 2)))
+				return CF(g), V(r, 5 * k * (1 - 0.6 * q), r)
+			end })
+			Forms.glint(g + V(0, 2, 0), 9 * k, LIME, 0.16)
+			cracks(g, 8, 6 * k, 1.8)
+			dust(g, 10, 1.6 * k, 0.9)
+			Fx.chunks(g + V(0, 0.8, 0), color, LOW and 5 or 14, 44, mat, 1)
 			kit.light(g + V(0, 2, 0), LIME, 26, 6, 0.35)
-			ring(groundCF(g), 0.5, 4.5 * k, 0.4, LIME, 14)
-			Fx.addShake(0.3, g)
+			if focus then
+				Fx.Cine.punch(4)
+			end
+			Fx.addShake(0.55, g)
 			Fx.heroSound(heroId, "h1", g, 0.8)
 			Fx.heroSound(heroId, "g1", g)
 		end)
-	end
-
-	-- рисуем корень по точкам: f = какая доля корня уже выросла
-	local function buildRoot(v, j)
-		local segs = v.roots[j]
-		local tip = v.blooms[j] and v.blooms[j].a or segs[3].b
-		local c = segs[1].a
-		local d = tip - c
-		local side = V(-d.Z, 0, d.X).Unit
-		local pts, M = {}, LOW and 4 or 7
-		local ph = rng:NextNumber(0, 6)
-		for i = 0, M do
-			local u = i / M
-			local pos = c:Lerp(tip, u) + side * math.sin(u * 6 + ph) * 0.55 * v.k * u
-			table.insert(pts, ground(pos) + V(0, 0.12, 0))
-		end
-		local list = {}
-		for i = 1, M do
-			local q = take("seg", newSeg)
-			q.Color, q.Material, q.Transparency = i % 2 == 0 and BARK or BARK2, WOOD, 1
-			list[i] = q
-		end
-		-- корешки в стороны
-		local twigs = {}
-		for n, u in { 0.45, 0.75 } do
-			local base = pts[math.floor(u * M) + 1]
-			local q = take("seg", newSeg)
-			q.Color, q.Material, q.Transparency = BARK2, WOOD, 1
-			twigs[n] = { q = q, a = base, b = base + (side * (n == 1 and 1 or -1) + d.Unit * 0.6).Unit * 1.6 * v.k, u = u }
-		end
-		local glow = take("seg", newSeg)
-		glow.Color, glow.Material = LIME, NEON
-		return { pts = pts, segs = list, twigs = twigs, glow = glow, tip = pts[#pts] }
-	end
-
-	local function flower(pos, k, color)
-		local f = { pos = pos, petals = {}, k = k }
-		for i = 1, LOW and 4 or 6 do
-			local q = take("petal", newPetal)
-			q.Color, q.Material, q.Transparency = i % 2 == 0 and color or FLOWER[4]:Lerp(color, 0.55), SMOOTH, 0
-			f.petals[i] = q
-		end
-		f.center = take("petal", newPetal)
-		f.center.Color, f.center.Material, f.center.Transparency = AMBER, NEON, 0
-		return f
-	end
-
-	local function stepPlants(dt)
-		for i = #plants, 1, -1 do
-			local v = plants[i]
-			v.t += dt
-			local t, k, g = v.t, v.k, v.g
-			if t > v.endT then
-				table.remove(plants, i)
-				for _, q in v.parts do
-					q:Destroy()
-				end
-				for _, rt in v.built or {} do
-					for _, q in rt.segs do
-						give("seg", q)
+		-- корни: волна за волной от середины, на концах цветы
+		local endT = start + 3 * Shapes.RootStep + Shapes.Bloom + 1
+		for _, s in shapes do
+			if s.root then
+				task.delay(math.max(0, s.t - 0.05), function()
+					rootPiece(s.a, s.b, (12.5 - s.q * 2) * k, endT - s.t, s.root + s.q)
+					local at = ground(s.b)
+					local c2, m2 = kit.stuff(at)
+					Fx.chunks(at + V(0, 0.5, 0), c2, LOW and 1 or 3, 34, m2, 0.8)
+					if s.root % 2 == 0 and not LOW then
+						cracks(at, 1, 2.6 * k, 1.2)
 					end
-					for _, tw in rt.twigs do
-						give("seg", tw.q)
+					if s.root == 1 then
+						Fx.addShake(0.3 + 0.1 * s.q, at)
 					end
-					give("seg", rt.glow)
-				end
-				for _, f in v.flowers or {} do
-					for _, q in f.petals do
-						give("petal", q)
-					end
-					if f.center then give("petal", f.center) end
-				end
-				continue
-			end
-			-- РАСТЕНИЕ: растёт с пружинкой, потом ныряет в землю
-			local grow = spring((t - Shapes.SeedFly) / 0.6)
-			local sink = ss(v.start - Shapes.Dive, v.start, t)
-			local alive = grow > 0.001 and sink < 0.999
-			if alive then
-				local H = 11 * k * grow
-				local down = V(0, -H * sink * 0.9, 0)
-				local sway = math.sin(t * 2.2) * 0.12
-				-- куда смотрит бутон: на ближайший следующий выстрел
-				local nextPod
-				for _, s in v.pods do
-					if s.go + 0.02 > t then
-						nextPod = s
-						break
-					end
-				end
-				local want = nextPod and flatDir(nextPod.a - g) or v.dir
-				v.dir = v.dir:Lerp(want, math.min(1, dt * 10))
-				v.dir = v.dir.Magnitude > 0.01 and v.dir.Unit or want
-				local function stemAt(u)
-					local bend = (0.9 * k * math.sin(u * 1.6) + sway * u * H * 0.3)
-					return g + down + V(0, u * H, 0) - v.dir * bend * grow
-				end
-				-- холмик земли
-				v.mound.Size = V(3.4, 0.9, 3.4) * k * math.max(0.05, 1 - sink * 0.5)
-				v.mound.CFrame = CF(g + V(0, 0.1, 0))
-				v.mound.Transparency = 0
-				for n, q in v.clods do
-					local a = n * 2.1
-					q.CFrame = CF(g + V(math.cos(a) * 1.5 * k, 0.25, math.sin(a) * 1.5 * k)) * CFrame.Angles(a, a * 2, 0)
-					q.Transparency = 0
-				end
-				for n, q in v.stem do
-					rod(q, stemAt((n - 1) / 4), stemAt(n / 4), (2.1 - n * 0.2) * k * math.max(0.2, grow))
-					q.Transparency = 0
-				end
-				-- листья: появляются чуть позже стебля и качаются
-				for n, lf in v.leaves do
-					local u = 0.22 + n * 0.14
-					local open = spring((t - Shapes.SeedFly - 0.1 - n * 0.05) / 0.5) * (1 - sink)
-					local yaw = n * 2.3 + math.sin(t * 1.8 + n) * 0.08
-					local len = 4.2 * k * math.max(0.05, open)
-					local cf = CF(stemAt(u)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, -0.35 + math.sin(t * 2.4 + n) * 0.06) * CF(len / 2, 0, 0)
-					lf[1].Size, lf[1].CFrame, lf[1].Transparency = V(len, 0.16 * k, len * 0.45), cf, 0
-					lf[2].Size, lf[2].CFrame, lf[2].Transparency = V(len * 0.9, 0.18 * k, 0.07 * k), cf, 0
-				end
-				-- бутон-пушка: сжимается перед выстрелом, раздувается и вспыхивает на выстреле
-				local squeeze, kick = 0, 0
-				for _, s in v.pods do
-					local d = t - s.go
-					squeeze = math.max(squeeze, ss(-0.15, 0, d) * (1 - ss(0, 0.03, d)))
-					if d > 0 and d < 0.4 then
-						kick = math.max(kick, math.exp(-d * 11))
-					end
-				end
-				local top = stemAt(1)
-				local look = (v.dir * 0.85 + V(0, -0.35, 0)).Unit
-				local bud = CFrame.lookAt(top + V(0, 1.3 * k, 0), top + V(0, 1.3 * k, 0) + look) * CF(0, 0, 0.6 * k * kick)
-				local bs = 1.4 * k * grow * (1 - sink)
-				local sx, sz = 1 + 0.18 * squeeze + 0.22 * kick, 1 - 0.22 * squeeze + 0.3 * kick
-				-- пасть: перед выстрелом захлопнута, на выстреле распахивается, в паузах щёлкает
-				local chew = 0.5 + 0.5 * math.sin(t * 7)
-				local open = (0.16 + 0.1 * chew) * (1 - squeeze) + 0.85 * kick
-				local hinge = bud * CF(0, 0, 1.1 * bs)
-				local L = 3.6 * bs * sz
-				for m = 1, 2 do
-					local sign = m == 1 and 1 or -1
-					local jaw = hinge * CFrame.Angles(sign * open, 0, 0)
-					local h = (m == 1 and 1.7 or 1.25) * bs
-					v.jaws[m].Size, v.jaws[m].CFrame, v.jaws[m].Transparency = V(3.3 * sx * bs, h, L), jaw * CF(0, sign * h * 0.42, -L * 0.42), 0
-					v.lipsJ[m].Size, v.lipsJ[m].CFrame, v.lipsJ[m].Transparency = V(3.42 * sx * bs, 0.34 * bs, L * 1.03), jaw * CF(0, sign * 0.12 * bs, -L * 0.42), 0
-					local half = #v.teeth / 2
-					for n = 1, half do
-						local q = v.teeth[(m - 1) * half + n]
-						local a = ((n - 0.5) / half - 0.5) * math.pi * 1.15
-						local len = (n % 2 == 0 and 0.62 or 0.85) * bs
-						q.Size, q.Transparency = V(0.34 * bs, len, 0.34 * bs), 0
-						q.CFrame = jaw * CF(math.sin(a) * 1.5 * sx * bs, -sign * (len / 2 - 0.12 * bs), -L * 0.42 - math.cos(a) * L * 0.46) * CFrame.Angles(0, -a, 0) * CFrame.Angles(0, 0, m == 1 and math.pi or 0)
-					end
-				end
-				v.core.Size, v.core.CFrame, v.core.Transparency = V(1.9, 1.0 + 1.6 * kick, 1.6) * bs, hinge * CF(0, 0, -1.3 * bs), 0.05
-				v.light.Brightness = 1.5 + 6 * kick
-				for n, q in v.spots do
-					local a = n * 2.4
-					q.Size = V(0.55, 0.3, 0.55) * bs
-					q.CFrame = hinge * CFrame.Angles(open, 0, 0) * CF(math.sin(a) * 0.9 * bs, 1.42 * bs, -L * 0.42 + math.cos(a) * 0.8 * bs)
-					q.Transparency = 0
-				end
-				for n, q in v.sepals do
-					local a = n / 3 * TAU
-					q.Size = V(1.2, 0.4, 2.1) * bs
-					q.CFrame = bud * CF(math.cos(a) * 1.2 * bs, math.sin(a) * 1.2 * bs, 1.2 * bs) * CFrame.Angles(0, 0, a) * CFrame.Angles(-0.5, 0, 0)
-					q.Transparency = 0
-				end
-				-- выстрел: вспышка у рта, семя летит в цель
-				for n, s in v.pods do
-					if not v.fired[n] and t >= s.go then
-						v.fired[n] = true
-						local mouth = (bud * CF(0, 0, -2.1 * bs)).Position
-						ring(CFrame.lookAt(mouth, mouth + look), 0.5 * k, 2.2 * k, 0.5, SMOKE, 10, 0.55 * k, true, 2.5 * k)
-						kit.light(mouth, AMBER, 18, 5, 0.25)
-						kit.puff(mouth, 8, { color = GOLD, color2 = AMBER, size = 0.5, life = 0.3, speed = 18 })
-						pollen(mouth, 4, 6)
-						Fx.heroSound(v.heroId, "p1", mouth, rng:NextNumber(0.9, 1.2))
-						local hitAt = ground(s.a) + V(0, 0.3, 0)
-						fire({ from = mouth, to = hitAt, dur = Shapes.PodFly, size = 0.55 * k, color = AMBER, w = 0.3 * k, c1 = GOLD, c2 = LIME, life = 0.15, arc = 1.5, onHit = function()
-							podHit(s, v.heroId)
+				end)
+			elseif s.bloom then
+				task.delay(math.max(0, s.t - 0.06), function()
+					local at = ground(s.a)
+					blossom(at, s.r * 1.55, FLOWER[s.bloom % 3 + 1], 1.05, 0, nil, 2.6 * k)
+					Forms.glint(at + V(0, 1.4, 0), s.r * 2.6, s.bloom % 2 == 0 and GOLD or LIP, 0.16, 0.06)
+					if s.bloom == 1 then
+						kit.light(g + V(0, 3, 0), LIP, 34 * k, 5, 0.5)
+						Fx.heroSound(heroId, "f1", g)
+						if focus then
+							Fx.stopUntil = os.clock() + 0.06
+							Fx.Cine.punch(-4)
+						end
+						-- пыльца волной по всему кругу
+						Forms.blow("surge", { core = PALE, color = LIP, edge = LEAF2, life = 0.5, wait = 0.06, at = function(q)
+							local r = (s.a - c).Magnitude * 1.25 * (0.3 + 0.8 * (1 - (1 - q) ^ 2))
+							return CF(g), V(r, 3.4 * k * (1 - 0.7 * q), r)
 						end })
-					end
-				end
-			else
-				for _, q in v.parts do
-					q.Transparency = 1
-				end
-				v.light.Brightness = 0
-			end
-			if sink > 0 and not v.dived then
-				-- нырок: земля вздыбилась, пошёл треск корней
-				v.dived = true
-				dust(g, 12, 1.6 * k, 1)
-				Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 4 or 12, 34, SLATE, 0.9)
-				Fx.addShake(0.35, g)
-				Fx.heroSound(v.heroId, "r1", g)
-			end
-			-- КОРНИ: ползут от середины к краям, волной
-			if t >= v.start - 0.02 and not v.built then
-				v.built = {}
-				for j in v.roots do
-					v.built[j] = buildRoot(v, j)
-				end
-			end
-			for j, rt in v.built or {} do
-				local f = math.clamp((t - v.start) / (3 * Shapes.RootStep), 0, 1)
-				local crumble = ss(v.bloomT + 0.6, v.bloomT + 1.05, t)
-				local M = #rt.segs
-				for n, q in rt.segs do
-					local a, b = rt.pts[n], rt.pts[n + 1]
-					local u0 = (n - 1) / M
-					local part1 = math.clamp((f - u0) * M, 0, 1)
-					if part1 <= 0 then
-						q.Transparency = 1
-						continue
-					end
-					local w = (0.8 - 0.55 * u0) * k * (1 - crumble)
-					beam(q, a, a:Lerp(b, part1), math.max(0.02, w), math.max(0.02, w * 0.7))
-					q.Transparency = crumble * 0.6
-				end
-				for _, tw in rt.twigs do
-					local g2 = math.clamp((f - tw.u) * 3, 0, 1)
-					if g2 > 0 then
-						beam(tw.q, tw.a, tw.a:Lerp(tw.b, g2), 0.25 * k * (1 - crumble) + 0.02, 0.2 * k)
-						tw.q.Transparency = crumble * 0.6
-					end
-				end
-				-- светящийся кончик, пока корень растёт
-				if f > 0 and f < 1 then
-					local idx = math.clamp(math.floor(f * M) + 1, 1, M)
-					local at = rt.pts[idx]:Lerp(rt.pts[idx + 1], f * M - idx + 1)
-					rt.glow.Size, rt.glow.CFrame, rt.glow.Transparency = Vector3.one * 0.45 * k, CF(at + V(0, 0.15, 0)), 0.1
-				else
-					rt.glow.Transparency = 1
-				end
-				-- каждый кусок бьёт: комья и трещинка в этом месте
-				for qn = 1, 3 do
-					local s = v.roots[j][qn]
-					rt.hit = rt.hit or {}
-					if s and not rt.hit[qn] and t >= s.t then
-						rt.hit[qn] = true
-						local at = rt.pts[math.clamp(math.floor(qn / 3 * M) + 1, 1, M + 1)]
-						Fx.chunks(at + V(0, 0.5, 0), DIRT, LOW and 1 or 3, 22, SLATE, 0.55)
-						if not LOW or qn ~= 2 then
-							cracks(at, 1, 2.4 * k, 1.4)
+						task.delay(0.75, Fx.heroSound, heroId, "z1", g)
+						local S = Fx.Sprites
+						if S and S.ready({ "bloom_sheet" }) then
+							S.emit(g + V(0, 3, 0), 1, "bloom_sheet", { color = LIP, size = 13 * k, from = 0.6, life = 0.45, glow = 0.5 })
 						end
 					end
-				end
-			end
-			-- ЦВЕТЫ на концах корней, потом всё рассыпается лепестками
-			if t >= v.bloomT and not v.flowers then
-				v.flowers = {}
-				for j, rt in v.built or {} do
-					v.flowers[j] = flower(rt.tip, k, FLOWER[(j - 1) % 3 + 1])
-					pollen(rt.tip + V(0, 0.6, 0), 6, 7)
-				end
-				kit.light(g + V(0, 3, 0), LIP, 10 * 3 * k, 3, 0.6)
-				Fx.heroSound(v.heroId, "f1", g)
-			end
-			for j, f in v.flowers or {} do
-				if f.gone then
-					continue
-				end
-				local open = spring((t - v.bloomT) / 0.35)
-				local fall = t >= v.bloomT + 0.65
-				if fall then
-					f.gone = true
-					burstPetals(f.pos + V(0, 0.5, 0), LOW and 2 or 6, 10, { f.petals[1].Color, f.petals[2].Color, FLOWER[4] }, 0.55 * k)
-					for _, q in f.petals do
-						give("petal", q)
-					end
-					give("petal", f.center)
-					f.petals, f.center = {}, nil
-					if j == 1 then
-						Fx.heroSound(v.heroId, "z1", g)
-					end
-					continue
-				end
-				local base = CF(f.pos + V(0, 0.35 * k, 0))
-				local n = #f.petals
-				for m, q in f.petals do
-					local tilt = 1.3 * (1 - open) + 0.12
-					local len = 1.15 * k * math.max(0.1, open)
-					q.Size = V(0.62 * k, 0.1 * k, len)
-					q.CFrame = base * CFrame.Angles(0, m / n * TAU + j, 0) * CFrame.Angles(tilt, 0, 0) * CF(0, 0, -len / 2)
-				end
-				f.center.Size, f.center.CFrame = Vector3.one * 0.5 * k * math.max(0.1, open), base * CF(0, 0.08, 0)
+				end)
 			end
 		end
 	end
 
 	---------------------------------------------------------------------------
-	-- HARBOR BREAKER: огромная рогатка из двух мачт, лоза и медь. Ядро из камня и корней
-	function newSling(rig, dir, wind, heroId)
+	-- HARBOR BREAKER. Главная картинка: рогатка вдвое выше героя, раскалённое ядро рвёт воздух в туннель, и в конце два взрыва подряд
+	local HARBOR = Creature.load("HarborMesh")
+	local TIP = V(3.5, 9.35, 0) -- верхушки рогов в осях модели
+	function newSling(rig, to, wind, heroId, focus)
 		local stand = rig.frames.root
 		local k = scaleOf(rig)
-		local B = ground(stand.Position + dir * 4.6 * k)
-		local F = CFrame.lookAt(B, B + dir)
-		local v = { rig = rig, F = F, k = k, t = 0, wind = wind, parts = {}, fixed = {}, heroId = heroId, dir = dir }
-		local function fixed(q, at)
-			table.insert(v.parts, q)
-			table.insert(v.fixed, { q, at })
-			return q
-		end
-		local tips = {}
-		for _, x in { -1, 1 } do
-			local mast = CF(x * 1.05 * k, 0, 0) * CFrame.Angles(0, 0, -x * 0.3)
-			fixed(part(V(7.6 * k, 0.9 * k, 0.9 * k), HIDE, hex("8A5238"), 0, CYL, WOOD), mast * CF(0, 3.6 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
-			for _, h in { 2.1, 5.4 } do
-				fixed(part(V(0.32 * k, 1.08 * k, 1.08 * k), HIDE, COPPER, 0, CYL, METAL), mast * CF(0, h * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
-			end
-			for n, h in { 1.3, 3.1, 4.4, 6.3 } do
-				fixed(part(V(1.12 * k, 0.17 * k, 0.17 * k), HIDE, n % 2 == 0 and CREAM or ROPE, 0, nil, FABRIC), mast * CF(0, h * k, 0) * CFrame.Angles(0, n * 0.9, 0.45))
-			end
-			fixed(part(V(1.7 * k, 1.12 * k, 1.12 * k), HIDE, CREAM, 0, CYL, FABRIC), mast * CF(0, 6.35 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
-			fixed(part(V(1.1 * k, 0.4 * k, 1.1 * k), HIDE, COPPER, 0, CYL, METAL), mast * CF(0, 7.35 * k, 0) * CFrame.Angles(0, 0, math.pi / 2))
-			table.insert(tips, F * mast * CF(0, 7.1 * k, 0))
-			-- корни-упоры у основания
-			for n = 1, 2 do
-				fixed(part(V(0.5 * k, 1.3 * k, 1.6 * k), HIDE, BARK, 0, nil, WOOD, "WedgePart"), CF(x * (1.5 + n * 0.4) * k, 0.5 * k, (n - 1.5) * 1.2 * k) * CFrame.Angles(0, x * (n * 0.7), 0))
-			end
-		end
-		-- перекладина и рваный парус на левой мачте
-		fixed(part(V(2.6 * k, 0.5 * k, 0.5 * k), HIDE, hex("5A3A20"), 0, nil, WOOD), CF(0, 1.5 * k, 0))
-		fixed(part(V(0.08 * k, 1.5 * k, 1.2 * k), HIDE, CREAM, 0, nil, FABRIC), CF(-2.75 * k, 6.1 * k, 0.5 * k) * CFrame.Angles(0.1, 0, 0.3))
-		fixed(part(V(0.1 * k, 0.4 * k, 0.4 * k), HIDE, hex("C9A34E"), 0, nil, FABRIC), CF(-2.7 * k, 6.3 * k, 0.55 * k) * CFrame.Angles(0.1, 0, 0.3))
-		v.tips = { tips[1].Position, tips[2].Position }
-		v.rest = (v.tips[1] + v.tips[2]) / 2
+		local dir = flatDir(to - stand.Position)
+		local eye = stand.Position + V(0, 3 * k, 0)
+		local down = math.asin(math.clamp((eye.Y - to.Y) / math.max(1, (to - eye).Magnitude), 0, 1))
+		local steep = ss(0.6, 1.4, down)
+		-- бьём вниз: рогатка ближе и наклонилась над целью
+		local B = ground(stand.Position + dir * (4.8 - 1.4 * steep) * k)
+		local room = kit.room(B + V(0, 1, 0), 14 * k)
+		local z = k * math.clamp(room / (12 * k), 0.45, 1) * 0.92
+		local v = { rig = rig, F = CFrame.lookAt(B, B + dir) * ANG(-0.6 * steep, 0, 0), k = k, z = z, t = 0, wind = wind, heroId = heroId, dir = dir, steep = steep }
+		v.body, v.shot = Creature.new(HARBOR, { fork = true, pouch = true }), Creature.new(HARBOR, { shot = true })
 		v.bands = {}
-		for i = 1, 2 do
-			v.bands[i] = part(Vector3.one, HIDE, AMBER, 0, nil, NEON)
-			table.insert(v.parts, v.bands[i])
-		end
-		v.pouch = part(Vector3.one, HIDE, hex("5A3A20"), 0, nil, FABRIC)
-		table.insert(v.parts, v.pouch)
-		-- ядро: стальной шар в обручах, внутри светятся янтарные щели
-		v.core = part(Vector3.one, HIDE, STEEL, 0, BALL, METAL)
-		v.coreParts = {}
-		for n = 1, 3 do
-			table.insert(v.coreParts, { part(Vector3.one, HIDE, hex("4A5058"), 0, CYL, METAL), CFrame.Angles(n * 1.1, n * 0.7, 0) * CFrame.Angles(0, 0, math.pi / 2), "ring" })
-		end
-		for n = 1, 3 do
-			table.insert(v.coreParts, { part(Vector3.one, HIDE, AMBER, 0, nil, NEON), CFrame.Angles(n * 2, n * 1.3, 0.4), "crack" })
+		for i = 1, 4 do
+			v.bands[i] = part(Vector3.one, HIDE, AMBER, 0, nil, i <= 2 and SMOOTH or NEON)
 		end
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = AMBER, 16 * k, 0
-		l.Parent = v.core
+		l.Color, l.Range, l.Brightness = AMBER, 18 * k, 0
+		l.Parent = v.shot.parts[1]
 		v.light = l
-		kit.gather(v.rest:Lerp(stand.Position + V(0, 2.5 * k, 0), 0.6), 7 * k, wind * 0.6, AMBER, PALE, k)
+		kit.gather(B + V(0, 5 * k, 0), 7 * k, wind * 0.6, AMBER, PALE, k)
 		task.delay(0.28, function()
-			-- кулак в землю: трещины, пыль, и мачты рвутся из-под земли
-			cracks(B, 7, 4.5 * k, 1.8)
-			dust(B, 14, 1.6 * k, 1)
-			ring(groundCF(B), 0.8, 6 * k, 0.45, AMBER, 16)
-			Fx.chunks(B + V(0, 1, 0), DIRT, LOW and 4 or 12, 36, SLATE, 0.9)
-			Fx.addShake(0.45, B)
+			-- кулак в землю, и она лопается: рога рвутся наружу
+			local color, mat = kit.stuff(B)
+			Forms.blow("crown", { core = not LOW and hex("D9B07A") or nil, color = hex("A87A48"), edge = CRACK, edgeTr = 0, life = 0.5, at = function(q)
+				local r = 5 * z * (0.4 + 0.6 * Forms.over(math.min(1, q * 2)))
+				return CF(B), V(r, 6 * z * (1 - 0.6 * q), r)
+			end })
+			cracks(B, 6, 5 * k, 1.6)
+			dust(B, 12, 1.8 * k, 1)
+			Fx.chunks(B + V(0, 1, 0), color, LOW and 5 or 14, 46, mat, 1.1)
+			Fx.addShake(0.6, B)
 			Fx.heroSound(heroId, "k2", B)
 			Fx.heroSound(heroId, "c2", B)
+			if focus then
+				Fx.Cine.punch(3)
+				Fx.Cine.dim(0.5, wind)
+			end
 		end)
-		-- землю под рогаткой сломали: она опускается целиком
+		-- чем сильнее тянет, тем дальше трещит земля
+		for i = 1, 3 do
+			task.delay(wind * (0.62 + i * 0.1), function()
+				if not rig.dead then
+					cracks(B, 3, (4 + 2.6 * i) * k, 1.2)
+					Fx.addShake(0.12 + 0.08 * i, B)
+				end
+			end)
+		end
 		v.drop = Fx.Drop.add({ pos = B, move = function(dy)
-			local d = V(0, dy, 0)
-			v.F += d
-			v.rest += d
-			v.tips[1] += d
-			v.tips[2] += d
-			v.pulled = v.pulled and v.pulled + d
+			v.F += V(0, dy, 0)
+			v.pulled = v.pulled and v.pulled + V(0, dy, 0)
 		end })
 		table.insert(slings, v)
 		return v
 	end
 
-	local function placeCore(v, at, d, spin)
-		local cf = CF(at) * CFrame.Angles(spin, spin * 0.6, 0)
-		v.core.Size, v.core.CFrame, v.core.Transparency = Vector3.one * d, cf, 0
-		for _, o in v.coreParts do
-			if o[3] == "ring" then
-				o[1].Size = V(0.22 * d / 2.4, d * 1.04, d * 1.04)
-			else
-				o[1].Size = V(0.12, 0.12, d * 0.7) * math.max(0.4, d / 2.4)
-			end
-			o[1].CFrame = cf * o[2] * (o[3] == "crack" and CF(0, d * 0.47, 0) or CF())
-			o[1].Transparency = 0
-		end
+	local function placeCore(v, at, r, look, spin, heat)
+		Creature.paint(v.shot, "gem", AMBER:Lerp(hex("FFFFFF"), heat))
+		local J = { shot = (look and CFrame.lookAt(at, at + look, math.abs(look.Y) > 0.95 and Vector3.xAxis or UP) or CF(at)) * ANG(spin, spin * 0.3, 0) }
+		Creature.pose(v.shot, J, function()
+			return V(r, r, r)
+		end, 0)
 	end
-
 	local function dropSling(v)
 		v.drop.dead = true
-		for _, q in v.parts do
-			q:Destroy()
-		end
-		v.core:Destroy()
-		for _, o in v.coreParts do
-			o[1]:Destroy()
+		Creature.drop(v.body)
+		Creature.drop(v.shot)
+		for _, b in v.bands do
+			b:Destroy()
 		end
 	end
 
@@ -915,103 +596,139 @@ return function(Fx, part, tween, Blade)
 		for i = #slings, 1, -1 do
 			local v = slings[i]
 			v.t += dt
-			local t, k, W = v.t, v.k, v.wind
-			if t > W + 6 then
-				table.remove(slings, i)
-				dropSling(v)
-				continue
-			end
-			-- мачты растут из земли с пружинкой, после выстрела уходят обратно
-			local rise = spring((t - 0.3) / 0.4)
+			local t, k, z, W = v.t, v.k, v.z, v.wind
 			local rel = v.release and t - v.release or -1
-			local sink = rel > 0 and ss(0.65, 1.05, rel) or 0
-			if rel > 1.1 and not v.flying then
+			if t > W + 6 or v.rig.dead and rel < 0 or rel > 0.5 and not v.flying then
 				table.remove(slings, i)
 				dropSling(v)
 				continue
 			end
+			-- рога вырастают с перелётом, после выстрела уходят обратно
+			local rise = t > 0.28 and Forms.over(math.clamp((t - 0.28) / 0.26, 0, 1)) or 0
+			local sink = rel > 0 and ss(0.1, 0.42, rel) or 0 -- быстро ныряет обратно, чтобы взрыв было видно
 			if sink > 0 and not v.sank then
 				v.sank = true
-				dust(v.F.Position, 12, 1.6 * k, 1)
+				dust(v.F.Position, 10, 1.7 * k, 1)
 			end
-			local pullK = rel < 0 and ss(0.5, W, t) or 0
-			local shake = pullK > 0 and V(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)) * 0.06 * pullK * k or Vector3.zero
-			local F = v.F * CF(0, -8.5 * k * (1 - rise + sink), 0)
-			local lift = F.Position - v.F.Position
-			for _, o in v.fixed do
-				o[1].CFrame = F * o[2] + shake
-				o[1].Transparency = 0
-			end
-			-- кармашек: тянем к рукам героя, после выстрела он щёлкает вперёд и дрожит
+			local pull = rel < 0 and ss(0.52, W, t) or 0
+			local jit = pull > 0 and V(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)) * 0.07 * pull * k or Vector3.zero
+			-- тянут назад: рога гнутся к герою, после выстрела хлещут вперёд
+			local bend = 0.13 * pull - (rel >= 0 and 0.2 * math.exp(-6 * rel) * math.cos(rel * 24) or 0)
+			local F = v.F * CF(0, -13 * z * (1 - rise + sink), 0) * ANG(bend, 0, 0) + jit
+			local rest = (F * CF(0, TIP.Y * z, 0)).Position
+			v.rest = rest
 			local stand = v.rig.frames.root
-			local hands = stand and stand.Position + V(0, 2.9 * v.rig.scale, 0) + v.dir * 0.9 * v.rig.scale or v.rest
+			local hands = stand and stand.Position + V(0, 2.9 * v.rig.scale, 0) + v.dir * 0.9 * v.rig.scale or rest
 			local at
 			if rel < 0 then
-				at = v.rest:Lerp(hands, 1 - (1 - pullK) ^ 2) + shake * 2
+				at = rest:Lerp(hands, 1 - (1 - pull) ^ 2) + jit * 1.5
 				v.pulled = at
 			else
-				at = v.rest + (v.pulled - v.rest) * math.exp(-7 * rel) * math.cos(rel * 22)
+				at = rest + ((v.pulled or rest) - rest) * math.exp(-7 * rel) * math.cos(rel * 22)
 			end
-			at += lift
-			local thin = (0.6 - 0.3 * pullK) * k
+			local look = (rest - at).Magnitude > 0.3 and (rest - at).Unit or v.dir
+			local J = { fork = F, pouch = CFrame.lookAt(at, at + look, UP) }
+			Creature.paint(v.body, "gem", AMBER:Lerp(hex("FFFFFF"), pull * 0.7))
+			Creature.pose(v.body, J, function(b)
+				return b.joint == "fork" and V(z, z * (0.7 + 0.3 * rise), z) or V(k, k, k) * 0.95
+			end, rise <= 0 and 1 or 0)
 			for n, b in v.bands do
-				local tip = v.tips[n] + lift + shake
-				beam(b, tip, at, thin, thin)
-				b.Color = hex("C9822A"):Lerp(hex("FFD36B"), pullK)
-				b.Transparency = 0.05
+				local tip = (F * CF((n % 2 == 0 and 1 or -1) * TIP.X * z, TIP.Y * z, 0)).Position
+				if rise <= 0 then
+					b.Transparency = 1
+				elseif n <= 2 then
+					local thin = (0.5 - 0.14 * pull) * k
+					beam(b, tip, at, thin, thin)
+					b.Color, b.Transparency = hex("5A2A1E"):Lerp(hex("C8501E"), pull), 0
+				else
+					-- внутри резины бежит свет
+					beam(b, tip, at, 0.62 * k * pull + 0.05, 0.16 * k)
+					b.Color, b.Transparency = GOLD:Lerp(hex("FFFFFF"), pull * 0.5), pull > 0.05 and 0 or 1
+				end
 			end
-			v.pouch.Size = V(1.6, 1.2, 0.5) * k
-			v.pouch.CFrame = CFrame.lookAt(at, at + v.dir)
-			v.pouch.Transparency = 0
-			-- ядро наливается в кармашке
-			if not v.flying and rel < 0 then
-				local grow = 0.3 + 0.7 * ss(0.45, W, t)
-				placeCore(v, at, 2.4 * k * grow, t * 1.2)
-				v.light.Brightness = 5 * pullK
+			if not v.flying and rel < 0 and rise > 0 then
+				local grow = 0.25 + 0.75 * ss(0.42, W * 0.9, t)
+				placeCore(v, at + look * 0.5 * k, 1.35 * k * grow, look, t * 1.5, pull)
+				v.light.Brightness = 7 * pull
+				-- воздух стягивается в ядро
+				v.suck = (v.suck or 0) - dt
+				if pull > 0.1 and pull < 1 and v.suck <= 0 then
+					v.suck = LOW and 0.06 or 0.025
+					local o = rng:NextUnitVector() * rng:NextNumber(5, 8) * k
+					local h = Forms.take("needle", rng:NextNumber() < 0.5 and GOLD or PALE, NEON, 0)
+					Forms.put(h, HIDE, Vector3.one)
+					Forms.act(0.2, { h }, function(_, q)
+						local p = at + o * (1 - q) ^ 1.3
+						Forms.put(h, CFrame.lookAt(p, at - o * 0.01), V(0.16, 0.16, 2.2 * (1 - q) + 0.3) * k)
+					end)
+				end
 			end
 		end
 	end
 
-	-- ядро летит, крутится, тянет толстый след; в конце большой удар
+	-- ДВОЙНОЙ ВЗРЫВ: сначала ядро вбивается в землю, через миг изнутри рвёт всё вокруг
 	local cores = {}
-	local function impact(s, k, heroId, focus)
-		local g = ground(s.a)
-		local r = s.r
+	local function impact(s, k, d, heroId, focus, from)
+		local g = ground((kit.reach(from, s.a)))
+		-- в упор взрыв меньше на вид: героя должно быть видно
+		local r = s.r * math.clamp((g - from).Magnitude / (s.r * 1.6), 0.6, 1)
+		local color, mat = kit.stuff(g)
 		mark(g, r * 0.95, CRACK, 0.12, 3)
-		mark(g + V(0, 0.02, 0), r * 0.6, hex("3A2614"), 0.05, 3.2)
-		-- край кратера из камней
-		for n = 1, LOW and 4 or 11 do
-			local a = n / (LOW and 4 or 11) * TAU + rng:NextNumber(-0.2, 0.2)
-			local q = take("rock", newRock)
-			local sz = rng:NextNumber(0.8, 1.6) * k
-			q.Color, q.Size, q.Transparency = n % 3 == 0 and BARK2 or STONE, V(sz, sz * 0.7, sz * 1.1), 0
-			local at = g + V(math.cos(a) * r * 0.8, sz * 0.15, math.sin(a) * r * 0.8)
-			q.CFrame = CF(at - V(0, sz, 0)) * CFrame.Angles(rng:NextNumber(0, 1), a, rng:NextNumber(0, 1))
-			tween(q, 0.18, { CFrame = q.CFrame + V(0, sz, 0) }, Enum.EasingStyle.Back)
-			-- поднялся из земли, дальше лежит и падает вместе с ней, потом уходит вниз
-			task.delay(0.2, Fx.Drop.part, q, 2.15)
-			task.delay(2.4, function()
-				tween(q, 0.6, { CFrame = q.CFrame - V(0, sz * 0.6, 0), Transparency = 1 })
-			end)
-			task.delay(3.05, give, "rock", q)
-		end
-		cracks(g, 11, r * 1.7, 2.6)
-		ring(groundCF(g), 1, r * 1.6, 0.45, AMBER, 24, 1.4)
-		ring(groundCF(g + V(0, 0.2, 0)), r * 0.6, r * 2.1, 0.7, hex("C9A27A"), 20, 1.6)
-		Fx.chunks(g + V(0, 1.5, 0), DIRT, LOW and 7 or 24, 58, SLATE, 1.2)
-		Fx.chunks(g + V(0, 1.5, 0), STONE, LOW and 3 or 10, 48, SLATE, 1.5)
-		Fx.chunks(g + V(0, 1.5, 0), BARK2, LOW and 2 or 6, 40, WOOD, 0.8)
-		dust(g + V(0, 1, 0), 22, 3 * k, 1.4)
-		kit.puff(g + V(0, 1.5, 0), 26, { color = AMBER, color2 = GOLD, size = 0.6, life = 0.5, speed = 40 })
-		ricochet(g + V(0, 1, 0), g + V(rng:NextNumber(-1, 1), 0, 1), LOW and 3 or 12, 2.4)
-		ring(CF(g + V(0, 2 * k, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r * 0.4, r * 1.1, 1.3, SMOKE, 14, 1.6 * k, true, -5 * k)
-		kit.light(g + V(0, 3, 0), AMBER, 60, 7, 0.55)
-		Fx.addShake(1.2, g)
+		cracks(g, 8, r * 1.6, 2.2)
+		Forms.glint(g + V(0, 2, 0), r * 3, hex("FFFFFF"), 0.16)
+		Forms.blow("surge", { core = PALE, color = AMBER, edge = CRACK, edgeTr = 0, life = 0.3, at = function(q)
+			local w = r * (0.3 + 0.9 * (1 - (1 - q) ^ 3))
+			return CF(g), V(w, 5 * (1 - 0.7 * q), w)
+		end })
+		Fx.chunks(g + V(0, 1.5, 0), color, LOW and 5 or 14, 56, mat, 1.3)
+		kit.light(g + V(0, 3, 0), AMBER, 60, 8, 0.6)
+		Fx.addShake(0.9, g)
 		if focus then
-			Fx.stopUntil = os.clock() + 0.09
-			glowEdges(0.45)
+			Fx.stopUntil = os.clock() + 0.08
+			Fx.Cine.impact(0.75)
+			glowEdges(0.4)
 		end
 		Fx.heroSound(heroId, "h2", g)
+		task.delay(0.13, function()
+			-- второй: огненная корона, столб по линии удара, камни стеной
+			local back = V(-d.X, 0, -d.Z) * 0.35 + UP
+			local axis = back.Unit
+			local base = kit.look(g, axis) * ANG(-math.pi / 2, 0, 0)
+			Forms.blow("crown", { core = hex("FFF6D8"), color = GOLD, edge = FLAME, edgeTr = 0, life = 0.7, at = function(q)
+				local w = r * (0.4 + 0.95 * Forms.over(math.min(1, q * 1.9)))
+				return base * CF(0, -0.6, 0), V(w, r * 1.9 * (0.4 + 0.6 * Forms.over(math.min(1, q * 2.4))) * (1 - 0.45 * q), w)
+			end })
+			Forms.blow("crown", { color = hex("A87A48"), edge = CRACK, edgeTr = 0, life = 0.85, wait = 0.05, at = function(q)
+				local w = r * (0.8 + 0.9 * (1 - (1 - q) ^ 2.4))
+				return CF(g) * ANG(0, 0.4, 0), V(w, r * 0.75 * math.sin(math.min(1, q * 1.25 + 0.15) * math.pi) + 0.3, w)
+			end })
+			Forms.blow("surge", { core = PALE, color = AMBER, edge = hex("6B3A1A"), life = 0.55, at = function(q)
+				local w = r * (0.5 + 1.75 * (1 - (1 - q) ^ 2.6))
+				return CF(g + V(0, 0.2, 0)), V(w, 6 * (1 - 0.75 * q), w)
+			end })
+			for n = 1, LOW and 6 or 14 do
+				local a = n * 2.4
+				local o = V(math.cos(a), 0, math.sin(a))
+				Forms.puff(g + o * r * 0.55 + V(0, 1, 0), o * 26 + V(0, 10, 0), rng:NextNumber(3, 5.5) * k, n % 3 == 0 and hex("6B5A44") or hex("A88B66"), { life = rng:NextNumber(0.7, 1.1), tr = 0.05, up = 5 })
+				if n % 2 == 0 then
+					Forms.fling("shard" .. n % 3 + 1, g + V(0, 1, 0), o * 34 + V(0, 46, 0), 1.6 * k, n % 4 == 0 and GOLD or FLAME, { mat = NEON, life = 0.8, g = 95, floor = g.Y + 0.2 })
+				end
+			end
+			Fx.chunks(g + V(0, 1.5, 0), color, LOW and 8 or 24, 72, mat, 1.6)
+			Fx.chunks(g + V(0, 1.5, 0), STEEL, LOW and 2 or 6, 60, METAL, 0.8)
+			kit.light(g + V(0, 5, 0), FLAME, 60, 9, 0.5)
+			local S = Fx.Sprites
+			if S and S.ready({ "burst", "shock_white" }) then
+				S.emit(g + V(0, 3, 0), 1, "burst", { size = r * 3.2, from = 0.5, life = 0.35, glow = 1 })
+				S.ground("shock_white", g, { r0 = r * 0.5, r1 = r * 2.3, grow = 0.35, hold = 0.05, fade = 0.3, lift = 0.2, glow = 2 })
+			end
+			Fx.addShake(1.3, g)
+			if focus then
+				Fx.stopUntil = os.clock() + 0.07
+				Fx.Cine.punch(-9)
+			end
+			Fx.heroSound(heroId, "x3", g, 0.7)
+		end)
 	end
 
 	local function harbor(shapes, cast, heroId, focus)
@@ -1023,83 +740,95 @@ return function(Fx, part, tween, Blade)
 		if v then
 			v.release, v.flying = v.t, true
 		end
-		-- выстрел: янтарная вспышка у вилки, кольца воздуха, отдача
 		local fork = v and v.rest or from + d * 3
+		-- выстрел: рогатка щёлкнула, перед ней хлопок воздуха
 		kit.light(fork, AMBER, 40, 6, 0.3)
-		kit.puff(fork, 18, { color = AMBER, color2 = PALE, size = 0.7, life = 0.35, speed = 34 })
-		-- ТУННЕЛЬ: ядро рвёт воздух, за ним остаются кольца, каждое раскрывается в тот миг, когда ядро его прошло
-		local far = (boom.a - from).Magnitude
-		local count = math.clamp(math.floor(far / (LOW and 7 or 4)), 3, LOW and 3 or 10)
-		for n = 0, count - 1 do
-			local u = (n + 0.4) / count
-			task.delay(boom.t * u, function()
-				local at = from:Lerp(boom.a, u)
-				local face = CFrame.lookAt(at, at + d)
-				ring(face, 1.3 * k, (n == 0 and 6.5 or 3.4 + 1.2 * (n % 2)) * k, n == 0 and 0.4 or 0.3, n % 2 == 0 and PALE or AMBER, n == 0 and 18 or 12, 1.1, false, -1.5 * k)
-				if n % 2 == 0 then
-					ring(face, 1.5 * k, 4.4 * k, 0.9, SMOKE, 11, 1.1 * k, true, 2 * k)
-				end
-			end)
-		end
-		Fx.chunks(from, STEEL, LOW and 2 or 4, 26, METAL, 0.3)
-		Fx.addShake(0.55, from)
+		Forms.glint(from:Lerp(fork, 0.4), 12 * k, hex("FFFFFF"), 0.15)
+		local axis = kit.look(from + d * 2, d) * ANG(-math.pi / 2, 0, 0)
+		Forms.blow("surge", { core = PALE, color = AMBER, life = 0.28, at = function(q)
+			local w = 5.5 * k * (0.3 + 0.9 * (1 - (1 - q) ^ 3))
+			return axis, V(w, 5 * k * (1 - 0.6 * q), w)
+		end })
+		Fx.addShake(0.7, from)
 		if focus then
-			Fx.stopUntil = os.clock() + 0.04
+			Fx.stopUntil = os.clock() + 0.05
+			Fx.Cine.punch(7)
+		end
+		-- ТУННЕЛЬ: ядро прошло, и воздух за ним раскрывается рваными кольцами, пыль тянет следом
+		local far = (boom.a - from).Magnitude
+		local count = math.clamp(math.floor(far / (LOW and 6 or 3.2)), 3, LOW and 5 or 12)
+		for n = 0, count - 1 do
+			local u = 0.22 + 0.78 * (n + 0.5) / count -- у самого героя колец нет: они закроют взрыв
+			local at = from:Lerp(boom.a, u)
+			local face = CFrame.lookAt(at, at + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or UP)
+			local h = Forms.take("hoop1", n % 3 == 0 and hex("FFFFFF") or n % 3 == 1 and AMBER or PALE, NEON, 0)
+			Forms.put(h, HIDE, Vector3.one)
+			local big, turn = (2.6 + 1.5 * (n % 2)) * k, rng:NextNumber(0, 6)
+			Forms.act(0.3, { h }, function(t, q)
+				local r = big * (0.45 + 0.75 * (1 - (1 - q) ^ 3)) * (1 - ss(0.75, 1, q) * 0.2)
+				local thin = 1 - ss(0.4, 1, q) * 0.97
+				Forms.put(h, face * CF(0, 0, -5 * k * q) * ANG(0, 0, turn + t * 7), V(r, r, 5.5 * k * thin))
+			end, boom.t * u)
+			if n % 2 == 0 then
+				local o = face:VectorToWorldSpace(V(math.cos(n * 2.4), math.sin(n * 2.4), 0))
+				Forms.puff(at + o * 2 * k, d * 34 + o * 2, 2.4 * k, n % 2 == 0 and hex("A88B66") or hex("D8C6A0"), { life = 0.7, tr = 0.15, wait = boom.t * u + 0.03, drag = 5 })
+			end
 		end
 		-- ядро: своё, если замаха не было (скилл пришёл издалека)
-		local core = v or { k = k, core = part(Vector3.one, HIDE, STEEL, 0, BALL, METAL), coreParts = {}, own = true }
-		local l1 = kit.trail(core.core, V(0, 0.9 * k, 0), V(0, -0.9 * k, 0), hex("FFFFFF"), AMBER, 0.28, 0.05)
-		local l2 = kit.trail(core.core, V(0, 1.8 * k, 0), V(0, -1.8 * k, 0), hex("B89A74"), hex("6B5A44"), 0.45, 0.55)
-		l2[3].LightEmission = 0
-		local em = kit.emitter(core.core, { texture = kit.PUFF, color = hex("A88B66"), size = 1 * k, size2 = 2.2 * k, tr = 0.5, life = 0.6, speed = 2, rate = 40 })
-		table.insert(cores, { v = core, from = from, to = boom.a, t = 0, dur = math.max(0.05, boom.t - 0.03), k = k, trails = { l1, l2 }, em = em })
-		-- кусок линии бьёт: обломки и щепки в этом месте
+		local core = v or { k = k, shot = Creature.new(HARBOR, { shot = true }), own = true }
+		local nose = { Forms.take("cone1", FLAME, NEON, 0.1), Forms.take("cone2", GOLD, NEON, 0), not LOW and Forms.take("cone2", hex("FFFFFF"), NEON, 0) or nil }
+		for _, h in nose do
+			Forms.put(h, HIDE, Vector3.one)
+		end
+		table.insert(cores, { v = core, from = from, to = boom.a, d = d, t = 0, dur = math.max(0.05, boom.t - 0.02), k = k, nose = nose })
 		for _, s in shapes do
 			if s.line then
 				task.delay(s.t, function()
-					local mid = s.b
-					Fx.chunks(mid, DIRT, LOW and 2 or 4, 30, SLATE, 0.7)
-					Fx.chunks(mid, BARK2, LOW and 1 or 2, 26, WOOD, 0.5)
-					Fx.addShake(0.2, mid)
+					local c2, m2 = kit.stuff(s.b)
+					Fx.chunks(s.b, c2, LOW and 2 or 5, 38, m2, 0.9)
+					Fx.addShake(0.25, s.b)
 					if s.line % 2 == 1 then
-						Fx.heroSound(heroId, "l2", mid, rng:NextNumber(0.85, 1.1))
+						Fx.heroSound(heroId, "l2", s.b, rng:NextNumber(0.85, 1.1))
 					end
 				end)
 			end
 		end
-		task.delay(boom.t, impact, boom, k, heroId, focus)
+		task.delay(boom.t, impact, boom, k, d, heroId, focus, from)
 	end
 
 	local function stepCores(dt)
 		for i = #cores, 1, -1 do
 			local c = cores[i]
 			c.t += dt
-			local k = math.min(1, c.t / c.dur)
+			local q = math.min(1, c.t / c.dur)
 			local v = c.v
-			if k >= 1 then
+			if q >= 1 then
 				table.remove(cores, i)
-				for _, tr in c.trails do
-					for _, o in tr do
-						o:Destroy()
-					end
+				for _, h in c.nose do
+					Forms.give(h)
 				end
-				c.em:Destroy()
 				if v.own then
-					v.core:Destroy()
+					Creature.drop(v.shot)
 				else
 					v.flying = false
-					v.core.Transparency = 1
 					v.light.Brightness = 0
-					for _, o in v.coreParts do
-						o[1].Transparency = 1
+					for _, p in v.shot.parts do
+						p.Transparency, p.CFrame = 1, HIDE
 					end
-					v.core.CFrame = HIDE
 				end
 				continue
 			end
-			placeCore(v, c.from:Lerp(c.to, k), 2.4 * c.k, c.t * 22)
+			local at = c.from:Lerp(c.to, q)
+			placeCore(v, at, 1.35 * c.k, c.d, 0, 0.6)
+			-- перед ядром горит воздух: остриё впереди, рваный хвост сзади
+			local tip = CFrame.lookAt(at, at + c.d, math.abs(c.d.Y) > 0.95 and Vector3.xAxis or UP) * CF(0, 0, -2.6 * c.k)
+			local grow = 0.4 + 0.6 * math.min(1, c.t / 0.06)
+			for n, h in c.nose do
+				local w = (n == 1 and 6.4 or n == 2 and 5.2 or 3.9) * c.k
+				Forms.put(h, tip * CF(0, 0, (n - 1) * 0.3) * ANG(0, 0, c.t * (n == 2 and -26 or 18) + n), V(w, w, (n == 1 and 11 or n == 2 and 14 or 8) * c.k * grow))
+			end
 			if v.light then
-				v.light.Brightness = 6
+				v.light.Brightness = 8
 			end
 		end
 	end
@@ -1171,28 +900,126 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 
+	-- трасса: светящаяся игла растянута от a до b, гаснет с хвоста
+	local function tracer(a, b, w, color, life)
+		local h = Forms.take("needle", color, NEON, 0)
+		Forms.put(h, HIDE, Vector3.one)
+		local dir = (b - a).Magnitude > 0.05 and b - a or V(0, -0.1, 0)
+		Forms.act(life, { h }, function(_, k)
+			local tail = k ^ 1.4
+			Forms.put(h, CFrame.lookAt(a + dir * ((1 + tail) / 2), b + dir * 0.01, math.abs(dir.Unit.Y) > 0.95 and Vector3.xAxis or UP), V(w * (1 - 0.6 * k), w * (1 - 0.6 * k), math.max(0.1, dir.Magnitude * (1 - tail) * 1.05)))
+		end)
+	end
+	-- СЕТЬ: каждый рикошет летит к новому узлу купола над целью и оставляет нить. pull(): последний выстрел стягивает всё в точку
+	local function newNet(R, color)
+		local net = { at = nil, nodes = {}, lines = {}, t = 0 }
+		function net.add(from, color2)
+			local n = #net.nodes
+			local a = n * 2.39996
+			local y = 0.25 + 0.75 * ((n * 0.618) % 1)
+			local q = math.sqrt(math.max(0, 1 - y * y))
+			local node = V(math.cos(a) * q, y * 0.8, math.sin(a) * q) * R
+			table.insert(net.nodes, node)
+			table.insert(net.lines, { h = Forms.take("needle", color2, NEON, 0), a = from, b = node, t = 0 })
+			-- вторая нить к прошлому узлу: получается сеть, а не ёж
+			if n > 0 and (not LOW or n % 2 == 0) then
+				table.insert(net.lines, { h = Forms.take("needle", color, NEON, 0), a = net.nodes[n], b = node, t = 0 })
+			end
+			Forms.put(net.lines[#net.lines].h, HIDE, Vector3.one)
+			Forms.put(net.lines[math.max(1, #net.lines - 1)].h, HIDE, Vector3.one)
+		end
+		Forms.act(6, {}, function(t, _, dt)
+			local pull = net.stop and ss(net.stop, net.stop + net.dur, t) or 0
+			net.t = t
+			if pull >= 1 or t > 5.9 then
+				for _, l in net.lines do
+					Forms.give(l.h)
+				end
+				net.lines = {}
+				return true
+			end
+			if not net.at then
+				return
+			end
+			for i, l in net.lines do
+				l.t += dt
+				local grow = math.min(1, l.t / 0.06)
+				local turn = ANG(0, t * 0.5 + pull * pull * 5, 0)
+				local s = (1 - pull ^ 2) * (1 + 0.04 * math.sin(t * 9 + i))
+				local a, b = net.at + turn * (l.a * s), net.at + turn * (l.b * s)
+				local d = b - a
+				local w = (0.1 + 0.22 * math.max(0, 1 - l.t * 5) + 0.16 * pull) * (1 + 0.25 * math.sin(t * 24 + i * 1.7))
+				Forms.put(l.h, CFrame.lookAt(a + d * 0.5 * grow, b + V(0, 0.001, 0.002)), V(w * 2, w * 2, math.max(0.1, d.Magnitude * grow)))
+			end
+		end)
+		return net
+	end
+
+	-- финал: сеть стянулась, из точки распускается огромный цветок
+	local function pipBloom(at, from, s, k, heroId, focus)
+		local g = ground(at)
+		local r = s.r
+		local color, mat = kit.stuff(g)
+		Forms.glint(g + V(0, 2, 0), r * 4, hex("FFFFFF"), 0.18)
+		kit.light(g + V(0, 3, 0), GOLD, 54, 9, 0.6)
+		Forms.blow("crown", { core = hex("FFF6D8"), color = GOLD, edge = FLAME, edgeTr = 0, life = 0.42, at = function(q)
+			local w = r * (0.4 + 0.85 * Forms.over(math.min(1, q * 1.9)))
+			return CF(g), V(w, r * 1.3 * (1 - 0.6 * q), w)
+		end })
+		Forms.blow("surge", { core = PALE, color = LIP, edge = hex("8A1A54"), life = 0.55, at = function(q)
+			local w = r * (0.5 + 2 * (1 - (1 - q) ^ 2.6))
+			return CF(g + V(0, 0.15, 0)), V(w, 5 * (1 - 0.75 * q), w)
+		end })
+		-- два цветка один в другом: розовый снаружи, золотой внутри
+		blossom(g, r * 1.75, hex("FF5C9E"), 1.25, 0.03, nil, 2.4 * k) -- на стебле: в яме под ударом его не видно
+		blossom(g, r * 1.05, GOLD, 1.1, 0.08, nil, 3.1 * k)
+		for n = 1, LOW and 6 or 16 do
+			local a = n * 2.4
+			local o = V(math.cos(a), 0, math.sin(a))
+			Forms.fling("petal1", g + V(0, 1.5, 0) + o * r * 0.5, o * rng:NextNumber(16, 34) + V(0, rng:NextNumber(18, 38), 0), r * rng:NextNumber(0.22, 0.4), FLOWER[n % 3 + 1], { life = rng:NextNumber(0.9, 1.5), g = 40, drag = 1.2, spin = 9 })
+			if n % 3 == 0 then
+				Forms.puff(g + o * r * 0.6, o * 22 + V(0, 5, 0), 2.6 * k, hex("FFD9B0"), { life = 0.7, tr = 0.2 })
+			end
+		end
+		cracks(g, 8, r * 1.5, 1.8)
+		mark(g, r * 0.9, CRACK, 0.2, 2.2)
+		ricochet(g + V(0, 0.6, 0), from, LOW and 4 or 12, 2)
+		Fx.chunks(g + V(0, 1, 0), color, LOW and 5 or 14, 52, mat, 1.1)
+		local S = Fx.Sprites
+		if S and S.ready({ "bloom_sheet", "star_white" }) then
+			S.emit(g + V(0, r * 0.6, 0), 1, "bloom_sheet", { color = LIP, size = r * 4.2, from = 0.6, life = 0.5, glow = 0.6, z = 1 })
+			S.emit(g + V(0, 2, 0), 1, "star_white", { color = GOLD, size = r * 5, from = 0.4, life = 0.18, tilt = 45, glow = 1, z = 2 })
+		end
+		Fx.addShake(1, g)
+		if focus then
+			Fx.stopUntil = os.clock() + 0.09
+			Fx.Cine.impact(0.6)
+			Fx.Cine.punch(-8)
+			glowEdges(0.3)
+		end
+		Fx.heroSound(heroId, "x3", g)
+		Fx.heroSound(heroId, "f1", g, 0.8)
+	end
+
 	local function pips(shapes, cast, heroId, focus)
 		local rig = cast and cast.rig
 		local base = shapes[1].a - shapes[1].off
 		local k = math.clamp(shapes[1].r / 1.7, 0.8, 2.2)
 		local n = #shapes
 		local last = shapes[n]
-		-- руки смазываются: короткие ленты за кистью и кармашком
 		local blur = {}
 		if rig and not rig.dead and rig.pouch then
 			table.insert(blur, kit.trail(rig.pouch, V(0, 0.25, 0), V(0, -0.25, 0), AMBER, PALE, 0.08, 0.35))
-			for idx = #rig.parts, 1, -1 do
-				if rig.joints[idx] == "armR" then
-					local hand = rig.parts[idx]
-					table.insert(blur, kit.trail(hand, V(0, 0.45, 0), V(0, -0.45, 0), hand.Color, hand.Color, 0.07, 0.55))
-					break
-				end
-			end
 		end
 		local ret = cast and cast.ret
 		if ret then
-			ret.stop = ret.t + last.t + 0.35
+			ret.stop = ret.t + last.t + 0.1
 		end
+		if focus then
+			Fx.Cine.dim(0.5, last.t)
+		end
+		local net = newNet(6.2 * k, LIP)
+		net.stop, net.dur = last.go - 0.03, math.max(0.08, last.t - last.go + 0.03)
 		local t0 = cast and cast.t0 or os.clock()
 		for i, s in shapes do
 			task.delay(s.go, function()
@@ -1215,41 +1042,23 @@ return function(Fx, part, tween, Blade)
 					ret.pulse = 1
 				end
 				local dur = math.max(0.03, s.t - s.go)
+				local d1 = (to - from).Magnitude > 0.1 and (to - from).Unit or V(0, -1, 0)
+				local hot = i / n -- чем дальше, тем ярче и толще поток
 				if s.last then
-					kit.light(from, GOLD, 20, 4, 0.3)
-					local d1 = (to - from).Magnitude > 0.1 and (to - from).Unit or V(0, -1, 0)
-					ring(CFrame.lookAt(from, from + d1), 0.5 * k, 4 * k, 0.35, PALE, 14, 0.9 * k)
-					ring(CFrame.lookAt(from, from + d1), 0.6 * k, 3 * k, 0.9, SMOKE, 12, 0.8 * k, true, 4 * k)
-					glint(function() return pouchOf(rig) or from end, 6 * k, 0.22, 0)
+					Forms.glint(function() return pouchOf(rig) or from end, 11 * k, GOLD, 0.2)
+					kit.light(from, GOLD, 24, 5, 0.3)
+					for q = 1, LOW and 1 or 3 do
+						local h = Forms.take("hoop1", q == 2 and GOLD or PALE, NEON, 0)
+						Forms.put(h, HIDE, Vector3.one)
+						Forms.act(0.3, { h }, function(_, u)
+							local r = (1 + (1.2 + q * 0.5) * (1 - (1 - u) ^ 2)) * k
+							Forms.put(h, CFrame.lookAt(from + d1 * (q * 2.4 + 3 * u), from + d1 * 40) * ANG(0, 0, q), V(r, r, 4 * k * (1 - u)))
+						end, q * 0.02)
+					end
 					Fx.heroSound(heroId, "s2", from, 1.4)
-					fire({ from = from, to = to, dur = dur, size = 1.1 * k, color = GOLD, w = 0.55 * k, c1 = GOLD, c2 = AMBER, life = 0.3, onHit = function(at)
-						local g = ground(at)
-						-- взрыв: огненный шар, грибок дыма, кольца, рикошеты во все стороны
-						local r1 = s.r
-						for n = 1, LOW and 2 or 6 do
-							local q = take("petal", newPetal)
-							local a, up = n * 2.4, n / 6
-							q.Color, q.Material, q.Transparency = n % 3 == 0 and hex("FFF2C2") or n % 3 == 1 and GOLD or FLAME, NEON, 0.05
-							q.CFrame, q.Size = CF(g + V(0, 0.8, 0)), Vector3.one * r1 * 0.5
-							tween(q, 0.32, { Size = Vector3.one * r1 * (1.35 - 0.5 * up), CFrame = CF(g + V(math.cos(a) * r1 * 0.5, 0.8 + up * r1 * 1.1, math.sin(a) * r1 * 0.5)) }, Enum.EasingStyle.Quad)
-							task.delay(0.16, tween, q, 0.22, { Transparency = 1 })
-							task.delay(0.42, give, "petal", q)
-						end
-						dust(g + V(0, 2, 0), 16, 2.2, 1.2)
-						ring(groundCF(g), 0.6, r1 * 2, 0.4, GOLD, 18, 1.2)
-						ring(CF(g + V(0, 1.5, 0)) * CFrame.Angles(math.pi / 2, 0, 0), r1 * 0.4, r1 * 1.2, 1.1, SMOKE, 12, 1.3, true, -6)
-						cracks(g, 6, r1 * 1.2, 1.6)
-						mark(g, r1 * 0.9, CRACK, 0.2, 2.2)
-						ricochet(g + V(0, 0.6, 0), from, LOW and 4 or 14, 2)
-						kit.puff(g + V(0, 1, 0), 20, { color = GOLD, color2 = FLAME, size = 0.6, life = 0.5, speed = 34 })
-						Fx.chunks(g + V(0, 1, 0), DIRT, LOW and 3 or 8, 40, SLATE, 0.9)
-						kit.light(g + V(0, 2, 0), FLAME, 46, 8, 0.45)
-						Fx.addShake(0.7, g)
-						if focus then
-							Fx.stopUntil = os.clock() + 0.05
-							glowEdges(0.3)
-						end
-						Fx.heroSound(heroId, "x3", g)
+					tracer(from, to, 1.6 * k, GOLD, dur + 0.2)
+					fire({ from = from, to = to, dur = dur, size = 1.5 * k, color = PALE, w = 1.1 * k, c1 = hex("FFFFFF"), c2 = LIP, life = 0.3, onHit = function(at)
+						pipBloom(at, from, s, k, heroId, focus)
 					end })
 					for _, b in blur do
 						task.delay(0.2, function()
@@ -1260,34 +1069,31 @@ return function(Fx, part, tween, Blade)
 					end
 					return
 				end
-				kit.puff(from, 3, { color = GOLD, size = 0.3, life = 0.15, speed = 14 })
 				if not LOW or i % 2 == 1 then
-					glint(function() return pouchOf(rig) or from end, 1.7 * k, 0.08, 0)
-				end
-				if i % 4 == 1 then
-					-- дымное колечко от рогатки
-					local d1 = (to - from).Magnitude > 0.1 and (to - from).Unit or V(0, -1, 0)
-					ring(CFrame.lookAt(from, from + d1), 0.25 * k, 1.1 * k, 0.45, SMOKE, 8, 0.3 * k, true, 2.2 * k)
+					Forms.glint(function() return pouchOf(rig) or from end, (2.2 + 2 * hot) * k, i % 3 == 0 and GOLD or PALE, 0.07)
 				end
 				if i % 2 == 1 then
 					Fx.heroSound(heroId, "p3", from, 1.7 + 0.5 * i / n)
 				end
-				fire({ from = from, to = to, dur = dur, size = 0.5 * k, color = hex("FFF6D8"), w = 0.36 * k, c1 = hex("FFFFFF"), c2 = AMBER, life = 0.2, onHit = function(at)
-					kit.puff(at + V(0, 0.3, 0), 5, { color = GOLD, color2 = FLAME, size = 0.4, life = 0.25, speed = 20 })
-					if i % 2 == 0 then
-						dust(at + V(0, 0.4, 0), 2, 0.7, 0.6)
-					end
-					local d = take("disc", newDisc)
-					d.Color, d.Material, d.Size, d.CFrame, d.Transparency = AMBER, NEON, V(0.05, 0.4, 0.4), flatAt(at + V(0, 0.12, 0)), 0.2
-					tween(d, 0.18, { Size = V(0.05, s.r * 2.1, s.r * 2.1), Transparency = 1 })
-					task.delay(0.2, give, "disc", d)
-					if not LOW or i % 2 == 0 then
-						Fx.chunks(at + V(0, 0.4, 0), STEEL, 1, 18, METAL, 0.25)
-						ricochet(at + V(0, 0.2, 0), from, (LOW or i % 2 == 0) and 1 or 2, 1)
-					end
+				-- поток: белая жила и толстый янтарный шлейф, следующая трасса ложится раньше, чем гаснет прошлая
+				tracer(from, to, (0.42 + 0.34 * hot) * k, i % 3 == 0 and hex("FFFFFF") or i % 3 == 1 and GOLD or AMBER, 0.14 + 0.08 * hot)
+				fire({ from = from, to = to, dur = dur, size = 0.55 * k, color = hex("FFF6D8"), w = 0.4 * k, c1 = hex("FFFFFF"), c2 = AMBER, life = 0.14, onHit = function(at)
+					local g = ground(at)
+					net.at = net.at and net.at:Lerp(ground(aim), 0.4) or ground(aim)
+					net.add(at - net.at, i % 3 == 0 and hex("FFFFFF") or i % 3 == 1 and LIP or AMBER)
+					Forms.glint(at + V(0, 0.4, 0), s.r * (1.3 + 0.7 * hot), i % 2 == 0 and FLAME or GOLD, 0.09)
 					if i % 3 == 0 then
+						Forms.blow("surge", { color = AMBER, life = 0.2, at = function(q)
+							local w = s.r * (0.3 + 0.8 * q)
+							return CF(g) * ANG(0, i, 0), V(w, 2 * (1 - 0.7 * q), w)
+						end })
 						Fx.heroSound(heroId, "h3", at, rng:NextNumber(1.1, 1.5))
-						Fx.addShake(0.08, at)
+						Fx.addShake(0.1 + 0.12 * hot, at)
+					end
+					if not LOW or i % 2 == 0 then
+						local c2, m2 = kit.stuff(g)
+						Fx.chunks(g + V(0, 0.5, 0), c2, LOW and 1 or 2, 26, m2, 0.5)
+						ricochet(at + V(0, 0.2, 0), from, 1, 1)
 					end
 				end })
 			end)
@@ -1312,9 +1118,7 @@ return function(Fx, part, tween, Blade)
 		stepHeld()
 		stepGlints(dt)
 		stepShots(dt)
-		stepPetals(dt)
-		stepRings(dt)
-		stepPlants(dt)
+		Snapper.step(dt)
 		stepSlings(dt)
 		stepCores(dt)
 		stepReticles(dt)

@@ -733,6 +733,27 @@ function Ui.setDrop(i)
 	end
 end
 
+-- телефон: скилл выбран и ждёт второго нажатия
+local armedBtn
+function Ui.setArmed(i)
+	if i == armedBtn then
+		return
+	end
+	if armedBtn and state then
+		local o = skillBtns[armedBtn]
+		o.name.Text = (Heroes.ById[state.equipped].skills[armedBtn] or {}).name or ""
+		o.key.Text = KEYS[armedBtn]
+		o.glow:Destroy()
+		o.glow = nil
+	end
+	armedBtn = i
+	if i then
+		local o = skillBtns[i]
+		o.name.Text, o.key.Text = "TAP TARGET", "🎯"
+		o.glow = make("UIStroke", { Parent = o.b, Color = P.yellow, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	end
+end
+
 function Ui.setCooldown(i, frac)
 	skillBtns[i].cool.Size = UDim2.fromScale(1, math.clamp(frac, 0, 1))
 end

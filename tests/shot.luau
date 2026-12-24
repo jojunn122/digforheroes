@@ -289,7 +289,7 @@ for i, sk in hero.skills do
 		end
 		E.task.delay(wind + (shapes[1].t or 0) + 0.03, function() for _, b in hit do b:Destroy() end end)
 	end
-	if Shapes.Anim[sk.kind] ~= "stretch" then Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i) else Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) end
+	Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
 	local t0, frames, most = E.now, {}, 0
 	-- у льда и демона свои важные моменты

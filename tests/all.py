@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Все тесты из AGENTS.md сразу, по числу ядер. Запуск: python3 tests/all.py [часть имени или Герой...] [--bot]
-Без слов гоняет всё, кроме бота. --bot добавляет бота. Хороший конец: строка ALL PASS."""
+"""Все тесты из AGENTS.md сразу, по числу ядер. Запуск: python3 tests/all.py [часть имени или Герой...] [--bot] [--hero Герой]
+Без слов гоняет всё, кроме бота. --bot добавляет бота. --hero: ещё босс с этим героем и бот им на сидах 1-3, время против notes/WORLD1_TIMES.md. Хороший конец: строка ALL PASS."""
 import concurrent.futures as cf, os, re, subprocess, sys, time
 
 HEROES = [m for m in re.findall(r'id = "(\w+)"[^\n]*\n[^\n]*', open(os.path.join(os.path.dirname(__file__), "../src/shared/Heroes.luau"), encoding="utf-8").read())]
@@ -10,16 +10,26 @@ T = [
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "tide server", "tide skin",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
-    "mesh", "crew", "skin", "motion", "life", "beast",
+    "mesh", "crew common", "skin", "motion", "life", "beast", "aim", "TOUCH=1 aim",
 ]
+T = [f"crew {h}" for h in HEROES if h != "Hodrek"] + T  # самый долгий тест, поэтому по герою на ядро и первым
 args = sys.argv[1:]
+hero, mins = None, []
+if "--hero" in args:
+    i = args.index("--hero")
+    hero = args[i + 1] if i + 1 < len(args) else None
+    if hero not in HEROES:
+        sys.exit(f"--hero: нет героя {hero}, есть {', '.join(HEROES)}")
+    del args[i:i + 2]
 if "--bot" in args:
     args.remove("--bot")
     T.insert(0, "bot 1500 dodge x 1")
 if args and args[0] in HEROES:
-    T = [f"crew {h}" for h in args if h in HEROES] + [t for t in T if any(a in t for a in args)]
+    T = [f"crew {h}" for h in args if h in HEROES] + [t for t in T if any(a in t for a in args) and not t.startswith("crew ")]
 elif args:
     T = [t for t in T if any(a in t for a in args)]
+if hero:
+    T = [f"bot 1500 dodge x {k} x {hero}" for k in (1, 2, 3)] + [t for t in T if t != f"magma boss {hero}"] + [f"magma boss {hero}"]
 env0 = dict(os.environ, PATH=os.path.expanduser("~/.cache/dig-tools/bin") + os.pathsep + os.environ["PATH"])
 
 def run(t):
@@ -39,10 +49,17 @@ fail = 0
 with cf.ThreadPoolExecutor(os.cpu_count()) as ex:
     for f in cf.as_completed([ex.submit(run, t) for t in T]):
         t, bad, out, dt = f.result()
+        m = hero and t.startswith("bot") and t.endswith(hero) and re.search(r"\(([\d.]+) min\) WORLD 1 CLEAR", out)
+        if m:
+            mins.append(float(m[1]))
         print(f"{'BAD ' if bad else 'ok  '} {dt:5.0f}s  {t}", flush=True)
         if bad:
             fail += 1
             rows = [l for l in out.splitlines() if re.search(r"ERR|BAD|FAIL|error", l)] or out.splitlines()[-12:]
             print("\n".join("      " + l[:300] for l in rows[:14]), flush=True)
+if len(mins) == 3:
+    row = re.search(rf"^\| {hero} \|.*?([\d.]+) мин", open(os.path.join(os.path.dirname(__file__), "../notes/WORLD1_TIMES.md"), encoding="utf-8").read(), re.M)
+    now, was = sum(mins) / 3, row and float(row[1])
+    print(f"мир 1, {hero}: {now:.1f} мин {sorted(mins)}" + (f", в заметках {was} ({100 * now / was - 100:+.0f}%, можно до 15%; больше при том же уроне бывает от разброса, проверь сиды 1-7)" if was else ", в заметках его нет: допиши"))
 print("ALL PASS" if not fail else f"{fail} FAILED")
 sys.exit(fail > 0)

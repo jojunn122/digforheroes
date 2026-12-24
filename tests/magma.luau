@@ -136,7 +136,18 @@ elseif MODE == "boss" then
 	Dungeon.new = function(o) o.hero = hero; made = new0(o); return made end
 	Mine.damageShapes = function(self, ...) mine = self; return shapes0(self, ...) end
 	root.CFrame = CF.new(-150, 1004, -75)
-	for i = 1, 3 do C2S:FireServer("skill", i, V3.new(-150, 1000, -75)); for _ = 1, 80 do E.step(0.1) end end
+	-- копаем, пока не откроются врата: у героев с узким ударом трёх скиллов мало
+	local function gate()
+		for _, c in mine and mine.cells or {} do
+			if c and c.kind == "gate" then return c end
+		end
+		return nil
+	end
+	for try = 0, 7 do
+		local at = V3.new(-150 + (try % 3 - 1) * 14 * math.min(1, try), 1000 - try * 6, -75 + (try // 3) * 14)
+		for i = 1, 3 do C2S:FireServer("skill", i, at); for _ = 1, 80 do E.step(0.1) end end
+		if gate() then break end
+	end
 	for _, c in mine.cells do
 		if c and c.kind == "gate" then
 			root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0))
