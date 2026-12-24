@@ -5,7 +5,7 @@ python3 tools/film.py Hodrek model out      герой со всех сторо�
 python3 tools/film.py Hodrek sheet out      восемь видов на одной картинке (--tiles 4x2 --novideo)
 Нужны lune, gcc, ffmpeg и Pillow. Ещё можно: --from 1 --to 3 (секунды), --fps 30, --size 960x540, --tiles 5x4,
 окружение SKIN, TOUCH, EYE, SIZE (см. tests/film.luau)."""
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, atexit, json, os, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 ap = argparse.ArgumentParser()
@@ -17,6 +17,7 @@ a = ap.parse_args()
 W, H = map(int, a.size.split("x"))
 here = os.path.dirname(os.path.abspath(__file__))
 tmp = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, tmp, ignore_errors=True)  # одна съёмка это 100 МБ и больше: без уборки за день забивается диск
 exe = os.path.join(tempfile.gettempdir(), "dig_film")
 src = os.path.join(here, "film.c")
 if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
