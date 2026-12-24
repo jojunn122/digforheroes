@@ -129,9 +129,10 @@ return function(Fx, kit, lib)
 
 	---------------------------------------------------------------------------
 	-- ПУШКА. Ноль в кисти, ствол смотрит в цель. Работает на скине и на модели: место берём от кисти
-	local function newGun(rig, wind, aim, floor)
+	-- hit: через сколько после выстрела взрыв. Пушка осыпается только после него, даже если стреляли далеко
+	local function newGun(rig, wind, aim, floor, hit)
 		local gs = rig.scale * SIZE
-		local gun = { shed = wind + many(0.68, 0.6), kick = 0, lit = 0, floor = floor }
+		local gun = { shed = wind + math.max(many(0.68, 0.6), hit + 0.04), kick = 0, lit = 0, floor = floor }
 		local bore, melted = hold("bore1", ORG), hold("melt1", ORG)
 		local eye, rear = Light.board("glow", { bright = 1.6, z = 0.6 }), Light.board("glow", { bright = 1.2, z = 0.2 })
 		local list, info = { bore, melted, eye, rear }, {}
@@ -145,7 +146,7 @@ return function(Fx, kit, lib)
 			info[i] = {
 				h = h, name = "gun" .. i, m = m, out = cap and V(0, 0, 1) or V(m.X, m.Y, 0).Unit, stone = STONES[i % 3 + 1], far = far,
 				born = wind * (cap and 0.32 or 0.15 + 0.36 * far + rnd(0, 0.06)), len = wind * 0.32,
-				fall = 0.3 * (1 - far) + rnd(0, 0.08), turn = rnd(-0.9, 0.9),
+				fall = 0.2 * (1 - far) + rnd(0, 0.08), turn = rnd(-0.9, 0.9),
 			}
 		end
 		local dripAt, mine, back = 0, rig.dancing, 0
@@ -415,11 +416,11 @@ return function(Fx, kit, lib)
 		-- на сколько опустить или поднять руку
 		local from = rig.frames.torso * V(1.4 * rig.scale, 0.6 * rig.scale, 0)
 		local pitch = math.atan2(to.Y - from.Y, math.max(0.6, flat(to - from)))
-		rig:dance("slag", wind, c.dir, { pitch = pitch })
+		rig:dance("slag", wind, c.dir, { pitch = pitch, late = math.max(0, s.t - 0.64) })
 		if focus then
 			Cine.hold(6, wind + s.t)
 		end
-		c.gun = newGun(rig, wind, to + V(0, 1.5, 0), feet.Y)
+		c.gun = newGun(rig, wind, to + V(0, 1.5, 0), feet.Y, s.t)
 
 		-- под ним плавится земля: чёрная корка, в щелях жар
 		local stay = wind + s.t + 0.7
@@ -432,6 +433,12 @@ return function(Fx, kit, lib)
 			Forms.paint(pud, glow((0.4 + 0.3 * open) * (1 - ss(stay - 0.7, stay - 0.1, t))))
 			Forms.put(lid, CF(base.p + V(0, 0.08 + y, 0)) * turn, V(wide * 1.06, 0.6, wide * 1.06))
 		end)
+		-- с первого кадра видно, что земля под ним уже плавится: два кольца жара расходятся от ног
+		for i = 0, many(1, 0) do
+			Light.ripple(function()
+				return CF(base.p + V(0, 0.3, 0))
+			end, r * 0.4, r * (1.7 + 0.7 * i), 0.5 * k, i == 0 and YEL or ORG, 0.36, { bright = 1.8, wait = 0.09 * i })
+		end
 		-- небо одной плавной кривой: темнеет, пока растёт пушка, темнее всего у пузыря, потом сразу светлеет
 		if focus then
 			local E = wind + s.t
@@ -534,7 +541,7 @@ return function(Fx, kit, lib)
 				p.size = form
 				Forms.put(p.h, p.cf, form)
 			end
-			Light.show(halo, at + V(0, size * 0.4, 0), size * (2.6 + 1.6 * u), glow(heat - 0.12), math.min(1, 0.5 - 0.35 * u + pop))
+			Light.show(halo, at + V(0, size * 0.4, 0), size * (2.6 + 1.6 * u), glow(heat - 0.12), math.min(1, 0.3 - 0.2 * u + pop))
 			for _, r in rays do
 				local q = ss(r.t0, 1, u)
 				local bye = math.max(0, t - sec) / 0.1
@@ -752,7 +759,7 @@ return function(Fx, kit, lib)
 			local till = os.clock() + S.PoolStart + S.BurnTick * 9
 			for i, p in bub and bub.plates or {} do
 				-- мелкие плиты сгорают во вспышке
-				if p.cf and i % many(5, 2) < many(3, 1) then
+				if p.cf and i % many(5, 3) < many(3, 1) then
 					local d = bub.turn * p.d
 					-- те, что летели бы на экран, уходят вбок: не закрывают ни героя, ни картинку
 					local side = V(d.X, 0, d.Z)
@@ -760,15 +767,15 @@ return function(Fx, kit, lib)
 					if side.Magnitude < 0.5 then
 						side = right * (d:Dot(right) > 0 and 0.6 or -0.6)
 					end
-					shell(p, side * rnd(20, 34) * k ^ 0.5 + V(0, (10 + 22 * math.max(0, d.Y)) * rnd(0.8, 1.2), 0), floor, side.Unit, i % many(3, 4) < many(2, 1) and till or nil, function(p)
+					shell(p, side * rnd(20, 34) * k ^ 0.5 + V(0, (10 + 22 * math.max(0, d.Y)) * rnd(0.8, 1.2), 0), floor, side.Unit, i % many(3, 2) < many(2, 1) and till or nil, function(p)
 						return feet ~= nil and math.abs((p - feet):Dot(right)) < 3.2 * math.max(1, rig.scale)
 					end)
 				end
 			end
 			-- лава: тяжёлая корона из кусков, ниже дома, валится наружу
 			local a0 = rnd(0, TAU)
-			for i = 1, many(7, 4) do
-				local d = round(a0 + i / many(7, 4) * TAU + rnd(-0.25, 0.25))
+			for i = 1, many(6, 3) do
+				local d = round(a0 + i / many(6, 3) * TAU + rnd(-0.25, 0.25))
 				local soft = d:Dot(away) < -0.3 and 0.45 or 1
 				clot(mid + d * R * 0.35, d * rnd(10, 22) * soft * k ^ 0.5 + V(0, rnd(22, 36), 0), rnd(2.8, 4.4) * k * (soft < 1 and 0.6 or 1), floor)
 			end
@@ -799,7 +806,16 @@ return function(Fx, kit, lib)
 				return m > R * 1.1 and m < R * 2.5 and (1.3 - 0.35 * m / R) * near or 0
 			end, feet, { high = 4.4 * k, lean = 0.4, life = 1.2, speed = 170, rest = rest, away = function(d)
 				return d.Unit
-			end, max = many(11, 5), seen = seen })
+			end, max = many(11, 4), seen = seen })
+			-- дальше по земле бежит низкая волна: ряд блоков приподняло и опустило
+			if not LOW then
+				heave(to, R * 3.9, function(d)
+					local m = d.Magnitude
+					return m > R * 2.4 and m < R * 3.9 and 1 or 0
+				end, feet, { high = 2.4 * k, lean = 0.24, life = 0.46, speed = 190, quiet = true, away = function(d)
+					return d.Unit
+				end, max = 12, seen = seen })
+			end
 			dust(to + V(0, 1, 0), many(12, 4), 3.6 * k, 24, kit.stuff(to))
 			after(0.03, function()
 				feel(to, 1, 0.08, focus)

@@ -132,6 +132,8 @@ return function(Rig, tools)
 	function DANCES.slag(w, e, self)
 		local p = math.clamp(e and e.pitch or -0.2, -1.3, 0.95)
 		local A = PI / 2 + p
+		-- стреляли далеко: взрыв позже, и руку он держит дольше
+		local L = w + math.clamp(e and e.late or 0, 0, 0.6)
 		-- целится вниз: чуть наклонился и смотрит туда же
 		local bow = math.max(0, -p)
 		local body = { y = -0.1, lean = 0.02 + 0.1 * bow, head = -0.06 - 0.3 * bow, tw = -0.3, aL = -0.24, oL = 0.12, eL = 0.18, iL = 0.2, lL = 0.22, lR = -0.26, sL = 0.14, sR = 0.2, heat = 1 }
@@ -150,11 +152,11 @@ return function(Rig, tools)
 			K(w, with(aim, { aR = A + 0.03, lean = aim.lean + 0.02 })),
 			K(w + 0.05, kick, "snap"),
 			K(w + 0.24, wide),
-			K(w + 0.9, calm),
-			K(w + 1.2, with(calm, { z = 0.55, aR = 0.5, oR = 1.1, tw = -0.2 })),
+			K(L + 0.9, calm),
+			K(L + 1.2, with(calm, { z = 0.55, aR = 0.5, oR = 1.1, tw = -0.2 })),
 			-- тряхнул кистью, и последние плиты осыпались
-			K(w + 1.4, with(body, { z = 0.3, aR = 0.2, oR = 0.5, eR = 0.15, tw = -0.12, head = -0.1, heat = 0.4 })),
-			K(w + 1.85, stand(self), "slow"),
+			K(L + 1.4, with(body, { z = 0.3, aR = 0.2, oR = 0.5, eR = 0.15, tw = -0.12, head = -0.1, heat = 0.4 })),
+			K(L + 1.85, stand(self), "slow"),
 		})
 	end
 	-- Molten Crawl: уходит в лаву стоя, как в лифт: опустил голову, ладони чуть разошлись над лужей. Под землю его ведёт rig.sunk (client/Shark).
