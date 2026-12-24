@@ -108,7 +108,7 @@ if MODE == "fx" then
 	cast(1, 7.5, 1.9, 2.9)
 	cast(1, 7.5, nil, nil, hero.size)
 	cast(2, 11, 5.1, 6.1)
-	cast(3, 10, 2.9, 4.6)
+	cast(3, 10, 2.2, 3.9)
 	cast(3, 10, nil, nil, hero.size)
 	cast(4, 15)
 	cast(4, 15, nil, nil, hero.size)
@@ -184,12 +184,14 @@ else
 		-- Deepquake: три удара ногой, всё это время стоит, потом свободен
 		root.CFrame = home; log = {}
 		local n0 = sent
-		C2S:FireServer("skill", 3, spot); run(1.5)
-		C2S:FireServer("skill", 1, spot); run(0.2)
+		-- моменты берём из SkillShapes: первый удар с кольцами прошёл, второй прошёл, третий прошёл
+		local wind, T = Sh.QuakeWind.tremor, Sh.StompAt
+		C2S:FireServer("skill", 3, spot); run(wind + 0.3)
+		C2S:FireServer("skill", 1, spot); run(0.15)
 		check("deepquake: first stomp, still stands, other skills wait (" .. #log .. ")", hum.WalkSpeed == 0 and sent == n0 + 1 and #log == 3)
-		run(1.6)
+		run(T[2])
 		check("deepquake: stands until the third stomp (" .. #log .. ")", hum.WalkSpeed == 0 and #log == 6)
-		run(0.8)
+		run(T[3] - T[2] + 0.1)
 		check("deepquake: walks again after the third stomp", hum.WalkSpeed == B.WalkSpeed)
 		run(4)
 		check("deepquake: 3 stomps, 3 hits each (" .. #log .. ")", #log == 9)

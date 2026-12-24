@@ -16,6 +16,7 @@ return function(Fx, kit, lib, Swell, Rift)
 	local SOFT = 0.62 -- доля тряски, как на Skybreaker: владелец попросил здесь хорошую тряску (2026-12-24), раньше было 0.15
 	local SPEED = 74 -- с какой скоростью катится вал, студов в секунду
 	local SIDE = "R" -- бьёт всегда одной и той же ногой: так просил владелец (2026-12-24)
+	local REST = 0.2 -- столько секунд после удара он снова поднимает ногу
 	local CREST = { 8, 12, 10 } -- высота вала. У третьего ниже: за ним встаёт стена
 	local FORCE = { 0.6, 0.8, 1 }
 	local rng = Random.new()
@@ -62,7 +63,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		end
 		-- насколько нога занесена для удара k: 0..1
 		local function charge(k, u)
-			local from = k == 1 and plant + 0.1 - wind or T[k - 1] + 0.42
+			local from = k == 1 and plant + 0.1 - wind or T[k - 1] + REST
 			return ss(from, T[k] - 0.12, u)
 		end
 		local lens = flatDir(eye().Position - g)
@@ -92,7 +93,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		-------------------------------------------------------------------------
 		-- ЗАМАХ каждого удара
 		for k = 1, n do
-			local from = k == 1 and plant + 0.1 or wind + T[k - 1] + 0.42
+			local from = k == 1 and plant + 0.1 or wind + T[k - 1] + REST
 			local hit = wind + T[k]
 			when(from, function()
 				if not over() then
@@ -133,7 +134,7 @@ return function(Fx, kit, lib, Swell, Rift)
 					end
 					local u = t - long
 					for i, e in bits do
-						local late = 0.05 + e.r * 0.012
+						local late = (0.05 + e.r * 0.012) * math.min(1, long / 0.75)
 						local f = ss(late, long - 0.12, t)
 						local wake = math.max(0, u - 0.02 - e.r / SPEED) -- вал дошёл до камня
 						local high = e.up * f * (1 - ss(-0.06, 0.02, u)) + math.max(0, 34 * wake - 66 * wake * wake)
@@ -153,7 +154,8 @@ return function(Fx, kit, lib, Swell, Rift)
 				for i = 1, LOW and 3 or 8 do
 					lines[i] = Light.line("solid", { bright = 1.5, n = LOW and 5 or 10 })
 				end
-				local long, D = hit - from, 0.5
+				local long = hit - from
+				local D = math.min(0.5, long * 0.75)
 				local low = g.Y
 				Forms.act(long, lines, function(t)
 					if over() then

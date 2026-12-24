@@ -16,7 +16,7 @@ return function(Fx, kit, lib, Swell, Rift)
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local hex = Color3.fromHex
 	local WHITE, PALE, BLUE = hex("FFFFFF"), hex("B9D8FF"), hex("3A86FF") -- синее, чем кажется: неон светлеет и уходит в бирюзу
-	local WIND, SKY = hex("4A98FA"), hex("C6E1FF") -- ветер голубой, как шар Skybreaker: так выбрал владелец (2026-12-24)
+	local WIND, SKY = hex("1E5FD6"), hex("86B8F8") -- густой синий: голубой, как у Skybreaker, владелец попросил сделать темнее (2026-12-24)
 	local LAMP = hex("C6CBFF") -- сиреневатая: от чисто голубой песок зеленеет
 	local TINT = hex("0A1A33")
 	local LOW = kit.QUALITY < 1
@@ -172,7 +172,7 @@ return function(Fx, kit, lib, Swell, Rift)
 				local kind = (i + 1) % 3 + 1
 				skin[i] = {
 					i = i, a = i * 1.7, pace = 1.25 - 0.1 * i,
-					body = put(hold("husk" .. kind, WIND:Lerp(SKY, 0.6 + 0.08 * i), SMOOTH)), edge = put(hold("huskedge" .. kind, i % 2 == 0 and PALE or WHITE, NEON)),
+					body = put(hold("husk" .. kind, WIND:Lerp(SKY, 0.3 + 0.1 * i), SMOOTH)), edge = put(hold("huskedge" .. kind, i % 2 == 0 and PALE or WHITE, NEON)),
 				}
 			end
 			for i = 1, LOW and 7 or 18 do

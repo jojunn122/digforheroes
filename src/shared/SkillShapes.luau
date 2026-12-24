@@ -520,7 +520,7 @@ S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился
 S.MoonBack, S.MoonBackStep = 4.85, 0.5 -- пошёл обратно: первый шаг и ритм
 S.MoonHit = 6.6 -- луна упала
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
-S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 1.25, tsunami = 0.9 }
+S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
 -- SKYBREAKER: шар надулся на кулаке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
 S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 52, 1.7
@@ -551,7 +551,7 @@ function S.maelSpin(u, n)
 	return start + (math.pi - start + math.pi * 2 * S.MaelTurns) * way / full
 end
 -- DEEPQUAKE: три удара ногой. StompAt: когда бьёт каждый, StompRings и RingGap: сколько раз и как часто ещё бьёт кольцо, которое расходится от ноги
-S.StompAt = { 0, 0.95, 2.15 }
+S.StompAt = { 0, 0.62, 1.42 } -- владелец просил быстрее (2026-12-24): от нажатия до последнего удара 2.4 с вместо 3.4
 S.StompRings, S.RingGap = 2, 0.14
 S.TsuTear = 1.4 -- шуба порвана
 S.TsuPunch = 3.5 -- кулаки ударили влево и вправо

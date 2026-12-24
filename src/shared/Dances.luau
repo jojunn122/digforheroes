@@ -723,7 +723,7 @@ return function(Rig, tools)
 		local two = { y = -0.58, yaw = 0.1, lean = 0.5, tw = -0.42, head = 0.28, lR = 0.2, sR = 0.85, kR = 0.18, lL = 0.02, sL = 0.55, kL = 0.45, aR = 0.45, oR = 0.95, eR = 0.8, aL = 0.1, oL = 1.0, eL = 1.0, heat = 1 }
 		local three = { y = -0.78, z = -0.3, yaw = 0.2, lean = 0.98, tw = -0.62, head = 0.2, lR = 0.95, sR = 0.42, kR = 0.12, lL = -0.95, sL = 0.3, kL = 0.6, aR = -1.15, oR = 0.9, eR = 0.2, aL = 1.2, oL = 0.3, eL = 0.1, heat = 1 }
 		return dance({
-			chain = "leg", hit = a, tool = "footR", free = c + 0.4, plant = { p, c + 0.95 },
+			chain = "leg", hit = a, tool = "footR", free = c + 0.4, plant = { p, c + 0.82 },
 			hits = { { p, 0.06, 0.6 }, { a, 0.12, 1.7 }, { b, 0.13, 1.9 }, { c, 0.17, 2.4 } },
 			steps = { { p, "R", 1.2 }, { a, "R", 2.2 }, { b, "R", 2.5 }, { c, "R", 3 } },
 			smear = { { a - 0.08, a + 0.06, "footR", "FFFFFF", "9AD0FF", 1.7 }, { b - 0.09, b + 0.06, "footR", "FFFFFF", "9AD0FF", 1.8 }, { c - 0.12, c + 0.06, "footR", "FFFFFF", "9AD0FF", 2 } },
@@ -742,28 +742,28 @@ return function(Rig, tools)
 			K(p - 0.13, { y = 0.14, lean = -0.2, tw = 0.36, head = 0.05, aR = 2.1, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, sL = 0.3, sR = 0.3, heat = 0.6 }),
 			K(p, { y = -0.42, lean = 0.34, tw = -0.3, head = -0.1, aR = 1.0, oR = 0.45, eR = 0.3, aL = 0.3, oL = 0.5, eL = 0.9, lL = 0.3, lR = -0.3, sL = 0.36, sR = 0.36, heat = 0.7 }, "snap"),
 			-- ПЕРВЫЙ. Повернулся боком, колено ползёт к груди, корпус откинулся
-			K(a - 0.5, { y = -0.05, yaw = 0.35, lean = -0.05, tw = 0.25, roll = 0.16, head = 0.12, lR = 0.8, kR = 1.0, sR = 0.8, lL = -0.05, kL = 0.12, sL = 0.16, aR = 0.5, oR = 1.05, eR = 0.6, aL = 0.5, oL = 1.1, eL = 0.6, heat = 0.8 }),
+			K(a - 0.4, { y = -0.05, yaw = 0.35, lean = -0.05, tw = 0.25, roll = 0.16, head = 0.12, lR = 0.8, kR = 1.0, sR = 0.8, lL = -0.05, kL = 0.12, sL = 0.16, aR = 0.5, oR = 1.05, eR = 0.6, aL = 0.5, oL = 1.1, eL = 0.6, heat = 0.8 }),
 			K(a - 0.14, { y = 0.1, z = 0.12, yaw = 0.55, lean = -0.3, tw = 0.5, roll = 0.4, head = 0.18, lR = 1.5, kR = 0.75, sR = 1.2, fR = -0.5, lL = -0.12, kL = 0.1, sL = 0.16, aR = 0.55, oR = 1.55, eR = 0.35, aL = 0.35, oL = 1.6, eL = 0.35, heat = 1 }),
 			K(a - 0.06, { y = 0.14, z = 0.14, yaw = 0.58, lean = -0.34, tw = 0.55, roll = 0.45, head = 0.18, lR = 1.6, kR = 0.7, sR = 1.28, fR = -0.5, lL = -0.12, kL = 0.08, sL = 0.16, aR = 0.6, oR = 1.62, eR = 0.3, aL = 0.35, oL = 1.66, eL = 0.3, heat = 1 }, "hold"),
 			K(a, one, "snap"),
 			K(a + 0.12, with(one, { y = -0.5, lean = 0.72, tw = -0.56 }), "hold"),
 			-- ВТОРОЙ. Вес на левой, правая прямая идёт вбок и вверх, тело валится от неё
-			K(b - 0.54, { y = -0.2, yaw = 0.1, lean = 0.3, tw = 0.1, roll = 0.08, head = 0.15, lR = 0.3, sR = 0.55, kR = 0.6, lL = 0, sL = 0.26, kL = 0.3, aR = 0.3, oR = 0.9, eR = 0.9, aL = 0.35, oL = 0.9, eL = 0.8, heat = 1 }),
-			K(b - 0.15, { y = 0.04, yaw = 0.1, lean = 0, tw = 0.24, roll = 0.4, head = 0.1, lR = 0.05, sR = 1.42, kR = 0, fR = 0.3, lL = 0, sL = 0.34, kL = 0.1, aR = 0.3, oR = 1.7, eR = 0.3, aL = 0.45, oL = 1.3, eL = 0.6, heat = 1 }),
-			K(b - 0.07, { y = 0.07, yaw = 0.1, lean = -0.02, tw = 0.28, roll = 0.45, head = 0.1, lR = 0.05, sR = 1.5, kR = 0, fR = 0.3, lL = 0, sL = 0.37, kL = 0.08, aR = 0.3, oR = 1.8, eR = 0.25, aL = 0.45, oL = 1.4, eL = 0.5, heat = 1 }, "hold"),
+			K(b - 0.37, { y = -0.2, yaw = 0.1, lean = 0.3, tw = 0.1, roll = 0.08, head = 0.15, lR = 0.3, sR = 0.55, kR = 0.6, lL = 0, sL = 0.26, kL = 0.3, aR = 0.3, oR = 0.9, eR = 0.9, aL = 0.35, oL = 0.9, eL = 0.8, heat = 1 }),
+			K(b - 0.14, { y = 0.04, yaw = 0.1, lean = 0, tw = 0.24, roll = 0.4, head = 0.1, lR = 0.05, sR = 1.42, kR = 0, fR = 0.3, lL = 0, sL = 0.34, kL = 0.1, aR = 0.3, oR = 1.7, eR = 0.3, aL = 0.45, oL = 1.3, eL = 0.6, heat = 1 }),
+			K(b - 0.06, { y = 0.07, yaw = 0.1, lean = -0.02, tw = 0.28, roll = 0.45, head = 0.1, lR = 0.05, sR = 1.5, kR = 0, fR = 0.3, lL = 0, sL = 0.37, kL = 0.08, aR = 0.3, oR = 1.8, eR = 0.25, aL = 0.45, oL = 1.4, eL = 0.5, heat = 1 }, "hold"),
 			K(b, two, "snap"),
-			K(b + 0.13, with(two, { y = -0.62, lean = 0.58, tw = -0.47 }), "hold"),
+			K(b + 0.11, with(two, { y = -0.62, lean = 0.58, tw = -0.47 }), "hold"),
 			-- ТРЕТИЙ. С земли: подобрал колено, нога распрямилась вверх, выше головы. Держит её на одной левой, весь дрожит
-			K(b + 0.34, with(two, { y = -0.5, lean = 0.42, tw = -0.3 })),
-			K(c - 0.66, { y = -0.16, yaw = 0.3, lean = 0.22, tw = 0.2, roll = 0.22, head = 0.15, lR = 0.75, sR = 1.0, kR = 1.5, lL = -0.02, sL = 0.22, kL = 0.28, aR = 0.5, oR = 1.1, eR = 0.8, aL = 0.4, oL = 1.0, eL = 0.8, heat = 1 }),
-			K(c - 0.36, { y = 0.1, yaw = 0.1, lean = -0.02, tw = 0.3, roll = 0.92, head = 0, lR = 0, sR = 1.72, kR = 0.1, fR = 0.2, lL = 0, sL = 0.8, kL = 0.05, aR = 0.9, oR = 0.75, eR = 0.9, aL = 0.3, oL = 1.35, eL = 0.3, heat = 1 }, "out"),
-			K(c - 0.1, { y = 0.14, yaw = 0.1, lean = -0.05, tw = 0.36, roll = 1.02, head = 0, lR = 0, sR = 1.86, kR = 0, fR = 0.2, lL = 0, sL = 0.88, kL = 0.02, aR = 0.95, oR = 0.8, eR = 0.9, aL = 0.3, oL = 1.45, eL = 0.2, heat = 1 }, "hold"),
+			K(b + 0.23, with(two, { y = -0.5, lean = 0.42, tw = -0.3 })),
+			K(c - 0.42, { y = -0.16, yaw = 0.3, lean = 0.22, tw = 0.2, roll = 0.22, head = 0.15, lR = 0.6, sR = 1.0, kR = 0.75, lL = -0.02, sL = 0.22, kL = 0.28, aR = 0.5, oR = 1.1, eR = 0.8, aL = 0.4, oL = 1.0, eL = 0.8, heat = 1 }),
+			K(c - 0.23, { y = 0.1, yaw = 0.1, lean = -0.02, tw = 0.3, roll = 0.92, head = 0, lR = 0, sR = 1.72, kR = 0.1, fR = 0.2, lL = 0, sL = 0.8, kL = 0.05, aR = 0.9, oR = 0.75, eR = 0.9, aL = 0.3, oL = 1.35, eL = 0.3, heat = 1 }, "out"),
+			K(c - 0.08, { y = 0.14, yaw = 0.1, lean = -0.05, tw = 0.36, roll = 1.02, head = 0, lR = 0, sR = 1.86, kR = 0, fR = 0.2, lL = 0, sL = 0.88, kL = 0.02, aR = 0.95, oR = 0.8, eR = 0.9, aL = 0.3, oL = 1.45, eL = 0.2, heat = 1 }, "hold"),
 			K(c, three, "snap"),
 			K(c + 0.16, with(three, { lean = 1.04, tw = -0.66 }), "hold"),
 			-- стена стоит: он медленно поднимает голову и смотрит на неё, потом встаёт
-			K(c + 0.62, with(three, { y = -0.54, lean = 0.8, tw = -0.5, head = 0.5, aR = -0.9, heat = 0.9 })),
-			K(c + 1.05, { y = -0.16, z = -0.1, yaw = 0.06, lean = 0.14, tw = -0.1, head = 0.2, aR = 0.95, oR = 0.45, eR = 0.5, aL = 0.4, oL = 0.45, eL = 0.7, sL = 0.3, sR = 0.3, lL = -0.3, lR = 0.35, kL = 0.1, kR = 0.1, heat = 0.6 }),
-			K(c + 1.5, stand(self, { heat = 0.3 }), "slow"),
+			K(c + 0.52, with(three, { y = -0.54, lean = 0.8, tw = -0.5, head = 0.5, aR = -0.9, heat = 0.9 })),
+			K(c + 0.92, { y = -0.16, z = -0.1, yaw = 0.06, lean = 0.14, tw = -0.1, head = 0.2, aR = 0.95, oR = 0.45, eR = 0.5, aL = 0.4, oL = 0.45, eL = 0.7, sL = 0.3, sR = 0.3, lL = -0.3, lR = 0.35, kL = 0.1, kR = 0.1, heat = 0.6 }),
+			K(c + 1.32, stand(self, { heat = 0.3 }), "slow"),
 		})
 	end
 end

@@ -20,7 +20,7 @@ grain = 12,
 -- краска: свет и тень
 paints = {
 	{ "FFFFFF", "FFFFFF" }, -- One
-	{ "FFFFFF", "7488AE" }, -- Wind
+	{ "FFFFFF", "6478A4" }, -- Wind
 },
 pieces = {
 	{ joint = "funnel1", finish = "matte", at = { 0.0090, 0.0169, -0.0362 }, size = { 2.3626, 1.2634, 2.4247 }, verts = 280, faces = 490, from = 0 },
