@@ -2407,4 +2407,47 @@ def planet(count, groups, seed):
 
 
 planet(118, 18, 5)
+
 flush("FxPlanetMesh", "планета Selka: корка из плит, между ними щели до ядра")
+
+
+# ------------------------------------------------------------- ЗЕМЛЯ SELKA: круг радиуса 1, расколотый на плиты. Ноль плиты в её середине на верхней грани, где она лежит, сказано в slate
+# Под плитами светящийся круг: пока они лежат ровно, свет идёт только из щелей. К середине плиты мельче
+def slates(count, seed):
+    r = random.Random(seed)
+    pts = []
+    for i in range(count):
+        a, d = i * 2.39996 + r.uniform(-0.25, 0.25), ((i + 0.5) / count) ** 0.62
+        pts.append((cos(a) * d, sin(a) * d))
+    slots = []
+    for i, c in enumerate(pts):
+        poly = [(cos(TAU * j / 22) * (1 + 0.05 * sin(j * 5.3)), sin(TAU * j / 22) * (1 + 0.05 * sin(j * 5.3))) for j in range(22)]
+        for o in pts:
+            if o is c:
+                continue
+            nx, nz = o[0] - c[0], o[1] - c[1]
+            k = nx * (c[0] + o[0]) / 2 + nz * (c[1] + o[1]) / 2 - 0.008 * math.hypot(nx, nz)
+            nxt = []
+            for p, q in zip(poly, poly[1:] + poly[:1]):
+                fp, fq = p[0] * nx + p[1] * nz - k, q[0] * nx + q[1] * nz - k
+                if fp <= 0:
+                    nxt.append(p)
+                if fp * fq < 0:
+                    u = fp / (fp - fq)
+                    nxt.append((p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u))
+            poly = nxt
+            if len(poly) < 3:
+                break
+        if len(poly) < 3:
+            continue
+        mx, mz = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        ring = lambda k, y: [((p[0] - mx) * k, y * r.uniform(0.75, 1.2) if y < -0.5 else y, (p[1] - mz) * k) for p in poly]
+        tris = skin([ring(0.55, -1), ring(1, -0.1), ring(0.965, 0)])
+        w, h = max(p[0] for p in poly) - min(p[0] for p in poly), max(p[1] for p in poly) - min(p[1] for p in poly)
+        slots.append((mx, mz))
+        add(f"slate{len(slots)}", tris, simple=[(0, -0.35, -h * 0.44, 0, -0.35, h * 0.44, w * 0.86, 0.7)])
+    return slots
+
+
+FLOOR = slates(64, 11)
+flush("FxSlateMesh", "расколотая земля Selka: плиты, между ними щели до света", more="-- середины плит земли: x, z\nslate = { " + ", ".join(f"{{ {x:.4f}, {z:.4f} }}" for x, z in FLOOR) + " },")

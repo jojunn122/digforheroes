@@ -12,7 +12,7 @@ return function(Fx, part, kit)
 	local WHITE = Color3.new(1, 1, 1)
 	local TURN = ANG(0, PI / 2, 0) -- lookAt смотрит по -Z, а лучу нужна ось X
 	-- вид луча -> картинка. solid без картинки: ровная полоса с резким краем
-	local ART = { solid = false, glow = "soft_glow", star = "star_white", void = "void", bolt = "bolt_beam", hit = "speed_lines", ring = "shock_white", swirl = "swirl_arc" }
+	local ART = { solid = false, glow = "soft_glow", star = "star_white", void = "void", bolt = "bolt_beam", hit = "speed_lines", ring = "shock_white", swirl = "swirl_arc", wisp = "ghost_wisp" }
 	local anchor
 	local function root()
 		if not anchor or not anchor.Parent then

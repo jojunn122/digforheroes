@@ -149,14 +149,23 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 		if (kind >= 10) {
 			int id = kind - 10; if (id >= MESHES) continue;
 			for (int t = 0; t < MTRI[id]; t++) {
-				float *q = MESH[id] + t * 27; double sx[3], sy[3], sz[3]; /* float рябил на длинных треугольниках у камеры */ V nn[3], lp[3]; int ok = 1;
+				float *q = MESH[id] + t * 27; V cw[4], cn[4], cl[4], cc[4], iw[3], in[3], il[3], ic[3]; int m = 0;
 				for (int k = 0; k < 3; k++) {
-					lp[k] = v3(q[k * 3] * hx, q[k * 3 + 1] * hy, q[k * 3 + 2] * hz); nn[k] = v3(q[9 + k * 3], q[10 + k * 3], q[11 + k * 3]);
-					V w = add(rel, v3(p->r[0] * lp[k].x + p->r[1] * lp[k].y + p->r[2] * lp[k].z, p->r[3] * lp[k].x + p->r[4] * lp[k].y + p->r[5] * lp[k].z, p->r[6] * lp[k].x + p->r[7] * lp[k].y + p->r[8] * lp[k].z));
-					sz[k] = dot(w, L); if (sz[k] < 0.05f) { ok = 0; break; }
-					sx[k] = W / 2.0f + dot(w, R) * f / sz[k]; sy[k] = H / 2.0f - dot(w, U) * f / sz[k];
+					il[k] = v3(q[k * 3] * hx, q[k * 3 + 1] * hy, q[k * 3 + 2] * hz); in[k] = v3(q[9 + k * 3], q[10 + k * 3], q[11 + k * 3]); ic[k] = v3(q[18 + k * 3], q[19 + k * 3], q[20 + k * 3]);
+					iw[k] = add(rel, v3(p->r[0] * il[k].x + p->r[1] * il[k].y + p->r[2] * il[k].z, p->r[3] * il[k].x + p->r[4] * il[k].y + p->r[5] * il[k].z, p->r[6] * il[k].x + p->r[7] * il[k].y + p->r[8] * il[k].z));
 				}
-				if (!ok) continue;
+				// треугольник, который уходит камере за спину, обрезаем, а не выбрасываем: иначе большие плиты под камерой пропадают
+				for (int k = 0; k < 3; k++) {
+					int g = (k + 1) % 3; float za = dot(iw[k], L) - 0.05f, zb = dot(iw[g], L) - 0.05f;
+					if (za >= 0) { cw[m] = iw[k]; cn[m] = in[k]; cl[m] = il[k]; cc[m++] = ic[k]; }
+					if ((za >= 0) != (zb >= 0)) { float u = za / (za - zb); cw[m] = add(iw[k], mul(sub(iw[g], iw[k]), u)); cn[m] = add(in[k], mul(sub(in[g], in[k]), u)); cl[m] = add(il[k], mul(sub(il[g], il[k]), u)); cc[m++] = add(ic[k], mul(sub(ic[g], ic[k]), u)); }
+				}
+				for (int h = 1; h + 1 < m; h++) {
+				double sx[3], sy[3], sz[3]; /* float рябил на длинных треугольниках у камеры */ V nn[3], lp[3], co[3];
+				for (int k = 0; k < 3; k++) {
+					int g = k ? h + k - 1 : 0; V w = cw[g]; nn[k] = cn[g]; lp[k] = cl[g]; co[k] = cc[g];
+					sz[k] = fmaxf(dot(w, L), 0.049f); sx[k] = W / 2.0f + dot(w, R) * f / sz[k]; sy[k] = H / 2.0f - dot(w, U) * f / sz[k];
+				}
 				// видна только лицевая сторона: вершины против часовой стрелки (на экране Y вниз)
 				double ar = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]); if (!(ar < -1e-4f)) continue;
 				int ax = fmaxf(0, fminf(sx[0], fminf(sx[1], sx[2]))), bx = fminf(W - 1, fmaxf(sx[0], fmaxf(sx[1], sx[2]))), ay = fmaxf(0, fminf(sy[0], fminf(sy[1], sy[2]))), by = fminf(H - 1, fmaxf(sy[0], fmaxf(sy[1], sy[2])));
@@ -166,10 +175,11 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 					a /= sz[0]; b /= sz[1]; c /= sz[2]; double zz = 1 / (a + b + c); a *= zz; b *= zz; c *= zz;
 					V n = add(mul(nn[0], a), add(mul(nn[1], b), mul(nn[2], c))); n = mul(n, 1 / (len(n) + 1e-6f));
 					V loc = add(mul(lp[0], a), add(mul(lp[1], b), mul(lp[2], c)));
-					float cr = p->cr * (a * q[18] + b * q[21] + c * q[24]), cg = p->cg * (a * q[19] + b * q[22] + c * q[25]), cb = p->cb * (a * q[20] + b * q[23] + c * q[26]), al = p->alpha, e = 0;
+					float cr = p->cr * (a * co[0].x + b * co[1].x + c * co[2].x), cg = p->cg * (a * co[0].y + b * co[1].y + c * co[2].y), cb = p->cb * (a * co[0].z + b * co[1].z + c * co[2].z), al = p->alpha, e = 0;
 					V wp = add(eye, mul(add(L, add(mul(R, (X - W / 2.0f) / f), mul(U, (H / 2.0f - Y) / f))), zz));
 					shade(p, n, sub(loc, o), ls, wp, day, A, nl, &cr, &cg, &cb, &al, &e);
 					put(cells + y * W + x, zz, cr, cg, cb, al, e);
+				}
 				}
 			}
 			continue;

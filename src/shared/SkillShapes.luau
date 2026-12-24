@@ -520,7 +520,7 @@ S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился
 S.MoonBack, S.MoonBackStep = 4.85, 0.5 -- пошёл обратно: первый шаг и ритм
 S.MoonHit = 6.6 -- луна упала
 -- новая катсцена Selka (StarScene), время от начала сцены: щелчок ножен, линия по небу, небо расходится, из щели вышла планета, темнота и тишина, удар, пепел, конец
-S.Star = { pre = 1, click = 1, line = 1.62, open = 1.84, star = 2.8, dark = 5.2, hit = 5.6, ash = 6.9, len = 8.1 }
+S.Star = { pre = 1.4, click = 1, line = 1.62, open = 1.84, star = 2.8, dark = 5.2, hit = 5.6, ash = 6.9, len = 8.1 }
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
 S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)

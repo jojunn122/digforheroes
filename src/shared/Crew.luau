@@ -1061,17 +1061,18 @@ return function(Rig, tools)
 		local flick = scabbard({ y = -0.16, z = -0.2, lean = 0.1, tw = -0.34, head = -0.12, aR = 0.75, oR = 0.85, eR = 0.12, wpR = -0.4, wyR = -0.95, wrR = 0.4, lL = 0.34, lR = -0.3, kL = 0.2, sL = 0.14, sR = 0.18, heat = 1 })
 		local keys = {
 			anime = true, quiet = true, chain = "arm", hits = { { cut + 0.07, 0.1, 1 }, { click, 0.08, 0.6 }, { T.pre + T.hit + 0.2, 0.12, 1.2 } },
-			hold = { { 0, cut - 0.02, "iai" }, { cut - 0.02, 1.14, "draw" }, { 1.14, T.pre + T.open + 0.05, "iai" } },
+			hold = { { 0, cut - 0.02, "iai" }, { cut - 0.02, T.pre + 0.14, "draw" }, { T.pre + 0.14, T.pre + T.open + 0.05, "iai" } },
 			-- присел, сжался, большой палец вытолкнул клинок
 			K(0, coil),
-			K(cut - 0.16, with(coil, { y = -0.5, lean = 0.36, tw = 0.95, head = -0.26, lL = 0.6, lR = -0.5, kL = 0.6, kR = 0.5, out = 0.12 }), "slow"),
-			K(cut - 0.03, with(coil, { y = -0.54, lean = 0.38, tw = 1, head = -0.28, lL = 0.62, lR = -0.52, kL = 0.62, kR = 0.52, out = 0.16 }), "hold"),
+			-- широко и низко, корпус почти лежит на бедре. Стоит так долго: тишина делает взмах сильнее
+			K(cut - 0.42, with(coil, { y = -0.85, lean = 0.5, tw = 0.85, head = -0.1, lL = 0.95, lR = -0.75, kL = 0.75, kR = 0.35, sL = 0.2, sR = 0.26, out = 0.12 }), "out"),
+			K(cut - 0.03, with(coil, { y = -0.92, lean = 0.55, tw = 0.92, head = -0.12, lL = 1, lR = -0.8, kL = 0.8, kR = 0.35, sL = 0.2, sR = 0.26, out = 0.18 }), "hold"),
 			-- взмах с перелётом, замер, стряхнул клинок вправо вниз
 			K(cut + 0.07, slash, "snap"),
 			K(cut + 0.17, with(slash, { aR = 2.72, oR = 0.72, tw = -0.72, lean = -0.16 }), "out"),
 			K(cut + 0.32, with(slash, { aR = 2.62, oR = 0.68, tw = -0.66, lean = -0.13 }), "hold"),
 			K(cut + 0.5, flick, "over"),
-			K(1.14, iai({ y = -0.08, tw = 0.05, head = -0.12, out = 1.8 }), "slow"),
+			K(T.pre + 0.14, iai({ y = -0.08, tw = 0.05, head = -0.12, out = 1.8 }), "slow"),
 			-- клинок уходит в ножны: долго и ровно, у самого края замирает, последний кусок одним щелчком
 			K(click - 0.22, iai({ tw = 0.34, head = -0.26, out = 0.47 }), "slow"),
 			K(click - 0.06, iai({ tw = 0.36, head = -0.3, out = 0.45 }), "hold"),
