@@ -39,6 +39,7 @@ return function(Fx, part, FLOOR)
 	local GAP = FLOOR + V(34, 318, -640) -- середина щели в небе
 	local GATE = GAP + V(math.cos(0.36), math.sin(0.36), 0) * 335 -- отсюда вылетает планета: справа сверху, чтобы хвост был виден сбоку
 	local WAY = (HIT - GATE).Unit
+	local NEAR = 122 -- от камеры до места удара
 	local FOE = FLOOR + V(13.5, 0, -50)
 
 	function D.length()
@@ -259,9 +260,17 @@ return function(Fx, part, FLOOR)
 		-- хвост: белая жила, оранжевое пламя, тёмный дым. Всё строго назад по пути
 		n.tail = { line("glow", { bright = 2 }), line("glow", { bright = 1.4 }), line("glow", { bright = 1 }) }
 		n.halo, n.spark, n.flash = line("glow", { bright = 1.3 }), line("star", { bright = 1.6 }), line("glow", { bright = 2.2, z = 40 })
+		-- комета: три длинных языка один в другом тянутся по пройденному пути, вокруг них рваные языки поменьше
+		n.comet = { hold("lick1", "B8260E", NEON), hold("lick2", "FF6A1A", NEON), hold("lick3", "FFC850", NEON) }
 		n.licks = {}
-		for i = 1, LOW and 8 or 24 do
-			n.licks[i] = { h = hold("needle", i % 3 == 0 and "FFE7A0" or i % 3 == 1 and "FF9A2E" or "E8481A", NEON, i % 3 == 0 and 0.15 or 0.3), a = i * 2.4, r = rng:NextNumber(0.35, 1.02), l = rng:NextNumber(0.6, 1.3), w = i * 1.7 }
+		for i = 1, LOW and 9 or 26 do
+			n.licks[i] = { h = hold("lick" .. i % 3 + 1, i % 3 == 0 and "FFC24A" or i % 3 == 1 and "FF7A1C" or "D8380F", NEON), a = i * 2.4, r = rng:NextNumber(0.55, 0.95), l = rng:NextNumber(0.6, 1.3), w = i * 1.7 }
+		end
+		-- осколки планеты падают раньше неё, по таким же прямым
+		n.rain = {}
+		for i = 1, LOW and 4 or 11 do
+			local at = PIT + V(i % 2 == 0 and rng:NextNumber(40, 74) or rng:NextNumber(-90, -48), 0, rng:NextNumber(20, 62))
+			n.rain[i] = { h = hold("rock" .. i % 3 + 1, "33262C"), f = hold("lick" .. i % 3 + 1, "FF8A2A", NEON), at = at, s = rng:NextNumber(8, 16), t = 3.7 + 1.4 * ((i * 0.618) % 1), r = i }
 		end
 		n.smoke = {}
 		for i = 1, LOW and 6 or 18 do
@@ -449,6 +458,11 @@ return function(Fx, part, FLOOR)
 		end
 	end
 
+	-- форма, которая растёт вдоль Y: корень в at, остриё по d
+	local function along(at, d)
+		return CFrame.lookAt(at, at + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0)
+	end
+
 	function D.step(n, t, _, dt)
 		local a = t - T.hit -- время после удара
 		local mode = t >= INK0 and t < INK1 and 1 or t >= INK1 and t < INK2 and 2 or nil
@@ -524,10 +538,12 @@ return function(Fx, part, FLOOR)
 		-- ПЛАНЕТА летит по одной прямой, только разгон, в конце стоит намертво
 		local u = math.clamp((t - T.star) / (T.hit - T.star), 0, 1)
 		local far = (HIT - GATE).Magnitude
-		local p = HIT - WAY * far * (1 - u ^ 1.55)
+		-- на экране растёт всё быстрее: видимый размер идёт по показательной кривой, путь считаем из него
+		local small = NEAR / (NEAR + far)
+		local p = HIT - WAY * NEAR * (1 / small ^ (1 - u ^ 1.1) - 1)
 		local grow = ss(0, 0.32, u)
 		local seen = t >= T.star
-		local r = R * math.max(0.02, grow) * (1.75 - 0.75 * u) -- вдали чуть больше, чем на самом деле: иначе её не видно
+		local r = R * math.max(0.02, grow) * (1.25 - 0.25 * u)
 		local spin = ANG(0.5 * u, 0.9 * u, 0.2)
 		local gone = ss(T.ash, T.len + 0.1, t)
 		local hot = ss(0.3, 0.9, u) * (1 - ss(T.hit + 0.5, T.ash + 0.5, t))
@@ -557,8 +573,10 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		-- хвост
-		local burn = seen and not blast and ss(0.08, 0.35, u) or 0
+		local burn = seen and not blast and ss(0.04, 0.3, u) or 0
 		local back = -WAY
+		-- по честному пути хвост уходит почти вдоль взгляда и прячется за планетой, поэтому на экране он чуть развёрнут вправо и вверх
+		local wake = (back + V(0.62, 0.5, 0)).Unit
 		for i, l in { { 1.5, 6.5, "FFF2C0", 0.05 }, { 2.7, 9, "FF8A2A", 0.15 }, { 4.2, 12, "C8321A", 0.45 } } do
 			if burn > 0 then
 				Light.put(n.tail[i], p + WAY * r * 0.7, p + back * r * l[2] * (0.4 + 0.6 * burn), r * l[1], r * l[1] * 0.35, hex(l[3]), 1 - (1 - l[4]) * burn, 1)
@@ -568,16 +586,45 @@ return function(Fx, part, FLOOR)
 		end
 		local side = CFrame.lookAt(Vector3.zero, WAY)
 		for _, o in n.licks do
-			local wob = 1 + 0.35 * math.sin(t * 31 + o.w * 5)
-			local len = r * 6 * o.l * wob * burn
-			local off = side:VectorToWorldSpace(V(math.cos(o.a) * o.r, math.sin(o.a) * o.r, 0)) * r
-			Forms.put(o.h, burn > 0 and CFrame.lookAt(p + off + back * len * 0.42, p + off + back * len) or HIDE, V(r * 0.5, r * 0.5, math.max(0.1, len)))
+			local wob = 1 + 0.3 * math.sin(t * 31 + o.w * 5)
+			local len = r * 2.6 * o.l * wob * burn
+			local ray = side:VectorToWorldSpace(V(math.cos(o.a), math.sin(o.a), 0))
+			local root = p + ray * r * o.r + back * r * 0.2
+			Forms.put(o.h, burn > 0 and along(root, (wake + ray * 0.28).Unit) * ANG(0, o.w + t * 3, 0) or HIDE, V(r * 1.1, math.max(0.1, len), r * 1.1))
+		end
+		local way = (p - GATE).Magnitude + r * 2 -- длиннее пройденного пути хвосту быть нельзя
+		for i, h in n.comet do
+			local len = math.min(way, r * ({ 13, 9.5, 6 })[i]) * (1 + 0.05 * math.sin(t * 27 + i * 2))
+			local w = r * ({ 3.1, 2.4, 1.6 })[i] * (0.55 + 0.45 * burn)
+			Forms.put(h, burn > 0 and along(p + wake * r * 0.1, wake) * ANG(0, i * 2 + t * ({ 0.8, -1.3, 2 })[i], 0) or HIDE, V(w, len, w))
+		end
+		for _, o in n.rain do
+			local q = t - o.t
+			local fly = 0.75
+			if q > 0 and q < fly and not blast then
+				local at = o.at + back * 330 * (1 - q / fly)
+				Forms.put(o.h, CF(at) * ANG(q * 9 + o.r, q * 5, 0), Vector3.one * o.s)
+				Forms.put(o.f, along(at, back) * ANG(0, t * 8, 0), V(o.s * 1.4, o.s * 7, o.s * 1.4))
+			else
+				Forms.put(o.h, HIDE, Vector3.one)
+				Forms.put(o.f, HIDE, Vector3.one)
+			end
+			if q >= fly and not o.done then
+				o.done = true
+				if not blast then
+					Fx.addShake(0.16)
+					for j = 1, LOW and 3 or 6 do
+						local e = j * 2.4 + o.r
+						Forms.fling("lick" .. j % 3 + 1, o.at, V(math.cos(e) * 16, rng:NextNumber(34, 56), math.sin(e) * 16), V(o.s, o.s * 2.6, o.s), hex(j % 2 == 0 and "FF9A2E" or "E0440F"), { mat = NEON, g = 90, life = 0.6, cf = ANG(math.sin(e) * 0.5, 0, -math.cos(e) * 0.5), spin = 1 })
+					end
+				end
+			end
 		end
 		for _, o in n.smoke do
 			local k = (o.u + t * 0.9) % 1
 			local s = r * (0.5 + 1.1 * k) * o.s
 			local off = side:VectorToWorldSpace(V(math.cos(o.a) * o.r, math.sin(o.a) * o.r, 0)) * r * (0.8 + 0.6 * k)
-			Forms.put(o.h, burn > 0.2 and CF(p + off + back * r * (1.6 + 7.5 * k)) * ANG(o.a, t, 0) or HIDE, Vector3.one * s * (1 - k ^ 4))
+			Forms.put(o.h, burn > 0.2 and CF(p + off + wake * r * (1.6 + 7.5 * k)) * ANG(o.a, t, 0) or HIDE, Vector3.one * s * (1 - k ^ 4))
 		end
 		-- искра в щели, из которой вырастает планета
 		local star = ss(T.star - 0.35, T.star, t) * (1 - ss(T.star + 0.5, T.star + 1.1, t))
@@ -610,6 +657,10 @@ return function(Fx, part, FLOOR)
 			Light.putCard(n.pool, CF(PIT + V(0, 0.75, 30)) * Light.FLAT, size, size, tone, tr, 1)
 		end
 
+		-- жар дошёл до земли: искры летят ещё до удара
+		once(n, "heat", t >= 4.3, function()
+			n.motes.Enabled, n.embers.Enabled, n.embers.Rate = false, true, LOW and 14 or 60
+		end)
 		-- ВЗРЫВ
 		once(n, "boom", t >= INK2, function()
 			Fx.heroSound(HERO, "h4", FLOOR)
@@ -623,7 +674,7 @@ return function(Fx, part, FLOOR)
 				end
 				Forms.fling((i % 3 == 0 and "flag" or "rock") .. i % 3 + 1, at, v, rng:NextNumber(1.6, 8.5) * (toCam and 0.4 or 1) * (i % 4 == 0 and 0.5 or 1), hex(i % 4 == 0 and "FF8A2A" or "2E2430"), { mat = i % 4 == 0 and NEON or SLATE, g = 74, life = rng:NextNumber(1.5, 2.5), floor = FLOOR.Y, spin = 7 })
 			end
-			n.motes.Enabled, n.embers.Enabled, n.fume.Enabled = false, true, true
+			n.motes.Enabled, n.embers.Enabled, n.fume.Enabled, n.embers.Rate = false, true, true, LOW and 60 or 150
 			
 			n.embers:Emit(LOW and 20 or 90)
 		end)
@@ -673,7 +724,7 @@ return function(Fx, part, FLOOR)
 			local d = (o.d + V(0.05 * math.sin(t * 11 + o.i), 0.45 * off, 0)).Unit
 			local root = PIT + V(0, 14, o.z) + d * (4 + 24 * off)
 			Forms.paint(o.h, o.c0:Lerp(o.c1, ss(0.2, 0.85, k)), NEON)
-			Forms.put(o.h, CFrame.lookAt(root, root + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0) * ANG(0, o.roll + q * 1.5, 0), V(w, len, w))
+			Forms.put(o.h, along(root, d) * ANG(0, o.roll + q * 1.5, 0), V(w, len, w))
 		end
 		for _, o in n.comets do
 			local q = a - 0.12 - o.late
@@ -687,7 +738,7 @@ return function(Fx, part, FLOOR)
 			local heat = 1 - ss(0.5, 1.5, q)
 			Forms.put(o.h, CF(at0) * ANG(q * 5 + o.r, q * 3, o.r), Vector3.one * o.s)
 			Forms.paint(o.f, hex("FFA030"):Lerp(hex("B02C10"), ss(0, 0.8, q)), NEON)
-			Forms.put(o.f, heat > 0.02 and CFrame.lookAt(at0, at0 + d, math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * ANG(-PI / 2, 0, 0) * ANG(0, t * 9, 0) or HIDE, V(o.s * 1.3 * heat, o.s * 4.2 * heat, o.s * 1.3 * heat))
+			Forms.put(o.f, heat > 0.02 and along(at0, d) * ANG(0, t * 9, 0) or HIDE, V(o.s * 1.3 * heat, o.s * 4.2 * heat, o.s * 1.3 * heat))
 		end
 		for _, o in n.slabs do
 			local k = blast and Forms.over(math.clamp((a - o.late) / 0.13, 0, 1)) or 0
@@ -709,8 +760,8 @@ return function(Fx, part, FLOOR)
 
 		-- ВРАГ: стоит, поднимает голову, дрожит, потом его уносит мимо камеры
 		local at, tilt = FOE, 0
-		tilt = 0.24 * ss(T.open + 0.3, T.open + 1, t)
-		at += V(0, 0, 3 * ss(3.8, 5, t)) + V(0.12 * math.sin(t * 61), 0, 0) * ss(4, 5.2, t)
+		tilt = 0.24 * ss(T.open + 0.3, T.open + 1, t) - 0.3 * ss(4.5, 5.3, t)
+		at += V(0, 0, 3 * ss(3.8, 5, t)) + V(0.18 * math.sin(t * 61), 0, 0) * ss(4, 5.2, t)
 		local feet = CFrame.lookAt(at, at + V(0, 0, 1)) * ANG(tilt, 0, 0)
 		if a > 0.1 then
 			local q = a - 0.1
@@ -739,7 +790,7 @@ return function(Fx, part, FLOOR)
 			Fx.addShake(1.1 * math.exp(-3 * a) + (a > 0.5 and 0.5 * math.exp(-5 * (a - 0.5)) or 0))
 			Fx.keepGlow(0.5 * math.exp(-1.6 * a), body)
 		elseif seen and t < T.dark then
-			Fx.addShake(0.02 + 0.16 * u ^ 3)
+			Fx.addShake(0.02 + 0.3 * u ^ 2.5)
 		end
 	end
 
