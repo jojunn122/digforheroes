@@ -68,8 +68,8 @@ if MODE == "fx" then
 		return n
 	end
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
-	-- владелец просил почти убрать тряску на R и ослабить на E и F. На Q он 2026-12-24 сам попросил хорошее дрожание: { студов, секунд }
-	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.2, 1.5 }, { 0.6, 7 } }
+	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
+	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
@@ -107,8 +107,8 @@ if MODE == "fx" then
 	end
 	cast(1, 7.5, 1.9, 2.9)
 	cast(1, 7.5, nil, nil, hero.size)
-	cast(2, 11, 6.0, 7.0)
-	cast(3, 10, 2.6, 4.3)
+	cast(2, 11, 5.1, 6.1)
+	cast(3, 10, 2.9, 4.6)
 	cast(3, 10, nil, nil, hero.size)
 	cast(4, 15)
 	cast(4, 15, nil, nil, hero.size)
@@ -181,17 +181,19 @@ else
 		check("tornado: another hero ends it (" .. #log .. ")", #log > 0 and #log < 9)
 		C2S:FireServer("equip", "Hodrek"); run(14)
 
-		-- Deepquake: две секунды стоит, потом свободен
+		-- Deepquake: три удара ногой, всё это время стоит, потом свободен
 		root.CFrame = home; log = {}
 		local n0 = sent
 		C2S:FireServer("skill", 3, spot); run(1.5)
 		C2S:FireServer("skill", 1, spot); run(0.2)
-		check("deepquake: stands and charges, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1 and #log == 0)
+		check("deepquake: first stomp, still stands, other skills wait (" .. #log .. ")", hum.WalkSpeed == 0 and sent == n0 + 1 and #log == 3)
+		run(1.6)
+		check("deepquake: stands until the third stomp (" .. #log .. ")", hum.WalkSpeed == 0 and #log == 6)
 		run(0.8)
-		check("deepquake: walks again after the slam", hum.WalkSpeed == B.WalkSpeed and #log >= 1)
+		check("deepquake: walks again after the third stomp", hum.WalkSpeed == B.WalkSpeed)
 		run(4)
-		check("deepquake: slam and 10 waves (" .. #log .. ")", #log == 11)
-		check("deepquake: waves grow", log[11].shapes[1].r > log[2].shapes[1].r * 1.5)
+		check("deepquake: 3 stomps, 3 hits each (" .. #log .. ")", #log == 9)
+		check("deepquake: every stomp is wider", log[6].shapes[1].r > log[3].shapes[1].r * 1.2 and log[9].shapes[1].r > log[6].shapes[1].r * 1.2)
 
 		-- Twin Leviathans
 		run(24); root.CFrame = home; log = {}; n0 = sent
@@ -217,8 +219,8 @@ else
 			local hp = made.hp
 			C2S:FireServer("skill", 3, made.center); run(1.9); made:hurtPlayer(1)
 			check("deepquake: safe while charging", made.hp == hp)
-			run(0.6); made:hurtPlayer(1)
-			check("deepquake: not safe after the slam", made.hp < hp or made.done)
+			run(2.2); made:hurtPlayer(1)
+			check("deepquake: not safe after the last stomp", made.hp < hp or made.done)
 			hp = made.hp
 			run(3)
 			C2S:FireServer("skill", 4, made.center); run(0.3)

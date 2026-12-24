@@ -1,5 +1,5 @@
 -- ЗЕМЛЕТРЯСЕНИЯ HODREK. Здесь раздача скиллов по своим файлам и ульта tsunami (две волны с двух сторон).
--- airbreak: Sky.luau (удар кулаком и огромный шар), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (земля как море). Землю всем троим двигает Swell.luau.
+-- airbreak: Sky.luau (удар кулаком и огромный шар), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой). Землю всем троим двигает Swell.luau.
 -- Для ульты и её катсцены: shatter, starburst, seismo, wave, splash.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий, обломки. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)

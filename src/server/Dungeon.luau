@@ -260,8 +260,8 @@ function Dungeon:bossCast(m, target)
 		-- торнадо стоит вокруг босса. Игрока не тянет: от края можно отойти
 		shapes = SkillShapes.make("maelstrom", 11, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 12, bloom = 1.4, lastM = 3 })
 	elseif sk.kind == "tremor" then
-		-- две секунды сжимает кулаки: красные круги видно заранее, успеваешь выбежать
-		shapes = SkillShapes.make("tremor", 12, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 10, wide = 1.4, slamM = 5, lastM = 3 })
+		-- долго заносит ногу: красные круги видно заранее, успеваешь выбежать до первого удара
+		shapes = SkillShapes.make("tremor", 12, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { wide = 1.5, lastM = 2 })
 	elseif sk.kind == "tsunami" then
 		-- волны идут по полосе через место, где стоял игрок: уходить вперёд или назад, время есть
 		shapes = SkillShapes.make("tsunami", 13, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { side = 24, n = 4, punchM = 2, crashM = 7 })

@@ -297,7 +297,7 @@ return function(Fx, kit, lib, part)
 						continue
 					end
 					bare(col)
-					col.look = t + 0.1 + i % 5 * 0.02
+					col.look = t + (o.quick and i % 3 * 0.017 or 0.1 + i % 5 * 0.02) -- quick: земля ломается прямо под волной, ждать нельзя
 					local at, b, mine = top(V(col.x, g.Y, col.z), o.deep)
 					if not at then
 						col.look = t + 0.4
@@ -316,6 +316,19 @@ return function(Fx, kit, lib, part)
 				-- у самой камеры блок не встаёт, иначе закроет весь экран
 				local close = Forms.ss(C * 1.3, C * 2.4, (eye - col.p).Magnitude)
 				y, tilt = y * close, tilt * close
+				if o.clear and me and y > 0 then
+					-- столб между камерой и героем не поднимается выше взгляда: в яме камера низко, и он закрыл бы весь удар
+					local to = V(me.X - eye.X, 0, me.Z - eye.Z)
+					local way = V(col.p.X - eye.X, 0, col.p.Z - eye.Z)
+					local dir = to.Magnitude > 0.1 and to.Unit or V(0, 0, 1)
+					local along = way:Dot(dir)
+					if along > -C * 1.5 and along < to.Magnitude then
+						local room = math.max(0, eye.Y + (me.Y + 2 - eye.Y) * math.clamp(along / math.max(1, to.Magnitude), 0, 1) - 2 - col.p.Y)
+						local side = Forms.ss(C * 2.2, C * 1.35, (way - dir * along).Magnitude)
+						local cut = 1 - side * (1 - math.min(1, room / y))
+						y, tilt = y * cut, tilt * cut
+					end
+				end
 				local on = col.own and math.abs(y) + math.abs(tilt) * 4 > 0.05 or not col.own and y > 0.05
 				if on then
 					if not col.q then
@@ -324,7 +337,7 @@ return function(Fx, kit, lib, part)
 						col.tone = 0
 					end
 					-- гребень светлее земли: ночью видно, как катится волна. Ступенями, чтобы не красить каждый кадр
-					local tone = math.floor(math.clamp((y - 0.8) / 7, 0, 1) * (0.75 + 0.5 * col.n) * 6 + 0.5)
+					local tone = math.floor(math.clamp((y - 0.8) / 7, 0, 1) * (0.75 + 0.5 * col.n) * 6 * (o.pale or 1) + 0.5) -- pale: насколько гребень светлеет
 					if tone ~= col.tone then
 						col.tone = tone
 						-- тот же цвет, только светлее: днём столб не сереет

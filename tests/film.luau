@@ -97,7 +97,7 @@ E.floorY = 1000
 
 -- ЗЕМЛЯ: блоки по 6 студов, как на делянке. Удары их ломают
 local EYE = process.env.EYE
-local bodySide
+local bodySide, camY, camFree
 local CELL, GRID = 6, 7
 local cells, ground = {}, E.env.Instance.new("Folder")
 local function colOf(p) return math.floor(p.X / CELL + 0.5), math.floor((p.Z + 9) / CELL + 0.5) end
@@ -648,7 +648,9 @@ else
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
 		if DASH and t > wind - (sk.kind == "lunge" and 0 or 0.1) and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += (shapes[1].d or V3.new(0, 0, -1)) * (sk.kind == "lunge" and V3.one or V3.new(1, 0, 1)) * d
 			local y = E.floorAt and E.floorAt(feet.Position + V3.new(0, 3, 0)); if y and feet.Position.Y < y then feet += V3.new(0, y - feet.Position.Y, 0) end end
-		local f, k = V3.new(feet.Position.X, 1000, feet.Position.Z), math.sqrt(SIZE)
+		-- FOLLOW=1: камера едет за героем вниз, как в игре (с небольшим отставанием)
+		if process.env.FOLLOW then camY = (camY or feet.Position.Y) + (feet.Position.Y - (camY or feet.Position.Y)) * 0.12 end
+		local f, k = V3.new(feet.Position.X, camY or 1000, feet.Position.Z), math.sqrt(SIZE)
 		local e, a = V3.new(8, 15, 19) * k, V3.new(0, 2, -9)
 		if EYE == "side" then e, a = V3.new(24, 9, -7) * k, V3.new(0, 5, -7)
 		elseif EYE == "show" then
@@ -671,6 +673,19 @@ else
 			local y = feet.Position.Y - 1000
 			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
+		if process.env.FOLLOW and E.floorAt then
+			-- и, как у Roblox, подъезжает к голове, если упёрлась в стену ямы
+			local head, turn = f + V3.new(0, 4.6, 0) * SIZE, CF.lookAt(f + e, f + a).Rotation
+			local way = f + e - head
+			local free = way.Magnitude
+			for d = 1, free, 0.5 do
+				local p = head + way.Unit * d
+				if p.Y < E.floorAt(p) + 0.6 then free = d - 1; break end
+			end
+			camFree = math.min(free, (camFree or free) + 0.5) -- наезжает сразу, отъезжает плавно
+			cam.CFrame = turn + head + way.Unit * camFree
+			return
+		end
 		cam.CFrame = CF.lookAt(f + e, f + a)
 	end)
 end

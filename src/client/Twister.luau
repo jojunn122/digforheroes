@@ -1,8 +1,9 @@
--- MAELSTROM CROWN (Hodrek), торнадо. Главная картинка: он крутит бисенто над головой, как винт, и вокруг него встаёт торнадо, которое вырывает из земли настоящие блоки, носит их по спирали и перемалывает.
--- Урон идёт ровно, раз в S.MaelGap секунд (beat). На каждом ударе всё видно сразу: из земли вылетают новые блоки, от тех, что уже летят, откалываются куски, по земле бежит кольцо шириной с настоящую зону.
--- Последний удар: вихрь сжимается в жгут, герой рубит вниз, всё, что летало, разлетается, а из земли встаёт каменная корона.
--- Место любой вещи в вихре считает одна функция spot(высота 0..1, угол): по ней живут мазки ветра (gust), прозрачные полосы (mist), нити и блоки. Со стороны камеры вихрь ниже колен героя, за спиной выше всего: поэтому героя видно.
--- Угол бисенто даёт S.maelSpin, позу и клинок ведут Dances и Titan по нему же. Формы из FxTwisterMesh.
+-- MAELSTROM CROWN (Hodrek), торнадо. Главная картинка: он крутит бисенто над головой, как винт, и вокруг него до неба встаёт сплошная стена ветра, а в ней по спирали несутся десятки вырванных из земли блоков.
+-- Стена: ярусы складок (funnel из FxTwisterMesh), каждый крутится со своей скоростью и качается. Она видна только изнутри, поэтому стоит за спиной героя и никогда его не закрывает. Светлые края складок: funneledge.
+-- Урон идёт ровно, раз в S.MaelGap секунд (beat). На каждом ударе всё видно сразу: из земли вылетает новая пачка блоков, от тех, что уже летят, откалываются куски, торнадо становится шире и выше.
+-- По земле ветер тянет к нему всё издалека: длинные струи, камни, пыль, а настоящие блоки вокруг ходят воронкой.
+-- Последний удар: вихрь сжимается в жгут, герой рубит вниз, стена разлетается, всё, что летало, разбрасывает, а из земли встаёт каменная корона.
+-- Место любой вещи в вихре считает одна функция spot(высота 0..1, угол). Угол бисенто даёт S.maelSpin, позу и клинок ведут Dances и Titan по нему же.
 return function(Fx, kit, lib, Swell, Rift)
 	local Twister = {}
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -13,7 +14,8 @@ return function(Fx, kit, lib, Swell, Rift)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local hex = Color3.fromHex
-	local WHITE, PALE, BLUE, DEEP, NIGHT = hex("FFFFFF"), hex("B9D8FF"), hex("3A86FF"), hex("1A4FA8"), hex("06111C") -- синее, чем кажется: неон светлеет и уходит в бирюзу
+	local WHITE, PALE, BLUE = hex("FFFFFF"), hex("B9D8FF"), hex("3A86FF") -- синее, чем кажется: неон светлеет и уходит в бирюзу
+	local STORM = hex("86A6D2") -- во что ветер красит пыль
 	local LAMP = hex("C6CBFF") -- сиреневатая: от чисто голубой песок зеленеет
 	local TINT = hex("0A1A33")
 	local LOW = kit.QUALITY < 1
@@ -52,25 +54,32 @@ return function(Fx, kit, lib, Swell, Rift)
 		-------------------------------------------------------------------------
 		-- ВИХРЬ. Всё, что меняется от кадра к кадру, считаем один раз
 		local u, turn = -wind, 0 -- время от замаха, на сколько вихрь повернулся
-		local pow, pinch, pulse = 0, 0, 0 -- вырос, сжался в жгут, удар прямо сейчас
+		local pow, pinch, pulse, big = 0, 0, 0, 0 -- вырос, сжался в жгут, удар прямо сейчас, растёт от удара к удару
 		local steep, lift = 0, 0 -- камера смотрит сверху; герой уже в яме, а края целы: вихрь выше на столько
 		local lens = flatDir(eye().Position - g)
 		local room = {} -- сколько места до стены в восемь сторон
 		-- h: 0 у земли, 1 наверху. a: угол. out: во сколько раз дальше от середины. Второе число: насколько это место между героем и камерой
+		local function wideAt(h)
+			return (7 + 15 * h ^ 1.25) * one * (0.4 + 0.6 * pow) * (1 + 0.16 * big) * (1 - 0.6 * pinch * (1 - 0.7 * steep) * ss(0, 0.5, h)) * (1 + 0.06 * pulse) * (1 - 0.18 * steep)
+		end
+		local function tallNow()
+			return 31 * one * (0.2 + 0.8 * pow) * (1 + 0.16 * big + 0.25 * pinch) * (1 - 0.45 * steep)
+		end
+		local function swayAt(h) -- качается, чем выше, тем сильнее
+			local w = 2.6 * h * (1 - pinch) * one
+			return V(math.sin(u * 2.3 + h * 2.2) * w, 0, math.cos(u * 1.7 + h * 2.2) * w)
+		end
 		local function spot(h, a, out)
 			local d = round(a)
 			local near = ss(0.02, 0.8, d:Dot(lens))
 			-- перед героем всё проходит узким кольцом у ног, за спиной раскрывается воронкой
-			local r = (5 + 8.5 * h ^ 1.3 * (1 - 0.8 * near)) * one * (0.45 + 0.55 * pow) * (1 - 0.42 * pinch * ss(0.1, 0.5, h)) * (1 + 0.05 * pulse) * (out or 1)
-			r *= (1 + 0.22 * near) * (1 - 0.18 * steep)
-			local y = 21 * one * h * (0.25 + 0.75 * pow) * (1 + 0.3 * pinch) * (1 - 0.5 * steep)
+			local r = wideAt(h * (1 - 0.8 * near)) * (out or 1)
+			local y = tallNow() * h
 			y = y * (1 - 0.86 * near) + lift * (1 - near) * ss(0, 0.25, h)
 			if y < lift + 2 then
 				r = math.min(r, room[math.floor(a / TAU * 8 + 0.5) % 8] or r) -- в шахте стены рядом
 			end
-			-- качается, чем выше, тем сильнее
-			local sway = 2.2 * h * (1 - pinch) * one
-			return g + d * r + V(math.sin(u * 2.3 + h * 2.2) * sway, 0.5 + y, math.cos(u * 1.7 + h * 2.2) * sway), near
+			return g + d * r + swayAt(h) + V(0, 0.5 + y, 0), near
 		end
 
 		if focus then
@@ -124,29 +133,29 @@ return function(Fx, kit, lib, Swell, Rift)
 
 		-------------------------------------------------------------------------
 		-- ИЗ ЧЕГО СОБРАН
-		local list, gusts, mists, threads = {}, {}, {}, {}
+		local list, tiers, threads, streams = {}, {}, {}, {}
 		local function put(h)
 			table.insert(list, h)
 			return h
 		end
+		local wall = Forms.solid("funnel1")
 		do
-			local tiers, each = LOW and 4 or 5, LOW and 3 or 4
-			for i = 1, tiers do
-				for j = 1, each - (not LOW and i == 1 and 1 or 0) do
-					local kind = (i + j * 2) % 4 + 1
-					local e = { a = j / each * TAU + i * 1.9, h = (i - 0.55) / tiers + rng:NextNumber(-0.05, 0.05), pace = 1.25 - 0.4 * i / tiers + rng:NextNumber(-0.06, 0.06), fat = rng:NextNumber(0.85, 1.25), out = rng:NextNumber(0.93, 1.08) }
-					e.core = put(hold("gust" .. kind, (i + j) % 3 == 0 and BLUE or (i + j) % 3 == 1 and PALE or WHITE, NEON))
-					e.rim = not LOW and put(hold("gustrim" .. kind, NIGHT, SMOOTH)) or nil
-					table.insert(gusts, e)
-				end
+			local many = LOW and 4 or 5
+			for i = 1, many do
+				local kind = (i - 1) % 3 + 1
+				local h = (i - 0.5) / many
+				local e = { h = h, long = 1.75 / many, a = i * 2.1, pace = 1.3 - 0.55 * h }
+				-- внизу цвет земли, которую он рвёт, выше всё больше ветра
+				e.body = put(hold("funnel" .. kind, color:Lerp(STORM, 0.25 + 0.5 * h):Lerp(WHITE, 0.24 + 0.3 * h), SMOOTH, wall and 0 or 0.6))
+				e.edge = put(hold("funneledge" .. kind, i % 2 == 0 and WHITE or PALE, NEON))
+				tiers[i] = e
 			end
-			for i = 1, LOW and 6 or 11 do
-				local e = { a = i * 2.4, h = 0.08 + 0.86 * (i - 1) / (LOW and 5 or 10), pace = 0.7 + 0.12 * (i % 3) }
-				e.core = put(hold("mist" .. i % 2 + 1, i % 2 == 0 and DEEP or hex("2F74D8"), NEON, 1))
-				table.insert(mists, e)
+			for i = 1, LOW and 7 or 18 do
+				threads[i] = { h = put(Light.line("solid", { bright = 1.5, n = LOW and 6 or 12 })), a = i * 2.4, y = i * 0.618 % 1, pace = 1.25 + 0.2 * (i % 3), long = 0.8 + 0.3 * (i % 4), w = 0.12 + 0.07 * (i % 3) }
 			end
-			for i = 1, LOW and 6 or 14 do
-				threads[i] = { h = put(Light.line("solid", { bright = 1.5, n = LOW and 6 or 12 })), a = i * 2.4, y = i * 0.618 % 1, pace = 1.3 + 0.25 * (i % 3), long = 0.7 + 0.25 * (i % 4), w = 0.1 + 0.05 * (i % 3) }
+			-- струи по земле: ветер издалека тянет к торнадо
+			for i = 1, LOW and 5 or 14 do
+				streams[i] = { h = put(Light.line("solid", { bright = 1.3, n = LOW and 6 or 12 })), a = i * 2.4, q = i * 0.618 % 1, w = 0.1 + 0.08 * (i % 3) }
 			end
 		end
 		-- след клинка: круг, который он чертит над головой
@@ -157,7 +166,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		local disc = put(Light.hoop("glow", { bright = 1.1 }))
 
 		-- БЛОКИ: каждый удар вырывает из земли новые
-		local MANY = LOW and 14 or 32
+		local MANY = LOW and 24 or 62
 		local blocks = {}
 		local function crumble(b, k) -- от блока отлетают куски по ходу вихря
 			local fly = b.v and b.v * 0.6 or Vector3.zero
@@ -170,14 +179,14 @@ return function(Fx, kit, lib, Swell, Rift)
 				if #blocks >= MANY then
 					return
 				end
-				local a = turn + i / k * TAU + rng:NextNumber(-0.5, 0.5)
+				local a = turn + i / k * TAU + rng:NextNumber(-0.4, 0.4)
 				local d = round(a)
 				local from = ground(g + d * rng:NextNumber(0.72, 1.08) * R + V(0, 5, 0))
 				local tint, stuff = kit.stuff(from)
-				local z = rng:NextNumber(2.5, 4.4) * (LOW and 1.1 or 1)
+				local z = i % 5 == 0 and rng:NextNumber(5, 6) or rng:NextNumber(2.4, 4.4) -- каждый пятый: целый блок земли
 				table.insert(blocks, {
-					q = hold("cube1", tint:Lerp(WHITE, rng:NextNumber(0.08, 0.3)), stuff), color = tint, mat = stuff, from = from, p = from, a = a, born = u, size = z, full = z, wear = 1,
-					life = rng:NextNumber(1.5, 2.2), top = rng:NextNumber(0.8, 1.02), pace = rng:NextNumber(0.85, 1.1), out = rng:NextNumber(0.92, 1.16), w = rng:NextUnitVector() * rng:NextNumber(3, 6), r = ANG(0, rng:NextNumber(0, TAU), 0),
+					q = hold("cube1", tint:Lerp(WHITE, rng:NextNumber(0.02, 0.22)), stuff), color = tint, mat = stuff, from = from, p = from, a = a, born = u, size = z, full = z, wear = 1,
+					life = rng:NextNumber(1.7, 2.4), top = rng:NextNumber(0.62, 1), pace = rng:NextNumber(0.85, 1.1), out = rng:NextNumber(0.7, 0.98), w = rng:NextUnitVector() * rng:NextNumber(3, 6), r = ANG(0, rng:NextNumber(0, TAU), 0),
 				})
 				if i % 2 == 1 then
 					Swell.dust(from, 1, 0.5, 5, 2, tint)
@@ -215,6 +224,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			pinch = ss(last + 0.12, fin.t - 0.04, u)
 			local since = beat > 0 and u - S.maelAt(beat) or 9
 			pulse = math.exp(-since * 9)
+			big += (beat / n - big) * math.min(1, dt * 5)
 			turn += dt * (1.5 + 5.6 * pow + 1.4 * pulse + 6 * pinch)
 			if not loop and u > -0.2 then
 				loop = Fx.heroLoop(heroId, "l2", g)
@@ -236,38 +246,68 @@ return function(Fx, kit, lib, Swell, Rift)
 			local bye = burst and (u - fin.t) / 0.42 or 0 -- после удара вихрь раздувается и рвётся
 			local puff = 1 + 1.5 * out3(bye)
 
-			for _, e in gusts do
-				local a = e.a + turn * e.pace
-				local h = math.clamp(e.h + 0.03 * math.sin(u * 3 + e.a), 0.03, 1)
-				local p, near = spot(h, a, e.out * puff)
-				local show = ss(e.h * 0.55 - 0.2, e.h * 0.55 + 0.25, u) * (1 - ss(0.25, 1, bye))
-				local dist = (cam - p).Magnitude
-				show *= ss(9, 14, dist) * (1 - ss(0.25, 0.7, near) * math.max(ss(0.35, 0.6, e.h), math.min(1, bye * 4))) -- у самой камеры и наверху перед ней пусто
-				local mid = V(g.X, p.Y, g.Z)
-				local r = V(p.X - g.X, 0, p.Z - g.Z).Magnitude
-				-- перед героем мазок тоньше, у удара толще
-				local fat = 11 * e.fat * one * math.clamp(dist / 30, 0.45, 1) * (1 + 0.35 * pulse) * (1 - 0.5 * near) * show * math.clamp(r / 9, 0.35, 1) -- вихрь узкий: мазок короткий, значит и тонкий
-				local cf = CF(mid) * ANG(0, a, 0) * ANG(0.09 * math.sin(u * 2 + e.a), 0, 0.1 * math.sin(u * 2.4 + e.a * 2))
-				local size = show > 0.02 and V(r, math.max(0.05, fat), r) or V(0.05, 0.05, 0.05)
-				Forms.put(e.core, cf, size)
-				if e.rim then
-					Forms.put(e.rim, cf, size)
+			-- СТЕНА ВЕТРА
+			local cramped = 1 -- в узкой шахте нижние ярусы не шире неё
+			if lift > 2 then
+				local sum = 0
+				for i = 0, 7 do
+					sum += room[i] or 24
+				end
+				cramped = sum / 8
+			end
+			for i, e in tiers do
+				local grow = ss(e.h * 0.7 - 0.35, e.h * 0.7 + 0.15, u) -- встаёт снизу вверх
+				local r = wideAt(e.h) * puff * (0.55 + 0.45 * grow)
+				local tall = tallNow()
+				local y = tall * e.h * (0.4 + 0.6 * grow) * (1 - 0.35 * math.min(1, bye)) + lift * ss(0, 0.25, e.h)
+				if cramped > 1 and y < lift + 2 then
+					r = math.min(r, cramped)
+				end
+				local size = grow > 0.02 and V(r, tall * e.long * (0.3 + 0.7 * grow) * (1 + 0.08 * pulse), r) or V(0.05, 0.05, 0.05)
+				local cf = CF(g + swayAt(e.h) + V(0, 0.2 + y, 0)) * ANG(0.05 * math.sin(u * 2 + i), e.a + turn * e.pace, 0.05 * math.cos(u * 2.4 + i * 2))
+				Forms.put(e.body, cf, size)
+				Forms.put(e.edge, cf, size)
+				local gone2 = ss(0.15 + 0.1 * (i % 2), 0.95, bye)
+				local shine = math.max(gone2, 0.25 - 0.25 * pulse + 0.45 * e.h)
+				if wall then
+					Forms.fade(e.body, gone2)
+					Forms.fade(e.edge, math.clamp(shine, 0, 1))
+				else
+					-- без сеток стена из досок и брусков: те, что перед героем, прозрачны
+					for q, h in { e.body, e.edge } do
+						for _, part in h.parts do
+							local front = ss(-0.2, 0.25, flatDir(part.CFrame.Position - g):Dot(lens))
+							part.Transparency = math.clamp(math.max(q == 1 and math.max(gone2, 0.5) or shine, front), 0, 1)
+						end
+					end
 				end
 			end
-			for _, e in mists do
-				local a = e.a + turn * e.pace
-				local p, near = spot(e.h, a, 1.04 * puff)
-				local show = ss(e.h * 0.5 - 0.1, e.h * 0.5 + 0.4, u)
-				local r = V(p.X - g.X, 0, p.Z - g.Z).Magnitude
-				Forms.put(e.core, CF(V(g.X, p.Y, g.Z)) * ANG(0, a, 0), V(r, 15 * one * (1 - 0.4 * steep), r))
-				-- держит воронку сзади, перед героем пропадает
-				Forms.fade(e.core, math.clamp(1 - (0.3 + 0.12 * pulse) * show * ss(8, 16, (cam - p).Magnitude) * (1 - near) ^ 2 * (1 - math.min(1, bye * 1.4)), 0, 1))
+			-- СТРУИ ПО ЗЕМЛЕ: закручиваются к основанию и гаснут у него
+			for _, e in streams do
+				e.q += dt * (0.75 + 0.5 * pow)
+				if e.q > 1 then
+					e.q -= 1
+					e.a = rng:NextNumber(0, TAU)
+				end
+				local function at(q)
+					q = math.clamp(q, 0, 1)
+					local r = wideAt(0) + 26 * (1 - q) ^ 1.4
+					local p = g + round(e.a + 2.4 * q ^ 1.3) * r
+					return p + V(0, lift + 0.6 + 2.2 * q * q, 0)
+				end
+				local on = pow * math.sin(math.clamp(e.q, 0, 1) * PI) * (1 - math.min(1, bye * 3)) * (1 - 0.6 * pinch)
+				local head = at(e.q)
+				if on < 0.05 or (cam - head).Magnitude < 9 or (cam - at(e.q - 0.24)).Magnitude < 9 then
+					Light.off(e.h)
+				else
+					arc(e.h, head, at(e.q - 0.08), at(e.q - 0.16), at(e.q - 0.24), e.w * 3.2 * on, 0.02, WHITE, 0.15, 1)
+				end
 			end
 			for _, e in threads do
-				local y = (e.y + u * 0.16) % 1 -- ползут вверх
+				local y = (e.y + u * 0.2) % 1 -- ползут вверх
 				local a = e.a + turn * e.pace
 				local function at(q)
-					return (spot(math.clamp(y - 0.05 * q, 0, 1), a - e.long * q, 1.08 * puff))
+					return (spot(math.clamp(y - 0.05 * q, 0, 1), a - e.long * q, 0.9 * puff))
 				end
 				local _, near = spot(y, a)
 				local _, near2 = spot(y, a - e.long)
@@ -276,7 +316,7 @@ return function(Fx, kit, lib, Swell, Rift)
 				if on < 0.03 or (cam - head).Magnitude < 9 then
 					Light.off(e.h)
 				else
-					arc(e.h, head, at(1 / 3), at(2 / 3), at(1), e.w * 1.6 * one * on, 0.02, WHITE:Lerp(BLUE, 0.6 * y), 0.1 + 0.55 * near, 0.95)
+					arc(e.h, head, at(1 / 3), at(2 / 3), at(1), e.w * 1.9 * one * on, 0.02, WHITE:Lerp(BLUE, 0.35 * y), 0.05 + 0.55 * near, 0.95)
 				end
 			end
 
@@ -290,10 +330,11 @@ return function(Fx, kit, lib, Swell, Rift)
 					return hub + Rig.rotor(q - e, c.dir) * r * s
 				end
 				local long = 2.5 / #tail
+				local thin = math.clamp((cam - hub).Magnitude / 24, 0.3, 1) -- в яме камера близко: след тоньше, иначе он закроет героя
 				for i, h in tail do
 					local e = (i - 1) * long
 					local f0, f1 = 1 - (i - 1) / #tail, 1 - i / #tail
-					arc(h, at(e, 5.2), at(e + long / 3, 5.2), at(e + long * 2 / 3, 5.2), at(e + long, 5.2), (i == 1 and 0.12 or 0.75 * f0) * s * live, 0.75 * s * f1 * live + 0.02, WHITE:Lerp(BLUE, 0.7 * (1 - f0)), 0.08 + 0.7 * (1 - f0), 0.08 + 0.7 * (1 - f1))
+					arc(h, at(e, 5.2), at(e + long / 3, 5.2), at(e + long * 2 / 3, 5.2), at(e + long, 5.2), (i == 1 and 0.12 or 0.75 * f0) * s * live * thin, 0.75 * s * f1 * live * thin + 0.02, WHITE:Lerp(BLUE, 0.7 * (1 - f0)), 0.08 + 0.7 * (1 - f0), 0.08 + 0.7 * (1 - f1))
 				end
 				arc(butt, at(PI, 1.8), at(PI + 0.5, 1.8), at(PI + 1, 1.8), at(PI + 1.5, 1.8), 0.3 * s * live, 0.02, PALE, 0.3, 1)
 				local flat = Rig.rotor(0, c.dir)
@@ -342,7 +383,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			if over() then
 				return nil
 			end
-			return g + V(0, 9 * one, 0) + lens * 4 * s, (1.5 * pow + 0.9 * pulse + 1.2 * pinch) * ss(0, 0.2, t)
+			return g + V(0, 11 * one, 0) + lens * 3 * s, (1.7 * pow + 0.8 * pulse + 1.2 * pinch) * ss(0, 0.2, t)
 		end)
 
 		-------------------------------------------------------------------------
@@ -362,8 +403,8 @@ return function(Fx, kit, lib, Swell, Rift)
 						end
 					end
 				end
-				rip(LOW and 4 or 7)
-				Light.ripple(CF(g + V(0, 0.5 + lift, 0)), 0.45 * R, R, 0.3, k % 2 == 0 and BLUE or PALE, 0.34)
+				rip(LOW and 5 or 13)
+				Swell.dust(g + V(0, 0.5, 0), LOW and 2 or 5, 0.9 * R, 13, 3.4, color:Lerp(WHITE, 0.3))
 				Fx.heroSound(heroId, "x2", g, 0.8 + 0.03 * k)
 				if k % 4 == 1 then
 					jolt(0.36, g)
@@ -385,13 +426,13 @@ return function(Fx, kit, lib, Swell, Rift)
 			local function arms(d, far)
 				return math.max(0, math.cos(2 * (math.atan2(-d.X, -d.Z) - turn * 0.55) + far * 0.2))
 			end
-			Swell.run({ at = g, rows = LOW and 3 or 5, from = 5, life = fin.t + 0.08, rig = rig, calm = 1.8, seams = { tint = BLUE, n = LOW and 6 or 24, keep = 0, charge = function(e)
+			Swell.run({ at = g, rows = LOW and 3 or 5, from = 5, life = fin.t + 0.08, rig = rig, calm = 1.8, clear = true, pale = 0.4, seams = { tint = BLUE, n = LOW and 6 or 24, keep = 0, charge = function(e)
 				return 0.75 * arms(flatDir(e.at - V(g.X, 0, g.Z)), e.far) ^ 3 * pow * math.exp(-((e.far - R) / 7) ^ 2)
 			end }, move = function(col)
 				local side = 1 - 0.75 * ss(0.1, 0.8, col.out:Dot(lens))
 				local wave = arms(col.out, col.far) ^ 2 * math.exp(-((col.far - R - 3) / 8) ^ 2)
 				local beatUp = pulse * math.exp(-((col.far - R) / 5) ^ 2)
-				local y = ((1.2 + 4.4 * col.n) * wave + 1.3 * beatUp * col.n) * pow * side
+				local y = ((1.4 + 5.6 * col.n) * wave + 1.6 * beatUp * col.n) * pow * side
 				return y, -0.05 * y
 			end })
 		end)
@@ -424,8 +465,6 @@ return function(Fx, kit, lib, Swell, Rift)
 			local tip = rig:bisTip(1)
 			local hit = ground((tip and tip.Position or at + c.dir * 6) + V(0, 2, 0))
 			Light.flare(hit + V(0, 0.8, 0), 9 * s, BLUE, 0.2)
-			Light.ripple(CF(at + V(0, 0.6, 0)), 4, wide * 1.5, 0.6, BLUE, 0.5)
-			Light.ripple(CF(at + V(0, 5 * s, 0)), 6, wide * 1.9, 0.34, PALE, 0.4)
 			kit.light(at + V(0, 5, 0), LAMP, 46, 4.4, 0.35)
 			when(0.12, function()
 				kit.light(at + V(0, 9, 0), LAMP, 44, 2.4, 1.1)
@@ -448,7 +487,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			local function toothOf(col)
 				return math.max(0, math.cos(math.atan2(col.out.X, col.out.Z) * 7 + 0.6)) ^ 0.8, math.exp(-((col.far - rim) / 5.5) ^ 2)
 			end
-			local cols = Swell.run({ at = at, rows = LOW and 4 or 5, life = 3, rig = rig, tall = S.Cell * 3, calm = 1.25, move = function(col, tt)
+			local cols = Swell.run({ at = at, rows = LOW and 4 or 5, life = 3, rig = rig, tall = S.Cell * 3, calm = 1.25, clear = true, pale = 0.5, move = function(col, tt)
 				local x = col.far - 6 - 62 * tt
 				local bump = math.exp(-(x / 5) ^ 2) * 5.5 * (1 - col.far / 44)
 				local late = tt - (col.far - 6) / 62

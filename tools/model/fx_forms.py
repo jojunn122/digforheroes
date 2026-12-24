@@ -1682,53 +1682,80 @@ flush("FxGravityMesh", "камни и куски куба, плиты, каме�
 
 
 # ============================================================= MAELSTROM CROWN (Hodrek): торнадо от бисенто
-# gust1..4: мазок ветра на стене вихря радиусом 1, середина в -Z, несётся влево (угол растёт). Голова острая и толстая, хвост длинный и рвётся на пряди. gustrim: тёмный контур, вывернут наизнанку.
-# mist1..2: широкая рваная полоса воздуха, прозрачная. Высота в тех же долях, что и радиус: игра растягивает её отдельно
-GUST_R = 10.0
+# funnel1..3: ярус воронки. Стена ветра складками, как скрученная ткань: складка светлая по краю и тёмная у корня. Радиус 1 в середине, высота от -0.5 до 0.5, кверху шире, края рваные.
+# Видна только изнутри (лицо к оси): поэтому стена стоит за спиной героя и никогда его не закрывает, с какой стороны ни смотри. Складки закручены так, что при вращении влево ползут вверх.
+# funneledge1..3: светлые края тех же складок, острые ленты. Крутить вместе с ярусом. Красит игра.
+WIND = {"One": PAINTS["One"], "Wind": ("FFFFFF", "5C6675")}
 
 
-def gustshape(name, seed, half, fat, strands, rim=0.0, rag=0.0, n=16):
+def funnel(j, folds, twist, seed):
     r = random.Random(seed)
-    half = math.radians(half)
-    out = []
+    US = (0.0, 0.14, 0.36, 0.62, 0.84)                                  # точки поперёк складки: корень, склон, край
+    NY = 7
+    start = [(k + r.uniform(-0.16, 0.16)) / folds * TAU for k in range(folds)]
+    deep = [r.uniform(0.75, 1.25) for _ in range(folds)]
+    ph = [r.uniform(0, TAU) for _ in range(folds)]
+    edge = lambda k, y: start[k % folds] + TAU * (k // folds) + twist * y + 0.07 * sin(y * 5 + ph[k % folds])
+    flare = lambda y: 1 + 0.3 * y + 0.1 * y * y
+    cols = []
+    for k in range(folds):
+        for u in US:
+            cols.append((k, u, r.uniform(-0.1, 0.1)))
+    lift = [(r.uniform(-0.05, 0.16) if i % 2 else r.uniform(-0.12, 0.02)) for i in range(len(cols))]
+    drop = [(r.uniform(-0.12, 0.04) if i % 2 else r.uniform(0.0, 0.1)) for i in range(len(cols))]
 
-    def surf(a, v, d=0.0):
-        rad = 1 + 0.06 * v / 4 + d / GUST_R
-        return (-sin(a) * rad, v / GUST_R, -cos(a) * rad)
+    def dot(i, q):
+        k, u, w = cols[i % len(cols)]
+        y = -0.5 + drop[i % len(cols)] * (1 - q) ** 3 + q + lift[i % len(cols)] * q ** 3
+        a = edge(k, y) * (1 - u) + edge(k + 1, y) * u
+        a += TAU * (i // len(cols))
+        d = 0.11 * deep[k]
+        rad = flare(y) * (1 + d * (0.5 - u))                            # от корня (дальше от оси) к краю (ближе к оси), потом скачок
+        lit = 0.02 + 0.98 * u ** 1.25
+        lit *= 0.82 + 0.18 * q + w * 0.6
+        return (-sin(a) * rad, y, -cos(a) * rad, max(0.0, min(1.0, lit)))
 
-    def ribbon(p0, p1, v0, rise, w, bow, peak, wild):
-        """полоса от p0 (хвост) до p1 (голова), доли half. v0: высота, rise: подъём за всю полосу, bow: выгиб, peak: где она толще всего"""
-        rows, up0, dn0 = [], 1, 1
-        for i in range(n + 1):
-            q = i / n
-            body = (q / peak) ** 0.75 if q < peak else max(0.0, 1 - ((q - peak) / (1 - peak)) ** 2) ** 0.7
-            up0, dn0 = 0.5 * up0 + 0.5 * r.uniform(1 - wild, 1 + wild), 0.5 * dn0 + 0.5 * r.uniform(1 - wild, 1 + wild)
-            e = rim * (0.15 + 0.85 * min(1, body * 3))
-            hw_u, hw_d, th = w * body * up0 + e + 0.01, w * body * 0.8 * dn0 + e + 0.01, 0.05 + 0.32 * fat * body + e
-            a = (p0 + (p1 - p0) * q) * half
-            if rim and i in (0, n):
-                a += (0.02 if i else -0.02)
-            v = v0 + rise * (q - 0.5) + bow * sin(PI * q)
-            rows.append([surf(a, v + hw_u), surf(a, v, th), surf(a, v - hw_d), surf(a, v, -th)])
-        tris = skin(rows)
-        if rim:
-            tris = [(x, z, y) for x, y, z in tris]
-        out.extend(tris)
-        m = [surf((p0 + (p1 - p0) * q) * half, v0 + rise * (q - 0.5) + bow * sin(PI * q)) for q in (0.04, 0.28, 0.5, 0.73, 0.96)]
-        return [(*m[i], *m[i + 1], 0.02, k * w) for i, k in enumerate((0.05, 0.1, 0.15, 0.1))]
-    bone = ribbon(-1, 1, 0, 2.2, fat, r.uniform(-0.5, 0.5), 0.72, rag)
-    for _ in range(strands):
-        x = r.choice((-1, 1))
-        ribbon(r.uniform(-1.1, -0.6), r.uniform(0.1, 0.75), x * fat * r.uniform(1.3, 3.4), 2.2 * r.uniform(0.5, 1.1), fat * r.uniform(0.16, 0.34), r.uniform(-0.6, 0.6), r.uniform(0.5, 0.75), rag)
-    add(name, out, simple=bone if not rim else [(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)])
+    tris = []
+    for i in range(len(cols)):
+        for m in range(NY):
+            q0, q1 = m / NY, (m + 1) / NY
+            A, B, C, D = dot(i, q0), dot(i + 1, q0), dot(i + 1, q1), dot(i, q1)
+            for t in ((A, B, C), (A, C, D)):
+                tris.append((t[0], t[2], t[1]))                         # лицом к оси. Обход у всех один: у корня складки грань почти боковая, и по направлению её не угадать
+    # без сеток: восемь досок по кругу, игра гасит те, что перед героем
+    slabs = []
+    for i in range(8):
+        a = i / 8 * TAU
+        p = [(-sin(a + twist * y * 0.5) * flare(y), y, -cos(a + twist * y * 0.5) * flare(y)) for y in (-0.55, 0.55)]
+        slabs.append((*p[0], *p[1], 0.55, 0.02))
+    add(f"funnel{j}", tris, "Wind", slabs)
+
+    out, seg = [], []
+    for k in range(folds):
+        y0 = r.uniform(-0.55, -0.2)
+        y1 = min(0.6, y0 + r.uniform(0.5, 1.0))
+        w = r.uniform(0.016, 0.042)
+        rows = []
+        for m in range(13):
+            q = m / 12
+            y = y0 + (y1 - y0) * q
+            body = w * (sin(PI * q ** 0.7) ** 0.8) + 0.0006
+            a = edge(k, y)
+            rad = flare(y) * (1 - 0.05 * deep[(k - 1) % folds]) - 0.012
+            rows.append([(-sin(a + e) * rad, y, -cos(a + e) * rad) for e in (-body, body, 0)])
+        for m in range(12):                                             # тоже только лицом к оси: перед героем лент нет
+            A, B, C, D = rows[m][0], rows[m][1], rows[m + 1][1], rows[m + 1][0]
+            out += [(A, C, B), (A, D, C)]
+        if k % 2 == 0:
+            for m in (0, 4, 8):
+                p, q = rows[m][2], rows[m + 4][2]
+                seg.append((*p, *q, w * 1.6, 0.02))
+    add(f"funneledge{j}", out, simple=seg)
 
 
-for j in range(4):
-    for rim in (0, 0.075):
-        gustshape(f"gust{'rim' if rim else ''}{j + 1}", 21 + j * 7, (62, 54, 70, 46)[j], (0.42, 0.28, 0.52, 0.34)[j], (3, 2, 4, 3)[j], rim, 0.12, 18)
-for j in range(2):
-    gustshape(f"mist{j + 1}", 90 + j, 80, (2.5, 2.0)[j], 3, 0, 0.25, 20)
-flush("FxTwisterMesh", "мазки ветра и полосы воздуха, из которых собрано торнадо Hodrek")
+for j in range(3):
+    funnel(j + 1, (7, 6, 8)[j], (-1.25, -1.0, -1.45)[j], 700 + j * 13)
+flush("FxTwisterMesh", "стена ветра, из которой собрано торнадо Hodrek, и светлые края её складок", paints=WIND)
 
 
 # ============================================================= ТРЕЩИНА HODREK: воздух и камень ломаются одинаково во всех его скиллах

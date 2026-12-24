@@ -416,14 +416,18 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		table.insert(out, { a = base, r = radius * (o.bloom or 1.4), t = S.maelAt(n) + S.MaelLast, m = fin / sum, bloom = true, sink = true, aura = true })
 	elseif kind == "tremor" then
-		-- двойной удар в землю, потом толчки: каждый шире прошлого и бьёт глубже (sink). pulse = номер, последний самый сильный
+		-- три удара ногой, каждый шире и сильнее. От каждого по земле расходится кольцо: бьёт ещё StompRings раз, глубже (sink). stomp = номер удара, ring = 0 сама нога, дальше кольцо
 		local d = flat(target - origin)
-		local c = origin - Vector3.new(0, 2.5, 0) + d * 2.5
-		local n, slam, fin = o.n or 10, o.slamM or 6, o.lastM or 3
-		local sum = slam + n - 1 + fin
-		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = d })
-		for k = 1, n do
-			table.insert(out, { a = c, r = radius * (0.7 + ((o.wide or 1.45) - 0.7) * k / n), t = k * S.PulseGap, m = (k == n and fin or 1) / sum, pulse = k, last = k == n, sink = true })
+		local c = origin - Vector3.new(0, 2.5, 0) + d * 1.5
+		local grow, power, sum = { 1, 1.3, o.wide or 1.7 }, { 1, 1.4, o.lastM or 2.2 }, 0
+		for k in S.StompAt do
+			sum += power[k]
+		end
+		for k, at in S.StompAt do
+			for ring = 0, S.StompRings do
+				local share = ring == 0 and 0.5 or 0.5 / S.StompRings
+				table.insert(out, { a = c, r = radius * grow[k] * (ring == 0 and 0.85 or 1), t = at + ring * S.RingGap, m = power[k] * share / sum, stomp = k, ring = ring, last = k == #S.StompAt, sink = true, d = d })
+			end
 		end
 	elseif kind == "tsunami" then
 		-- бисенто в землю, рвёт шубу, бьёт кулаками влево и вправо (punch), с двух сторон идут волны (sweep = номер) и сходятся в c
@@ -477,7 +481,7 @@ end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "maelstrom" and 1.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
 	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
@@ -516,7 +520,7 @@ S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился
 S.MoonBack, S.MoonBackStep = 4.85, 0.5 -- пошёл обратно: первый шаг и ритм
 S.MoonHit = 6.6 -- луна упала
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
-S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 2, tsunami = 0.9 }
+S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 1.25, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
 -- SKYBREAKER: шар надулся на кулаке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
 S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 52, 1.7
@@ -526,8 +530,8 @@ function S.orbAt(far, q)
 	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
 end
 -- MAELSTROM CROWN: крутит бисенто над головой, вокруг растёт торнадо и бьёт ровно, раз в MaelGap секунд. MaelUp: первый удар, MaelLast: от последнего ровного удара до большого
-S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.4, 0.6
-S.MaelTurns = 14 -- сколько полных оборотов делает бисенто
+S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.32, 0.6
+S.MaelTurns = 11 -- сколько полных оборотов делает бисенто
 S.MaelChop = 0.3 -- за сколько до большого удара клинок останавливается за спиной и идёт вверх
 S.MaelCut = 0.066 -- сколько длится сам рубящий удар
 function S.maelAt(k)
@@ -546,13 +550,15 @@ function S.maelSpin(u, n)
 	local start = -0.9 -- замах: клинок справа впереди
 	return start + (math.pi - start + math.pi * 2 * S.MaelTurns) * way / full
 end
-S.PulseGap = 0.3 -- шаг толчков Deepquake
+-- DEEPQUAKE: три удара ногой. StompAt: когда бьёт каждый, StompRings и RingGap: сколько раз и как часто ещё бьёт кольцо, которое расходится от ноги
+S.StompAt = { 0, 0.95, 2.35 }
+S.StompRings, S.RingGap = 2, 0.14
 S.TsuTear = 1.4 -- шуба порвана
 S.TsuPunch = 3.5 -- кулаки ударили влево и вправо
 S.TsuRise = 3.9 -- волны встают вдалеке
 S.TsuSweep, S.TsuHit = 5.5, 6.7 -- волны дошли до края удара, волны столкнулись
 -- когда случается последний удар долгого скилла (секунды после замаха): до этого герой стоит и неуязвим
-S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = 0, tsunami = S.TsuHit }
+S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = S.StompAt[3], tsunami = S.TsuHit }
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
 
 -- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)

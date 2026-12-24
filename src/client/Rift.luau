@@ -1,10 +1,11 @@
 -- ТРЕЩИНЫ HODREK, одни на все его скиллы. Воздух и камень под его ударом ломаются, как толстое стекло: рваные белые лучи с тёмной кромкой, между ними битые куски, потом они вылетают.
 -- star: звезда трещин в любой плоскости (в воздухе перед кулаком, на полнеба). floor: такая же на земле, едет вниз вместе с блоками. scars: трещины по граням поднятых столбов Swell. panes: осколки битого воздуха.
+-- veins: трещины света по ноге героя, пока она занесена.
 -- Формы: FxWebAMesh и FxWebBMesh (сеть трещин и стекло между ними), FxRiftMesh: rib (луч), seam (щель), pane (осколок). Нет сеток: те же линии из брусков, без кромки и стекла.
 -- Трещины разной толщины, а между ними стекло: одинаковые тонкие линии глаз читает как паутину, а не как излом.
 return function(Fx, kit, lib, Swell)
 	local Rift = {}
-	local Forms = Fx.Forms
+	local Forms, Light = Fx.Forms, Fx.Light
 	local ss, out3 = lib.ss, lib.out3
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
@@ -208,7 +209,16 @@ return function(Fx, kit, lib, Swell)
 	end
 
 	-- НА ЗЕМЛЕ: лучи лежат на блоках и падают вместе с ними
+	-- rig: трещина под ступнёй героя. Он падает быстрее, чем Drop, поэтому она держится его ног
 	function Rift.floor(pos, R, o)
+		if o.rig then
+			local y = pos.Y
+			burst(function()
+				y = lib.alive(o.rig) and o.rig.feetAt and math.min(y, o.rig.feetAt.Y) or y
+				return CF(pos.X, y + 0.12, pos.Z)
+			end, R, o)
+			return nil
+		end
 		local base = lib.lie(pos, o.life + (o.wait or 0))
 		burst(function()
 			return CF(base.p + V(0, 0.12, 0))
@@ -253,6 +263,91 @@ return function(Fx, kit, lib, Swell)
 				cool(e, k * 1.4)
 			end
 		end, o.wait)
+	end
+
+	---------------------------------------------------------------------------
+	-- ТРЕЩИНЫ НА НОГЕ: белые нити зигзагом бегут от бедра к ступне по настоящей ноге скина (R15 и R6) или по ноге модели. side: "L" или "R", from: когда побежали, hit: когда удар (от сейчас)
+	local NAMES = { L = { ["Left Leg"] = 1, LeftUpperLeg = 1, LeftLowerLeg = 2, LeftFoot = 3 }, R = { ["Right Leg"] = 1, RightUpperLeg = 1, RightLowerLeg = 2, RightFoot = 3 } }
+	local function limb(rig, side)
+		local out = {}
+		if rig.bare and rig.realBody then
+			for _, p in rig.realBody() do
+				local n = NAMES[side][p.Name]
+				if n then
+					table.insert(out, { cf = p.CFrame, s = p.Size / 2, n = n })
+				end
+			end
+			table.sort(out, function(a, b)
+				return a.n < b.n
+			end)
+		end
+		if #out == 0 then
+			local s, J = rig.scale, rig.frames
+			local top, shin, toe = J["leg" .. side], J["shin" .. side], J["foot" .. side]
+			if not top then
+				return out
+			end
+			local a, b, c = top.Position, (shin or top * CF(0, -1 * s, 0)).Position, (toe or top * CF(0, -1.9 * s, 0)).Position
+			for _, q in { { a, b }, { b, c } } do
+				local d = q[1] - q[2]
+				if d.Magnitude > 0.05 then
+					local cf = CFrame.lookAt((q[1] + q[2]) / 2, q[1], math.abs(d.Unit.Y) > 0.95 and Vector3.xAxis or V(0, 1, 0)) * ANG(-math.pi / 2, 0, 0)
+					table.insert(out, { cf = cf, s = V(0.46 * s, d.Magnitude / 2, 0.46 * s) })
+				end
+			end
+		end
+		return out
+	end
+	function Rift.veins(rig, side, from, hit)
+		local first = limb(rig, side)
+		if #first == 0 then
+			return
+		end
+		local steps = #first == 1 and 6 or 2 -- у R6 нога одна и длинная
+		local threads, list = {}, {}
+		local n = #first * steps
+		for j = 1, kit.QUALITY < 1 and 2 or 4 do
+			local th = { face = j, off = {}, lines = {} }
+			for i = 0, n do
+				th.off[i] = (i % 2 * 2 - 1) * rng:NextNumber(0.25, 0.8)
+			end
+			for i = 1, n do
+				th.lines[i] = Light.line("solid", { bright = 1.5, z = 0.12 })
+				table.insert(list, th.lines[i])
+			end
+			threads[j] = th
+		end
+		local span = hit - from
+		Forms.act(span + 0.4, list, function(t)
+			if not lib.alive(rig) then
+				return true
+			end
+			local parts = limb(rig, side)
+			local bye = Forms.ss(span + 0.1, span + 0.4, t)
+			local beat = 1 + 0.9 * math.exp(-((t - span) * 20) ^ 2) -- в миг удара вспыхнули толще
+			for j, th in threads do
+				local prev
+				for i = 0, n do
+					local m = math.min(#parts, math.max(1, math.ceil(i / steps)))
+					local q = parts[m]
+					local v = i == 0 and 1 or 1 - 2 * ((i - 1) % steps + 1) / steps
+					local o, f = th.off[i], th.face
+					local x = f == 1 and q.s.X + 0.03 or f == 3 and -q.s.X - 0.03 or o * q.s.X
+					local z = f == 2 and q.s.Z + 0.03 or f == 4 and -q.s.Z - 0.03 or o * q.s.Z
+					local p = q.cf * V(x, v * q.s.Y * 0.98, z)
+					if i > 0 then
+						local on = math.clamp((t / (span * 0.75) * 1.15 - j * 0.04) * n - (i - 1), 0, 1)
+						if on > 0 and bye < 1 then
+							local w = 0.09 * rig.scale * beat * (1 - bye)
+							Light.put(th.lines[i], prev, prev:Lerp(p, on), w, w * 0.8, WHITE, bye * 0.7)
+						else
+							Light.off(th.lines[i])
+						end
+					end
+					prev = p
+				end
+			end
+		end, from)
 	end
 
 	return Rift
