@@ -619,25 +619,42 @@ return function(Rig, tools)
 	---------------------------------------------------------------------------
 	-- HODREK (Mythic): великан. Вес переходит через всё тело, свободная рука хватает воздух, огромная медленная дуга вдруг разгоняется.
 	-- Бисенто двигает bisStep в Titan: plant = воткнуто в землю, spin = крутится над головой
-	function DANCES.airbreak(w, _, self)
+	-- airbreak: один удар в воздух, потом его левая рука ведёт кулак неба: поднялась вместе с ним, с ним же опускается (e: кулак в земле) и дожимает всем весом во втором толчке.
+	-- self.strikeY: наклон прицела (-1: ровно вниз), тогда бьёт сверху вниз
+	function DANCES.airbreak(w, e, self)
 		local p = S.PlantAt
-		local blow = { y = -0.55, z = -1.25, lean = 0.5, tw = -0.95, head = 0.1, aR = -0.75, oR = 0.85, eR = 0.8, aL = 1.7, oL = -0.15, eL = 0, lL = 1.1, lR = -0.95, sL = 0.22, sR = 0.3, heat = 1 }
+		local e0 = w + (e or S.orbAt(26, 1))
+		local dn = math.clamp(-(self.strikeY or 0) * 1.3 - 0.3, 0, 1)
+		local function mix(a, b)
+			return a + (b - a) * dn
+		end
+		local blow = { y = mix(-0.55, -0.68), z = mix(-1.25, -0.8), lean = mix(0.5, 0.86), tw = -0.95, head = mix(0.1, -0.05), aR = -0.75, oR = 0.85, eR = 0.8, aL = mix(1.7, 1.1), oL = -0.15, eL = 0, lL = 1.1, lR = -0.95, sL = 0.22, sR = 0.3, heat = 1 }
+		local lead = { y = -0.32, z = -0.75, lean = -0.08, tw = -0.6, head = 0.3, aR = -0.55, oR = 0.8, eR = 0.8, aL = mix(2.75, 2.5), oL = 0.12, eL = 0.3, lL = 0.85, lR = -0.75, sL = 0.24, sR = 0.3, heat = 1 }
+		local slam = with(blow, { y = -0.62, lean = mix(0.68, 0.95), tw = -0.8, aL = mix(1.4, 1.0) })
 		return dance({
-			chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, w + 1.15 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 1.6 } }, steps = { { p, "R", 1.2 }, { w - 0.02, "L", 2.2 } },
-			smear = { { w - 0.05, w + 0.05, "fistL", "EFFFFC", "25C7C4", 1.4 } },
+			chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, e0 + 0.62 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 1.6 }, { e0, 0.1, 1.2 } }, steps = { { p, "R", 1.2 }, { w - 0.02, "L", 2.2 } },
+			smear = { { w - 0.05, w + 0.05, "fistL", "FFFFFF", "D6FFFA", 1.4 } },
 		}, {
 			K(0, stand(self)),
 			K(p - 0.12, { y = 0.12, lean = -0.2, tw = 0.35, head = 0.1, aR = 2.2, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, lL = 0.25, lR = -0.2, sL = 0.25, sR = 0.3, heat = 0.6 }, "slow"),
 			K(p, { y = -0.45, lean = 0.38, tw = -0.2, head = 0, aR = 1.0, oR = 0.45, eR = 0.25, aL = 0.9, oL = 0.7, eL = 0.4, lL = 0.45, lR = -0.4, sL = 0.3, sR = 0.34, heat = 0.8 }, "snap"),
 			-- рука тянется вперёд, берёт воздух в горсть и тащит его назад
 			K(p + 0.12, { y = -0.44, lean = 0.42, tw = -0.3, head = 0.05, aR = 1.0, oR = 0.45, eR = 0.25, aL = 1.5, oL = 0.25, eL = 0.1, lL = 0.45, lR = -0.4, sL = 0.3, sR = 0.34, heat = 0.8 }, "slow"),
-			K(w - 0.12, { y = -0.5, z = 0.7, lean = -0.15, tw = 1.05, head = 0.12, aR = 1.2, oR = 0.35, eR = 0.45, aL = -1.0, oL = 0.7, eL = 2.0, lL = 0.7, lR = -0.6, kR = 0.4, sL = 0.3, sR = 0.34, heat = 1 }, "slow"),
+			-- дотянул и замер: 0.12 с тишины
+			K(w - 0.17, { y = -0.52, z = 0.72, lean = -0.17, tw = 1.1, head = 0.12, aR = 1.2, oR = 0.35, eR = 0.45, aL = -1.05, oL = 0.72, eL = 2.02, lL = 0.72, lR = -0.61, kR = 0.42, sL = 0.3, sR = 0.34, heat = 1 }, "slow"),
 			K(w - 0.07, { y = -0.54, z = 0.75, lean = -0.2, tw = 1.15, head = 0.14, aR = 1.2, oR = 0.35, eR = 0.45, aL = -1.1, oL = 0.75, eL = 2.05, lL = 0.74, lR = -0.62, kR = 0.45, sL = 0.3, sR = 0.34, heat = 1 }, "hold"),
 			K(w, blow, "snap"),
-			K(w + 0.12, with(blow, { tw = -1.0, lean = 0.54 }), "hold"),
-			K(w + 0.6, with(blow, { tw = -0.92, lean = 0.46, eL = 0.08 }), "hold"),
-			K(w + 1.05, { y = -0.15, z = -0.2, lean = 0.05, tw = -0.2, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.5, oL = 0.4, eL = 0.8, lL = 0.3, lR = -0.25, sL = 0.26, sR = 0.26, heat = 0.6 }, "slow"),
-			K(w + 1.45, stand(self, { heat = 0.3 }), "slow"),
+			K(w + 0.12, with(blow, { tw = -1.0, lean = blow.lean + 0.04 }), "hold"),
+			-- осколки собираются в кулак, рука поднимается под ними
+			K(w + S.SkyShut + 0.06, lead, "slow"),
+			K(e0 - 0.16, with(lead, { z = -0.6, lean = -0.14, aL = lead.aL + 0.12 }), "hold"),
+			K(e0, slam, "snap"),
+			K(e0 + S.SkyAgain - 0.05, with(slam, { lean = slam.lean - 0.05 }), "hold"),
+			-- дожал
+			K(e0 + S.SkyAgain + 0.02, with(slam, { y = -0.78, z = slam.z - 0.15, lean = slam.lean + 0.14, tw = -0.95, aL = slam.aL - 0.08 }), "snap"),
+			K(e0 + S.SkyFree, with(slam, { y = -0.74, z = slam.z - 0.12, lean = slam.lean + 0.1, tw = -0.9, aL = slam.aL - 0.05, eL = 0.08 }), "hold"),
+			K(e0 + 0.95, { y = -0.15, z = -0.2, lean = 0.05, tw = -0.2, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.5, oL = 0.4, eL = 0.8, lL = 0.3, lR = -0.25, sL = 0.26, sR = 0.26, heat = 0.6 }, "slow"),
+			K(e0 + 1.35, stand(self, { heat = 0.3 }), "slow"),
 		})
 	end
 	function DANCES.maelstrom(w, _, self)

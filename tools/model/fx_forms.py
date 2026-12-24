@@ -24,14 +24,14 @@ PAINTS = {"One": ("FFFFFF", "FFFFFF"), "Ice": ("E9FAFF", "0E4FC8"), "Mirror": ("
 num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 else "0" for c in v)
 
 
-def flush(file, about, more=""):
+def flush(file, about, more="", paints=None):
     """всё, что накопилось, в один файл. Файл больше 195 000 знаков Studio не откроет, поэтому формы лежат в нескольких"""
     rows = "\n".join(f"\t{k} = {{ {', '.join('{ ' + num(s) + ' }' for s in v)} }}," for k, v in bones.items())
     text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else f"glass = {GLASS},\n" if file == "FxQuakeMesh" else ""
     text += f"-- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина\nbones = {{\n{rows}\n}},"
     text += "\n" + more if more else ""
     head = f"-- ФОРМЫ ЭФФЕКТОВ: {about}. Файл пишет tools/model/fx_forms.py, руками не править.\n-- {{pieces}} форм, {{tris}} треугольников. Собирает их MeshKit, рисует client/Forms.luau."
-    pieces, tris, size = write(ROOT / f"src/shared/{file}.luau", head, shells, joints, PAINTS, text)
+    pieces, tris, size = write(ROOT / f"src/shared/{file}.luau", head, shells, joints, paints or PAINTS, text)
     print(f"{file}: {pieces} форм, {tris} треугольников, {size // 1000} КБ")
     for box in (shells, bones, joints):
         box.clear()
@@ -1679,6 +1679,224 @@ for t in swordparts()[2:5]:
 add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 0, 0.6, 0.012, 0.012), (-0.08, 0, 0.06, -0.08, 0, 0.6, 0.012, 0.012), (-0.05, 0, -0.01, 0.08, 0, 0.17, 0.012, 0.012), (-0.05, 0, -0.01, -0.08, 0, 0.06, 0.012, 0.012)])
 
 flush("FxGravityMesh", "камни и куски куба, плиты, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
+
+
+# ============================================================= SKYBREAKER (Hodrek): кулак из осколков неба
+# Левый кулак. Костяшки вперёд (-Z), большой палец вверху (+Y), согнутые пальцы на стороне +X, запястье сзади (+Z) с рваным краем. Высота по костяшкам 1.
+# sky1..N: осколки, ноль у всех общий: поставил все в одно место, и вышел кулак. skyfist в наборе: чей осколок { группа, палец }:
+# 0 ладонь и запястье, 1 первая фаланга (сгиб в MCP), 2 вторая (сгиб ещё и в PIP), 3 большой палец (сгиб в THUMB)
+# skycore1, skycore2: свет внутри (ладонь; сжатые пальцы). skyrim1: ровный светлый контур сжатого кулака, вывернут наизнанку.
+# skyprint1: вмятина от кулака на полу. skyhole1: дыра в небе, откуда вырваны осколки
+FINGERS = [(0.375, 0.25, -0.50), (0.125, 0.255, -0.545), (-0.12, 0.24, -0.50), (-0.345, 0.215, -0.42)]      # середина по Y, ширина, где костяшка
+
+
+def bar(a, b, side, w, t, w1=None, t1=None, cut=0.3):
+    """брус от a к b со снятыми рёбрами. side: куда смотрит ширина w, t: толщина. Второй конец может быть другим"""
+    w1, t1 = w1 or w, t1 or t
+    d = UNIT([q - p for p, q in zip(a, b)])
+    s = UNIT([side[i] - d[i] * sum(p * q for p, q in zip(side, d)) for i in range(3)])
+    n = (d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0])
+    C = [tuple(p[i] + s[i] * u * ww / 2 + n[i] * v * tt / 2 for i in range(3)) for u in (-1, 1) for v in (-1, 1) for p, ww, tt in ((a, w, t), (b, w1, t1))]
+    body = [[C[i] for i in f] for f in BOX6]
+    m = [(p + q) / 2 for p, q in zip(a, b)]
+    for u in (-1, 1):
+        for v in (-1, 1):       # рёбра вдоль
+            q = UNIT([s[i] * u / w + n[i] * v / t for i in range(3)])
+            far = abs(sum(q[i] * s[i] for i in range(3))) * (w + w1) / 4 + abs(sum(q[i] * n[i] for i in range(3))) * (t + t1) / 4
+            body = halves(body, q, sum(q[i] * m[i] for i in range(3)) + far * (1 - cut * 0.55))
+    for e, p, ww, tt in ((-1, a, w, t), (1, b, w1, t1)):        # концы
+        for u, v in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = UNIT([d[i] * e + s[i] * u + n[i] * v for i in range(3)])
+            r = (ww if u else tt) / 2
+            body = halves(body, q, sum(q[i] * (p[i] + (s[i] * u + n[i] * v) * r) for i in range(3)) - cut * 0.5 * r)
+    return body
+
+
+def skyfist():
+    r = random.Random(17)
+    bodies = []         # (группа, палец, тело, на сколько осколков колоть)
+
+    def chip(body, n, deep):
+        """неровные сколы по углам: стекло, а не кирпич"""
+        m, pts = middle(body)
+        for _ in range(n):
+            v = UNIT([r.uniform(-1, 1) for _ in range(3)])
+            body = halves(body, v, max(sum(v[i] * p[i] for i in range(3)) for p in pts) - r.uniform(0.4, 1) * deep)
+        return body
+    for i, (y, w, z) in enumerate(FINGERS):
+        k = w / 0.25
+        bodies.append((1, i, chip(bar((-0.39, y, z + 0.165), (0.38, y * 0.98, z + 0.12), (0, 1, 0), w * 1.04, 0.31, w * 0.96, 0.25, 0.46), 5, 0.035), 2))
+        bodies.append((2, i, chip(bar((0.335, y * 0.98, z + 0.01), (0.29, y * 0.93, z + 0.47 * k), (0, 1, 0), w * 0.98, 0.27, w * 0.84, 0.2, 0.46), 4, 0.03), 2))
+    # ладонь: широкая у костяшек, уже к запястью
+    palm = chip(bar((-0.13, 0.02, -0.36), (-0.05, 0.03, 0.62), (0, 1, 0), 1.0, 0.54, 0.62, 0.46, 0.4), 6, 0.05)
+    heel = chip(bar((0.17, -0.2, 0.0), (0.09, -0.08, 0.62), (0, 1, 0), 0.46, 0.32, 0.36, 0.3, 0.45), 6, 0.05)
+    ball = chip(bar((0.25, 0.24, -0.04), (0.09, 0.15, 0.62), (0, 1, 0), 0.44, 0.38, 0.36, 0.3, 0.5), 6, 0.05)
+    bodies += [(0, 0, palm, 7), (0, 0, heel, 2), (0, 0, ball, 2)]
+    # большой палец лежит поперёк согнутых
+    bodies.append((3, 0, chip(bar((0.17, 0.34, 0.45), (0.475, 0.40, -0.09), (0.2, 1, 0.2), 0.36, 0.32, 0.31, 0.29, 0.48), 6, 0.04), 2))
+    bodies.append((3, 1, chip(bar((0.50, 0.47, -0.07), (0.525, -0.10, -0.24), (0, 0.1, 1), 0.31, 0.26, 0.23, 0.18, 0.5), 5, 0.035), 2))
+    # рваный край: рука обломана, как толстое стекло. Семь долей вокруг оси, каждая сломана на своей высоте и в свою сторону
+    fore = bar((-0.05, 0.03, 0.48), (-0.03, 0.03, 1.3), (0, 1, 0), 0.68, 0.52, 0.74, 0.58, 0.5)
+    ax, ay, turn = -0.045, 0.03, [TAU * (j + r.uniform(-0.16, 0.16)) / 7 for j in range(7)]
+    for j, high in enumerate((0.76, 0.66, 0.84, 0.7, 0.62, 0.8, 0.68)):
+        a0, a1 = turn[j], turn[(j + 1) % 7]
+        lobe = halves(halves(fore, (sin(a0), -cos(a0), 0), sin(a0) * ax - cos(a0) * ay), (-sin(a1), cos(a1), 0), -sin(a1) * ax + cos(a1) * ay)
+        m = (a0 + (a1 if a1 > a0 else a1 + TAU)) / 2
+        e = r.choice((-1, 1)) * r.uniform(0.25, 0.5) # короткая и широкая: длинные зубцы со спины похожи на уши
+        n = UNIT((-sin(m) * e - cos(m) * 0.25, cos(m) * e - sin(m) * 0.25, 1))
+        lobe = halves(lobe, n, n[0] * (ax + cos(m) * 0.2) + n[1] * (ay + sin(m) * 0.22) + n[2] * high)
+        bodies.append((0, 1, lobe, 1))
+    meta, k, core, core2, rim = [], 0, [], [], []
+
+    def grow(body, q):
+        """то же тело, стенки сдвинуты на q"""
+        m = middle(body)[0]
+        out = body
+        big = [[tuple(m[i] + (p[i] - m[i]) * 3 for i in range(3)) for p in f] for f in body] if q > 0 else body
+        for f in body:
+            u, v = [f[1][i] - f[0][i] for i in range(3)], [f[2][i] - f[0][i] for i in range(3)]
+            n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+            if sum(c * c for c in n) < 1e-14:
+                continue
+            n = UNIT(n)
+            if sum(n[i] * (f[0][i] - m[i]) for i in range(3)) < 0:
+                n = tuple(-c for c in n)
+            big = halves(big, n, sum(n[i] * f[0][i] for i in range(3)) + q)
+        return big
+    for g, i, body, n in bodies:
+        # свет внутри и контур снаружи
+        (core if g == 0 else core2).extend(mesh(grow(body, -0.03)))
+        rim.extend([(a, c, b) for a, b, c in mesh(grow(body, 0.011))])
+        # расколоть: точки внутри тела, каждому осколку своя область
+        c, pts = middle(body)
+        d = [max(abs(p[q] - c[q]) for p in pts) for q in range(3)]
+        seeds = [tuple(c[q] + r.uniform(-0.62, 0.62) * d[q] for q in range(3)) for _ in range(n)]
+        def cell(j):
+            o = body
+            for m, q in enumerate(seeds):
+                if m != j:
+                    v = tuple(b - a for a, b in zip(seeds[j], q))
+                    o = halves(o, v, sum(v[t] * (seeds[j][t] + q[t]) / 2 for t in range(3)))
+            return o
+        for _ in range(4 if n > 2 else 0):
+            seeds = [middle(cell(j))[0] for j in range(n)]
+        if n == 2:      # косая трещина поперёк длинной стороны
+            long = d.index(max(d))
+            v = [r.choice((-1, 1)) * r.uniform(0.45, 0.8) for _ in range(3)]
+            v[long] = 1
+            v, w = UNIT(v), r.uniform(-0.18, 0.18) * d[long]
+            seeds = [tuple(c[q] + v[q] * e + (w if q == long else 0) for q in range(3)) for e in (-0.1, 0.1)]
+        for j in range(n):
+            piece = grow(cell(j), -0.011)
+            k += 1
+            add(f"sky{k}", mesh(piece), simple=bone(piece))
+            meta.append((g, i))
+    add("skycore1", core, simple=[(-0.05, 0.02, -0.3, -0.03, 0.02, 0.6, 0.4, 0.8)])
+    add("skycore2", core2, simple=[(0.05, 0.02, -0.45, 0.05, 0.02, -0.05, 0.6, 0.85)])
+    add("skyrim1", rim)
+    bones["skyrim1"] = [(0, 0, 0, 0, 0, 0.001, 0.001, 0.001)]
+    return meta
+
+
+SKYFIST = skyfist()
+
+
+def skyprint(name, seed):
+    """след кулака в земле, XZ от -1 до 1: X от тыла ладони к ладони, -Z к большому пальцу. Внутри четыре жёлоба от пальцев и след большого, вокруг вал, края сходят в ноль"""
+    r = random.Random(seed)
+    N = 32
+
+    def inside(x, z):
+        best = -9
+        for y, w, _ in FINGERS:
+            u, v = x / 0.62, (z + y * 1.42) / (w * 0.72)
+            best = max(best, 1 - (abs(u) ** 3.2 + abs(v) ** 2.2) ** (1 / 2.5))
+        px, pz = 0.76, -0.3         # большой палец сбоку
+        c, s_ = cos(0.25), sin(0.25)
+        u, v = ((x - px) * c + (z - pz) * s_) / 0.17, (-(x - px) * s_ + (z - pz) * c) / 0.36
+        return max(best, 1 - (abs(u) ** 2.4 + abs(v) ** 2.4) ** (1 / 2.4))
+    # край вала: круглый и рваный, квадрат на земле похож на коврик
+    TEETH = 26
+    ragged = [r.uniform(0.98, 1.05) if t % 2 else r.uniform(1.1, 1.24) for t in range(TEETH)]
+
+    def shore(x, z):
+        u = (math.atan2(z, x) / TAU % 1) * TEETH
+        t = int(u) % TEETH
+        return ragged[t] + (ragged[(t + 1) % TEETH] - ragged[t]) * (u - int(u))
+    P = []
+    for i in range(N + 1):
+        row = []
+        for j in range(N + 1):
+            x, z = i / N * 2 - 1, j / N * 2 - 1
+            edge = max(abs(x), abs(z))
+            if edge > 0.4:
+                k = min(1, (edge - 0.4) / 0.6)
+                k = 1 + (shore(x, z) * edge / math.hypot(x, z) - 1) * k * k * (3 - 2 * k)
+                x, z = x * k, z * k
+            if edge < 0.99:
+                x, z = x + r.uniform(-0.016, 0.016), z + r.uniform(-0.016, 0.016)
+            q = inside(x, z)
+            out = min(1, max(0, -q))
+            if q > 0:
+                h, sh = 0.5 - 0.5 * min(1, q * 2.4) ** 0.55, 0.42 - 0.42 * min(1, q * 3)
+            else:
+                lip = min(1, out * 4)
+                h = 0.5 + 0.34 * lip * r.uniform(0.55, 1.15)
+                sh = 0.66 + 0.3 * lip
+                k = min(1, max(0, (edge - 0.72) / 0.28)) ** 1.4
+                h *= 1 - k
+            if edge >= 0.99:
+                h = -0.04
+            row.append((x, h, z, sh))
+        P.append(row)
+    tris = []
+    for i in range(N):
+        for j in range(N):
+            q = P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1]
+            m = sum(p[3] for p in q) / 4
+            a, b, c, d = ((*p[:3], (p[3] + m) / 2) for p in q)
+            tris += [(a, d, c), (a, c, b)] if (i + j) % 2 else [(a, d, b), (b, d, c)]
+    # юбка вниз по краю: форма замкнута
+    rim = [P[i][0] for i in range(N + 1)] + [P[N][j] for j in range(1, N + 1)] + [P[i][N] for i in range(N - 1, -1, -1)] + [P[0][j] for j in range(N - 1, 0, -1)]
+    low = [(x, -0.06, z, 0.3) for x, _, z, _ in rim]
+    for k in range(len(rim)):
+        n = (k + 1) % len(rim)
+        tris += [(rim[k], rim[n], low[n]), (rim[k], low[n], low[k])]
+    tris += [(low[0], low[k], low[k + 1]) for k in range(1, len(low) - 1)]
+    bars = [(-0.55, 0.08, -y * 1.42, 0.55, 0.08, -y * 1.42, w * 1.1, 0.12) for y, w, _ in FINGERS]
+    add(name, tris, "Print", bars)
+
+
+skyprint("skyprint1", 9)
+
+
+def skyweb():
+    """паутина: вершины по лучам в плоскости XY, радиус около 1. Дыра стоит на втором кольце, трещины рисует игра по тем же точкам"""
+    r = random.Random(23)
+    n, W = 11, []
+    for i in range(n):
+        a = TAU * (i + r.uniform(-0.2, 0.2)) / n
+        W.append([(cos(a + e) * q * f, sin(a + e) * q * f) for q, e, f in ((0.24, r.uniform(-0.1, 0.1), r.uniform(0.8, 1.2)), (0.6, r.uniform(-0.1, 0.1), r.uniform(0.82, 1.14)), (1.0, r.uniform(-0.09, 0.09), r.uniform(0.75, 1.2)))])
+    # дыра: гранёная воронка, к середине темнее
+    ring = [p[1] for p in W]
+    tris = []
+    for i in range(n):
+        a, b = ring[i], ring[(i + 1) % n]
+        ia, ib = W[i][0], W[(i + 1) % n][0]
+        A, B, C, D, M = (*a, 0, 0.75), (*b, 0, 0.75), (*ib, -0.14, 0.12), (*ia, -0.14, 0.12), (0, 0, -0.2, 0)
+        tris += [(A, B, C), (A, C, D), (D, C, M)]
+        A, B = (*a, -0.01, 0.3), (*b, -0.01, 0.3)
+        tris += [(B, A, (0, 0, -0.24, 0))]
+    add("skyhole1", tris, "Hole", [(cos(a) * -0.5, sin(a) * -0.5, -0.05, cos(a) * 0.5, sin(a) * 0.5, -0.05, 0.5, 0.05) for a in (0, PI / 3, 2 * PI / 3)])
+    return W
+
+
+SKYWEB = skyweb()
+flush("FxSkyMesh", "кулак из осколков неба, дыра на его месте и вмятина в земле",
+      "-- чей осколок: группа (0 ладонь и запястье, 1 первая фаланга, 2 вторая, 3 большой палец), номер пальца\nskyfist = { " + ", ".join(f"{{ {g}, {i} }}" for g, i in SKYFIST) + " },\n"
+      "-- пальцы: середина по Y, где костяшка по Z\nfingers = { " + ", ".join(f"{{ {y}, {z} }}" for y, _, z in FINGERS) + " },\n"
+      "-- паутина: по лучам, три точки на луч\nskyweb = { " + ", ".join("{ " + ", ".join("{ " + num(p) + " }" for p in ray) + " }" for ray in SKYWEB) + " },",
+      {"One": PAINTS["One"], "Print": ("FFFFFF", "26262B"), "Hole": ("3E6F96", "02060D")})
 
 
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли

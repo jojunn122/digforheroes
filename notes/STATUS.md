@@ -1,6 +1,6 @@
 # Состояние
 
-Обновлено: 2026-12-24, Claude (основа для новых скиллов Hodrek и Brannok в ветке `claude/elegant-bardeen-ngfxjf`)
+Обновлено: 2026-12-24, Claude (проба Skybreaker в ветке `claude/ecstatic-ramanujan-qwit95`)
 
 Связано: [[DECISIONS]], [[LOG]]
 
@@ -8,7 +8,8 @@
 
 Hodrek и Brannok, образы и правила в [[DECISIONS]]:
 
-- [ ] Проба: Hodrek Q Skybreaker, гигантский кулак из осколков неба (отдельный чат)
+- [ ] Проба: Hodrek Q Skybreaker, гигантский кулак из осколков неба. Сделана в ветке `claude/ecstatic-ramanujan-qwit95` (`Sky.luau`), ЖДЁТ ПРАВОК ВЛАДЕЛЬЦА. После «принял»: полные тесты, бот, босс, разбор в `hero-effects/references`
+- [ ] `quake fx` падает на одной строке: Twin Leviathans качает камеру на 0.61 при пороге 0.6. Это не Skybreaker: фаза тряски случайная, и старая сборка (7d264a5) даёт те же 0.61, если сдвинуть очередь случайных чисел. Ульту и порог не трогали, решает владелец
 - [ ] Проба: Brannok Q Slag Shot, рука-пушка (отдельный чат)
 - [ ] После правок владельца: Hodrek E и R, Brannok E и R
 

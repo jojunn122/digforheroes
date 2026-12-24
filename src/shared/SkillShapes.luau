@@ -394,7 +394,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		table.insert(out, { a = c, r = radius, t = S.MoonHit, m = moon / sum, moon = true, d = f, sink = true })
 		table.insert(out, { a = c, r = radius * 1.4, inner = radius * 0.75, t = S.MoonHit + S.WaveLag, m = ring / sum, wave = true, sink = true })
 	elseif kind == "airbreak" then
-		-- кулак ломает воздух перед собой, шар летит по линии (orb = номер куска пути) и взрывается в конце
+		-- кулак ломает воздух перед собой, из осколков неба собирается кулак, летит по линии с разгоном (orb = номер слоя воздуха) и впечатывается в конце
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		local far = math.clamp((target - origin).Magnitude + 12, 22, len or 34)
@@ -402,9 +402,9 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local sum = first + n + big
 		table.insert(out, { a = origin + d * 3.5, r = radius, t = 0, m = first / sum, punch = true, d = d })
 		for i = 1, n do
-			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = o.orb or 4.5, t = S.OrbStart + far * i / n / S.OrbSpeed, m = 1 / sum, orb = i, d = d })
+			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = o.orb or 4.5, t = S.orbAt(far, i / n), m = 1 / sum, orb = i, d = d })
 		end
-		table.insert(out, { a = origin + d * far, r = o.boom or 9, t = S.OrbStart + far / S.OrbSpeed + 0.03, m = big / sum, boom = true, d = d })
+		table.insert(out, { a = origin + d * far, r = o.boom or 9, t = S.orbAt(far, 1) + 0.03, m = big / sum, boom = true, d = d })
 	elseif kind == "maelstrom" then
 		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте
 		local base = origin - Vector3.new(0, 2.5, 0)
@@ -518,7 +518,13 @@ S.MoonHit = 6.6 -- луна упала
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
 S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 2, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
-S.OrbStart, S.OrbSpeed = 0.14, 34 -- шар землетрясения отрывается от кулака, студов в секунду
+-- SKYBREAKER: осколки собрались и сжались в кулак (SkyOpen, SkyShut, только вид), кулак сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
+S.SkyOpen, S.SkyShut, S.OrbStart, S.OrbSpeed, S.OrbPush = 0.25, 0.34, 0.42, 60, 2.2
+S.SkyAgain, S.SkyFree = 0.2, 0.52 -- после попадания: второй толчок, кулак рассыпался (только вид)
+-- когда кулак прошёл долю пути q
+function S.orbAt(far, q)
+	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
+end
 S.MaelUp, S.MaelTick = 0.35, 0.25 -- торнадо: раскрутка до первого удара, шаг ударов
 S.PulseGap = 0.3 -- шаг толчков Deepquake
 S.TsuTear = 1.4 -- шуба порвана

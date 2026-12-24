@@ -1,6 +1,6 @@
--- ЗЕМЛЕТРЯСЕНИЯ HODREK. airbreak (небо раскалывается, как стекло, шар тащит его куски), maelstrom (туча, из неё спускается смерч, идёт за героем),
+-- ЗЕМЛЕТРЯСЕНИЯ HODREK. airbreak (кулак из осколков неба, весь в Sky.luau), maelstrom (туча, из неё спускается смерч, идёт за героем),
 -- tremor (сжимает кулаки, и земля висит в воздухе; удар, и плиты встают волнами), tsunami (две волны с двух сторон).
--- Крупное собрано из форм FxQuakeMesh (skyrift, rise, tempest). Для катсцены остались shatter, starburst, seismo, wave.
+-- Крупное собрано из форм FxQuakeMesh (rise, tempest). Для катсцены остались shatter, starburst, seismo, wave.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий, обломки. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)
 	local Quake = {}
@@ -23,6 +23,7 @@ return function(Fx, part, lib)
 		return lib.implode(at, r, life, n, color, color == SEA and WHITE or SEA)
 	end
 	local casts = {}
+	local Sky = require(script.Parent.Sky)(Fx, kit, lib) -- Skybreaker: кулак из осколков неба
 
 	local function eye()
 		local cam = workspace.CurrentCamera
@@ -139,9 +140,9 @@ return function(Fx, part, lib)
 			end
 		end)
 	end
-	-- СКОЛЬКО ТРЯСКИ ОСТАВИТЬ. Владельцу её было слишком много: на Q и R только короткий лёгкий толчок в сам удар, на E и F вдвое слабее.
+	-- СКОЛЬКО ТРЯСКИ ОСТАВИТЬ. Владельцу её было слишком много: на R только короткий лёгкий толчок в сам удар (на Q так же, в Sky), на E и F вдвое слабее.
 	-- Катсцену это не меняет: там всегда 1
-	local SOFT = { airbreak = 0.15, maelstrom = 0.5, tremor = 0.15, tsunami = 0.5 }
+	local SOFT = { maelstrom = 0.5, tremor = 0.15, tsunami = 0.5 }
 	-- сдвиг камеры растёт как квадрат силы, поэтому корень: доля относится к самому сдвигу
 	local function jolt(k, pos, soft)
 		Fx.addShake(k * math.sqrt(soft), pos)
@@ -713,51 +714,6 @@ return function(Fx, part, lib)
 		end })
 		return base
 	end
-	local SKY = { ICE, hex("A6E3F4"), hex("6CC4E6"), hex("3F9FCB"), WHITE }
-	-- НЕБО РАСКОЛОЛОСЬ, как стекло. cf: середина, -Z: куда били. Осколки сначала висят в трещинах, за ними темнота, потом осыпаются вниз
-	-- o: hang (сколько висят), push (куда их толкнуло), life
-	local function skyrift(cf, R, o)
-		local hang = o.hang or 0.42
-		local fall = 1.05
-		local rent, net = hold("rent1", NIGHT, SMOOTH), hold("net1", WHITE)
-		local glow = not LOW and hold("net1", SEA, NEON, 0.35) or nil
-		local list, info = { rent, net, glow }, {}
-		for i = 1, Forms.glass, LOW and 2 or 1 do
-			local h = hold("glass" .. i, SKY[i * 7 % 5 + 1], SMOOTH, i % 3 == 0 and 0.35 or 0.12)
-			table.insert(list, h)
-			local mid = Forms.mid("glass" .. i)
-			table.insert(info, { h = h, mid = mid, late = rng:NextNumber(0, 0.32) + 0.16 * mid.Magnitude, w = rng:NextUnitVector() * rng:NextNumber(1.5, 6), v = cf:VectorToWorldSpace(V(mid.X * 3, mid.Y * 2.5, -rng:NextNumber(1, 6))) + (o.push or Vector3.zero) * rng:NextNumber(0.3, 1) })
-		end
-		Forms.act(hang + fall + 0.45, list, function(t)
-			local open = 1 - (1 - math.min(1, t / 0.09)) ^ 3
-			local gap = 0.03 + 0.09 * ss(0.02, hang, t)
-			-- первые мгновения всё звенит
-			local buzz = 0.05 * math.exp(-t * 9)
-			local at = cf * CF(n1(t * 31, 1) * buzz * R, n1(t * 33, 2) * buzz * R, 0)
-			local shut = ss(hang + 0.1, hang + 0.42, t)
-			local r = R * open * (1 - shut)
-			Forms.put(rent, at * ANG(0, 0, 0.5 * shut), V(math.max(0.01, r), math.max(0.01, r), R))
-			local thin = R * open * (1 + 0.12 * ss(0, hang, t))
-			local gone = t > hang + 0.16
-			Forms.put(net, gone and HIDE or at, V(thin, thin, R))
-			if glow then
-				Forms.put(glow, gone and HIDE or at * CF(0, 0, -0.1), V(thin * 1.02, thin * 1.02, R * 1.6))
-			end
-			for _, e in info do
-				local u = t - hang - e.late
-				local home = e.mid * V(R * open, R * open, R)
-				if u <= 0 then
-					Forms.put(e.h, at * CF(e.mid * R * gap), V(R * open, R * open, R))
-				else
-					-- отрывается медленно, потом падает и вертится
-					local p = (cf * CF(home + e.mid * R * gap)).Position + e.v * u - V(0, 15 * u * u, 0)
-					local z = R * (1 - ss(0.5, 1.05, u))
-					local rot = cf.Rotation * ANG(e.w.X * u, e.w.Y * u, e.w.Z * u)
-					Forms.put(e.h, CF(p) * rot * CF(-e.mid * z), V(math.max(0.01, z), math.max(0.01, z), math.max(0.01, z)))
-				end
-			end
-		end)
-	end
 	-- ВОЛНА ПЛИТ: кольца камня встают одно за другим, как круг по воде. from, to: радиусы, h: высота, n: сколько колец, stay: последнее кольцо стоит столько секунд
 	local function rise(base, from, to, h, n, o)
 		o = o or {}
@@ -1014,37 +970,15 @@ return function(Fx, part, lib)
 		casts[shapes] = c
 		rig.aim, rig.aimT = nil, 0
 		-- в торнадо герой ходит и смотрит, куда хочет
-		rig:dance(kind, wind, kind ~= "maelstrom" and dir or nil)
+		rig.strikeY = s.d and s.d.Y or 0 -- Skybreaker бьёт и вниз
+		rig:dance(kind, wind, kind ~= "maelstrom" and dir or nil, kind == "airbreak" and shapes[#shapes].t - 0.03 or nil)
+		if kind == "airbreak" then
+			return Sky.ready(c, s, wind, heroId, focus)
+		end
 		if focus and not lite then
 			Cine.dim(1, kind == "tremor" and wind or math.max(0.55, wind))
 		end
-		local function live(side)
-			return function()
-				return alive(rig) and fist(rig, side) or nil
-			end
-		end
-		if kind == "airbreak" then
-			plantAt(c, S.PlantAt, k, heroId, focus, SOFT[kind])
-			-- пузырь растёт вокруг левого кулака, воздух втягивается
-			hover(feet, 5 * k, wind + 0.1, 16, 2.4 * k)
-			local t1 = S.PlantAt + 0.08
-			task.delay(t1, function()
-				if not alive(rig) then
-					return
-				end
-				implode(live("L"), 8 * k, wind - t1, 26, ICE)
-				bubble(function(t)
-					local p = fist(rig, "L")
-					return alive(rig) and p, k * (0.35 + 0.95 * ss(0, wind - t1, t) + 0.1 * math.sin(t * 50))
-				end, wind - t1 + 0.02)
-				Fx.heroSound(heroId, "c1", feet)
-				if focus then
-					act(wind - t1, function(_, f)
-						Cine.squeeze(0.75 * f * (1 - ss(0.9, 1, f)))
-					end)
-				end
-			end)
-		elseif kind == "maelstrom" then
+		if kind == "maelstrom" then
 			hover(feet, 6 * k, wind + 0.1, 18, 3 * k)
 			tempest(shapes, c, heroId, wind)
 			if focus then
@@ -1074,104 +1008,6 @@ return function(Fx, part, lib)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	-- SKYBREAKER. Главная картинка: само небо раскололось, как стекло. В трещинах темнота, осколки повисли миг и осыпались, шар тащит за собой куски неба
-	local function airbreak(shapes, c, heroId, focus)
-		local s1 = shapes[1]
-		local d = s1.d
-		local rig = c and c.rig
-		local k = c and c.k or 1
-		local g = ground(s1.a)
-		local from = alive(rig) and fist(rig, "L") or s1.a
-		-- небо стоит за ударом. Бьём вниз: оно всё равно стоит перед героем и только наклонено, иначе ушло бы под землю
-		local flat = V(d.X, 0, d.Z).Magnitude > 0.3 and flatDir(d) or flatDir(eye().LookVector)
-		local view = (flat + V(0, math.clamp(d.Y, -0.55, 0.3), 0)).Unit
-		local R = s1.r * 2.5
-		local at = from + view * 2.6 * k + V(0, R * 0.16, 0)
-		local face = CFrame.lookAt(at, at + view)
-		if focus and alive(rig) then
-			Cine.ink(bodies(rig), 0.085, feetOf(rig))
-			Cine.quake(SOFT.airbreak, 0.35)
-			Cine.hold(9, 0.55)
-		end
-		skyrift(face, R, { hang = 0.44, push = view * 7 })
-		Forms.glint(from + view * 1.2, s1.r * 1.5, WHITE, 0.14)
-		-- отдача: земля под ногами вздыбилась
-		local base = lie(g, 1.8)
-		rise(base, s1.r * 0.7, s1.r * 1.15, 2.1 * k, 2, { stay = 0.8 })
-		Forms.cracks(g, 9, s1.r * 1.2, 2.6, NIGHT, SEA)
-		hurl(g, 12, 26, 1.1 * k)
-		dust(g + V(0, 1, 0), 10, 2)
-		feel(at, 1.2, 0.1, focus, SOFT.airbreak)
-		kit.light(at, ICE, 50, 8, 0.4)
-		-- шар летит
-		local boom = shapes[#shapes]
-		local first
-		for _, s in shapes do
-			first = first or s.orb and s
-		end
-		local r, start, stop = first.r, S.OrbStart, boom.t - 0.03
-		local a, b = from, boom.a
-		local color, mat = kit.stuff(g)
-		local loop = Fx.heroLoop(heroId, "o1", from)
-		local shardAt, slabAt, side = 0, 0, flatDir(d):Cross(UP)
-		local n = 0
-		-- бьём вниз: шар уходит в землю под ногами и не закрывает героя
-		local sit = 1.3 + 1.7 * math.min(0, d.Y)
-		task.delay(start, function()
-			local span = math.max(0.05, stop - start)
-			bubble(function(t)
-				local f = math.clamp(t / span, 0, 1)
-				local pos = a:Lerp(b, f)
-				local gp = ground(pos)
-				-- шар катится по земле, а не внутри неё
-				if pos.Y < gp.Y + r * sit then
-					pos = V(pos.X, pos.Y + (gp.Y + r * sit - pos.Y) * ss(0, 0.3, t), pos.Z)
-				end
-				while t >= shardAt do
-					-- за шаром тянутся куски неба: летят следом и отстают
-					shardAt += LOW and 0.07 or 0.022
-					n += 1
-					local off = rng:NextUnitVector()
-					off = (off - d * off:Dot(d)) * r * rng:NextNumber(1, 1.7)
-					Forms.fling("glass" .. rng:NextInteger(1, Forms.glass), pos + off - d * r * 0.5, d * S.OrbSpeed * rng:NextNumber(0.35, 0.8) + off * 0.8 + V(0, 3, 0), r * rng:NextNumber(1.6, 3.2), SKY[n % 5 + 1], { g = 22, life = rng:NextNumber(0.45, 0.8), spin = 9, tr = n % 3 == 0 and 0.3 or 0.1 })
-				end
-				if t >= slabAt then
-					slabAt = t + (LOW and 0.1 or 0.05)
-					-- кильватер: плиты встают по обе стороны пути
-					for x = -1, 1, 2 do
-						local spot = ground(pos + side * x * r * rng:NextNumber(0.8, 1.1))
-						local h, w = r * rng:NextNumber(0.6, 1.1), r * rng:NextNumber(0.5, 0.8)
-						Forms.stay("tooth" .. rng:NextInteger(1, 2), spot, CFrame.lookAt(Vector3.zero, side * x + flatDir(d) * 0.5), V(w, h, w), color:Lerp(NIGHT, rng:NextNumber(0, 0.35)), 1.3, { mat = mat, grow = 0.1 })
-					end
-					dust(gp + V(0, 0.6, 0), 2, 1.6, 1.1)
-				end
-				return f < 1 and pos or nil, r * (0.6 + 0.9 * ss(0, 0.4, t))
-			end, span + 0.05, nil, true)
-		end)
-		task.delay(boom.t, function()
-			Fx.fadeLoop(loop, 0.12)
-			local gb = ground(boom.a)
-			local pos = V(boom.a.X, math.max(boom.a.Y, gb.Y + r * 0.6), boom.a.Z)
-			-- шар лопнул: небо раскололось второй раз, лицом к игроку, земля пошла волной
-			local to = flatDir(pos - eye().Position)
-			local under = lie(gb, 2.6)
-			skyrift(CFrame.lookAt(pos + V(0, boom.r * 0.55, 0), pos + V(0, boom.r * 0.55, 0) + to), boom.r * 1.5, { hang = 0.2, push = V(0, 9, 0) })
-			Forms.glint(pos + V(0, 1, 0), boom.r * 2.4, WHITE, 0.16)
-			surge(under, boom.r * 0.3, boom.r * 1.25, 4.2, 0.6)
-			rise(under, boom.r * 0.45, boom.r * 1.05, 3.8 * k, 3, { stay = 1.3, wait = 0.06 })
-			hurl(gb, 24, 38, 1.7 * k)
-			Forms.cracks(gb, 11, boom.r * 1.3, 3, NIGHT, SEA)
-			dust(gb + V(0, 1.5, 0), 16, 3, 2)
-			sparks(pos, 26, 40, 0.5)
-			kit.light(pos, ICE, 60, 8, 0.5)
-			feel(gb, 1.2, 0.08, focus, SOFT.airbreak)
-			if focus then
-				Cine.quake(1.2 * SOFT.airbreak, 0.35)
-			end
-			Fx.heroSound(heroId, "h1", gb)
-		end)
-	end
-
 	local function maelstrom(shapes, c, heroId, focus)
 		local fin = shapes[#shapes]
 		local R = shapes[1].r
@@ -1493,7 +1329,7 @@ return function(Fx, part, lib)
 		local c = casts[shapes]
 		casts[shapes] = nil
 		if kind == "airbreak" then
-			airbreak(shapes, c, heroId, focus)
+			Sky.burst(shapes, c, heroId, focus)
 		elseif kind == "maelstrom" then
 			maelstrom(shapes, c, heroId, focus)
 		elseif kind == "tremor" then
