@@ -263,7 +263,7 @@ return function(Fx, kit, lib, Swell)
 					return
 				end
 				local f = sh.pulse / n
-				Fx.heroSound(heroId, sh.last and "h3" or "b3", g, 0.85 + 0.03 * sh.pulse)
+				Fx.heroSound(heroId, sh.last and "h3" or "b3", g, sh.last and 1 or 1.14 - 0.03 * sh.pulse)
 				Fx.addGlow(0.22, g)
 				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 2 + 1.6 * f, 0.42)
 				if sh.last then
@@ -305,7 +305,7 @@ return function(Fx, kit, lib, Swell)
 				return
 			end
 			jolt(1.4, g)
-			Fx.heroSound(heroId, "h2", g, 0.8)
+			Fx.heroSound(heroId, "f3", g)
 			for i, col in cols do
 				if col.q and math.abs(col.far - rim) < 4.4 and (not LOW or i % 3 == 0) then
 					local p = col.p + col.out * (S.Cell * 0.5 + rng:NextNumber(3, 10))

@@ -158,8 +158,9 @@ return function(Fx, kit, lib, Swell)
 		-- лезвие света: продолжает бисенто до стены короны, за ним тает лента
 		local ray, glow = Light.line("solid", { bright = 2, z = 0.2 }), Light.line("glow", { bright = 1.4 })
 		local tail = {}
-		for i = 1, LOW and 6 or 12 do
-			tail[i] = Light.line("solid", { bright = 1.6, z = 0.1 })
+		-- лента: несколько гладких кривых подряд, каждая проходит ровно через четыре точки дуги. Из прямых кусков вблизи видны щели на сгибах
+		for i = 1, LOW and 2 or 4 do
+			tail[i] = Light.line("solid", { bright = 1.6, z = 0.1, n = LOW and 8 or 14 })
 		end
 		local function clear(e)
 			for _, h in e.bits do
@@ -247,12 +248,19 @@ return function(Fx, kit, lib, Swell)
 			if live > 0.01 and tip then
 				Light.put(ray, tip, head, 0.55 * s * live, 0.12 * s, WHITE, 0.1, 0)
 				Light.put(glow, tip, head, 2.6 * s * live, 1.2 * s, ICE, 0.55, 0.7)
-				local prev = head
+				local long = 0.9 / #tail
+				local cam = eye().Position
+				local function at(e)
+					return e <= 0 and head or g + wall(math.max(0.38, q - e), r)
+				end
+				local function thick(p, f)
+					return 0.44 * s * f * live * math.clamp((cam - p).Magnitude / 30, 0.15, 1) -- у самой камеры тоньше: не закрывает героя
+				end
 				for i, h in tail do
-					local p = g + wall(math.max(0.38, q - i * (LOW and 0.15 or 0.075)), r)
-					local f = 1 - i / #tail
-					Light.put(h, prev, p, 0.42 * s * (f + 1 / #tail) * live, 0.42 * s * f * live, WHITE, 0.15 + 0.6 * (1 - f), 0.15 + 0.6 * (1 - f) + 0.05)
-					prev = p
+					local e = (i - 1) * long
+					local a, b, c1, d = at(e), at(e + long / 3), at(e + long * 2 / 3), at(e + long)
+					local f0, f1 = 1 - (i - 1) / #tail, 1 - i / #tail
+					Light.put(h, a, d, thick(a, f0), thick(d, f1), WHITE, 0.1 + 0.65 * (1 - f0), 0.1 + 0.65 * (1 - f1), (a * -5 + b * 18 - c1 * 9 + d * 2) / 6, (a * 2 - b * 9 + c1 * 18 - d * 5) / 6)
 				end
 			else
 				Light.off(ray)
@@ -267,9 +275,10 @@ return function(Fx, kit, lib, Swell)
 				local lens = flatDir(eye().Position - g)
 				if u > 0 and q >= beat + 1 and beat < n then
 					beat += 1
+					Fx.heroSound(heroId, "x2", g, 0.8 + 0.045 * beat)
 					jolt(0.3 + 0.02 * beat, g)
 					-- корона освещает героя: с каждым разрезом ярче
-					kit.light(g + V(0, 7 * s, 0) + flatDir(eye().Position - g) * 4 * s, WHITE, 26, 1.2 + 0.2 * beat, beat == n and 1.1 or 0.7)
+					kit.light(g + V(0, 7 * s, 0) + flatDir(eye().Position - g) * 4 * s, WHITE, 30, beat == n and 3.4 or 1.4 + 0.22 * beat, beat == n and 1.2 or 0.7)
 				end
 				-- герой уже в яме, а края целы: корона встаёт на её край
 				if u > 0 and t > look then
@@ -441,7 +450,7 @@ return function(Fx, kit, lib, Swell)
 					Forms.fling("cobble" .. j % 3 + 1, p + d * (j - 3) * 0.6 + V(0, 0.3, 0), (d + flatDir(p - g) * rng:NextNumber(0, 0.7) + V(0, rng:NextNumber(0.4, 1.1), 0)) * rng:NextNumber(18, 34), rng:NextNumber(0.5, 1.5) * s, Swell.shade(tint), { mat = stuff, floor = p.Y, life = rng:NextNumber(0.7, 1.1) })
 				end
 				Swell.dust(p, 2, 0.8, 9, 1.7 * s, tint)
-				Fx.heroSound(heroId, "b3", p, 0.8 + 0.05 * i)
+				Fx.heroSound(heroId, "q2", p, 0.85 + 0.03 * i)
 			end)
 		end
 
@@ -468,6 +477,9 @@ return function(Fx, kit, lib, Swell)
 			end
 			jolt(1.3, at)
 			Fx.heroSound(heroId, "h2", at)
+			when(0.2, function()
+				Fx.heroSound(heroId, "r2", at)
+			end)
 			-- световой короны больше нет, на её месте встаёт каменная: блоки вокруг ямы поднимаются зубцами и валятся наружу. Со стороны камеры она низкая.
 			-- Волна прошла наружу, зубцы выросли с перелётом, постояли и медленно сели
 			local lens = flatDir(eye().Position - at)
@@ -522,8 +534,8 @@ return function(Fx, kit, lib, Swell)
 					Light.put(m.h2, m0, m0:Lerp(b0, math.max(0.01, grow * 2 - 1)), w, 0.02, color, tr, tr)
 				end
 			end)
-			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 10 or 26, r = wide * 0.55, speed = 34, size = 2.2 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.5 })
-			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 5 or 12, r = wide * 0.9, speed = 24, size = 2.8 * s, slab = 0.6, up = { 1, 2.2 }, life = 1.7, spin = 5 })
+			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 10 or 26, r = wide * 0.55, speed = 34, size = 2.2 * s, slab = 0.4, up = { 0.5, 1.6 }, life = 1.5, open = true })
+			Swell.rocks(at + V(0, 0.6, 0), tint, stuff, { n = LOW and 5 or 12, r = wide * 0.9, speed = 24, size = 2.8 * s, slab = 0.6, up = { 1, 2.2 }, life = 1.7, spin = 5, open = true })
 			Swell.dust(at, LOW and 7 or 16, wide * 0.7, 20, 4.4, tint)
 			-- глыбы лежат вокруг, пока земля не сядет
 			Swell.rocks(at + V(0, 1, 0), tint, stuff, { n = LOW and 5 or 11, r = 5 * s, speed = 9, size = 2.4 * s, slab = 0.35, up = { 0.8, 1.6 }, life = 2.9, spin = 4 })

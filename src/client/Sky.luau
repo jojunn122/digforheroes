@@ -694,7 +694,7 @@ return function(Fx, kit, lib, Swell)
 		end)
 		when(S.SkyShut, function()
 			local cf = pose(S.SkyShut)
-			Fx.heroSound(heroId, "g3", cf.Position, 1.25)
+			Fx.heroSound(heroId, "g1", cf.Position)
 			Light.ripple(cf * ANG(PI / 2, 0, 0), L * 0.6, L * 1.35, 0.3 * k, WHITE, 0.24)
 			jolt(0.6, cf.Position)
 			if focus then
@@ -757,7 +757,7 @@ return function(Fx, kit, lib, Swell)
 					end },
 					move = function(col, t)
 						local u = t - EARLY
-						local near = 1 - (P.drop and ss(-0.35, 0.3, col.out:Dot(lens)) or 0.85 * ss(0, 0.75, col.out:Dot(lens)) * ss(4, 9, col.far)) -- со стороны камеры ниже
+						local near = 1 - (P.drop and ss(-0.35, 0.3, col.out:Dot(lens)) or 0.88 * ss(-0.35, 0.45, col.out:Dot(lens)) * ss(4, 9, col.far)) -- со стороны камеры ниже
 						local bye = ss(over - HIT + 0.05, LAST - HIT - 0.1, u + 0.25 * col.n)
 						-- под кулаком просело, сдалась чуть раньше касания
 						local under = 1 - ss(lip - C * 0.9, lip - C * 0.2, col.far)
@@ -827,7 +827,7 @@ return function(Fx, kit, lib, Swell)
 			-- ВТОРОЙ ТОЛЧОК: он дожал рукой, кулак ушёл глубже
 			local at = P.goal
 			local color, stone = kit.stuff(at)
-			Fx.heroSound(heroId, "b3", at)
+			Fx.heroSound(heroId, "a1", at)
 			Swell.rocks(at + (P.face or UP) * 0.5, color, stone, { n = many(14, 5), r = 0.7 * H, speed = P.drop and 20 or 28, size = 0.11 * H, slab = 0.5, up = { 0.8, 1.6 }, life = 1.2, open = true })
 			Swell.rays(at + (P.face or UP) * 0.3, many(12, 4), 1.05 * H, (P.drop and 0.9 or 1.3) * H, 0.45 * k)
 			if not P.wall then
@@ -852,7 +852,10 @@ return function(Fx, kit, lib, Swell)
 		when(over, function()
 			-- РАСПАЛСЯ: осколки уходят обратно в небо
 			local cf = pose(over)
-			Fx.heroSound(heroId, "c1", cf.Position, 1.5)
+			Fx.heroSound(heroId, "r1", cf.Position)
+			when(0.7, function()
+				Fx.heroSound(heroId, "e1", P.web)
+			end)
 			local ups = {}
 			for i = 1, many(10, 3) do
 				ups[i] = Light.line("solid", { bright = 1.4 })
