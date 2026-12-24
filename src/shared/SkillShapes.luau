@@ -394,7 +394,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		table.insert(out, { a = c, r = radius, t = S.MoonHit, m = moon / sum, moon = true, d = f, sink = true })
 		table.insert(out, { a = c, r = radius * 1.4, inner = radius * 0.75, t = S.MoonHit + S.WaveLag, m = ring / sum, wave = true, sink = true })
 	elseif kind == "airbreak" then
-		-- кулак ломает воздух перед собой, из осколков неба собирается кулак, летит по линии с разгоном (orb = номер слоя воздуха) и впечатывается в конце
+		-- кулак ломает воздух перед собой, из него вылетает огромный шар, катится по линии с разгоном (orb = номер куска пути) и лопается в конце
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		local far = math.clamp((target - origin).Magnitude + 12, 22, len or 34)
@@ -518,10 +518,10 @@ S.MoonHit = 6.6 -- луна упала
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
 S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 2, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
--- SKYBREAKER: осколки собрались и сжались в кулак (SkyOpen, SkyShut, только вид), кулак сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
-S.SkyOpen, S.SkyShut, S.OrbStart, S.OrbSpeed, S.OrbPush = 0.26, 0.35, 0.47, 75, 2.2
-S.SkyAgain, S.SkyFree = 0.2, 0.62 -- после попадания: второй толчок, кулак рассыпался (только вид)
--- когда кулак прошёл долю пути q
+-- SKYBREAKER: шар надулся на кулаке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
+S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 48, 1.5
+S.SkyAgain = 0.2 -- после взрыва: второй толчок по земле (только вид)
+-- когда шар прошёл долю пути q
 function S.orbAt(far, q)
 	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
 end

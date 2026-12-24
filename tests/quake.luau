@@ -68,8 +68,8 @@ if MODE == "fx" then
 		return n
 	end
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
-	-- владелец просил почти убрать тряску на Q и R и ослабить на E и F: { студов, секунд }
-	local CALM = { { 0.2, 1.5 }, { 0.4, 5 }, { 0.2, 1.5 }, { 0.6, 7 } }
+	-- владелец просил почти убрать тряску на R и ослабить на E и F. На Q он 2026-12-24 сам попросил хорошее дрожание: { студов, секунд }
+	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.2, 1.5 }, { 0.6, 7 } }
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)

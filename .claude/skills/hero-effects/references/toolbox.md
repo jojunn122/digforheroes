@@ -85,7 +85,7 @@
 | Tazo, старое | `Gale`, `FxInkMesh` | `stroke rift whirl` |
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
-| Hodrek | `Sky`, `Crown`, `Deep`, `Swell`, `FxSkyMesh`, `FxCrownMesh`, `FxQuakeMesh` | рука `sky skycore skyrim skyarm`, дыра `skyhole1`, отпечаток `skyprint1`, осколки `glass`; разрезы и осколки короны в `FxCrownMesh` |
+| Hodrek | `Sky`, `Crown`, `Deep`, `Swell`, `FxCrownMesh` | шар Q из обычных деталей: `orb()` и `web()` в `Sky`, кубики блоков `cube1`; разрезы и осколки короны в `FxCrownMesh` |
 | Hodrek, ульта | `Quake` | `surge` и детали, своих форм нет |
 
 Переделал скилл: убери из набора формы, которые больше никто не берёт (поищи имя в `src/client`).

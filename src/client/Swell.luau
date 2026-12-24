@@ -279,8 +279,8 @@ return function(Fx, kit, lib, part)
 						local m, k = 1 / math.max(c.R, c.G, c.B, 0.4), tone / 8
 						col.q.Color = c:Lerp(Color3.new(math.min(1, c.R * m), math.min(1, c.G * m), math.min(1, c.B * m)), k):Lerp(WHITE, 0.22 * k)
 					end
-					if not col.on and col.own then
-						col.b.LocalTransparencyModifier = 1
+					if col.own then
+						col.b.LocalTransparencyModifier = 1 -- каждый кадр: прошлая волна по тем же блокам могла закончиться позже и вернуть их
 					end
 					col.on = true
 					col.q.Transparency = 0

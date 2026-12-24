@@ -1,5 +1,5 @@
 -- ЗЕМЛЕТРЯСЕНИЯ HODREK. Здесь раздача скиллов по своим файлам и ульта tsunami (две волны с двух сторон).
--- airbreak: Sky.luau (рука из дыры в небе), maelstrom: Crown.luau (корона разрезов), tremor: Deep.luau (земля как море). Землю всем троим двигает Swell.luau.
+-- airbreak: Sky.luau (удар кулаком и огромный шар), maelstrom: Crown.luau (корона разрезов), tremor: Deep.luau (земля как море). Землю всем троим двигает Swell.luau.
 -- Для ульты и её катсцены: shatter, starburst, seismo, wave, splash.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий, обломки. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)
@@ -24,7 +24,7 @@ return function(Fx, part, lib)
 	end
 	local casts = {}
 	local Swell = require(script.Parent.Swell)(Fx, kit, lib, part) -- земля ходит волнами
-	local Sky = require(script.Parent.Sky)(Fx, kit, lib, Swell) -- Skybreaker: кулак из осколков неба
+	local Sky = require(script.Parent.Sky)(Fx, kit, lib, Swell) -- Skybreaker: удар кулаком, из него огромный шар
 	local Crown = require(script.Parent.Crown)(Fx, kit, lib, Swell) -- Maelstrom Crown: корона разрезов
 	local Deep = require(script.Parent.Deep)(Fx, kit, lib, Swell) -- Deepquake: земля как море
 
