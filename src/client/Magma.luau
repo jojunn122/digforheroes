@@ -785,7 +785,7 @@ return function(Fx, part, tween, Blade)
 	-- Dozen Cinders (растущий вулкан) тоже. Куски магмы и вздыбленные блоки у него общие с акулой
 	local Volcano = require(script.Parent.Volcano)(Fx, kit, {
 		ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, lie = lie,
-		raised = Shark.kit.raised, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+		steepness = Shark.kit.steepness, raised = Shark.kit.raised, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
 		after = function(sec, fn)
 			Forms.act(1, {}, function()
 				fn()
@@ -797,7 +797,7 @@ return function(Fx, part, tween, Blade)
 	-- Slag Shot (рука-пушка) тоже
 	local Slag = require(script.Parent.Slag)(Fx, kit, {
 		part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup,
-		raised = Shark.kit.raised, perch = Shark.kit.perch, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+		steepness = Shark.kit.steepness, raised = Shark.kit.raised, perch = Shark.kit.perch, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
 	})
 
 	---------------------------------------------------------------------------

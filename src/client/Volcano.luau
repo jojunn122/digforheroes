@@ -43,10 +43,12 @@ return function(Fx, kit, lib)
 	-- ВУЛКАН. g: насколько вырос (пружина к want), sq: сжался или вытянулся от толчка, heat: жар в трещинах
 	local function cone(v, hit, center, size, quick)
 		local floor = ground(center) or center
+		-- камера смотрит круто вниз (узкая яма): вулкан ниже и уже, иначе жерло и столб уходят за верх экрана
+		local low = v.steep
 		local c = {
-			v = v, hit = flat(hit), at = floor, y0 = floor.Y, base = lie(floor, v.till + 1.6 - v.t), R = WIDE * size, H = TALL * size, size = size,
+			v = v, hit = flat(hit), at = floor, y0 = floor.Y, base = lie(floor, v.till + 1.6 - v.t), R = WIDE * size * (1 - 0.32 * low), H = TALL * size * (1 - 0.36 * low), size = size * (1 - 0.25 * low),
 			g = 0, vel = 0, want = quick and 0.3 or 0.2, pull = quick and 13 or 5.5, sq = 0, sv = 0, heat = 0.62, flash = 0, t = 0, turn = rnd(0, TAU), rocks = {},
-			tiers = {}, runs = {}, small = size < 0.5, lid = hold("scabs", COAL, BASALT), pit = 0, wide = 0.5,
+			tiers = {}, runs = {}, small = size < 0.5, lid = hold("scabs", COAL, BASALT), pit = 0, sunk = 0, wide = 0.5,
 		}
 		for i = c.small and 2 or 1, 3 do
 			c.tiers[i] = { crust = hold("volc" .. i, COAL, BASALT), core = hold("hearth" .. i, ORG), lean = V(rnd(-1, 1), 0, rnd(-1, 1)) * 0.2, fall = 0 }
@@ -65,7 +67,7 @@ return function(Fx, kit, lib)
 	-- точка на склоне: глыба сидит в нём и поднимается вместе с ним
 	local function flank(c, rel)
 		local q = rel.Magnitude / c.R
-		local y = slope(q) * c.g * c.H * (1 + c.sq) + (c.lift or 0)
+		local y = slope(q) * c.g * (c.H + c.sunk) * (1 + c.sq) + (c.lift or 0)
 		return c.base.p + rel + V(0, math.max(0, y), 0)
 	end
 
@@ -85,7 +87,7 @@ return function(Fx, kit, lib)
 		local v = c.v
 		local E, t = v.E, v.t
 		-- одна пружина на весь рост. Толчок только двигает цель, поэтому рывков в положении нет
-		local pit = math.clamp(c.y0 - c.base.p.Y, 0, c.H * 0.6)
+		local pit = math.clamp(c.y0 - c.base.p.Y, 0, c.H * 0.6) * (1 - v.steep)
 		-- дно провалилось: вершина осталась, где была, вулкан просто стал выше от подошвы
 		if pit > c.pit + 0.3 then
 			local top = shown(c, c.g) * (c.H + c.pit * 0.6) + pit - c.pit
@@ -113,7 +115,9 @@ return function(Fx, kit, lib)
 		c.flash *= math.exp(-dt * 4)
 		-- дно провалилось: подошва уходит вниз, а вершина остаётся, где была
 		c.lift = 0
-		local H, R = c.H + c.pit * 0.6, c.R
+		-- в узкой яме пол под ним проваливается раньше, чем под героем: растягиваем на эту разницу, чтобы вершина не ушла герою под ноги
+		c.sunk += (math.clamp(v.feet.Y - c.base.p.Y, 0, 14) * 0.7 * v.steep - c.sunk) * (1 - math.exp(-dt * 12))
+		local H, R = c.H + c.pit * 0.6 + c.sunk, c.R
 		-- жар: тишина перед взрывом, взрыв, потом остывает
 		local hush = ss(E - 0.42, E - 0.3, t) * (1 - ss(E - PLUG, E, t))
 		local cool = ss(v.till - 0.5, v.till + 0.4, t)
@@ -193,6 +197,7 @@ return function(Fx, kit, lib)
 	---------------------------------------------------------------------------
 	-- КУДА: вулкан, в который попала глыба. Мимо всех: на этом месте начинает расти новый
 	local function owner(v, land, aim, last)
+		v.steep = v.steep or lib.steepness() -- один раз на скилл: вулкан не меняет рост, если камеру повернули
 		for _, c in v.cones do
 			-- последней глыбе нужен большой вулкан: малый под ней дорастает новым
 			if last and c.small then
@@ -210,7 +215,7 @@ return function(Fx, kit, lib)
 				-- под ногами: меньше и за героем, чтобы не закрыть его и не встать на него
 				size *= 0.66
 				local away = v.away
-				return cone(v, aim, feet + away * (WIDE * size + 3.2), size, last)
+				return cone(v, aim, feet + away * (WIDE * size * (1 - 0.32 * v.steep) + 3.2), size, last)
 			end
 			return cone(v, aim, aim, size, last)
 		end
@@ -500,7 +505,7 @@ return function(Fx, kit, lib)
 		end
 		crumbs(c.top, many(8, 2), 2 * size, 40, 48, 1.8 * size, COAL, BASALT, g.Y)
 		-- весь свет за вулканом: чёрный силуэт на вспышке
-		local rear = c.top + v.away * 6 * size + V(0, 3 * size, 0)
+		local rear = c.top + v.away * (6 - 3 * v.steep) * size + V(0, (3 - 6 * v.steep) * size, 0)
 		Light.flare(rear, 34 * size, ORG, 0.3, { long = 0.7 })
 		local halo = Light.board("glow", { bright = 1.6, z = -1 })
 		Forms.act(0.5, { halo }, function(_, q)

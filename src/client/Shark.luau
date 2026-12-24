@@ -439,10 +439,18 @@ return function(Fx, kit, lib)
 		end
 	end
 
+	-- насколько круто вниз смотрит камера: 0 обычный вид, 1 узкая яма
+	local function steepness()
+		local cam = workspace.CurrentCamera
+		return cam and ss(0.55, 0.9, -cam.CFrame.LookVector.Y) or 0
+	end
+
 	-- ПЛЫВЁТ
 	local function cruise(v, dt, feet)
 		local t, k, rig = v.t, v.k, v.rig
-		local K = UNIT * k
+		-- в узкой яме плавник в полный рост загородил бы весь экран
+		v.steep = v.steep and v.steep + (steepness() - v.steep) * (1 - math.exp(-dt * 5)) or steepness()
+		local K = UNIT * k * (1 - 0.22 * v.steep)
 		local old = v.pos
 		v.pos = v.pos:Lerp(V(feet.X, 0, feet.Z), 1 - math.exp(-dt * 15))
 		if dt > 0 then
@@ -500,7 +508,7 @@ return function(Fx, kit, lib)
 		-- плавник выскакивает с перелётом, а круп за ним не торчит: выходит позже
 		J.rump = r * CF((home.rump - V(0, 0, 3)) * K) - V(0, K * 2.4 * (1 - ss(v.wind * 0.9 + 0.3, v.wind * 0.9 + 0.8, t)), 0)
 		-- плавник растёт от спины, а не от своей середины
-		local fin = K * FIN
+		local fin = K * FIN * (1 - 0.22 * v.steep)
 		J.dorsal = B * CF(0, 1.2 * K, 0) * ANG(0, 0, 0.06 * math.sin(v.ph - 0.4)) * CF((home.dorsal - V(0, 1.2, 0)) * fin)
 		Creature.pose(v.body, J, function(b)
 			local z = b.joint == "dorsal" and fin or K
@@ -550,12 +558,9 @@ return function(Fx, kit, lib)
 	local WRECK = { trunkR = 0, rump = 0, neckR = 0, dorsal = 0.02, pecR = 0.02, jowl = 0.03, maw = 0, brow = 0.04, chin = 0.06, snout = 0.07, tail = 0 }
 	local function leap(v, dt, feet)
 		local t, k = v.t, v.k
-		if not v.steep then
-			-- камера смотрит круто вниз (узкая яма): полная акула выпрыгнула бы за верх экрана, поэтому она меньше и ложится от зрителя
-			local cam = workspace.CurrentCamera
-			v.steep = cam and ss(0.55, 0.9, -cam.CFrame.LookVector.Y) or 0
-		end
-		local K = LEAP * math.clamp(k * v.R / 8, 0.8, 1.25) * (1 - 0.5 * v.steep)
+		-- в узкой яме полная акула выпрыгнула бы за верх экрана: она меньше и ложится от зрителя
+		v.steep = v.steep or steepness()
+		local K = LEAP * math.clamp(k * v.R / 8, 0.8, 1.25) * (1 - 0.56 * v.steep)
 		local b, s = t - (v.E - RISE), t - v.E
 		if not v.jump then
 			-- вылетает там, где игрок сейчас, и до самого укуса идёт за ним
@@ -713,7 +718,8 @@ return function(Fx, kit, lib)
 			spit(at - v.look * 2 * k, many(8, 4), 40, 2.3 * k, 26, g.Y, v.right)
 			spit(at, many(7, 2), 24, 1.2 * k, 40, g.Y, v.right)
 			-- весь свет бьёт из-за головы: морда чёрным силуэтом на вспышке
-			local rear = eye and at - (eye.CFrame.Position - at).Unit * 7 * k or at
+			-- в узкой яме за головой сразу дно: свет ближе к ней, иначе он уйдёт в землю
+			local rear = eye and at - (eye.CFrame.Position - at).Unit * (7 - 5 * v.steep) * k or at
 			Forms.glint(front, 8 * k, WHITE, 0.09)
 			Light.flare(rear, 42 * k, ORG, 0.34, { long = 0.8 })
 			local halo = Light.board("glow", { bright = 1.6, z = -1 })
@@ -815,6 +821,6 @@ return function(Fx, kit, lib)
 		return #list
 	end
 	-- общее с вулканом (Volcano.luau): кусок магмы, вздыбленные блоки, жар, крошка и пыль
-	Shark.kit = { raised = raised, perch = perch, puddle = puddle, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
+	Shark.kit = { steepness = steepness, raised = raised, perch = perch, puddle = puddle, gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
 	return Shark
 end

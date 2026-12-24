@@ -113,7 +113,8 @@ return function(Fx, kit, lib)
 		local R = 6 * k
 		local need, high = R * 0.8 + 3.2, 0
 		if feet and flat(to - feet) < need then
-			R *= 0.94
+			-- в узкой яме, где камера смотрит круто вниз, ещё меньше: взрыв должен остаться в кадре
+			R *= 0.94 - 0.16 * lib.steepness()
 			-- и выше из земли: иначе его закроют герой и ствол
 			high = 0.24
 			need = R * 0.8 + 3.2
