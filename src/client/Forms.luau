@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
 local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxQuake = require(Shared.FxQuakeMesh) }
 KITS.FxSlag = require(Shared.FxSlagMesh)
+KITS.FxShark = require(Shared.FxSharkMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do

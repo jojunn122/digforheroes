@@ -1891,6 +1891,68 @@ add("gob1", spindle([(-0.5, 0.0), (-0.44, 0.26), (-0.3, 0.45), (-0.14, 0.48), (0
 flush("FxSlagMesh", "рука-пушка, ядро, вздутая земля, лужа с коркой", f"-- сколько кусков у пушки (последние семь: зубья губы), у вздутой земли и у корки лужи\ngun = {GUN}, blis = {BLIS}, scab = {SCAB},")
 
 
+# ============================================================= MOLTEN CRAWL (Brannok): борозда за плавником и земля, которую взломала акула
+# ------------------------------------------------------------- БОРОЗДА, одно звено. Поперёк X от -1 до 1, вдоль Z длина 1 (концы с нахлёстом). scale: корка плитами, flow1: лава под ней, heap: вывороченные плиты по краям
+def furrow(k, seed):
+    r = random.Random(seed)
+    edge = [r.uniform(0.86, 1.04) for _ in range(8)]
+    rim = [(edge[i], -0.56 + 1.12 * i / 3) for i in range(4)] + [(0.3, 0.62), (-0.35, 0.54)] + [(-edge[4 + i], 0.56 - 1.12 * i / 3) for i in range(4)] + [(-0.3, -0.52), (0.35, -0.6)]
+    pts = [(x + r.uniform(-0.13, 0.13), z + r.uniform(-0.09, 0.09)) for x, z in ((-0.72, -0.32), (-0.66, 0.24), (-0.2, -0.05), (0.12, 0.42), (0.2, -0.42), (0.62, 0.1), (0.74, -0.38), (0.7, 0.46), (-0.25, 0.5))]
+    # лава течёт посередине: там щели шире, у краёв корка сомкнулась
+    tris, seg = [], []
+    for poly in cells(rim, pts):
+        cu, cv = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+        q = 0.8 + 0.13 * min(1, abs(cu) / 0.7)
+        poly = [(cu + (a - cu) * q, cv + (b - cv) * q) for a, b in poly]
+        t = slate(poly, lambda u, v, h: (u, h, v), 0.86, 0.5 + r.uniform(-0.1, 0.4), 0.2, -0.5, 0.14)
+        tris += t
+        seg += bar(t)
+    add(f"scale{k}", tris, simple=seg)
+
+
+furrow(1, 4)
+furrow(2, 19)
+add("flow1", slate([(0.9, -0.55), (0.82, -0.2), (0.92, 0.15), (0.84, 0.55), (-0.88, 0.55), (-0.8, 0.2), (-0.93, -0.12), (-0.85, -0.55)], lambda u, v, h: (u, h, v), 0.97, 0.5, 0.2, -0.5), simple=[(0, 0, -0.52, 0, 0, 0.52, 1.75, 1)])
+
+
+def slabrock(r, w, h, d, lean):
+    """вывороченная плита: стоит в нуле, клонится в +X, высота h. Гранёная, верх обломан"""
+    body = box3(-d / 2, d / 2, -0.3 * h, h, -w / 2, w / 2)
+    for _ in range(5):
+        a = r.uniform(-1.2, 1.2)
+        n = unit3((r.uniform(-0.5, 0.5), math.cos(a) * 0.9, math.sin(a)))
+        body = halves(body, n, n[1] * h * r.uniform(0.7, 0.86) + abs(n[2]) * w * r.uniform(0.2, 0.36) + 0.06)
+    for sz in (-1, 1):
+        body = halves(body, unit3((r.uniform(0.3, 0.9), 0.15, sz)), w * r.uniform(0.4, 0.5))
+    c, s_ = cos(lean), sin(lean)
+    return [[(x * c + y * s_, y * c - x * s_, z) for x, y, z in f] for f in body]
+
+
+def heap(k, seed):
+    r = random.Random(seed)
+    tris, seg = [], []
+    for side in (-1, 1):
+        for i in range(3):
+            z = -0.34 + 0.34 * i + r.uniform(-0.07, 0.07)
+            hh = r.uniform(0.55, 1.0)
+            faces = slabrock(r, r.uniform(0.36, 0.5), hh, r.uniform(0.2, 0.3), r.uniform(0.45, 0.85))
+            t = [tuple((side * (0.86 + p[0]), p[1], p[2] + z) for p in tr) for tr in mesh(faces)]
+            tris += solid(t)
+            seg.append((side * 0.86, -0.1, z, side * (0.86 + 0.6 * hh), 0.7 * hh, z, 0.36, 0.22))
+    add(f"heap{k}", tris, simple=seg)
+
+
+heap(1, 3)
+heap(2, 11)
+# ------------------------------------------------------------- ПЛИТА ВЗЛОМА: одна, стоит в нуле, клонится в +X, высота 1. spallhot: раскалённый скол на её внутренней стороне
+for i, q in enumerate((5, 8, 21)):
+    r = random.Random(q)
+    faces = slabrock(r, r.uniform(0.75, 0.95), 1.0, r.uniform(0.3, 0.4), 0.0)
+    add(f"spall{i + 1}", mesh(faces), simple=[(0, -0.2, 0, 0, 0.85, 0, 0.75, 0.32)])
+
+flush("FxSharkMesh", "борозда за плавником, вывороченные плиты")
+
+
 # ============================================================= ЗЕМЛЕТРЯСЕНИЯ HODREK: расколотое небо, туча, смерч, плиты земли
 # ------------------------------------------------------------- НЕБО: паутина в плоскости XY, радиус 1, середина продавлена в -Z. glass1..N: осколки, rent1: темнота за ними, net1: светлые трещины
 def sky():

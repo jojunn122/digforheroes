@@ -1,0 +1,13 @@
+{"free": true, "joints": {"torso": [0,0,0]},
+ "paints": {"Crust":["4A3C3A","120C0C"],"CrustL":["6A5650","1C1212"],"Fin":["3C3130","0E0909"],
+  "Lava":["FF6A14","6E1206","gem"],"Gum":["D42A08","5E0F06","edge"],"Hot":["FFF0B4","FFC23A","eye"]},
+ "follow": {
+  "snout":{"of":"torso","at":[0,-4.3,0.3],"own":true},"brow":{"of":"torso","at":[0,-2.2,0.6],"own":true},
+  "chin":{"of":"torso","at":[0,-3.5,-0.6],"own":true},"jowl":{"of":"torso","at":[0,-1.9,-0.9],"own":true},
+  "maw":{"of":"torso","at":[0,-1.0,-0.2],"own":true},
+  "neckL":{"of":"torso","at":[0.8,0,0],"own":true},"neckR":{"of":"torso","at":[-0.8,0,0],"own":true},
+  "trunkL":{"of":"torso","at":[0.7,1.9,0],"own":true},"trunkR":{"of":"torso","at":[-0.7,1.9,0],"own":true},
+  "rump":{"of":"torso","at":[0,4.0,0.1],"own":true},"tail":{"of":"torso","at":[0,6.6,0.6],"own":true},
+  "dorsal":{"of":"torso","at":[0,0.2,2.4],"own":true},
+  "pecL":{"of":"torso","at":[1.5,0,-0.7],"own":true},"pecR":{"of":"torso","at":[-1.5,0,-0.7],"own":true}},
+ "simple": {}}

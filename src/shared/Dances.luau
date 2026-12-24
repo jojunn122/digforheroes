@@ -156,23 +156,27 @@ return function(Rig, tools)
 			K(w + 1.7, stand(self), "slow"),
 		})
 	end
-	-- Molten Crawl: просто оседает, не сгибаясь. Вылетает из лужи одним восходящим ударом
+	-- Molten Crawl: уходит в лаву стоя, как в лифт: опустил голову, ладони чуть разошлись над лужей. Под землю его ведёт rig.sunk (client/Shark).
+	-- e: пасть захлопнулась, он уже стоит внутри окаменевшей акулы. Коротко повёл плечами, бок отвалился, и он спокойно шагнул наружу
 	function DANCES.crawl(w, e, self)
-		local top = e + 0.12
+		local calm = { y = -0.04, lean = 0.05, head = -0.3, aL = 0.12, oL = 0.3, eL = 0.3, iL = 0.1, aR = 0.12, oR = 0.3, eR = 0.3, iR = 0.1, sL = 0.12, sR = 0.12, heat = 1 }
+		local sink = with(calm, { y = -0.1, lean = 0.22, head = -0.45, aL = 0.3, oL = 0.62, eL = 0.45, aR = 0.24, oR = 0.66, eR = 0.4, lL = 0.14, lR = -0.1 })
+		local shut = with(calm, { y = -0.22, lean = 0.2, head = -0.55, tw = 0.12, aL = 0.35, oL = 0.02, eL = 0.75, iL = 0.35, aR = 0.3, oR = 0.02, eR = 0.8, iR = 0.35, lL = 0.16, lR = -0.12 })
+		local burst = e + 0.23
+		local wide = with(calm, { y = 0.02, lean = -0.1, head = 0.02, tw = -0.08, aL = -0.2, oL = 0.72, eL = 0.18, iL = 0, aR = -0.24, oR = 0.78, eR = 0.14, iR = 0, lL = 0.24, lR = -0.2 })
 		return dance({
-			chain = "arm", hit = top, tool = "fistR", free = e + 0.75, hits = { { top, 0.12, 2 } }, steps = { { e + 0.52, "L", 2 }, { e + 0.52, "R", 2 } }, mag = { e - 0.3, e + 0.8, "R", e - 0.05 },
-			smear = { { e, top + 0.05, "fistR", "FFE08A", "FF4A0E", 1.8 } },
+			chain = "arm", hit = burst, tool = "fistR", quiet = true, free = e + 0.42, hits = { { burst, 0.05, 1.4 } }, steps = { { e + 0.62, "R", 1.6 } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.8, { y = -0.3, lean = 0.12, head = -0.5, aL = 0.05, aR = 0.05, oL = 0.2, oR = 0.2, eL = 0.25, eR = 0.25, sL = 0.2, sR = 0.2, heat = 1 }, "slow"),
-			K(w + 0.15, { y = -0.6, lean = 0.3, head = -0.7, aL = 0.1, aR = 0.1, oL = 0.35, oR = 0.35, eL = 0.1, eR = 0.1, sL = 0.35, sR = 0.35, heat = 1 }, "slow"),
-			K(e - 0.2, { y = -0.6, lean = 0.7, head = -0.2, tw = -0.8, aL = 0.7, oL = 0.3, eL = 1.2, aR = -0.8, oR = 0.2, eR = 1.9, lL = 0.6, lR = -0.4, kL = 0.6, sL = 0.25, sR = 0.25, heat = 1 }, "slow"),
-			K(e - 0.03, { y = -0.6, lean = 0.78, head = -0.1, tw = -0.95, aL = 0.75, oL = 0.3, eL = 1.2, aR = -0.95, oR = 0.2, eR = 2.0, lL = 0.65, lR = -0.45, kL = 0.6, sL = 0.25, sR = 0.25, heat = 1 }, "slow"),
-			K(top, { y = 2.6, z = -0.3, lean = -0.3, head = 0.4, tw = 0.7, aR = 2.95, oR = -0.05, eR = 0.05, xR = 0.7, aL = -0.5, oL = 0.3, eL = 1.3, lR = 1.0, kR = 1.4, lL = -0.25, kL = 0.15, fL = -0.7, sL = 0.1, sR = 0.1, heat = 1 }, "snap"),
-			K(top + 0.12, { y = 2.75, z = -0.3, lean = -0.33, head = 0.42, tw = 0.74, aR = 2.98, oR = -0.05, eR = 0.05, xR = 0.5, aL = -0.52, oL = 0.3, eL = 1.3, lR = 1.0, kR = 1.45, lL = -0.28, kL = 0.15, fL = -0.7, sL = 0.1, sR = 0.1, heat = 1 }, "hold"),
-			K(e + 0.52, { y = -0.55, z = -0.2, lean = 0.42, head = -0.1, tw = -0.1, aR = 0.5, oR = 0.45, eR = 0.7, aL = 0.4, oL = 0.45, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.34, sR = 0.34, heat = 1 }, "snap"),
-			K(e + 0.68, { y = -0.52, z = -0.2, lean = 0.4, head = 0.1, tw = -0.1, aR = 0.45, oR = 0.42, eR = 0.75, aL = 0.38, oL = 0.42, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.34, sR = 0.34, heat = 1 }, "hold"),
-			K(e + 1.4, stand(self), "slow"),
+			K(w * 0.55, calm),
+			K(w + 0.05, sink),
+			K(w + 0.7, with(sink, { lean = 0.4, head = -0.3 }), "slow"),
+			K(e - 0.1, shut, "slow"),
+			K(burst - 0.06, with(shut, { y = -0.26, lean = 0.24 }), "slow"),
+			K(burst, wide, "snap"),
+			K(burst + 0.07, with(wide, { oL = 0.76, oR = 0.82, lean = -0.12 }), "hold"),
+			K(e + 0.62, with(calm, { z = -0.5, y = -0.12, lean = 0.12, head = -0.12, aL = 0.28, oL = 0.3, aR = -0.22, oR = 0.32, lR = 0.5, kR = 0.12, lL = -0.36, tw = 0.1, heat = 0.5 })),
+			K(e + 1.25, stand(self), "slow"),
 		})
 	end
 	-- Dozen Cinders: ноги вросли, кулаки по очереди бьют в небо одними плечами. Потом медленно поднял обе руки и вбил кулаки вниз: куски падают

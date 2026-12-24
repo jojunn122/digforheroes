@@ -1,4 +1,4 @@
--- МАГМА BRANNOK: рука-пушка (slag, она в Slag.luau), лавовый зверь (crawl), жерла на плечах и 12 кусков с неба (rain), молот (forge, катсцена).
+-- МАГМА BRANNOK: рука-пушка (slag, она в Slag.luau), магма-акула (crawl, она в Shark.luau), жерла на плечах и 12 кусков с неба (rain), молот (forge, катсцена).
 -- Крупное собрано из форм FxMagmaMesh: плиты корки, под ними светится лава. Капли, лужи и молот из неоновых шаров: рядом они сливаются.
 -- Капли падают по дуге и растекаются. Лужи лежат на блоках и падают вместе с землёй (Fx.Drop).
 -- Время ударов берём из фигур сервера, позу рисует Rig:dance. На телефоне частей вдвое меньше.
@@ -780,126 +780,10 @@ return function(Fx, part, tween, Blade)
 		end, wait)
 	end
 
-	---------------------------------------------------------------------------
-	-- ЛАВОВЫЙ ЗВЕРЬ (Molten Crawl): голова, лапы и хребет идут по следу героя, как поезд, за ними раскалённая борозда
-	local crawls = {}
-	local STEP = 0.62 -- звенья спины через столько радиусов
-	local function newCrawl(rig, r, from, till, dir)
-		local v = { rig = rig, r = r, from = from, till = till, t = 0, dir = dir, path = {}, bones = {}, seed = rng:NextNumber(0, 50) }
-		v.head = { skull = hold("skull1", SLAB, BASALT), face = hold("face1", ORG), maw = hold("maw1", SLAB, BASALT), eyeL = hold("needle", WHITE), eyeR = hold("needle", WHITE), pawL = hold("paw1", hex("7A2A18"), BASALT), pawR = hold("paw1", hex("7A2A18"), BASALT) }
-		for i = 1, LOW and 3 or 5 do
-			v.bones[i] = { hold("hump1", SLAB, BASALT), hold("lard1", i % 2 == 0 and YEL or ORG) }
-		end
-		table.insert(crawls, v)
-		return v
-	end
-	local function dropCrawl(v)
-		for _, h in v.head do
-			Forms.give(h)
-		end
-		for _, b in v.bones do
-			Forms.give(b[1])
-			Forms.give(b[2])
-		end
-		Fx.fadeLoop(v.sound or {}, 0.4)
-	end
-	-- место на следе: far студов назад от головы
-	local function behind(v, at, dir, far)
-		local p0 = at
-		for _, p in v.path do
-			local d = (p0 - p).Magnitude
-			if d >= far then
-				return p0:Lerp(p, far / d), (p0 - p).Unit
-			end
-			far -= d
-			if d > 0.01 then
-				dir = (p0 - p).Unit
-			end
-			p0 = p
-		end
-		return p0 - dir * far, dir
-	end
-	local function stepCrawls(dt)
-		local now = os.clock()
-		for i = #crawls, 1, -1 do
-			local v = crawls[i]
-			local rig = v.rig
-			v.t += dt
-			if not alive(rig) or now >= v.till + 0.12 then
-				table.remove(crawls, i)
-				dropCrawl(v)
-				if not rig.dead then
-					rig.melt = 0
-				end
-				continue
-			end
-			local k = ss(v.from, v.from + 0.3, now) * (1 - ss(v.till, v.till + 0.1, now))
-			rig.melt = k
-			local at = rig.frames.root * Vector3.zero
-			local vel = v.last and dt > 0 and (at - v.last) / dt or Vector3.zero
-			v.last = at
-			v.vel = (v.vel or Vector3.zero):Lerp(vel, math.min(1, dt * 8))
-			local sp = math.min(1, v.vel.Magnitude / 16)
-			if v.vel.Magnitude > 2 then
-				-- нырнул в яму: морда смотрит вниз, но не отвесно
-				local d = v.vel.Unit
-				v.dir = v.dir:Lerp(V(d.X, math.clamp(d.Y, -0.8, 0.8), d.Z), math.min(1, dt * 10))
-			else
-				v.dir = v.dir:Lerp(flatDir(v.dir), math.min(1, dt * 6))
-			end
-			local dir = v.dir.Magnitude > 0.05 and v.dir.Unit or V(0, 0, -1)
-			if not v.path[1] or (v.path[1] - at).Magnitude > 0.7 then
-				table.insert(v.path, 1, at)
-				v.path[26] = nil
-			end
-			local R, H = v.r, v.head
-			-- пасть раскрывается, когда вылез, и перед самым извержением
-			local roar = math.max(ss(0.1, 0.35, v.t) * (1 - ss(0.6, 0.9, v.t)), ss(v.till - 0.45, v.till - 0.1, now), 0.25 + 0.25 * math.sin(v.t * 9))
-			local bob = math.sin(v.t * 9) * 0.12
-			local w = R * 1.15 * k + 0.05
-			local head = kit.look(at + dir * R * 0.75 + V(0, (0.34 + bob * 0.5) * R * k, 0), dir) * ANG(0.1 + 0.34 * roar, 0.12 * n1(v.seed, v.t * 2), bob * 0.5)
-			Forms.put(H.skull, head, V(w, w * 1.1, w))
-			Forms.put(H.face, head, V(w, w * 1.05, w))
-			Forms.put(H.maw, head * CF(0, -w * 0.06, 0) * ANG(-0.18 - 0.75 * roar, 0, 0), V(w, w, w))
-			for q, e in { H.eyeL, H.eyeR } do
-				local side = q == 1 and -1 or 1
-				Forms.put(e, head * CF(side * w * 0.3, w * 0.24, -w * 0.42) * ANG(0.2, side * 0.45, side * 0.6), V(w * 0.2, w * 0.14, w * 0.42))
-			end
-			-- лапы гребут по очереди
-			for q, p in { H.pawL, H.pawR } do
-				local side = q == 1 and -1 or 1
-				local ph = v.t * (4 + 7 * sp) + q * PI
-				local root = kit.look(at + dir * R * 0.15, dir) * CF(side * R * 0.5, 0, 0)
-				Forms.put(p, root * ANG(math.max(0, math.sin(ph)) * 0.7, -side * (0.5 - 0.4 * math.cos(ph)), 0) * CF(0, 0.1, 0), V(w * 0.75, w * 0.95, w * (0.95 + 0.25 * math.cos(ph))))
-			end
-			for j, b in v.bones do
-				local p, d = behind(v, at, dir, (j - 1) * STEP * R + R * 0.1)
-				local z = w * (1.08 - 0.13 * j)
-				local cf = kit.look(p + V(0, 0.1 * R * math.sin(v.t * 9 - j * 1.1) * k, 0), d) * ANG(0, 0, 0.14 * math.sin(v.t * 6 - j))
-				Forms.put(b[1], cf, V(z * 1.15, z * 1.15, z * 1.05))
-				Forms.put(b[2], cf, V(z * 1.15, z * 1.1, z * 1.05))
-				Forms.paint(b[2], heat(0.42 + 0.22 * math.sin(v.t * 11 - j * 1.4)))
-			end
-			-- борозда: отвалы земли и лава между ними. Лежит на блоках и падает вместе с ними
-			if k > 0.6 and (not v.mark or (v.mark - at).Magnitude > R * 0.8) then
-				local d = v.mark and flatDir(at - v.mark) or flatDir(dir)
-				v.mark = at
-				local g = ground(at - d * R * 0.5)
-				local rot = CFrame.lookAt(Vector3.zero, d)
-				Forms.stay("bank1", g, rot, V(R * 1.25, 2.4, R), hex("4A2C22"), 2.3, { grow = 0.12, mat = BASALT })
-				Forms.stay("vein1", g + V(0, 0.12, 0), rot, V(R * 1.2, 1.6, R), ORG, 1.9, { grow = 0.12, mat = NEON })
-				Forms.stay("vein1", g + V(0, 0.2, 0), rot, V(R * 0.6, 1.6, R * 0.9), YEL, 1.2, { grow = 0.12, mat = NEON })
-				splash(at - dir * R * 0.2, LOW and 1 or 4, 13, 0.42, 1.1)
-				if not LOW then
-					shell(g, 2, 15, 0.7)
-				end
-			end
-			Fx.keepGlow(0.35 * k, at)
-		end
-	end
-
 	-- Slag Shot (рука-пушка) лежит в своём файле
 	local Slag = require(script.Parent.Slag)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup })
+	-- Molten Crawl (магма-акула) тоже
+	local Shark = require(script.Parent.Shark)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie })
 
 	---------------------------------------------------------------------------
 	-- ЗАМАХ
@@ -931,27 +815,11 @@ return function(Fx, part, tween, Blade)
 			Slag.ready(c, s, wind, heroId, feet, focus)
 		elseif kind == "crawl" then
 			rig:dance("crawl", wind, dir, wind + last.t)
-			c.crawl = newCrawl(rig, s.r, os.clock() + wind * 0.7, os.clock() + wind + last.t, dir)
+			c.crawl = Shark.ready(rig, shapes, wind, dir, heroId, feet, focus)
 			c.crawl.sound = Fx.heroLoop(heroId, "g2", feet)
 			if focus then
-				Cine.hold(7, wind + last.t - 0.2)
+				Cine.hold(7, wind + last.t - 0.4)
 			end
-			-- тело оплывает, как воск: тяжёлые капли стекают с плеч, рук и головы
-			for j = 1, LOW and 5 or 16 do
-				task.delay(wind * 0.055 * j, function()
-					if alive(rig) then
-						local bone = rig.frames[({ "head", "armL", "armR", "torso" })[j % 4 + 1]] or rig.frames.torso
-						drop(bone * V(rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.6, 0.5), rng:NextNumber(-0.5, 0.5)) * 1, V(rng:NextNumber(-1.5, 1.5), 1, rng:NextNumber(-1.5, 1.5)), rng:NextNumber(0.5, 0.95) * k, { hot = 0.6, floor = feet.Y, g = 26 })
-					end
-				end)
-			end
-			task.delay(wind * 0.75, function()
-				if alive(rig) then
-					burstWall(lie(feet, 0.6), s.r * 0.3, s.r * 0.95, 2.6 * k, 0.45)
-					shell(feet, 8, 20, 0.9)
-					Forms.cracks(feet, 7, s.r * 1.1, 2, CRUST, ORG)
-				end
-			end)
 		elseif kind == "rain" then
 			rig:dance("rain", wind, dir)
 			rig.aim, rig.aimT = nil, 0
@@ -1052,39 +920,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	local function crawl(shapes, c, heroId, focus)
-		local last = shapes[#shapes]
-		local rig = c and c.rig
-		task.delay(last.t, function()
-			-- зверь лопается извержением, из середины вылетает герой
-			local g = alive(rig) and ground((rig.frames.root * Vector3.zero) + V(0, 1, 0)) or ground(last.a)
-			local k = math.clamp(last.r / 8, 0.8, 1.8)
-			local base = lie(g, 1.8)
-			Forms.glint(g + V(0, 2, 0), last.r * 2, WHITE, 0.14)
-			geyser(base, 7 * k, 19 * k, 0.95)
-			burstWall(base, last.r * 0.35, last.r * 0.85, 7 * k, 0.8, 0.03)
-			for i = 1, LOW and 3 or 6 do
-				-- вокруг один за другим бьют малые гейзеры
-				local a = i / (LOW and 3 or 6) * TAU + 0.5
-				local p = ground(g + V(math.cos(a), 0, math.sin(a)) * last.r * 0.72)
-				geyser(lie(p, 1.4), 2.6 * k, 8 * k * rng:NextNumber(0.8, 1.2), 0.6, 0.08 + i * 0.05)
-			end
-			Forms.blow("surge", { core = YEL, color = ORG, edge = CRUST, edgeTr = 0, life = 0.6, wait = 0.1, at = function(q)
-				local r = last.r * (0.4 + 0.75 * (1 - (1 - q) ^ 2.4))
-				return CF(base.p), V(r, 3 * k, r)
-			end })
-			shell(g, 18, 40, 1.7 * k)
-			splash(g, 12, 28, 0.9 * k, 1.2)
-			Forms.cracks(g, 10, last.r * 0.9, 2.6, CRUST, ORG)
-			sparks(g + V(0, 1, 0), 34, 34, 0.45)
-			smoke(g + V(0, 2, 0), 6, 2 * k, 1.7, 0.5)
-			kit.light(g + V(0, 4, 0), ORG, 50 * k, 6, 0.6)
-			newPool({ c = g, r = last.r * 0.5, till = os.clock() + 1.3, light = true })
-			feel(g, 1, 0.08, focus)
-			Fx.heroSound(heroId, "h2", g)
-		end)
-	end
-
 	local function rain(shapes, c, heroId, focus)
 		local rig = c and c.rig
 		local places = {}
@@ -1222,7 +1057,7 @@ return function(Fx, part, tween, Blade)
 		if kind == "slag" then
 			Slag.burst(shapes, c, heroId, focus)
 		elseif kind == "crawl" then
-			crawl(shapes, c, heroId, focus)
+			return -- всё ведёт Shark.step: прыжок и укус по тем же часам
 		elseif kind == "rain" then
 			rain(shapes, c, heroId, focus)
 		else
@@ -1234,7 +1069,7 @@ return function(Fx, part, tween, Blade)
 		Inferno.step(dt)
 		stepGlobs(dt)
 		stepHammers(dt)
-		stepCrawls(dt)
+		Shark.step(dt)
 		stepDrops(dt)
 		stepWaves(dt)
 		stepGroups()
@@ -1247,7 +1082,7 @@ return function(Fx, part, tween, Blade)
 	end
 	-- что ещё живо (для тестов)
 	function Magma.count()
-		return #drops + #splats + #pools + #globs + #waves + #hammers + #crawls + Inferno.count()
+		return #drops + #splats + #pools + #globs + #waves + #hammers + Shark.count() + Inferno.count()
 	end
 	-- самая высокая лужа: тест проверяет, что она не висит в воздухе
 	function Magma.poolY()

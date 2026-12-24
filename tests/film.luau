@@ -79,6 +79,7 @@ do
 	local load = Kit.load
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxQuake = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
 	EFFECTS.FxSlag = true
+	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -639,14 +640,23 @@ else
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
+		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
 		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
 	end) end
 	-- рывок: в игре героя толкает Main.client (DASH), тут двигаем сами
-	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or sk.kind == "crawl" and { 26, 8 } or nil
+	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or nil
+	-- Molten Crawl: плывёт к цели волной, доплыл и стоит (в игре его ведёт курсор). WAY=скорость,секунд
+	local way = sk.kind == "crawl" and { 20, 1.6 }
+	if way and process.env.WAY then local a, b = process.env.WAY:match("([^,]+),([^,]+)"); way = { tonumber(a), tonumber(b) } end
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
 	local gone = 0
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
+		if way and t > wind and t < wind + way[2] then
+			local q = t - wind
+			local a = 0.75 * math.sin(q * 3.6)
+			feet += V3.new(math.sin(a), 0, -math.cos(a)) * way[1] / 60 * math.min(1, q * 5) * math.min(1, (way[2] - q) * 5)
+		end
 		if DASH and t > wind - (sk.kind == "lunge" and 0 or 0.1) and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += (shapes[1].d or V3.new(0, 0, -1)) * (sk.kind == "lunge" and V3.one or V3.new(1, 0, 1)) * d
 			local y = E.floorAt and E.floorAt(feet.Position + V3.new(0, 3, 0)); if y and feet.Position.Y < y then feet += V3.new(0, y - feet.Position.Y, 0) end end
 		local f, k = V3.new(feet.Position.X, 1000, feet.Position.Z), math.sqrt(SIZE)

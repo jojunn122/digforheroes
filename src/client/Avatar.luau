@@ -69,7 +69,7 @@ return function()
 		local P = J.bend or {}
 		local out = {}
 		-- присел: корень ниже земли, значит колени согнуты настолько же
-		local low = (feet:Inverse() * J.root).Position.Y
+		local low = (feet:Inverse() * J.root).Position.Y + (J.sunk or 0)
 		local upright = J.root.UpVector.Y > 0.7
 		local bend = upright and low < -0.02 and math.acos(math.clamp(1 + low / LEG, -0.2, 1)) or 0
 		local pelvis = b.r6 and J.torso or J.root
