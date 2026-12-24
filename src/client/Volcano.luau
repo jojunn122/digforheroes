@@ -256,6 +256,11 @@ return function(Fx, kit, lib)
 			Light.put(core, p, p:Lerp(from2, 0.6), z * 0.7, z * 0.1, glow(0.84), 0, 1)
 			return not alive(rig)
 		end)
+		-- лужа выстрелила: свет из неё в миг, когда глыба вышла
+		local flash = Light.board("glow", { bright = 1.8 })
+		Forms.act(0.26, { flash }, function(_, f)
+			Light.show(flash, from + V(0, 0.6, 0), size * (2.2 + 1.6 * out3(f)), glow(0.86 - 0.4 * f), 0.1 + 0.9 * f)
+		end)
 		if last then
 			Fx.addShake(0.3, from)
 		end
@@ -594,7 +599,20 @@ return function(Fx, kit, lib)
 			if t > v.wind + 0.2 and #v.cones == 0 and not v.cold then
 				local s = v.lobs[1]
 				local aim = v.rig.aim and os.clock() - (v.rig.aimT or 0) < 0.6 and v.rig.aim or s.a - s.off
-				owner(v, ground(aim) or aim, aim)
+				local c = owner(v, ground(aim) or aim, aim)
+				-- земля вокруг сразу вспучилась, в швах жар. Так и стоит до тишины, потом оседает: дальше её поднимет взрыв
+				local stay = v.E - 0.35 - t
+				if stay > 0.9 then
+					heave(c.at, c.R * 1.9, function(d)
+						local m = d.Magnitude
+						local near = m < 0.1 and 0 or 1 - 0.6 * ss(0.1, 0.8, -d.Unit:Dot(v.away))
+						return m > c.R * 0.55 and m < c.R * 1.9 and (1.25 - 0.45 * m / c.R) * near or 0
+					end, v.feet, { high = 2.3 * c.size, lean = 0.26, life = stay, speed = 34, away = function(d)
+						return d.Unit
+					end, max = many(18, 7), seen = {} })
+					dust(c.at + V(0, 1, 0), many(6, 3), 4 * c.size, 14, kit.stuff(c.at))
+					Fx.addShake(0.5, c.at)
+				end
 			end
 			q = v.lobs[v.down]
 			while q and t >= v.wind + q.fall and not v.cold do
@@ -607,7 +625,7 @@ return function(Fx, kit, lib)
 			end
 			-- небо одной плавной кривой: темнеет, пока он тянет руку, в тишине почти ночь, к концу рассвет
 			if v.focus then
-				local k = (0.58 * ss(0, v.wind, t) + 0.15 * ss(v.E - 0.6, v.E - 0.25, t) - 0.12 * ss(v.E + 0.5, v.E + 1.3, t)) * (1 - ss(v.till - 0.4, v.till + 1.1, t))
+				local k = (0.58 * ss(0, v.wind, t) + 0.1 * ss(v.E - 0.6, v.E - 0.25, t) - 0.08 * ss(v.E + 0.5, v.E + 1.3, t)) * (1 - ss(v.till - 0.4, v.till + 1.1, t))
 				Cine.night(k, 0.1, DARK)
 			end
 			if t >= v.E and not v.boom and v.final then
