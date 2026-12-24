@@ -5,7 +5,7 @@
 -- seams = { n, charge }: белый свет в щелях. Горит там, где соседние блоки разошлись по высоте, а между двумя высокими столбами идёт трещиной вверх. charge(место, время) -> 0..1: сколько света в щели и без волны.
 -- Рядом с героем и у самой камеры земля не ходит. Сундуки, табличка руды и ворота стоят как стояли. Пол арены цельный: там поднимаются плиты того же цвета.
 -- Здесь же мелочи, общие для скиллов Hodrek: rocks, dust, rays, when, hold, shade.
-return function(Fx, kit, lib)
+return function(Fx, kit, lib, part)
 	local Swell = {}
 	local Forms, Drop, Light = Fx.Forms, Fx.Drop, Fx.Light
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
@@ -67,6 +67,22 @@ return function(Fx, kit, lib)
 			was = fn() or was
 			return was
 		end
+	end
+	-- живая лампа: едет за вещью и разгорается плавно. fn(t) -> место, сила. Ничего не вернула: погасла раньше срока
+	function Swell.lamp(life, range, color, fn)
+		local p = part(Vector3.one * 0.1, HIDE, WHITE, 1)
+		local l = Instance.new("PointLight")
+		l.Color, l.Range, l.Brightness = color, range, 0
+		l.Parent = p
+		Forms.act(life, { { give = function()
+			p:Destroy()
+		end } }, function(t)
+			local pos, power = fn(t)
+			if not pos then
+				return true
+			end
+			p.CFrame, l.Brightness = CF(pos), power
+		end)
 	end
 	-- камни. o: n, r (откуда), speed, size, up (от, до), slab (доля плит), life, g, open: не лететь в сторону камеры, герой остаётся на виду
 	function Swell.rocks(pos, color, mat, o)

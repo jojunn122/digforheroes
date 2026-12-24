@@ -247,7 +247,14 @@ return function(Fx, kit, lib, Swell)
 				return ground(at + V(0, 2, 0)) + V(0, 0.7, 0) -- земля под кулаками сломалась: свет падает вместе с ней
 			end, 6.5 * s, ICE, 0.2)
 			kit.light(at + V(0, 4, 0), WHITE, 48, 7, 0.5)
-			kit.light(g + V(0, 12, 0), hex("F4F1FF"), 58, 3, 1) -- первая волна не тонет в темноте
+			-- весь шторм над ним горит одна лампа и бьётся вместе с толчками: волны видно, между толчками свет не проваливается
+			Swell.lamp(FALL + 1.2, 60, hex("F4F1FF"), function(u)
+				if over() then
+					return nil
+				end
+				local beat = math.exp(-(u % S.PulseGap) * 7) * (1 - ss(fin, fin + 0.1, u))
+				return g + V(0, 13, 0) - flatDir(eye().Position - g) * 6, (1.5 + 1.3 * ss(0, fin, u) + 0.9 * beat) * ss(0, 0.12, u) * (1 - ss(FALL + 0.3, FALL + 1.2, u))
+			end)
 			Swell.rays(g + V(0, 0.3, 0), LOW and 5 or 16, 9 * s, 13 * s, 0.45 * s)
 			Swell.dust(at, LOW and 7 or 15, 3.5 * s, 30, 3.4, color)
 			Swell.rocks(at + V(0, 0.5, 0), color, mat, { n = LOW and 9 or 22, r = 4 * s, speed = 32, size = 1.7 * s, slab = 0.4, up = { 0.6, 1.5 }, life = 1.4, open = true })
@@ -275,9 +282,7 @@ return function(Fx, kit, lib, Swell)
 				local f = sh.pulse / n
 				Fx.heroSound(heroId, sh.last and "h3" or "b3", g, sh.last and 1 or 1.14 - 0.03 * sh.pulse)
 				Fx.addGlow(0.22, g)
-				-- гребень светится изнутри: с каждым толчком волны видно всё лучше, между толчками свет не проваливается
 				kit.light(g + V(0, 5 * s, 0) + flatDir(eye().Position - g) * 3 * s, WHITE, 40, 2 + 1.6 * f, 0.6)
-				kit.light(g + V(0, 13, 0) - flatDir(eye().Position - g) * 6, hex("F4F1FF"), 60, 2.2 + 1.2 * f, 0.7)
 				-- пена: с верха волны срывает белые брызги, пока она бежит
 				for i = 1, LOW and 0 or 4 do
 					local a = i / 4 * TAU + sh.pulse * 0.7
@@ -294,7 +299,7 @@ return function(Fx, kit, lib, Swell)
 					Fx.fadeLoop(loop or {}, 0.9)
 					kit.light(g + V(0, 6, 0), WHITE, 52, 4, 0.7)
 					when(0.3, function()
-						kit.light(g + V(0, 9, 0), hex("F4F1FF"), 58, 3.4, 1.2) -- стена стоит в белом свете
+						kit.light(g + V(0, 9, 0), hex("F4F1FF"), 58, 1.8, 1.2) -- стена стоит в белом свете
 					end)
 					if focus then
 						Cine.punch(5)
@@ -329,7 +334,6 @@ return function(Fx, kit, lib, Swell)
 			end
 			jolt(1.4, g)
 			Fx.heroSound(heroId, "f3", g)
-			kit.light(g + V(0, 11, 0), hex("F4F1FF"), 56, 2.6, 1.3) -- светает уже после падения, до этого держит лампа
 			for i, col in cols do
 				if col.q and math.abs(col.far - rim) < 4.4 and (not LOW or i % 3 == 0) then
 					local p = col.p + col.out * (S.Cell * 0.5 + rng:NextNumber(3, 10))

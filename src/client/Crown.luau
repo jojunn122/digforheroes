@@ -480,7 +480,21 @@ return function(Fx, kit, lib, Swell)
 			if not alive(rig) or c.over then
 				return
 			end
-			Swell.run({ at = g, rows = LOW and 3 or 4, from = 7, life = fin.t - 0.02, rig = rig, calm = 2, move = function(col, u)
+			Swell.run({ at = g, rows = LOW and 3 or 4, from = 7, life = fin.t - 0.02, rig = rig, calm = 2, seams = { n = LOW and 6 or 26, keep = 0, charge = function(e, u)
+				-- удар клинка отдаётся светом в щелях с той же стороны: вспыхнул и убежал наружу
+				local on = 0
+				local q = math.floor(S.maelK(u, n))
+				local out = flatDir(e.at - V(g.X, 0, g.Z))
+				for i = math.max(1, q - 1), math.min(n, q) do
+					local a = yaw0 + STEP * (i - 1)
+					local side = -out.X * math.sin(a) - out.Z * math.cos(a)
+					local tt = u - S.maelAt(i)
+					if side > 0.35 and tt > 0 then
+						on = math.max(on, 0.8 * ss(0.35, 0.8, side) * math.exp(-tt * 5) * math.exp(-((e.far - 9 - 34 * tt) / 5) ^ 2))
+					end
+				end
+				return on
+			end }, move = function(col, u)
 				local y = 0
 				local q = math.floor(S.maelK(u, n))
 				for i = math.max(1, q - 2), math.min(n, q) do

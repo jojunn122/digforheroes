@@ -451,11 +451,6 @@ return function(Fx, kit, lib, Swell)
 		end
 		jolt(1, from)
 		kit.light(from + P.f, WHITE, 26, 3, 0.25)
-		-- рука светит на землю, как день из окна
-		when(0.12, function()
-			kit.light(P.at + V(0, sink, 0) - P.f * 2, hex("A9D8FA"), 40, 2.2, HIT)
-		end)
-
 		-------------------------------------------------------------------------
 		-- МЕСТО КУЛАКА: вытянулся из дыры, отошёл назад, рванул, вошёл, вошёл глубже
 		local spot, drift = P.goal, 0 -- точка поверхности, куда он упёрся; с какой скоростью она уходит вниз
@@ -484,6 +479,15 @@ return function(Fx, kit, lib, Swell)
 			local p = p0:Lerp(p1, q):Lerp(p1:Lerp(p2, q), q)
 			return hand(p, swing(P.axis, P.dig, ss(0, 0.8, u)), P.eye - p) * tilt
 		end
+		-- рука светит на землю, как день из окна: чем ближе кулак, тем ярче. И немного на героя, он не тонет в тени
+		Swell.lamp(HIT, 56, hex("DDE4FF"), function(t)
+			return pose(t).Position + flatDir(P.eye - P.goal) * 0.75 * L, 3.4 * ss(0.05, 0.4, t) + 2.4 * ss(T0, HIT, t)
+		end)
+		Swell.lamp(HIT, 24, hex("E9ECFF"), function(t)
+			if alive(rig) then
+				return rig.frames.root * Vector3.zero + UP * 5 * k + flatDir(P.eye - P.feet) * 5 * k, 1.8 * ss(0, 0.3, t)
+			end
+		end)
 		-- блоки под кулаком ломаются по пути и в ударе: каждый раз заново ищем, где пол
 		local look, rest = 0, nil
 		local function follow(t, dt)
@@ -741,7 +745,7 @@ return function(Fx, kit, lib, Swell)
 
 		-------------------------------------------------------------------------
 		-- ПОПАДАНИЕ
-		local EARLY = 0.1
+		local EARLY = HIT - S.SkyShut + 0.05 -- земля чует кулак, как только он сжался
 		local H = big(HIT) -- каким кулак долетел
 		local C = S.Cell
 		local lens = flatDir(eye().Position - P.goal)
@@ -754,6 +758,11 @@ return function(Fx, kit, lib, Swell)
 					seams = { n = LOW and 14 or 60, keep = LOW and 5 or 16, charge = function(e, t)
 						-- из-под кулака по щелям бежит белый свет: в ударе и ещё раз, когда он дожал
 						local on = 0
+						if t < EARLY then
+							-- кулак ещё в небе: свет по щелям сбегается к месту, куда он ударит
+							local f = t / EARLY
+							on = 0.75 * ss(0, 0.25, f) * math.exp(-((e.far - 15 * (1 - ss(0.1, 0.85, f)) - 3) / 3.6) ^ 2)
+						end
 						for q = 0, 1 do
 							local u = t - EARLY - q * (AGAIN - HIT)
 							if u > 0 then
@@ -768,9 +777,11 @@ return function(Fx, kit, lib, Swell)
 						local bye = ss(over - HIT + 0.05, LAST - HIT - 0.1, u + 0.25 * col.n)
 						-- под кулаком просело, сдалась чуть раньше касания
 						local under = 1 - ss(lip - C * 0.9, lip - C * 0.2, col.far)
-						local press = under * 2.6 * (u < 0 and 0.25 * ss(-EARLY, 0, u) or 0.25 + 0.75 * math.min(1, u / 0.06) + (P.drop and 0.6 or 0.35) * math.clamp((u - (AGAIN - HIT)) / 0.06, 0, 1))
+						local press = under * 2.6 * (u < 0 and 0.25 * ss(-0.1, 0, u) or 0.25 + 0.75 * math.min(1, u / 0.06) + (P.drop and 0.6 or 0.35) * math.clamp((u - (AGAIN - HIT)) / 0.06, 0, 1))
 						if u < 0 then
-							return -press, 0
+							-- блоки вокруг приподнимаются и дрожат, перед самым касанием их прижимает воздухом
+							local f = ss(-EARLY, -0.1, u) * (1 - ss(-0.08, 0, u)) * near * math.exp(-((col.far - 12) / 8) ^ 2)
+							return f * (0.4 + 3 * col.n * col.n + 0.06 * math.sin(u * 60 + col.n * 40)) - press, f * 0.16 * (col.n - 0.5)
 						end
 						-- край воронки встаёт и валится наружу, во втором толчке ещё выше
 						local edge = math.exp(-((col.far - lip) / (C * 0.62)) ^ 4)
