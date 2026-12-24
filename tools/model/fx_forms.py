@@ -1818,9 +1818,9 @@ def cyst(seed, n):
         h, a = r.uniform(-1, 1), r.uniform(0, TAU)
         w = math.sqrt(1 - h * h)
         d = (cos(a) * w, h, sin(a) * w)
-        if all(math.dist(d, q) > 0.36 for q in dirs):
+        if all(math.dist(d, q) > 0.42 for q in dirs):
             dirs.append(d)
-            body = halves(body, d, r.uniform(0.76, 1.0))
+            body = halves(body, d, r.uniform(0.84, 1.0))
     k = 0
     for f in body:
         if len(f) < 3:
@@ -1845,7 +1845,7 @@ def cyst(seed, n):
     return k
 
 
-CYST = cyst(12, 24)
+CYST = cyst(12, 36)
 
 
 # лава под плитами: пологий бугор, высота 1 - r * r, как у вздутой земли

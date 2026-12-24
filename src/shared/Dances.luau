@@ -138,8 +138,8 @@ return function(Rig, tools)
 		local aim = with(body, { aR = A, oR = 0.42, eR = 0, iR = 0, xR = 0 })
 		-- отдача бросает руку вверх и вбок. Дальше он стоит боком к взрыву, ствол вытянут в сторону
 		local kick = with(aim, { y = -0.2, z = 0.95, lean = -0.2 + 0.1 * bow, head = 0.02 - 0.25 * bow, tw = -0.55, aR = 1.5, oR = 0.9, lL = 0.62, lR = -0.5, sR = 0.24 })
-		local wide = with(aim, { y = -0.18, z = 0.95, lean = -0.08, tw = -0.42, aR = 0.95, oR = 1.42, lL = 0.5, lR = -0.44, sR = 0.24, aL = -0.3, oL = 0.3 })
-		local calm = with(wide, { y = -0.14, z = 0.8, lean = -0.03, tw = -0.36, aR = 0.95, oR = 1.42, lL = 0.36, lR = -0.34 })
+		local wide = with(aim, { y = -0.18, z = 0.95, lean = -0.08, tw = -0.42, aR = 0.95, oR = 1.66, lL = 0.5, lR = -0.44, sR = 0.24, aL = -0.3, oL = 0.3 })
+		local calm = with(wide, { y = -0.14, z = 0.8, lean = -0.03, tw = -0.36, aR = 0.95, oR = 1.66, lL = 0.36, lR = -0.34 })
 		return dance({
 			chain = "arm", hit = w + 0.05, tool = "fistR", quiet = true, free = w + 0.5, hits = { { w + 0.05, 0.08, 1.8 } }, steps = { { w + 0.07, "R", 1.6 } },
 		}, {
