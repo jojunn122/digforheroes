@@ -182,7 +182,8 @@ return function(Fx, kit, lib)
 					local heat = up * (1 - ss(0.25, o.life * 0.75, u))
 					-- чуть шире блока: виден ровным кантом по всему шву, а не случайной чёрточкой из-под угла
 					lit.Size, lit.CFrame, lit.Color = V(C + 0.44, 0.3, C + 0.44), CF(top + V(0, -0.1, 0)), glow(0.2 + (o.quiet and 0.4 or 0.68) * heat)
-					lit.Transparency = heat > 0.03 and 0 or 1
+					-- пока блок не поднялся, плитка накрыла бы его сверху красным квадратом
+					lit.Transparency = heat > 0.03 and high * up > 0.3 and 0 or 1
 				end)
 			end
 		end
@@ -241,8 +242,8 @@ return function(Fx, kit, lib)
 	---------------------------------------------------------------------------
 	-- ТРЕЩИНЫ ПО ВЕРХУ: идут от середины к краю зоны, каждая на своём блоке, внутри разгорается жар
 	local function web(at, R, life, away)
-		for i = 1, many(11, 7) do
-			local a = i / many(11, 7) * TAU + rnd(-0.2, 0.2)
+		for i = 1, many(11, 5) do
+			local a = i / many(11, 5) * TAU + rnd(-0.2, 0.2)
 			local far = R * 0.22
 			for q = 1, 2 do
 				local p = at + round(a) * far
@@ -250,7 +251,7 @@ return function(Fx, kit, lib)
 				a += rnd(-0.4, 0.4)
 				local g = ground(V(p.X, at.Y + 8, p.Z))
 				-- та, что бежит прямо на экран, торчала бы колом перед героем
-				if g and not (q == 1 and away and round(a):Dot(away) < -0.55) then
+				if g and not (away and round(a):Dot(away) < -0.15) then
 					local rot = CFrame.lookAt(Vector3.zero, round(a))
 					local w = math.min(1.1, R * (q == 1 and 0.12 or 0.07))
 					Forms.stay("needle", g + V(0, 0.05, 0), rot, V(w * 1.6, 0.14, long * 1.15), COAL, life, { grow = 0.12, wait = q * 0.04 - 0.04, mat = BASALT })
@@ -272,7 +273,7 @@ return function(Fx, kit, lib)
 		local life = RISE + 2
 		local base = lie(at, life)
 		local soil, mat = kit.stuff(at)
-		local n = many(8, 6)
+		local n = many(8, 5)
 		local slabs, info, spots = {}, {}, {}
 		for i = 1, n do
 			local a = (i + rnd(-0.25, 0.25)) / n * TAU
@@ -314,7 +315,7 @@ return function(Fx, kit, lib)
 			return d.Magnitude < R * 1.3 and near(v, d) or 0
 		end, nil, { high = 3.4 * k, lean = 0.5, life = 1.7, speed = 90, away = function(d)
 			return d.Magnitude > 1 and d.Unit or v.aim
-		end, max = many(20, 8), seen = v.seen })
+		end, max = many(20, 6), seen = v.seen })
 		crumbs(at, many(12, 5), R * 0.5, 22, 46, 1.8 * k, soil, mat, at.Y)
 		dust(at + V(0, 1, 0), many(14, 5), 3.2 * k, 16, soil)
 	end
@@ -333,10 +334,6 @@ return function(Fx, kit, lib)
 			pos = feet, at = feet, y = feet.Y, vel = Vector3.zero, bank = 0, ring = 0, turn = math.atan2(dir.Z, dir.X) - 1.4, ph = rnd(0, TAU), mark = nil, drip = 0, seen = {}, weave = rnd(0, TAU),
 		}
 		mouthpool(v, feet)
-		if focus then
-			-- весь скилл мир чуть темнее: на солнце жар в щелях бледный
-			Cine.night(0.58, v.E, hex("1C0705"))
-		end
 		table.insert(list, v)
 		return v
 	end
@@ -405,12 +402,11 @@ return function(Fx, kit, lib)
 		v.weave += dt * 5.6
 		local sway = free * (1 - v.ring) * (1 - dive)
 		local side = math.sin(v.weave) * 2.3 * k * sway
-		-- ребром к экрану он узкий, как рог: этот поворот проходит быстро и с большим креном
+		-- ребром к экрану он узкий, как рог: в этот миг он сильнее накренён. Ускорять поворот нельзя: плавник перекидывает рывком
 		local yaw = math.cos(v.weave)
-		yaw *= 1.5 - 0.5 * yaw * yaw
 		local calm = 1 - dive
 		local B = CFrame.lookAt(V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z), V(at.X, ride - K * (1.25 + 5.6 * (1 - up) + 6.2 * down), at.Z) + v.dir)
-			* CF(side, 0, 0) * ANG(-0.75 * math.sin(dive * math.pi * 0.5) + 0.03 * math.sin(v.ph * 0.5), -0.95 * yaw * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.4 * math.sin(v.weave) * sway + 0.5 * ss(0, 0.9, dive))
+			* CF(side, 0, 0) * ANG(-0.75 * math.sin(dive * math.pi * 0.5) + 0.03 * math.sin(v.ph * 0.5), -0.85 * yaw * sway + 0.06 * math.cos(v.ph), v.bank + 0.05 * wave + 0.27 * math.sin(v.weave) * sway + 0.2 * ss(0, 0.9, dive))
 		local home = KIND.home
 		local J = {}
 		for n in BACK do
@@ -418,7 +414,8 @@ return function(Fx, kit, lib)
 		end
 		-- спина изгибается с опозданием: волна идёт от плавника назад
 		local r = B * CF(0, 0, 3 * K) * ANG(0, (0.16 * math.sin(v.ph - 1) - v.bank * 0.4 + 0.3 * math.cos(v.weave - 0.5) * sway) * calm, 0)
-		J.rump = r * CF((home.rump - V(0, 0, 3)) * K)
+		-- плавник выскакивает с перелётом, а круп за ним не торчит: выходит позже
+		J.rump = r * CF((home.rump - V(0, 0, 3)) * K) - V(0, K * 2.4 * (1 - ss(v.wind * 0.9 + 0.3, v.wind * 0.9 + 0.8, t)), 0)
 		-- плавник растёт от спины, а не от своей середины
 		local fin = K * FIN
 		J.dorsal = B * CF(0, 1.2 * K, 0) * ANG(0, 0, 0.06 * math.sin(v.ph - 0.4)) * CF((home.dorsal - V(0, 1.2, 0)) * fin)
@@ -598,7 +595,7 @@ return function(Fx, kit, lib)
 			-- каменеет снизу вверх. Дальняя половина внутри тлеет дольше: на её фоне выходит герой
 			local cold = ss(0.03 + 0.14 * ORDER[joint], 0.14 + 0.2 * ORDER[joint], s)
 			local ember = (joint == "neckR" or joint == "trunkR") and 0.3 * (1 - ss(0.55, 0.95, s)) or 0
-			local hot = finish == "eye" and 0.98 or finish == "edge" and 0.4 or joint == "maw" and 0.76 or 0.7
+			local hot = finish == "eye" and 0.98 or finish == "edge" and 0.4 or joint == "maw" and 0.9 or 0.7
 			return math.max(ember, hot * (1 - cold))
 		end)
 		v.bite = (top * V(0, 0, -2.6 * K) + low * V(0, 0, -2.6 * K)) / 2
@@ -612,7 +609,7 @@ return function(Fx, kit, lib)
 				return m > v.R * 0.8 and m < v.R * 2.6 and (1.2 - 0.32 * m / v.R) * near(v, d) or 0
 			end, nil, { high = 3.6 * k, lean = 0.42, life = 1.6, speed = 330, away = function(d)
 				return d.Unit
-			end, max = many(30, 9), seen = v.seen })
+			end, max = many(30, 8), seen = v.seen })
 		end
 		if s >= 0 and not v.shut then
 			v.shut = true
@@ -621,30 +618,17 @@ return function(Fx, kit, lib)
 			local eye = workspace.CurrentCamera
 			local front = eye and at + (eye.CFrame.Position - at).Unit * 6 * k or at
 			-- лаву выдавило сквозь зубы в обе стороны
-			spit(at - v.look * 3 * k, many(9, 4), 44, 1.5 * k, 20, g.Y, v.right)
+			spit(at - v.look * 2 * k, many(8, 4), 40, 2.3 * k, 26, g.Y, v.right)
+			spit(at, many(7, 2), 24, 1.2 * k, 40, g.Y, v.right)
 			-- весь свет бьёт из-за головы: морда чёрным силуэтом на вспышке
 			local rear = eye and at - (eye.CFrame.Position - at).Unit * 7 * k or at
 			Forms.glint(front, 8 * k, WHITE, 0.09)
-			Light.flare(rear, 30 * k, ORG, 0.3, { long = 0.5 })
+			Light.flare(rear, 42 * k, ORG, 0.34, { long = 0.8 })
 			local halo = Light.board("glow", { bright = 1.6, z = -1 })
-			Forms.act(0.34, { halo }, function(_, q)
-				local z = 34 * k * (0.75 + 0.35 * out3(q))
+			Forms.act(0.46, { halo }, function(_, q)
+				local z = 50 * k * (0.75 + 0.35 * out3(q))
 				Light.show(halo, rear, z, YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
 			end)
-			for i = 1, many(14, 7) do
-				local a = i / many(14, 7) * TAU + rnd(-0.15, 0.15)
-				local d = (v.right * math.cos(a) + v.look * math.sin(a)).Unit
-				local long, w = rnd(5, 19) * k, rnd(0.35, 1.5) * k
-				local jet, core = hold("needle", ORG), hold("needle", WHITE)
-				Forms.act(0.3, { jet, core }, function(_, q)
-					local far = 6 * k + long * out3(q * 1.3)
-					local cf = CFrame.lookAt(rear + d * far, rear + d * (far + 1))
-					local thin = 1 - q * q
-					Forms.put(jet, cf, V(w * thin, w * thin, long * (1 - 0.6 * q)))
-					Forms.put(core, cf, V(w * 0.45 * thin, w * 0.45 * thin, long * 0.7 * (1 - 0.7 * q)))
-					Forms.paint(jet, glow(0.74 - 0.4 * q))
-				end)
-			end
 			local face = CFrame.fromMatrix(rear, v.right, -v.away, v.look)
 			Light.ripple(face, 6 * k, 24 * k, 0.7 * k, WHITE, 0.32, { n = 8, bright = 2 })
 			local soil, mat = kit.stuff(g)
@@ -696,12 +680,10 @@ return function(Fx, kit, lib)
 					drop(p, V(rnd(-1.5, 1.5), 0.5, rnd(-1.5, 1.5)), rnd(0.4, 0.85) * v.k, { hot = 0.42, floor = feet.Y, g = 30 })
 				end
 			end
-			-- рассвет ступенями: день не включается рывком
-			for i, q in v.focus and { { 0.62, 0.62, 0.45 }, { 0.98, 0.44, 0.4 }, { 1.32, 0.26, 0.35 } } or {} do
-				if t > v.E + q[1] and (v.dawn or 0) < i then
-					v.dawn = i
-					Cine.night(q[2], q[3], hex("1C0705"))
-				end
+			-- небо: весь скилл темнее (на солнце жар в щелях бледный), к прыжку почти ночь, потом рассвет. Одна плавная кривая, без ступенек
+			if v.focus then
+				local k = (0.58 * ss(0, 0.25, t) + 0.18 * ss(v.E - RISE - HUSH - 0.34, v.E - RISE, t)) * (1 - ss(v.E + 0.45, v.E + 1.9, t))
+				Cine.night(k, 0.1, hex("1C0705"))
 			end
 			-- ушла вглубь: ряды блоков по кругу вздрагивают от края к середине, туда, где она выйдет
 			if t > v.E - RISE - HUSH - 0.3 and not v.near then
@@ -711,14 +693,11 @@ return function(Fx, kit, lib)
 					return d.Magnitude < v.R * 2 and 1 or 0
 				end, nil, { high = 1.1 * v.k, lean = 0.1, life = 0.34, speed = v.R * 2 / 0.1, inward = true, quiet = true, away = function(d)
 					return d.Magnitude > 1 and -d.Unit or v.dir
-				end, max = many(26, 8), seen = {} })
+				end, max = many(26, 6), seen = {} })
 			end
 			-- перед прыжком: тишина, земля трескается и светится там, где он выйдет
 			if t > v.E - RISE - HUSH and not v.hush then
 				v.hush = true
-				if v.focus then
-					Cine.night(0.76, RISE + HUSH + 0.75, hex("1C0705"))
-				end
 				local g = V(feet.X, feet.Y, feet.Z) + V(v.vel.X, 0, v.vel.Z) * HUSH * 0.6
 				web(g, v.R * 1.25, 2, (screen(g)))
 				local boil, skin = hold("dome1", RED), hold("scabs", COAL, BASALT)
@@ -736,5 +715,7 @@ return function(Fx, kit, lib)
 	function Shark.count()
 		return #list
 	end
+	-- общее с вулканом (Volcano.luau): кусок магмы, вздыбленные блоки, жар, крошка и пыль
+	Shark.kit = { gob = gob, heave = heave, glow = glow, crumbs = crumbs, dust = dust }
 	return Shark
 end

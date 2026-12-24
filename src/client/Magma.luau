@@ -802,7 +802,8 @@ return function(Fx, part, tween, Blade)
 		rig:setHeat(1)
 		if focus and not lite then
 			-- вокруг темнеет, магма остаётся яркой
-			Cine.dim(1, math.max(0.5, math.min(wind, 0.8)))
+			-- у акулы своя ночь, а герой должен быть виден, пока тает
+			Cine.dim(kind == "crawl" and 0.25 or 1, math.max(0.5, math.min(wind, 0.8)))
 		end
 		local last = shapes[#shapes]
 		local cool = kind == "slag" and wind + 0.8 or kind == "forge" and wind + 2.4 or wind + (kind == "rain" and 2.6 or last.t + 0.8)
