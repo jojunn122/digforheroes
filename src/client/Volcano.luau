@@ -44,7 +44,7 @@ return function(Fx, kit, lib)
 	local function cone(v, hit, center, size, quick)
 		local floor = ground(center) or center
 		local c = {
-			v = v, hit = flat(hit), at = floor, y0 = floor.Y, base = lie(floor, 12), R = WIDE * size, H = TALL * size, size = size,
+			v = v, hit = flat(hit), at = floor, y0 = floor.Y, base = lie(floor, v.till + 1.6 - v.t), R = WIDE * size, H = TALL * size, size = size,
 			g = 0, vel = 0, want = quick and 0.3 or 0.2, pull = quick and 13 or 5.5, sq = 0, sv = 0, heat = 0.62, flash = 0, t = 0, turn = rnd(0, TAU), rocks = {},
 			tiers = {}, runs = {}, small = size < 0.5, lid = hold("scabs", COAL, BASALT), pit = 0, wide = 0.5,
 		}
@@ -522,6 +522,7 @@ return function(Fx, kit, lib)
 			Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.1)
 		end
 		Fx.heroSound(v.heroId, "x3", g)
+		v.loop = Fx.heroLoop(v.heroId, "f3", g)
 	end
 
 	---------------------------------------------------------------------------
@@ -635,6 +636,16 @@ return function(Fx, kit, lib)
 				local k = (0.58 * ss(0, v.wind, t) + 0.1 * ss(v.E - 0.6, v.E - 0.25, t) - 0.08 * ss(v.E + 0.5, v.E + 1.3, t)) * (1 - ss(v.till - 0.4, v.till + 1.1, t))
 				Cine.night(k, 0.1, DARK)
 			end
+			if t > v.E - 0.75 and not v.hush and not v.cold then
+				v.hush = true
+				Fx.heroSound(v.heroId, "q3", v.feet)
+			end
+			-- лава застыла: гул стих, корка пошла крошиться
+			if v.loop and t > v.till then
+				Fx.fadeLoop(v.loop, 0.6)
+				v.loop = nil
+				Fx.heroSound(v.heroId, "c3", v.final and v.final.top or v.feet)
+			end
 			if t >= v.E and not v.boom and v.final then
 				v.boom = true
 				if not v.cold then
@@ -672,6 +683,7 @@ return function(Fx, kit, lib)
 								end)
 							end
 							Fx.addShake(0.3, c.top)
+							Fx.heroSound(v.heroId, "t3", c.top)
 						end
 					end
 				end

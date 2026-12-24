@@ -451,6 +451,13 @@ return function(Fx, kit, lib)
 				Cine.night((0.5 * ss(0, wind, t) + 0.12 * ss(E - 0.3, E - 0.05, t)) * (1 - ss(E + 0.2, E + 1.2, t)), 0.1, DARK)
 			end)
 		end
+		-- пушка осыпалась
+		local shed = c.gun.shed
+		after(shed + 0.1, function()
+			if alive(rig) and c.gun.shed == shed then
+				Fx.heroSound(heroId, "d1", feet)
+			end
+		end)
 		-- плиты сомкнулись
 		after(wind * 0.8, function()
 			if alive(rig) then
@@ -845,6 +852,7 @@ return function(Fx, kit, lib)
 						dust(ground(b.a) + V(0, 0.5, 0), many(3, 1), 1.8 * k, 10, ASH)
 						if lead then
 							Fx.addShake(0.35, b.a)
+							Fx.heroSound(heroId, "p1", b.a)
 						end
 					end
 				end)

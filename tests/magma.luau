@@ -46,14 +46,17 @@ if MODE == "fx" then
 		for _, p in game.Workspace.Fx:GetChildren() do if p.Transparency < 0.98 then n += 1 end end
 		return n
 	end
-	-- все видимые куски у самой старой высоты: то, что повисло в воздухе
-	local function hanging()
-		local n = 0
+	-- все видимые куски у самой старой высоты. was: считаем только те, что были там и в прошлый раз: пролетевшая мимо лава или дым не висят
+	local function hanging(was)
+		local n, now = 0, {}
 		for _, p in game.Workspace.Fx:GetChildren() do
 			local y = p.CFrame.Position.Y
-			if p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 then n += 1 end
+			if p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 then
+				now[p] = true
+				if not was or was[p] then n += 1 end
+			end
 		end
-		return n
+		return n, now
 	end
 	-- dropAt: когда земля уходит вниз (секунды после замаха), lookAt: когда проверяем
 	local function cast(id, i, dropAt, lookAt, len)
@@ -67,7 +70,7 @@ if MODE == "fx" then
 		local wind, t0, most = Shapes.delay(sk.kind), E.now, 0
 		Fx.blade(rig, sk.kind, shapes, wind, id, "w" .. i, true)
 		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, id, "s" .. i, true)
-		local fell = false
+		local fell, was = false, nil
 		while E.now - t0 < len do
 			tick(1 / 30)
 			most = math.max(most, visible())
@@ -77,9 +80,13 @@ if MODE == "fx" then
 				E.floorY = LOWER
 				feet += V3.new(0, LOWER - HIGH, 0)
 			end
-			if lookAt and not fell and t >= lookAt then
+			if lookAt and not was and t >= lookAt then
+				local _, now = hanging()
+				was = now
+			end
+			if lookAt and not fell and t >= lookAt + 0.2 then
 				fell = true
-				local n = hanging()
+				local n = hanging(was)
 				check(id .. " " .. sk.name .. ": nothing hangs in the air (" .. n .. ")", n == 0)
 			end
 		end

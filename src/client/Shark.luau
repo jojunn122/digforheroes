@@ -550,7 +550,12 @@ return function(Fx, kit, lib)
 	local WRECK = { trunkR = 0, rump = 0, neckR = 0, dorsal = 0.02, pecR = 0.02, jowl = 0.03, maw = 0, brow = 0.04, chin = 0.06, snout = 0.07, tail = 0 }
 	local function leap(v, dt, feet)
 		local t, k = v.t, v.k
-		local K = LEAP * math.clamp(k * v.R / 8, 0.8, 1.25)
+		if not v.steep then
+			-- камера смотрит круто вниз (узкая яма): полная акула выпрыгнула бы за верх экрана, поэтому она меньше и ложится от зрителя
+			local cam = workspace.CurrentCamera
+			v.steep = cam and ss(0.55, 0.9, -cam.CFrame.LookVector.Y) or 0
+		end
+		local K = LEAP * math.clamp(k * v.R / 8, 0.8, 1.25) * (1 - 0.5 * v.steep)
 		local b, s = t - (v.E - RISE), t - v.E
 		if not v.jump then
 			-- вылетает там, где игрок сейчас, и до самого укуса идёт за ним
@@ -562,6 +567,8 @@ return function(Fx, kit, lib)
 			-- наклон: по ходу, но всегда от экрана
 			v.aim = flatDir(v.dir * 0.5 + v.away * 0.9)
 			breach(v, V(feet.X, feet.Y, feet.Z))
+			Fx.heroSound(v.heroId, "j2", feet)
+			Fx.fadeLoop(v.sound or {}, 0.5)
 			if v.focus then
 				Cine.hold(12, RISE + 0.5)
 				Cine.punch(3)
@@ -587,7 +594,7 @@ return function(Fx, kit, lib)
 		end
 		-- летит раскрытой пастью на зрителя, в укусе дёргает головой обратно, потом валится от него
 		local yank = ss(-0.1, 0.05, s)
-		local tilt = -0.1 - 0.34 * ss(0, 0.3, b) * (1 - yank) + 0.24 * yank + v.fall
+		local tilt = -0.1 - 0.34 * ss(0, 0.3, b) * (1 - yank) + (0.24 + 0.16 * v.steep) * yank + v.fall
 		local look = (UP * math.cos(tilt) + v.aim * math.sin(tilt)).Unit
 		local base = V(v.pos.X, v.y, v.pos.Z) + v.away * 2.2 * k - look * (6.3 - 7.6 * rise + sag) * K
 		local spin = 0.9 * (1 - ss(0, 0.8, b / RISE)) -- вылетает, закручиваясь
@@ -634,6 +641,7 @@ return function(Fx, kit, lib)
 				if not v.crash then
 					-- башня легла: удар по земле вдоль всего тела
 					v.crash = true
+					Fx.heroSound(v.heroId, "c2", v.bite or feet)
 					for i = 1, many(6, 3) do
 						local p = J.trunkR.Position:Lerp(J.snout.Position, i / many(6, 3))
 						local g = ground(p + V(0, 3, 0)) or p
@@ -799,6 +807,7 @@ return function(Fx, kit, lib)
 					Forms.put(skin, CF(base.p + V(0, v.R * 0.16 * q * q, 0)), V(rr * 1.05, v.R * 0.3 * q + 0.1, rr * 1.05))
 				end)
 				Fx.addShake(0.35, g)
+				Fx.heroSound(v.heroId, "q2", g)
 			end
 		end
 	end
