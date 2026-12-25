@@ -135,6 +135,7 @@ end
 
 -- мировой босс: один на сервер
 local WorldBoss = require(script.Parent.WorldBoss)
+local Passives = require(script.Parent.Passives)
 local boss
 local function rootPos(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -189,7 +190,7 @@ local function grant(player, id)
 	local p = Data.get(player)
 	local e = p.heroes[id]
 	if not e then
-		p.heroes[id] = { l = 1, s = 0, r = {} }
+		p.heroes[id] = { l = Balance.joinLevel(p.heroes), s = 0, r = {} }
 		return "new", 0
 	elseif e.s < Config.MaxStars then
 		e.s += 1
@@ -214,7 +215,8 @@ local function reward(player, broken)
 		return
 	end
 	local p, s = Data.get(player), sessions[player]
-	local _, hero = current(p)
+	local id, hero = current(p)
+	Passives.broke(player, s, id, hero, broken)
 	local mult = (1 + Balance.bonus(hero, "luck"))
 	local coins, show, coreBroken, deepest = 0, {}, false, 0
 	for _, b in broken do
@@ -227,6 +229,7 @@ local function reward(player, broken)
 			if rng:NextNumber() < mult - n then
 				n += 1
 			end
+			n = Passives.ore(player, id, hero, n, b.pos)
 			p.ores[c.ore.id] = (p.ores[c.ore.id] or 0) + n
 		elseif c.kind == "core" then
 			coreBroken = true
@@ -327,6 +330,12 @@ local function startDungeon(player, gate)
 		finish = function(win)
 			endDungeon(player, win)
 		end,
+		guard = function()
+			return Passives.guard(player, s, id, e)
+		end,
+		heal = function()
+			return Passives.heal(player, id, e)
+		end,
 	})
 	player:SetAttribute("InDungeon", true)
 	S2C:FireClient(player, "dStart", { hero = gate.hero.id, center = s.dungeon.center, hp = s.dungeon.hp })
@@ -364,6 +373,17 @@ boss = WorldBoss.new({
 	out = function(player)
 		leaveBoss(player, sessions[player])
 	end,
+	guard = function(player)
+		local p, s = Data.get(player), sessions[player]
+		if not p or not s then
+			return false
+		end
+		return Passives.guard(player, s, current(p))
+	end,
+	heal = function(player)
+		local p = Data.get(player)
+		return p and Passives.heal(player, current(p)) or 0
+	end,
 	maxHp = function(player)
 		local p = Data.get(player)
 		local id, e = current(p)
@@ -392,6 +412,36 @@ local function act(player, kind, pos)
 		end
 	end
 end
+
+-- удар там, где игрок сейчас: по мобам данжа, по мировому боссу или по блокам
+local function hitAt(player, s, shapes, dmg)
+	if sessions[player] ~= s then
+		return
+	end
+	if s.dungeon then
+		s.dungeon:skill(shapes, dmg)
+	elseif s.wb then
+		boss:skill(player, shapes, dmg)
+	else
+		local out = {}
+		s.mine:damageShapes(shapes, dmg, out)
+		reward(player, out)
+	end
+end
+Passives.setup({
+	strike = hitAt,
+	fight = function(s)
+		return s.dungeon and s.dungeon.mobs or s.wb and boss.mobs or nil
+	end,
+	tell = function(player, ev, ...)
+		for _, other in Players:GetPlayers() do
+			S2C:FireClient(other, "charm", player.UserId, ev, ...)
+		end
+	end,
+	hud = function(player, ev, n)
+		S2C:FireClient(player, "charmHud", ev, n)
+	end,
+})
 
 local function isVec(v)
 	return typeof(v) == "Vector3" and v == v and v.Magnitude < 1e5
@@ -430,15 +480,18 @@ function H.hit(player, s, p, k)
 		return
 	end
 	s.hitAt = now + Config.HitCooldown * 0.85
-	local dmg = Balance.power(id, e)
-	if s.wb then
+	local at = rootPos(player)
+	if s.wb or s.dungeon then
+		local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e))
 		act(player, "hit")
-		boss:melee(player, rootPos(player), dmg)
-		return
-	end
-	if s.dungeon then
-		act(player, "hit")
-		s.dungeon:melee(dmg)
+		if s.wb then
+			boss:melee(player, at, dmg)
+		else
+			s.dungeon:melee(dmg)
+		end
+		if after and at then
+			after(at)
+		end
 		return
 	end
 	local c = s.mine:byKey(k)
@@ -451,9 +504,13 @@ function H.hit(player, s, p, k)
 		return
 	end
 	act(player, "hit", pos)
+	local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e))
 	local out = {}
 	s.mine:damage(c, dmg, out)
 	reward(player, out)
+	if after then
+		after(pos)
+	end
 end
 
 -- прицел не дальше, чем достаёт герой. В арене всё на высоте пола
@@ -563,14 +620,18 @@ function H.skill(player, s, p, i, target)
 	for _, other in Players:GetPlayers() do
 		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay, id, i)
 	end
-	local dmg = Balance.skillDamage(id, e, i)
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
+	-- по блокам скиллы редких героев бьют слабее, чем по мобам (Balance.Dig)
+	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i) or Balance.digDamage(id, e, i)
+	dmg *= Passives.skill(player, s, id, e, i, delay)
 	-- cap: сколько урона залпа может получить одна цель
 	local tally = sk.cap and { got = {}, cap = sk.cap * dmg } or nil
+	local lastHit -- куда пришёлся последний удар: туда же бьёт Aftershock
 	local function strike(shapes, dmg, tally)
 		if sessions[player] ~= s then
 			return
 		end
+		lastHit = shapes
 		if dungeon then
 			if s.dungeon == dungeon then
 				dungeon:skill(shapes, dmg, tally)
@@ -689,7 +750,19 @@ function H.skill(player, s, p, i, target)
 			end
 		end)
 	end
-	for _, one in SkillShapes.strikes(shapes) do
+	local strikes = SkillShapes.strikes(shapes)
+	local again = Passives.aftershock(id, e)
+	if again then
+		task.delay(delay + strikes[#strikes].t + 0.75, function()
+			-- герой тот же и всё ещё там, где начал скилл
+			if lastHit and current(p) == id and s.dungeon == dungeon and s.wb == inBoss and p.world == world and sessions[player] == s then
+				local a = lastHit[1]
+				Passives.tell(player, "quake", { a.b or a.a, a.r })
+				strike(lastHit, dmg * (sk.cap or 1) * again)
+			end
+		end)
+	end
+	for _, one in strikes do
 		task.delay(delay + one.t, function()
 			local list = one.shapes
 			local first = list[1]
@@ -888,6 +961,30 @@ function H.craft(player, s, p, rid)
 			p.relics[rid] -= 1
 		end
 	end
+	publish(player)
+end
+
+-- именная реликвия героя: следующий уровень
+function H.sig(player, s, p, id)
+	local e = type(id) == "string" and p.heroes[id]
+	if not e or not Relics.Sig[id] or not near(player, s, "smith") then
+		return
+	end
+	local hero, level = Heroes.ById[id], (e.sig or 0) + 1
+	if level > Relics.SigMax or Relics.sigWorld(hero, level) > p.unlocked then
+		return
+	end
+	local cost = Relics.sigCost(hero, level)
+	for _, c in cost do
+		if (p.ores[c.ore] or 0) < c.n then
+			return note(player, "Not enough ore!", "bad")
+		end
+	end
+	for _, c in cost do
+		p.ores[c.ore] -= c.n
+	end
+	e.sig = level
+	note(player, (level == 1 and "Forged " or "Upgraded ") .. Relics.Sig[id].name .. "! " .. id .. " learned " .. Relics.Sig[id].passive, "good")
 	publish(player)
 end
 
@@ -1185,6 +1282,11 @@ RunService.Heartbeat:Connect(function(dt)
 		for player, s in sessions do
 			local ch = player.Character
 			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			local prof = Data.get(player)
+			if root and prof then
+				local id, e = current(prof)
+				Passives.tick(player, s, id, e, root.Position)
+			end
 			if root and s.wb then
 				-- упал с арены в море: обратно на площадь
 				if root.Position.Y < boss.center.Y - 12 then

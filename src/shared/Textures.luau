@@ -41,6 +41,19 @@ Textures.Lib = {
 -- сторона картинки в точках, если она не 1024 (нужна, чтобы отразить её зеркально)
 Textures.size = { bolt_beam = 512, dirt = 512, ghost_wisp = 512, flare = 512, jet = 512, ring = 512, smoke_ring = 512, soft_glow = 256, spark_web = 512, speed_lines = 512, star_white = 512, swirl_arc = 512, void = 512 }
 
+-- ИКОНКИ в меню: по одному листу 1024 на 1024, рисует tools/icons.py, файлы лежат в assets/icons.
+-- Руды: ряд это мир, столбик это порядок в мире. Реликвии: по порядку героев в Heroes.List, по 5 в ряд.
+-- Пока номер пустой, меню показывает ту же модель живьём (ViewportFrame): вид тот же, но картинка легче для телефона.
+Textures.Icons = { ores = "", relics = "" }
+Textures.IconCell = 204
+-- картинка и место в листе или nil, если лист ещё не загружен
+function Textures.icon(sheet, col, row)
+	local n = string.match(tostring(Textures.Icons[sheet] or ""), "%d+")
+	if n then
+		return "rbxassetid://" .. n, Vector2.new((col - 1) * Textures.IconCell, (row - 1) * Textures.IconCell), Vector2.new(Textures.IconCell, Textures.IconCell)
+	end
+end
+
 -- номер картинки в виде "rbxassetid://123" или nil, если его ещё нет
 function Textures.id(name)
 	local n = string.match(tostring(Textures.Lib[name] or ""), "%d+")

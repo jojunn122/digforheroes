@@ -2,6 +2,8 @@
 -- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
 -- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
+-- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев. Обе сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
+-- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes, иначе обычный экран, SIG=2: уровень именной реликвии).
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -182,7 +184,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "mine" and WHAT ~= "ui" then buildGround() end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
@@ -222,6 +224,8 @@ local function record()
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
 	if WHAT == "gate" then table.insert(roots, ws.Gates) end
+	if WHAT == "mine" then table.insert(roots, ws.Ores) end
+	if ws:FindFirstChild("Shelf") then table.insert(roots, ws.Shelf) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
 	if cells[0] and not BLACK then table.insert(roots, ground) end
@@ -436,12 +440,35 @@ local function record()
 			local c1, c2 = o.TextColor3, o.TextColor3
 			if g then c1, c2 = g.Color.Keypoints[1].Value, g.Color.Keypoints[#g.Color.Keypoints].Value end
 			local st = o:FindFirstChildOfClass("UIStroke")
-			table.insert(texts, { f = count - 1, s = o.Text, n = o.MaxVisibleGraphemes, x = x, y = y, w = sw, h = sh, a = math.deg(math.atan2(y2 - y, x2 - x)), t = 1 - o.TextTransparency, font = o.Font.Name, fit = o.TextScaled, size = o.TextSize,
+			table.insert(texts, { f = count - 1, ax = o.TextXAlignment.Name, ay = o.TextYAlignment.Name, wrap = o.TextWrapped, s = o.Text, n = o.MaxVisibleGraphemes, x = x, y = y, w = sw, h = sh, a = math.deg(math.atan2(y2 - y, x2 - x)), t = 1 - o.TextTransparency, font = o.Font.Name, fit = o.TextScaled, size = o.TextSize,
 				c1 = { c1.R, c1.G, c1.B }, c2 = { c2.R, c2.G, c2.B }, st = st and { st.Color.R, st.Color.G, st.Color.B, st.Thickness } or nil })
+		end
+		-- живые модельки в меню (ViewportFrame): вместо них film.py вклеит готовую иконку
+		if o.ClassName == "ViewportFrame" and o.Name:find(":") then
+			local x, y = map(sw / 2, sh / 2)
+			table.insert(texts, { f = count - 1, pic = o.Name, dark = o.ImageTransparency > 0.1, x = x, y = y, w = sw, h = sh })
 		end
 		local kids = {}
 		for i, k in o:GetChildren() do if k:IsA("GuiObject") then table.insert(kids, { k, k.ZIndex, i }) end end
 		table.sort(kids, function(p, q) return p[2] < q[2] or p[2] == q[2] and p[3] < q[3] end)
+		-- сетка и список: Lune их не раскладывает, считаем сами. Что не влезло в прокрутку, не рисуем
+		local grid, line, pad = o:FindFirstChildOfClass("UIGridLayout"), o:FindFirstChildOfClass("UIListLayout"), o:FindFirstChildOfClass("UIPadding")
+		if grid or line and line.VerticalAlignment.Name == "Bottom" then
+			table.sort(kids, function(p, q) return p[1].LayoutOrder < q[1].LayoutOrder or p[1].LayoutOrder == q[1].LayoutOrder and p[3] < q[3] end)
+			local ox, oy = pad and pad.PaddingLeft.Offset or 0, pad and pad.PaddingTop.Offset or 0
+			local U2, bottom = E.env.UDim2, sh / sc
+			if grid then
+				local cw, ch = grid.CellSize.X.Offset + grid.CellPadding.X.Offset, grid.CellSize.Y.Offset + grid.CellPadding.Y.Offset
+				local cols = math.max(1, math.floor((sw / sc - ox + grid.CellPadding.X.Offset) / cw))
+				for i, k in kids do
+					local x, y = ox + (i - 1) % cols * cw, oy + (i - 1) // cols * ch
+					if y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
+				end
+			else
+				for i = #kids, 1, -1 do local k = kids[i][1]; bottom -= k.Size.Y.Offset + line.Padding.Offset; k.Position = U2.fromOffset(sw / sc - k.Size.X.Offset, bottom); gui(k, map, sw, sh, sc) end
+			end
+			return
+		end
 		for _, k in kids do gui(k[1], map, sw, sh, sc) end
 	end
 	local pg = E.player:FindFirstChild("PlayerGui")
@@ -589,6 +616,106 @@ elseif WHAT == "gate" then
 		local e = EYE == "top" and V3.new(4, far, far * 0.45) or EYE == "side" and V3.new(far * 0.75, 5, far * 0.75) or EYE == "front" and V3.new(0, 1.5, far) or EYE == "below" and V3.new(4, -far * 0.6, far * 0.7) or V3.new(far * 0.35, far * 0.42, far * 0.85)
 		cam.CFrame = CF.lookAt(c + e, c)
 		Fx.Gates.step(1 / 60, c)
+	end)
+elseif WHAT == "mine" then
+	-- настоящая шахта: колодец, руды в стенах строит client/Ores, как в игре. WORLDS=3: какой мир, DEEP=20: глубина
+	local W = E.req(S.Worlds)
+	local wn, deep, half = tonumber(process.env.WORLDS or 1), tonumber(process.env.DEEP or 30), 2
+	local nest = ws
+	for _, name in { "Plots", "Plot1", "Blocks" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+	cells[0] = {}
+	local r = E.Random.new(tonumber(process.env.SEED or 4))
+	for y = 0, 5 do
+		local layer = W.layerAt(wn, deep + 5 - y)
+		for x = -half - 1, half + 1 do for z = -half - 1, half + 1 do
+			local wall = math.abs(x) > half or math.abs(z) > half
+			if (wall or y == 0) and z > -half - 1 then
+				local p = E.env.Instance.new("Part")
+				p.Name, p.Size, p.CFrame, p.Material = "B", V3.new(1, 1, 1) * CELL, CF.new(x * CELL, 997 + y * CELL, z * CELL), layer.mat
+				p.Color = layer.color:Lerp(C3.new(), r:NextNumber() * 0.14)
+				local ore, open = nil, (x == -half - 1 and 1 or 0) + (x == half + 1 and 2 or 0) + (y == 0 and not wall and 8 or 0) + (z == half + 1 and 32 or 0)
+				if r:NextNumber() < 0.3 and open > 0 then ore = W.List[wn].ores[r:NextInteger(1, 5)] end
+				if ore then
+					p.Color = p.Color:Lerp(ore.color, 0.14)
+					p:SetAttribute("ore", ore.id); p:SetAttribute("open", open); p:SetAttribute("k", x * 9 + y * 81 + z + 500)
+					p:AddTag("Ore"); p.Parent = nest
+					local q = p:Clone(); q.Parent = ground
+				else p.Parent = ground end
+			end
+		end end
+	end
+	feet = CF.lookAt(V3.new(3, 1000, 4), V3.new(-8, 1000, 12))
+	cam.FieldOfView = 58
+	run(T0 or 0, T1 or 2, function(t)
+		local c = V3.new(0, 1006, 3)
+		if EYE == "down" then cam.CFrame = CF.lookAt(V3.new(0, 1034, -14), V3.new(0, 1000, 3)) else cam.CFrame = CF.lookAt(V3.new(-2, 1019, -22), c) end
+		Fx.Ores.step(1 / 60, c)
+	end)
+elseif WHAT == "charm" then
+	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake
+	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0)
+	local ev, at = process.env.EV or "snap", V3.new(4, 1002, -6)
+	local arg = ev == "bolt" and { at, at + V3.new(-9, 0, -4), at + V3.new(5, 0, -8), at + V3.new(-3, 0, -13) } or ev == "quake" and { at + V3.new(0, -2, -3), 9 } or at
+	if ev == "heat" then arg = root.CFrame.Position end
+	local fired
+	cam.FieldOfView = 46
+	for _ = 1, 40 do tick(1 / 60) end
+	run(0, T1 or 0.6, function(t)
+		if not fired and t >= 0.05 then fired = true; rig:punch(); Fx.Charms.play(ev, arg, root) end
+		cam.CFrame = CF.lookAt(V3.new(-15, 1010, 6), V3.new(2, 1002, -4))
+	end)
+elseif WHAT == "ui" then
+	-- меню игры с придуманным сохранением: EYE=forge|heroes|dig. Это макет: шрифты, скругления и прокрутка не как в Roblox
+	local Ui = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Ui)
+	local W, R = E.req(S.Worlds), E.req(S.Relics)
+	rig = nil
+	Ui.init(function() end)
+	local ores, heroes = {}, {}
+	for i, o in W.List[1].ores do ores[o.id] = ({ 412, 96, 31, 9, 2 })[i] end
+	for i, o in W.List[2].ores do ores[o.id] = ({ 120, 14, 3, 1, 0 })[i] end
+	for i, h in Heroes.List do heroes[h.id] = { l = 12 + i, s = i % 4, r = { atk = R.List[2].id, hp = R.List[3] and R.List[3].id }, sig = i % 3 == 0 and 0 or i % 3 } end
+	heroes[HERO].sig = tonumber(process.env.SIG or 2)
+	Ui.setState({ coins = 48200, ores = ores, relics = {}, heroes = heroes, equipped = HERO, rolled = true, world = 1, unlocked = 2, best = { 100, 12 }, cleared = 7, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {} })
+	Ui.setDepth(37)
+	if EYE == "forge" or EYE == "heroes" then Ui.toggle(EYE) else
+		for i, o in W.List[1].ores do if i < 5 then Ui.loot(o.id, o.name, o.color:Lerp(C3.new(1, 1, 1), 0.55), 5 - i) end end
+		Ui.charm("count", 4); Ui.charm("verse", 3)
+	end
+	run(0, 0.05, function() Ui.step(1 / 60); cam.CFrame = CF.lookAt(V3.new(0, 1003, 40), V3.new(0, 1003, 0)) end)
+elseif WHAT == "ores" or WHAT == "relics" then
+	-- витрина. Руды: блок породы своего слоя, находка на передней грани. Реликвии: на подставке
+	local Tr, W = E.req(S.Trinkets), E.req(S.Worlds)
+	local ICON, PHONE = process.env.ICON, process.env.TOUCH and Tr.Phone or nil
+	local shelf = E.env.Instance.new("Folder"); shelf.Name = "Shelf"; shelf.Parent = ws
+	rig = nil -- героя в кадре нет
+	local list, cols = {}, 5
+	local FACE = CF.Angles(0, math.pi, 0) -- солнце светит со стороны -Z: витрину ставим к нему лицом
+	if WHAT == "ores" then
+		for w in (process.env.WORLDS or "1,2,3,4,5"):gmatch("%d+") do for _, o in W.List[tonumber(w)].ores do table.insert(list, o) end end
+	else
+		for _, h in Heroes.List do table.insert(list, h) end; cols = ICON and 5 or 5
+	end
+	local STEP = ICON and 6.6 or WHAT == "ores" and 7.4 or 6.6
+	local rows = math.ceil(#list / cols)
+	for i, o in list do
+		local x, y = ((i - 1) % cols - (cols - 1) / 2) * STEP, ((rows - 1) / 2 - (i - 1) // cols) * STEP
+		local at = CF.new(-x, 1003 + y, 0) * FACE
+		if WHAT == "ores" then
+			local layer = W.layerAt(o.world, math.min(99, o.from + 4))
+			if not ICON then
+				local b = E.env.Instance.new("Part"); b.Size, b.CFrame, b.Color, b.Material = V3.new(6, 6, 6), at * CF.new(0, 0, -3), layer.color, layer.mat; b.Parent = shelf
+			end
+			Tr.build(shelf, Tr.ore(o.id, o.color, layer.color), ICON and at * CF.Angles(0.12, -0.2, 0) or at, 1, PHONE)
+		else
+			Tr.build(shelf, Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE)
+		end
+	end
+	print("parts", #shelf:GetDescendants(), "icons", #list, "cols", cols, "rows", rows, "step", STEP)
+	cam.FieldOfView = 8
+	run(0, 0.05, function()
+		local h = rows * STEP / 2 / math.tan(math.rad(4)) * (ICON and 1 or 1.06)
+		local c = V3.new(0, 1003, 0)
+		cam.CFrame = CF.lookAt(c + (ICON and V3.new(0, 0, -h) or V3.new(h * 0.16, h * 0.14, -h)), c)
 	end)
 elseif WHAT == "forms" then
 	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти

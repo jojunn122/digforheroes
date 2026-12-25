@@ -933,8 +933,27 @@ function on.broke(userId, list, coins)
 		if b[3] then
 			local ore = Worlds.Ores[b[3]]
 			Ui.loot(ore.id, ore.name, ore.color:Lerp(Color3.new(1, 1, 1), 0.55), b[4] or 1)
+			Fx.Ores.fly(b[3], b[1], function()
+				local r = rootOf(player)
+				return r and r.Position
+			end)
 			Fx.sound("ore")
 		end
+	end
+end
+-- пассивка именной реликвии: у кого угодно видно эффект, свой значок обновляется отдельно
+function on.charm(userId, ev, a)
+	local who = Players:GetPlayerByUserId(userId)
+	local root = who and rootOf(who)
+	if root and not Fx.Scene.active then
+		Fx.Charms.play(ev, a, root)
+	end
+end
+function on.charmHud(ev, n)
+	if ev == "refund" then
+		cds[n[1]] -= n[2]
+	else
+		Ui.charm(ev, n)
 	end
 end
 function on.worldClear(w)
@@ -1176,6 +1195,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepNpcs(dt, cam)
 	stepLights(cam)
 	Fx.Gates.step(dt, cam.CFrame.Position)
+	Fx.Ores.step(dt, cam.CFrame.Position)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило

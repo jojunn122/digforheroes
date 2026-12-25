@@ -557,8 +557,6 @@ function Mine:get(x, y, z)
 	return c
 end
 
-local studs = { { 1, 0.28, 0.2 }, { 1, -0.25, -0.3 }, { 2, 0.22, -0.24 }, { 2, -0.3, 0.26 }, { 3, 0.26, 0.28 }, { 3, -0.22, -0.2 } }
-
 function Mine:reveal(x, y, z)
 	local c = self:get(x, y, z)
 	if not c or c.part then
@@ -600,17 +598,12 @@ function Mine:reveal(x, y, z)
 	else
 		p = block(nil, Vector3.one * CELL, cf, shade(layer.color, self.rng:NextNumber(0.9, 1.08)), layer.mat)
 		if c.ore then
-			-- бруски насквозь: торчат из граней и смотрятся как вкрапления руды
-			local glow = c.ore.tier >= 3
-			for _, s in studs do
-				local a, u, v = s[1], s[2] * CELL, s[3] * CELL
-				local t = 1 + ((x + y + z + a) % 3) * 0.25
-				local size = a == 1 and Vector3.new(CELL + 0.16, t, t) or a == 2 and Vector3.new(t, CELL + 0.16, t) or Vector3.new(t, t, CELL + 0.16)
-				local off = a == 1 and Vector3.new(0, u, v) or a == 2 and Vector3.new(u, 0, v) or Vector3.new(u, v, 0)
-				local o = block(p, size, cf + off, c.ore.color, glow and Enum.Material.Neon or Enum.Material.Metal)
-				o.CanCollide, o.CanQuery, o.CanTouch, o.CastShadow = false, false, false, false
-			end
+			-- саму находку рисует клиент (client/Ores), сервер говорит только, какая руда и какие стороны открыты.
+			-- Блок чуть окрашен в цвет руды: вдали, где находку не рисуем, она всё равно заметна
+			p.Color = p.Color:Lerp(c.ore.color, 0.14)
 			p:SetAttribute("ore", c.ore.id)
+			p:SetAttribute("open", self:openSides(c))
+			p:AddTag("Ore")
 		end
 	end
 	p.Name = "B"
@@ -619,7 +612,7 @@ function Mine:reveal(x, y, z)
 	c.part = p
 end
 
--- какие стороны блока уже открыты: сумма степеней двойки в порядке NEIGHBORS. По ней клиент рисует двери данжа
+-- какие стороны блока уже открыты: сумма степеней двойки в порядке NEIGHBORS. По ней клиент рисует двери данжа и руду
 function Mine:openSides(c)
 	local sum = 0
 	for i, d in NEIGHBORS do
@@ -641,7 +634,7 @@ function Mine:remove(c)
 		local x, y, z = c.x + d[1], c.y + d[2], c.z + d[3]
 		self:reveal(x, y, z)
 		local n = self:get(x, y, z)
-		if n and n.kind == "gate" and n.part then
+		if n and n.part and (n.kind == "gate" or n.ore) then
 			n.part:SetAttribute("open", self:openSides(n))
 		end
 	end
@@ -669,6 +662,15 @@ function Mine:byKey(k)
 		return nil
 	end
 	local c = self.cells[k]
+	return c and c.part and c or nil
+end
+
+-- блок, который уже видно (не сломан и показан)
+function Mine:seen(x, y, z)
+	if x < 0 or z < 0 or y < 0 or x >= N or z >= N or y > DEEP then
+		return nil
+	end
+	local c = self.cells[key(x, y, z)]
 	return c and c.part and c or nil
 end
 

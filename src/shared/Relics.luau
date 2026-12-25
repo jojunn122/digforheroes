@@ -46,6 +46,49 @@ for w, world in Worlds.List do
 	end
 end
 
+-- ИМЕННЫЕ РЕЛИКВИИ: по одной на героя. Надеть их можно только на своего героя, поэтому в сумку они не попадают:
+-- в профиле у героя лежит одно число sig (уровень, 0 или nil: ещё нет). Каждый уровень куётся из руд следующего мира.
+-- Силы они не дают, только пассивку. Числа по уровням: v. Что именно происходит, считает server/Passives, модели в Trinkets, эффекты в client/Charms.
+Relics.SigMax = 5
+Relics.Sig = {
+	Bozzo = { name = "Snapback Coil", passive = "Rubber Rhythm", color = Color3.fromHex("FFC83D"),
+		text = "Every 5th punch hits x%s and splashes around", v = { 2.5, 2.8, 3.1, 3.5, 4 } },
+	Tazo = { name = "Three-Cut Whetstone", passive = "Flow State", color = Color3.fromHex("FF8A1E"),
+		text = "Keep punching: each punch adds 4%% damage, up to +%s%%", v = { 20, 25, 30, 35, 40 } },
+	Skarn = { name = "Last Encore Box", passive = "Encore", color = Color3.fromHex("7FD8FF"),
+		text = "Every 4th skill gives back %s%% of its cooldown", v = { 50, 55, 60, 65, 70 } },
+	Tilda = { name = "Stormglass", passive = "Static Charge", color = Color3.fromHex("FFE03D"),
+		text = "Every 6 s your punch calls lightning on %s targets", v = { 3, 4, 5, 6, 7 } },
+	Bramble = { name = "Lucky Seed Pouch", passive = "Green Thumb", color = Color3.fromHex("4FCB4A"),
+		text = "%s%% chance of double ore. Every beaten enemy heals you 5%%", v = { 15, 20, 25, 30, 35 } },
+	Rukko = { name = "Ember Mill", passive = "Preheat", color = Color3.fromHex("FF7A1F"),
+		text = "After a skill your punches burn for 4 s: +%s%% damage", v = { 50, 60, 70, 85, 100 } },
+	Brannok = { name = "Caldera Heart", passive = "Living Furnace", color = Color3.fromHex("FF6A1A"),
+		text = "While you fight or dig, everything near you burns: %s%% power every second", v = { 25, 30, 35, 40, 50 } },
+	Selka = { name = "Fourth Moon", passive = "Bent Space", color = Color3.fromHex("B07BFF"),
+		text = "Every 8 s one attack bends past you. %s%% chance to pull out one more ore", v = { 20, 25, 30, 35, 40 } },
+	Hodrek = { name = "Broken Keel", passive = "Aftershock", color = Color3.fromHex("25C7C4"),
+		text = "Every skill strikes the same place again for %s%% damage", v = { 15, 18, 21, 25, 30 } },
+}
+
+-- руды какого мира нужны на уровень level
+function Relics.sigWorld(hero, level)
+	return math.min(hero.world + level - 1, #Worlds.List)
+end
+function Relics.sigCost(hero, level)
+	local ores = Worlds.List[Relics.sigWorld(hero, level)].ores
+	return { { ore = ores[2].id, n = 6 }, { ore = ores[3].id, n = 4 }, { ore = ores[4].id, n = 2 } }
+end
+-- next: показать и число следующего уровня («18 → 21»)
+function Relics.sigText(id, level, next)
+	local d = Relics.Sig[id]
+	local n = tostring(d.v[math.clamp(level, 1, Relics.SigMax)])
+	if next and level > 0 and level < Relics.SigMax then
+		n ..= " → " .. d.v[level + 1]
+	end
+	return string.format(d.text, n)
+end
+
 function Relics.describe(relic)
 	return string.format(Relics.SlotInfo[relic.slot].text, relic.bonus)
 end

@@ -11,6 +11,8 @@ local Relics = require(Shared.Relics)
 local Balance = require(Shared.Balance)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
+local Trinkets = require(Shared.Trinkets)
+local Textures = require(Shared.Textures)
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 
@@ -131,6 +133,36 @@ local function portrait(parent, id, pos, box, opts)
 	return v, rig
 end
 
+local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+-- ИКОНКА руды ("ores", номер руды) или именной реликвии ("relics", герой). Лист картинок загружен: берём его, иначе показываем саму модель
+local function icon(parent, sheet, id, pos, box, dark)
+	local col, row
+	if sheet == "ores" then
+		col, row = Worlds.Ores[id].tier, Worlds.Ores[id].world
+	else
+		local i = Heroes.ById[id].index - 1
+		col, row = i % 5 + 1, i // 5 + 1
+	end
+	local image, at, size = Textures.icon(sheet, col, row)
+	if image then
+		return make("ImageLabel", { Parent = parent, Position = pos, Size = box, BackgroundTransparency = 1, Image = image, ImageRectOffset = at, ImageRectSize = size, ImageColor3 = dark and Color3.new() or Color3.new(1, 1, 1), ImageTransparency = dark and 0.4 or 0 })
+	end
+	local v = make("ViewportFrame", {
+		Name = sheet .. ":" .. id, Parent = parent, Position = pos, Size = box, BackgroundTransparency = 1, Ambient = dark and Color3.new() or Color3.fromRGB(170, 170, 185),
+		LightColor = dark and Color3.new() or Color3.fromRGB(255, 250, 235), LightDirection = Vector3.new(-0.5, -1, -0.8),
+		ImageColor3 = dark and Color3.new() or Color3.new(1, 1, 1), ImageTransparency = dark and 0.4 or 0,
+	})
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 12
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0, 31), Vector3.zero)
+	cam.Parent = v
+	v.CurrentCamera = cam
+	local list = sheet == "ores" and Trinkets.ore(id, Worlds.Ores[id].color) or Trinkets.relic(id)
+	local small = sheet == "ores" and box.X.Offset <= 40 -- мелкой картинке хватает главных деталей
+	Trinkets.build(v, list, CFrame.Angles(sheet == "ores" and 0.12 or 0.18, sheet == "ores" and -0.2 or -0.35, 0), 1, small and (touch and 7 or 10) or sheet == "ores" and Trinkets.Phone + 4 or nil)
+	return v
+end
+
 -------------------------------------------------------------------------------
 local gui = make("ScreenGui", { Name = "DigUi", ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 5 })
 local scale = make("UIScale", {})
@@ -180,7 +212,6 @@ local boostText = label(left, "", 20, off(4, 198), off(190, 56), P.green)
 local boostAt = 0 -- когда пришло состояние: от него считаем оставшееся время
 
 -- Снизу: скиллы
-local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local bar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -170, 1, -16) or UDim2.new(0.5, 0, 1, -16), Size = off(touch and 330 or 440, 96) })
 local skillBtns = {}
 local KEYS = { "Q", "E", "R", "F" }
@@ -200,6 +231,66 @@ skillButton(1, 0)
 skillButton(2, 112)
 skillButton(3, 224)
 skillButton(4, 336)
+-- ЗНАЧОК ПАССИВКИ слева от скиллов: картинка именной реликвии и её счёт. Виден, только если реликвия выкована
+local charm = make("Frame", { Parent = bar, Position = off(-84, 12), Size = off(74, 84), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1, Visible = false }, { corner(14) })
+local charmStroke = stroke(3, nil, true)
+charmStroke.Parent = charm
+local charmText = label(charm, "", 16, off(0, 60), off(74, 22), P.text, CENTER)
+local charmPic, charmId, charmFrom, charmTill
+local function charmSet(text, hot)
+	charmText.Text = text
+	charmText.TextColor3 = hot and P.yellow or P.text
+	charm.BackgroundColor3 = hot and Relics.Sig[charmId].color:Lerp(P.bg, 0.45) or P.bg
+end
+-- что писать, когда ничего не происходит
+local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Rukko = "cold", Selka = "READY" }
+local function charmRest()
+	local v = Relics.Sig[charmId].v[math.clamp(state.heroes[charmId].sig or 1, 1, Relics.SigMax)]
+	charmFrom, charmTill = nil, nil
+	charmSet(REST[charmId] or v .. "%", REST[charmId] == "READY")
+end
+local function charmShow(id, level)
+	charm.Visible = level > 0 and Relics.Sig[id] ~= nil
+	if not charm.Visible or charmId == id then
+		return
+	end
+	charmId = id
+	charmStroke.Color = Relics.Sig[id].color
+	if charmPic then
+		charmPic:Destroy()
+	end
+	charmPic = icon(charm, "relics", id, off(9, 3), off(56, 56))
+	charmRest()
+end
+-- событие от сервера: счёт ударов, разгон, перезарядка
+function Ui.charm(ev, n)
+	if not charm.Visible or not charmId then
+		return
+	end
+	if ev == "count" then
+		charmSet(n .. " / 5", n == 5)
+	elseif ev == "verse" then
+		charmSet(n .. " / 4", n == 4)
+	elseif ev == "flow" then
+		charmSet("+" .. n .. "%", n >= 20)
+		charmFrom, charmTill = "flow", os.clock() + 1.5
+	elseif ev == "wait" or ev == "hot" then
+		charmFrom, charmTill = ev, os.clock() + n
+	end
+end
+local function charmStep()
+	if charmFrom and charm.Visible then
+		local left = charmTill - os.clock()
+		if left <= 0 then
+			charmRest()
+		elseif charmFrom == "hot" then
+			charmSet("HOT " .. math.ceil(left), true)
+		elseif charmFrom == "wait" then
+			charmSet(math.ceil(left) .. " s", false)
+		end
+	end
+end
+
 local autoBtn = button(bar, "AUTO\nOFF", P.card, off(224, 0), off(98, 96), 20, function()
 	Ui.onAuto()
 end)
@@ -237,16 +328,23 @@ function Ui.loot(id, text, color, n)
 	if l and l.o.Parent then
 		l.n += n
 	else
-		l = { n = n, o = label(feed, "", 22, off(0, 0), off(260, 26), color, RIGHT) }
+		-- у руды справа её картинка
+		local ore = Worlds.Ores[id]
+		local row = make("Frame", { Parent = feed, Size = off(260, ore and 36 or 26), BackgroundTransparency = 1 })
+		local o = label(row, "", 22, off(0, 0), UDim2.new(1, ore and -40 or 0, 1, 0), color, RIGHT)
+		if ore then
+			icon(row, "ores", id, UDim2.new(1, -36, 0, 0), off(36, 36))
+		end
+		l = { n = n, o = o, row = row }
 		feedLines[id] = l
 	end
-	l.o.LayoutOrder = feedN
+	l.row.LayoutOrder = feedN
 	l.o.Text = "+" .. fmt(l.n) .. " " .. text
 	l.t = os.clock()
 	local mine = l
 	task.delay(2.2, function()
 		if os.clock() - mine.t > 2.1 then
-			mine.o:Destroy()
+			mine.row:Destroy()
 			if feedLines[id] == mine then
 				feedLines[id] = nil
 			end
@@ -363,7 +461,7 @@ end
 local function drawHeroInfo()
 	local h = Heroes.ById[picked]
 	local e = state.heroes[picked]
-	local sig = picked .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") or "") .. (state.costume and state.costume[picked] and "c" or "")
+	local sig = picked .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
 	if sig == infoSig then
 		return
 	end
@@ -394,15 +492,24 @@ local function drawHeroInfo()
 	for i, slot in Relics.Slots do
 		local info = Relics.SlotInfo[slot]
 		local r = e.r[slot] and Relics.ById[e.r[slot]]
-		local b = button(hInfo, "", r and r.color:Lerp(P.card, 0.5) or P.bg, off(12 + (i - 1) * 81, 238), off(74, 78), 14, function()
+		local b = button(hInfo, "", r and r.color:Lerp(P.card, 0.5) or P.bg, off(94 + (i - 1) * 60, 238), off(54, 78), 14, function()
 			if r then
 				send("unslot", h.id, slot)
 			else
 				Ui.toast("Visit the Relic Smith at the start of the road to craft relics")
 			end
 		end)
-		label(b, info.icon, 28, off(0, 4), off(74, 34), nil, CENTER)
-		label(b, r and "+" .. r.bonus .. "%" or "empty", 16, off(0, 42), off(74, 20), r and P.yellow or P.dim, CENTER)
+		label(b, info.icon, 26, off(0, 4), off(54, 34), nil, CENTER)
+		label(b, r and "+" .. r.bonus .. "%" or "empty", r and r.bonus >= 100 and 13 or 15, off(0, 42), off(54, 20), r and P.yellow or P.dim, CENTER)
+	end
+	-- именная реликвия: крупнее остальных, нажатие рассказывает про пассивку
+	local d, lv = Relics.Sig[h.id], e.sig or 0
+	if d then
+		local b = button(hInfo, "", lv > 0 and d.color:Lerp(P.card, 0.55) or P.bg, off(12, 238), off(76, 78), 14, function()
+			Ui.toast(d.passive .. ": " .. Relics.sigText(h.id, lv) .. (lv == 0 and ". Forge it at the Relic Smith!" or ""), d.color)
+		end)
+		icon(b, "relics", h.id, off(12, 2), off(52, 52), lv == 0)
+		label(b, lv > 0 and "Lv " .. lv or "forge", 15, off(0, 54), off(76, 20), lv > 0 and P.yellow or P.dim, CENTER)
 	end
 	local cost = Balance.levelCost(h.id, e.l)
 	local maxed = e.l >= Balance.levelCap(state.unlocked)
@@ -434,7 +541,7 @@ end
 
 -- КУЗНИЦА
 local fBody = panel("forge", "⚒️ RELIC SMITH", P.orange)
-local fGrid = scroller(fBody, off(0, 0), off(540, 436), off(258, 124))
+local fGrid = scroller(fBody, off(0, 0), off(540, 436), off(258, 130))
 local oGrid = scroller(fBody, off(550, 30), off(278, 406), off(258, 44), off(6, 6))
 label(fBody, "Your ores (tap to sell)", 18, off(554, 0), off(270, 26), P.dim)
 local fSig
@@ -448,8 +555,36 @@ local function canCraft(r)
 	return r.world <= state.unlocked
 end
 
+local function needs(cost)
+	for _, c in cost do
+		if (state.ores[c.ore] or 0) < c.n then
+			return false
+		end
+	end
+	return true
+end
+-- следующий уровень именной реликвии героя: уровень, цена, можно ли ковать. nil: уже максимум
+local function nextSig(id)
+	local e, d = state.heroes[id], Relics.Sig[id]
+	local lv = e and (e.sig or 0) + 1
+	if not e or not d or lv > Relics.SigMax then
+		return nil
+	end
+	local w, cost = Relics.sigWorld(Heroes.ById[id], lv), Relics.sigCost(Heroes.ById[id], lv)
+	return lv, cost, w <= state.unlocked and needs(cost), w
+end
+-- сколько руды есть и сколько нужно, с картинкой
+local function needLine(parent, need, x, y, short)
+	local have = state.ores[need.ore] or 0
+	icon(parent, "ores", need.ore, off(x, y), off(30, 30))
+	label(parent, short and "x" .. need.n or (have > 999 and fmt(have) or have) .. "/" .. need.n, 17, off(x + 32, y + 2), off(short and 26 or 80, 26), have >= need.n and P.text or P.red)
+end
+
 local function drawForge()
-	local sig = tostring(state.unlocked)
+	local sig = tostring(state.unlocked) .. state.equipped
+	for id, e in state.heroes do
+		sig ..= id .. (e.sig or 0)
+	end
 	for id in Worlds.Ores do
 		sig ..= (state.ores[id] or 0) .. ","
 	end
@@ -462,6 +597,32 @@ local function drawForge()
 	fSig = sig
 	clear(fGrid)
 	clear(oGrid)
+	-- сверху именные реликвии: сначала героя, которым играешь, потом остальных
+	for i, h in Heroes.List do
+		local e, d = state.heroes[h.id], Relics.Sig[h.id]
+		if e and d then
+			local lv, cost, can, w = nextSig(h.id)
+			local have = e.sig or 0
+			local c = make("Frame", { Parent = fGrid, BackgroundColor3 = P.card:Lerp(d.color, 0.16), LayoutOrder = h.id == state.equipped and -1000 or -500 + i }, { corner(12), stroke(3, d.color, true) })
+			icon(c, "relics", h.id, off(4, 4), off(58, 58))
+			label(c, d.name, 17, off(64, 5), off(192, 20), d.color:Lerp(Color3.new(1, 1, 1), 0.45))
+			label(c, h.id .. " · " .. d.passive .. (have > 0 and " " .. have or ""), 14, off(64, 24), off(190, 18), P.yellow)
+			label(c, Relics.sigText(h.id, have, true), 13, off(8, 62), off(242, 34), P.text).TextYAlignment = Enum.TextYAlignment.Top
+			if not lv then
+				label(c, "MAX LEVEL", 18, off(8, 96), off(242, 26), P.green, CENTER)
+			elseif w > state.unlocked then
+				label(c, "Next level: open " .. Worlds.List[w].name, 16, off(8, 96), off(242, 26), P.dim, CENTER)
+			else
+				for k, need in cost do
+					needLine(c, need, 4 + (k - 1) * 58, 96, true)
+				end
+				local b = button(c, "", P.orange, off(180, 98), off(72, 26), 14, function()
+					send("sig", h.id)
+				end)
+				setBtn(b, have == 0 and "FORGE" or "UPGRADE", P.orange, can)
+			end
+		end
+	end
 	for _, r in Relics.List do
 		if r.world <= state.unlocked then
 			local info = Relics.SlotInfo[r.slot]
@@ -471,12 +632,9 @@ local function drawForge()
 			label(c, r.name .. ((state.relics[r.id] or 0) > 0 and "  x" .. state.relics[r.id] or ""), 19, off(54, 6), off(200, 22))
 			label(c, Relics.describe(r), 16, off(54, 28), off(200, 20), P.green)
 			for i, need in r.cost do
-				local ore = Worlds.Ores[need.ore]
-				local have = state.ores[need.ore] or 0
-				make("Frame", { Parent = c, Position = off(12, 58 + (i - 1) * 28), Size = off(16, 16), BackgroundColor3 = ore.color, Rotation = 45 }, { stroke(2, nil, true) })
-				label(c, have .. "/" .. need.n, 17, off(38, 53 + (i - 1) * 28), off(100, 26), have >= need.n and P.text or P.red)
+				needLine(c, need, 10, 54 + (i - 1) * 36)
 			end
-			local b = button(c, "", P.orange, off(140, 66), off(106, 46), 20, function()
+			local b = button(c, "", P.orange, off(140, 74), off(106, 46), 20, function()
 				send("craft", r.id)
 			end)
 			setBtn(b, "CRAFT", P.orange, can)
@@ -487,7 +645,7 @@ local function drawForge()
 			local n = state.ores[ore.id] or 0
 			if n > 0 then
 				local b = make("TextButton", { Parent = oGrid, Text = "", BackgroundColor3 = P.card, LayoutOrder = -wi * 10 + ore.tier }, { corner(10) })
-				make("Frame", { Parent = b, Position = off(14, 13), Size = off(18, 18), BackgroundColor3 = ore.color, Rotation = 45 }, { stroke(2, nil, true) })
+				icon(b, "ores", ore.id, off(3, 2), off(40, 40))
 				label(b, ore.name .. " x" .. fmt(n), 17, off(44, 0), off(140, 44))
 				label(b, "💰" .. fmt(n * Balance.orePrice(ore)), 16, off(170, 0), off(82, 44), P.yellow, RIGHT)
 				b.Activated:Connect(function()
@@ -670,6 +828,7 @@ function Ui.render()
 	if e then
 		powerText.Text = fmt(Balance.power(state.equipped, e))
 		layoutBar(#Heroes.ById[state.equipped].skills)
+		charmShow(state.equipped, e.sig or 0)
 		for i, sk in Heroes.ById[state.equipped].skills do
 			skillBtns[i].name.Text = sk.name
 			skillBtns[i].b.BackgroundColor3 = Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
@@ -684,6 +843,9 @@ function Ui.render()
 				craft = true
 			end
 		end
+	end
+	if e and select(3, nextSig(state.equipped)) then
+		craft = true
 	end
 	-- «!» над NPC: можно скрафтить лучше или открыт новый мир
 	Ui.alerts.smith = craft
@@ -948,6 +1110,7 @@ function Ui.hide(on)
 end
 
 function Ui.step(dt)
+	charmStep()
 	for _, pose in spinning do
 		pose(dt)
 	end

@@ -6,16 +6,17 @@ end
 
 local Heroes = {}
 
+-- base: сила героя 1 уровня. Каждая ступень примерно на 30% сильнее прошлой: редкий герой заметно лучше, но не проходит мир за три минуты
 Heroes.Rarities = {
 	{ name = "Common", color = c("B8C0CC"), base = 5, weight = 55 },
-	{ name = "Rare", color = c("4BA3FF"), base = 8, weight = 26 },
-	{ name = "Super Rare", color = c("35D6A0"), base = 13, weight = 11 },
-	{ name = "Epic", color = c("B45CFF"), base = 21, weight = 5 },
-	{ name = "Legendary", color = c("FFB020"), base = 34, weight = 2.2 },
-	{ name = "Mythic", color = c("FF3D6E"), base = 55, weight = 0.6 },
-	{ name = "Secret", color = c("F4F4F4"), base = 90, weight = 0.16 },
-	{ name = "Galactic", color = c("6A5CFF"), base = 150, weight = 0.03 },
-	{ name = "GODLIUS", color = c("FFE95C"), base = 260, weight = 0.01 },
+	{ name = "Rare", color = c("4BA3FF"), base = 6.5, weight = 26 },
+	{ name = "Super Rare", color = c("35D6A0"), base = 8.5, weight = 11 },
+	{ name = "Epic", color = c("B45CFF"), base = 11, weight = 5 },
+	{ name = "Legendary", color = c("FFB020"), base = 14, weight = 2.2 },
+	{ name = "Mythic", color = c("FF3D6E"), base = 18, weight = 0.6 },
+	{ name = "Secret", color = c("F4F4F4"), base = 23, weight = 0.16 },
+	{ name = "Galactic", color = c("6A5CFF"), base = 30, weight = 0.03 },
+	{ name = "GODLIUS", color = c("FFE95C"), base = 40, weight = 0.01 },
 }
 
 Heroes.Elements = {

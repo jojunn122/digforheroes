@@ -1,4 +1,6 @@
 -- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида, live|x, герой (по желанию: в игре остаётся только он)
+-- START=3: начать сразу с мира 3, герой с потолком уровня прошлого мира, его реликвиями и STARS звёздами (по умолчанию как номер мира).
+-- DEPTH=0: выйти сразу, как пройден мир, с которого начали.
 -- live: грубая модель живого игрока. Числа в LIVE - это предположение, на людях их не мерили.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -6,6 +8,7 @@ local V3, CF = roblox.Vector3, roblox.CFrame
 local E = require("./env")
 CF = E.CF
 local LIMIT, DODGE = tonumber(process.args[1]) or 600, process.args[2] ~= "nododge"
+local lost = 0 -- поражений подряд: после двух живой игрок ломает вход и копает дальше, а не бьётся в ту же стену
 local LIVE = process.args[5] == "live" and {
 	dig = 0.65, -- доля времени, когда игрок копает, а не ходит и не смотрит по сторонам
 	skill = 1.5, -- раз в столько секунд вспоминает про скиллы
@@ -20,6 +23,15 @@ local game = E.load("DigForHeroes.rbxl")
 if process.args[6] then
 	local L = E.req(game.ReplicatedStorage.Shared.Heroes).List
 	for i = #L, 1, -1 do if L[i].id ~= process.args[6] then table.remove(L, i) end end
+end
+local START = tonumber(process.env.START)
+if START then
+	local Sh = game.ReplicatedStorage.Shared
+	local id, r = process.args[6] or "Bozzo", {}
+	for _, slot in E.req(Sh.Relics).Slots do r[slot] = START > 1 and slot .. (START - 1) or nil end
+	local best = { 0, 0, 0, 0, 0 }; for i = 1, START - 1 do best[i] = 100 end
+	E.saved = { rolled = true, world = START, unlocked = START, best = best, cleared = START > 1 and 9 or 0, equipped = id,
+		heroes = { [id] = { l = START > 1 and E.req(Sh.Balance).levelCap(START - 1) or 1, s = tonumber(process.env.STARS) or math.min(START, 5), r = r, sig = START > 1 and START - 1 or nil } } }
 end
 E.run(game.ServerScriptService.Server.Main)
 -- стен арены в имитации нет: бот сам держится внутри, как держала бы стена
@@ -38,8 +50,10 @@ local function click(text)
 	end
 	return false
 end
-assert(click("SUMMON YOUR HERO"), "no summon button"); run(12)
-assert(click("START DIGGING"), "no start button")
+if not START then
+	assert(click("SUMMON YOUR HERO"), "no summon button"); run(12)
+	assert(click("START DIGGING"), "no start button")
+end
 local autoOn = false
 local setAuto = Ui.setAuto
 function Ui.setAuto(on) autoOn = on; setAuto(on) end
@@ -57,11 +71,12 @@ local zones = {}
 E.sig(S.S2C, "OnClientEvent"):Connect(function(k, a, b, c, d, e, f)
 	if k == "dCast" then local last = 0; for _, sh in b do last = math.max(last, sh.t or 0) end; table.insert(zones, { b, E.now + f + last, E.now + (LIVE and LIVE.react or 0) }) end
 	if k == "dStart" then arena = a.center end
-	if k == "dEnd" then if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
+	if k == "dEnd" then lost = a and 0 or lost + 1; if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
+	if k == "worldClear" and process.env.DEPTH and a >= (START or 1) then LIMIT = E.now end
 	if k == "worldClear" then print(string.format("=== %.0fs (%.1f min) WORLD %d CLEAR", E.now, E.now / 60, a)) end
 end)
 local dbg
-local nextThink, lastLog, lost = 0, -1, 0
+local nextThink, lastLog = 0, -1
 local wall, nextW = os.clock(), 0
 while E.now < LIMIT do
 	if process.args[3] == "prof" and E.now > nextW then nextW = E.now + 50; print(string.format('   [wall %.1f sim %.0f queue %d inst %d rigs %d fx %d blocks %d]', os.clock() - wall, E.now, #E.q, #game.Workspace:GetDescendants(), #game.Workspace.Rigs:GetChildren(), #game.Workspace.Fx:GetChildren(), #game.Workspace.Plots.Plot1.Blocks:GetChildren())) end
@@ -112,11 +127,11 @@ while E.now < LIMIT do
 		if not inD then
 			local pw, need = B.power(s.equipped, s.heroes[s.equipped]), 0
 			for _, l in gui:GetDescendants() do if l:IsA("TextLabel") and l.Text:find("Recommended") and vis(l) then local n, u = l.Text:match("Recommended ([%d%.]+)(%a*)"); need = tonumber(n) * (({ K = 1e3, M = 1e6 })[u] or 1) end end
-			if pw < need * 0.45 and click("BREAK IT") then run(0.4) elseif need > 0 and click("ENTER") then run(0.4) end
+			if (pw < need * 0.45 or lost >= 2 and pw < need * 1.1) and click("BREAK IT") then lost = 0; run(0.4) elseif need > 0 and click("ENTER") then run(0.4) end
 			if click("FLY THERE") then run(1); if not autoOn then Ui.onAuto() end end
 			local eq = s.equipped
 			local bestId, bp = eq, 0
-			for id, e in s.heroes do local p = H.rarity(id).base * (1 + 0.3 * e.s) * (id == eq and 1.7 or 1); if p > bp then bestId, bp = id, p end end
+			for id, e in s.heroes do local p = H.rarity(id).base * (1 + B.StarPower * e.s) * (id == eq and 1.7 or 1); if p > bp then bestId, bp = id, p end end
 			if bestId ~= eq then S.C2S:FireServer("equip", bestId) end
 			S.C2S:FireServer("level", bestId, "max"); S.C2S:FireServer("best", bestId)
 			-- крафт только у Кузнеца: бот подходит к нему на миг и возвращается
@@ -127,9 +142,15 @@ while E.now < LIMIT do
 				local e = s.heroes[bestId]; local cur = e.r[r.slot] and R.ById[e.r[r.slot]].bonus or 0
 				if ok and r.bonus > cur then table.insert(want, r.id) end
 			end
+			do
+				local h, lv = H.ById[bestId], (s.heroes[bestId].sig or 0) + 1
+				local ok = not process.env.NOSIG and R.Sig[bestId] and lv <= R.SigMax and R.sigWorld(h, lv) <= s.unlocked
+				for _, c in ok and R.sigCost(h, lv) or {} do if (s.ores[c.ore] or 0) < c.n then ok = false end end
+				if ok then table.insert(want, "sig:" .. bestId) end
+			end
 			if #want > 0 and not E.player:GetAttribute("InDungeon") then
 				local back = root.CFrame; root.CFrame = game.Workspace.Street.Npcs.smith.CFrame + V3.new(0, 0, 3)
-				for _, id in want do S.C2S:FireServer("craft", id) end
+				for _, id in want do local h = id:match("^sig:(.+)"); S.C2S:FireServer(h and "sig" or "craft", h or id) end
 				print(string.format("  %5.0fs craft %s", E.now, table.concat(want, ",")))
 				run(0.2); root.CFrame = back
 				if LIVE then restUntil = E.now + LIVE.walk end

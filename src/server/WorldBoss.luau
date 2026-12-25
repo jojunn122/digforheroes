@@ -338,6 +338,9 @@ function WB:hurt(key, frac, push)
 	if not pl or not pl.alive or self.time < pl.safe then
 		return
 	end
+	if self.hooks.guard and self.hooks.guard(key) then
+		return -- именная реликвия Selka: удар прошёл мимо
+	end
 	local dmg = pl.max * frac
 	pl.hitAt = self.time
 	pl.hp = math.max(0, pl.hp - dmg)
@@ -372,6 +375,11 @@ function WB:hurtMob(key, m, dmg)
 	if m.hp <= 0 then
 		m.alive = false
 		self.mobs[m.id] = nil
+		local pl, heal = self.players[key], m ~= self.boss and self.hooks.heal and self.hooks.heal(key) or 0
+		if pl and heal > 0 then
+			pl.hp = math.min(pl.max, pl.hp + pl.max * heal)
+			self.hooks.send(key, "dHp", pl.hp, pl.max)
+		end
 		if m == self.boss then
 			self:win()
 		end

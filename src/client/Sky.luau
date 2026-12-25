@@ -155,7 +155,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			bands[i] = put(Light.hoop("solid", { bright = 1.3 }))
 		end
 		for i = 1, many(6, 3) do
-			cracks[i] = { a = put(Light.line("solid", { bright = 1.8, z = 0.3 })), b = put(Light.line("solid", { bright = 1.8, z = 0.3 })), till = 0 }
+			cracks[i] = { a = put(Light.line("solid", { bright = 1.8, z = 0.3 })), b = put(Light.line("solid", { bright = 1.8, z = 0.3 })), till = -1 }
 		end
 		local function ball(o, p, r, tr)
 			o.q.Size, o.q.CFrame, o.q.Transparency = Vector3.one * math.max(0.05, r * 2), CF(p), tr

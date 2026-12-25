@@ -204,10 +204,11 @@ roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then 
 roblox.implementMethod("Trail", "Clear", function() end)
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
 -- теги ставит сама Lune (part:AddTag), а списка по тегу у неё нет: ищем среди блоков делянок, раз за шаг
-local tagged, taggedAt = nil, nil
+local tags = {} -- [тег] = { at, list }
 roblox.implementMethod("CollectionService", "GetTagged", function(_, name)
-	if taggedAt ~= E.now then
-		tagged, taggedAt = {}, E.now
+	local tagged = tags[name] and tags[name].at == E.now and tags[name].list
+	if not tagged then
+		tagged = {}; tags[name] = { at = E.now, list = tagged }
 		local plots = E.game:GetService("Workspace"):FindFirstChild("Plots")
 		for _, plot in plots and plots:GetChildren() or {} do
 			local f = plot:FindFirstChild("Blocks")

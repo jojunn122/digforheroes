@@ -122,17 +122,21 @@ function B.absDepth(world, y)
 end
 
 B.BaseHp = 40
-B.Growth = 1.036 -- прочность растёт на 3.6% с каждым метром: поздние миры заметно длиннее
+-- Прочность растёт на 3.2% с метром, к ядру в 23 раза. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
+-- в новом мире первые метры снова идут легко, дно снова тяжёлое. WorldStep подобран под рост героя за мир (уровни, реликвии: примерно в 10 раз),
+-- поэтому поздние миры длиннее, но проходимы любым героем
+B.Growth = 1.032
+B.WorldStep = 13
 
 function B.rawHp(world, y)
-	return B.BaseHp * B.Growth ^ B.absDepth(world, y)
+	return B.BaseHp * B.WorldStep ^ (world - 1) * B.Growth ^ y
 end
 
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет, поэтому это чистая длина мира:
 -- хочешь мир длиннее, увеличь его число. Первые ToughFrom метров первого мира обычные, к ToughFull метрам множитель полный.
-B.Tough = { 3.2, 2.7, 3.2, 3.5, 4 }
+B.Tough = { 3.4, 6, 6.5, 10, 8 }
 B.ToughFrom = 5
-B.ToughFull = 30
+B.ToughFull = 40
 
 function B.tough(world, y)
 	local k = B.Tough[world]
@@ -167,17 +171,35 @@ function B.bonus(entry, slot)
 	return relic and relic.bonus / 100 or 0
 end
 
+B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
 function B.power(id, entry)
 	local base = Heroes.rarity(id).base
-	return base * 1.07 ^ (entry.l - 1) * (1 + 0.3 * entry.s) * (1 + B.bonus(entry, "atk"))
+	return base * 1.07 ^ (entry.l - 1) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk"))
 end
 
 function B.skillDamage(id, entry, i)
 	return B.power(id, entry) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill"))
 end
 
+-- СКИЛЛЫ ПРОТИВ БЛОКОВ. У редких героев скиллы огромные и ломают десятки блоков за раз, поэтому по породе они бьют слабее (доля урона по редкости).
+-- По мобам и боссам урон полный, удар рукой тоже полный
+B.Dig = { 1, 1, 1, 1, 0.58, 0.29, 0.27, 0.25, 0.24 }
+function B.digDamage(id, entry, i)
+	return B.skillDamage(id, entry, i) * B.Dig[Heroes.ById[id].rarity]
+end
+
 function B.maxHp(id, entry)
 	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + 0.012 * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
+end
+
+-- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
+B.Join = 0.6
+function B.joinLevel(heroes)
+	local best = 1
+	for _, e in heroes do
+		best = math.max(best, e.l)
+	end
+	return math.max(1, math.floor(best * B.Join))
 end
 
 -- потолок уровня растёт с каждым открытым миром
@@ -185,8 +207,9 @@ function B.levelCap(unlocked)
 	return 5 + 25 * unlocked
 end
 
+-- цена подобрана так, чтобы уровни росли до самого низа мира, а не упирались в потолок на середине
 function B.levelCost(id, l)
-	return math.ceil(20 * Heroes.ById[id].rarity ^ 1.3 * 1.11 ^ (l - 1))
+	return math.ceil(50 * Heroes.ById[id].rarity ^ 0.8 * 1.11 ^ (l - 1))
 end
 
 -- ЧЕМ ГЛУБЖЕ, ТЕМ РЕЖЕ ДАНЖ (в смысле редкости). Удача растёт ровно от поверхности мира до ядра, с каждым миром ещё чуть выше.
@@ -200,7 +223,7 @@ end
 
 -- сколько силы советуем для данжа: в 10 раз больше с каждым миром
 function B.recommended(world, y)
-	return 11 * 1.0233 ^ B.absDepth(world, y)
+	return 8 * 1.0233 ^ B.absDepth(world, y)
 end
 
 -- то же, но с учётом редкости босса: это число видит игрок

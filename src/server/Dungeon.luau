@@ -119,6 +119,9 @@ function Dungeon:hurtPlayer(dmg)
 	if self.done or self.hp <= 0 or os.clock() < (self.safeUntil or 0) then
 		return
 	end
+	if self.o.guard and self.o.guard() then
+		return -- именная реликвия Selka: удар прошёл мимо
+	end
 	self.hp = math.max(0, self.hp - dmg)
 	self.o.send("dHp", self.hp, self.maxHp, dmg)
 	if self.hp <= 0 then
@@ -139,6 +142,11 @@ function Dungeon:hurtMob(m, dmg)
 	if m.hp <= 0 then
 		m.alive = false
 		self.mobs[m.id] = nil
+		local heal = m ~= self.boss and self.o.heal and self.o.heal() or 0
+		if heal > 0 and self.hp > 0 then
+			self.hp = math.min(self.maxHp, self.hp + self.maxHp * heal)
+			self.o.send("dHp", self.hp, self.maxHp)
+		end
 		if m == self.boss then
 			self:finish(true)
 		elseif next(self.mobs) == nil then

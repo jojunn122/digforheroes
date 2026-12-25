@@ -117,6 +117,7 @@ static void shade(Part *p, V n, V dd, V ls, V wp, float *day, Lamp *A, int nl, f
 	}
 	*pr = r; *pg = g; *pb = b; *pa = a; *pe = e;
 }
+static float SKY[3] = { -1, 0, 0 }; // SKY=0,0,0: ровный фон вместо неба (иконки)
 static int SS = 1; // во сколько раз крупнее рисуем, потом усредняем: ровные края
 static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	int w0 = W, h0 = H; W *= SS; H *= SS;
@@ -267,6 +268,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 			left -= a * (1 - q->le);
 		}
 		float y = (float)(i / W) / H, hz = day[7]; r += ((0.42f + 0.2f * y) * (1 - hz) + day[4] * hz) * left; g += ((0.62f + 0.18f * y) * (1 - hz) + day[5] * hz) * left; b += ((0.86f + 0.06f * y) * (1 - hz) + day[6] * hz) * left;
+		if (SKY[0] >= 0) { float w = left; float y2 = (float)(i / W) / H; r += (SKY[0] - ((0.42f + 0.2f * y2) * (1 - hz) + day[4] * hz)) * w; g += (SKY[1] - ((0.62f + 0.18f * y2) * (1 - hz) + day[5] * hz)) * w; b += (SKY[2] - ((0.86f + 0.06f * y2) * (1 - hz) + day[6] * hz)) * w; }
 		img[i * 3] = r; img[i * 3 + 1] = g; img[i * 3 + 2] = b; free(c->f);
 	}
 	free(cells);
@@ -301,7 +303,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	free(img); free(em); free(e2);
 }
 int main(int c, char **v) {
-	if (c < 4) return 1; if (getenv("SS")) SS = atoi(getenv("SS"));
+	if (c < 4) return 1; if (getenv("SS")) SS = atoi(getenv("SS")); if (getenv("SKY")) sscanf(getenv("SKY"), "%f,%f,%f", SKY, SKY + 1, SKY + 2);
 	char side[4096]; snprintf(side, sizeof side, "%s.mesh", v[1]); loadMeshes(side); if (getenv("TEX")) loadTex(getenv("TEX"));
 	FILE *f = fopen(v[1], "rb"); int W = atoi(v[2]), H = atoi(v[3]);
 	fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f); float *buf = malloc(n); if (fread(buf, 1, n, f) != n) return 2; fclose(f);

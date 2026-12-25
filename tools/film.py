@@ -35,8 +35,24 @@ for t in json.load(open(raw + ".json")):
 FONTS = "/usr/share/fonts/truetype/"
 def font(name, size):
     f = "freefont/FreeSerifBold.ttf" if name in ("Merriweather", "Garamond", "Antique", "Bodoni", "Fondamento") else "dejavu/DejaVuSans-Bold.ttf"
-    return ImageFont.truetype(FONTS + f, max(6, int(size)))
+    return ImageFont.truetype(FONTS + f, max(6, int(size)), layout_engine=ImageFont.Layout.BASIC)
+ICONS = {}
+def icon(name):
+    # "ores:gold" или "relics:Bozzo": кусок листа из assets/icons, порядок как в Textures.icon
+    sheet, key = name.split(":")
+    if not ICONS:
+        root = os.path.dirname(here)
+        ICONS.update(json.loads(subprocess.run(["lune", "run", "tests/names.luau"], cwd=root, stdout=subprocess.PIPE, text=True).stdout))
+    i = ICONS[sheet].index(key)
+    x, y = i % 5 * 204, i // 5 * 204
+    return Image.open(os.path.join(os.path.dirname(here), "assets/icons", sheet + ".png")).crop((x, y, x + 204, y + 204))
 def write(im, t):
+    if "pic" in t:
+        p = icon(t["pic"]).resize((max(1, int(t["w"])), max(1, int(t["h"]))), Image.LANCZOS)
+        if t["dark"]:
+            p = Image.composite(Image.new("RGBA", p.size, (0, 0, 0, 150)), Image.new("RGBA", p.size), p.getchannel("A"))
+        im.paste(p, (int(t["x"] - p.width / 2), int(t["y"] - p.height / 2)), p)
+        return
     s = t["s"] if t["n"] < 0 else t["s"][: t["n"]]
     if not s.strip():
         return
@@ -45,6 +61,25 @@ def write(im, t):
     full = f.getlength(t["s"])
     if t["fit"] and full > t["w"]:
         size *= t["w"] / full; f = font(t["font"], size); full = f.getlength(t["s"])
+    if t.get("wrap") and not t["fit"] and t["a"] == 0:
+        # строки меню: перенос по словам и выравнивание, как в Roblox
+        lines = []
+        for para in s.split("\n"):
+            cur = ""
+            for word in para.split(" "):
+                if cur and f.getlength(cur + " " + word) > t["w"]:
+                    lines.append(cur); cur = word
+                else:
+                    cur = (cur + " " + word).strip()
+            lines.append(cur)
+        dr = ImageDraw.Draw(im); lh = size * 1.05; st = t.get("st")
+        y = t["y"] - t["h"] / 2 if t["ay"] == "Top" else t["y"] + t["h"] / 2 - lh * len(lines) if t["ay"] == "Bottom" else t["y"] - lh * len(lines) / 2
+        c = tuple(int(255 * max(0, min(1, v))) for v in t["c1"])
+        for i, line in enumerate(lines):
+            lw = f.getlength(line)
+            x = t["x"] - t["w"] / 2 if t["ax"] == "Left" else t["x"] + t["w"] / 2 - lw if t["ax"] == "Right" else t["x"] - lw / 2
+            dr.text((x, y + i * lh), line, font=f, fill=c, stroke_width=int(min(st[3], size / 9)) if st else 0, stroke_fill=tuple(int(v * 255) for v in st[:3]) if st else None)
+        return
     w, h = int(full + 40), int(size * 1.6)
     if w < 2 or h < 2 or w > 4000:
         return
