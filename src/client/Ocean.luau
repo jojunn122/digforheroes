@@ -393,20 +393,20 @@ return function(Fx, kit)
 		local jets = {}
 		-- ЗАВЕСЫ: сама масса воды, как водопад. Каждая колонка взлетает и падает в свой миг, цвет идёт узкими струями сверху вниз
 		local veils = {}
-		for l, q in LOW and { { -0.04, 1, 0, 1 }, { 0.12, 0.34, 0.02, 0.5 } } or { { -0.08, 1, 0.04, 1 }, { 0.03, 0.66, 0, 0.72 }, { 0.15, 0.22, 0, 0.42 } } do
-			local wide, fine, lane, fold = noise(NU + 1, 7), noise(NU + 1), noise(NU + 1), noise(NU + 1, 2)
+		for l, q in LOW and { { -0.04, 1, 0, 1 }, { 0.12, 0.34, 0.02, 0.5 } } or { { -0.08, 1, 0.04, 1 }, { 0.03, 0.62, 0, 0.72 }, { 0.14, 0.15, 0, 0.42 } } do
+			local wide, fine, lane, fold = noise(NU + 1, 9), noise(NU + 1, 2), noise(NU + 1, 1), noise(NU + 1, 3)
 			local e = { v = #pos, z = q[1], cols = {}, hang = q[4] } -- hang: ближние падают раньше и не закрывают дальнюю стену
 			for i = 0, NU do
 				local u, tone = i / NU * 2 - 1, 0.5 + 0.5 * lane[i + 1]
 				e.cols[i] = {
-					u = u, high = q[2] * max(0, 1 - abs(u) ^ 2.6) ^ 0.7 * (0.8 + 0.13 * wide[i + 1] + 0.12 * fine[i + 1] * abs(fine[i + 1])), at = q[3] + 0.13 * abs(u) + 0.012 * fine[(i * 7) % NU + 1],
+					u = u, high = q[2] * max(0, 1 - abs(u) ^ 2.6) ^ 0.7 * (0.78 + 0.07 * wide[i + 1] + 0.03 * fine[i + 1]), at = q[3] + 0.13 * abs(u) + 0.012 * fine[(i * 7) % NU + 1],
 					fold = 0.022 * fold[i + 1], ph = 2 * wide[(i * 3) % NU + 1] + l,
 				}
 				for j = 0, NV do
 					local v = j / NV
-					local white = 0.55 * ss(0.62, 1, tone) * (0.35 + 0.65 * v) + 0.5 * ss(0.8, 1, v) + 0.3 * (1 - ss(0, 0.12, v))
+					local white = 0.5 * ss(0.55, 1, tone) * (0.35 + 0.65 * v) + 0.2 * ss(0.7, 1, v) + 0.45 * (1 - ss(0, 0.16, v))
 					table.insert(pos, V(u, v, 0))
-					table.insert(col, DEEP:Lerp(BLUE, 0.35 + 0.65 * tone):Lerp(LIGHT, 0.75 * tone * v):Lerp(FOAM, min(0.85, white)))
+					table.insert(col, DEEP:Lerp(BLUE, 0.35 + 0.65 * tone):Lerp(LIGHT, 0.75 * tone * v):Lerp(FOAM, min(0.9, white)))
 					if i > 0 and j > 0 then
 						local a = e.v + (i - 1) * (NV + 1) + j
 						strip(tri, a, a + NV + 1, a + 1, a + NV + 2)
@@ -544,6 +544,14 @@ return function(Fx, kit)
 				em:SetPosition(ids[e.v + 4], (p - V(0, tall, 0)):Max(lo):Min(hi) - mid)
 			end
 			return t > rush + hang * 1.45
+		end
+		-- верх завесы l над точкой x (от -1 до 1), в долях высоты: по нему идёт водяная пыль
+		function w.top(l, x)
+			local e = burst.veils[l]
+			local c = e.cols[math.clamp(floor((x + 1) / 2 * NU + 0.5), 0, NU)]
+			local u = max(0, t - c.at)
+			local slow = 1 - exp(-u * 1.7)
+			return V(x * (0.5 + 0.34 * min(1, t * 2.5)) * (1 + 0.3 * slow), max(0, arc(u, rush, hang * e.hang)) * c.high, e.z + (0.14 + away * 0.05) * slow)
 		end
 		function w.put(i, cf, s)
 			place(burst, i, cf, s)

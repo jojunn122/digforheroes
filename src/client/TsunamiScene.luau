@@ -182,13 +182,13 @@ return function(Fx, part, FLOOR)
 				end
 				e.q.CFrame = CF(e.p) * e.r
 			else
-				local y = e.far < 4 and 0 or hop(e.at, FLOOR, T, 1.3, 34, 4.5) + hop(e.at, FLOOR, T - S.TsuBrace, 0.7, 34, 4.5) + hop(e.at, CRASH, hit, 2, 90, 9)
+				local y = e.far < 4 and 0 or hop(e.at, FLOOR, T, 1.3, 34, 4.5) + hop(e.at, FLOOR, T - S.TsuStomp, 0.8, 34, 4.5) + hop(e.at, FLOOR, T - S.TsuBrace, 1.3, 34, 4.5) + hop(e.at, CRASH, hit, 2, 90, 9)
 				if e.far >= 4 then
 					for i = 0, 3 do
 						y += hop(e.at, FLOOR, punch - 0.26 * i, (e.z < 0 and 1.2 or 4.5) * (1 - 0.22 * i), 46, 5)
 					end
 					-- пока он сжимает кулаки, камень мелко дрожит
-					y += 0.16 * ss(S.TsuBrace, S.TsuPunch, T) * (punch < 0 and 1 or 0) * math.sin(t * 60 + e.far * 3)
+					y += 0.26 * ss(S.TsuBrace, S.TsuPunch, T) * (punch < 0 and 1 or 0) * math.sin(t * 60 + e.far * 3)
 				end
 				local sunk = e.z >= 2 and 7 * math.max(0, hit - 0.7 - 0.12 * (4 - e.z)) ^ 2 or 0
 				e.q.CFrame = CF(e.at + UP * (y + (e.at.X - FLOOR.X) * a + (e.at.Z - FLOOR.Z) * b - sunk)) * ANG(-b - 0.05 * math.min(6, sunk), 0, a)

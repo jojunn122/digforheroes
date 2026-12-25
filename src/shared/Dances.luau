@@ -904,43 +904,46 @@ return function(Rig, tools)
 	-- правая рука ведёт, левая догоняет, остров качает его, хлопок, ударная волна тащит назад, выдернул бисенто, повернулся спиной к взрыву, удар пятой древка.
 	function DANCES.tsunami(w, _, self)
 		local out, brace, hit, rise, crash = w + S.TsuOut, w + S.TsuBrace, w + S.TsuPunch, w + S.TsuRise, w + S.TsuHit
-		local turn, staff = crash + S.TsuTurn, crash + S.TsuStaff
+		local turn, staff, stomp = crash + S.TsuTurn, crash + S.TsuStaff, w + S.TsuStomp
 		-- обе руки одинаково: a вперёд, side в сторону, bend локоть, roll внутрь
 		local function both(o, a, side, bend, roll)
 			o.aR, o.aL, o.oR, o.oL, o.eR, o.eL, o.iR, o.iL = a, a, side, side, bend, bend, roll or 0, roll or 0
 			o.heat = o.heat or 1
 			return o
 		end
-		local slam = { y = -0.58, z = -0.1, lean = 0.56, tw = 0.34, head = -0.12, aR = 0.95, oR = 0.35, eR = 0.25, aL = -0.7, oL = 0.9, eL = 0.5, lL = 0.62, kL = 0.35, sL = 0.3, lR = -0.45, kR = 0.3, sR = 0.3, heat = 0.8 }
-		local fists = both({ y = -0.6, lean = 0.42, head = -0.24, sL = 0.52, sR = 0.52, kL = 0.3, kR = 0.3 }, 0.78, 0.02, 1.75, 0.95)
-		local tear = both({ y = -0.12, z = 0.08, lean = -0.44, head = 0.34, sL = 0.56, sR = 0.56 }, -0.05, 1.78, 0, 0)
+		local slam = { y = -0.68, z = -0.22, lean = 0.76, tw = 0.52, head = -0.2, aR = 0.98, oR = 0.3, eR = 0.15, aL = -1.05, oL = 1.05, eL = 0.4, lL = 0.78, kL = 0.5, sL = 0.34, lR = -0.6, kR = 0.35, sR = 0.34, heat = 0.8 }
+		local fists = both({ y = -0.66, lean = 0.48, head = -0.28, sL = 0.6, sR = 0.6, kL = 0.34, kR = 0.34 }, 0.78, 0.02, 1.75, 0.95)
+		local tear = both({ y = -0.06, z = 0.16, lean = -0.46, head = -0.02, sL = 0.66, sR = 0.66 }, -0.2, 1.86, 0, 0)
 		local clap = both({ y = -0.56, z = -0.25, lean = 0.6, head = -0.3, lL = 0.6, kL = 0.4, sL = 0.34, lR = -0.6, kR = 0.2, sR = 0.34 }, 1.5, -0.22, 0.4, 0.8)
 		local proud = { y = 0.02, yaw = -PI, lean = -0.16, head = 0.12, tw = 0.16, aR = 0.5, oR = 0.66, eR = 0.7, aL = 0.02, oL = 0.78, eL = 1.55, iL = 1.0, sL = 0.34, sR = 0.34, lL = 0.14, lR = -0.1, heat = 1 }
 		return dance({
 			chain = "arm", hit = hit, tool = "fistR", free = crash + 0.5, plant = { w, turn },
-			hits = { { w, 0.09, 1.1 }, { brace, 0.08, 1 }, { hit, 0.12, 2.2 }, { crash, 0.1, 2 }, { staff, 0.08, 1 } },
-			steps = { { w, "L", 2 }, { brace, "R", 2.4 }, { crash, "L", 2 }, { crash + 0.6, "R", 1.4 }, { turn + 0.22, "R", 1 }, { turn + 0.42, "L", 1.2 } },
+			hits = { { w, 0.1, 1.3 }, { stomp, 0.06, 0.9 }, { brace, 0.08, 1.1 }, { hit, 0.13, 2.3 }, { crash, 0.1, 2 }, { staff, 0.08, 1 } },
+			steps = { { w, "L", 2.2 }, { stomp, "L", 2.4 }, { brace, "R", 2.8 }, { crash, "L", 2 }, { crash + 0.6, "R", 1.4 }, { turn + 0.22, "R", 1 }, { turn + 0.42, "L", 1.2 } },
 			smear = { { hit - 0.05, hit + 0.1, "fistR", "FFFFFF", "9AD0FF", 1.5 }, { hit - 0.05, hit + 0.1, "fistL", "FFFFFF", "9AD0FF", 1.5 }, { crash - 0.1, crash + 0.05, "fistR", "FFFFFF", "9AD0FF", 1.4 }, { crash - 0.1, crash + 0.05, "fistL", "FFFFFF", "9AD0FF", 1.4 } },
 			flow = function(P, t)
 				local T = t - w
 				-- на выдохе мотает головой и плечами, как бык
-				local bull = math.clamp((t - out) / 0.08, 0, 1) * math.clamp((out + 0.42 - t) / 0.2, 0, 1)
-				P.tw += 0.17 * bull * math.sin((t - out) * 22)
-				P.roll = (P.roll or 0) + 0.06 * bull * math.sin((t - out) * 22 + 0.6)
+				local bull = math.clamp((t - out) / 0.08, 0, 1) * math.clamp((out + 0.3 - t) / 0.12, 0, 1)
+				P.tw += 0.32 * bull * math.sin((t - out) * 22)
+				P.roll = (P.roll or 0) + 0.13 * bull * math.sin((t - out) * 22 + 0.6)
 				-- тянет кулаки врозь: кулаки не пускают, тело борется с ними и дрожит всё сильнее
 				local k = math.clamp((t - brace - 0.05) / (hit - brace - 0.1), 0, 1)
 				if k > 0 and t < hit - 0.02 then
-					P.tw += (0.05 + 0.13 * k) * math.sin(k * 13) + 0.03 * k * math.sin(t * 53)
-					P.lean += 0.02 * k * math.sin(t * 47)
-					P.oR += 0.06 * k * math.sin(t * 61)
-					P.oL += 0.06 * k * math.sin(t * 61 + 2)
+					P.tw += (0.1 + 0.2 * k) * math.sin(k * 13) + 0.07 * k * math.sin(t * 53)
+					P.roll = (P.roll or 0) + 0.07 * k * math.sin(k * 13 + 1)
+					P.lean += 0.05 * k * math.sin(t * 47)
+					P.y = (P.y or 0) + 0.035 * k * math.sin(t * 57)
+					P.head = (P.head or 0) + 0.06 * k * math.sin(t * 51)
+					P.oR += 0.13 * k * math.sin(t * 61)
+					P.oL += 0.13 * k * math.sin(t * 61 + 2)
 				end
 				-- земля под ним ещё трижды вздрагивает
 				for i = 1, 3 do
 					local u = t - hit - 0.26 * i
 					if u > 0 and u < 0.4 then
-						P.y = (P.y or 0) - 0.13 * (1 - 0.22 * i) * math.exp(-u * 11) * math.min(1, u * 30)
-						P.tw += 0.05 * (i % 2 * 2 - 1) * math.exp(-u * 9)
+						P.y = (P.y or 0) - 0.22 * (1 - 0.22 * i) * math.exp(-u * 11) * math.min(1, u * 30)
+						P.tw += 0.11 * (i % 2 * 2 - 1) * math.exp(-u * 9)
 					end
 				end
 				-- остров качает: тело ловит равновесие, наклоняется против уклона
@@ -962,29 +965,30 @@ return function(Rig, tools)
 		}, {
 			K(0, stand(self)),
 			-- замах: присел, взвился, колено вверх, и всем весом вниз
-			K(w - 0.44, { y = -0.4, lean = 0.3, tw = 0.3, head = -0.12, aR = 0.5, oR = 0.45, eR = 1.3, aL = 0.4, oL = 0.4, eL = 1.1, sL = 0.34, sR = 0.34, kL = 0.2, kR = 0.2, heat = 0.4 }),
-			K(w - 0.12, { y = 0.2, z = 0.12, lean = -0.36, tw = -0.5, head = 0.18, aR = 2.75, oR = 0.3, eR = 0.45, aL = 1.05, oL = 0.75, eL = 0.5, lL = 1.05, kL = 1.15, sL = 0.24, lR = -0.1, sR = 0.26, heat = 0.7 }),
-			K(w - 0.06, { y = 0.22, z = 0.12, lean = -0.4, tw = -0.55, head = 0.18, aR = 2.85, oR = 0.3, eR = 0.4, aL = 1.05, oL = 0.8, eL = 0.5, lL = 1.1, kL = 1.15, sL = 0.24, lR = -0.1, sR = 0.26, heat = 0.7 }, "hold"),
+			K(w - 0.46, { y = -0.58, lean = 0.46, tw = 0.56, head = -0.2, aR = 0.3, oR = 0.45, eR = 1.5, aL = 0.6, oL = 0.4, eL = 1.1, sL = 0.34, sR = 0.34, kL = 0.2, kR = 0.2, heat = 0.4 }),
+			K(w - 0.13, { y = 0.3, z = 0.2, lean = -0.52, tw = -0.82, head = 0.26, aR = 2.95, oR = 0.35, eR = 0.5, aL = 1.3, oL = 0.7, eL = 0.35, lL = 1.4, kL = 1.55, sL = 0.24, lR = -0.1, sR = 0.26, heat = 0.7 }),
+			K(w - 0.06, { y = 0.33, z = 0.22, lean = -0.57, tw = -0.9, head = 0.26, aR = 3.05, oR = 0.35, eR = 0.45, aL = 1.3, oL = 0.75, eL = 0.35, lL = 1.46, kL = 1.55, sL = 0.24, lR = -0.1, sR = 0.26, heat = 0.7 }, "hold"),
 			K(w, slam, "snap"),
-			K(w + 0.12, with(slam, { lean = 0.62, tw = 0.4, y = -0.6 }), "hold"),
+			K(w + 0.12, with(slam, { lean = 0.84, tw = 0.6, y = -0.72 }), "hold"),
 			-- вдох: спина разгибается снизу вверх, грудь вперёд, плечи назад, голова последней
-			K(out - 0.3, both({ y = 0.02, lean = -0.24, tw = -0.06, head = 0.05, sL = 0.38, sR = 0.38, lL = 0.16, lR = -0.12, heat = 0.5 }, -0.32, 0.62, 0.75)),
-			K(out - 0.06, both({ y = 0.14, z = 0.06, lean = -0.46, head = 0.36, sL = 0.38, sR = 0.38, lL = 0.16, lR = -0.12, heat = 0.6 }, -0.62, 0.86, 1.0), "slow"),
+			K(out - 0.3, both({ y = 0.02, lean = -0.32, tw = -0.06, head = 0.05, sL = 0.38, sR = 0.38, lL = 0.16, lR = -0.12, heat = 0.5 }, -0.32, 0.62, 0.75)),
+			K(out - 0.06, both({ y = 0.2, z = 0.12, lean = -0.64, head = 0.52, sL = 0.4, sR = 0.4, lL = 0.2, lR = -0.14, heat = 0.6 }, -0.85, 1.02, 1.05), "slow"),
 			-- выдох: всё падает вниз разом
-			K(out + 0.1, both({ y = -0.38, z = -0.08, lean = 0.4, head = -0.46, sL = 0.42, sR = 0.42, kL = 0.2, kR = 0.2, heat = 0.7 }, 0.42, 0.5, 0.5), "snap"),
-			K(out + 0.3, both({ y = -0.3, lean = 0.3, head = -0.34, sL = 0.42, sR = 0.42, kL = 0.15, kR = 0.15, heat = 0.7 }, 0.3, 0.55, 0.45), "over"),
-			-- занёс ногу вбок, руки раскинуты: топнул и свёл кулаки одним ударом
-			K(brace - 0.12, both({ y = 0.08, roll = 0.24, lean = -0.22, tw = 0.1, head = 0.08, sR = 1.05, kR = 0.75, lR = 0.3, sL = 0.2, kL = 0.1, heat = 0.9 }, 0.35, 1.62, 0.55, 0.2)),
-			K(brace - 0.06, both({ y = 0.1, roll = 0.27, lean = -0.26, tw = 0.1, head = 0.08, sR = 1.12, kR = 0.75, lR = 0.3, sL = 0.2, kL = 0.08, heat = 0.9 }, 0.3, 1.7, 0.5, 0.2), "hold"),
+			K(out + 0.09, both({ y = -0.5, z = -0.18, lean = 0.6, head = -0.6, sL = 0.46, sR = 0.46, kL = 0.24, kR = 0.24, heat = 0.7 }, 0.5, 0.5, 0.55), "snap"),
+			-- топает, как борец перед схваткой: левая нога высоко вбок и вниз всем весом, следом правая, и с ней кулаки сходятся одним ударом
+			K(stomp - 0.08, both({ y = 0.08, roll = -0.34, lean = 0.02, tw = -0.16, head = -0.05, sL = 1.22, kL = 0.95, lL = 0.35, sR = 0.2, kR = 0.12, heat = 0.8 }, 0.4, 1.1, 0.8, 0.2)),
+			K(stomp, both({ y = -0.62, roll = 0.08, lean = 0.36, tw = 0.12, head = -0.2, sL = 0.66, sR = 0.52, kL = 0.36, kR = 0.3, heat = 0.9 }, 0.35, 0.85, 0.7, 0.2), "snap"),
+			K(brace - 0.13, both({ y = 0.16, roll = 0.4, lean = -0.3, tw = 0.16, head = 0.12, sR = 1.32, kR = 1.0, lR = 0.4, sL = 0.22, kL = 0.12, heat = 0.9 }, 0.3, 1.8, 0.5, 0.2)),
+			K(brace - 0.06, both({ y = 0.2, roll = 0.44, lean = -0.36, tw = 0.16, head = 0.12, sR = 1.4, kR = 1.0, lR = 0.4, sL = 0.22, kL = 0.08, heat = 0.9 }, 0.24, 1.9, 0.45, 0.2), "hold"),
 			K(brace, fists, "snap"),
-			K(brace + 0.14, with(fists, { lean = 0.5, y = -0.6, eR = 1.6, eL = 1.6, oR = 0.14, oL = 0.14 }), "out"), -- кулаки отскочили и сцепились снова
+			K(brace + 0.14, with(fists, { lean = 0.58, y = -0.7, eR = 1.45, eL = 1.45, oR = 0.26, oL = 0.26 }), "out"), -- кулаки отскочили и сцепились снова
 			K(brace + 0.26, with(fists, { lean = 0.46, eR = 1.9, eL = 1.9, oR = -0.08, oL = -0.08 }), "slow"),
-			K(hit - 0.26, with(fists, { y = -0.6, lean = 0.6, head = -0.36, oR = 0.1, oL = 0.1, eR = 1.7, eL = 1.7 })),
-			K(hit - 0.07, with(fists, { y = -0.6, lean = 0.72, head = -0.44, aR = 0.95, aL = 0.95, oR = -0.2, oL = -0.2, eR = 2.0, eL = 2.0 }), "slow"),
+			K(hit - 0.26, with(fists, { y = -0.68, lean = 0.7, head = -0.42, oR = 0.1, oL = 0.1, eR = 1.7, eL = 1.7 })),
+			K(hit - 0.07, with(fists, { y = -0.72, lean = 0.84, head = -0.52, aR = 0.95, aL = 0.95, oR = -0.2, oL = -0.2, eR = 2.0, eL = 2.0 }), "slow"),
 			-- взрыв: грудь раскрылась, руки ушли дальше, чем могут, тело просело от отдачи
 			K(hit, tear, "snap"),
-			K(hit + 0.13, with(tear, { y = -0.2, lean = -0.52, aR = -0.22, aL = -0.22, oR = 1.92, oL = 1.92 }), "hold"),
-			K(hit + 0.34, both({ y = -0.58, lean = 0.12, head = 0.04, sL = 0.6, sR = 0.6, kL = 0.25, kR = 0.25 }, 0.1, 1.36, 0.2), "over"),
+			K(hit + 0.13, with(tear, { y = -0.14, lean = -0.54, aR = -0.4, aL = -0.4, oR = 2.0, oL = 2.0 }), "hold"),
+			K(hit + 0.34, both({ y = -0.7, lean = 0.24, head = -0.02, sL = 0.68, sR = 0.68, kL = 0.32, kR = 0.32 }, 0.1, 1.36, 0.2), "over"),
 			-- зачерпнул море: руки ниже колен, правая ведёт, левая догоняет
 			K(rise + 0.62, { y = -0.6, lean = 0.56, tw = 0.24, head = -0.05, aR = 0.42, oR = 0.62, eR = 0.35, aL = 0.5, oL = 0.72, eL = 0.3, sL = 0.56, sR = 0.56, kL = 0.3, kR = 0.3, heat = 1 }),
 			K(rise + 1.15, { y = -0.44, lean = 0.2, tw = 0.3, head = 0.08, aR = 0.62, oR = 1.42, eR = 0.45, aL = 0.5, oL = 0.95, eL = 0.4, sL = 0.52, sR = 0.52, kL = 0.2, kR = 0.2, heat = 1 }),

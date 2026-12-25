@@ -230,9 +230,34 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 			face = face:Dot(e.face or lens) < 0 and -face or face -- лицом к камере
 			put[i] = CFrame.lookAt(e.g, e.g - face)
 		end
-		Forms.act(12, { live }, function(_, _, dt)
+		-- ВОДЯНАЯ ПЫЛЬ: большие мягкие пятна едут вместе с верхом стены и клубятся у подножия. Край растворяется в пыли, а не вырезан:
+		-- острый край похож на лёд, гладкий на снежные горы
+		local bag, haze = { live }, {}
+		for i, e in o.fog and put or {} do
+			local n = LOW and 4 or 10
+			for m = 1, n + n // 2 do
+				local low = m > n
+				local a = { cf = e, k = at[i].k or 1, veil = (LOW or m % 3 > 0) and 1 or 2, foot = low, x = low and (m - n - 0.5) / (n // 2) * 1.6 - 0.8 or (m - 0.5) / n * 1.6 - 0.8, ph = rng:NextNumber(0, TAU), size = rng:NextNumber(0.75, 1.25), tone = rng:NextNumber() }
+				a.h = Light.board("glow", { le = 0 })
+				table.insert(haze, a)
+				table.insert(bag, a.h)
+			end
+		end
+		Forms.act(12, bag, function(t, _, dt)
 			if o.gone and o.gone() then
 				return true
+			end
+			for _, a in haze do
+				local p = live.top(a.veil, math.clamp(a.x + 0.05 * math.sin(t * 0.9 + a.ph), -1, 1))
+				local up = math.clamp(p.Y * 4, 0, 1) * math.clamp(t * 4, 0, 1) * (1 - 0.85 * math.abs(a.x) ^ 3) -- к краям стены пыль сходит на нет, иначе пятна висят сами по себе
+				if up <= 0.02 then
+					Light.off(a.h)
+				elseif a.foot then
+					-- у подножия: шире, чем выше, и медленно растёт
+					Light.show(a.h, a.cf * V(p.X * long, h * 0.05, h * 0.2), h * (0.36 + 0.08 * math.min(2, t)) * a.size, hex("A9CFFF"), 1 - 0.55 * up, 0, 2.3)
+				else
+					Light.show(a.h, a.cf * V(p.X * long, (p.Y - 0.03 + 0.03 * math.sin(t * 2.3 + a.ph)) * h * a.k, (p.Z + 0.05) * h), h * (0.42 + 0.08 * math.min(2, t)) * a.size, hex("BCD9FF"):Lerp(hex("6FA6F0"), a.tone), 1 - 0.55 * up, a.ph, 1.5)
+				end
 			end
 			for i, cf in put do
 				local k = at[i].k or 1
@@ -293,7 +318,7 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		across = across:Dot(lens) < 0 and -across or across
 		-- одна и та же вода трижды, повёрнута и сдвинута: стена густая, а считается как одна
 		local walls = { { g = g, axis = axis, face = across }, { g = g - across * h * 0.12 + axis * long * 0.16, axis = axis, face = -across, k = 1.08 }, { g = g - across * h * 0.05 - axis * long * 0.24, axis = axis, face = -across, k = 0.86 } }
-		if Lev.spout(LOW and { walls[1], walls[2] } or walls, h * 1.15, long * 0.8, { rush = o.rush or life * 0.24, hang = o.hang or life * 0.62, gone = o.gone }) then
+		if Lev.spout(LOW and { walls[1], walls[2] } or walls, h * 1.15, long * 0.8, { rush = o.rush or life * 0.24, hang = o.hang or life * 0.62, gone = o.gone, fog = true }) then
 			-- белая водяная пыль над стеной: край взрыва мягкий, а не вырезанный
 			for i = 0, LOW and 1 or 4 do
 				when(0.1 + 0.09 * i, function()
@@ -534,6 +559,16 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 				end
 			end
 		end)
+		-- ТОПНУЛ левой: кольцо по земле, пыль, толчок. Правой он топнет вместе с кулаками
+		when(wind + S.TsuStomp, function()
+			if quiet() then
+				return
+			end
+			local g = feet()
+			Light.ripple(CF(g + UP * 0.2), 1.2 * s, 9 * s, 0.2 * s, PALE, 0.45)
+			Swell.dust(g, LOW and 4 or 8, 2.2 * s, 12, 1.3 * s, (kit.stuff(g)))
+			jolt(0.4, g)
+		end)
 		-- камни вокруг отрываются от земли и дрожат, пока он сжимает кулаки. Удар их разбросает
 		local loose = {}
 		when(wind + S.TsuBrace + 0.15, function()
@@ -542,13 +577,18 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 			end
 			local g, span = feet(), S.TsuPunch - S.TsuBrace - 0.15
 			local tint, stuff = kit.stuff(g)
+			local lens = flatDir(eye() - g)
 			local list = {}
 			for i = 1, LOW and 6 or 16 do
 				local size = rng:NextNumber(0.3, 1) * s
 				local color = Swell.shade(tint)
 				local name = "cobble" .. i % 3 + 1
 				list[i] = hold(name, color, stuff)
-				loose[i] = { name = name, size = size, color = color, stuff = stuff, at = g + round(i * 2.4) * (2.6 + 5 * math.sqrt(i / 16)) * s, high = rng:NextNumber(0.5, 3) * s, turn = ANG(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), late = rng:NextNumber(0, 0.35) }
+				local d = round(i * 2.4)
+				if d:Dot(lens) > 0.25 then
+					d -= lens * d:Dot(lens) * 2 -- камень между камерой и героем переставляем ему за спину: в миг удара героя видно
+				end
+				loose[i] = { name = name, size = size, color = color, stuff = stuff, at = g + d * (2.6 + 5 * math.sqrt(i / 16)) * s, high = rng:NextNumber(0.5, 3) * s, turn = ANG(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), late = rng:NextNumber(0, 0.35) }
 			end
 			Forms.act(span, list, function(t, k)
 				if quiet() then
