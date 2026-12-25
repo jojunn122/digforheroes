@@ -1,11 +1,11 @@
--- Таблички островов: арка над входом на мостик, лицом к дороге. Стоят всегда, меняется только хозяин.
+-- Таблички островов: арка над входом на мостик, лицом к площади. Стоят всегда, меняется только хозяин.
 -- Зелёную подсветку "YOUR ISLAND" рисует клиент, и только на своей табличке.
 local Players = game:GetService("Players")
 local Signs = { list = {} }
 
 local M = Enum.Material
 
--- cf: точка на земле у входа на мостик, -Z смотрит на дорогу
+-- cf: точка на земле у входа на мостик, -Z смотрит на площадь
 function Signs.build(parent, slot, cf)
 	local f = Instance.new("Folder")
 	f.Name = "Sign" .. slot
@@ -27,7 +27,7 @@ function Signs.build(parent, slot, cf)
 		add("Frame", V(w + 0.8, 0.6, 1), CF(0, y + s * (h / 2 + 0.3), 0), "8B5E3C", M.Wood)
 		add("Glow", V(w - 0.6, 0.18, 0.2), CF(0, y + s * (h / 2 - 0.12), -0.42), "FFD98A", M.Neon)
 		add("Glow", V(0.18, h - 0.3, 0.2), CF(s * (w / 2 - 0.35), y, -0.42), "FFD98A", M.Neon)
-		-- номер на боку: его видно, когда идёшь вдоль дороги
+		-- номер на боку: его видно, когда идёшь вдоль берега
 		local side = add("Side", V(0.5, 3, 3), CF(s * (w / 2 + 0.75), y, 0), "3A2A1C", M.WoodPlanks)
 		local g = Instance.new("SurfaceGui")
 		g.Face = s > 0 and Enum.NormalId.Right or Enum.NormalId.Left

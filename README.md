@@ -22,6 +22,9 @@
 | `src/shared/SkillShapes.luau` | Формы ударов |
 | `src/shared/Rig.luau` | Модели героев и мобов |
 | `src/server/Main.server.luau` | Главный серверный скрипт |
+| `src/shared/Layout.luau` | Чертёж карты: порт, острова, мостики |
+| `src/server/Map.luau` | Порт в центре карты |
+| `src/client/Scenery.luau` | Море, горизонт и природа каждого мира |
 | `src/server/Mine.luau` | Делянка и блоки |
 | `src/server/Dungeon.luau` | Волны мобов и босс |
 | `src/server/Data.luau` | Сохранения |

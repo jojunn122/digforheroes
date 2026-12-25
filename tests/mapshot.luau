@@ -1,0 +1,126 @@
+-- Записывает карту для tools/map.py: порт, острова и окружение мира глазами игрока. Рисует tools/film.c.
+-- lune run tests/mapshot.luau файл мир "виды через запятую"
+-- Окружение: COUNT=1 (сколько деталей где), BUSY=1,2,5 (занятые острова), DIG=12 (сколько слоёв вырыто на первом из них), TOUCH=1 (телефон)
+local E = require("./env")
+local roblox = require("@lune/roblox")
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local V3, Inst, C3 = roblox.Vector3, roblox.Instance, roblox.Color3
+E.touch = process.env.TOUCH ~= nil
+local OUT, WORLD = process.args[1], tonumber(process.args[2] or "1")
+local WANT = string.split(process.args[3] or "top", ",")
+local game = E.load("DigForHeroes.rbxl")
+local ws = game:GetService("Workspace")
+local plots = Inst.new("Folder"); plots.Name = "Plots"; plots.Parent = ws
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Mine = E.req(game:GetService("ServerScriptService").Server.Mine)
+local Layout, Worlds = E.req(Shared.Layout), E.req(Shared.Worlds)
+Mine.buildStreet()
+local first
+for _, s in string.split(process.env.BUSY or "1,2,4,5,7", ",") do
+	local p = Inst.new("Player"); p.Name = "P" .. s; p.UserId = tonumber(s); p.DisplayName = "Player" .. s
+	E.now += 1
+	local m = Mine.new(p, tonumber(s), { gateInfo = function() return 1, false end })
+	m:setWorld(WORLD)
+	first = first or m
+end
+for y = 0, tonumber(process.env.DIG or "0") - 1 do for x = 0, 8 do for z = 0, 8 do
+	local c = first:get(x, y, z); if c and c.kind ~= "gate" then first:remove(c) end
+end end end
+local Scenery = E.req(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Scenery)
+local function eyes(s) -- откуда и куда смотрим, угол обзора
+	local o, d = Layout.origin(1)
+	local up = V3.yAxis
+	local T = {
+		top = { V3.new(0, 1610, 0.5), V3.new(0, 1000, 0), 44 },
+		wide = { V3.new(-330, 1190, 330), V3.new(0, 985, 0), 55 },
+		far = { V3.new(-120, 1060, 250), V3.new(30, 1010, -60), 70 },
+		bridge = { d * 124 + up * 1011 + V3.new(4, 0, 0), V3.new(0, 1010, 0), 70 }, -- идём с острова на площадь
+		square = { Layout.at(200, 52, 12), Layout.at(20, 40, 9), 72 },
+		ship = { Layout.at(289, 58, 9), V3.new(-6, 1016, -98), 80 },
+		light = { Layout.at(342, 34, 7), Layout.at(0, 69, 24), 80 },
+		gate = { Layout.at(70, 34, 7), Layout.at(90, 66, 14), 80 },
+		dock = { Layout.at(170, 56, 9), Layout.at(181, 88, 6), 80 },
+		spawn = { o - d * 50 + up * 13, o + d * 6, 72 }, -- свой остров, как видит игрок
+		isle = { o + V3.new(-70, 62, 62), o + V3.new(0, -4, 0), 55 },
+		sea = { o + d * 30 + up * 10, o + d * 300 + up * 24, 74 }, -- с острова в море
+		deck = { V3.new(3, 1012, -99), V3.new(0, 1008, 0), 80 }, -- с палубы
+		pit = { o + V3.new(-18, -40, -18), o + V3.new(14, -58, 14), 80 },
+	}
+	return T[s]
+end
+local cam = ws.CurrentCamera
+cam.CFrame = E.CF.new(0, 1030, 30)
+Scenery.set(WORLD)
+for _ = 1, 40 do E.step(0.1); Scenery.step(0.1, cam) end
+
+local MAT = { Neon = 1, ForceField = 2, Glass = 3, Metal = 4, DiamondPlate = 4, SmoothPlastic = 5 }
+local parts, lamps, count = {}, {}, {}
+local function write(kind, mat, cf, size, color, alpha)
+	local r = { kind, mat }
+	for _, v in { cf:GetComponents() } do table.insert(r, v) end
+	for _, v in { size.X, size.Y, size.Z, color.R, color.G, color.B, alpha } do table.insert(r, v) end
+	table.insert(parts, r)
+end
+for _, root in { ws.Street, ws.Plots, ws:FindFirstChild("Scenery") } do
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 0.99 then
+			count[root.Name] = (count[root.Name] or 0) + 1
+			local k = p.ClassName == "WedgePart" and 3 or p.ClassName == "CornerWedgePart" and 4 or (p:FindFirstChildOfClass("SpecialMesh") or p.Shape == roblox.Enum.PartType.Ball) and 1 or p.Shape == roblox.Enum.PartType.Cylinder and 2 or 0
+			write(k, MAT[p.Material.Name] or 0, p.CFrame, p.Size, p.Color, 1 - p.Transparency)
+		elseif p.ClassName == "PointLight" and p.Parent:IsA("BasePart") then
+			table.insert(lamps, { p.Parent.CFrame.Position, p.Color, p.Range, p.Brightness })
+		end
+	end
+end
+-- люди для масштаба
+local function man(at, turn, shirt)
+	local cf = E.CF.new(at.X, at.Y, at.Z) * E.CF.Angles(0, turn or 0, 0)
+	for _, b in { { 2, 2, 1, 0, 3, shirt or "2E6BFF" }, { 0.96, 2, 0.96, -0.5, 1, "22303F" }, { 0.96, 2, 0.96, 0.5, 1, "22303F" }, { 0.96, 2, 0.96, -1.5, 3, "F2C9A1" }, { 0.96, 2, 0.96, 1.5, 3, "F2C9A1" }, { 1.2, 1.2, 1.2, 0, 4.6, "F2C9A1" }, { 1.35, 0.6, 1.35, 0, 5.1, "4A2A18" } } do
+		write(0, 5, cf * E.CF.new(b[4], b[5], 0), V3.new(b[1], b[2], b[3]), C3.fromHex(b[6]), 1)
+	end
+end
+local o, d = Layout.origin(1)
+man(o - d * 39, 0.4)
+man(d * 100 + V3.new(0, 1001.7, 0), 1.2, "E0383E")
+man(Layout.at(15, 44, 0.4), 1, "3FBF6B"); man(Layout.at(196, 38, 0.4), -0.6, "FFB03A"); man(Layout.at(84, 42, 0.4), 0.2, "B04DFF")
+man(Layout.at(178, 80, 0.4), 1.7, "2E8BFF"); man(V3.new(3, 1004, -95), 0.3, "FF7AB8"); man(Layout.at(280, 60, 0.4), 0.3)
+if process.env.COUNT then
+	for _, root in { ws.Street, ws.Scenery, ws.Plots:GetChildren()[1], ws.Plots:GetChildren()[1].Deco } do
+		local t = {}
+		for _, f in root:GetChildren() do
+			local n = f:IsA("BasePart") and 1 or 0
+			for _, p in f:GetDescendants() do if p:IsA("BasePart") then n += 1 end end
+			local key = f:IsA("BasePart") and "parts" or f.Name:gsub("%d+", "")
+			t[key] = (t[key] or 0) + n
+		end
+		local line = {}
+		for k, v in t do table.insert(line, k .. " " .. v) end
+		table.sort(line); print(root.Name, table.concat(line, ", "))
+	end
+end
+print("parts", "port", count.Street, "plots", count.Plots, "scenery", count.Scenery, "all", #parts)
+
+local sky = Worlds.List[WORLD].sky
+local night = sky.clock < 5 and 0.55 or 1
+local out = {}
+for _, name in WANT do
+	local s = eyes(name)
+	local eye, at, fov = s[1], s[2], s[3]
+	local look = (at - eye).Unit
+	local R = look:Cross(math.abs(look.Y) > 0.98 and V3.new(0, 0, -1) or V3.yAxis).Unit
+	local U = R:Cross(look)
+	local near = {}
+	for _, l in lamps do if (l[1] - eye).Magnitude < 170 and name ~= "top" and name ~= "wide" then table.insert(near, l) end end
+	local a = sky.ambient
+	local h = { 0, #parts, 0, 0, #near, 0, eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, look.X, look.Y, look.Z, fov, 0, 0, 0.02, 0.05, 1, 1, 1, a.R * 1.45, a.G * 1.45, a.B * 1.45, night, sky.haze.R, sky.haze.G, sky.haze.B, night < 1 and 0.85 or 0.5 }
+	local b = buffer.create((#h + #parts * 21 + #near * 8) * 4)
+	local i = 0
+	local function put(v) buffer.writef32(b, i, v); i += 4 end
+	for _, v in h do put(v) end
+	for _, p in parts do for _, v in p do put(v) end end
+	for _, l in near do for _, v in { l[1].X, l[1].Y, l[1].Z, l[2].R, l[2].G, l[2].B, l[3], l[4] } do put(v) end end
+	table.insert(out, buffer.tostring(b))
+end
+fs.writeFile(OUT, table.concat(out))
+for e in E.errors do print("ERR", e) end

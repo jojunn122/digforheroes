@@ -19,6 +19,7 @@ local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
+local Scenery = require(script.Parent.Scenery)
 
 local S2C = ReplicatedStorage:WaitForChild("S2C")
 local C2S = ReplicatedStorage:WaitForChild("C2S")
@@ -62,6 +63,9 @@ bloom.Intensity, bloom.Size, bloom.Threshold = BLOOM[1], BLOOM[2], BLOOM[3]
 bloom.Parent = Lighting
 local ambienceKey
 local function ambience()
+	if state then
+		Scenery.set(state.world)
+	end
 	local key = dungeon and "d" .. dungeon.bossName or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
@@ -1176,6 +1180,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepNpcs(dt, cam)
 	stepLights(cam)
 	Fx.Gates.step(dt, cam.CFrame.Position)
+	Scenery.step(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило
