@@ -182,13 +182,13 @@ return function(Fx, part, FLOOR)
 				end
 				e.q.CFrame = CF(e.p) * e.r
 			else
-				local y = e.far < 4 and 0 or hop(e.at, FLOOR, T, 1.3, 34, 4.5) + hop(e.at, FLOOR, T - S.TsuStomp, 0.8, 34, 4.5) + hop(e.at, FLOOR, T - S.TsuBrace, 1.3, 34, 4.5) + hop(e.at, CRASH, hit, 2, 90, 9)
+				local y = e.far < 4 and 0 or hop(e.at, FLOOR, T, 1.3, 34, 4.5) + hop(e.at, FLOOR, T - S.TsuBrace, 1.3, 34, 4.5) + hop(e.at, CRASH, hit, 2, 90, 9)
 				if e.far >= 4 then
 					for i = 0, 3 do
 						y += hop(e.at, FLOOR, punch - 0.26 * i, (e.z < 0 and 1.2 or 4.5) * (1 - 0.22 * i), 46, 5)
 					end
 					-- пока он сжимает кулаки, камень мелко дрожит
-					y += 0.26 * ss(S.TsuBrace, S.TsuPunch, T) * (punch < 0 and 1 or 0) * math.sin(t * 60 + e.far * 3)
+					y += 0.18 * ss(S.TsuBrace, S.TsuPunch, T) * (punch < 0 and 1 or 0) * math.sin(t * 60 + e.far * 3)
 				end
 				local sunk = e.z >= 2 and 7 * math.max(0, hit - 0.7 - 0.12 * (4 - e.z)) ^ 2 or 0
 				e.q.CFrame = CF(e.at + UP * (y + (e.at.X - FLOOR.X) * a + (e.at.Z - FLOOR.Z) * b - sunk)) * ANG(-b - 0.05 * math.min(6, sunk), 0, a)
@@ -308,7 +308,7 @@ return function(Fx, part, FLOOR)
 			end
 			n.waves = nil
 			-- вода взлетает за 0.75 с и падает ещё две: последний кадр идёт на фоне падающей стены
-			Lev.crash(CRASH, 118, { axis = V(1, 0, 0), long = 128, wide = 0.4, life = 2.9, rush = 0.75, hang = 2.1, floor = SEA + 0.6, surf = live and 0 or 40, drop = live and 0.2 or 1, away = V(0, 0, -1) })
+			Lev.crash(CRASH, 118, { fog = 1.4, axis = V(1, 0, 0), long = 128, wide = 0.4, life = 2.9, rush = 0.75, hang = 2.1, floor = SEA + 0.6, surf = live and 0 or 40, drop = live and 0.2 or 1, away = V(0, 0, -1) })
 			Lev.blast(CRASH, 215, { life = 1.5, mist = 13 })
 			Lev.blast(CRASH + UP * 6, 150, { life = 1.7, mist = 0, wait = 0.24 })
 			-- обломки камня летят прямо из взрыва: вверх и в стороны, мимо камеры

@@ -232,12 +232,15 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		end
 		-- ВОДЯНАЯ ПЫЛЬ: большие мягкие пятна едут вместе с верхом стены и клубятся у подножия. Край растворяется в пыли, а не вырезан:
 		-- острый край похож на лёд, гладкий на снежные горы
+		-- o.fog: густота, 1 обычная. В катсцене гуще: у подножия ещё ряд пятен, он выползает по воде вперёд
+		local thick = o.fog or 0
 		local bag, haze = { live }, {}
-		for i, e in o.fog and put or {} do
+		for i, e in thick > 0 and put or {} do
 			local n = LOW and 4 or 10
-			for m = 1, n + n // 2 do
+			local base = n // 2
+			for m = 1, n + base * ((thick > 1 and i == 1) and 3 or 1) do
 				local low = m > n
-				local a = { cf = e, k = at[i].k or 1, veil = (LOW or m % 3 > 0) and 1 or 2, foot = low, x = low and (m - n - 0.5) / (n // 2) * 1.6 - 0.8 or (m - 0.5) / n * 1.6 - 0.8, ph = rng:NextNumber(0, TAU), size = rng:NextNumber(0.75, 1.25), tone = rng:NextNumber() }
+				local a = { cf = e, k = at[i].k or 1, veil = (LOW or m % 3 > 0) and 1 or 2, foot = low, roll = low and (m - n - 1) // base or 0, x = low and ((m - n - 1) % base + 0.5) / base * 1.6 - 0.8 or (m - 0.5) / n * 1.6 - 0.8, ph = rng:NextNumber(0, TAU), size = rng:NextNumber(0.75, 1.25), tone = rng:NextNumber() }
 				a.h = Light.board("glow", { le = 0 })
 				table.insert(haze, a)
 				table.insert(bag, a.h)
@@ -253,10 +256,12 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 				if up <= 0.02 then
 					Light.off(a.h)
 				elseif a.foot then
-					-- у подножия: шире, чем выше, и медленно растёт
-					Light.show(a.h, a.cf * V(p.X * long, h * 0.05, h * 0.2), h * (0.36 + 0.08 * math.min(2, t)) * a.size, hex("A9CFFF"), 1 - 0.55 * up, 0, 2.3)
+					-- у подножия: шире, чем выше, и медленно растёт. roll: дальние ряды выползают по воде к герою
+					local go = a.roll * math.min(1, t * 0.55)
+					local calm = 1 - 0.45 * ss(1.1, 2, t) * math.min(1, 2.5 * (thick - 1)) -- к последнему кадру туман оседает: герой стоит на синем, а не на белом
+					Light.show(a.h, a.cf * V(p.X * long, h * (0.05 + 0.015 * math.sin(t * 1.7 + a.ph)), h * (0.2 + 0.07 * go)), h * (0.36 + 0.08 * math.min(2, t)) * a.size * (0.7 + 0.3 * thick), hex("A9CFFF"):Lerp(hex("DCEBFF"), 1.2 * (thick - 1)), 1 - math.min(0.85, 0.55 * thick) * up * calm * (1 - 0.18 * a.roll), 0, 2.3)
 				else
-					Light.show(a.h, a.cf * V(p.X * long, (p.Y - 0.03 + 0.03 * math.sin(t * 2.3 + a.ph)) * h * a.k, (p.Z + 0.05) * h), h * (0.42 + 0.08 * math.min(2, t)) * a.size, hex("BCD9FF"):Lerp(hex("6FA6F0"), a.tone), 1 - 0.55 * up, a.ph, 1.5)
+					Light.show(a.h, a.cf * V(p.X * long, (p.Y - 0.03 + 0.03 * math.sin(t * 2.3 + a.ph)) * h * a.k, (p.Z + 0.05) * h), h * (0.42 + 0.08 * math.min(2, t)) * a.size * (0.7 + 0.3 * thick), hex("BCD9FF"):Lerp(hex("6FA6F0"), a.tone / thick), 1 - math.min(0.85, 0.55 * thick) * up, a.ph, 1.5)
 				end
 			end
 			for i, cf in put do
@@ -318,7 +323,7 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		across = across:Dot(lens) < 0 and -across or across
 		-- одна и та же вода трижды, повёрнута и сдвинута: стена густая, а считается как одна
 		local walls = { { g = g, axis = axis, face = across }, { g = g - across * h * 0.12 + axis * long * 0.16, axis = axis, face = -across, k = 1.08 }, { g = g - across * h * 0.05 - axis * long * 0.24, axis = axis, face = -across, k = 0.86 } }
-		if Lev.spout(LOW and { walls[1], walls[2] } or walls, h * 1.15, long * 0.8, { rush = o.rush or life * 0.24, hang = o.hang or life * 0.62, gone = o.gone, fog = true }) then
+		if Lev.spout(LOW and { walls[1], walls[2] } or walls, h * 1.15, long * 0.8, { rush = o.rush or life * 0.24, hang = o.hang or life * 0.62, gone = o.gone, fog = o.fog or 1 }) then
 			-- белая водяная пыль над стеной: край взрыва мягкий, а не вырезанный
 			for i = 0, LOW and 1 or 4 do
 				when(0.1 + 0.09 * i, function()
@@ -559,16 +564,6 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 				end
 			end
 		end)
-		-- ТОПНУЛ левой: кольцо по земле, пыль, толчок. Правой он топнет вместе с кулаками
-		when(wind + S.TsuStomp, function()
-			if quiet() then
-				return
-			end
-			local g = feet()
-			Light.ripple(CF(g + UP * 0.2), 1.2 * s, 9 * s, 0.2 * s, PALE, 0.45)
-			Swell.dust(g, LOW and 4 or 8, 2.2 * s, 12, 1.3 * s, (kit.stuff(g)))
-			jolt(0.4, g)
-		end)
 		-- камни вокруг отрываются от земли и дрожат, пока он сжимает кулаки. Удар их разбросает
 		local loose = {}
 		when(wind + S.TsuBrace + 0.15, function()
@@ -632,8 +627,8 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 					return true
 				end
 				local hands = { side(-1), (side(1)) }
-				for i, q in orbs do
-					local r = s * (0.1 + 0.32 * k) * (i > 2 and 1.7 or 1) * (1 + 0.06 * math.sin(t * 50 + i))
+				for i, q in orbs do -- у скина игрока кулак толще: маленький шар утонул бы в нём
+					local r = s * (0.1 + (rig.bare and 0.36 or 0.16) * k) * (i > 2 and 1.6 or 1) * (1 + 0.06 * math.sin(t * 50 + i))
 					q.Size, q.CFrame = Vector3.one * r * 2, CF(hands[(i - 1) % 2 + 1])
 				end
 				for i, e in info do
