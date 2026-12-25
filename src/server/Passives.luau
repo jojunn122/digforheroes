@@ -8,7 +8,7 @@ local Balance = require(Shared.Balance)
 
 local Passives = {}
 local rng = Random.new()
--- o.strike(player, s, shapes, dmg): удар по земле, мобам или боссу, смотря где игрок. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil
+-- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil
 local o
 function Passives.setup(hooks)
 	o = hooks
@@ -138,9 +138,44 @@ function Passives.skill(player, s, id, e, i, wind)
 	return 1
 end
 
--- Hodrek: доля урона повторного удара или nil
-function Passives.aftershock(id, e)
-	return id == "Hodrek" and value(id, e) and value(id, e) / 100 or nil
+-- HODREK. Скилл оставляет трещину. Следующий скилл, который её задел, взрывает её: доля урона того скилла, что её оставил, и мобы замирают.
+-- Поэтому скиллы выгодно класть в одно место. where: где это было (данж, босс или шахта мира), в другом месте старых трещин нет
+Passives.Crack = { life = 10, max = 4, stun = 1.2 }
+function Passives.crack(player, s, id, e, where, shapes, at, r, dmg)
+	local v = id == "Hodrek" and value(id, e)
+	if not v then
+		return
+	end
+	s.cracks = s.cracks or {}
+	table.insert(s.cracks, { where = where, shapes = shapes, at = at, r = r, dmg = dmg * v / 100, till = os.clock() + Passives.Crack.life })
+	if #s.cracks > Passives.Crack.max then
+		table.remove(s.cracks, 1)
+	end
+	o.tell(player, "crack", { at, r, Passives.Crack.life })
+	o.hud(player, "cracks", { #s.cracks, Passives.Crack.life })
+end
+-- hits(at, pad): где трещина сейчас, если удар её задел, иначе nil
+function Passives.burst(player, s, where, hits)
+	local left, now = {}, os.clock()
+	local list = s.cracks or {}
+	s.cracks = left
+	for _, c in list do
+		if c.where ~= where or now > c.till then
+			continue
+		end
+		local at = hits(c.at, c.r * 0.5)
+		if not at then
+			table.insert(left, c)
+			continue
+		end
+		o.tell(player, "quake", { at, c.r })
+		task.delay(0.15, function()
+			o.strike(player, s, c.shapes, c.dmg, { stun = Passives.Crack.stun, floor = true })
+		end)
+	end
+	if #list > #left then
+		o.hud(player, "cracks", { #left, Passives.Crack.life })
+	end
 end
 
 -- Selka: этот удар прошёл мимо?
@@ -158,13 +193,17 @@ function Passives.guard(player, s, id, e)
 	return true
 end
 
--- Bramble: сколько здоровья (долей) даёт побеждённый враг
-function Passives.heal(player, id, e)
-	if id == "Bramble" and value(id, e) then
-		o.tell(player, "sprout")
-		return 0.05
+-- BRAMBLE. Каждая выкопанная руда откладывает семечко (s.seeds, не больше max). В бою, когда здоровья меньше половины, семечко прорастает и лечит.
+-- left: сколько здоровья осталось (доля). Возвращает, сколько вылечить (доля)
+Passives.Seed = { max = 5, heal = 0.12, below = 0.5 }
+function Passives.mend(player, s, id, e, left)
+	if id ~= "Bramble" or not value(id, e) or (s.seeds or 0) < 1 or left >= Passives.Seed.below then
+		return 0
 	end
-	return 0
+	s.seeds -= 1
+	o.hud(player, "seeds", s.seeds)
+	o.tell(player, "sprout")
+	return Passives.Seed.heal
 end
 
 -- сломанные блоки до подсчёта награды. Selka вытягивает ещё одну руду поблизости
@@ -194,8 +233,12 @@ function Passives.broke(player, s, id, e, broken)
 end
 
 -- Bramble: сколько руды выпадет вместо n
-function Passives.ore(player, id, e, n, at)
+function Passives.ore(player, s, id, e, n, at)
 	local v = id == "Bramble" and value(id, e)
+	if v and (s.seeds or 0) < Passives.Seed.max then
+		s.seeds = (s.seeds or 0) + 1
+		o.hud(player, "seeds", s.seeds)
+	end
 	if v and rng:NextNumber() < v / 100 then
 		o.tell(player, "double", at)
 		return n * 2
@@ -203,7 +246,8 @@ function Passives.ore(player, id, e, n, at)
 	return n
 end
 
--- Brannok: раз в секунду жжёт всё рядом, пока игрок сам копает или дерётся (стоять без дела не поможет)
+-- Brannok: раз в секунду жжёт всё рядом, пока игрок сам копает или дерётся (стоять без дела не поможет).
+-- Пол под ногами не трогает: провалиться можно только по своей воле
 function Passives.tick(player, s, id, e, at)
 	local v = id == "Brannok" and value(id, e)
 	local now = os.clock()
@@ -216,7 +260,7 @@ function Passives.tick(player, s, id, e, at)
 	end
 	c.at = now + 1
 	o.tell(player, "heat", at)
-	o.strike(player, s, { { a = at, r = o.fight(s) and 14 or Config.Cell + 1 } }, Balance.power(id, e) * v / 100)
+	o.strike(player, s, { { a = at, r = o.fight(s) and 14 or Config.Cell + 1 } }, Balance.power(id, e) * v / 100, { stand = at })
 end
 
 return Passives

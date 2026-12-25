@@ -1,4 +1,4 @@
--- МАЛЕНЬКИЕ МОДЕЛИ: 25 руд и 9 именных реликвий. Только данные: где какая деталь.
+-- МАЛЕНЬКИЕ МОДЕЛИ: 25 руд (здесь) и 29 реликвий (Regalia). Только данные: где какая деталь.
 -- Их показывают: блок руды в шахте (client/Ores), иконки в меню (Ui), съёмка (tests/film.luau ores и relics).
 -- Место: +Z смотрит на игрока, Z = 0 это поверхность блока. Руда занимает примерно 5 на 5 студов, реликвия около 4.
 -- Детали идут от главных к мелочам: телефон рисует только первые (Trinkets.Phone).
@@ -7,7 +7,7 @@ local M, PI = Enum.Material, math.pi
 local hex = Color3.fromHex
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
-local Trinkets = { Phone = 12 }
+local Trinkets = { Phone = 12, PhoneRelic = 30 }
 
 -- набор кистей: каждая добавляет детали в список
 local function brush(base)
@@ -49,6 +49,12 @@ local function brush(base)
 			add("box", V3(w, len, d), CF(x, y, z) * ANG(rx or 0, ry or 0, 0) * ANG(0, 0, a) * CF(r, 0, 0), color, mat)
 		end
 	end
+	-- любая деталь прямо по CFrame
+	b.put = add
+	-- брусок от точки p до точки q
+	function b.beam(p, q, w, color, mat)
+		return add("box", V3(w, w, (q - p).Magnitude), CFrame.lookAt((p + q) / 2, q, V3(0, 0, 1)), color, mat)
+	end
 	-- порода вокруг находки: камни того же цвета, что блок, только темнее
 	function b.bed(n, r, size)
 		for i = 0, n - 1 do
@@ -60,7 +66,7 @@ local function brush(base)
 	return b
 end
 
-local Ore, Relic = {}, {}
+local Ore = {}
 
 -- сердце: квадрат на ребре и два круга
 local function heart(b, x, y, z, k, thick, color, mat, tr)
@@ -247,17 +253,28 @@ function Ore.abyss(b, c)
 end
 
 -- МИР 3 -----------------------------------------------------------------------
--- кубики железа вросли друг в друга
+-- железо от старых машин: ржавая шестерня, за ней стальная поменьше и болт
 function Ore.rust(b, c)
-	local steel = hex("8B8F98")
-	b.box(-0.6, 0.35, 0.55, 2.1, 2.1, 2.1, c, M.CorrodedMetal, 0.5, 0.6, 0.2)
-	b.box(1.15, -0.5, 0.45, 1.7, 1.7, 1.7, steel, M.Metal, 0.3, -0.7, 0.5)
-	b.box(-0.75, -1.5, 0.35, 1.35, 1.35, 1.35, c:Lerp(BLACK, 0.3), M.CorrodedMetal, 0.8, 0.2, 0.9)
-	b.box(1, 1.45, 0.3, 1.25, 1.25, 1.25, c:Lerp(WHITE, 0.15), M.CorrodedMetal, 0.2, 0.9, 0.4)
-	b.box(-2.1, -0.5, 0.2, 0.95, 0.95, 0.95, steel:Lerp(BLACK, 0.2), M.Metal, 0.6, 0.5, 0.1)
-	b.box(2.05, 0.75, 0.2, 0.8, 0.8, 0.8, c, M.CorrodedMetal, 0.4, 0.3, 0.8)
-	b.box(-1.65, 1.75, 0.15, 0.85, 0.85, 0.85, steel, M.Metal, 0.7, 0.4, 0.2)
-	b.box(0.6, -2.1, 0.15, 0.7, 0.7, 0.7, c:Lerp(WHITE, 0.1), M.CorrodedMetal, 0.2, 0.7, 0.6)
+	local steel, dark = hex("8B8F98"), hex("3A2018")
+	local function gear(x, y, z, r, n, thick, color, mat, turn)
+		local cf = CF(x, y, z) * ANG(-0.1, 0.16, turn)
+		b.put("cyl", V3(thick, r * 2, r * 2), cf * ANG(0, PI / 2, 0), color, mat)
+		for i = 0, n - 1 do
+			b.put("box", V3(r * 0.5, r * 0.46, thick * 0.94), cf * ANG(0, 0, i / n * PI * 2) * CF(r * 1.12, 0, 0), color:Lerp(BLACK, 0.08 * (i % 2)), mat)
+		end
+		return cf
+	end
+	local cf = gear(-0.4, 0.2, 0.55, 1.45, 8, 0.8, c, M.CorrodedMetal, 0.2)
+	b.put("cyl", V3(0.98, 1.6, 1.6), cf * ANG(0, PI / 2, 0), c:Lerp(WHITE, 0.25), M.Metal)
+	b.put("cyl", V3(1.06, 0.85, 0.85), cf * ANG(0, PI / 2, 0), dark, M.Slate)
+	gear(1.75, -1.4, 0.3, 0.82, 6, 0.55, steel, M.Metal, 0.5)
+	b.put("cyl", V3(0.7, 0.5, 0.5), CF(1.75, -1.4, 0.3) * ANG(-0.1, 0.16, 0) * ANG(0, PI / 2, 0), dark, M.Slate)
+	-- болт: шестигранная головка
+	for i = 0, 2 do
+		b.box(1.75, 1.45, 0.6, 1.02, 0.6, 0.55, steel:Lerp(WHITE, 0.1 * i), M.Metal, 0, 0, i * PI / 3 + 0.2)
+	end
+	b.disc(1.75, 1.45, 0.62, 0.52, 0.66, c, M.CorrodedMetal)
+	b.box(-1.9, -1.75, 0.2, 0.95, 0.95, 0.95, c:Lerp(BLACK, 0.3), M.CorrodedMetal, 0.8, 0.2, 0.9)
 end
 
 -- короткий толстый кварц веером
@@ -374,43 +391,61 @@ function Ore.eclipse(b, c)
 end
 
 -- МИР 5 -----------------------------------------------------------------------
--- чёрный шар, вокруг висят кубики
+-- чёрный куб разорвало на восемь частей, из щелей бьёт фиолетовый свет
 function Ore.darkmatter(b, c)
-	b.ball(0, 0, 0.8, 2.5, hex("0B0714"), M.SmoothPlastic)
-	b.ball(0, 0, 0.55, 2.9, c, M.Neon, 0.55)
-	b.ball(-0.5, 0.55, 1.75, 0.34, c:Lerp(WHITE, 0.7), M.Neon)
+	local black = hex("0D0817")
+	local at = CF(0, 0, 1) * ANG(0.6155, 0, 0) * ANG(0, PI / 4, 0)
+	b.put("box", V3(1.35, 1.35, 1.35), at, c:Lerp(WHITE, 0.45), M.Neon)
 	for i = 0, 7 do
-		local a = i * PI / 4 + 0.2
-		local r = i % 2 == 0 and 2.2 or 1.95
-		local s = i % 2 == 0 and 0.72 or 0.46
-		b.box(math.cos(a) * r, math.sin(a) * r, 0.7 + (i % 3) * 0.4, s, s, s, i % 2 == 0 and c or c:Lerp(WHITE, 0.45), M.Neon, i, i * 0.7, a)
+		local d = V3(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1)
+		-- один угол улетел дальше остальных
+		local far = i == 7 and 1.5 or i == 2 and 1.22 or 1
+		b.put("box", V3(1.12, 1.12, 1.12), at * CF(d * 0.8 * far) * ANG(0, 0, far > 1 and 0.25 or 0), i % 2 == 0 and black or black:Lerp(c, 0.12), M.SmoothPlastic)
+	end
+	for i = 0, 7 do
+		local d = V3(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1)
+		if i ~= 7 then
+			b.put("box", V3(1.06, 1.06, 1.06), at * CF(d * 0.68), c, M.Neon)
+		end
+	end
+	for i, q in { { -2.2, 1.35, 0.42 }, { 2.25, 0.5, 0.36 }, { -1.95, -1.55, 0.34 }, { 1.7, -1.95, 0.46 }, { 0.5, 2.35, 0.3 } } do
+		b.box(q[1], q[2], 0.6, q[3], q[3], q[3], i % 2 == 0 and c or black, i % 2 == 0 and M.Neon or M.SmoothPlastic, i, i * 0.7, 0.4)
 	end
 end
 
--- осколки стекла торчат из щели
+-- чёрное стекло с раскалёнными красными краями, торчит из щели
 function Ore.voidglass(b, c)
-	for i, q in { { 0, 0.4, 1.5, 4, 0.1, 0.25 }, { -1.3, 0.1, 1.15, 3.2, 0.5, -0.3 }, { 1.35, -0.1, 1.2, 3.3, -0.45, 0.4 }, { -0.7, -1, 0.9, 2.3, 0.95, 0.2 }, { 0.9, -1.15, 0.85, 2.2, -0.95, -0.2 }, { 0.75, 1.45, 0.7, 1.9, -0.2, 0.5 } } do
+	local glass = hex("17101F")
+	for i, q in { { 0, 0.4, 1.5, 4, 0.1, 0.25 }, { -1.3, 0.1, 1.15, 3.2, 0.5, -0.3 }, { 1.35, -0.1, 1.2, 3.3, -0.45, 0.4 }, { -0.7, -1, 0.9, 2.3, 0.95, 0.2 }, { 0.9, -1.15, 0.85, 2.2, -0.95, -0.2 } } do
 		local cf = CF(q[1], q[2], 0.55 + (i % 2) * 0.35) * ANG(-0.25, q[6], q[5])
-		local col = i % 2 == 1 and c or c:Lerp(hex("1457C8"), 0.4)
-		table.insert(b.out, { shape = "box", size = V3(q[3], q[4], 0.26), cf = cf, color = col, mat = M.Glass, tr = 0.18 })
-		table.insert(b.out, { shape = "box", size = V3(0.12, q[4] * 0.96, 0.34), cf = cf * CF(q[3] / 2, 0, 0), color = c:Lerp(WHITE, 0.6), mat = M.Neon, tr = 0 })
+		-- светлая подложка чуть больше стекла: по краю остаётся горящая кромка
+		b.put("box", V3(q[3] + 0.2, q[4], 0.2), cf * CF(0, 0, -0.03), c, M.Neon)
+		spike(b, cf * CF(0, q[4] / 2 - 0.02, -0.03), q[3] / 2 + 0.1, q[3] * 0.72, 0.2, c, M.Neon)
+		b.put("box", V3(q[3], q[4], 0.3), cf, i % 2 == 0 and glass or glass:Lerp(WHITE, 0.07), M.Glass)
+		spike(b, cf * CF(0, q[4] / 2 - 0.04, 0), q[3] / 2, q[3] * 0.6, 0.3, glass:Lerp(WHITE, 0.05), M.Glass)
 		if i <= 3 then
-			table.insert(b.out, { shape = "box", size = V3(q[3] * 0.7, q[3] * 0.7, 0.24), cf = cf * CF(0, q[4] / 2, 0) * ANG(0, 0, PI / 4), color = col, mat = M.Glass, tr = 0.1 })
+			b.put("box", V3(0.1, q[4] * 0.62, 0.34), cf * CF(-q[3] * 0.22, 0.1, 0) * ANG(0, 0, 0.12), c:Lerp(WHITE, 0.6), M.Neon)
 		end
 	end
+	b.ball(0, -1.5, 0.35, 1.5, c, M.Neon)
 end
 
--- туманность: два рукава из пыли
+-- маленькая галактика: два рукава закручены вокруг яркого ядра
 function Ore.nebula(b, c)
-	b.ball(0, 0, 0.8, 1.5, WHITE, M.Neon)
-	b.ball(0, 0, 0.65, 2, c:Lerp(WHITE, 0.35), M.Neon, 0.35)
-	local blue = hex("5B8CFF")
-	for i = 0, 6 do
+	local blue, violet = hex("3F8CFF"), hex("9A4DFF")
+	local at = CF(0, 0, 0.95) * ANG(-0.5, 0.38, 0.3)
+	b.put("ball", V3(1.35, 1.35, 1.35), at, WHITE, M.Neon)
+	for i = 0, 8 do
 		for arm = 0, 1 do
-			local a = arm * PI + i * 0.52
-			local r = 1.05 + i * 0.24
-			b.ball(math.cos(a) * r, math.sin(a) * r * 0.86, 0.6 + 0.12 * (i % 3), 1.05 - i * 0.1, i % 3 == 2 and hex("C79BFF") or arm == 0 and c or blue, i % 2 == 0 and M.Neon or M.SmoothPlastic)
+			local a, r = arm * PI + i * 0.38, 0.7 + i * 0.17
+			local w = 0.95 - i * 0.075
+			local col = i < 4 and c:Lerp(WHITE, 0.5 - i * 0.14) or c:Lerp(arm == 0 and violet or blue, (i - 3) / 5)
+			b.put("box", V3(w, 0.4 + r * 0.42, 0.3 - i * 0.015), at * ANG(0, 0, a) * CF(r, 0, 0) * ANG(0, 0, -0.18), col, M.Neon)
 		end
+	end
+	b.put("cyl", V3(0.08, 4.6, 4.6), at * ANG(0, PI / 2, 0), violet, M.Neon, 0.72)
+	for i, q in { { 1.5, 1.7, 0.34 }, { -1.8, 1.35, 0.26 }, { 1.95, -1.35, 0.28 }, { -1.35, -1.85, 0.36 } } do
+		b.box(q[1], q[2], 0.9, q[3], q[3], q[3], i % 2 == 0 and hex("BFE0FF") or WHITE, M.Neon, 0, 0, PI / 4)
 	end
 end
 
@@ -443,185 +478,32 @@ function Ore.godshard(b, c)
 	b.ring(0, 2.3, 0.7, 0.72, 10, 0.2, 0.22, lit, M.Neon, 0.75, 0)
 end
 
--- ИМЕННЫЕ РЕЛИКВИИ ------------------------------------------------------------
--- Bozzo, Snapback Coil: пружина между двумя резиновыми чашками
-function Relic.Bozzo(b)
-	local red, blue, gold = hex("E8481C"), hex("2F7BE5"), hex("FFC83D")
-	for i = 0, 29 do
-		-- пружина: три с половиной витка
-		local a = i / 30 * PI * 7
-		table.insert(b.out, { shape = "box", size = V3(0.3, 0.3, 0.78), cf = CF(math.cos(a), -1.3 + i * 0.09, math.sin(a)) * ANG(0, -a, 0) * ANG(-0.12, 0, 0), color = i % 2 == 0 and gold or gold:Lerp(WHITE, 0.15), mat = M.Metal, tr = 0 })
-	end
-	for _, s in { -1, 1 } do
-		local col = s < 0 and blue or red
-		table.insert(b.out, s < 0 and 1 or 2, { shape = "cyl", size = V3(0.75, 2.9, 2.9), cf = CF(0, s * 1.65, 0) * ANG(0, 0, PI / 2), color = col, mat = M.SmoothPlastic, tr = 0 })
-		table.insert(b.out, { shape = "cyl", size = V3(0.34, 2.3, 2.3), cf = CF(0, s * 2.12, 0) * ANG(0, 0, PI / 2), color = col:Lerp(WHITE, 0.3), mat = M.SmoothPlastic, tr = 0 })
-	end
-	b.ball(0, 2.45, 0, 0.75, gold, M.Metal)
-end
+local Relic, Gear = require(script.Parent.Regalia)(spike, heart)
 
--- Tazo, Three-Cut Whetstone: точильный камень, три прорези светятся
-function Relic.Tazo(b)
-	local stone, glow = hex("6E8075"), hex("FF8A1E")
-	b.box(0, 0, 0, 4, 1.55, 1.5, stone, M.Slate, 0, 0, 0.22)
-	b.box(0, 0.05, 0, 3.7, 1.7, 1.3, stone:Lerp(WHITE, 0.14), M.Slate, 0, 0, 0.22)
-	for i = -1, 1 do
-		local cf = CF(0, 0, 0) * ANG(0, 0, 0.22) * CF(i * 0.85 - 0.25, 0.2, 0.62) * ANG(0, 0, -0.42)
-		table.insert(b.out, { shape = "box", size = V3(0.2, 1.75, 0.5), cf = cf, color = glow, mat = M.Neon, tr = 0 })
-		table.insert(b.out, { shape = "box", size = V3(0.08, 1.6, 0.56), cf = cf, color = hex("FFF1CF"), mat = M.Neon, tr = 0 })
+-- края модели спереди: левый, правый, нижний, верхний
+function Trinkets.bounds(list)
+	local x0, x1, y0, y1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, q in list do
+		local r, u, l, h = q.cf.RightVector, q.cf.UpVector, q.cf.LookVector, q.size / 2
+		local w = math.abs(r.X) * h.X + math.abs(u.X) * h.Y + math.abs(l.X) * h.Z
+		local t = math.abs(r.Y) * h.X + math.abs(u.Y) * h.Y + math.abs(l.Y) * h.Z
+		x0, x1 = math.min(x0, q.cf.X - w), math.max(x1, q.cf.X + w)
+		y0, y1 = math.min(y0, q.cf.Y - t), math.max(y1, q.cf.Y + t)
 	end
-	-- зелёная повязка с узлом
-	local cloth = hex("3E8E46")
-	for i, w in { 0.6, 0.28 } do
-		table.insert(b.out, { shape = "box", size = V3(w, 1.86 + i * 0.03, 1.66 + i * 0.03), cf = ANG(0, 0, 0.22) * CF(1.45, 0, 0), color = cloth:Lerp(BLACK, (i - 1) * 0.25), mat = M.Fabric, tr = 0 })
-	end
-	b.box(1.75, -1.15, 0.7, 0.42, 1.3, 0.14, cloth, M.Fabric, 0.2, 0, 0.35)
-	b.box(1.2, -1.2, 0.72, 0.42, 1.1, 0.14, cloth:Lerp(BLACK, 0.2), M.Fabric, 0.2, 0, -0.1)
-	b.ball(1.42, -0.62, 0.8, 0.55, cloth:Lerp(WHITE, 0.12), M.Fabric)
+	return x0, x1, y0, y1
 end
-
--- Skarn, Last Encore Box: музыкальная шкатулка, из неё поднимается огонёк
-function Relic.Skarn(b)
-	local wood, brass, ice = hex("3A2446"), hex("E2B04A"), hex("7FD8FF")
-	b.box(0, -0.95, 0, 3.4, 1.6, 2.4, wood, M.Wood)
-	b.box(0, 0.55, -1.15, 3.4, 2.1, 0.3, wood:Lerp(WHITE, 0.08), M.Wood, 0.32, 0, 0)
-	b.box(0, 0.55, -0.98, 2.9, 1.65, 0.1, hex("9A3CC8"), M.Fabric, 0.32, 0, 0)
-	b.rod(0, -0.1, 0.3, 2.5, 0.85, brass, M.Metal)
-	for i = 0, 7 do
-		local a = i * 1.3
-		b.box(-1.05 + i * 0.3, -0.1 + math.cos(a) * 0.42, 0.3 + math.sin(a) * 0.42, 0.12, 0.16, 0.16, brass:Lerp(WHITE, 0.5), M.Metal)
+-- модель не влезает в иконку: ставим по центру и уменьшаем
+local FRAME = 2.95
+local function fit(list)
+	local x0, x1, y0, y1 = Trinkets.bounds(list)
+	if math.max(-x0, x1, -y0, y1) <= FRAME then
+		return
 	end
-	b.ball(0, 1.05, 0.15, 1.05, ice, M.Neon, 0.15)
-	b.box(0, 1.62, 0.15, 0.6, 0.6, 0.6, ice, M.Neon, PI / 4, 0, PI / 4)
-	b.ball(0, 0.95, 0.3, 0.6, WHITE, M.Neon)
-	b.rod(1.95, -0.85, 0, 0.6, 0.22, brass, M.Metal)
-	b.box(2.2, -0.5, 0, 0.18, 0.9, 0.22, brass, M.Metal)
-	b.ball(2.25, -0.05, 0, 0.4, hex("F4F3EE"))
-	for _, x in { -1, 1 } do
-		b.box(x * 1.62, -0.95, 1.12, 0.3, 1.7, 0.3, brass, M.Metal)
+	local mid, k = Vector3.new((x0 + x1) / 2, (y0 + y1) / 2, 0), math.min(1, 2 * FRAME / math.max(x1 - x0, y1 - y0))
+	for _, q in list do
+		q.cf = CF((q.cf.Position - mid) * k) * q.cf.Rotation
+		q.size *= k
 	end
-	b.box(0, -0.75, 1.24, 0.6, 0.7, 0.12, brass, M.Metal)
-	b.box(0, -0.8, 1.32, 0.16, 0.3, 0.08, wood)
-end
-
--- Tilda, Stormglass: стеклянный шар с тучей и молнией в латунном кольце
-function Relic.Tilda(b)
-	local brass, cloud = hex("E2B04A"), hex("E9F3FF")
-	b.ball(0, 0.35, 0, 3.3, hex("7CC4FF"), M.Glass, 0.62)
-	b.ball(-0.5, 0.75, 0.1, 1.15, cloud)
-	b.ball(0.45, 0.85, 0, 1.35, cloud)
-	b.ball(1, 0.6, 0.15, 0.85, cloud:Lerp(BLACK, 0.12))
-	b.ball(-0.95, 0.55, 0.1, 0.75, cloud:Lerp(BLACK, 0.12))
-	b.box(0.12, 0.05, 0.45, 0.32, 0.85, 0.2, hex("FFE03D"), M.Neon, 0, 0, -0.5)
-	b.box(0.02, -0.5, 0.45, 0.3, 0.75, 0.2, hex("FFE03D"), M.Neon, 0, 0, 0.55)
-	b.box(-0.02, -0.92, 0.45, 0.2, 0.6, 0.18, hex("FFF6B0"), M.Neon, 0, 0, -0.45)
-	b.ring(0, 0.35, 0, 1.8, 14, 0.28, 0.5, brass, M.Metal)
-	b.box(0, -1.75, 0, 1.3, 0.7, 1.1, brass:Lerp(BLACK, 0.15), M.Metal)
-	b.box(0, -2.2, 0, 2.3, 0.4, 1.6, hex("6B4326"), M.Wood)
-	b.disc(0, 2.45, 0, 0.8, 0.22, brass, M.Metal)
-	b.ball(-0.85, 1.35, 1.05, 0.35, WHITE, M.Neon, 0.1)
-end
-
--- Bramble, Lucky Seed Pouch: мешочек, из него лезет четырёхлистник
-function Relic.Bramble(b)
-	local bag, leaf = hex("B98552"), hex("4FCB4A")
-	b.ball(0, -0.85, 0, 2.9, bag, M.Fabric)
-	b.box(0, -1.95, 0, 2.1, 0.75, 1.9, bag:Lerp(BLACK, 0.12), M.Fabric)
-	b.rod(0, 0.55, 0, 0.75, 1.5, bag:Lerp(WHITE, 0.12), M.Fabric, PI / 2)
-	b.rod(0, 0.42, 0, 0.26, 1.72, hex("E0C04A"), M.Fabric, PI / 2)
-	b.box(0, 1.15, 0, 0.18, 1.1, 0.18, leaf:Lerp(BLACK, 0.3), M.Grass)
-	for i = 0, 3 do
-		local cf = CF(0, 1.85, 0.12) * ANG(-0.2, 0, i * PI / 2 + PI / 4)
-		table.insert(b.out, { shape = "box", size = V3(0.62, 0.62, 0.18), cf = cf * CF(0, 0.5, 0) * ANG(0, 0, PI / 4), color = leaf, mat = M.SmoothPlastic, tr = 0 })
-		for _, s in { -1, 1 } do
-			table.insert(b.out, { shape = "cyl", size = V3(0.18, 0.64, 0.64), cf = cf * CF(s * 0.22, 0.74, 0) * ANG(0, PI / 2, 0), color = leaf:Lerp(WHITE, 0.14), mat = M.SmoothPlastic, tr = 0 })
-		end
-	end
-	b.ball(0, 1.85, 0.25, 0.32, hex("E2FF9E"), M.Neon)
-	b.ball(-1.45, -2.05, 0.75, 0.6, hex("7A4A26"), M.Wood)
-	b.ball(1.5, -2.1, 0.6, 0.5, leaf, M.Neon)
-	b.box(0, -0.85, 1.4, 0.95, 0.95, 0.2, hex("8A5A32"), M.Fabric, 0, 0, 0.1)
-end
-
--- Rukko, Ember Mill: перечница, вместо перца угли
-function Relic.Rukko(b)
-	local wood, brass, fire = hex("7B2D1E"), hex("E2B04A"), hex("FF7A1F")
-	b.rod(0, -1.5, 0, 1.3, 2.2, wood, M.Wood, PI / 2)
-	b.rod(0, -0.35, 0, 1.5, 1.55, fire, M.Neon, PI / 2, 0, 0.1)
-	b.rod(0, 0.85, 0, 1.1, 1.95, wood, M.Wood, PI / 2)
-	b.ball(0, 1.6, 0, 1.6, wood:Lerp(WHITE, 0.1), M.Wood)
-	b.rod(0, -2.2, 0, 0.35, 2.55, brass, M.Metal, PI / 2)
-	b.rod(0, -0.95, 0, 0.26, 2, brass, M.Metal, PI / 2)
-	b.rod(0, 0.32, 0, 0.26, 1.95, brass, M.Metal, PI / 2)
-	b.ball(0, 2.5, 0, 0.55, brass, M.Metal)
-	b.rod(0.75, 2.15, 0, 1.5, 0.2, brass, M.Metal, 0.12)
-	b.ball(1.5, 2.25, 0, 0.45, hex("F4EBD8"))
-	for i = 0, 3 do
-		local a = i * PI / 2 + PI / 4
-		b.box(math.cos(a) * 0.82, -0.35, math.sin(a) * 0.82, 0.2, 1.3, 0.2, brass:Lerp(BLACK, 0.2), M.Metal)
-	end
-	for i, q in { { -1.45, -1.85, 0.7, 0.4 }, { 1.55, -1.6, 0.6, 0.34 }, { -1.25, -0.9, 0.9, 0.26 }, { 1.35, -0.55, 0.8, 0.24 }, { -1.65, 0.1, 0.5, 0.2 } } do
-		b.box(q[1], q[2], q[3], q[4], q[4], q[4], i % 2 == 0 and hex("FFD34D") or fire, M.Neon, i, i * 0.6, 0.4)
-	end
-end
-
--- Brannok, Caldera Heart: базальтовое сердце, в трещинах лава
-function Relic.Brannok(b)
-	local rock, lava = hex("40343A"), hex("FF6A1A")
-	heart(b, 0, 0, 0, 1.35, 1.5, rock, M.Basalt)
-	heart(b, 0, 0, 0, 1.15, 1.75, rock:Lerp(BLACK, 0.28), M.Basalt)
-	-- трещина молнией сверху вниз и ветки
-	for i, q in { { 0.12, 0.62, 0.4, 0.95, -0.35 }, { -0.1, -0.02, 0.4, 0.9, 0.5 }, { 0.1, -0.68, 0.36, 0.95, -0.4 }, { -0.02, -1.3, 0.28, 0.75, 0.2 }, { -0.75, 0.28, 0.26, 1.15, 1.05 }, { 0.85, 0.35, 0.26, 1.2, -1.15 }, { -1.25, 0.85, 0.2, 0.8, -0.3 }, { 1.3, 0.95, 0.2, 0.75, 0.4 }, { 0.6, -0.95, 0.22, 0.8, -1 } } do
-		b.box(q[1], q[2], 0.5, q[3], q[4], 0.85, i <= 4 and hex("FFC14A") or lava, M.Neon, 0, 0, q[5])
-	end
-	b.ball(0, 0.1, 0.78, 0.8, hex("FFF0B8"), M.Neon)
-	-- жерла сверху, из них капает магма
-	for _, s in { -1, 1 } do
-		b.box(s * 0.85, 1.95, 0, 0.95, 0.75, 0.95, rock:Lerp(WHITE, 0.08), M.Basalt, 0, 0, -s * 0.18)
-		b.box(s * 0.9, 2.28, 0, 0.66, 0.3, 0.66, lava, M.Neon, 0, 0, -s * 0.18)
-		b.box(s * 0.98, 1.85, 0.5, 0.26, 0.9, 0.16, lava, M.Neon, 0, 0, -s * 0.18)
-	end
-	b.box(-1.7, -1.55, 0.4, 0.42, 0.42, 0.42, lava, M.Neon, 0.5, 0.6, 0.2)
-	b.box(1.65, -1.7, 0.4, 0.34, 0.34, 0.34, hex("FFC14A"), M.Neon, 0.3, 0.2, 0.7)
-end
-
--- Selka, Fourth Moon: маленькая луна в серебряном кольце, вокруг неё ходит осколок
-function Relic.Selka(b)
-	local moon, silver = hex("B07BFF"), hex("D9D6EC")
-	b.ball(0, 0, 0, 2.4, moon, M.SmoothPlastic)
-	b.ball(0.1, -0.05, -0.1, 2.7, hex("7A2BE0"), M.Neon, 0.7)
-	for _, q in { { -0.55, 0.45, 0.95, 0.62 }, { 0.5, -0.1, 1.02, 0.45 }, { -0.1, -0.65, 0.95, 0.36 }, { 0.35, 0.7, 0.88, 0.3 } } do
-		b.disc(q[1], q[2], q[3], q[4], 0.12, moon:Lerp(BLACK, 0.28), nil, -q[2] * 0.85, q[1] * 0.85)
-	end
-	b.ring(0, 0, 0, 2.15, 16, 0.24, 0.3, silver, M.Metal, 1.15, 0.3)
-	b.box(2.05, 0.55, 0.65, 0.62, 0.62, 0.62, hex("FF9DF5"), M.Neon, PI / 4, 0.6, 0.2)
-	b.ball(-2, -0.45, 0.5, 0.5, hex("DDB8FF"), M.Neon)
-	-- стрелка компаса сверху и снизу
-	for _, s in { -1, 1 } do
-		b.box(0, s * 1.85, 0, 0.6, 0.6, 0.3, silver, M.Metal, 0, 0, PI / 4)
-		b.box(0, s * 2.25, 0, 0.36, 0.36, 0.26, s > 0 and hex("FF9DF5") or silver, s > 0 and M.Neon or M.Metal, 0, 0, PI / 4)
-	end
-end
-
--- Hodrek, Broken Keel: якорь, треснувший пополам, из трещины светит море
-function Relic.Hodrek(b)
-	local iron, sea = hex("4B5866"), hex("25C7C4")
-	b.box(0, 0.75, 0, 0.7, 2.3, 0.6, iron, M.Metal)
-	b.box(0.12, -1.0, 0, 0.7, 1.6, 0.6, iron:Lerp(BLACK, 0.12), M.Metal, 0, 0, -0.14)
-	b.box(0.02, -0.28, 0.06, 1.15, 0.24, 0.7, sea, M.Neon, 0, 0, 0.5)
-	b.box(0.04, -0.12, 0.1, 0.85, 0.12, 0.72, WHITE, M.Neon, 0, 0, 0.5)
-	b.box(0, 1.35, 0, 2.5, 0.5, 0.5, hex("8A5A32"), M.Wood)
-	for _, s in { -1, 1 } do
-		b.ball(s * 1.3, 1.35, 0, 0.66, hex("EDB544"), M.Metal)
-		for i = 0, 2 do
-			local a = -PI / 2 + s * (0.3 + i * 0.42)
-			b.box(math.cos(a) * 1.95 + 0.1, math.sin(a) * 1.95 + 0.1, 0, 0.95, 0.55, 0.55, iron:Lerp(BLACK, i * 0.06), M.Metal, 0, 0, a + PI / 2)
-		end
-		local a = -PI / 2 + s * 1.62
-		b.box(math.cos(a) * 1.95 + 0.1, math.sin(a) * 1.95 + 0.15, 0, 0.95, 0.95, 0.5, iron, M.Metal, 0, 0, PI / 4)
-		b.box(math.cos(a) * 1.95 + 0.1, math.sin(a) * 1.95 + 0.15, 0.05, 0.4, 0.4, 0.6, sea, M.Neon, 0, 0, PI / 4)
-	end
-	b.ring(0, 2.3, 0, 0.55, 8, 0.24, 0.26, hex("EDB544"), M.Metal)
 end
 
 -------------------------------------------------------------------------------
@@ -633,21 +515,22 @@ function Trinkets.ore(id, color, rock)
 	if not cache[key] then
 		local b = brush(rock)
 		Ore[id](b, color)
+		fit(b.out)
 		cache[key] = b.out
 	end
 	return cache[key]
 end
 
-function Trinkets.relic(heroId)
-	if not Relic[heroId] then
-		return nil
-	end
-	if not cache[heroId] then
+-- id: герой (его именная реликвия) или номер обычной реликвии из Relics.List (atk1, hp3...)
+function Trinkets.relic(id)
+	local make = Relic[id] or Gear[id]
+	if make and not cache[id] then
 		local b = brush(BLACK)
-		Relic[heroId](b)
-		cache[heroId] = b.out
+		make(b)
+		fit(b.out)
+		cache[id] = b.out
 	end
-	return cache[heroId]
+	return cache[id]
 end
 
 local SHAPE = { ball = Enum.PartType.Ball, cyl = Enum.PartType.Cylinder }

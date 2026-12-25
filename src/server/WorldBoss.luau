@@ -354,6 +354,13 @@ function WB:hurt(key, frac, push)
 		self.hooks.send(key, "dGone")
 		self.hooks.down(key)
 		self:checkWipe()
+		return
+	end
+	-- именная реликвия Bramble: семечко проросло
+	local heal = self.hooks.mend and self.hooks.mend(key, pl.hp / pl.max) or 0
+	if heal > 0 then
+		pl.hp = math.min(pl.max, pl.hp + pl.max * heal)
+		self.hooks.send(key, "dHp", pl.hp, pl.max)
 	end
 end
 
@@ -375,11 +382,6 @@ function WB:hurtMob(key, m, dmg)
 	if m.hp <= 0 then
 		m.alive = false
 		self.mobs[m.id] = nil
-		local pl, heal = self.players[key], m ~= self.boss and self.hooks.heal and self.hooks.heal(key) or 0
-		if pl and heal > 0 then
-			pl.hp = math.min(pl.max, pl.hp + pl.max * heal)
-			self.hooks.send(key, "dHp", pl.hp, pl.max)
-		end
 		if m == self.boss then
 			self:win()
 		end

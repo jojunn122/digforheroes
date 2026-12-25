@@ -5,7 +5,7 @@ return function(Fx)
 	local LOW = kit.QUALITY < 1
 	local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
-	local WHITE = Color3.new(1, 1, 1)
+	local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 	local last = {}
 	local Charms = {}
 
@@ -17,10 +17,12 @@ return function(Fx)
 		last[key] = os.clock()
 		return false
 	end
-	-- кольцо своего цвета: цвет держит широкое тусклое, светит узкое белое внутри него
+	-- кольцо своего цвета. Широкая полоса это краска (le = 0), а не свет: свет на светлом полу складывается с ним в белый, и цвет героя пропадает.
+	-- Под ней тёмная кромка, внутри тонкая светлая нить
 	local function ring(cf, r0, r1, w, color, life, wait)
-		Light.ripple(cf, r0, r1, w, color, life, { bright = 0.95, wait = wait })
-		Light.ripple(cf, r0, r1 * 0.97, w * 0.28, WHITE, life * 0.8, { bright = 1.2, wait = wait })
+		Light.ripple(cf, r0, r1 * 1.03, w * 1.35, color:Lerp(BLACK, 0.6), life, { bright = 1, wait = wait, le = 0, fade = 0.35 })
+		Light.ripple(cf, r0, r1, w, color, life, { bright = 1.15, wait = wait, le = 0, z = 0.3 })
+		Light.ripple(cf, r0, r1 * 0.97, w * 0.2, color:Lerp(WHITE, 0.65), life * 0.8, { bright = 1.1, wait = wait, z = 0.6 })
 	end
 	-- молния: сплошная ломаная сверху вниз с отростком, дважды моргает
 	local function bolt(at, color, life)
@@ -140,9 +142,70 @@ return function(Fx)
 		ring(CF(root.Position - V3(0, 2.5, 0)), 1, 5, 1.2, hex("2FB52A"), 0.45)
 		kit.puff(root.Position - V3(0, 1, 0), 16, { color = hex("E2FF9E"), color2 = hex("2FB52A"), size = 1.2, life = 0.8, speed = 9, up = 20 })
 	end
-	-- Hodrek: второй толчок
+	-- Hodrek: на земле светится трещина и ждёт следующего скилла. Дышит, под конец моргает. Блок под ней сломали: падает
+	local cracks = {}
+	function DO.crack(q)
+		local at, r, life = q[1], math.clamp(q[2], 5, 11), q[3]
+		local n, joints = LOW and 4 or 7, LOW and 2 or 3
+		local list, rays = {}, {}
+		for i = 1, n do
+			local a = (i + math.random() * 0.5) / n * math.pi * 2
+			local len = r * (0.75 + math.random() * 0.35)
+			local pts = { [0] = V3(math.cos(a), 0, math.sin(a)) * 0.5 }
+			for k = 1, joints do
+				a += (math.random() - 0.5) * 1.1
+				pts[k] = pts[k - 1] + V3(math.cos(a), 0, math.sin(a)) * len / joints
+			end
+			local ray = { pts = pts }
+			for k = 1, joints do
+				ray[k] = { Light.line("solid", { le = 0, bright = 1 }), Light.line("solid", { le = 0.5, bright = 1.6, z = 0.3 }) }
+				table.insert(list, ray[k][1])
+				table.insert(list, ray[k][2])
+			end
+			rays[i] = ray
+		end
+		local c = { p = at, till = os.clock() + life }
+		for old in cracks do
+			if os.clock() > old.till then
+				cracks[old] = nil
+			end
+		end
+		cracks[c] = true
+		local fall = Fx.Drop.add({ pos = at, life = life, move = function(dy)
+			c.p += V3(0, dy, 0)
+		end })
+		Forms.act(life, list, function(t, k)
+			if c.gone then
+				fall.dead = true
+				return true
+			end
+			local open = math.min(1, t / 0.25)
+			local glow = 0.8 + 0.2 * math.sin(t * 5)
+			if k > 0.75 then
+				glow *= math.sin(t * 22) > -0.2 and 1 or 0.35 -- скоро погаснет
+			end
+			local o = c.p + V3(0, 0.16, 0)
+			for _, ray in rays do
+				for i = 1, joints do
+					local a, b = o + ray.pts[i - 1] * open, o + ray.pts[i] * open
+					local w0, w1 = 1.15 * (1 - (i - 1) / joints) + 0.12, 1.15 * (1 - i / joints) + 0.08
+					Light.put(ray[i][1], a, b, w0 * 1.5, w1 * 1.5, hex("06282E"), 0.1 + 0.9 * math.max(0, k - 0.92) * 12)
+					Light.put(ray[i][2], a, b, w0 * 0.75, w1 * 0.75, hex("19D3CF"), 1 - glow)
+				end
+			end
+		end)
+		kit.puff(at, 10, { color = hex("BFEFED"), color2 = hex("0FB8B4"), size = 1, life = 0.6, speed = 14, up = 12 })
+		Fx.sound("heavy", 1.6)
+	end
+	-- Hodrek: скилл попал в трещину, она взорвалась
 	function DO.quake(q)
 		local at, r = q[1], q[2]
+		for c in cracks do
+			if (V3(c.p.X, 0, c.p.Z) - V3(at.X, 0, at.Z)).Magnitude < 1 then
+				c.gone = true
+				cracks[c] = nil
+			end
+		end
 		ring(CF(at + V3(0, 0.5, 0)), r * 0.2, r * 1.15, 2.6, hex("0FB8B4"), 0.55)
 		ring(CF(at + V3(0, 0.6, 0)), r * 0.1, r * 0.75, 1.5, hex("2F7BFF"), 0.45, 0.06)
 		Light.flare(at + V3(0, 1, 0), r * 1.4, hex("25C7C4"), 0.32)

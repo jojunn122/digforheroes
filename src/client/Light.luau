@@ -225,13 +225,13 @@ return function(Fx, part, kit)
 			end
 		end, o.wait)
 	end
-	-- тонкое кольцо по плоскости cf: вылетело и истончилось. base: таблица с p (едет вниз вместе с землёй)
+	-- тонкое кольцо по плоскости cf: вылетело и истончилось. le = 0: краска вместо света, fade: прозрачность с самого начала. base: таблица с p (едет вниз вместе с землёй)
 	function Light.ripple(cf, r0, r1, w, color, life, o)
 		o = o or {}
-		local h = Light.hoop("solid", { bright = o.bright or 1.6, n = o.n })
+		local h = Light.hoop("solid", { bright = o.bright or 1.6, n = o.n, le = o.le, z = o.z })
 		Fx.Forms.act(life, { h }, function(_, k)
 			local q = 1 - (1 - k) ^ 3
-			Light.putHoop(h, typeof(cf) == "function" and cf() or cf, r0 + (r1 - r0) * q, w * (1 - k) ^ 1.3, color, k * k * 0.6)
+			Light.putHoop(h, typeof(cf) == "function" and cf() or cf, r0 + (r1 - r0) * q, w * (1 - k) ^ 1.3, color, math.max(o.fade or 0, k * k * 0.6))
 		end, o.wait)
 	end
 

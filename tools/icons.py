@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Рисует листы иконок для меню: assets/icons/ores.png и relics.png, 1024x1024, по 5 в ряд, прозрачный фон.
-Запуск после сборки: python3 tools/icons.py. Те же модели, что в шахте (src/shared/Trinkets.luau).
+"""Рисует листы иконок для меню: assets/icons/ores.png, relics.png и gear.png, 1024x1024, по 5 в ряд, прозрачный фон.
+Запуск после сборки: python3 tools/icons.py. Те же модели, что в шахте (src/shared/Trinkets.luau и Regalia.luau).
 Снимаем дважды, на чёрном и на белом фоне: разница между ними и есть прозрачность. Потом у иконки обводка."""
 import os, shutil, subprocess, sys, tempfile
 from PIL import Image, ImageChops, ImageFilter
@@ -15,7 +15,7 @@ def shot(what, sky, rows):
     im = Image.open(f + ".png").convert("RGB")
     im.paste((0, 0, 0) if sky[0] == "0" else (255, 255, 255), (0, 0, 60, 20))  # номер кадра в углу
     return im
-for what, rows in (("ores", 5), ("relics", 2)):
+for what, rows in (("ores", 5), ("relics", 2), ("gear", 4)):
     a, b = shot(what, "0,0,0", rows), shot(what, "1,1,1", rows)
     holes = ImageChops.subtract(b, a).split()
     alpha = ImageChops.invert(ImageChops.darker(ImageChops.darker(holes[0], holes[1]), holes[2]))

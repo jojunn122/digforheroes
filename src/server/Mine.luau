@@ -533,7 +533,7 @@ function Mine:get(x, y, z)
 			table.insert(self.gateYs, y)
 			c.kind = "gate"
 			c.hero = Heroes.roll(rng, Balance.luck(self.world, y, lucky), cleared == 0 and 1 or Balance.maxRarity(self.world), self.world)
-		elseif rng:NextNumber() < 0.13 then
+		elseif rng:NextNumber() < Balance.OreChance then
 			local pool, total = {}, 0
 			for _, o in Worlds.List[self.world].ores do
 				if y >= o.from then
@@ -546,7 +546,7 @@ function Mine:get(x, y, z)
 				r -= o.w
 				if r <= 0 then
 					c.kind, c.ore = "ore", o
-					c.hp *= 1.5
+					c.hp *= Balance.OreHp[o.tier]
 					c.max = c.hp
 					break
 				end
@@ -674,7 +674,8 @@ function Mine:seen(x, y, z)
 	return c and c.part and c or nil
 end
 
-function Mine:damageShapes(shapes, dmg, out, tally)
+-- stand: точка, где стоит игрок: блоки прямо под ним не ломаем
+function Mine:damageShapes(shapes, dmg, out, tally, stand)
 	local lo, hi = SkillShapes.bounds(shapes)
 	local x0, y1, z0 = self:cellAt(lo)
 	local x1, y0, z1 = self:cellAt(hi)
@@ -684,7 +685,8 @@ function Mine:damageShapes(shapes, dmg, out, tally)
 		for z = math.max(z0, 0), math.min(z1, N - 1) do
 			for x = math.max(x0, 0), math.min(x1, N - 1) do
 				local p = self:pos(x, y, z)
-				if SkillShapes.hits(shapes, p, 1, false) then
+				local under = stand and p.Y < stand.Y and math.abs(p.X - stand.X) < CELL / 2 + 1.5 and math.abs(p.Z - stand.Z) < CELL / 2 + 1.5
+				if not under and SkillShapes.hits(shapes, p, 1, false) then
 					table.insert(list, { x, y, z, (p - first).Magnitude })
 				end
 			end

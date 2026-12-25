@@ -79,10 +79,21 @@ local function setBtn(b, text, color, on)
 end
 
 local spinning = {} -- живые портреты
+-- ЖИВЫЕ ИКОНКИ (пока листы картинок не загружены). Модель строится, только когда иконку видно, и не больше нескольких за кадр: кузница открывается без рывка.
+-- Меню перерисовали: готовые иконки не выбрасываем, а кладём в запас
+local waiting, spare = {}, {}
 local function clear(f)
 	for v in spinning do
 		if v:IsDescendantOf(f) then
 			spinning[v] = nil
+		end
+	end
+	for _, v in f:GetDescendants() do
+		local key = v:IsA("ViewportFrame") and v:GetAttribute("icon")
+		if key and v:GetAttribute("ready") then
+			v.Parent = nil
+			spare[key] = spare[key] or {}
+			table.insert(spare[key], v)
 		end
 	end
 	for _, c in f:GetChildren() do
@@ -134,11 +145,13 @@ local function portrait(parent, id, pos, box, opts)
 end
 
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
--- ИКОНКА руды ("ores", номер руды) или именной реликвии ("relics", герой). Лист картинок загружен: берём его, иначе показываем саму модель
+-- ИКОНКА руды ("ores", номер руды), именной реликвии ("relics", герой) или обычной ("gear", номер реликвии). Лист картинок загружен: берём его, иначе показываем саму модель
 local function icon(parent, sheet, id, pos, box, dark)
 	local col, row
 	if sheet == "ores" then
 		col, row = Worlds.Ores[id].tier, Worlds.Ores[id].world
+	elseif sheet == "gear" then
+		col, row = Relics.ById[id].world, table.find(Relics.Slots, Relics.ById[id].slot)
 	else
 		local i = Heroes.ById[id].index - 1
 		col, row = i % 5 + 1, i // 5 + 1
@@ -146,6 +159,14 @@ local function icon(parent, sheet, id, pos, box, dark)
 	local image, at, size = Textures.icon(sheet, col, row)
 	if image then
 		return make("ImageLabel", { Parent = parent, Position = pos, Size = box, BackgroundTransparency = 1, Image = image, ImageRectOffset = at, ImageRectSize = size, ImageColor3 = dark and Color3.new() or Color3.new(1, 1, 1), ImageTransparency = dark and 0.4 or 0 })
+	end
+	local small = sheet == "ores" and box.X.Offset <= 40 -- мелкой картинке хватает главных деталей
+	local max = small and (touch and 7 or 10) or sheet == "ores" and Trinkets.Phone + 4 or touch and Trinkets.PhoneRelic or nil
+	local key = sheet .. id .. (max or "") .. (dark and "dark" or "")
+	local old = spare[key] and table.remove(spare[key])
+	if old then
+		old.Position, old.Size, old.Parent = pos, box, parent
+		return old
 	end
 	local v = make("ViewportFrame", {
 		Name = sheet .. ":" .. id, Parent = parent, Position = pos, Size = box, BackgroundTransparency = 1, Ambient = dark and Color3.new() or Color3.fromRGB(170, 170, 185),
@@ -158,9 +179,34 @@ local function icon(parent, sheet, id, pos, box, dark)
 	cam.Parent = v
 	v.CurrentCamera = cam
 	local list = sheet == "ores" and Trinkets.ore(id, Worlds.Ores[id].color) or Trinkets.relic(id)
-	local small = sheet == "ores" and box.X.Offset <= 40 -- мелкой картинке хватает главных деталей
-	Trinkets.build(v, list, CFrame.Angles(sheet == "ores" and 0.12 or 0.18, sheet == "ores" and -0.2 or -0.35, 0), 1, small and (touch and 7 or 10) or sheet == "ores" and Trinkets.Phone + 4 or nil)
+	v:SetAttribute("icon", key)
+	table.insert(waiting, { v = v, build = function()
+		Trinkets.build(v, list, CFrame.Angles(sheet == "ores" and 0.12 or 0.18, sheet == "ores" and -0.2 or -0.35, 0), 1, max)
+		v:SetAttribute("ready", true)
+	end })
 	return v
+end
+-- видно ли иконку: она внутри окна прокрутки (или вне его, тогда видно всегда)
+local function onScreen(v)
+	local f = v:FindFirstAncestorOfClass("ScrollingFrame")
+	if not f then
+		return true
+	end
+	local y, h = v.AbsolutePosition.Y - f.AbsolutePosition.Y, f.AbsoluteSize.Y
+	return y > -v.AbsoluteSize.Y - 60 and y < h + 60
+end
+local function iconStep()
+	local left = touch and 3 or 8
+	for i = #waiting, 1, -1 do
+		local w = waiting[i]
+		if not w.v:IsDescendantOf(game) then
+			table.remove(waiting, i)
+		elseif left > 0 and onScreen(w.v) then
+			left -= 1
+			table.remove(waiting, i)
+			w.build()
+		end
+	end
 end
 
 -------------------------------------------------------------------------------
@@ -243,7 +289,7 @@ local function charmSet(text, hot)
 	charm.BackgroundColor3 = hot and Relics.Sig[charmId].color:Lerp(P.bg, 0.45) or P.bg
 end
 -- что писать, когда ничего не происходит
-local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Rukko = "cold", Selka = "READY" }
+local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks" }
 local function charmRest()
 	local v = Relics.Sig[charmId].v[math.clamp(state.heroes[charmId].sig or 1, 1, Relics.SigMax)]
 	charmFrom, charmTill = nil, nil
@@ -274,6 +320,15 @@ function Ui.charm(ev, n)
 	elseif ev == "flow" then
 		charmSet("+" .. n .. "%", n >= 20)
 		charmFrom, charmTill = "flow", os.clock() + 1.5
+	elseif ev == "seeds" then
+		-- семена не пропадают, пока игрок в игре: помним счёт и для смены героя
+		REST.Bramble = "seeds " .. n
+		if charmId == "Bramble" then
+			charmSet(REST.Bramble, n >= 5)
+		end
+	elseif ev == "cracks" then
+		charmSet(n[1] == 0 and REST.Hodrek or n[1] .. (n[1] == 1 and " crack" or " cracks"), n[1] > 0)
+		charmFrom, charmTill = n[1] > 0 and "cracks" or nil, os.clock() + n[2]
 	elseif ev == "wait" or ev == "hot" then
 		charmFrom, charmTill = ev, os.clock() + n
 	end
@@ -490,7 +545,6 @@ local function drawHeroInfo()
 		label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, three and 15 or 17, off(16, three and 167 + i * 17 or 166 + i * 21), off(310, three and 17 or 21), P.text)
 	end
 	for i, slot in Relics.Slots do
-		local info = Relics.SlotInfo[slot]
 		local r = e.r[slot] and Relics.ById[e.r[slot]]
 		local b = button(hInfo, "", r and r.color:Lerp(P.card, 0.5) or P.bg, off(94 + (i - 1) * 60, 238), off(54, 78), 14, function()
 			if r then
@@ -499,7 +553,8 @@ local function drawHeroInfo()
 				Ui.toast("Visit the Relic Smith at the start of the road to craft relics")
 			end
 		end)
-		label(b, info.icon, 26, off(0, 4), off(54, 34), nil, CENTER)
+		-- пустое место: тёмный силуэт первой реликвии этого вида
+		icon(b, "gear", r and r.id or slot .. 1, off(5, 1), off(44, 42), r == nil)
 		label(b, r and "+" .. r.bonus .. "%" or "empty", r and r.bonus >= 100 and 13 or 15, off(0, 42), off(54, 20), r and P.yellow or P.dim, CENTER)
 	end
 	-- именная реликвия: крупнее остальных, нажатие рассказывает про пассивку
@@ -625,10 +680,9 @@ local function drawForge()
 	end
 	for _, r in Relics.List do
 		if r.world <= state.unlocked then
-			local info = Relics.SlotInfo[r.slot]
 			local can = canCraft(r)
 			local c = make("Frame", { Parent = fGrid, BackgroundColor3 = P.card, LayoutOrder = (state.unlocked - r.world) * 10 }, { corner(12), stroke(2, r.color, true) })
-			label(c, info.icon, 30, off(8, 6), off(40, 40), nil, CENTER)
+			icon(c, "gear", r.id, off(3, 2), off(50, 50))
 			label(c, r.name .. ((state.relics[r.id] or 0) > 0 and "  x" .. state.relics[r.id] or ""), 19, off(54, 6), off(200, 22))
 			label(c, Relics.describe(r), 16, off(54, 28), off(200, 20), P.green)
 			for i, need in r.cost do
@@ -1111,6 +1165,7 @@ end
 
 function Ui.step(dt)
 	charmStep()
+	iconStep()
 	for _, pose in spinning do
 		pose(dt)
 	end

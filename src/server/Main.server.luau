@@ -201,6 +201,25 @@ local function grant(player, id)
 	return "coins", bonus
 end
 
+-- в данже был не тот герой, которым играешь: каждый третий такой данж даёт своему герою звезду.
+-- Возвращает строку для экрана победы или nil
+local function pity(p, id)
+	local mine, e = current(p)
+	if not e or mine == id then
+		p.pity = 0
+		return nil
+	elseif e.s >= Config.MaxStars then
+		return nil
+	end
+	p.pity += 1
+	if p.pity < Balance.PityWins then
+		return mine .. " bonus star: " .. p.pity .. "/" .. Balance.PityWins
+	end
+	p.pity = 0
+	e.s += 1
+	return "Bonus star for " .. mine .. "! ★" .. e.s
+end
+
 local function teleport(player, cf)
 	local ch = player.Character
 	if ch and ch:FindFirstChild("HumanoidRootPart") then
@@ -229,7 +248,7 @@ local function reward(player, broken)
 			if rng:NextNumber() < mult - n then
 				n += 1
 			end
-			n = Passives.ore(player, id, hero, n, b.pos)
+			n = Passives.ore(player, s, id, hero, n, b.pos)
 			p.ores[c.ore.id] = (p.ores[c.ore.id] or 0) + n
 		elseif c.kind == "core" then
 			coreBroken = true
@@ -285,10 +304,11 @@ local function endDungeon(player, win)
 	if win and p then
 		p.cleared += 1
 		local kind, n = grant(player, hero.id)
+		local extra = pity(p, hero.id)
 		if gate.kind == "gate" and s.mine.cells[gate.k] == gate then
 			s.mine:remove(gate)
 		end
-		S2C:FireClient(player, "dEnd", true, hero.id, kind, n)
+		S2C:FireClient(player, "dEnd", true, hero.id, kind, n, extra)
 	else
 		S2C:FireClient(player, "dEnd", false, hero.id)
 	end
@@ -333,8 +353,8 @@ local function startDungeon(player, gate)
 		guard = function()
 			return Passives.guard(player, s, id, e)
 		end,
-		heal = function()
-			return Passives.heal(player, id, e)
+		mend = function(left)
+			return Passives.mend(player, s, id, e, left)
 		end,
 	})
 	player:SetAttribute("InDungeon", true)
@@ -380,9 +400,13 @@ boss = WorldBoss.new({
 		end
 		return Passives.guard(player, s, current(p))
 	end,
-	heal = function(player)
-		local p = Data.get(player)
-		return p and Passives.heal(player, current(p)) or 0
+	mend = function(player, left)
+		local p, s = Data.get(player), sessions[player]
+		if not p or not s then
+			return 0
+		end
+		local id, e = current(p)
+		return Passives.mend(player, s, id, e, left)
 	end,
 	maxHp = function(player)
 		local p = Data.get(player)
@@ -413,18 +437,25 @@ local function act(player, kind, pos)
 	end
 end
 
--- удар там, где игрок сейчас: по мобам данжа, по мировому боссу или по блокам
-local function hitAt(player, s, shapes, dmg)
+-- удар там, где игрок сейчас: по мобам данжа, по мировому боссу или по блокам. o: см. Passives (stand, stun, floor)
+local function hitAt(player, s, shapes, dmg, o)
 	if sessions[player] ~= s then
 		return
 	end
 	if s.dungeon then
-		s.dungeon:skill(shapes, dmg)
+		s.dungeon:skill(shapes, dmg, nil, o and o.stun)
 	elseif s.wb then
 		boss:skill(player, shapes, dmg)
 	else
 		local out = {}
-		s.mine:damageShapes(shapes, dmg, out)
+		if o and o.floor then
+			shapes = table.clone(shapes)
+			for k, sh in shapes do
+				shapes[k] = table.clone(sh)
+				shapes[k].a, shapes[k].b = s.mine:floorAt(sh.a), sh.b and s.mine:floorAt(sh.b)
+			end
+		end
+		s.mine:damageShapes(shapes, dmg, out, nil, o and o.stand)
 		reward(player, out)
 	end
 end
@@ -626,12 +657,21 @@ function H.skill(player, s, p, i, target)
 	dmg *= Passives.skill(player, s, id, e, i, delay)
 	-- cap: сколько урона залпа может получить одна цель
 	local tally = sk.cap and { got = {}, cap = sk.cap * dmg } or nil
-	local lastHit -- куда пришёлся последний удар: туда же бьёт Aftershock
+	local lastHit -- куда пришёлся последний удар: там останется трещина Hodrek
+	local where = dungeon or inBoss and "boss" or world
 	local function strike(shapes, dmg, tally)
 		if sessions[player] ~= s then
 			return
 		end
 		lastHit = shapes
+		if s.cracks and id == "Hodrek" then
+			-- удар задел старую трещину: она взрывается. В шахте она могла уже упасть ниже
+			Passives.burst(player, s, where, function(at, pad)
+				local arena = dungeon ~= nil or inBoss == true
+				at = arena and at or mine:floorAt(at)
+				return SkillShapes.hits(shapes, at, pad, arena) and at or nil
+			end)
+		end
 		if dungeon then
 			if s.dungeon == dungeon then
 				dungeon:skill(shapes, dmg, tally)
@@ -751,14 +791,12 @@ function H.skill(player, s, p, i, target)
 		end)
 	end
 	local strikes = SkillShapes.strikes(shapes)
-	local again = Passives.aftershock(id, e)
-	if again then
-		task.delay(delay + strikes[#strikes].t + 0.75, function()
-			-- герой тот же и всё ещё там, где начал скилл
+	if id == "Hodrek" then
+		-- после последнего удара на земле остаётся трещина: герой тот же и всё ещё там, где начал скилл
+		task.delay(delay + strikes[#strikes].t + 0.1, function()
 			if lastHit and current(p) == id and s.dungeon == dungeon and s.wb == inBoss and p.world == world and sessions[player] == s then
-				local a = lastHit[1]
-				Passives.tell(player, "quake", { a.b or a.a, a.r })
-				strike(lastHit, dmg * (sk.cap or 1) * again)
+				local left = settle(lastHit)
+				Passives.crack(player, s, id, e, where, left, left[1].b or left[1].a, left[1].r, dmg * (sk.cap or 1))
 			end
 		end)
 	end

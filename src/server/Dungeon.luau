@@ -125,7 +125,13 @@ function Dungeon:hurtPlayer(dmg)
 	self.hp = math.max(0, self.hp - dmg)
 	self.o.send("dHp", self.hp, self.maxHp, dmg)
 	if self.hp <= 0 then
-		self:finish(false)
+		return self:finish(false)
+	end
+	-- именная реликвия Bramble: семечко проросло
+	local heal = self.o.mend and self.o.mend(self.hp / self.maxHp) or 0
+	if heal > 0 then
+		self.hp = math.min(self.maxHp, self.hp + self.maxHp * heal)
+		self.o.send("dHp", self.hp, self.maxHp)
 	end
 end
 
@@ -142,11 +148,6 @@ function Dungeon:hurtMob(m, dmg)
 	if m.hp <= 0 then
 		m.alive = false
 		self.mobs[m.id] = nil
-		local heal = m ~= self.boss and self.o.heal and self.o.heal() or 0
-		if heal > 0 and self.hp > 0 then
-			self.hp = math.min(self.maxHp, self.hp + self.maxHp * heal)
-			self.o.send("dHp", self.hp, self.maxHp)
-		end
 		if m == self.boss then
 			self:finish(true)
 		elseif next(self.mobs) == nil then
@@ -169,11 +170,15 @@ function Dungeon:melee(dmg)
 end
 
 
-function Dungeon:skill(shapes, dmg, tally)
+-- stun: столько секунд обычные мобы после удара стоят (босса не держит)
+function Dungeon:skill(shapes, dmg, tally, stun)
 	for _, m in table.clone(self.mobs) do
 		local d = SkillShapes.hits(shapes, m.pos, 1.5 * m.scale, true) and SkillShapes.capped(tally, m.id, dmg) or 0
 		if d > 0 then
 			self:hurtMob(m, d)
+			if stun and m ~= self.boss then
+				m.busy = math.max(m.busy or 0, self.time + stun)
+			end
 		end
 		local to = m.alive and SkillShapes.pull(shapes, m, self.boss)
 		if to then

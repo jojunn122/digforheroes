@@ -160,6 +160,10 @@ function B.blockCoins(hp, world, y)
 	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * 0.5))
 end
 
+-- РУДА РЕДКАЯ: её надо искать. OreChance: доля блоков с рудой, OreHp: во сколько раз она прочнее породы (обычная ... самая редкая)
+B.OreChance = 0.045
+B.OreHp = { 2, 2.4, 2.8, 3.4, 4 }
+
 function B.orePrice(ore)
 	return math.ceil(B.blockCoins(B.blockHp(ore.world, ore.from), ore.world, ore.from) * ore.val)
 end
@@ -184,8 +188,10 @@ end
 -- СКИЛЛЫ ПРОТИВ БЛОКОВ. У редких героев скиллы огромные и ломают десятки блоков за раз, поэтому по породе они бьют слабее (доля урона по редкости).
 -- По мобам и боссам урон полный, удар рукой тоже полный
 B.Dig = { 1, 1, 1, 1, 0.58, 0.29, 0.27, 0.25, 0.24 }
+-- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
+B.DigHero = { Selka = 0.46, Hodrek = 0.21 }
 function B.digDamage(id, entry, i)
-	return B.skillDamage(id, entry, i) * B.Dig[Heroes.ById[id].rarity]
+	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity])
 end
 
 function B.maxHp(id, entry)
@@ -201,6 +207,9 @@ function B.joinLevel(heroes)
 	end
 	return math.max(1, math.floor(best * B.Join))
 end
+
+-- НЕ ВЕЗЁТ С ДАНЖАМИ: каждый PityWins-й выигранный данж с чужим героем даёт звезду тому, кем играешь
+B.PityWins = 3
 
 -- потолок уровня растёт с каждым открытым миром
 function B.levelCap(unlocked)

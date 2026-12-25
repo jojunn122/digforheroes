@@ -1,6 +1,7 @@
 -- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида, live|x, герой (по желанию: в игре остаётся только он)
 -- START=3: начать сразу с мира 3, герой с потолком уровня прошлого мира, его реликвиями и STARS звёздами (по умолчанию как номер мира).
 -- DEPTH=0: выйти сразу, как пройден мир, с которого начали.
+-- WALLS=1: бот сначала выбивает кулаком всю руду, до которой достаёт, и только потом копает вниз. Так играет тот, кто собирает на реликвии.
 -- live: грубая модель живого игрока. Числа в LIVE - это предположение, на людях их не мерили.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -67,10 +68,12 @@ local function inside(q)
 	if not arena then return q end
 	return V3.new(math.clamp(q.X, arena.X - EDGE, arena.X + EDGE), q.Y, math.clamp(q.Z, arena.Z - EDGE, arena.Z + EDGE))
 end
-local zones = {}
+local zones, got = {}, {}
+local REACH = E.req(S.Shared.Config).Reach
 E.sig(S.S2C, "OnClientEvent"):Connect(function(k, a, b, c, d, e, f)
 	if k == "dCast" then local last = 0; for _, sh in b do last = math.max(last, sh.t or 0) end; table.insert(zones, { b, E.now + f + last, E.now + (LIVE and LIVE.react or 0) }) end
 	if k == "dStart" then arena = a.center end
+	if k == "broke" then for _, q in b do if q[3] then got[q[3]] = (got[q[3]] or 0) + (q[4] or 1) end end end
 	if k == "dEnd" then lost = a and 0 or lost + 1; if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
 	if k == "worldClear" and process.env.DEPTH and a >= (START or 1) then LIMIT = E.now end
 	if k == "worldClear" then print(string.format("=== %.0fs (%.1f min) WORLD %d CLEAR", E.now, E.now / 60, a)) end
@@ -93,6 +96,7 @@ while E.now < LIMIT do
 		if not Ui.busy and autoOn ~= (inD or dig) then Ui.onAuto() end
 	end
 	if inD then
+		if process.env.WALLS and not autoOn and not Ui.busy then Ui.onAuto() end -- руду выбивал с выключенным автоударом, а в бою он нужен
 		local pos = root.CFrame.Position
 		local best, bd
 		for _, r in game.Workspace.Rigs:GetChildren() do end
@@ -119,6 +123,18 @@ while E.now < LIMIT do
 			if d.Magnitude > 0.5 then root.CFrame = CF.new(inside(pos + d.Unit * math.min(22 * DT, d.Magnitude))) end
 		end
 	else zones = {}
+		if process.env.WALLS and E.now >= restUntil then
+			-- ближайшая руда, до которой достаёт рука
+			local best, bd
+			for _, b in game.Workspace.Plots.Plot1.Blocks:GetChildren() do
+				if b:GetAttribute("ore") then
+					local d = (b.CFrame.Position - root.CFrame.Position).Magnitude
+					if d <= REACH and (not bd or d < bd) then best, bd = b, d end
+				end
+			end
+			if best then S.C2S:FireServer("hit", best:GetAttribute("k")) end
+			if not Ui.busy and autoOn == (best ~= nil) then Ui.onAuto() end
+		end
 		if root.CFrame.Position.Y > 1001 then local o = game.Workspace.Plots.Plot1:GetAttribute("Origin"); root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end
 	end
 	if E.now > nextThink then
@@ -165,5 +181,17 @@ while E.now < LIMIT do
 			print(string.format("%5.0fs W%d %3dm  %s L%d *%d  power %.3g  blockhp %.3g  coins %.3g heroes %d cleared %d", E.now, s.world, s.best[s.world], s.equipped, e.l, e.s, B.power(s.equipped, e), B.blockHp(s.world, s.best[s.world]), s.coins, nh, s.cleared))
 		end
 	end
+end
+do -- сколько руды собрано по мирам и сколько блоков сломано: по этому подбирают Balance.OreChance
+	local p, line = E.req(game.ServerScriptService.Server.Data).get(E.player), {}
+	for w, world in E.req(S.Shared.Worlds).List do
+		local t = {}
+		for i, o in world.ores do t[i] = got[o.id] or 0 end
+		if w <= p.unlocked then table.insert(line, "W" .. w .. " " .. table.concat(t, "/")) end
+	end
+	-- wall: руда, которую видно в стенах, но бот её не тронул. Живой игрок копает и её
+	local wall = 0
+	for _, b in game.Workspace.Plots.Plot1.Blocks:GetChildren() do if b:GetAttribute("ore") then wall += 1 end end
+	print("blocks", p.blocks, "ores", table.concat(line, "  "), "wall", wall)
 end
 print("errors", (function() local n = 0 for _ in E.errors do n += 1 end return n end)(), "traffic/s", E.traffic / E.now, "instances", #game:GetDescendants())

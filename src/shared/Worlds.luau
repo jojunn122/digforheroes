@@ -69,7 +69,7 @@ Worlds.List = {
 			L(0, "Void Crust", "3A2C58", M.Slate, 0.8), L(10, "Null Stone", "1E1830", M.Basalt), L(30, "Broken Time", "14524C", M.Glacier),
 			L(52, "God Bone", "E6DCC0", M.Marble), L(76, "End Rock", "0E0A16", M.Rock),
 		},
-		ores = { O("darkmatter", "Dark Matter", "7A3DFF", 0, 10, 2), O("voidglass", "Void Glass", "3DF5FF", 12, 8, 4), O("nebula", "Nebula Dust", "FF5CC8", 30, 5, 8),
+		ores = { O("darkmatter", "Dark Matter", "7A3DFF", 0, 10, 2), O("voidglass", "Void Glass", "FF2E4D", 12, 8, 4), O("nebula", "Nebula Dust", "FF5CC8", 30, 5, 8),
 			O("singularity", "Singularity", "FFFFFF", 50, 3.5, 14), O("godshard", "God Shard", "FFD83D", 74, 2.5, 25) },
 	},
 }

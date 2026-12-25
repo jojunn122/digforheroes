@@ -184,7 +184,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "mine" and WHAT ~= "ui" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "mine" and WHAT ~= "ui" then buildGround() end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
@@ -618,7 +618,7 @@ elseif WHAT == "gate" then
 		Fx.Gates.step(1 / 60, c)
 	end)
 elseif WHAT == "mine" then
-	-- настоящая шахта: колодец, руды в стенах строит client/Ores, как в игре. WORLDS=3: какой мир, DEEP=20: глубина
+	-- настоящая шахта: колодец, руды в стенах строит client/Ores, как в игре. WORLDS=3: какой мир, DEEP=20: глубина, ORE=0.055: доля руды (в игре Balance.OreChance)
 	local W = E.req(S.Worlds)
 	local wn, deep, half = tonumber(process.env.WORLDS or 1), tonumber(process.env.DEEP or 30), 2
 	local nest = ws
@@ -634,7 +634,7 @@ elseif WHAT == "mine" then
 				p.Name, p.Size, p.CFrame, p.Material = "B", V3.new(1, 1, 1) * CELL, CF.new(x * CELL, 997 + y * CELL, z * CELL), layer.mat
 				p.Color = layer.color:Lerp(C3.new(), r:NextNumber() * 0.14)
 				local ore, open = nil, (x == -half - 1 and 1 or 0) + (x == half + 1 and 2 or 0) + (y == 0 and not wall and 8 or 0) + (z == half + 1 and 32 or 0)
-				if r:NextNumber() < 0.3 and open > 0 then ore = W.List[wn].ores[r:NextInteger(1, 5)] end
+				if r:NextNumber() < tonumber(process.env.ORE or 0.3) and open > 0 then ore = W.List[wn].ores[r:NextInteger(1, 5)] end
 				if ore then
 					p.Color = p.Color:Lerp(ore.color, 0.14)
 					p:SetAttribute("ore", ore.id); p:SetAttribute("open", open); p:SetAttribute("k", x * 9 + y * 81 + z + 500)
@@ -652,10 +652,10 @@ elseif WHAT == "mine" then
 		Fx.Ores.step(1 / 60, c)
 	end)
 elseif WHAT == "charm" then
-	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake
+	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0)
 	local ev, at = process.env.EV or "snap", V3.new(4, 1002, -6)
-	local arg = ev == "bolt" and { at, at + V3.new(-9, 0, -4), at + V3.new(5, 0, -8), at + V3.new(-3, 0, -13) } or ev == "quake" and { at + V3.new(0, -2, -3), 9 } or at
+	local arg = ev == "bolt" and { at, at + V3.new(-9, 0, -4), at + V3.new(5, 0, -8), at + V3.new(-3, 0, -13) } or (ev == "quake" or ev == "crack") and { at + V3.new(0, -2, -3), 9, 10 } or at
 	if ev == "heat" then arg = root.CFrame.Position end
 	local fired
 	cam.FieldOfView = 46
@@ -682,7 +682,7 @@ elseif WHAT == "ui" then
 		Ui.charm("count", 4); Ui.charm("verse", 3)
 	end
 	run(0, 0.05, function() Ui.step(1 / 60); cam.CFrame = CF.lookAt(V3.new(0, 1003, 40), V3.new(0, 1003, 0)) end)
-elseif WHAT == "ores" or WHAT == "relics" then
+elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" then
 	-- витрина. Руды: блок породы своего слоя, находка на передней грани. Реликвии: на подставке
 	local Tr, W = E.req(S.Trinkets), E.req(S.Worlds)
 	local ICON, PHONE = process.env.ICON, process.env.TOUCH and Tr.Phone or nil
@@ -693,7 +693,13 @@ elseif WHAT == "ores" or WHAT == "relics" then
 	if WHAT == "ores" then
 		for w in (process.env.WORLDS or "1,2,3,4,5"):gmatch("%d+") do for _, o in W.List[tonumber(w)].ores do table.insert(list, o) end end
 	else
-		for _, h in Heroes.List do table.insert(list, h) end; cols = ICON and 5 or 5
+		if WHAT == "gear" then
+			-- обычные реликвии: ряд это вид (как в Relics.Slots), столбик это мир
+			local R = E.req(S.Relics)
+			for _, slot in R.Slots do for w = 1, #W.List do table.insert(list, R.ById[slot .. w]) end end
+		else
+			for _, h in Heroes.List do table.insert(list, h) end
+		end
 	end
 	local STEP = ICON and 6.6 or WHAT == "ores" and 7.4 or 6.6
 	local rows = math.ceil(#list / cols)
@@ -707,7 +713,7 @@ elseif WHAT == "ores" or WHAT == "relics" then
 			end
 			Tr.build(shelf, Tr.ore(o.id, o.color, layer.color), ICON and at * CF.Angles(0.12, -0.2, 0) or at, 1, PHONE)
 		else
-			Tr.build(shelf, Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE)
+			Tr.build(shelf, Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE and Tr.PhoneRelic)
 		end
 	end
 	print("parts", #shelf:GetDescendants(), "icons", #list, "cols", cols, "rows", rows, "step", STEP)

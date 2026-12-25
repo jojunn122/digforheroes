@@ -27,6 +27,8 @@ local function template()
 		shop = {}, wear = {}, boosts = {},
 		-- costume[герой] = true: игрок надел модель этого героя. Обычно её нет, и видно его собственный скин Roblox
 		costume = {},
+		-- pity: сколько данжей подряд выиграно без своего героя (Balance.PityWins)
+		pity = 0,
 	}
 end
 

@@ -319,6 +319,13 @@ roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 end)
 
 -- Random
+-- у меню есть место на экране: в имитации раскладки нет, поэтому всё лежит в нуле
+local SCREEN = { ViewportFrame = true, ScrollingFrame = true }
+local Made = setmetatable({ new = function(class)
+	local i = Inst.new(class)
+	if SCREEN[class] then i.AbsolutePosition, i.AbsoluteSize = roblox.Vector2.zero, roblox.Vector2.new(100, 100) end
+	return i
+end }, { __index = Inst })
 local RandomM; RandomM = { new = function(seed)
 	local x = (seed or (ids * 7919 + 12345 + (E.seed or 0) * 104729)) % 2147483647; if x == 0 then x = 1 end
 	local r = {}
@@ -354,7 +361,7 @@ function E.load(path)
 		return f()
 	end
 	env = {
-		CFrame = CF, game = game, workspace = game:GetService("Workspace"), Enum = roblox.Enum, Instance = Inst, task = T, require = req, Random = RandomM, warn = function(...) print("WARN", ...) end,
+		CFrame = CF, game = game, workspace = game:GetService("Workspace"), Enum = roblox.Enum, Instance = Made, task = T, require = req, Random = RandomM, warn = function(...) print("WARN", ...) end,
 		TweenInfo = { new = function(t, s, d) return { t = t } end }, RaycastParams = { new = function() return {} end },
 		typeof = function(v) local t = typeof(v); if t == "userdata" then return tostring(v) end; return t end,
 		os = { clock = function() return E.now end, time = os.time },

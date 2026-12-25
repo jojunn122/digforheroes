@@ -1073,9 +1073,12 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 		end
 	end)
 end
-function on.dEnd(win, id, kind, n)
+function on.dEnd(win, id, kind, n, extra)
 	if win then
-		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +30%" or "Max stars! You got " .. fmt(n) .. " coins"
+		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +" .. math.floor(Balance.StarPower * 100 + 0.5) .. "%" or "Max stars! You got " .. fmt(n) .. " coins"
+		if extra then
+			sub ..= "  ·  " .. extra
+		end
 		if rigs[player] then
 			rigs[player].rig:show("win")
 		end
