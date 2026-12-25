@@ -49,6 +49,13 @@ for kind, mesh in Rig.Beasts do
 			rig:punch(); local hit = go(kind == "colossus" and 0.3 or kind == "golem" and 0.25 or 0.17); assert(diff(hit, calm) > 0.8, "no attack"); go(1)
 			rig:hurt(1); local pain = go(0.07); assert(diff(pain, go(0.6)) > 0.08, "no pain")
 			rig:castSkill(); go(1.6)
+			if kind == "blob" then
+				-- Leaden Sky давит на слайма: он плоский и широкий, а потом снова ровно такой, как был
+				local function size() go(3); local hi = V3.zero; for i, j in rig.joints do if j == "root" then hi = hi:Max(rig.parts[i].Size) end end; return hi end
+				local was = size(); rig.flat = 1; local flat = size(); rig.flat = 0; local back = size()
+				assert(flat.Y < was.Y * 0.5 and flat.X > was.X * 1.3, string.format("not flat: %.2f of %.2f", flat.Y, was.Y))
+				assert(math.abs(back.Y - was.Y) < was.Y * 0.1 and not rig.flatS, "stays flat")
+			end
 			if kind == "colossus" then assert(#rig.cracks > 2, "no cracks"); rig:setCracks(C3.new(1, 0, 0)); assert(rig.cracks[1].Color == C3.new(1, 0, 0), "rage colour") end
 			local left = rig:die(); assert(left > 0.4, "no death"); assert(rig:die() == 0, "dies twice")
 			local dead = go(left - 0.05); assert(diff(dead, calm) > 0.9, "death does not move")

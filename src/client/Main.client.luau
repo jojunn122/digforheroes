@@ -712,7 +712,7 @@ local function stepDying(dt)
 			table.remove(dying, i)
 			d.rig:destroy()
 		else
-			workspace:BulkMoveTo(d.rig.parts, Fx.Tide.squash(d.at.Position, d.rig:step(dt, d.at, 0), d.heavy), Enum.BulkMoveMode.FireCFrameChanged)
+			workspace:BulkMoveTo(d.rig.parts, Fx.Tide.stepMob(d.rig, dt, d.at, 0, d.heavy), Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 end
@@ -735,8 +735,8 @@ local function stepMobs(dt)
 				m.face = f.Magnitude > 0.01 and f or d.Unit
 			end
 		end
-		local cfs = m.rig:step(dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0)
-		Fx.Tide.squash(m.pos, cfs, m.boss or m.rig.scale >= 1.6) -- Leaden Sky вжимает моба в пол
+		-- Leaden Sky вжимает моба в пол
+		local cfs = Fx.Tide.stepMob(m.rig, dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0, m.boss or m.rig.scale >= 1.6)
 		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end

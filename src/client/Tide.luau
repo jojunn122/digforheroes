@@ -906,7 +906,7 @@ return function(Fx, part, tween, Blade)
 	local Cube = require(script.Parent.Cube)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hand = hand, ss = ss, out3 = out3, hold = hold, lie = lie, motes = motes, sparks = sparks, nudge = nudge, sag = sag })
 	-- LEADEN SKY: ночное небо давит на землю, свой файл
 	local Leaden = require(script.Parent.Leaden)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hand = hand, ss = ss, out3 = out3, hold = hold, lie = lie, nudge = nudge, sag = sag, cube = Cube.lib })
-	Tide.weight, Tide.squash = Leaden.weight, Leaden.squash
+	Tide.weight, Tide.stepMob = Leaden.weight, Leaden.stepMob
 
 	local function needles(shapes, c, heroId, focus)
 		local s1 = shapes[1]

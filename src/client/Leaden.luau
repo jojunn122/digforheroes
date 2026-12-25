@@ -51,10 +51,12 @@ return function(Fx, kit, lib)
 		end
 		return w
 	end
-	-- вжать моба: он ниже и шире. Крупного и босса чуть-чуть. pos: где он стоит, cfs: места деталей на этот кадр
-	function Leaden.squash(pos, cfs, heavy)
-		local w = Leaden.weight(pos) * (heavy and 0.25 or 1)
-		if w > 0.01 then
+	-- шаг моба под небом: его вжимает в пол, он ниже и шире. Крупного и босса чуть-чуть. pos: где он стоит. Вернёт места деталей на этот кадр
+	function Leaden.stepMob(rig, dt, at, speed, heavy)
+		local pos, w = at.Position, Leaden.weight(at.Position) * (heavy and 0.25 or 1)
+		rig.flat = w -- мягкий (слайм) плющится сам: у него меняется размер, см. MOVE.blob в Beast
+		local cfs = rig:step(dt, at, speed)
+		if w > 0.01 and rig.beast ~= "blob" then
 			for i, c in cfs do
 				local d = c.Position - pos
 				cfs[i] = CF(pos + V(d.X * (1 + 0.22 * w), d.Y * (1 - 0.6 * w), d.Z * (1 + 0.22 * w))) * c.Rotation
@@ -147,6 +149,8 @@ return function(Fx, kit, lib)
 			local u = math.max(0, T - last)
 			local sink = 330 * math.max(0, u - 0.09) ^ 2
 			local tall = math.max(0.3, math.min(TALL * low + 6, roof + 40) * (1 - 0.16 * flash * (u > 0 and 0 or 1) + 0.05 * hush))
+			-- верх стекает быстрее низа и уходит под землю раньше, чем ткань погаснет: иначе сбоку торчит обрезанная труба
+			tall *= 1 - 0.93 * ss(0.12, 0.45, u)
 			local size = R * (u > 0 and 1 - 0.97 * ss(0.06, 0.46, u) or 0.96 + 0.04 * flash - 0.05 * hush)
 			-- землю уже проломило: небо опускается вслед за ней, но не до конца, чтобы было видно яму
 			v.low = v.low or 0
@@ -391,7 +395,9 @@ return function(Fx, kit, lib)
 		local function click(i)
 			if alive(rig) then
 				Light.flare(function()
-					return alive(rig) and hand(rig, "R", 1.7) or nil
+					-- чуть вперёд от рукояти и к экрану, иначе щелчок закроют плечо и плащ
+					local at, cam = alive(rig) and hand(rig, "R", 1.7) or nil, workspace.CurrentCamera
+					return at and cam and at + ((cam.CFrame.Position - at).Unit + rig.frames.root.LookVector * 1.5) * rig.scale or at
 				end, (1.5 + 0.45 * i) * rig.scale, VIOLET, 0.2, { long = 0.5 + 0.25 * i })
 			end
 		end

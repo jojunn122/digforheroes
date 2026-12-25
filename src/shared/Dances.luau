@@ -287,41 +287,48 @@ return function(Rig, tools)
 		}, keys)
 	end
 	-- Leaden Sky: поставил трость сбоку, поднял левую ладонь к небу и тремя толчками вжимает его в землю. На каждом сам садится ниже.
-	-- Перед третьим медленно поднимает небо ещё раз и всем телом вбивает ладонь в пол. Трость всё это время стоит, правая рука на ней
+	-- Перед третьим медленно поднимает небо ещё раз и всем телом вбивает ладонь в пол. Трость под правой рукой: на замахе приподнята, в каждый щелчок бьёт в землю
 	function DANCES.leaden(w, _, self)
 		local A, B = w + S.LeadenAt[2], w + S.LeadenAt[3]
+		-- встаёт боком: за спиной плащ закрыл бы всю работу руки, а так с места игрока видны и ладонь, и трость, и лицо
+		local SIDE = 1.8
 		local function press(more)
-			return with({ aR = 0.6, oR = 0.2, eR = 1.2, iR = 0.1, wpR = -1.5, wyR = 0, sL = 0.16, sR = 0.18, heat = 1 }, more)
+			return with({ yaw = SIDE, aR = 0.8, oR = 0.15, eR = 0.8, iR = 0.1, wpR = -1.5, wyR = 0, sL = 0.2, sR = 0.25, heat = 1 }, more)
 		end
-		local up = press({ y = 0.03, lean = -0.2, head = -0.12, tw = -0.42, roll = 0.1, aL = 2.95, oL = 0.5, eL = 0, lL = -0.12, lR = 0.14 })
-		local one = press({ y = -0.3, lean = 0.1, head = -0.3, tw = -0.1, aL = 1.95, oL = 0.85, eL = 0.55, lL = -0.2, kL = 0.3, lR = 0.3, kR = 0.4 })
-		local two = press({ y = -0.6, lean = 0.32, head = -0.35, tw = -0.02, aL = 1.2, oL = 0.8, eL = 0.35, lL = -0.35, kL = 0.6, lR = 0.6, kR = 0.75 })
-		local lift = press({ y = -0.05, z = 0.1, lean = -0.28, head = 0.12, tw = -0.55, roll = 0.14, aL = 3.0, oL = 0.55, eL = 0, lL = -0.2, lR = 0.24, kR = 0.15 })
-		local slam = press({ y = -1.0, z = -0.35, lean = 0.92, head = -0.2, tw = -0.3, aL = 1.5, oL = 0.5, eL = 0.05, lL = -0.75, kL = 1.0, lR = 1.25, kR = 1.35 })
+		-- на замахе приподнял трость на h, в щелчок вбил её в землю
+		local function knock(t, from, hit, h)
+			local k = math.clamp((t - from) / (hit - from - 0.1), 0, 1)
+			return t < hit and h * k * k * (3 - 2 * k) * (1 - math.clamp((t - hit + 0.06) / 0.06, 0, 1) ^ 2) or 0
+		end
+		local up = press({ y = 0.03, lean = -0.18, tw = -0.05, roll = 0.04, aL = 2.25, oL = 0.15, eL = 0, lL = -0.1, lR = 0.2 })
+		local one = press({ y = -0.35, lean = 0.1, head = -0.2, tw = -0.05, aL = 1.5, oL = 0.5, eL = 0.1, lL = 0.5, kL = 0.55, lR = -0.3, kR = 0.3 })
+		local two = press({ y = -0.6, lean = 0.22, head = -0.25, tw = -0.15, aL = 1.0, oL = 0.45, eL = 0.05, lL = 0.85, kL = 0.95, lR = -0.5, kR = 0.5, sR = 0.3 })
+		local lift = press({ y = 0, z = 0.05, lean = -0.3, head = 0.15, tw = 0, roll = 0.06, aL = 2.4, oL = 0.15, eL = 0, lL = 0.35, kL = 0.25, lR = -0.25, kR = 0.1 })
+		local slam = press({ y = -1.0, z = -0.3, lean = 0.4, head = -0.15, tw = -0.4, aL = 1.2, oL = 0.3, eL = 0, lL = 1.35, kL = 1.4, lR = -0.85, kR = 0.9, sL = 0.25, sR = 0.3 })
 		return dance({
 			chain = "arm", hit = B, from = A + 0.2, tool = "fistL", quiet = true, free = B + 0.55, hits = { { w, 0.08, 0.7 }, { A, 0.1, 1 }, { B, 0.14, 2 } },
 			steps = { { w * 0.4, "R", 0.6 }, { w, "L", 0.8 }, { A, "R", 1.1 }, { B, "L", 2 } },
 			tip = function(t)
-				local k = math.min(1, math.max(0, (t - w * 0.12) / (w * 0.3))) * (1 - math.min(1, math.max(0, (t - B - 0.75) / 0.35)))
-				return k * k * (3 - 2 * k), V(1.0, 0, -0.75), 0
+				local k = math.min(1, math.max(0, (t - w * 0.3) / (w * 0.4))) * (1 - math.min(1, math.max(0, (t - B - 0.6) / 0.35)))
+				return k * k * (3 - 2 * k), V(-2, knock(t, w * 0.2, w, 0.9) + knock(t, A - 0.34, A, 0.5) + knock(t, B - 0.74, B, 1.1), 0.1), 0 -- трость перед ним: он сам повёрнут, поэтому точка сбоку от цели
 			end,
 		}, {
 			K(0, stand(self)),
-			K(w * 0.4, press({ y = -0.12, lean = 0.1, head = -0.2, tw = 0.12, aL = 0.5, oL = 0.3, eL = 0.9, lR = 0.12, heat = 0.5 }), "slow"),
+			K(w * 0.45, press({ yaw = SIDE * 0.62, y = -0.14, lean = 0.12, head = -0.2, tw = -0.1, aL = 0.6, oL = 0.35, eL = 0.9, lR = 0.15, heat = 0.5 }), "slow"),
 			K(w * 0.88, up, "slow"),
-			K(w - 0.05, with(up, { y = 0.05, lean = -0.23 }), "hold"),
+			K(w - 0.05, with(up, { y = 0.05, lean = -0.22, aL = 2.3 }), "hold"),
 			K(w, one, "snap"),
-			K(w + 0.1, with(one, { y = -0.33, aL = 1.9 }), "hold"),
-			K(A - 0.06, with(one, { y = -0.2, lean = 0.02, aL = 2.25, eL = 0.35, tw = -0.18 }), "slow"),
+			K(w + 0.1, with(one, { y = -0.38, aL = 1.45 }), "hold"),
+			K(A - 0.06, with(one, { y = -0.18, lean = -0.04, aL = 2.35, eL = 0.25, tw = 0.12 }), "slow"),
 			K(A, two, "snap"),
-			K(A + 0.12, with(two, { y = -0.63, aL = 1.15 }), "hold"),
+			K(A + 0.12, with(two, { y = -0.63, aL = 0.95 }), "hold"),
 			K(B - 0.2, lift, "slow"),
-			K(B - 0.06, with(lift, { y = -0.02, lean = -0.32, aL = 3.08 }), "hold"),
+			K(B - 0.06, with(lift, { y = 0.05, lean = -0.34, aL = 2.46 }), "hold"),
 			K(B, slam, "snap"),
-			K(B + 0.14, with(slam, { lean = 0.95 }), "hold"),
-			K(B + S.LeadenPush + 0.03, with(slam, { y = -1.08, lean = 0.99 }), "snap"),
-			K(B + 0.45, with(slam, { y = -1.05, lean = 0.96 }), "hold"),
-			K(B + 1.15, stand(self), "slow"),
+			K(B + 0.14, with(slam, { lean = 0.43 }), "hold"),
+			K(B + S.LeadenPush + 0.03, with(slam, { y = -1.1, lean = 0.52, aL = 1.12 }), "snap"),
+			K(B + 0.5, with(slam, { y = -1.07, lean = 0.5, aL = 1.12 }), "hold"),
+			K(B + 1.2, stand(self), "slow"),
 		})
 	end
 

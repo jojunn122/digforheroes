@@ -103,6 +103,19 @@ return function(Rig, tools)
 			sz = 1 + 0.55 * ss(0.08, 0.4, die)
 		end
 		local side = die and sz or 1 / math.sqrt(max(0.4, sy))
+		-- Leaden Sky (rig.flat 0..1): расплющен в блин, дрожит, а отпустили: подскочил выше обычного
+		local flat = 0
+		if self.flatS or (self.flat or 0) > 0 then
+			self.flatS = self.flatS or { x = 0, v = 0 }
+			Moves.spring(self.flatS, self.flat or 0, dt, 520, 15)
+			flat = clamp(self.flatS.x, -0.22, 1.1)
+			sy = max(0.1, sy * (1 - 0.66 * flat))
+			side *= 1 + 0.55 * flat
+			air *= 1 - clamp(flat, 0, 1)
+			if self.flat == 0 and abs(self.flatS.x) + abs(self.flatS.v) * 0.05 < 0.004 then
+				self.flatS = nil
+			end
+		end
 		J.root = feet * CF(0.06 * sin(ph * 40) * hurt * s, (air * 1.3 + b * 0.5) * s, (0.5 * a - 2.1 * b + 0.4 * hurt) * s) * ANG(-0.35 * b + 0.2 * a, 0, 0.08 * sin(ph * 0.45) * w)
 		self:swell("root", V(side, sy, die and side or sz * side))
 		-- ведро чуть отстаёт от прыжка
