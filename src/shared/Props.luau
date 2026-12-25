@@ -1,7 +1,10 @@
 -- УКРАШЕНИЯ КАРТЫ: пальмы, скалы, кораллы, кристаллы, корабли. Всё из простых деталей.
 -- Одни и те же ставят сервер (острова игроков, порт) и клиент (горизонт, берег чужого мира).
 -- Каждая функция: (папка, место, размер, случайность, ...). Место смотрит вверх, -Z это перёд.
-local Props = {}
+-- Пальмы, палатки, корабль, облака и прочее сложное есть ещё и гладкими моделями из треугольников (Map*Mesh, их пишет
+-- tools/model/map_forms.py). Модели умеет ставить только клиент: Props.load, потом Props.put. Нет модели: та же вещь из деталей.
+local MeshKit = require(script.Parent.MeshKit)
+local Props = { models = {}, tops = {}, ready = false }
 
 local M = Enum.Material
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -76,9 +79,116 @@ end
 Props.ring = ring
 
 -------------------------------------------------------------------------------
+-- МОДЕЛИ. Порядок файлов это порядок загрузки: сначала то, что рядом с игроком
+local FILES = { "MapPalmMesh", "MapCampMesh", "MapLootMesh", "MapTownMesh", "MapShipMesh", "MapSkyMesh", "MapSkiesMesh", "MapIsleMesh", "MapIslesMesh", "MapLandMesh", "MapWildMesh" }
+-- обо что в модели можно удариться: невидимые бруски { размер, место } при k = 1. Сами модели проходимые
+local HARD = {
+	palm1 = { { V(1.5, 11, 1.5), CF(0.5, 4.5, 0) * A(0, 0, -0.16) } },
+	kelp1 = { { V(1.2, 8, 1.2), CF(0, 3.4, 0) } },
+	kelp2 = { { V(1.2, 8, 1.2), CF(0, 3.4, 0) } },
+	coral1 = { { V(1.8, 6, 1.8), CF(0, 2.6, 0) } },
+	coral2 = { { V(3, 5, 3), CF(0, 2, 0) } },
+	clam1 = { { V(7, 2, 5), CF(0, 0.8, -0.2) } },
+	crystal1 = { { V(2.6, 9, 2.6), CF(0, 4, 0) } },
+	obelisk1 = { { V(4.6, 2, 4.6), CF(0, 0.6, 0) }, { V(2.8, 12, 2.8), CF(0, 6.6, 0) } },
+	shards1 = { { V(4, 5, 4), CF(0, 2, 0) } },
+	rocks1 = { { V(3.8, 3.4, 3.8), CF(0, 1, 0) }, { V(2.6, 2.4, 2.6), CF(2.6, 0.5, 0.8) } },
+	mesa1 = { { V(44, 30, 40), CF(0, 12, 0) } },
+	palm2 = { { V(1.5, 12, 1.5), CF(0, 5, 0) } },
+	palm3 = { { V(1.5, 10, 1.5), CF(0.8, 4, 0) * A(0, 0, -0.26) } },
+	barrel1 = { { V(2.4, 3.2, 2.4), CF(0, 1.6, 0) } },
+	crate1 = { { V(2.7, 2.7, 2.7), CF(0, 1.35, 0) } },
+	chest1 = { { V(3.7, 1.9, 2.6), CF(0, 0.95, 0) } },
+	loot1 = { { V(7, 2.4, 6), CF(0, 0.9, 0) } },
+	fire1 = { { V(3.2, 0.8, 3.2), CF(0, 0.3, 0) } },
+	tent1 = { { V(0.4, 7.8, 9.6), CF(-2.3, 3.2, 0) * A(0, 0, -0.61) }, { V(0.4, 7.8, 9.6), CF(2.3, 3.2, 0) * A(0, 0, 0.61) } },
+	tent2 = {},
+	tower1 = { { V(7, 15, 7), CF(0, 7, 0) } },
+	wreck1 = { { V(1.4, 5, 16), CF(-4.4, 2, 0) }, { V(1.4, 5, 16), CF(4.4, 2, 0) } },
+	tavern1 = { { V(17.6, 1.4, 15.4), CF(0, 0.23, 0) }, { V(13, 8, 0.6), CF(0, 4, 6.4) }, { V(0.6, 8, 9), CF(-6.4, 4, 1.9) }, { V(0.6, 8, 9), CF(6.4, 4, 1.9) }, { V(4.6, 8, 0.6), CF(-4.2, 4, -2.6) }, { V(4.6, 8, 0.6), CF(4.2, 4, -2.6) } },
+}
+for i = 0, 5 do -- шатёр круглый: стенка кругом, спереди вход
+	table.insert(HARD.tent2, { V(7.6, 7.2, 0.5), A(0, (i - 2.5) * rad(50) + pi, 0) * CF(0, 3.6, -7.6) })
+end
+
+-- собрать модели. Зовёт клиент, один раз. wild: сначала растения миров 2-5. После неё Props.ready = true, даже если Mesh API
+-- выключен и моделей нет
+function Props.load(wild)
+	local list = table.clone(FILES)
+	if wild then
+		table.insert(list, 1, table.remove(list))
+	end
+	for _, name in list do
+		local m = script.Parent:FindFirstChild(name)
+		local data = m and require(m)
+		if data then
+			MeshKit.load(name, data)
+			for _, k in MeshKit.kits[name] or {} do
+				Props.models[k.joint] = k -- имя модели
+			end
+			for k, v in data.tops or {} do
+				Props.tops[k] = v
+			end
+		end
+		if not MeshKit.kits[name] then
+			break -- дальше будет то же самое
+		end
+	end
+	Props.ready = true
+end
+-- можно ли уже строить из моделей этого файла (или ждать больше нечего)
+function Props.have(file)
+	return Props.ready or MeshKit.kits[file] ~= nil
+end
+
+-- поставить модель. o.color: оттенок, o.shadow = false: без тени, o.soft: без опоры
+function Props.put(f, name, cf, k, o)
+	local m = Props.models[name]
+	local p = m.part:Clone()
+	p.Name = name
+	p.Size, p.CFrame = m.size * k, cf * CF(m.at * k)
+	p.CastShadow = not (o and o.shadow == false)
+	if o and o.color then
+		p.Color = tint(o.color)
+	end
+	p.Parent = f
+	for _, h in not (o and o.soft) and HARD[name] or {} do
+		local q = add(f, h[1] * k, cf * CF(h[2].Position * k) * h[2].Rotation, "FFFFFF", nil, SOLID)
+		q.Transparency, q.CastShadow, q.Name = 1, false, "Hard"
+	end
+	return p
+end
+
+-- Вещь сервера, у которой есть модель: build складывает её из деталей в отдельную папку, а клиент, когда модель готова,
+-- прячет детали и ставит модель на то же место (Scenery). Опора остаётся от деталей
+function Props.swap(root, name, cf, k, build)
+	local f = Instance.new("Folder")
+	f.Name = name
+	f:SetAttribute("At", cf)
+	f:SetAttribute("K", k)
+	local keep = Props.models
+	Props.models = {} -- в тестах сервер и клиент живут вместе: серверу модели не показываем
+	build(f)
+	Props.models = keep
+	f.Parent = root
+end
+
+-------------------------------------------------------------------------------
 -- Мир 1: море и пираты
 
+-- возвращает крону и место, вокруг которого она качается
 function Props.palm(f, cf, k, rng, few)
+	if Props.models.palm1 then
+		local i = rng:NextInteger(1, 3)
+		cf *= A(0, rng:NextNumber(0, TAU), 0)
+		k *= 0.86
+		Props.put(f, "palm" .. i, cf, k)
+		local top = cf * CF(Props.tops["palm" .. i] * k)
+		if few then
+			return Props.put(f, "crownlow", top * A(0, i, 0), k), top
+		end
+		return Props.put(f, "crown" .. i, cf, k), top
+	end
 	local bend = rng:NextNumber(0.07, 0.16)
 	local at = cf * CF(0, -0.4, 0)
 	for j = 0, 4 do
@@ -100,14 +210,28 @@ function Props.palm(f, cf, k, rng, few)
 end
 
 function Props.bush(f, cf, k, rng, color)
+	if Props.models.bush1 then
+		return Props.put(f, "bush" .. rng:NextInteger(1, 2), cf * A(0, rng:NextNumber(0, TAU), 0), k * rng:NextNumber(0.85, 1.15), { shadow = false })
+	end
 	color = color or "4AA84A"
 	for i = 0, 3 do
 		add(f, V(2.4, 1.6, 2.2) * k * rng:NextNumber(0.7, 1.1), cf * A(0, i * 1.7, 0) * CF(0.9 * k, 0.6 * k + i % 2 * 0.5, 0) * A(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3)), shade(color, 0.85 + i * 0.09), M.Grass)
 	end
 end
 
+-- пучки травы вокруг места
+function Props.grass(f, cf, r, n, rng, k)
+	for i = 1, Props.models.grass1 and n or 0 do
+		local a = i * 2.4 + rng:NextNumber(-0.5, 0.5)
+		Props.put(f, "grass1", cf * A(0, a, 0) * CF(0, 0, -r * rng:NextNumber(0.35, 1)) * A(0, i, 0), (k or 1) * rng:NextNumber(0.7, 1.35), { shadow = false })
+	end
+end
+
 -- валуны
 function Props.rocks(f, cf, k, rng, color, mat)
+	if Props.models.rocks1 then
+		return Props.put(f, "rocks1", cf * A(0, rng:NextNumber(0, TAU), 0), k * rng:NextNumber(0.85, 1.15), { color = shade(color or "8A8478", 1.2) })
+	end
 	for i = 0, 3 do
 		local s = (4.6 - i * 0.9) * k * rng:NextNumber(0.85, 1.15)
 		local at = cf * A(0, i * 1.9 + 0.5, 0) * CF(i == 0 and 0 or 2.5 * k, s * 0.22, 0)
@@ -118,6 +242,10 @@ end
 -- утёс: высокие глыбы ступенями, сверху трава или что там растёт в этом мире
 function Props.cliff(f, cf, k, rng, color, top, mat)
 	color = color or "9A8E7C"
+	if Props.models.mesa1 then
+		Props.put(f, "mesa1", cf * CF(0, -0.4, 0) * A(0, rng:NextNumber(0, TAU), 0), k * 0.21, { color = shade(color, 1.15) })
+		return 12 * k
+	end
 	local set = { { 0, 0, 15, 7.5 }, { 5, 1.4, 10.5, 6 }, { -5, 1, 8, 6 }, { 1.5, -4.4, 5.5, 5.4 }, { -4.5, -4.2, 3.4, 4 } }
 	for i, s in set do
 		local h, w = s[3] * k * rng:NextNumber(0.88, 1.12), s[4] * k
@@ -132,6 +260,9 @@ function Props.cliff(f, cf, k, rng, color, top, mat)
 end
 
 function Props.barrel(f, cf, k)
+	if Props.models.barrel1 then
+		return Props.put(f, "barrel1", cf, k)
+	end
 	disc(f, cf * CF(0, 3.2 * k, 0), 1.25 * k, 3.2 * k, "8A5A32", M.WoodPlanks, SOLID)
 	for _, y in { 0.7, 2.5 } do
 		disc(f, cf * CF(0, (y + 0.17) * k, 0), 1.34 * k, 0.34 * k, "4A4F58", M.Metal)
@@ -139,6 +270,9 @@ function Props.barrel(f, cf, k)
 end
 
 function Props.crate(f, cf, k)
+	if Props.models.crate1 then
+		return Props.put(f, "crate1", cf, k)
+	end
 	add(f, V(2.6, 2.6, 2.6) * k, cf * CF(0, 1.3 * k, 0), "B98A55", M.WoodPlanks, SOLID)
 	for _, y in { 0.25, 2.35 } do
 		add(f, V(2.8, 0.4, 2.8) * k, cf * CF(0, y * k, 0), "7E552F", M.Wood)
@@ -146,6 +280,9 @@ function Props.crate(f, cf, k)
 end
 
 function Props.chest(f, cf, k, open)
+	if open and Props.models.chest1 then
+		return Props.put(f, "chest1", cf, k)
+	end
 	add(f, V(3.6, 1.7, 2.3) * k, cf * CF(0, 0.85 * k, 0), "7A4722", M.WoodPlanks, SOLID)
 	for _, x in { -1.3, 1.3 } do
 		add(f, V(0.4, 1.8, 2.4) * k, cf * CF(x * k, 0.86 * k, 0), "FFCF33", M.Metal)
@@ -171,7 +308,21 @@ function Props.torch(f, cf, k)
 end
 
 -- вышка дозорного
+-- флагшток с флагом игры. Полотнище возвращаем: клиент его колышет
+function Props.flag(f, cf, k, pole)
+	if not Props.models.flag1 then
+		return
+	end
+	rod(f, cf * V(0, -0.5, 0), cf * V(0, pole, 0), 0.42 * k, "5A3A1E", M.Wood, ROUND)
+	add(f, Vector3.one * 0.8 * k, cf * CF(0, pole, 0), "FFCF33", M.Metal, { shape = BALL })
+	local at = cf * CF(0, pole - 3 * k, 0)
+	return Props.put(f, "flag1", at, k), at
+end
+
 function Props.tower(f, cf, k, rng)
+	if Props.models.tower1 then
+		return Props.put(f, "tower1", cf, k)
+	end
 	local W, D = "8B5E3C", "5A3A1E"
 	for _, x in { -1, 1 } do
 		for _, z in { -1, 1 } do
@@ -206,6 +357,9 @@ end
 
 -- нос разбитого корабля, торчит из песка
 function Props.wreck(f, cf, k)
+	if Props.models.wreck1 then
+		return Props.put(f, "wreck1", cf * A(0, pi / 2, 0) * CF(0, -0.6, 0), k)
+	end
 	local hull = cf * CF(0, 1 * k, 1 * k) * A(rad(24), 0, rad(9))
 	for i = 0, 4 do
 		local w = (6.4 - i * 1.15) * k
@@ -229,7 +383,26 @@ function Props.wreck(f, cf, k)
 end
 
 -- палатка, костёр и сундук
+-- костёр: камни и поленья, пламя и свет
+function Props.fire(f, cf, k)
+	Props.put(f, "fire1", cf, k)
+	local glow = Props.put(f, "flame1", cf, 0.95 * k, { shadow = false })
+	local core = Props.put(f, "flame2", cf * CF(0, 0, -0.35 * k), 0.95 * k, { shadow = false })
+	glow.Material, core.Material = M.Neon, M.Neon
+	local l = Instance.new("PointLight")
+	l.Range, l.Brightness, l.Color = 20, 1.3, tint("FF9A2E")
+	l.Parent = glow
+	return glow, core
+end
+
 function Props.camp(f, cf, k, rng)
+	if Props.models.tent1 then
+		Props.put(f, "tent1", cf * CF(0.6 * k, 0.2, 2.4 * k), 0.92 * k)
+		Props.fire(f, cf * CF(-3.4 * k, 0, -6.4 * k), 0.8 * k)
+		Props.chest(f, cf * CF(4.4 * k, 0, -5 * k) * A(0, -0.5, 0), 0.8 * k, true)
+		Props.barrel(f, cf * CF(-6.6 * k, 0, 0.4 * k), 0.8 * k)
+		return
+	end
 	local tent = cf * CF(2 * k, 0, 1.6 * k)
 	for _, s in { -1, 1 } do
 		add(f, V(6.4, 0.25, 6.4) * k, tent * CF(0, 2.3 * k, s * 1.75 * k) * A(rad(s * 53), 0, 0), s > 0 and "E8D9B8" or "D8323C", M.Fabric, SOLID)
@@ -256,6 +429,9 @@ end
 -- корабль. Палуба на высоте 4*k, длина около 50*k вдоль X, нос смотрит в +X. lite: далёкий, без мелочей.
 -- door: { x0, x1 }: разрыв в борту со стороны +Z, сюда приходит трап
 function Props.ship(f, cf, k, lite, door)
+	if Props.models.ship1 then
+		return Props.put(f, "ship1", cf, k, { soft = true })
+	end
 	local W, D, P = "7A4A26", "5A3518", "A97448"
 	local function at(x, y, z)
 		return cf * CF(x * k, y * k, z * k)
@@ -359,6 +535,9 @@ function Props.ship(f, cf, k, lite, door)
 end
 
 function Props.rowboat(f, cf, k)
+	if Props.models.boat1 then
+		return Props.put(f, "boat1", cf, k * 0.9)
+	end
 	for _, s in { -1, 1 } do
 		add(f, V(0.4, 1.7, 7) * k, cf * CF(s * 1.7 * k, 0.6 * k, 0) * A(0, 0, rad(-s * 16)), "8E562B", M.WoodPlanks)
 		add(f, V(0.4, 1.7, 2.8) * k, cf * CF(s * 0.95 * k, 0.7 * k, -4.4 * k) * A(0, rad(-s * 36), rad(-s * 12)), "7A4A26", M.WoodPlanks)
@@ -404,6 +583,9 @@ end
 -- Мир 2: водоросли и кораллы
 
 function Props.kelp(f, cf, k, rng)
+	if Props.models.kelp1 then
+		return Props.put(f, "kelp" .. rng:NextInteger(1, 2), cf * A(0, rng:NextNumber(0, TAU), 0), k)
+	end
 	local turn, n = rng:NextNumber(0, 6), 6
 	local a = cf.Position
 	for j = 1, n do
@@ -419,6 +601,9 @@ end
 
 function Props.coral(f, cf, k, rng, color)
 	color = color or "FF6F91"
+	if Props.models.coral1 then
+		return Props.put(f, "coral" .. rng:NextInteger(1, 2), cf * A(0, rng:NextNumber(0, TAU), 0), k, { color = color })
+	end
 	local function grow(at, len, w, left)
 		add(f, V(w, len, w), at * CF(0, len / 2, 0), shade(color, 0.8 + left * 0.1), M.Limestone, left == 2 and SOLID or SHADOW)
 		if left == 0 then
@@ -434,7 +619,11 @@ end
 
 -- раковина с жемчужиной
 function Props.clam(f, cf, k)
-	for i = -2, 2 do
+	local solid = Props.models.clam1 ~= nil
+	if solid then
+		Props.put(f, "clam1", cf, k, { color = "EBC2F6" })
+	end
+	for i = solid and 9 or -2, 2 do
 		for _, up in { 0, 1 } do
 			add(f, V(1.6, 0.6, 4.6 - math.abs(i) * 0.7) * k, cf * CF(0, 0.7 * k, 1.6 * k) * A(rad(up * 48 - 6), rad(i * 17), 0) * CF(0, 0, -2 * k), i % 2 == 0 and "C98BD8" or "E3B0EE", M.SmoothPlastic, up == 0 and SOLID or SHADOW)
 		end
@@ -446,11 +635,21 @@ end
 -- Мир 3: Марс
 
 function Props.mesa(f, cf, k, rng, color)
+	if Props.models.mesa1 then
+		return Props.put(f, "mesa1", cf * CF(0, -0.4, 0) * A(0, rng:NextNumber(0, TAU), 0), k * 0.165, { color = color or "C25A32" })
+	end
 	Props.stack(f, cf * CF(0, -0.6, 0), 5.4 * k, 11 * k, { color or "8F3B20", "A64A28", "8A3A20", "BE5C34", "9C4326" }, rng, M.Sandstone, 4)
 end
 
 -- маленькая лунная или марсианская воронка с торчащими краями
 function Props.crater(f, cf, r, color, mat, glow)
+	if Props.models.crater1 then
+		if glow then
+			disc(f, cf * CF(0, 0.06 * r, 0), r * 0.78, 0.1 * r, glow, M.Neon)
+		end
+		Props.put(f, "crater1", cf, r, { color = shade(color, 1.12) })
+		return
+	end
 	disc(f, cf * CF(0, 0.12, 0), r * 0.9, 0.5, glow or shade(color, 0.55), glow and M.Neon or mat)
 	for i = 0, 8 do
 		add(f, V(r * 0.72, r * (0.3 + i % 3 * 0.08), r * 0.34), cf * A(0, i / 9 * TAU, 0) * CF(0, 0.1, -r) * A(0.45, 0, 0), shade(color, 0.86 + i % 3 * 0.09), mat, SHADOW)
@@ -477,6 +676,15 @@ end
 -- Мир 4 и 5: кристаллы, осколки Пустоты
 
 function Props.crystal(f, cf, k, rng, a, b)
+	if Props.models.crystal1 then
+		cf *= A(0, rng:NextNumber(0, TAU), 0)
+		k *= rng:NextNumber(0.9, 1.12)
+		for i, color in { a or "FF9BFF", b or "A88BFF" } do
+			Props.put(f, "crystal" .. i, cf, k, { color = shade(color, 0.95), shadow = i == 1 })
+			Props.put(f, "crystal" .. i .. "tip", cf, k, { color = shade(color, 0.86), shadow = false }).Material = M.Neon
+		end
+		return
+	end
 	for i = 0, 4 do
 		local h = (i == 0 and 10 or 7 - i) * k * rng:NextNumber(0.85, 1.15)
 		local w = (i == 0 and 2.2 or 1.5) * k
@@ -489,6 +697,12 @@ function Props.crystal(f, cf, k, rng, a, b)
 end
 
 function Props.shards(f, cf, k, rng)
+	if Props.models.shards1 then
+		cf *= A(0, rng:NextNumber(0, TAU), 0)
+		Props.put(f, "shards1", cf, k)
+		Props.put(f, "shards1glow", cf, k, { color = rng:NextInteger(1, 2) == 1 and "9B6BFF" or "FF5CC8", shadow = false }).Material = M.Neon
+		return
+	end
 	for i = 0, 3 do
 		local y = (2 + i * 3.6) * k
 		local s = (3.4 - i * 0.6) * k
@@ -498,6 +712,11 @@ function Props.shards(f, cf, k, rng)
 end
 
 function Props.obelisk(f, cf, k)
+	if Props.models.obelisk1 then
+		Props.put(f, "obelisk1", cf, k)
+		Props.put(f, "obelisk1glow", cf, k, { color = "C06BFF", shadow = false }).Material = M.Neon
+		return
+	end
 	add(f, V(4.6, 1.2, 4.6) * k, cf * CF(0, 0.4 * k, 0), "2A1E46", M.Slate, SOLID)
 	add(f, V(2.8, 12, 2.8) * k, cf * CF(0, 6.6 * k, 0), "1C1430", M.Basalt, SOLID)
 	for i = 0, 3 do
@@ -510,28 +729,46 @@ end
 -- ОСТРОВ ИГРОКА. spots: места по кругу { cf, big }, big: тут хватит места на что-то крупное (Layout.spots).
 -- fine: папка для мелочей, на телефоне клиент её убирает
 local KITS = {
-	palms = function(f, fine, s, i, rng, slot)
+	palms = function(f, fine, s, i, rng, slot, few)
 		if s.big then
-			local what = ({ "tower", "wreck", "camp", "cliff" })[(slot + s.big) % 4 + 1]
-			if what == "cliff" then
-				Props.cliff(f, s.cf, 0.92, rng, "A0937E", "5DAE4B")
+			local what = ({ "tower", "wreck", "camp", "hut" })[(slot + s.big) % 4 + 1]
+			if what == "hut" then -- шатёр капитана и его золото. Без моделей: утёс
+				if Props.models.tent2 then
+					Props.put(f, "tent2", s.cf * CF(0, 0.2, 1.5), 0.62)
+					if few then
+						Props.chest(f, s.cf * CF(4.6, 0, -4.6), 0.8, true)
+					else
+						Props.put(f, "loot1", s.cf * CF(5.6, 0, -4.6), 0.5)
+					end
+				else
+					Props.cliff(f, s.cf, 0.92, rng, "A0937E", "5DAE4B")
+				end
 			elseif what == "wreck" then
 				Props.wreck(f, s.cf * A(0, rad(90), 0), 0.86)
 			else
-				Props[what](f, s.cf, what == "camp" and 1 or 0.86, rng)
+				Props[what](f, s.cf, what == "camp" and 1 or 0.8, rng)
 			end
+			Props.grass(fine, s.cf, 9, few and 3 or 6, rng)
 		elseif i % 3 == 0 then
-			Props.rocks(f, s.cf, rng:NextNumber(0.7, 1), rng, "9C9384")
-			Props.bush(fine, s.cf * CF(-2.4, 0, -1), 0.9, rng)
+			if Props.models.bush1 then
+				Props.bush(f, s.cf, 1.25, rng)
+				Props.bush(fine, s.cf * CF(-3, 0, -1), 0.9, rng)
+			else
+				Props.rocks(f, s.cf, rng:NextNumber(0.7, 1), rng, "9C9384")
+				Props.bush(fine, s.cf * CF(-2.4, 0, -1), 0.9, rng)
+			end
+			Props.grass(fine, s.cf, 5, few and 2 or 4, rng)
 		elseif i % 7 == 1 then
 			Props.barrel(f, s.cf, 0.9)
 			Props.crate(f, s.cf * CF(3, 0, 0.6) * A(0, 0.4, 0), 0.9)
 			Props.crate(fine, s.cf * CF(2.9, 2.35, 0.6) * A(0, 0.9, 0), 0.7)
 		else
-			Props.palm(f, s.cf, rng:NextNumber(0.9, 1.3), rng)
+			local crown, top = Props.palm(f, s.cf, rng:NextNumber(0.9, 1.3), rng, few)
 			if i % 2 == 0 then
 				Props.bush(fine, s.cf * CF(1.8, 0, 1.2), 0.7, rng)
 			end
+			Props.grass(fine, s.cf, 3.6, few and 1 or 3, rng)
+			return crown, top
 		end
 	end,
 	kelp = function(f, fine, s, i, rng, slot)
@@ -586,15 +823,20 @@ local KITS = {
 	end,
 }
 
--- few: телефон, мелких мест втрое меньше
-function Props.scatter(f, fine, kit, spots, slot, few)
+-- few: телефон, мелких мест втрое меньше. low: пальмы попроще (чужие острова). Возвращает список того, что качается { деталь, вокруг чего }
+function Props.scatter(f, fine, kit, spots, slot, few, low)
 	local rng = Random.new(slot * 100 + #kit)
+	local sway = {}
 	for i, s in spots do
 		if not few or s.big or i % 3 == 2 then
 			-- места через одно целиком уходят в мелочи: без них остров не пустой
-			KITS[kit]((s.big or i % 2 == 0) and f or fine, fine, s, i, rng, slot)
+			local crown, top = KITS[kit]((s.big or i % 2 == 0) and f or fine, fine, s, i, rng, slot, few or low)
+			if crown then
+				table.insert(sway, { crown, top })
+			end
 		end
 	end
+	return sway
 end
 
 return Props

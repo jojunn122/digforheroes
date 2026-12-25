@@ -1,6 +1,6 @@
 -- Карта: обходим её ногами. Можно ли дойти со своего острова до NPC, портала, корабля и чужих островов,
 -- нельзя ли выпасть за край, не лезет ли что-то в шахту, меняется ли окружение вместе с миром.
--- TOUCH=1: телефон (деталей меньше).
+-- TOUCH=1: телефон (деталей меньше). NOMESH=1: Mesh API выключен, всё из обычных деталей.
 local E = require("./env")
 local roblox = require("@lune/roblox")
 local process = require("@lune/process")
@@ -154,6 +154,8 @@ check(fell == 0, "can jump off the map"); check(far < 225, "can get too far")
 
 -- в шахте не должно торчать ничего лишнего. Окружение всех миров, и на свободных островах тоже
 local Scenery = E.req(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Scenery)
+local Props, MeshKit = E.req(Shared.Props), E.req(Shared.MeshKit)
+MeshKit.slice = 1e9 -- модели собираем сразу, а не по кадрам
 local cam = ws.CurrentCamera; cam.CFrame = E.CF.new(0, 1030, 30)
 local function inShaft(root, what)
 	local n = 0
@@ -161,39 +163,113 @@ local function inShaft(root, what)
 		local far2 = V3.new(p.CFrame.Position.X, 0, p.CFrame.Position.Z).Magnitude
 		if far2 - p.Size.Magnitude / 2 > 220 then return end
 		local hit
-		spans(p, 0, function(i, k, y0, y1)
+		if p.ClassName == "MeshPart" then -- у сетки смотрим сами точки: коробка вокруг берега накрывает и шахту
+			local e = E.meshes[p:GetAttribute("Mesh")]
+			local k = V3.new(p.Size.X / e.size.X, p.Size.Y / math.max(e.size.Y, 1e-6), p.Size.Z / e.size.Z)
+			for _, v in e.m.v do
+				local q = p.CFrame * ((v - e.mid) * k)
+				if q.Y < TOP - 0.5 and q.Y > TOP - 600 then
+					for slot = 1, 8 do
+						local o = Layout.origin(slot)
+						if math.abs(q.X - o.X) < Layout.HALF - 0.2 and math.abs(q.Z - o.Z) < Layout.HALF - 0.2 then hit = true end
+					end
+				end
+			end
+		else spans(p, 0, function(i, k, y0, y1)
 			if hit or y0 > TOP - 0.5 or y1 < TOP - 600 then return end
 			for slot = 1, 8 do
 				local o = Layout.origin(slot)
 				if math.abs(i * STEP - o.X) < Layout.HALF - 0.2 and math.abs(k * STEP - o.Z) < Layout.HALF - 0.2 then hit = true end
 			end
-		end)
+		end) end
 		if hit then n += 1; if n < 4 then print("in shaft:", what, p:GetFullName(), p.CFrame.Position, p.Size) end end
 	end)
 	check(n == 0, n .. " parts inside the shafts: " .. what)
 end
 for slot = 1, 5 do inShaft(ws.Plots["Plot" .. slot].Deco, "island " .. slot) end
 inShaft(ws.Street.Bridges, "bridges"); inShaft(ws.Street.Barriers, "floor")
+-- постройки клиента не перегораживают мостики, дорожки к ним и площадь
+local function blocks(root)
+	local n = 0
+	each({ root }, function(p)
+		if not p.CanCollide or p.Name == "Sea" then return end
+		local hit
+		spans(p, 0, function(i, k, y0, y1)
+			if hit or y1 < TOP + 1.5 or y0 > TOP + 5 then return end
+			local q = V3.new(i * STEP, 0, k * STEP)
+			if q.Magnitude < 55 then hit = true end
+			for slot = 1, 8 do
+				local _, d = Layout.origin(slot)
+				local along = q:Dot(d)
+				if along > 30 and along < 132 and (q - d * along).Magnitude < 4 then hit = true end
+			end
+		end)
+		if hit then n += 1; if n < 4 then print("blocks the way:", p:GetFullName(), p.CFrame.Position) end end
+	end)
+	check(n == 0, n .. " client parts block the way")
+end
+-- пальмы и водоросли не растут сквозь ящики, палатки и дома
+local THINGS = { crate1 = 1, barrel1 = 1, chest1 = 1, loot1 = 0.7, tent1 = 0.75, tent2 = 0.7, tavern1 = 0.85, tower1 = 0.75, wreck1 = 0.5 }
+local function rooted()
+	local things, n = {}, 0
+	local all = ws:GetDescendants()
+	for _, p in all do if p.ClassName == "MeshPart" and THINGS[p.Name] then table.insert(things, p) end end
+	for _, p in all do
+		if p.ClassName == "MeshPart" and (p.Name:match("^palm%d") or p.Name:match("^kelp%d")) then
+			local e = E.meshes[p:GetAttribute("Mesh")]
+			local low, sum, c = math.huge, V3.zero, 0
+			for _, v in e.m.v do low = math.min(low, v.Y) end
+			for _, v in e.m.v do if v.Y < low + 0.6 then sum += v; c += 1 end end
+			local k = V3.new(p.Size.X / e.size.X, p.Size.Y / e.size.Y, p.Size.Z / e.size.Z)
+			local root = p.CFrame * ((sum / c - e.mid) * k)
+			for _, t in things do
+				local q, h = t.CFrame:PointToObjectSpace(root), THINGS[t.Name] / 2
+				if math.abs(q.X) < t.Size.X * h + 0.6 and math.abs(q.Z) < t.Size.Z * h + 0.6 and math.abs(q.Y) < t.Size.Y / 2 + 3 then
+					n += 1
+					if n < 12 then print("grows through:", p.Name, "in", t.Name, t.Parent:GetFullName(), root, "local", q) end
+				end
+			end
+		end
+	end
+	check(n == 0, n .. " plants grow through things")
+end
 for world = 1, 5 do
 	Scenery.set(world)
-	for _ = 1, 30 do E.step(0.1); Scenery.step(0.1, cam) end
-	local folders, count = 0, 0
+	for _ = 1, 60 do E.step(0.1); Scenery.step(0.1, cam) end
+	local folders, count, tris = 0, 0, 0
 	for _, f in ws:GetChildren() do if f.Name == "Scenery" then folders += 1 end end
 	check(folders == 1, "scenery folders " .. folders)
 	local f = ws.Scenery
-	each({ f }, function() count += 1 end)
+	each({ f }, function(p) count += 1; if p.ClassName == "MeshPart" then tris += #E.meshes[p:GetAttribute("Mesh")].m.f end end)
 	check(f:FindFirstChild("Horizon") and #f.Horizon:GetChildren() > 20, "empty horizon in world " .. world)
-	check(f:FindFirstChild("Free7") ~= nil and f:FindFirstChild("Free1") == nil, "wrong vacant decoration in world " .. world)
+	for slot = 1, 8 do check(f:FindFirstChild("Isle" .. slot) and #f["Isle" .. slot]:GetChildren() > 20, "island " .. slot .. " is not decorated in world " .. world) end
+	check((Props.models.palm1 ~= nil) == not E.noMesh and (f.Isle1:FindFirstChild("Beach") ~= nil) == not E.noMesh, "smooth models and Mesh API do not match")
+	blocks(f)
+	rooted()
 	inShaft(f, "world " .. world)
-	print("world", world, "scenery parts", count)
-	check(count < (E.touch and 1800 or 3600), "too many parts in world " .. world)
+	print("world", world, "scenery parts", count, "triangles", tris)
+	check(tris < (E.touch and 270000 or 580000), "too many triangles in world " .. world)
+	check(count < (E.noMesh and (E.touch and 3000 or 7200) or E.touch and 1900 or 2600), "too many parts in world " .. world)
 end
 -- игрок ушёл: остров снова свободен, и клиент его украсил
+local before = ws.Scenery.Isle2
 mines[2]:destroy()
 for _ = 1, 20 do E.step(0.1); Scenery.step(0.1, cam) end
-check(ws.Street:FindFirstChild("Vacant2") ~= nil and ws.Scenery:FindFirstChild("Free2") ~= nil and ws.Plots:FindFirstChild("Plot2") == nil, "island 2 is not free again")
+check(ws.Street:FindFirstChild("Vacant2") ~= nil and ws.Scenery:FindFirstChild("Isle2") ~= nil and #ws.Scenery.Isle2:GetChildren() > 20 and ws.Plots:FindFirstChild("Plot2") == nil, "island 2 is not free again")
 if E.touch then
-	check(not ws.Plots.Plot1.Deco:FindFirstChild("Detail") and not ws.Street.Bridges:FindFirstChild("Detail"), "details stay on a phone")
+	check(not ws.Street.Bridges:FindFirstChild("Detail"), "details stay on a phone")
 end
 for e, n in E.errors do bad += 1; print("ERR", n, e) end
+check(before.Parent == nil, "the old decoration of island 2 stays")
+-- хозяин ушёл в другой мир: его остров перекрасили, и лишних копий нет
+mines[3]:setWorld(2)
+for _ = 1, 20 do E.step(0.1); Scenery.step(0.1, cam) end
+check(ws.Plots.Plot3:GetAttribute("World") == 2 and #ws.Scenery.Isle3:GetChildren() > 20, "island 3 did not follow its owner")
+if not E.noMesh then
+	local ship = ws.Street.Swaps.ship1
+	local shown, solids = 0, 0
+	for _, p in ship:GetDescendants() do if p.ClassName == "Part" or p.ClassName == "WedgePart" then if p.Transparency < 1 then shown += 1 end; if p.CanCollide then solids += 1 end end end
+	check(shown == 0 and solids > 5 and ship:FindFirstChildOfClass("MeshPart") ~= nil, "the ship is not swapped: " .. shown .. " old parts are visible, " .. solids .. " solid")
+	check(E.meshLive == 0, E.meshLive .. " temporary meshes left")
+end
 print(bad == 0 and "MAP OK" or "MAP BAD " .. bad)

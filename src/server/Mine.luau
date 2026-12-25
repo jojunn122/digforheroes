@@ -95,6 +95,7 @@ function Mine:floorAt(p)
 end
 function Mine:setWorld(world)
 	self.world = world
+	self.folder:SetAttribute("World", world) -- по нему клиент украшает остров
 	self.cells, self.parts = {}, {}
 	self.gateYs = {} -- на каких слоях уже были данжи, и пройденные тоже
 	self.chambers, self.gotFirst = {}, false
@@ -116,7 +117,6 @@ function Mine:buildIsland()
 	local w = Worlds.List[self.world]
 	local f, o = self.deco, self.org
 	Islands.build(f, self.slot, self.world)
-	Islands.deco(f, self.slot, self.world)
 	-- стены шахты по слоям
 	for i, l in w.layers do
 		local from = l.from == 0 and 1 or l.from

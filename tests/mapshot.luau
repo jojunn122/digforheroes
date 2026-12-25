@@ -45,14 +45,23 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 		isle = { o + V3.new(-70, 62, 62), o + V3.new(0, -4, 0), 55 },
 		sea = { o + d * 30 + up * 10, o + d * 300 + up * 24, 74 }, -- с острова в море
 		deck = { V3.new(3, 1012, -99), V3.new(0, 1008, 0), 80 }, -- с палубы
+		tavern = { Layout.at(39, 55, 7), Layout.at(46, 73, 5.5), 76 }, -- уголки порта
+		captain = { Layout.at(141, 53, 7), Layout.at(133, 74, 6), 78 },
+		tower = { Layout.at(219, 53, 7), Layout.at(226, 72, 11), 84 },
+		camp = { Layout.at(311, 53.5, 6.5), Layout.at(316, 72, 4.6), 76 },
+		sail = { V3.new(30, 1010, -74), V3.new(-2, 1015, -99), 84 }, -- корабль сбоку
+		bow = { V3.new(48, 1012, -84), V3.new(4, 1014, -99), 74 },
+		skull = { Layout.at(233, 80, 16), Layout.at(231.5, 300, 28), 56 },
+		cloud = { Layout.at(100, 60, 14), Layout.at(120, 300, 60), 80 },
 		pit = { o + V3.new(-18, -40, -18), o + V3.new(14, -58, 14), 80 },
 	}
 	return T[s]
 end
 local cam = ws.CurrentCamera
+E.req(Shared.MeshKit).slice = 1e9 -- модели собираем сразу, а не по кадрам
 cam.CFrame = E.CF.new(0, 1030, 30)
 Scenery.set(WORLD)
-for _ = 1, 40 do E.step(0.1); Scenery.step(0.1, cam) end
+for _ = 1, 60 do E.step(0.1); Scenery.step(0.1, cam) end
 
 local MAT = { Neon = 1, ForceField = 2, Glass = 3, Metal = 4, DiamondPlate = 4, SmoothPlastic = 5 }
 local parts, lamps, count = {}, {}, {}
@@ -66,8 +75,8 @@ for _, root in { ws.Street, ws.Plots, ws:FindFirstChild("Scenery") } do
 	for _, p in root:GetDescendants() do
 		if p:IsA("BasePart") and p.Transparency < 0.99 then
 			count[root.Name] = (count[root.Name] or 0) + 1
-			local k = p.ClassName == "WedgePart" and 3 or p.ClassName == "CornerWedgePart" and 4 or (p:FindFirstChildOfClass("SpecialMesh") or p.Shape == roblox.Enum.PartType.Ball) and 1 or p.Shape == roblox.Enum.PartType.Cylinder and 2 or 0
-			write(k, MAT[p.Material.Name] or 0, p.CFrame, p.Size, p.Color, 1 - p.Transparency)
+			local k = p.ClassName == "MeshPart" and 9 + p:GetAttribute("Mesh") or p.ClassName == "WedgePart" and 3 or p.ClassName == "CornerWedgePart" and 4 or (p:FindFirstChildOfClass("SpecialMesh") or p.ClassName == "Part" and p.Shape == roblox.Enum.PartType.Ball) and 1 or p.ClassName == "Part" and p.Shape == roblox.Enum.PartType.Cylinder and 2 or 0
+			write(k, (MAT[p.Material.Name] or 0) + (p.CastShadow and 0 or 10), p.CFrame, p.Size, p.Color, 1 - p.Transparency)
 		elseif p.ClassName == "PointLight" and p.Parent:IsA("BasePart") then
 			table.insert(lamps, { p.Parent.CFrame.Position, p.Color, p.Range, p.Brightness })
 		end
@@ -99,6 +108,17 @@ if process.env.COUNT then
 		table.sort(line); print(root.Name, table.concat(line, ", "))
 	end
 end
+if process.env.COUNT then -- у каких моделей сколько треугольников
+	local t, sum = {}, 0
+	for _, p in ws.Scenery:GetDescendants() do
+		if p.ClassName == "MeshPart" then local n = #E.meshes[p:GetAttribute("Mesh")].m.f; sum += n; local q = t[p.Name] or { 0, 0 }; q[1] += 1; q[2] += n; t[p.Name] = q end
+	end
+	local line = {}
+	for k, v in t do table.insert(line, { v[2], string.format("%s %dx = %d", k, v[1], v[2]) }) end
+	table.sort(line, function(x, y) return x[1] > y[1] end)
+	print("triangles", sum)
+	for i = 1, 24 do if line[i] then print("  " .. line[i][2]) end end
+end
 print("parts", "port", count.Street, "plots", count.Plots, "scenery", count.Scenery, "all", #parts)
 
 local sky = Worlds.List[WORLD].sky
@@ -123,4 +143,18 @@ for _, name in WANT do
 	table.insert(out, buffer.tostring(b))
 end
 fs.writeFile(OUT, table.concat(out))
+-- сетки: число, потом у каждой число треугольников и по 27 чисел на каждый (места от -1 до 1, нормали, цвета)
+do
+	local list = { string.pack("<f", #E.meshes) }
+	for _, e in E.meshes do
+		local m, h = e.m, e.size / 2
+		table.insert(list, string.pack("<f", #m.f))
+		for _, f in m.f do
+			for k = 1, 3 do local p = m.v[f[k]] - e.mid; table.insert(list, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
+			for k = 1, 3 do local q = m.n[f.n[k]]; table.insert(list, string.pack("<fff", q.X, q.Y, q.Z)) end
+			for k = 1, 3 do local q = f.c and m.c[f.c[k]] or C3.new(1, 1, 1); table.insert(list, string.pack("<fff", q.R, q.G, q.B)) end
+		end
+	end
+	fs.writeFile(OUT .. ".mesh", table.concat(list))
+end
 for e in E.errors do print("ERR", e) end

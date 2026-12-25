@@ -3,8 +3,8 @@
 -- мало памяти, MeshKit.kits[имя] остаётся пустым, и герой собирается из обычных деталей. Надевает куски MeshBody.
 local AssetService = game:GetService("AssetService")
 
--- kits[имя]: готовые куски. failed[имя]: почему не вышло
-local MeshKit = { kits = {}, failed = {} }
+-- kits[имя]: готовые куски. failed[имя]: почему не вышло. slice: сколько секунд подряд можно считать, потом ждём следующий кадр
+local MeshKit = { kits = {}, failed = {}, slice = 0.004 }
 local loading = {}
 local PLAIN = { scar = true, eye = true, gem = true, edge = true } -- один цвет на весь кусок: игра может его менять
 local SMOOTH = math.cos(math.rad(38)) -- рёбра острее 38 градусов остаются гранёными
@@ -39,6 +39,72 @@ local function ramp(paint, t)
 	local light, shadow = Color3.fromHex(paint[1]), Color3.fromHex(paint[2])
 	local mid = light:Lerp(shadow, 0.14)
 	return t < 0.7 and shadow:Lerp(mid, (t / 0.7) ^ 0.85) or mid:Lerp(light, (t - 0.7) / 0.3)
+end
+
+-- готовый меш превращаем в обычный: так он почти не занимает память. Не вышло: держим как есть
+local function finish(em, color)
+	local content, keep = Content.fromObject(em), em
+	local ok, result, baked = pcall(function()
+		return AssetService:CreateDataModelContentAsync(content)
+	end)
+	if ok and result == Enum.CreateContentResult.Success then
+		content, keep = baked, nil
+	end
+	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+	part.Color = color
+	if not keep then
+		em:Destroy()
+	end
+	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	return part, keep
+end
+
+-- гладкая поверхность из рядов точек: берег, лужайки, пена. rows[i][j]: точка, tones[i][j]: её цвет.
+-- closed: ряд замкнут в кольцо. Верх там, куда смотрит (следующая точка ряда) x (следующий ряд). Возвращает деталь и её середину
+function MeshKit.grid(rows, tones, closed, breathe)
+	local em = AssetService:CreateEditableMesh()
+	assert(em, "no memory for EditableMesh")
+	local n, m = #rows, #rows[1]
+	local lo, hi = rows[1][1], rows[1][1]
+	for _, row in rows do
+		for _, q in row do
+			lo, hi = lo:Min(q), hi:Max(q)
+		end
+	end
+	local mid = (lo + hi) / 2 -- MeshPart держит меш за середину
+	local ids, ups, hues = {}, {}, {}
+	for i, row in rows do
+		ids[i], ups[i], hues[i] = {}, {}, {}
+		for j, q in row do
+			local a = rows[math.min(i + 1, n)][j] - rows[math.max(i - 1, 1)][j]
+			local after = closed and j % m + 1 or math.min(j + 1, m)
+			local b = row[after] - row[closed and (j - 2) % m + 1 or math.max(j - 1, 1)]
+			local up = b:Cross(a)
+			ids[i][j] = em:AddVertex(q - mid)
+			ups[i][j] = em:AddNormal(up.Magnitude > 1e-6 and up.Unit or Vector3.yAxis)
+			hues[i][j] = em:AddColor(tones[i][j], 1)
+		end
+		if breathe then
+			breathe()
+		end
+	end
+	for i = 1, n - 1 do
+		for j = 1, closed and m or m - 1 do
+			local k = j % m + 1
+			for _, t in { { i, j, i, k, i + 1, k }, { i, j, i + 1, k, i + 1, j } } do
+				local a, b, c = rows[t[1]][t[2]], rows[t[3]][t[4]], rows[t[5]][t[6]]
+				if (b - a):Cross(c - a).Magnitude > 1e-6 then
+					local f = em:AddTriangle(ids[t[1]][t[2]], ids[t[3]][t[4]], ids[t[5]][t[6]])
+					em:SetFaceNormals(f, { ups[t[1]][t[2]], ups[t[3]][t[4]], ups[t[5]][t[6]] })
+					em:SetFaceColors(f, { hues[t[1]][t[2]], hues[t[3]][t[4]], hues[t[5]][t[6]] })
+				end
+			end
+		end
+		if breathe then
+			breathe()
+		end
+	end
+	return finish(em, Color3.new(1, 1, 1)), mid
 end
 
 local function build(data, raw, piece, breathe)
@@ -84,11 +150,16 @@ local function build(data, raw, piece, breathe)
 		for k = 1, 3 do
 			local sum = Vector3.zero
 			for _, g in around[f[k]] do
-				if g == f or g.n:Dot(f.n) > SMOOTH then
+				if g == f or data.soft or g.n:Dot(f.n) > SMOOTH then
 					sum += g.area
 				end
 			end
-			ns[k] = em:AddNormal(sum.Magnitude > 1e-9 and sum.Unit or f.n)
+			local n = sum.Magnitude > 1e-9 and sum.Unit or f.n
+			if data.soft then
+				-- облака: нормали смотрят почти вверх, поэтому солнце светит на них ровно, с любой стороны. Объём уже есть в цветах
+				n = (n * 0.45 + Vector3.yAxis).Unit
+			end
+			ns[k] = em:AddNormal(n)
 			if not PLAIN[piece.finish] then
 				local key = f.paint * 100 + shade[f[k]]
 				if not colors[key] then
@@ -105,21 +176,7 @@ local function build(data, raw, piece, breathe)
 			breathe()
 		end
 	end
-	-- готовый меш превращаем в обычный: так он почти не занимает память. Не вышло: держим как есть
-	local content, keep = Content.fromObject(em), em
-	local ok, result, baked = pcall(function()
-		return AssetService:CreateDataModelContentAsync(content)
-	end)
-	if ok and result == Enum.CreateContentResult.Success then
-		content, keep = baked, nil
-	end
-	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
-	part.Color = PLAIN[piece.finish] and Color3.fromHex(data.paints[faces[1].paint][1]) or Color3.new(1, 1, 1)
-	if not keep then
-		em:Destroy()
-	end
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-	return part, keep
+	return finish(em, PLAIN[piece.finish] and Color3.fromHex(data.paints[faces[1].paint][1]) or Color3.new(1, 1, 1))
 end
 
 -- собрать все куски модели. Работает по чуть-чуть, чтобы игра не замирала. data: модуль с моделью (HodrekMesh)
@@ -130,7 +187,7 @@ function MeshKit.load(name, data)
 	loading[name] = true
 	local t0 = os.clock()
 	local function breathe()
-		if os.clock() - t0 > 0.004 then
+		if os.clock() - t0 > MeshKit.slice then
 			task.wait()
 			t0 = os.clock()
 		end
@@ -152,7 +209,7 @@ function MeshKit.load(name, data)
 	loading[name] = nil
 	if not ok then
 		MeshKit.failed[name] = tostring(err)
-		warn(name .. ": the hero is built from simple parts. To see the full model turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. MeshKit.failed[name])
+		warn(name .. ": built from simple parts. To see the full model turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. MeshKit.failed[name])
 	end
 end
 

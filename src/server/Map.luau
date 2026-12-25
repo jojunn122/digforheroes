@@ -9,6 +9,7 @@ local Signs = require(script.Parent.Signs)
 local Islands = require(script.Parent.Islands)
 
 local Map = {}
+local swaps -- вещи, которые клиент заменит гладкими моделями
 local M = Enum.Material
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local add, disc, rod, ring, shade = Props.add, Props.disc, Props.rod, Props.ring, Props.shade
@@ -22,6 +23,13 @@ local function folder(name, parent)
 	f.Name = name
 	f.Parent = parent
 	return f
+end
+
+-- бочка, ящик или открытый сундук
+local function goods(kind, cf, k)
+	Props.swap(swaps, kind .. "1", cf, k, function(f)
+		Props[kind](f, cf, k, true)
+	end)
 end
 
 local function lamp(part, range, power)
@@ -145,7 +153,9 @@ end
 -- Корабль у северного края. На палубу можно зайти по трапу
 local SHIP = CF(-1.5, TOP, -98)
 local function buildShip(f)
-	Props.ship(f, SHIP, 1, false, { -1.6, 4.6 })
+	Props.swap(swaps, "ship1", SHIP, 1, function(q)
+		Props.ship(q, SHIP, 1, false, { -1.6, 4.6 })
+	end)
 	local side = SHIP.Position.Z + 6.5
 	local a, b = V(0, TOP + 0.1, -79), V(0, TOP + 4.05, side - 0.6)
 	local cf = CFrame.lookAt((a + b) / 2, b)
@@ -219,17 +229,17 @@ local function buildDock(f)
 	rod(f, c * V(0, 5, 0), c * V(3, 23, -14), 1.3, "8B6239", M.Wood, SHADOW)
 	rod(f, c * V(0, 19, 0), c * V(3, 23, -14), 0.25, "D9C29A", M.Fabric)
 	rod(f, c * V(3, 23, -14), c * V(3, 9.4, -14), 0.22, "D9C29A", M.Fabric)
-	Props.crate(f, c * CF(3, 6.4, -14) * A(0, 0.5, 0), 1.15)
+	goods("crate", c * CF(3, 6.4, -14) * A(0, 0.5, 0), 1.15)
 	disc(f, c * CF(1.6, 4.6, 0) * A(0, 0, math.pi / 2), 1.6, 1.4, "5A3A1E", M.Wood)
 	-- товар
 	for i, p in { { 8.4, -64, 1.1 }, { 11.4, -63, 1 }, { 9.2, -60.6, 0.9 } } do
-		Props.crate(f, base * CF(p[1], 0, p[2]) * A(0, i * 0.5, 0), p[3])
+		goods("crate", base * CF(p[1], 0, p[2]) * A(0, i * 0.5, 0), p[3])
 	end
-	Props.crate(f, base * CF(9.6, 2.8, -63) * A(0, 0.9, 0), 0.9)
+	goods("crate", base * CF(9.6, 2.8, -63) * A(0, 0.9, 0), 0.9)
 	for i, p in { { -4.6, -90 }, { -4.8, -87 }, { 4.8, -78 } } do
-		Props.barrel(f, base * CF(p[1], 0.4, p[2]), 0.85 + i % 2 * 0.1)
+		goods("barrel", base * CF(p[1], 0.4, p[2]), 0.85 + i % 2 * 0.1)
 	end
-	Props.chest(f, base * CF(4.2, 0.4, -95) * A(0, 0.6, 0), 1, true)
+	goods("chest", base * CF(4.2, 0.4, -95) * A(0, 0.6, 0), 1)
 	for i = 0, 2 do -- мешки
 		add(f, V(2.2, 1.3, 1.6), base * CF(4.6, 1 + i % 2 * 0.2, -84 - i * 1.7) * A(0, i * 0.6, 0.1), i % 2 == 0 and "D8C49A" or "C9B07F", M.Fabric, SOLID)
 	end
@@ -298,27 +308,6 @@ local function buildPortal(f)
 		t.Parent = bb
 	end
 	bb.Parent = core
-end
-
--- Тихие уголки между мостиками: скалы и скамейка с видом на море. Пальмы туда ставит клиент под мир игрока
-local function buildCorners(f)
-	for i, deg in { 45, 135, 225, 315 } do
-		local base = Layout.face(deg, 66, true)
-		local rng = Random.new(40 + i)
-		Props.rocks(f, base * CF(-9, 0, -6), 1.1, rng, "938B7C")
-		Props.rocks(f, base * CF(9, 0, -7), 0.8, rng, "8A8276")
-		add(f, V(7, 0.5, 2), base * CF(0, 1.9, -3), "A97448", M.WoodPlanks, SOLID)
-		add(f, V(7, 1.6, 0.4), base * CF(0, 3.2, -1.9) * A(rad(-10), 0, 0), "A97448", M.WoodPlanks)
-		for _, s in { -1, 1 } do
-			add(f, V(0.6, 1.8, 1.8), base * CF(s * 2.8, 0.9, -3), "5A3A1E", M.Wood, SOLID)
-		end
-		Props.torch(f, base * CF(5.4, 0, -2.4), 1)
-		if i % 2 == 0 then
-			Props.barrel(f, base * CF(-5.6, 0, -2.4), 0.9)
-		else
-			Props.crate(f, base * CF(-5.8, 0, -2.6) * A(0, 0.4, 0), 0.8)
-		end
-	end
 end
 
 -------------------------------------------------------------------------------
@@ -407,13 +396,13 @@ end
 local vacant = {} -- [slot] = украшения свободного острова
 function Map.build()
 	local f = folder("Street", workspace)
+	swaps = folder("Swaps", f)
 	buildSquare(folder("Square", f))
 	buildAnchor(folder("Anchor", f))
 	buildShip(folder("Ship", f))
 	buildLighthouse(folder("Lighthouse", f))
 	buildDock(folder("Dock", f))
 	buildPortal(folder("Gate", f))
-	buildCorners(folder("Corners", f))
 	buildNpcs(f)
 	local bridges, signs, walls = folder("Bridges", f), folder("Signs", f), folder("Barriers", f)
 	local ropes = folder("Detail", bridges) -- Detail: мелочи, на телефоне клиент их убирает

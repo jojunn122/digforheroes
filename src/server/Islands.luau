@@ -1,4 +1,5 @@
--- ОСТРОВ ИГРОКА: земля с неровным берегом (build), бортик шахты и украшения мира (deco). Сами блоки и стены шахты строит Mine.
+-- ОСТРОВ ИГРОКА: земля с неровным берегом, бортик шахты и дорожка. Блоки и стены шахты строит Mine, берег и украшения рисует
+-- клиент (Scenery): гладкие модели с сервера не передаются.
 -- Пока остров свободен, вместо шахты лежит песок с крестом из досок.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Layout = require(Shared.Layout)
@@ -11,13 +12,6 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local add, disc, shade = Props.add, Props.disc, Props.shade
 local HALF, HOLE = Layout.HALF, Layout.HOLE
 local GROUND = { solid = true, name = "Ground" }
-
-local function folder(name, parent)
-	local f = Instance.new("Folder")
-	f.Name = name
-	f.Parent = parent
-	return f
-end
 
 function Islands.build(parent, slot, world)
 	local w = Worlds.List[world]
@@ -51,13 +45,11 @@ function Islands.build(parent, slot, world)
 	end
 end
 
-function Islands.deco(parent, slot, world)
-	Props.scatter(parent, folder("Detail", parent), Worlds.List[world].props, Layout.spots(slot), slot)
-end
-
 -- свободный остров. Украшения на нём ставит клиент: каждому под его мир
 function Islands.vacant(parent, slot)
-	local f = folder("Vacant" .. slot, parent)
+	local f = Instance.new("Folder")
+	f.Name = "Vacant" .. slot
+	f.Parent = parent
 	Islands.build(f, slot, 1)
 	local w = Worlds.List[1]
 	local base = CF((Layout.origin(slot)))
