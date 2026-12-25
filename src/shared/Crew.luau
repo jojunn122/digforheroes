@@ -307,8 +307,22 @@ return function(Rig, tools)
 			-- Тянут обе руки: правая уводит рукоять, левая на четверть отводит ножны назад
 			local dir = aim(root, P.wpL, P.wyL, 0).LookVector
 			-- ahead: меч дальше от живота, когда герой низко согнулся, иначе рукоять прячется в халате
-			local hilt = (root * CF(-0.12 * s, 2.72 * s, (-0.98 - (P.ahead or 0)) * s)).Position - dir * (P.out or 0) * 0.66 * s
-			for side, goal in { L = hilt + dir * (SHUT + (self.bare and THICK * 2 or 0) + (P.out or 0) * 0.9) * s, R = hilt } do
+			-- ix, iy: меч держат правее и выше. ih = 1: ножны стоят на месте (трость концом в земле), тянет одна правая
+			local hilt = (root * CF((-0.12 + (P.ix or 0)) * s, (2.72 + (P.iy or 0)) * s, (-0.98 - (P.ahead or 0)) * s)).Position - dir * (P.out or 0) * (0.66 + 0.24 * (P.ih or 0)) * s
+			local far = SHUT + (self.bare and THICK * 2 or 0) + (P.out or 0) * 0.9
+			if P.ih then
+				-- закрытая трость проскальзывает в левом кулаке концом к земле. Клинка между кулаком и гардой в этот миг нет
+				-- у скина кисть толще и ножны уже сдвинуты: дальше они вышли бы из ладони
+				far -= (self.bare and 0 or 0.31) * P.ih * math.clamp(1 - (P.out or 0) / 0.1, 0, 1)
+				-- левая не достаёт так низко: поднимаем весь меч вдоль его оси, иначе трость ляжет наискосок
+				local to = J.armL.Position - hilt
+				local along = to:Dot(dir)
+				local side = (to - dir * along).Magnitude
+				local arm = (ELBOW + WRIST + GRIP) * 0.98 * s
+				local most = along + math.sqrt(math.max(0, arm * arm - side * side))
+				hilt -= dir * math.max(0, far * s - most) * P.ih
+			end
+			for side, goal in { L = hilt + dir * far * s, R = hilt } do
 				local sh, x = J["arm" .. side].Position, side == "L" and -1 or 1
 				local palm = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, iai)
 				local elbow, hand = reach(sh, palm, ELBOW * s, (WRIST + GRIP) * s, root.RightVector * x - root.UpVector * 0.8 - root.LookVector * 0.3)

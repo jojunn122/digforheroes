@@ -67,6 +67,7 @@ local function ambience()
 		return
 	end
 	ambienceKey = key
+	Fx.Cine.dawn() -- свет ставим от дня, а не от ночи посреди удара
 	local clock, ambient, haze, density
 	if dungeon and not dungeon.wb then
 		local el = dungeon.colors
@@ -1169,7 +1170,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
 	local root = rootOf(player)
 	stepDash(root)
-	local move = os.clock() < Fx.stopUntil and 0 or dt -- пауза на попадании
+	local move = Fx.pace(dt) -- пауза на попадании
 	stepPlayers(move, cam)
 	stepMobs(move)
 	stepNpcs(dt, cam)

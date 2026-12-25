@@ -202,13 +202,20 @@ return function(Rig, tools)
 	end
 	-- Needle Tide
 	function DANCES.needles(w, _, self)
-		local lift, click = w + S.LiftUp, w + S.NeedleAt
+		-- взмах открыл точку, поднятый клинок тянет камни вверх, рубит вниз, и каменный меч падает за рукой. Щелчок ножен его рассыпает
+		local lift, hit, click = w + S.LiftUp, w + S.NeedleSeal, w + S.NeedleShut
+		local drop, push = hit - 0.19, w + S.NeedlePush
+		local back = hit + 0.44 -- клинок уже смотрит в устье ножен
 		-- снизу слева вверх направо: рука и клинок одной линией, это видно с любой стороны
 		local cut = iai({ y = -0.26, z = -0.7, lean = 0.1, head = -0.2, tw = -0.32, aR = 2.05, oR = 0.35, eR = 0.02, iR = 0, wpR = 0.8, wyR = -0.3, wrR = 1.2, lR = 0.78, lL = -0.6, sR = 0.16, out = 2.4, heat = 1 })
+		-- клинок в небе, тело вытянуто за ним: видно и со спины
+		local high = with(cut, { y = 0.02, z = -0.2, lean = -0.16, tw = -0.12, head = 0.12, aR = 3.0, oR = 0.22, wpR = 1.35, wyR = 0, lR = 0.24, lL = -0.2 })
+		local down = with(cut, { y = -0.62, z = -0.62, lean = 0.52, tw = -0.3, head = -0.3, aR = 0.75, oR = 0.3, wpR = -0.35, wyR = -0.1, lR = 1.05, lL = -0.75, sL = 0.14, sR = 0.2 })
+		-- второй толчок: наваливается всем телом, рука давит в землю
+		local press = with(down, { y = -0.95, z = -0.7, lean = 0.72, head = -0.42, aR = 0.5, wpR = -0.5, lR = 1.25, lL = -0.95 })
 		return dance({
-			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { click, 0.05, 0.4 } }, steps = { { w - 0.02, "R", 0.8 } },
-			hold = { { 0.2, w - 0.06, "iai", 0.16, 0.02 }, { w - 0.06, lift + 0.32, "draw" }, { lift + 0.32, click + 0.75, "iai", 0.24 } },
-			smear = { { w - 0.05, w + 0.08, "blade", "FFFFFF", "8A35F5" } },
+			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { hit, 0.1, 1.3 }, { push + 0.05, 0.08, 0.9 } }, steps = { { w - 0.02, "R", 0.8 }, { hit - 0.02, "R", 1.4 } },
+			hold = { { 0.2, w - 0.06, "iai", 0.16, 0.02 }, { w - 0.06, back, "draw" }, { back, click + 0.5, "iai", 0.12 } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.3, iai({ head = -0.05, tw = 0.12, y = -0.05 }), "slow"),
@@ -221,34 +228,63 @@ return function(Rig, tools)
 			K(w, cut, "snap"),
 			K(w + 0.12, with(cut, { tw = -0.4 }), "hold"),
 			K(lift, with(cut, { z = -0.6, tw = -0.28, aR = 1.95, wpR = 0.72 }), "hold"),
-			-- пока обломки висят, клинок медленно идёт в ножны
-			K(lift + 0.32, iai({ y = -0.1, z = -0.1, head = -0.3, tw = -0.1, aR = 1.2, oR = -0.1, eR = 0.9, wpL = -0.2, wyL = 2.15, wpR = -0.2, wyR = 2.15, out = 2.16, ahead = -0.2, heat = 0.9 }), "slow"),
-			K(click - 0.1, iai({ head = -0.32, tw = 0.24, out = 0.12, heat = 0.8 }), "slow"),
-			K(click, iai({ head = -0.36, tw = 0.28, out = 0, heat = 1 }), "snap"),
-			K(click + 0.7, iai({ head = -0.3, tw = 0.24, heat = 0.6 }), "hold"),
-			K(click + 1.3, stand(self), "slow"),
+			-- клинок ползёт вверх вместе с камнями, в самом верху замирает
+			K(w + S.NeedleAt, with(high, { aR = 2.55, wpR = 1.05, lean = -0.02, y = -0.08 }), "slow"),
+			K(drop, high, "slow"),
+			K(hit - 0.03, down, "snap"),
+			-- меч упёрся: чуть отпустил и навалился
+			K(push - 0.02, with(down, { y = -0.5, lean = 0.4, aR = 0.98 }), "hold"),
+			K(push + 0.05, press, "snap"),
+			K(push + 0.15, with(press, { y = -0.98 }), "hold"),
+			-- спокойно убирает меч, щёлк
+			K(back, iai({ y = -0.24, z = -0.2, lean = 0.2, head = -0.3, tw = 0.0, aR = 1.2, oR = -0.1, eR = 0.9, wpL = -0.2, wyL = 2.15, wpR = -0.2, wyR = 2.15, out = 2.16, ahead = -0.2, heat = 0.7 })),
+			K(click, iai({ y = -0.12, head = -0.38, tw = 0.3, out = 0, heat = 1 }), "snap"),
+			K(click + 0.25, iai({ y = -0.1, head = -0.34, tw = 0.28, heat = 0.6 }), "hold"),
+			K(click + 0.75, stand(self), "slow"),
 		})
 	end
-	-- Undertow Throw: стукнул тростью о землю, поднял её, как дирижёр: над ней собирается чёрный шар. Склонил трость, и шар полетел
+	-- Undertow Throw: стоит боком, трость концом в земле. Вытянул клинок вверх, и он горит столбиком сбоку от тела: видно и со спины. Потом рывками вдавливает его вниз, в ножны, и на каждом куб меньше.
+	-- Последний рывок это щелчок: приподнял трость и ударил ею о землю, вместе с ней падает куб. Голова опущена: он слепой, смотреть ему незачем
 	function DANCES.shoal(w, _, self)
 		local a, b = w + S.ShoalHold, w + S.ShoalHold + S.ShoalFly
-		local up = { y = 0, lean = -0.1, head = -0.1, tw = -0.55, aR = 2.35, oR = 0.2, eR = 0.45, wpR = 1.35, wyR = -0.1, aL = 0.05, oL = 0.18, eL = 0.4, iL = 0.3, lL = 0.15, lR = -0.12, sL = 0.08, sR = 0.1, heat = 1 }
-		local throw = { y = -0.18, z = -0.5, lean = 0.24, head = -0.24, tw = 0.42, aR = 1.4, oR = -0.05, eR = 0.05, wpR = -0.05, wyR = 0.05, aL = -0.2, oL = 0.25, eL = 0.5, iL = 0.2, lL = 0.42, lR = -0.36, sL = 0.1, sR = 0.14, heat = 1 }
-		return dance({
-			chain = "arm", hit = a, tool = "fistR", quiet = true, hits = { { w, 0.05, 0.3 }, { a, 0.12, 0.8 } }, steps = { { w - 0.01, "R", 0.9 }, { a - 0.02, "L", 0.9 } },
-			smear = { { a - 0.05, a + 0.07, "fistR", "E6CCFF", "5A16B8", 1.4 } },
-		}, {
+		-- out: насколько вышел клинок. Он чуть присел и наклонился: иначе левой руке не дотянуться и конец трости висит над землёй
+		local function cane(out, more)
+			return iai(with({ y = -0.34, yaw = -1.6, lean = 0.18, head = -0.14, tw = 0, wpL = -1.36, wyL = 0.15, ix = -0.1, iy = -0.4, ahead = 0.15, ih = 1, out = out, lL = 0.14, lR = -0.12, sL = 0.14, sR = 0.16, heat = 1 }, more or {}))
+		end
+		local outs = { 1.2, 0.8, 0.4, 0 }
+		local keys = {
 			K(0, stand(self)),
-			K(w * 0.6, stand(self, { y = 0, lean = 0, head = 0, aR = 1.0, eR = 1.1, wpR = -1.35, wyR = -0.1 }), "slow"),
-			K(w, stand(self, { y = -0.14, lean = 0.12, head = -0.2, aR = 0.4, eR = 0.6, wpR = -1.3, wyR = -0.1 }), "snap"),
-			K(w + 0.1, stand(self, { y = -0.14, lean = 0.12, head = -0.2, aR = 0.4, eR = 0.6, wpR = -1.3, wyR = -0.1 }), "hold"),
-			K(w + 0.45, up, "slow"),
-			K(a - 0.08, with(up, { lean = -0.15, tw = -0.7, aR = 2.6, eR = 0.6, wpR = 1.75, head = -0.05 }), "slow"),
-			K(a, throw, "snap"),
-			K(a + 0.12, with(throw, { tw = 0.44, lean = 0.26 }), "hold"),
-			K(b + 0.1, with(throw, { tw = 0.36, lean = 0.2, aR = 1.3 }), "hold"),
-			K(b + 0.8, stand(self), "slow"),
-		})
+			-- поставил трость, большой палец вытолкнул клинок: щель света
+			K(w * 0.42, cane(0, { yaw = -1.3, heat = 0.5 }), "slow"),
+			K(w * 0.55, cane(0.16, { head = -0.22 }), "snap"),
+			K(w - 0.05, cane(0.16, { y = -0.46, lean = 0.3, head = -0.28 }), "hold"),
+			K(w + 0.08, cane(1.6, { y = -0.26, lean = 0.06, head = 0.08, tw = 0.1 }), "snap"),
+		}
+		local hits, last = { { w, 0.08, 0.5 } }, 1.6
+		for i, q in S.ShoalCrush do
+			local t, k = w + S.ShoalHold * q, i / 4
+			-- давит с усилием: перед рывком рука чуть отходит вверх, в рывке корпус наваливается сверху
+			table.insert(keys, K(t - 0.02, cane(last + 0.08, { y = -0.26 - 0.08 * k, lean = 0.08 + 0.06 * k, head = 0.02 - 0.1 * k, tw = 0.1 }), "slow"))
+			table.insert(keys, K(t + 0.05, cane(outs[i], { y = -0.36 - 0.12 * k, lean = 0.18 + 0.2 * k, head = -0.1 - 0.18 * k, tw = -0.1 - 0.1 * k }), "snap"))
+			table.insert(hits, { t, 0.03, 0.2 + 0.05 * i })
+			last = outs[i]
+		end
+		local down = { y = -0.6, lean = 0.46, head = -0.36, tw = -0.2, iy = -0.22, lL = 0.28, lR = -0.26 }
+		table.insert(hits, { b, 0.12, 0.8 })
+		for _, q in {
+			-- вскинул трость, замер и коротко ударил в землю
+			K(a + 0.12, cane(0, { y = -0.2, lean = 0.04, head = -0.02, iy = 0.4, tw = 0.08 }), "out"),
+			K(b - 0.06, cane(0, { y = -0.18, lean = 0.02, head = -0.02, iy = 0.5, tw = 0.1 }), "hold"),
+			K(b - 0.01, cane(0, down), "snap"),
+			K(b + 0.45, cane(0, with(down, { y = -0.52, lean = 0.38, iy = -0.3 })), "hold"),
+			K(b + 1.05, stand(self), "slow"),
+		} do
+			table.insert(keys, q)
+		end
+		return dance({
+			chain = "arm", hit = b, tool = "fistR", quiet = true, hits = hits, steps = { { w - 0.01, "L", 0.7 }, { b - 0.02, "R", 1.1 } },
+			hold = { { 0.14, b + 0.6, "iai", 0.16, 0.3 } },
+		}, keys)
 	end
 	-- Drifting Skerry: поднял трость и один раз ударил ею о землю. Пласт земли вырвался, а он стоит, обе ладони на трости
 	local function onCane(more)

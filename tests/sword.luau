@@ -14,7 +14,7 @@ local hero, T, bad = Heroes.ById.Selka, Shapes.MoonShot, 0
 local HOME, DT = CF.new(0, 1000, 0), 1 / 60
 -- имя, сколько длится, когда удар, часы сцены
 local LIST = { { "moonshot", T.real, 0, T.at }, { "jab", 1.2 }, { "jab2", 1.2 }, { "enter", 2.5 } }
-local CANE = { shoal = true, skerry = true } -- эти два скилла тростью: клинка в них быть не должно
+local CANE = { skerry = true } -- этот скилл тростью: клинка в нём быть не должно
 for _, sk in hero.skills do
 	if sk.kind ~= "moonfall" then table.insert(LIST, { sk.kind, 4.5, Shapes.delay(sk.kind) }) end
 end

@@ -38,6 +38,9 @@ Textures.Lib = {
 	hit_sheet = "81496000735274", -- штрихи от удара
 }
 
+-- сторона картинки в точках, если она не 1024 (нужна, чтобы отразить её зеркально)
+Textures.size = { bolt_beam = 512, dirt = 512, ghost_wisp = 512, flare = 512, jet = 512, ring = 512, smoke_ring = 512, soft_glow = 256, spark_web = 512, speed_lines = 512, star_white = 512, swirl_arc = 512, void = 512 }
+
 -- номер картинки в виде "rbxassetid://123" или nil, если его ещё нет
 function Textures.id(name)
 	local n = string.match(tostring(Textures.Lib[name] or ""), "%d+")

@@ -26,6 +26,7 @@ if MODE == "fx" then
 	local FOV, base, rig = cam.FieldOfView, V3.new(0, HIGH, 0), nil
 	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
 	local hero = Heroes.ById.Selka
+	local stops = false -- true: стоп-кадры замораживают картинку, как в игре
 	local function tick(dt)
 		E.now += dt
 		local due = {}
@@ -34,6 +35,7 @@ if MODE == "fx" then
 			local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n))
 			if not ok then bad += 1; print("ERR", err) end
 		end
+		if stops then dt = Fx.pace(dt) end
 		if rig then
 			local cfs = rig:step(dt, feet, 0)
 			for i, p in rig.parts do p.CFrame = cfs[i] end
@@ -55,7 +57,7 @@ if MODE == "fx" then
 		return n
 	end
 	local LIMIT = E.touch and 560 or 1100
-	local function cast(i, len, dropAt, lookAt, during)
+	local function cast(i, len, dropAt, lookAt, during, step)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
 		rig.model.Parent = game.Workspace
@@ -67,7 +69,7 @@ if MODE == "fx" then
 		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Selka", "s" .. i, true)
 		local fell = false
 		while E.now - t0 < len do
-			tick(1 / 30)
+			tick(step or 1 / 30)
 			most = math.max(most, visible())
 			local t = E.now - t0 - wind
 			if during then during(t) end
@@ -87,8 +89,52 @@ if MODE == "fx" then
 		rig:destroy()
 		rig = nil
 	end
+	-- земля из кубиков: Needle Tide прячет соседние под просевшими копиями и обязан вернуть все до одного
+	local blocks, most = {}, 0
+	-- в игре блок лежит в папке делянки. Блок без родителя эффект считает сломанным
+	local plot = E.env.Instance.new("Folder"); plot.Parent = game.Workspace
+	E.groundPart = function(o)
+		local x, z = math.floor(o.X / 6 + 0.5), math.floor(o.Z / 6 + 0.5)
+		local key = x .. "_" .. z
+		if not blocks[key] then
+			local b = E.env.Instance.new("Part")
+			b.Size, b.CFrame, b.LocalTransparencyModifier = V3.new(6, 6, 6), CF.new(x * 6, HIGH - 3, z * 6), 0
+			b.Parent = plot
+			blocks[key] = b
+		end
+		return blocks[key]
+	end
+	local function hidden()
+		local n = 0
+		for _, b in blocks do if b.LocalTransparencyModifier > 0 then n += 1 end end
+		return n
+	end
+	cast(1, 9, nil, nil, function() most = math.max(most, hidden()) end)
+	check(string.format("Needle Tide: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 8 and hidden() == 0)
+	most = 0
+	cast(2, 8, nil, nil, function() most = math.max(most, hidden()) end)
+	check(string.format("Undertow Throw: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 9 and hidden() == 0)
+	-- куб падает вместе с уроном: стоп-кадры по дороге не должны задерживать картинку. Удар узнаём по звуку h2, его зовёт сам эффект
+	for _, fps in { 60, 30 } do
+		local play, zero, fell, body = Fx.heroSound, 0, nil, nil
+		Fx.heroSound = function(id, key, ...)
+			if key == "h2" then fell = fell or E.now - zero end
+			return play(id, key, ...)
+		end
+		stops = true
+		cast(2, 8, nil, nil, function(t)
+			zero = E.now - t
+			local d = rig.dancing
+			if not body and d and d.t >= d.keys.hit then body = t end
+		end, 1 / fps)
+		stops, Fx.heroSound = false, play
+		local due = Shapes.ShoalHold + Shapes.ShoalFly
+		check(string.format("Undertow Throw at %d fps: cube lands %+.3f s, cane strikes %+.3f s from the damage", fps, (fell or 9) - due, (body or 9) - due), math.abs((fell or 9) - due) < 0.06 and math.abs((body or 9) - due) < 0.06)
+	end
+	E.groundPart = nil
 	cast(1, 9, 2.1, 3.3)
-	cast(2, 8, 1.5, 2.7)
+	-- земля уходит, когда плиты от удара уже стоят
+	cast(2, 8, Shapes.ShoalHold + Shapes.ShoalFly + 0.25, 2.95)
 	cast(3, 15)
 	-- живой игрок: скала держит, пока её не уронят
 	local top, held = 0, nil
@@ -182,9 +228,9 @@ else
 	local ch = E.player.Character
 	local root, hum = ch.HumanoidRootPart, ch.Humanoid
 	local C2S = game.ReplicatedStorage.C2S
-	local log, sent, rideMsg, mine = {}, 0, 0, nil
+	local log, sent, rideMsg, mine, solid = {}, 0, 0, nil, false -- solid: удары только записываем, земля цела
 	local shapes0 = Mine.damageShapes
-	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); return shapes0(self, shapes, ...) end
+	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); if solid then return end; return shapes0(self, shapes, ...) end
 	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 elseif k == "ride" then rideMsg += 1 end end)
 	local home = CF.new(-150, 1004, -75)
 	root.CFrame = home
@@ -212,6 +258,55 @@ else
 	late:Destroy()
 
 	if MODE == "server" then
+		-- Needle Tide: первый и последний удар ровно 3 на 3 кубика, куда ни наведи. Иглы не выходят за этот квадрат и задевают все кубики
+		solid = true
+		for i, off in { V3.new(0, 0, 0), V3.new(2.9, 0, -2.4), V3.new(-4.1, 0, 5.3), V3.new(0, 0, 6) } do
+			root.CFrame = home; log = {}
+			C2S:FireServer("skill", 1, spot + off); run(4)
+			local function under(shapes)
+				local n, x0, x1, z0, z1 = 0, 99, -1, 99, -1
+				for x = 0, 8 do for z = 0, 8 do
+					local q = mine:pos(x, 0, z)
+					for _, sh in shapes do
+						if Sh.hits({ sh }, V3.new(q.X, sh.a.Y - 3, q.Z), 1, false) then
+							n += 1; x0, x1, z0, z1 = math.min(x0, x), math.max(x1, x), math.min(z0, z), math.max(z1, z)
+							break
+						end
+					end
+				end end
+				return n, x1 - x0 + 1, z1 - z0 + 1
+			end
+			local pins = {}
+			for k = 2, #log - 1 do table.insert(pins, log[k].shapes[1]) end
+			local n, w, h = under(log[1].shapes)
+			local n2 = under(log[#log].shapes)
+			local n3, w3, h3 = under(pins)
+			check(string.format("needle tide %d: %d x %d blocks, last %d, %d needles over %d", i, w, h, n2, #pins, n3), n == 9 and w == 3 and h == 3 and n2 == 9 and #pins == 13 and n3 == 8 and w3 == 3 and h3 == 3)
+			run(5)
+		end
+		root.CFrame, solid = home, false
+
+		-- Undertow Throw: оба удара ровно 3 на 3 блока, второй в том же квадрате, пока прицел над ним
+		solid = true
+		for i, off in { V3.new(0, 0, 0), V3.new(2.9, 0, -2.4), V3.new(-4.1, 0, 5.3) } do
+			root.CFrame = home; log = {}
+			C2S:FireServer("skill", 2, spot + off); run(0.7)
+			C2S:FireServer("aim", spot + off + V3.new(1, -6, -2)); run(3)
+			local got = {}
+			for k, one in log do
+				local sh, n = one.shapes[1], 0
+				for x = 0, 8 do for z = 0, 8 do
+					local q = mine:pos(x, 0, z)
+					if Sh.hits({ sh }, V3.new(q.X, sh.a.Y - 3, q.Z), 1, false) then n += 1 end
+				end end
+				got[k] = n
+			end
+			local a, b = log[1] and log[1].shapes[1].a, log[2] and log[2].shapes[1].a
+			check(string.format("undertow throw %d: %s and %s blocks, same square", i, tostring(got[1]), tostring(got[2])), #log == 2 and got[1] == 9 and got[2] == 9 and math.abs(a.X - b.X) + math.abs(a.Z - b.Z) < 0.1)
+			run(9)
+		end
+		root.CFrame, solid = home, false
+
 		-- Undertow Throw летит за прицелом
 		log = {}
 		C2S:FireServer("skill", 2, spot); run(0.3)
@@ -227,7 +322,7 @@ else
 		check("ride: faster", math.abs(hum.WalkSpeed - B.WalkSpeed * B.RideSpeed) < 0.01)
 		C2S:FireServer("skill", 1, spot); C2S:FireServer("skill", 4, spot); run(0.3)
 		check("ride: other skills wait", sent == n0 + 1)
-		C2S:FireServer("skill", 2, spot); run(2)
+		C2S:FireServer("skill", 2, spot); run(Sh.delay("shoal") + Sh.ShoalHold + Sh.ShoalFly + 0.3) -- пока куб не упадёт
 		check("ride: the throw works in the air", sent == n0 + 2)
 		root.CFrame += V3.new(8, 0, 0); log = {}
 		C2S:FireServer("skill", 3, spot); C2S:FireServer("skill", 3, spot); run(1)
@@ -283,6 +378,21 @@ else
 			check("scene over: blows work", blows == 1)
 			run(0.4); made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
+			-- Undertow Throw в данже: блоков нет, но зона тот же квадрат. Мобы стоят внутри, в углу и за краем
+			if not made.done then
+				local seen, old = {}, made.skill
+				made.skill = function(self, shapes, ...) table.insert(seen, shapes); return old(self, shapes, ...) end
+				made.hp = 1e9 -- мобы не должны убить нас, пока ждём
+				run(12); seen = {}
+				root.CFrame = CF.new(made.center + V3.new(0, 3, 0)); run(0.1)
+				C2S:FireServer("skill", 2, made.center); run(3)
+				local ok = #seen == 2
+				for _, shapes in seen do
+					local c = shapes[1].a
+					ok = ok and Sh.hits(shapes, c + V3.new(8.8, 0, 8.8), 0, true) and not Sh.hits(shapes, c + V3.new(9.3, 0, 0), 0, true) and not Sh.hits(shapes, c + V3.new(0, 0, -9.3), 0, true)
+				end
+				check("undertow throw in the dungeon: two square hits (" .. #seen .. (made.done and ", dungeon is over" or "") .. ")", ok)
+			end
 		end
 	else
 		local Ui = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Ui)
