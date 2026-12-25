@@ -100,7 +100,7 @@ Hodrek и Brannok, образы и правила в [[DECISIONS]]:
 
 - [x] Q Skybreaker, E Maelstrom Crown, R Deepquake: владелец принял
 - [x] Twin Leviathans одним кадром, 11.5 с: влита по просьбе владельца, отдельного слова по ней ещё не было
-- [ ] Twin Leviathans с живой водой, 9 с: готова в ветке `claude/ecstatic-ramanujan-qwit95`, тесты ALL PASS. В main вливать после слова владельца
+- [x] Twin Leviathans с живой водой, 9 с: владелец принял по роликам, тесты ALL PASS. Лежит в ветке `claude/ecstatic-ramanujan-qwit95`, в main не вливать без его слова
 - [ ] Живая вода (`Ocean`) в Studio: сколько кадров в секунду остаётся и верно ли игра считает гладкий свет
 - [ ] Посмотреть все четыре в Studio и на телефоне: сетки, свет, звук, скорость
 - [ ] Новые эффекты остальных героев и прицел в курсор (`Aim`) лежат в ветке `claude/ecstatic-ramanujan-qwit95`, Brannok в `claude/tender-thompson-cq2quq`. Переносить, когда владелец скажет
