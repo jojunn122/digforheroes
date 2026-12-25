@@ -3,6 +3,7 @@
 -- Mesh API выключен или форма ещё не готова: та же вещь складывается из обычных Part (список boxes), вид проще, сцена та же.
 -- new(имя, цвет, материал, куда) отдаёт ручку: set(cf, размер), paint(цвет, материал), alpha(прозрачность), hide(), drop().
 local AssetService = game:GetService("AssetService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shapes = { ready = false, planet = {}, ground = {} }
 local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
@@ -195,6 +196,27 @@ local function ramp3(a, b, c)
 		return set[math.floor(math.clamp(k, 0, 1) * 16 + 0.5)]
 	end
 end
+-- шар радиуса 1 из треугольников: n раз делим каждую грань на четыре
+function Shapes.sphere(n)
+	local g = (1 + math.sqrt(5)) / 2
+	local p = { V(-1, g, 0), V(1, g, 0), V(-1, -g, 0), V(1, -g, 0), V(0, -1, g), V(0, 1, g), V(0, -1, -g), V(0, 1, -g), V(g, 0, -1), V(g, 0, 1), V(-g, 0, -1), V(-g, 0, 1) }
+	local out = {}
+	for _, f in { { 1, 12, 6 }, { 1, 6, 2 }, { 1, 2, 8 }, { 1, 8, 11 }, { 1, 11, 12 }, { 2, 6, 10 }, { 6, 12, 5 }, { 12, 11, 3 }, { 11, 8, 7 }, { 8, 2, 9 }, { 4, 10, 5 }, { 4, 5, 3 }, { 4, 3, 7 }, { 4, 7, 9 }, { 4, 9, 10 }, { 5, 10, 6 }, { 3, 5, 12 }, { 7, 3, 11 }, { 9, 7, 8 }, { 10, 9, 2 } } do
+		table.insert(out, { p[f[1]].Unit, p[f[2]].Unit, p[f[3]].Unit })
+	end
+	for _ = 1, n do
+		local new = {}
+		for _, t in out do
+			local a, b, c = t[1], t[2], t[3]
+			local d, e, h = (a + b).Unit, (b + c).Unit, (c + a).Unit
+			for _, q in { { a, d, h }, { d, b, e }, { h, e, c }, { d, e, h } } do
+				table.insert(new, q)
+			end
+		end
+		out = new
+	end
+	return out
+end
 -- обрезать плоский многоугольник прямой: остаётся сторона x*nx + y*ny <= d
 local function trim(poly, nx, ny, d)
 	local out = {}
@@ -220,7 +242,9 @@ local function middle(poly)
 end
 
 ---------------------------------------------------------------------------
--- ПЛАНЕТА: 126 выпуклых плит, радиус 1. Соседние плиты собраны в 42 куска: каждый потом летит сам. Между плитами щели до ядра
+-- ПЛАНЕТА: 126 выпуклых плит, радиус 1. Соседние плиты собраны в 42 куска: каждый потом летит сам. Между плитами щели до ядра.
+-- Щели разной ширины: рядом с тонкими трещинами идут широкие разломы. На части плит кратеры, в некоторых озеро лавы.
+-- planetrim: раскалённые стенки щелей и озёра одной сеткой, planetlava: огненный шар под коркой с пятнами жара
 local CELLS, CHUNKS = 126, 42
 local function planet()
 	local r = Random.new(7)
@@ -237,6 +261,12 @@ local function planet()
 	for i = 1, CHUNKS do
 		bags[i] = { tris = {}, boxes = {}, mid = Vector3.zero, n = 0 }
 	end
+	-- плавный узор по шару: 0..1, соседние плиты видят одно и то же
+	local function swell(d, k, ph)
+		return 0.5 + 0.5 * sin(d.X * k + ph + 1.3 * sin(d.Y * k * 0.8 + ph)) * sin(d.Z * k * 1.1 + 2 * ph + 1.1 * sin(d.X * k * 0.7))
+	end
+	local rims = {}
+	local HOT, WARM, COOL = Color3.fromHex("FFD070"), Color3.fromHex("FF7A1C"), Color3.fromHex("8E1C06")
 	for _, c in seeds do
 		local ex = (abs(c.Y) < 0.95 and V(0, 1, 0) or V(1, 0, 0)):Cross(c).Unit
 		local ey = c:Cross(ex)
@@ -248,14 +278,14 @@ local function planet()
 			end
 		end
 		local mx, my = middle(poly)
-		local high = r:NextNumber(0.99, 1.06)
+		local high = r:NextNumber(0.975, 1.035) + 0.055 * swell((c + ex * mx + ey * my).Unit, 3.1, 0.6)
 		local tilt = V(r:NextNumber(-0.05, 0.05), r:NextNumber(-0.05, 0.05), 0)
-		local gap = r:NextNumber(0.02, 0.034)
-		-- кольцо плиты: k доля от середины до края, h радиус
-		local function ring(k, h)
+		-- кольцо плиты: k доля от середины до края, h радиус, thin: насколько ближе к середине щели
+		local function ring(k, h, thin)
 			local out = {}
 			for i, p in poly do
 				local x, y = p[1] - mx, p[2] - my
+				local gap = 0.014 + 0.062 * swell((c + ex * p[1] + ey * p[2]).Unit, 4.3, 2.1) ^ 2.4 - (thin or 0)
 				local e = k * (1 - gap / math.sqrt(x * x + y * y))
 				local dir = (c + ex * (mx + x * e) + ey * (my + y * e)).Unit
 				out[i] = dir * (h + (x * tilt.X + y * tilt.Y) * 2 * k)
@@ -265,10 +295,35 @@ local function planet()
 		local mid = (c + ex * mx + ey * my).Unit
 		local tris = {}
 		local base = r:NextNumber(0.78, 1)
-		-- верх плиты в два уступа: сама плита и камень поверх неё
-		local top = ring(r:NextNumber(0.5, 0.68), high)
-		fan(tris, top, base)
+		-- верх плиты в два уступа: сама плита и камень поверх неё. Камень мятый: середина выше или ниже краёв
+		local crater = r:NextNumber() < 0.24
+		local size0 = r:NextNumber(0.5, 0.68)
+		local top = ring(size0, high + (crater and 0.022 or 0))
+		for i, p in top do
+			top[i] = p * (1 + r:NextNumber(-0.007, 0.007))
+		end
+		if crater then
+			local floor = ring(size0 * 0.62, high - 0.045)
+			wall(tris, top, floor, base * 0.55)
+			fan(tris, floor, base * 0.42)
+			if r:NextNumber() < 0.5 then
+				-- озеро лавы на дне кратера
+				local pool = ring(size0 * 0.56, high - 0.038)
+				for i = 1, #pool do
+					table.insert(rims, { mid * (high - 0.038), pool[i], pool[i % #pool + 1], { HOT, COOL, COOL } })
+				end
+			end
+		else
+			local peak = mid * (high + r:NextNumber(-0.012, 0.034))
+			for i = 1, #top do
+				table.insert(tris, { peak, top[i], top[i % #top + 1], base * r:NextNumber(0.86, 1.06) })
+			end
+		end
 		wall(tris, ring(0.8, high - 0.014), top, base * 0.72)
+		-- стенка щели раскалена: у ядра жёлтая, выше рыжая, у края корки гаснет
+		local r1, r2, r3 = ring(1, 0.9, 0.006), ring(0.995, 0.945, 0.006), ring(0.985, high - 0.045, 0.005)
+		shaded(rims, r1, r2, HOT, WARM)
+		shaded(rims, r2, r3, WARM, COOL)
 		wall(tris, ring(0.97, high - 0.05), ring(0.8, high - 0.014), base * 0.86)
 		wall(tris, ring(1, 0.88), ring(0.97, high - 0.05), base * 0.5)
 		local best, at = -1, 1
@@ -298,6 +353,19 @@ local function planet()
 			end
 			Shapes.planet[n] = (b.mid / b.n).Unit
 		end
+	end
+	function recipes.planetrim()
+		return { tris = rims, boxes = { { CF(), V(0.1, 0.1, 0.1) } } }
+	end
+	function recipes.planetlava()
+		local tris, hue = {}, ramp3(Color3.fromHex("C22E06"), Color3.fromHex("FF8A22"), Color3.fromHex("FFF0B0"))
+		local function heat(d)
+			return hue(0.75 * swell(d, 5.2, 0.9) + 0.35 * swell(d, 9.5, 2.7) - 0.05)
+		end
+		for _, f in Shapes.sphere(3) do
+			table.insert(tris, { f[1], f[2], f[3], { heat(f[1]), heat(f[2]), heat(f[3]) } })
+		end
+		return { tris = tris, boxes = { { CF(), V(0.1, 0.1, 0.1) } } }
 	end
 end
 
@@ -601,6 +669,77 @@ for kind, hue in {
 				return { tris = tris, boxes = { { CF(x1 * 0.5, 0.22, 0) * ANG(0, PI / 4, 0), V(0.22, 0.46, 0.22) }, { CF(x1, 0.52, 0) * ANG(0, PI / 4, -x2), V(0.16, 0.34, 0.16) }, { CF(x2, 0.8, 0) * ANG(0, PI / 4, -x2), V(0.08, 0.36, 0.08) } } }
 			end
 		end
+	end
+end
+
+-- СЕРП: сжатый раскалённый воздух перед планетой. Дуга вокруг неё, лицом к камере (+Z), нос в сторону +Y, радиус планеты 1.
+-- Три ленты: у носа толстые и белые, к краям тонкие и красные, концы отрываются и уходят назад
+for v = 1, 4 do
+	recipes["crescent" .. v] = function()
+		local r = Random.new(910 + v)
+		local tris = {}
+		local hue = ramp3(Color3.new(0.7, 0.1, 0.04), Color3.new(1, 0.5, 0.14), Color3.new(1, 0.97, 0.8))
+		for i, o in { { 1.015, 0.05, 1.5 }, { 1.075, 0.026, 1.25 }, { 1.15, 0.016, 1.02 } } do
+			for _, side in { -1, 1 } do
+				local wob, ph = r:NextNumber(0.008, 0.02), r:NextNumber(0, TAU)
+				local long = o[3] * r:NextNumber(0.9, 1.12)
+				painted(tris, function(u)
+					local a = side * long * u - side * 0.05
+					local d = o[1] + (0.16 + 0.08 * i) * u ^ 2.6 + wob * sin(u * 9 + ph) * u
+					return sin(a) * d, cos(a) * d
+				end, function(u)
+					return o[2] * (1 - u) ^ 0.8 * (1 + 0.25 * sin(u * 13 + ph))
+				end, 0.4, 18, function(u, rim)
+					return hue(1.02 - 0.85 * u - 0.3 * rim - 0.12 * (i - 1))
+				end)
+			end
+		end
+		return { tris = tris, boxes = { { CF(0, 1.03, 0), V(0.7, 0.06, 0.04) }, { CF(0.62, 0.84, 0) * ANG(0, 0, -0.65), V(0.6, 0.04, 0.03) }, { CF(-0.62, 0.84, 0) * ANG(0, 0, 0.65), V(0.6, 0.04, 0.03) } } }
+	end
+end
+-- ОТОРВАВШИЙСЯ ЯЗЫК: летит в хвосте планеты. Оба конца острые, вдоль Y, длина 1, голова (0) светлая, хвост рваный
+for v = 1, 3 do
+	recipes["lick" .. v] = function()
+		local r = Random.new(940 + v)
+		local tris = {}
+		local hue = ramp3(Color3.new(0.66, 0.08, 0.04), Color3.new(1, 0.5, 0.16), Color3.new(1, 0.95, 0.72))
+		for i = 1, 4 do
+			local ph, x0, from, len = r:NextNumber(0, TAU), (i - 2.5) * 0.05, i == 1 and 0 or r:NextNumber(0.08, 0.4), i == 1 and 1 or r:NextNumber(0.35, 0.6)
+			painted(tris, function(u)
+				return x0 * (1 + u) + 0.035 * sin(ph + u * 6) * u, from + len * u
+			end, function(u)
+				return (i == 1 and 0.06 or 0.032) * sin(PI * u ^ 0.55) ^ 0.9 * (1 + 0.3 * sin(ph + u * 12)) + 0.0006
+			end, 0.5, 14, function(u, rim)
+				return hue(1 - 0.95 * (from + len * u) - 0.28 * rim)
+			end)
+		end
+		return { tris = tris, boxes = { { CF(0, 0.4, 0) * ANG(0, PI / 4, 0), V(0.08, 0.7, 0.08) } } }
+	end
+end
+-- ВОЛНА ВЕТРА: рваное кольцо воздуха радиуса 1 вокруг оси Z. Длинные мягкие пряди, оба конца острые, чуть сносит назад (+Z)
+for v = 1, 3 do
+	recipes["gust" .. v] = function()
+		local r = Random.new(960 + v)
+		local tris = {}
+		local hue = ramp3(Color3.new(0.5, 0.3, 0.6), Color3.new(0.9, 0.7, 0.85), Color3.new(1, 0.96, 0.94))
+		for i = 1, 15 do
+			local a0, long = (i + r:NextNumber(-0.3, 0.3)) / 15 * TAU, r:NextNumber(0.55, 1.15)
+			local d0, fat, back = r:NextNumber(0.93, 1.05), r:NextNumber(0.012, 0.03), r:NextNumber(-0.02, 0.22)
+			local rows, dye = {}, {}
+			for k = 0, 12 do
+				local u = k / 12
+				local a, d = a0 + long * u, d0 + 0.07 * u * u
+				local out, w = V(cos(a), sin(a), 0), fat * sin(PI * min(1, 0.03 + u * 0.97)) ^ 0.8 + 0.0008
+				local mid = out * d + V(0, 0, back * u)
+				rows[k + 1] = { mid + out * w, mid + V(0, 0, w * 0.8), mid - out * w, mid - V(0, 0, w * 0.8) }
+				local c = hue(0.35 + 0.65 * sin(PI * u))
+				dye[k + 1] = c
+			end
+			for k = 1, 12 do
+				shaded(tris, rows[k], rows[k + 1], dye[k], dye[k + 1])
+			end
+		end
+		return { tris = tris, boxes = { { CF(), V(0.1, 0.1, 0.1) } } }
 	end
 end
 
@@ -973,7 +1112,8 @@ for name, C in {
 			end
 			breathe()
 		end
-		return { tris = tris, boxes = { { CF(0, 60, 0), V(W, H, 1) } } }
+		-- live: небо можно гнуть прямо в катсцене (H:bend), по нему идут волны ветра
+		return { tris = tris, live = true, boxes = { { CF(0, 60, 0), V(W, H, 1) } } }
 	end
 end
 
@@ -1122,7 +1262,7 @@ ground()
 ---------------------------------------------------------------------------
 -- СБОРКА: треугольники -> EditableMesh -> MeshPart
 local MIX = 14 -- сколько ступеней тени
-local function bake(tris)
+local function bake(tris, live)
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "no memory for EditableMesh")
 	local lo, hi = tris[1][1], tris[1][1]
@@ -1132,11 +1272,15 @@ local function bake(tris)
 		end
 	end
 	local mid = (lo + hi) / 2 -- MeshPart держит сетку за середину
-	local ids, tones, hues = {}, {}, {}
+	local ids, tones, hues, soft = {}, {}, {}, {}
 	local function vertex(p)
 		local key = string.format("%.4f %.4f %.4f", p.X, p.Y, p.Z)
 		if not ids[key] then
 			ids[key] = em:AddVertex(p - mid)
+			-- край не двигаем никогда: иначе у детали поплывёт размер
+			if live and p.X > lo.X + 1 and p.X < hi.X - 1 and p.Y > lo.Y + 1 and p.Y < hi.Y - 1 then
+				table.insert(soft, { id = ids[key], x = p.X, y = p.Y, at = p - mid, off = false })
+			end
 		end
 		return ids[key]
 	end
@@ -1173,7 +1317,7 @@ local function bake(tris)
 	local ok, result, baked = pcall(function()
 		return AssetService:CreateDataModelContentAsync(content)
 	end)
-	if ok and result == Enum.CreateContentResult.Success then
+	if not live and ok and result == Enum.CreateContentResult.Success then
 		content, keep = baked, nil
 	end
 	local p = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
@@ -1181,7 +1325,7 @@ local function bake(tris)
 		em:Destroy()
 	end
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	return { part = p, size = hi - lo, mid = mid, keep = keep }
+	return { part = p, size = hi - lo, mid = mid, keep = keep, soft = live and soft or nil }
 end
 
 local asked
@@ -1193,7 +1337,9 @@ function Shapes.load()
 	asked, loading, t0 = true, true, os.clock()
 	for name, make in recipes do
 		local ok, out = pcall(function()
-			return bake(make().tris)
+			local o = make()
+			-- на телефоне небо не гнём: 9 тысяч точек каждый кадр ему тяжело
+			return bake(o.tris, o.live and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled))
 		end)
 		if not ok then
 			warn("SelkaShapes: the cutscene is built from simple parts. To see it in full turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. tostring(out))
@@ -1285,6 +1431,39 @@ function H:alpha(tr)
 		self.tr = tr
 		for _, p in self.parts do
 			p.Transparency = tr
+		end
+	end
+end
+-- ИСКАЖЕНИЕ: гнёт плоскую форму в её осях XY. list: круги { x, y, r радиус, w ширина кромки, k на сколько стадов сдвигает наружу }.
+-- На кромке картинка уезжает наружу, сразу за ней чуть сжимается: так дрожит горячий воздух
+function H:bend(list)
+	local b = self.b
+	if not (b and b.soft) or #list == 0 and not b.bent then
+		return
+	end
+	b.bent = #list > 0
+	local em = b.keep
+	for _, p in b.soft do
+		local dx, dy = 0, 0
+		for _, o in list do
+			local x, y = p.x - o.x, p.y - o.y
+			local far = o.r + 2.4 * o.w
+			if x < far and x > -far and y < far and y > -far then
+				local d = math.sqrt(x * x + y * y)
+				local q = (d - o.r) / o.w
+				if q > -2.4 and q < 2.4 and d > 1 then
+					local k = o.k * (math.exp(-1.6 * q * q) - 0.45 * math.exp(-1.6 * (q + 1.5) ^ 2)) / d
+					dx += x * k
+					dy += y * k
+				end
+			end
+		end
+		if dx * dx + dy * dy > 0.04 then
+			em:SetPosition(p.id, p.at + V(dx, dy, 0))
+			p.off = true
+		elseif p.off then
+			em:SetPosition(p.id, p.at)
+			p.off = false
 		end
 	end
 end

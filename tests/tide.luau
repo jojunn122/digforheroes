@@ -129,8 +129,18 @@ if MODE == "fx" then
 	play()
 	local t0 = E.now
 	local most, jump, last = 0, 0, nil
+	-- волны ветра гнут небо: сколько его точек сдвинуто сейчас
+	local function bent()
+		local k = 0
+		for _, e in E.meshes do
+			for _ in e.m and e.m.moved or {} do k += 1 end
+		end
+		return k
+	end
+	local wavy = 0
 	while Fx.Scene.active and E.now - t0 < 18 do
 		tick(1 / 60)
+		wavy = math.max(wavy, bent())
 		most = math.max(most, onStage())
 		-- один кадр без склеек: за 1/60 с камера не прыгает
 		if Fx.Scene.active then
@@ -139,6 +149,8 @@ if MODE == "fx" then
 		end
 	end
 	check(string.format("scene: one take, camera moves at most %.1f studs a frame", jump), jump < 3)
+	local still = process.env.TOUCH or E.noMesh
+	check(string.format("scene: wind bends %d points of the sky%s, flat at the end", wavy, still and " (phone: none)" or ""), (wavy > 300) == not still and bent() == 0)
 	check("scene over: light back", sameDay())
 	local len = E.now - t0
 	check(string.format("scene lasts %.1f s (13-15)", len), len >= 13 and len <= 15)

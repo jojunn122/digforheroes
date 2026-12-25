@@ -119,6 +119,9 @@ return function(Fx, part, FLOOR)
 	local strokes, echo, flames, sparks, chunks = {}, {}, {}, {}, {}
 	local spare, starFire, soot, dust, scars, embers = {}, {}, {}, {}, {}, {}
 	local bolts, gales, trail = {}, {}, {}
+	local corona, bow, gusts, drafts = {}, {}, {}, {}
+	local licks = {}
+	local lava, rims
 	local lamps = {}
 	local sky
 	local meshed = false -- декорации собраны из сеток, а не из запасных брусков
@@ -373,13 +376,18 @@ return function(Fx, part, FLOOR)
 
 	local function buildPlanet(r)
 		core = put(V(1, 1, 1), HIDE, "FF7A1E", NEON, Enum.PartType.Ball)
+		if meshed then
+			-- лава под коркой с пятнами жара и раскалённые стенки щелей
+			lava, rims = new("planetlava", "FFFFFF", NEON), new("planetrim", "FFFFFF", NEON)
+		end
 		for i, d in Shapes.planet do
 			plates[i] = { h = new("plate" .. i, mix(hex("4A3230"), hex("2C1D22"), r:NextNumber()), SLATE), d = d, fly = r:NextNumber(0.42, 0.95), axis = r:NextUnitVector(), turn = r:NextNumber(0.25, 0.7), wait = r:NextNumber(0, 0.05) }
+			plates[i].dark = plates[i].h.color
 			-- раскалённая изнанка: видна, когда корка лопнула
 			plates[i].hot = not LOW and new("plate" .. i, "FFB45A", NEON) or nil
 		end
 		-- хвост: три ровных слоя и тонкие струи вокруг, все строго назад
-		for i, o in { { 3.1, 14, "E0300E", 2.2 }, { 2.4, 11, "FF6A1A", 2.4 }, { 1.6, 8, "FFD890", 2 } } do
+		for i, o in { { 3.0, 15, "C8240C", 1.3 }, { 2.1, 11, "FF5A14", 1.15 }, { 1.05, 7, "FFCF80", 1.25 } } do
 			local b = beam({ c0 = o[3], tr = fade(0, 0, 0) })
 			-- половина мягкой картинки: у планеты самое яркое место, к концу ноль
 			b.b.TextureLength = 0.5
@@ -394,15 +402,36 @@ return function(Fx, part, FLOOR)
 			b.w, b.len, b.k, b.side = r:NextNumber(0.03, 0.07), r:NextNumber(5, 10), 1, (x * cos(a) + y * sin(a)) * 0.93
 			table.insert(tail, b)
 		end
+		-- тёмный дым между струями: огонь рядом с ним ярче
+		for i = 1, LOW and 3 or 7 do
+			local a = i / (LOW and 3 or 7) * TAU + 0.9
+			local b = beam({ c0 = "3A0E12", c1 = "12060E", tr = fade(1, 0.25, 1), add = 0 })
+			b.w, b.len, b.k, b.side, b.smoke = r:NextNumber(0.22, 0.42), r:NextNumber(9, 13), 1, (x * cos(a) + y * sin(a)) * r:NextNumber(0.98, 1.2), true
+			table.insert(tail, b)
+		end
 		-- языки пламени срываются с края и уходят назад вдоль полёта. Каждый рождается с нулевого размера и в ноль уходит: поток без рывков
-		local n = not meshed and 8 or LOW and 14 or 30
+		local n = not meshed and 8 or LOW and 12 or 24
 		for i = 1, n do
 			local row = i % 3 -- 0 снаружи, 2 у самой корки
 			flames[i] = {
-				a = i / n * TAU * 5 + r:NextNumber(-0.2, 0.2), ring = ({ [0] = 0.94, 0.86, 0.74 })[row] + r:NextNumber(-0.05, 0.05),
+				a = i / n * TAU * 5 + r:NextNumber(-0.2, 0.2), ring = ({ [0] = 0.86, 0.76, 0.62 })[row] + r:NextNumber(-0.04, 0.04),
 				len = ({ [0] = 3.4, 2.5, 1.6 })[row] * r:NextNumber(0.8, 1.2), w = ({ [0] = 1.05, 1.1, 0.95 })[row] * r:NextNumber(0.8, 1.15), rate = r:NextNumber(1.05, 1.5), ph = i * 0.618,
 			}
-			fire("f", i, ({ [0] = "FF4410", "FF8A22", "FFDA8A" })[row], flames[i])
+			fire("f", i, ({ [0] = i % 2 == 0 and "B8200E" or "E8380E", "FF7A1C", "FFC866" })[row], flames[i])
+		end
+		-- клочья огня оторвались и несутся назад
+		for i = 1, not meshed and 5 or LOW and 8 or 20 do
+			licks[i] = { h = new("lick" .. i % 3 + 1, ({ [0] = "FFE0A0", "FF9A3A", "FF5A1C", "D8300E" })[i % 4], NEON), a = i * 2.4 + 0.4, ring = r:NextNumber(0.35, 1.12), len = r:NextNumber(1.8, 3.6), w = r:NextNumber(1.6, 3), rate = r:NextNumber(0.75, 1.15), ph = i * 0.618 }
+		end
+		-- корона: огонь рождается у носа, обтекает планету с двух сторон и срывается назад
+		local m = not meshed and 6 or LOW and 10 or 22
+		for i = 1, m do
+			corona[i] = { side = i % 2 * 2 - 1, ph = i * 0.618, rate = r:NextNumber(1.15, 1.6), far = r:NextNumber(0.98, 1.05), w = r:NextNumber(0.34, 0.55), len = r:NextNumber(0.6, 1.05), lift = r:NextNumber(-0.05, 0.2) }
+			fire("f", i, ({ [0] = "FFE6A8", "FF9A34", "FF5A18" })[i % 3], corona[i])
+		end
+		-- серп сжатого воздуха перед носом: четыре рисунка сменяют друг друга
+		for v = 1, meshed and 4 or 1 do
+			bow[v] = new("crescent" .. v, meshed and "FFFFFF" or "FFA04A", NEON)
 		end
 		for i = 1, LOW and 8 or 26 do
 			sparks[i] = { p = put(V(1, 1, 1), HIDE, i % 3 == 0 and "FFE6B0" or "FF9A3A", NEON), a = i * 2.4, ring = r:NextNumber(0.75, 1.5), rate = r:NextNumber(0.7, 1.2), ph = i * 0.618, z = r:NextNumber(0.03, 0.07) }
@@ -413,6 +442,23 @@ return function(Fx, part, FLOOR)
 				h = new("rock" .. i % 5 + 1, "4A2C28", SLATE), a = i * 2.4 + 0.5, ring = r:NextNumber(1.25, 2.1), back = r:NextNumber(-0.4, 2.6), z = r:NextNumber(0.07, 0.17), spin = r:NextUnitVector() * r:NextNumber(1, 2.5),
 				b = beam({ c0 = "FFA04A", c1 = "C8200A", tr = fade(0.15, 0.5, 1), soft = false }),
 			}
+		end
+		-- ВОЛНЫ ВЕТРА: мягкое кольцо из четырёх лучей и рваные пряди в нём
+		for i = 1, LOW and 4 or 8 do
+			-- сжатый воздух: светлая кромка и сразу за ней тёмная. Обе широкие и мягкие
+			local o = { arc = {}, dusk = {} }
+			for k = 1, 2 do
+				o.arc[k] = beam({ c0 = "FFD9CC", tr = fade(0.35, 0, 0.35), seg = LOW and 10 or 18 })
+				o.dusk[k] = beam({ c0 = "0A0208", tr = fade(0.6, 0.45, 0.6), seg = LOW and 10 or 18, add = 0 })
+			end
+			if meshed then
+				o.h = new("gust" .. i % 3 + 1, "FFE4D8", NEON)
+			end
+			gusts[i] = o
+		end
+		-- те же волны доходят до земли: широкие мягкие полосы ветра проносятся мимо героя
+		for i = 1, LOW and 4 or 9 do
+			drafts[i] = { b = beam({ c0 = i % 2 == 0 and "FFE2D2" or "D9C2FF", tr = fade(1, 0.3, 1), seg = 6 }), z = -26 + i * (LOW and 8 or 3.8), y = r:NextNumber(0.6, 5.5), w = r:NextNumber(0.7, 1.9), len = r:NextNumber(12, 24), late = r:NextNumber(0, 0.12), bend = r:NextNumber(-2, 2) }
 		end
 		halo[1] = beam({ c0 = "FF6A1E", tr = fade(0, 0, 0) })
 		halo[2] = beam({ c0 = "FFF0D0", tr = fade(0, 0, 0) })
@@ -568,7 +614,7 @@ return function(Fx, part, FLOOR)
 	function D.build(folder)
 		stage, meshed, sky, slash, slashcore = folder, Shapes.ready, nil, nil, nil
 		LOW = PHONE or not meshed
-		for _, list in { walls, slabs, rocks, columns, golem, plates, stars, shards, motes, boulders, veins, clickFire, wallFire, spikes, cosmos, haze, pull, tail, rays, halo, streaks, lamps, strokes, echo, flames, sparks, chunks, spare, starFire, soot, dust, scars, embers, bolts, gales, trail } do
+		for _, list in { walls, slabs, rocks, columns, golem, plates, stars, shards, motes, boulders, veins, clickFire, wallFire, spikes, corona, bow, licks, gusts, drafts, cosmos, haze, pull, tail, rays, halo, streaks, lamps, strokes, echo, flames, sparks, chunks, spare, starFire, soot, dust, scars, embers, bolts, gales, trail } do
 			table.clear(list)
 		end
 		seed = Random.new(41)
@@ -603,6 +649,28 @@ return function(Fx, part, FLOOR)
 	local function flight(t)
 		local u = clamp((t - T.star) / (T.hit - T.star), 0, 1)
 		return LAND + FROM * 228 * (1 - u ^ 1.5), R * exp(2.3 * (u - 1))
+	end
+
+	-- ВОЛНЫ ВЕТРА: планета проламывает воздух толчками. Чем она быстрее, тем чаще и сильнее. at: когда толчок, k: сила
+	local GUSTS = {}
+	do
+		local at = T.star + 0.62
+		while at < T.dark - 0.05 do
+			local u = (at - T.star) / (T.dark - T.star)
+			table.insert(GUSTS, { at = at, k = 0.25 + 0.75 * u ^ 1.6 })
+			at += 0.5 - 0.35 * u ^ 0.8
+		end
+	end
+	-- насколько сильно дует сейчас, 0..1.3: каждый толчок мягко нарастает и отпускает. late: на сколько позже волна дошла
+	local function blow(t, late)
+		local sum = 0
+		for _, g in GUSTS do
+			local u = t - g.at - (late or 0)
+			if u > 0 and u < 1.4 then
+				sum += g.k * (1 - exp(-u * 16)) * exp(-u * 5.2) * 1.5
+			end
+		end
+		return sum * (1 - ss(T.dark + 0.1, T.dark + 0.4, t))
 	end
 
 	-- КАМЕРА: один непрерывный пролёт через точки. В точке: время, где камера, куда смотрит, угол, наклон, стоять (скорость в точке ноль)
@@ -701,6 +769,9 @@ return function(Fx, part, FLOOR)
 			local q = V(sin(t * 41) + 0.6 * sin(t * 67 + 1), sin(t * 47 + 2) + 0.6 * sin(t * 73), 0) * hum
 			eye, at, roll = eye + q * 0.5, at + q, roll + 0.012 * hum * sin(t * 39)
 		end
+		-- волна ветра дошла до камеры: чуть качнуло и угол вздохнул
+		local gust = blow(t, 0.06)
+		eye, at, fov, roll = eye + V(-0.05, 0.02, 0.06) * gust, at + V(-0.09, 0.03, 0) * gust, fov + 0.7 * gust, roll + 0.004 * gust
 		eye = V(eye.X, max(0.7, eye.Y), eye.Z)
 		n.eye, n.look, n.fov = eye, at, fov
 		return FLOOR + eye, FLOOR + at, fov, roll
@@ -818,7 +889,9 @@ return function(Fx, part, FLOOR)
 
 	---------------------------------------------------------------------------
 	-- ШАГИ СЦЕНЫ
+	local beat = 0
 	local function stepSky(t, eye, inkOn)
+		beat += 1
 		local open = t < T.open and 0 or 36 * (1 - exp(-(t - T.open) * 26)) + 62 * ss(T.open + 0.08, T.open + 0.5, t) + 760 * ss(T.open + 0.3, T.star + 0.35, t) ^ 1.6
 		local shut = t < T.open or open < 780
 		-- тонкая белая линия пробегает по небу справа налево
@@ -892,23 +965,64 @@ return function(Fx, part, FLOOR)
 				end
 			end
 		end
+		-- волна ветра искажает всё, что за ней: туманность вздрагивает, звёзды расходятся от кольца, как в горячем воздухе
+		local gust = blow(t)
+		local lens = {}
+		if lit > 0.02 and gust > 0.01 then
+			for _, g in GUSTS do
+				local u = t - g.at
+				if u > 0 and u < 0.8 then
+					local p, size = flight(g.at)
+					local mid = near(eye, p - FROM * size * 0.9) - eye
+					table.insert(lens, { way = mid.Unit, wide = size / (p - eye).Magnitude * (1 + 1.4 * (1 - exp(-2.6 * u))), k = g.k * (1 - u / 0.8) })
+				end
+			end
+		end
 		if sky then
 			-- синяя туманность, поверх неё проступает красная
 			for i, h in sky do
 				local k = min(1, lit * 0.95)
 				if lit > 0.02 and (i == 1 and red < 0.99 or i == 2 and red > 0.01) then
-					h:set(CF(FLOOR + V(0, 190, -458 + i * 2)) * ANG(0, 0, 0.3))
+					local at = CF(FLOOR + V(0, 190, -458 + i * 2)) * ANG(0, 0, 0.3)
+					h:set(at)
+					-- волны на плоскости неба: куда глаз видит кольцо, там картинка и гнётся
+					local from, list = at:PointToObjectSpace(FLOOR + eye), {}
+					for j, o in lens do
+						local ray = at:VectorToObjectSpace(o.way)
+						if ray.Z < -0.05 then
+							local long = -from.Z / ray.Z
+							local r = o.wide * long
+							list[j] = { x = from.X + ray.X * long, y = from.Y + ray.Y * long, r = r, w = 16 + 0.36 * r, k = (12 + 0.27 * r) * o.k }
+						end
+					end
+					-- за кадр гнём один слой из двух: так вдвое легче, а глаз разницы не видит
+					if (beat + i) % 2 == 0 or #list == 0 then
+						h:bend(list)
+					end
 					h:paint(Color3.new(k, k, k))
 					h:alpha(i == 2 and math.floor((1 - red) * 40) / 40 or 0)
 				else
 					h:hide()
+					h:bend({}) -- спрятали согнутым: выпрямить, эту же сетку возьмёт следующая сцена
 				end
 			end
 		end
 		for _, s in stars do
 			if lit > 0.02 then
 				local z = s.z * (0.8 + 0.35 * sin(t * 5 + s.ph)) * min(1, 0.35 + lit)
-				s.p.Size, s.p.CFrame = V(z, z, z), s.cf
+				local cf = s.cf
+				for _, o in lens do
+					local ray = cf.Position - FLOOR - eye
+					local d = ray.Unit
+					local off = d - o.way
+					local far = off.Magnitude
+					if far > 0.01 and far < o.wide * 2.2 then
+						-- у самого кольца сдвиг больше всего
+						local q = (far - o.wide) / (0.4 * o.wide)
+						cf += off / far * (ray.Magnitude * 0.075 * o.k * exp(-q * q))
+					end
+				end
+				s.p.Size, s.p.CFrame = V(z, z, z), cf
 			else
 				s.p.CFrame = HIDE
 			end
@@ -1023,6 +1137,10 @@ return function(Fx, part, FLOOR)
 				p += V(0, max(0, h), 0)
 				-- планета уже близко и тянет их к себе
 				p += V(1.6, 0, -3.4) * (ss(T.star + 1.2, T.dark, t) * o.up / 8.5)
+				-- каждая волна ветра толкает камни прочь от неё и подкручивает, дальние раньше
+				local push = blow(t, 0.05 + (o.at.Z + 60) / 700)
+				p += V(-1.5, 0.35, 0.8) * (push * min(1, h / 2) * (0.6 + 0.4 * sin(o.ph)))
+				a += 0.5 * push
 			elseif t >= T.boom then
 				-- ударная волна сметает их к камере и в стороны
 				local u = t - T.boom
@@ -1117,6 +1235,7 @@ return function(Fx, part, FLOOR)
 		local up = ss(T.star + 0.7, T.star + 1.5, t) -- поднял голову и повернулся к планете
 		local fear = ss(T.star + 1.1, T.dark, t) * (t < T.hit and 1 or 0)
 		local breath = sin(t * 1.6) * 0.02
+		local lean = 0.07 * blow(t, 0.04) -- волна ветра отталкивает его назад
 		local jit = fear * 0.05
 		local u = t - T.boom
 		local flung, spin = Vector3.zero, 0
@@ -1144,7 +1263,7 @@ return function(Fx, part, FLOOR)
 		end
 		local yaw = 0.12 + 1.15 * up
 		local root = CF(FLOOR + GOLEM + flung + V(0, 0, -2 * up)) * CF(0, 8, 0) * ANG(-spin, spin * 0.3, 0) * CF(0, -8, 0)
-		local body = root * ANG(0, yaw * 0.8 + jit * sin(t * 61), -0.05 * up + jit * 0.5 * sin(t * 53))
+		local body = root * ANG(0, yaw * 0.8 + jit * sin(t * 61), -0.05 * up + lean + jit * 0.5 * sin(t * 53))
 		local chest = body * CF(0, 1.2 * S, 0) * ANG(0.16 * up + breath, 0, 0) * CF(0, -1.2 * S, 0)
 		local head = chest * CF(0, 2.45 * S, 0) * ANG(0.2 - 0.85 * up + jit * sin(t * 71), 0.35 * up, 0) * CF(0, -2.45 * S, 0)
 		for i, o in golem do
@@ -1172,6 +1291,16 @@ return function(Fx, part, FLOOR)
 		local born = T.star + 0.12
 		if t < born then
 			core.CFrame = HIDE
+			if lava then
+				lava:hide()
+				rims:hide()
+			end
+			for _, h in bow do
+				h:hide()
+			end
+			for _, o in corona do
+				snuff(o)
+			end
 			for _, o in plates do
 				o.h:hide()
 				if o.hot then
@@ -1189,6 +1318,9 @@ return function(Fx, part, FLOOR)
 			end
 			for _, o in flames do
 				snuff(o)
+			end
+			for _, o in licks do
+				o.h:hide()
 			end
 			for _, o in sparks do
 				o.p.CFrame = HIDE
@@ -1216,7 +1348,31 @@ return function(Fx, part, FLOOR)
 		else
 			core.Color = mix(mix(hex("FF7A1E"), hex("FFA23A"), ss(T.star + 1, T.dark, t)), hex("6A1E08"), 0.85 * dim)
 		end
+		local glow = 1 - 0.8 * dim
+		if lava then
+			if inkOn or broke > 0 then
+				lava:hide()
+				rims:hide()
+			else
+				-- ядро дышит, пятна жара медленно ползут под коркой
+				local beat = glow * (0.86 + 0.14 * sin(t * 7.3) * sin(t * 3.1))
+				lava:set(CF(FLOOR + c) * spin * ANG(0, 0.12 * t, 0.07 * t), r * 0.945)
+				lava:paint(Color3.new(beat, beat, beat))
+				rims:set(CF(FLOOR + c) * spin, r)
+				rims:paint(Color3.new(glow, glow, glow))
+			end
+		end
+		-- корка раскаляется с той стороны, которой планета проламывает воздух
+		local rush = t < T.hit and ss(T.star + 0.5, T.dark - 0.3, t) * glow or 0.35 * (1 - ss(T.hit, T.burst, t))
 		for _, o in plates do
+			if not inkOn then
+				local face = max(0, -(spin * o.d):Dot(FROM) + 0.25) / 1.25
+				local k = math.floor(face ^ 1.5 * rush * 16 + 0.5) / 16
+				if o.k ~= k then
+					o.k = k
+					o.h:paint(k < 0.5 and mix(o.dark, hex("8A2A14"), k * 2) or mix(hex("8A2A14"), hex("E8641E"), k * 2 - 1))
+				end
+			end
 			if broke > 0 then
 				-- куски разлетаются, повисают и медленно кружат вокруг ядра
 				local u = max(0, broke - o.wait)
@@ -1245,7 +1401,7 @@ return function(Fx, part, FLOOR)
 		local on = t < T.hit and ss(born, born + 0.4, t) * (1 - 0.8 * dim) or 0
 		for i, b in tail do
 			if on > 0.01 and not inkOn then
-				local p0, k0 = near(eye, real + b.side * r0 + FROM * r0 * (i <= 3 and 0.1 or 0.25))
+				local p0, k0 = near(eye, real + b.side * r0 + FROM * r0 * (i <= 3 and 0.1 or b.smoke and 1 or 0.25))
 				local p1, k1 = near(eye, real + b.side * r0 * 0.9 + FROM * r0 * b.len)
 				if i <= 3 then
 					lay(b, p1, p0, b.w * r0 * k1 * 0.85, b.w * r0 * k0 * (1 + 0.03 * sin(t * 11 + i * 2)), b.k * on)
@@ -1260,6 +1416,18 @@ return function(Fx, part, FLOOR)
 		local X = FROM:Cross(V(0, 1, 0)).Unit
 		local Y = X:Cross(FROM)
 		local heat = inkOn and 0 or on * (1 - dim) * (0.5 + 0.5 * ss(T.star + 0.6, T.dark - 0.2, t))
+		-- волна ветра бежит по хвосту назад: там, где она сейчас, огонь раздувает наружу. s: сколько радиусов от планеты
+		local function puff(s)
+			local sum = 0
+			for _, g in GUSTS do
+				local u = t - g.at
+				if u > 0 and u < 1.1 then
+					local d = s - (7.5 * u + 0.3)
+					sum += g.k * exp(-d * d * 1.6) * (1 - ss(0.7, 1.1, u))
+				end
+			end
+			return sum
+		end
 		for _, o in flames do
 			if heat > 0.02 then
 				local q = (t * o.rate + o.ph) % 1
@@ -1267,19 +1435,35 @@ return function(Fx, part, FLOOR)
 				local fat = sin(PI * q) ^ 0.75 * heat + 1e-3
 				local side = X * cos(a) + Y * sin(a)
 				local across = side:Cross(FROM)
-				-- корень языка лежит на самой корке или позади неё, поэтому пламя её не прорезает
-				local ring = o.ring * (1 - 0.35 * q * q)
-				local from = c + side * (r * ring) + FROM * (r * (math.sqrt(max(0, 1.3 - ring * ring)) + 2.1 * q * q))
+				-- корень языка сидит внутри планеты и виден только там, где язык вышел сзади: срезанного края нет
+				local wind = puff(0.5 + 1.2 * q)
+				local ring = o.ring * (1 - 0.35 * q * q) + 0.16 * wind * q
+				fat *= 1 + 0.35 * wind
+				local from = c + side * (r * ring) + FROM * (r * (0.35 * math.sqrt(max(0, 1 - ring * ring)) + 0.7 * q ^ 3))
 				blaze(o, t, 0.1):set(CFrame.fromMatrix(FLOOR + from, across, FROM, side), V(r * o.w * fat, r * o.len * (0.5 + q) * fat, r * o.w * fat))
 			else
 				snuff(o)
+			end
+		end
+		for _, o in licks do
+			if heat > 0.02 then
+				-- летит назад и отстаёт всё быстрее
+				local q = (t * o.rate + o.ph) % 1
+				local side = X * cos(o.a) + Y * sin(o.a)
+				local far = 0.2 + 6.5 * q ^ 1.4
+				local fat = sin(PI * min(1, 0.06 + 0.94 * q)) ^ 0.8 * heat
+				local from = c + side * (r * o.ring * (1 - 0.25 * q + 0.4 * puff(far))) + FROM * (r * far)
+				o.h:set(CFrame.fromMatrix(FLOOR + from, side:Cross(FROM), FROM, side), V(r * o.w * fat, r * o.len * (0.35 + 0.65 * fat), r * o.w * fat))
+			else
+				o.h:hide()
 			end
 		end
 		for _, o in sparks do
 			if heat > 0.02 then
 				local q = (t * o.rate + o.ph) % 1
 				local z = max(0.05, r * o.z * (1 - q) * min(1, q * 8) * heat)
-				local spot = c + (X * cos(o.a) + Y * sin(o.a)) * (r * o.ring) + FROM * (r * (0.1 + 7 * q ^ 1.3))
+				local far = 0.1 + 7 * q ^ 1.3
+				local spot = c + (X * cos(o.a) + Y * sin(o.a)) * (r * o.ring * (1 + 0.45 * puff(far))) + FROM * (r * far)
 				o.p.Size, o.p.CFrame = V(z, z, z), CF(FLOOR + spot) * ANG(q * 9, o.a, 0)
 			else
 				o.p.CFrame = HIDE
@@ -1293,6 +1477,82 @@ return function(Fx, part, FLOOR)
 			else
 				o.h:hide()
 				show(o.b, false)
+			end
+		end
+		-- нос планеты: воздух сжат и горит. Всё плоское и лицом к камере, центр чуть позади планеты, поэтому корка его закрывает
+		local see = (eye - c).Unit
+		local nose = -FROM + see * FROM:Dot(see)
+		nose = nose.Magnitude > 0.05 and nose.Unit or V(-1, 0, 0)
+		local flank = nose:Cross(see)
+		local hot = heat * ss(T.star + 0.9, T.dark - 0.5, t)
+		for _, o in corona do
+			if hot > 0.03 then
+				-- a: угол от носа. Поток едет вокруг планеты и отрывается от неё сзади
+				local q = (t * o.rate + o.ph) % 1
+				local a = o.side * (0.12 + 2.0 * q ^ 1.15)
+				local out = nose * cos(a) + flank * sin(a)
+				local along = (flank * cos(a) - nose * sin(a)) * o.side
+				local up = (along + out * (0.16 + o.lift + 0.2 * blow(t)) - nose * 0.5 * q).Unit
+				local fat = sin(PI * q) ^ 0.7 * hot + 1e-3
+				local at = c + out * r * (o.far + 0.05 * q) - see * r * 0.12
+				blaze(o, t, 0.12):set(CFrame.fromMatrix(FLOOR + at, up:Cross(see), up, see), V(r * o.w * fat, r * o.len * (0.6 + 0.6 * q) * fat, r * o.w * 0.6 * fat))
+			else
+				snuff(o)
+			end
+		end
+		local pick = math.floor(t * 18) % #bow + 1
+		for v, h in bow do
+			if v == pick and hot > 0.05 then
+				local k = 1.0 + 0.03 * blow(t) + 0.006 * sin(t * 23)
+				h:set(CFrame.fromMatrix(FLOOR + c - see * r * 0.1, nose:Cross(see), nose, see), r * k)
+				h:alpha(math.floor((1 - 0.9 * hot) * 20) / 20)
+			else
+				h:hide()
+			end
+		end
+		-- ВОЛНЫ ВЕТРА: кольцо рождается у носа, планета пролетает сквозь него, а оно висит в воздухе, растёт и тает
+		for i, o in gusts do
+			local g = GUSTS[i + max(0, #GUSTS - #gusts)]
+			local u = g and t - g.at or -1
+			local k = u > 0 and u < 0.95 and not inkOn and (1 - exp(-u * 14)) * (1 - u / 0.95) ^ 1.6 * g.k * (1 - ss(T.dark, T.dark + 0.18, t)) or 0
+			if k > 0.015 then
+				local p, size = flight(g.at)
+				local grown = (r0 / size) ^ 0.55 -- издалека планета растёт на глазах, кольцо растёт вместе с ней
+				local mid, m = near(eye, p - FROM * size * 0.9)
+				local d = size * grown * m * (0.95 + 1.25 * (1 - exp(-2.6 * u)))
+				local wide = size * grown * m * (0.16 + 0.5 * u)
+				local function round(list, size, w, on)
+					for j, b in list do
+						-- половина круга одним изогнутым лучом
+						local a = j * PI + i
+						local out, way = X * cos(a) + Y * sin(a), Y * cos(a) - X * sin(a)
+						lay(b, mid + out * size, mid - out * size, w, w, on)
+						b.a0.CFrame = CFrame.fromMatrix(b.a0.CFrame.Position, way, FROM)
+						b.a1.CFrame = CFrame.fromMatrix(b.a1.CFrame.Position, -way, FROM)
+						b.b.CurveSize0, b.b.CurveSize1 = size * 4 / 3, size * 4 / 3
+					end
+				end
+				round(o.arc, d, wide, 0.62 * k)
+				round(o.dusk, d * 0.86, wide * 1.1, k)
+				for _, b in o.dusk do
+					-- тёмный луч гаснет не яркостью, а прозрачностью
+					local step = math.floor((1 - 0.5 * k) * 20) / 20
+					if b.step ~= step then
+						b.step, b.b.Transparency = step, fade(min(1, step + 0.1), step, min(1, step + 0.1))
+					end
+				end
+				if o.h then
+					o.h:set(CFrame.fromMatrix(FLOOR + mid, X, Y, FROM) * ANG(0, 0, i * 1.3 + 0.5 * u), V(d, d, d))
+					o.h:alpha(math.floor((1 - 0.34 * k) * 50) / 50)
+				end
+			else
+				for j = 1, 2 do
+					show(o.arc[j], false)
+					show(o.dusk[j], false)
+				end
+				if o.h then
+					o.h:hide()
+				end
 			end
 		end
 		-- сияние вокруг: рыжее в полёте, белое в конце
@@ -1592,7 +1852,27 @@ return function(Fx, part, FLOOR)
 		n.guard = guard
 		-- ветер тянет плащ: после щелчка порыв, перед планетой всё сильнее
 		local wind = max(0.3 * ss(0, 0.6, t) * (t < T.glint and 1 or 0), 0.45 * dusk(t) * (t < T.slash and 1 or 0), 0.9 * pulse(T.slash, 0.5, t), 1.5 * pulse(T.click, 1.2, t), 0.95 * pulse(T.open, 0.9, t), 0.75 * ss(T.star + 0.6, T.dark, t) * (1 - ss(T.dark, T.dark + 0.15, t)), 1.4 * pulse(T.boom, 1.4, t), t > T.burst and 0.8 - 0.35 * ss(T.burst + 0.3, T.len, t) + 0.12 * sin(t * 5) or 0)
-		n.rig.gust = max(n.rig.gust or 0, wind)
+		-- волны ветра от планеты бьют в плащ одна за другой
+		local gust = blow(t, 0.08)
+		n.rig.gust = max(n.rig.gust or 0, wind, 0.25 + 0.95 * gust > 0.3 and 0.25 + 0.95 * gust or 0)
+		for _, o in drafts do
+			-- полоса ветра проносится справа налево вместе с волной
+			local best, k = 0, 0
+			for _, g in GUSTS do
+				local u = (t - g.at - 0.03 - o.late) / 0.42
+				if u > 0 and u < 1 then
+					best, k = u, g.k
+				end
+			end
+			if k > 0 and not inkOn then
+				local x = 46 - 92 * best
+				local on = 0.16 * k * sin(PI * best) * (1 - ss(T.dark, T.dark + 0.1, t))
+				lay(o.b, V(x + o.len / 2, o.y + 0.9, o.z), V(x - o.len / 2, o.y, o.z + o.bend), o.w, o.w * 1.3, on)
+				o.b.b.CurveSize0, o.b.b.CurveSize1 = 0, 0
+			else
+				show(o.b, false)
+			end
+		end
 		-- сила стягивается к рукояти, за миг до удара всё гаснет
 		local still = min(t, T.glint)
 		for _, o in pull do
@@ -1636,7 +1916,7 @@ return function(Fx, part, FLOOR)
 			-- в ножнах светится только та часть, что уже вышла: сколько вышло, столько между кистями
 			local mouth
 			if n.rig.held == "iai" then
-				local gap = max(0.02, (J.handR.Position - J.handL.Position).Magnitude - 1.15)
+				local gap = max(0.02, (n.rig.mouthAt - FLOOR - heel):Dot((tip - heel).Unit))
 				mouth = heel + (tip - heel).Unit * min(gap, (tip - heel).Magnitude)
 				tip = mouth
 			end

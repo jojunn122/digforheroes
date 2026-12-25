@@ -204,10 +204,10 @@ return function(Rig, tools)
 	function DANCES.needles(w, _, self)
 		local lift, click = w + S.LiftUp, w + S.NeedleAt
 		-- снизу слева вверх направо: рука и клинок одной линией, это видно с любой стороны
-		local cut = iai({ y = -0.26, z = -0.7, lean = 0.1, head = -0.2, tw = -0.32, aR = 2.05, oR = 0.35, eR = 0.02, iR = 0, wpR = 0.8, wyR = -0.3, wrR = 1.2, lR = 0.78, lL = -0.6, sR = 0.16, out = 1, heat = 1 })
+		local cut = iai({ y = -0.26, z = -0.7, lean = 0.1, head = -0.2, tw = -0.32, aR = 2.05, oR = 0.35, eR = 0.02, iR = 0, wpR = 0.8, wyR = -0.3, wrR = 1.2, lR = 0.78, lL = -0.6, sR = 0.16, out = 2.4, heat = 1 })
 		return dance({
 			chain = "arm", hit = w, tool = "blade", quiet = true, hits = { { w, 0.12, 0.6 }, { click, 0.05, 0.4 } }, steps = { { w - 0.02, "R", 0.8 } },
-			hold = { { 0.2, w - 0.05, "iai" }, { w - 0.05, lift + 0.3, "draw" }, { lift + 0.3, click + 0.75, "iai" } },
+			hold = { { 0.2, w - 0.06, "iai", 0.16, 0.02 }, { w - 0.06, lift + 0.32, "draw" }, { lift + 0.32, click + 0.75, "iai", 0.24 } },
 			smear = { { w - 0.05, w + 0.08, "blade", "FFFFFF", "8A35F5" } },
 		}, {
 			K(0, stand(self)),
@@ -215,12 +215,14 @@ return function(Rig, tools)
 			-- слушает: голова к плечу, всё замерло
 			K(w * 0.52, iai({ head = -0.28, tw = 0.34, roll = 0.05, heat = 0.4 }), "slow"),
 			K(w * 0.58, iai({ head = -0.28, tw = 0.35, roll = 0.05, out = 0.07, heat = 0.6 }), "out"),
-			K(w - 0.06, iai({ y = -0.14, head = -0.3, tw = 0.42, roll = 0.05, out = 0.07, heat = 1 }), "hold"),
+			K(w - 0.1, iai({ y = -0.14, head = -0.3, tw = 0.42, roll = 0.05, out = 0.07, heat = 1 }), "hold"),
+			-- клинок целиком вышел из ножен, и только потом пошёл вверх
+			K(w - 0.06, iai({ y = -0.2, z = -0.3, head = -0.26, tw = 0.2, wpL = -0.12, wyL = 2.0, wpR = 0.1, wyR = 1.6, out = 2.2, ahead = -0.15, heat = 1 })),
 			K(w, cut, "snap"),
 			K(w + 0.12, with(cut, { tw = -0.4 }), "hold"),
 			K(lift, with(cut, { z = -0.6, tw = -0.28, aR = 1.95, wpR = 0.72 }), "hold"),
 			-- пока обломки висят, клинок медленно идёт в ножны
-			K(lift + 0.3, iai({ y = -0.1, z = -0.1, head = -0.3, tw = 0.05, aR = 1.2, oR = -0.1, eR = 0.9, wpR = -0.25, wyR = 2.35, out = 0.5, heat = 0.9 }), "slow"),
+			K(lift + 0.32, iai({ y = -0.1, z = -0.1, head = -0.3, tw = -0.1, aR = 1.2, oR = -0.1, eR = 0.9, wpL = -0.2, wyL = 2.15, wpR = -0.2, wyR = 2.15, out = 2.16, ahead = -0.2, heat = 0.9 }), "slow"),
 			K(click - 0.1, iai({ head = -0.32, tw = 0.24, out = 0.12, heat = 0.8 }), "slow"),
 			K(click, iai({ head = -0.36, tw = 0.28, out = 0, heat = 1 }), "snap"),
 			K(click + 0.7, iai({ head = -0.3, tw = 0.24, heat = 0.6 }), "hold"),
@@ -285,7 +287,7 @@ return function(Rig, tools)
 		-- разрез слева направо длинным выпадом: рука и клинок одной линией, корпус раскрылся вслед за ними, задняя нога вытянута
 		local cut = { y = -0.78, z = -0.75, lean = 0.3, head = 0.02, tw = -0.8, roll = -0.09, aR = 1.5, oR = 1.12, eR = 0.02, wpR = 0.12, wyR = -1.5, wrR = 1.5, aL = 0.1, oL = 0.3, eL = 1.1, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 1.16, kR = 1.02, sR = 0.24, lL = -1.02, kL = 0.12, sL = 0.26, heat = 1 }
 		-- стряхнул: встал прямо, клинок коротко хлестнул вниз и в сторону
-		local flick = { y = -0.06, z = -0.4, lean = 0.02, head = -0.12, tw = -0.24, aR = 0.42, oR = 0.62, eR = 0.05, wpR = -0.62, wyR = -0.75, wrR = 0.6, aL = 0.1, oL = 0.24, eL = 1.15, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 0.16, lL = -0.12, sL = 0.08, sR = 0.1, heat = 0.8 }
+		local flick = { y = -0.06, z = -0.4, lean = 0.02, head = -0.12, tw = -0.24, aR = 0.42, oR = 0.62, eR = 0.05, wpR = -0.62, wyR = -0.75, wrR = 0.6, aL = 0.1, oL = 0.24, eL = 1.15, iL = 0.35, wpL = -0.35, wyL = 2.75, out = 2.6, ahead = -0.2, lR = 0.16, lL = -0.12, sL = 0.08, sR = 0.1, heat = 0.8 }
 		local home = iai({ y = -0.05, z = -0.4, lean = 0.05, head = -0.16, tw = 0.16, wpL = -0.24, wyL = 2.2 })
 		-- шаг с тростью: конец трости идёт вместе с левой ногой
 		local cane = { yaw = PI, lean = 0.05, head = -0.12, aL = 0.05, oL = 0.16, eL = 0.35, iL = 0.2, aR = 0.42, oR = 0.16, eR = 0.62, iR = -0.1, wpR = -1.13, wyR = -0.12, sL = 0.06, sR = 0.06, heat = 0.4 }
@@ -297,7 +299,7 @@ return function(Rig, tools)
 			K(T.glint, with(low, { y = -1.12, lean = 0.68, tw = 0.62, out = 0.16, heat = 1 }), "glide"),
 			-- клинок выходит из ножен (на экране это больше секунды): тело разворачивается вслед за рукой
 			K(T.glint + 0.12, with(low, { y = -1.14, lean = 0.7, tw = 0.66, out = 0.24, heat = 1 }), "hold"),
-			K(T.cut - 0.03, with(low, { y = -1.0, lean = 0.5, head = 0.12, tw = 0.4, out = 1.5, ahead = 0.8, wpR = -0.02, wyR = 2.0, wrR = 1.5, heat = 1 })),
+			K(T.cut - 0.03, with(low, { y = -1.0, lean = 0.5, head = 0.12, tw = 0.4, out = 2.2, ahead = 0.45, wpR = -0.02, wyR = 2.0, wrR = 1.5, heat = 1 })),
 			-- взмах в замедлении: клинок описывает полукруг перед собой, сперва таз, за ним корпус, рука и последним клинок
 			K(T.cut + 0.022, with(cut, { y = -0.92, z = -0.45, lean = 0.42, head = 0.08, tw = 0.12, roll = -0.03, aR = 1.5, oR = -0.3, eR = 0.16, wpR = 0, wyR = 0.75 })),
 			K(T.slash + 0.004, with(cut, { y = -0.84, z = -0.65, lean = 0.36, tw = -0.42, aR = 1.5, oR = 0.66, eR = 0.04, wpR = 0.08, wyR = -0.95 })),
@@ -307,7 +309,7 @@ return function(Rig, tools)
 			K(T.flick + 0.13, with(flick, { aR = 0.95, oR = 0.98, eR = 0.6, wpR = 0.5, wyR = -1.15, tw = -0.5, y = -0.14 })),
 			K(T.flick + 0.27, with(flick, { aR = 0.36, oR = 0.66, wpR = -0.68, tw = -0.2 })),
 			K(T.flick + 0.44, with(flick, { aR = 0.46, oR = 0.56, eR = 0.14, wpR = -0.54, wyR = -0.62, tw = -0.16 })),
-			K(T.face + 0.2, with(home, { tw = 0.02, out = 1.55, aR = 1.05, oR = -0.05, eR = 0.8 })),
+			K(T.face + 0.2, with(home, { tw = -0.1, out = 2.14, ahead = -0.2, wyL = 2.1, aR = 1.05, oR = -0.05, eR = 0.8 })),
 			K(T.click - 0.16, with(home, { out = 0.42 })),
 			K(T.click - 0.035, with(home, { out = 0.38 }), "hold"),
 			K(T.click, with(home, { y = -0.08, out = 0, heat = 1 }), "snap"),

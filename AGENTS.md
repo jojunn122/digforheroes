@@ -121,6 +121,7 @@ lune run tests/crew.luau
 lune run tests/skin.luau
 lune run tests/motion.luau
 lune run tests/life.luau
+lune run tests/sword.luau
 lune run tests/beast.luau
 lune run tests/bot.luau 1500 dodge x 1
 ```

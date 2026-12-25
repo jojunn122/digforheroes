@@ -245,6 +245,12 @@ function EM:AddTriangle(a, b, c)
 end
 function EM:SetFaceNormals(f, ids) need(self.f[f] and #ids == 3 and self.n[ids[1]] and self.n[ids[2]] and self.n[ids[3]], "bad normal ids"); self.f[f].n = ids end
 function EM:SetFaceColors(f, ids) need(self.f[f] and #ids == 3 and self.c[ids[1]] and self.c[ids[2]] and self.c[ids[3]], "bad color ids"); self.f[f].c = ids end
+-- точку сдвинули в готовой сетке: v0 хранит, как было
+function EM:SetPosition(i, p)
+	need(self.v[i] and typeof(p) == "Vector3" and p == p, "bad position"); need(not self.dead, "destroyed")
+	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or {}
+	self.v[i] = p; self.moved[i] = p ~= self.v0[i] or nil; self.ver = (self.ver or 0) + 1
+end
 function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1 end
 roblox.implementMethod("AssetService", "CreateEditableMesh", function()
 	if E.noMesh then error("Mesh APIs are not enabled") end

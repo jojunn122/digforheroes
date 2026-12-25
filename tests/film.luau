@@ -246,6 +246,19 @@ local function record()
 			local cl = p.ClassName
 			local egg = cl == "Part" and p:FindFirstChildOfClass("SpecialMesh")
 			local mesh = cl == "MeshPart" and p:GetAttribute("Mesh")
+			local em = mesh and E.meshes[mesh]
+			if em and em.m.moved and next(em.m.moved) then
+				-- сетку гнут на ходу: кладём в файл только сдвинутые треугольники, один раз на каждое изменение
+				if em.ver ~= em.m.ver then
+					local list = {}
+					for i, f in em.m.f do
+						if em.m.moved[f[1]] or em.m.moved[f[2]] or em.m.moved[f[3]] then table.insert(list, { i, em.m.v[f[1]], em.m.v[f[2]], em.m.v[f[3]] }) end
+					end
+					table.insert(E.meshes, { base = mesh, list = list })
+					em.ver, em.now = em.m.ver, #E.meshes
+				end
+				mesh = em.now
+			end
 			local k = mesh and 9 + mesh or cl == "WedgePart" and 3 or cl == "CornerWedgePart" and 4 or egg and 1 or KIND[p.Shape.Name] or 0
 			local cf, sz, col, mat = p.CFrame, p.Size, p.Color, MAT[p.Material.Name] or 0
 			if next(marks) then local h = marks[E.idOf(p)]; if h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 6 or mat end end
@@ -454,6 +467,7 @@ local function record()
 	-- ночь: насколько слабее солнце и тени и во что красит небо дымка
 	local Lt = game:GetService("Lighting")
 	local air = Lt:FindFirstChildOfClass("Atmosphere")
+	E.day = E.day or { math.max(0.01, Lt.Brightness), math.max(0.01, lum(Lt.OutdoorAmbient)) } -- sheet снимает без run
 	local o, m = Lt.OutdoorAmbient, 1 / E.day[2]
 	w(o.R * m, o.G * m, o.B * m, Lt.Brightness / E.day[1], air and air.Color.R or 0, air and air.Color.G or 0, air and air.Color.B or 0, air and math.clamp(air.Haze / 10, 0, 1) or 0)
 	-- сколько деталей именно у эффектов
@@ -733,10 +747,22 @@ fs.writeFile(OUT .. ".json", serde.encode("json", texts))
 do
 	local out = { string.pack("<f", #E.meshes) }
 	for _, e in E.meshes do
+		if e.base then
+			-- поправка к сетке base: минус её номер, сколько треугольников, потом номер и 9 чисел на каждый
+			local b = E.meshes[e.base]
+			local h = b.size / 2
+			table.insert(out, string.pack("<ff", -e.base, #e.list))
+			for _, q in e.list do
+				table.insert(out, string.pack("<f", q[1] - 1))
+				for k = 2, 4 do local p = q[k] - b.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
+			end
+			continue
+		end
 		local m, h = e.m, e.size / 2
+		local v = m.v0 or m.v
 		table.insert(out, string.pack("<f", #m.f))
 		for _, f in m.f do
-			for k = 1, 3 do local p = m.v[f[k]] - e.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
+			for k = 1, 3 do local p = v[f[k]] - e.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
 			for k = 1, 3 do local q = m.n[f.n[k]]; table.insert(out, string.pack("<fff", q.X, q.Y, q.Z)) end
 			for k = 1, 3 do local q = f.c and m.c[f.c[k]] or C3.new(1, 1, 1); table.insert(out, string.pack("<fff", q.R, q.G, q.B)) end
 		end

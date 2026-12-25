@@ -83,11 +83,12 @@ static void blur(float *img, int w, int h, int r) {
 	free(tmp);
 }
 // сетки MeshPart: треугольники от -1 до 1 в осях детали, 27 чисел на каждый
-static float **MESH; static int *MTRI, MESHES;
+// MFIX: сетку согнули на ходу. Тогда в MESH только сдвинутые треугольники: номер и 9 чисел на каждый, остальное берём у сетки MFIX - 1
+static float **MESH; static int *MTRI, *MFIX, MESHES;
 static void loadMeshes(const char *path) {
 	FILE *f = fopen(path, "rb"); float n; if (!f || fread(&n, 4, 1, f) != 1) return;
-	MESH = malloc(sizeof(float *) * (n + 1)); MTRI = malloc(sizeof(int) * (n + 1));
-	for (int i = 0; i < n; i++) { float t; if (fread(&t, 4, 1, f) != 1) break; MTRI[i] = t; MESH[i] = malloc(27 * 4 * (size_t)t); if (fread(MESH[i], 27 * 4, t, f) != t) break; MESHES++; }
+	MESH = malloc(sizeof(float *) * (n + 1)); MTRI = malloc(sizeof(int) * (n + 1)); MFIX = calloc(n + 1, sizeof(int));
+	for (int i = 0; i < n; i++) { float t; if (fread(&t, 4, 1, f) != 1) break; int w = 27; if (t < 0) { MFIX[i] = -t; w = 10; if (fread(&t, 4, 1, f) != 1) break; } MTRI[i] = t; MESH[i] = malloc(w * 4 * (size_t)t + 4); if (fread(MESH[i], w * 4, t, f) != t) break; MESHES++; }
 	fclose(f);
 }
 // цвет точки: n и dd в осях детали, wp в мире
@@ -148,8 +149,14 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 		int kind = p->kind;
 		if (kind >= 10) {
 			int id = kind - 10; if (id >= MESHES) continue;
-			for (int t = 0; t < MTRI[id]; t++) {
-				float *q = MESH[id] + t * 27; V cw[4], cn[4], cl[4], cc[4], iw[3], in[3], il[3], ic[3]; int m = 0;
+			float *mesh = MESH[id], *bent = 0; int tris = MTRI[id];
+			if (MFIX[id]) {
+				int b = MFIX[id] - 1; bent = malloc(27 * 4 * (size_t)MTRI[b]); memcpy(bent, MESH[b], 27 * 4 * (size_t)MTRI[b]);
+				for (int t = 0; t < tris; t++) memcpy(bent + (int)mesh[t * 10] * 27, mesh + t * 10 + 1, 36);
+				mesh = bent; tris = MTRI[b];
+			}
+			for (int t = 0; t < tris; t++) {
+				float *q = mesh + t * 27; V cw[4], cn[4], cl[4], cc[4], iw[3], in[3], il[3], ic[3]; int m = 0;
 				for (int k = 0; k < 3; k++) {
 					il[k] = v3(q[k * 3] * hx, q[k * 3 + 1] * hy, q[k * 3 + 2] * hz); in[k] = v3(q[9 + k * 3], q[10 + k * 3], q[11 + k * 3]); ic[k] = v3(q[18 + k * 3], q[19 + k * 3], q[20 + k * 3]);
 					iw[k] = add(rel, v3(p->r[0] * il[k].x + p->r[1] * il[k].y + p->r[2] * il[k].z, p->r[3] * il[k].x + p->r[4] * il[k].y + p->r[5] * il[k].z, p->r[6] * il[k].x + p->r[7] * il[k].y + p->r[8] * il[k].z));
@@ -182,6 +189,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 				}
 				}
 			}
+			free(bent);
 			continue;
 		}
 		// тонкие детали: не тоньше пикселя, но прозрачнее
