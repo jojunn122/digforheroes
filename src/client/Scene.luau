@@ -1,5 +1,5 @@
 -- КАТСЦЕНА самого сильного скилла (правило: только герои выше Epic, с кнопкой SKIP).
--- У каждой ульты свой режиссёр: ForgeScene (Brannok), MoonScene (Selka), TsunamiScene (Hodrek). Он строит декорации, ведёт камеру и экран.
+-- У каждой ульты свой режиссёр: ForgeScene (Brannok), SelkaScene (Selka), TsunamiScene (Hodrek). Он строит декорации, ведёт камеру и экран.
 -- Играет только у того, кто применил скилл. Идёт на отдельной тёмной сцене высоко над картой: в шахте тесно,
 -- и камера застряла бы в блоках. Там стоит копия героя (скин игрока или модель) и играют те же эффекты, что в мире.
 -- Урон от сцены не зависит: сервер бьёт по своему времени, поэтому SKIP безопасен.
@@ -17,7 +17,7 @@ return function(Fx, part)
 	local Avatar = Fx.Avatar
 	local DIRECTORS = {
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
-		moonfall = require(script.Parent.MoonScene)(Fx, part, FLOOR),
+		moonfall = require(script.Parent.SelkaScene)(Fx, part, FLOOR),
 		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
 	}
 	local gui
@@ -101,7 +101,11 @@ return function(Fx, part)
 		local cam = workspace.CurrentCamera
 		local sk = o.hero.skills[o.i]
 		local D = DIRECTORS[sk.kind]
-		-- декорации строятся один раз и потом ждут вне мира
+		-- декорации строятся один раз и потом ждут вне мира. Сетки доспели уже после первой ульты: строим заново, красивее
+		if D.stage and D.stale and D.stale() then
+			D.stage:Destroy()
+			D.stage = nil
+		end
 		if not D.stage then
 			D.stage = Instance.new("Folder")
 			D.stage.Name = "Stage"
@@ -110,6 +114,7 @@ return function(Fx, part)
 		local stage = D.stage
 		screen()
 		gui.grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hex(D.title[1])), ColorSequenceKeypoint.new(0.45, hex(D.title[2])), ColorSequenceKeypoint.new(1, hex(D.title[3])) })
+		gui.white.ZIndex = D.under and 1 or 6 -- under: вспышка под чёрными полосами
 		-- шрифт и вид названия у режиссёра могут быть свои
 		gui.title.Font, gui.stroke.Thickness, gui.title.MaxVisibleGraphemes = D.font or Enum.Font.Bangers, D.stroke or 5, -1
 		gui.sub.Font = D.font or Enum.Font.GothamBlack
@@ -158,7 +163,12 @@ return function(Fx, part)
 				end
 			end
 		end
-		Fx.blade(rig, sk.kind, now.shapes, o.wind, o.hero.id, "w" .. o.i, false)
+		if D.dance then
+			-- у режиссёра свои позы и свои эффекты: те, что в мире, на сцене не нужны
+			rig:dance(D.dance, o.wind)
+		else
+			Fx.blade(rig, sk.kind, now.shapes, o.wind, o.hero.id, "w" .. o.i, false)
+		end
 	end
 
 	function Scene.stop()
@@ -220,7 +230,8 @@ return function(Fx, part)
 		if t >= stop then
 			return Scene.stop()
 		end
-		Scene.pose(dt)
+		-- часы режиссёра: замедление касается и тела, и плаща, а не только камеры
+		Scene.pose(D.clock and D.clock(t) - D.clock(t - dt) or dt)
 		if not n.lit and t >= D.FLASH then
 			n.lit = true
 			n.mark.Enabled = false
@@ -228,7 +239,7 @@ return function(Fx, part)
 				q.Color = hex(D.dark)
 			end
 		end
-		if not n.hit and t >= w then
+		if not n.hit and not D.dance and t >= w then
 			n.hit = true
 			Fx.burst(n.shapes, Heroes.Elements[n.hero.element], n.kind, n.hero.id, "s" .. n.i, true)
 		end
@@ -246,10 +257,11 @@ return function(Fx, part)
 		-- экран
 		local bars = ss(0.1, 0.4, t) * (1 - ss(stop - 0.2, stop, t))
 		for _, b in gui.bars do
-			b.Size = UDim2.fromScale(1, 0.11 * bars)
+			b.Size = UDim2.fromScale(1, 0.11 * bars * (D.bars and D.bars(t) or 1))
 		end
 		local white = math.max(1 - ss(0, 0.12, t), D.white(t, w), ss(stop - 0.16, stop, t))
 		gui.white.BackgroundTransparency = 1 - white
+		gui.white.BackgroundColor3 = t < 0.3 and D.from or WHITE
 		-- название влетает большим и вбивается на место
 		local a, z = D.titleAt(w)
 		local on = t > a and t < z
@@ -278,6 +290,15 @@ return function(Fx, part)
 	-- длина всей сцены
 	function Scene.length(kind, wind)
 		return DIRECTORS[kind].length(wind)
+	end
+	-- заранее собрать всё тяжёлое для ульт этого героя (зовёт Main.client, когда герой выбран)
+	function Scene.prepare(hero)
+		for _, sk in hero.skills do
+			local D = DIRECTORS[sk.kind]
+			if D and D.prepare then
+				task.spawn(D.prepare)
+			end
+		end
 	end
 	Scene.FLOOR = FLOOR
 	return Scene

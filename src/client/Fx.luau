@@ -323,6 +323,9 @@ local Cine = require(script.Parent.Cine)(Fx)
 Fx.Cine = Cine
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
 Fx.kit = Blade.kit
+local Forms = require(script.Parent.Forms)(Fx, part, Blade.kit)
+Fx.Light = require(script.Parent.Light)(Fx, part, Blade.kit) -- точный свет: линии, нити, кольца, блики
+Fx.Forms = Forms -- гладкие формы: камни, осколки, кратеры
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
@@ -362,11 +365,29 @@ function Fx.blade(rig, kind, shapes, wind, heroId, key, focus, lite)
 	end
 end
 
+-- СКОЛЬКО ВРЕМЕНИ проходит в этом кадре для моделей и эффектов. В стоп-кадре ноль. Сервер стоп-кадров не знает и бьёт по своим часам,
+-- поэтому каждый стоп-кадр до удара отодвигает картинку от урона. Fx.sync(sec): ближайшие sec секунд пропущенное нагоняем,
+-- после паузы кадры идут в полтора раза быстрее, пока картинка не догонит сервер
+local owe, syncTill = 0, 0
+function Fx.sync(sec)
+	syncTill = os.clock() + sec
+end
+function Fx.pace(dt)
+	if os.clock() < Fx.stopUntil then
+		owe += os.clock() < syncTill and dt or 0
+		return 0
+	end
+	local more = math.min(owe, dt * 0.5)
+	owe -= more
+	return dt + more
+end
+
 function Fx.step(dt)
 	Fx.Scene.step(dt)
 	stepLimbs(dt)
 	Drop.step(dt)
 	Blade.step(dt)
+	Forms.step(dt)
 	Frost.step(dt)
 	Storm.step(dt)
 	Garden.step(dt)

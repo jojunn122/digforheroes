@@ -16,6 +16,8 @@ return function(Rig, tools)
 	-- скелет, единицы модели: до локтя, до кисти, до середины хвата, бедро, голень, высота щиколотки. Те же суставы в tools/model/model.py
 	local ELBOW, WRIST, GRIP, THIGH, SHIN, ANKLE = 0.7, 0.63, 0.35, 0.92, 0.76, 0.32
 	Rig.GRIP = GRIP
+	-- меч в ножнах: сколько между ладонями, когда он закрыт, от левой ладони до устья ножен, насколько кисть скина толще
+	local SHUT, MOUTH, THICK = 0.93, 0.42, 0.2
 	local FINISH = { matte = M.SmoothPlastic, metal = M.Metal, edge = M.Metal, scar = M.SmoothPlastic, eye = M.SmoothPlastic, gem = M.Neon }
 	-- часть тела целиком: спрятать руку значит спрятать и предплечье, и кисть
 	local LIMB = { armL = { "armL", "foreL", "fistL" }, armR = { "armR", "foreR", "fistR" }, legL = { "legL", "shinL", "footL" }, legR = { "legR", "shinR", "footR" } }
@@ -300,10 +302,27 @@ return function(Rig, tools)
 		end
 		local iai = self.iaiW and self:iaiWeight(d) or 0
 		if iai > 0 then
-			-- меч в ножнах перед животом: левая держит ножны, правая лежит на рукояти. Руки сами дотягиваются до места, out: рукоять отошла от устья
+			-- меч в ножнах перед животом: левая держит ножны, правая лежит на рукояти. Руки сами дотягиваются до места, out: рукоять отошла от устья.
+			-- Клинок выходит из устья ножен, а оно перед левым кулаком: сквозь руку он не идёт. Весь клинок снаружи при out = 2.12.
+			-- Тянут обе руки: правая уводит рукоять, левая на четверть отводит ножны назад
 			local dir = aim(root, P.wpL, P.wyL, 0).LookVector
-			local hilt = (root * CF(-0.12 * s, 2.72 * s, -0.98 * s)).Position - dir * (P.out or 0) * 0.9 * s
-			for side, goal in { L = hilt + dir * (0.62 + (P.out or 0) * 0.9) * s, R = hilt } do
+			-- ahead: меч дальше от живота, когда герой низко согнулся, иначе рукоять прячется в халате
+			-- ix, iy: меч держат правее и выше. ih = 1: ножны стоят на месте (трость концом в земле), тянет одна правая
+			local hilt = (root * CF((-0.12 + (P.ix or 0)) * s, (2.72 + (P.iy or 0)) * s, (-0.98 - (P.ahead or 0)) * s)).Position - dir * (P.out or 0) * (0.66 + 0.24 * (P.ih or 0)) * s
+			local far = SHUT + (self.bare and THICK * 2 or 0) + (P.out or 0) * 0.9
+			if P.ih then
+				-- закрытая трость проскальзывает в левом кулаке концом к земле. Клинка между кулаком и гардой в этот миг нет
+				-- у скина кисть толще и ножны уже сдвинуты: дальше они вышли бы из ладони
+				far -= (self.bare and 0 or 0.31) * P.ih * math.clamp(1 - (P.out or 0) / 0.1, 0, 1)
+				-- левая не достаёт так низко: поднимаем весь меч вдоль его оси, иначе трость ляжет наискосок
+				local to = J.armL.Position - hilt
+				local along = to:Dot(dir)
+				local side = (to - dir * along).Magnitude
+				local arm = (ELBOW + WRIST + GRIP) * 0.98 * s
+				local most = along + math.sqrt(math.max(0, arm * arm - side * side))
+				hilt -= dir * math.max(0, far * s - most) * P.ih
+			end
+			for side, goal in { L = hilt + dir * far * s, R = hilt } do
 				local sh, x = J["arm" .. side].Position, side == "L" and -1 or 1
 				local palm = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, iai)
 				local elbow, hand = reach(sh, palm, ELBOW * s, (WRIST + GRIP) * s, root.RightVector * x - root.UpVector * 0.8 - root.LookVector * 0.3)
@@ -311,6 +330,38 @@ return function(Rig, tools)
 				J["arm" .. side], J["fore" .. side] = boneAt(sh, elbow, front), boneAt(elbow, hand, front)
 				J["fist" .. side] = J["fore" .. side] * CF(0, -WRIST * s, 0)
 			end
+		end
+		-- keys.tip(t): сила 0..1, где конец трости (в осях, где стоит герой), насколько левая ладонь легла поверх правой.
+		-- Трость стоит на земле, а рука сама доводит рукоять
+		local tk, spot, lk = 0, nil, 0
+		if d and d.keys.tip and not self.held and self.caneTip then
+			tk, spot, lk = d.keys.tip(d.t)
+		end
+		if tk > 0.01 then
+			local tip = (self.feetNow * CF(spot * s)).Position
+			local hold = (J.fistR * CF(0, -GRIP * s, 0)).Position
+			local dir = (tip - hold).Magnitude > 0.1 and (tip - hold).Unit or V(0, -1, 0)
+			-- под двумя ладонями трость стоит прямо перед ним, чуть от себя
+			dir = dir:Lerp(root.LookVector * 0.09 - root.UpVector, lk).Unit
+			for side, goal in { R = tip - dir * (self.caneTip + 0.3 * lk) * s, L = tip - dir * (self.caneTip + 0.66) * s } do
+				local w = side == "R" and tk or lk
+				if w > 0.01 then
+					local x = side == "L" and -1 or 1
+					-- обе ладони на трости: плечи сведены вперёд, иначе руки не достают до середины
+					local sh = J["arm" .. side].Position + (root.LookVector * 0.14 - root.RightVector * x * 0.2) * s * lk
+					local bend = J["fore" .. side].Position - sh
+					local palm = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, w)
+					local pole = bend:Lerp(root.RightVector * x - root.UpVector * 0.8 - root.LookVector * 0.2, side == "L" and lk or 0)
+					local elbow, hand = reach(sh, palm, ELBOW * s, (WRIST + GRIP) * s, pole)
+					local front = J["fore" .. side].LookVector:Lerp(root.LookVector * 0.6 + root.UpVector * 0.4 - root.RightVector * x * 0.4, side == "L" and lk or 0)
+					J["arm" .. side], J["fore" .. side] = boneAt(sh, elbow, front), boneAt(elbow, hand, front)
+					local fist = J["fore" .. side] * CF(0, -WRIST * s, 0)
+					J["fist" .. side] = side == "R" and gripAt(fist.Position, dir, J.foreR) or fist
+				end
+			end
+			self.tipAt, self.tipK = tip, tk
+		else
+			self.tipK = 0
 		end
 		-- G: где вещи на самом деле. У модели это её суставы, у скина игрока настоящие кисти, корпус и голова
 		local G = J
@@ -954,31 +1005,72 @@ return function(Rig, tools)
 		}
 	end
 	MAKE.selka = function(self)
-		self.iaiW = true
+		self.iaiW, self.caneTip = true, CANE
 		self.back, self.holdArm = true, "R"
 		blades(self, { R = "handR" })
 		local z = self.blades.R[1].Size.Z / 2
 		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.4), V(0, 0, -z), "FFFFFF", "8A3CF0", 0.18)
 		self.robeA = { F = 0, B = 0 }
 	end
-	-- насколько руки уже на мече: тянутся за 0.16 с до того, как он появился в ножнах, и отпускают быстро
+	-- насколько руки уже на мече: тянутся за 0.16 с (или one[4]) до того, как он появился в ножнах, и отпускают быстро
 	function Rig:iaiWeight(d)
 		local best = 0
 		local h = d and d.keys.hold
 		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
 			if one[3] == "iai" then
-				best = math.max(best, (one[1] <= 0 and 1 or ss(one[1] - 0.16, one[1], d.t)) * (1 - ss(one[2] - 0.03, one[2] + 0.09, d.t)))
+				best = math.max(best, (one[1] <= 0 and 1 or ss(one[1] - (one[4] or 0.16), one[1], d.t)) * (1 - ss(one[2] - (one[5] and 0 or 0.03), one[2] + (one[5] or 0.09), d.t)))
 			end
 		end
 		return best
 	end
 	STEP.selka = function(self, dt, P)
 		local s, J, d = self.scale, self.frames, self.dancing
+		-- обе ладони на одном мече: ножны и клинок лежат на прямой между ними, поэтому клинок всегда входит ровно в устье
+		local grab = self.held and self:iaiWeight(d) or 0
+		if grab > 0 then
+			local way = J.handL.Position - J.handR.Position
+			local far = way.Magnitude
+			if far > 0.3 * s then
+				local up = J.handL.UpVector
+				up = math.abs(up:Dot(way) / far) > 0.95 and J.root.LookVector or up
+				J.handL = CF(J.handL.Position) * J.handL.Rotation:Lerp(CFrame.lookAt(Vector3.zero, way, up), grab)
+				-- ладони сошлись ближе, чем позволяет рукоять: ножны чуть проскользнули в левой
+				J.handL *= CF(0, 0, -math.max(0, (SHUT + (self.bare and THICK * 2 or 0)) * s - far) * grab)
+			end
+		end
+		if self.bare then
+			-- у скина игрока кисть толще: рукоять и устье ножен выходят из неё наружу
+			J.handL *= CF(0, 0, THICK * s)
+		end
 		J.cane, J.sheath = J.handR, J.handL
 		if self.held == "iai" then
 			-- клинок лежит в ножнах: смотрит туда же, куда они, рукоять в правой ладони
 			J.handR = CF(J.handR.Position) * J.handL.Rotation
+		elseif d and self.held == "draw" then
+			-- окно с one[4]: клинок доворачивается к ножнам заранее, пока рука тянется, и не прыгает в них
+			for _, one in type(d.keys.hold) == "table" and d.keys.hold or {} do
+				if type(one) == "table" and one[4] and d.t < one[1] and d.t > one[1] - one[4] * 0.55 then
+					J.handR = CF(J.handR.Position) * J.handR.Rotation:Lerp(J.handL.Rotation, ss(one[1] - one[4] * 0.55, one[1], d.t))
+				end
+				-- пятое число: столько секунд клинок ещё смотрит вдоль ножен, из которых вышел
+				if type(one) == "table" and one[5] and d.t >= one[2] and d.t < one[2] + one[5] then
+					J.handR = CF(J.handR.Position) * J.handL.Rotation:Lerp(J.handR.Rotation, ss(one[2], one[2] + one[5], d.t))
+				end
+			end
 		end
+		if self.bare then
+			J.handR *= CF(0, 0, -THICK * s)
+			J.cane = J.handR
+		end
+		if (self.tipK or 0) > 0.01 then
+			-- конец трости ровно в своей точке: ладонь чуть скользит по рукояти, а не трость по земле
+			local at = J.handR.Position
+			local to = self.tipAt - at
+			local up = math.abs(to.Unit:Dot(J.handR.UpVector)) > 0.95 and J.root.LookVector or J.handR.UpVector
+			local cane = CFrame.lookAt(self.tipAt, self.tipAt + to, up) * CF(0, 0, CANE * s)
+			J.cane = J.cane:Lerp(cane, self.tipK)
+		end
+		self.mouthAt = (J.sheath * CF(0, 0, MOUTH * s)).Position -- устье ножен: отсюда выходит клинок
 		-- полы халата идут за коленями: передняя за той ногой, что впереди, задняя за той, что сзади
 		local pel = J.pelvis
 		local front, back = 0, 0
@@ -986,15 +1078,18 @@ return function(Rig, tools)
 			for _, at in { J["shin" .. side].Position, J["foot" .. side].Position } do
 				local q = pel:PointToObjectSpace(at)
 				local down = math.max(0.4 * s, -q.Y - 0.7 * s)
-				front = math.max(front, math.atan2(-q.Z - 0.3 * s, down))
-				back = math.max(back, math.atan2(q.Z - 0.3 * s, down))
+				front = math.max(front, math.atan2(-q.Z - 0.2 * s, down)) -- запас 0.2: у края пола уже, колено не должно её проколоть
+				back = math.max(back, math.atan2(q.Z - 0.24 * s, down))
 			end
 		end
 		local A = self.robeA
-		A.F += (math.min(front, 1.5) - A.F) * math.min(1, dt * 26)
-		A.B += (math.min(back, 1.5) - A.B) * math.min(1, dt * 18)
-		J.robeF = pel * CF(0, -0.7 * s, -0.45 * s) * ANG(A.F, 0, 0)
-		J.robeB = pel * CF(0, -0.7 * s, 0.45 * s) * ANG(-A.B, 0, 0)
+		A.F += (math.min(front, 1.5) - A.F) * math.min(1, dt * (front > A.F and 45 or 16)) -- открывается сразу, опадает мягко
+		A.B += (math.min(back, 1.5) - A.B) * math.min(1, dt * (back > A.B and 36 or 14))
+		-- подол качается к той ноге, что впереди
+		local lead = pel:PointToObjectSpace(J.footL.Position).Z - pel:PointToObjectSpace(J.footR.Position).Z
+		A.S = (A.S or 0) + (math.clamp(lead / s * 0.05, -0.07, 0.07) - (A.S or 0)) * math.min(1, dt * 10)
+		J.robeF = pel * CF(0, -0.7 * s, -0.45 * s) * ANG(A.F, 0, A.S)
+		J.robeB = pel * CF(0, -0.7 * s, 0.45 * s) * ANG(-A.B, 0, A.S)
 	end
 	---------------------------------------------------------------------------
 	-- NPC у дороги: только стойка и приветствие (Life.ENTER), драться им не с кем

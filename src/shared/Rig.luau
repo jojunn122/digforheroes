@@ -1700,7 +1700,7 @@ end
 -- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
 -- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
 local PI, TAU = math.pi, math.pi * 2
-local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out" }
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out", "ahead", "ix", "iy", "ih" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
 local Moves = require(script.Parent.Moves)(Rig)
 -- ease: как прийти в этот кадр, смотри Moves
@@ -1812,7 +1812,7 @@ function Rig:dance(kind, wind, dir, e)
 	end
 	local keys = make(wind, e, self)
 	Moves.quiet(self)
-	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and dir.Magnitude > 0.2 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
+	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.05 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
 end
 
 -- поза в момент t

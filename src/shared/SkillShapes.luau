@@ -1,4 +1,6 @@
 -- Форма удара. Одни и те же формы бьют по земле, по мобам и по игроку (когда скилл юзает босс).
+local Config = require(script.Parent.Config)
+local CELL, GRID = Config.Cell, Config.Grid
 local S = {}
 
 -- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade, frost рисует client/Frost
@@ -324,18 +326,29 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		puddles(out, c, o.pools or 7, radius * 0.75, o.pool or radius * 0.35, n, 0.7, 1 / sum, rng)
 	elseif kind == "needles" then
 		-- удар в землю, потом n игл падают по кругу. Последняя самая большая и в середину. needle = номер
+		-- cubes: первый и последний удар берут ровно cubes на cubes блоков, а каждая малая игла ровно один
 		local d = target - origin
 		local far = len or 9
 		local c = d.Magnitude > far and origin + d.Unit * far or target
 		local n, big, slam = o.n or 14, o.lastM or 4, o.slamM or 5
 		local sum = slam + n - 1 + big
-		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = flat(d) })
+		local wide = o.cubes and o.cubes * CELL / 2
+		if wide then
+			-- навёл на стену: чуть вглубь, чтобы квадрат лёг в неё, а не в пустоту перед ней
+			c += flat(d) * 0.4
+		end
+		table.insert(out, { a = c, r = radius, t = 0, m = slam / sum, slam = true, d = flat(d), box = wide })
 		local turn = rng:NextNumber(0, math.pi * 2)
 		for i = 1, n do
 			local last = i == n
 			local a, dist = turn + i * 2.4, last and 0 or radius * 1.35 * math.sqrt(i / n) * rng:NextNumber(0.9, 1.1)
+			if wide and not last then
+				-- ровным кольцом, одна за другой: задевает все восемь блоков вокруг середины
+				a, dist = turn + i / (n - 1) * math.pi * 2, wide * rng:NextNumber(0.68, 0.76)
+			end
 			table.insert(out, { a = c + Vector3.new(math.cos(a) * dist, 0, math.sin(a) * dist), r = last and radius * 0.75 or o.needle or 2.8,
-				t = S.NeedleAt + (i - 1) * S.NeedleGap + (last and 0.16 or 0), m = (last and big or 1) / sum, needle = i, last = last, sink = true })
+				t = S.NeedleAt + (i - 1) * S.NeedleGap + (last and 0.16 or 0), m = (last and big or 1) / sum, needle = i, last = last, sink = true,
+				box = wide and (last and wide or CELL / 2) })
 		end
 	elseif kind == "shoal" then
 		-- рывок: камни вокруг цели летят в руку, мелких мобов стягивает. Потом глыба летит туда, куда сейчас целится герой.
@@ -344,8 +357,13 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local far = len or 26
 		local c = d.Magnitude > far and origin + d.Unit * far or target
 		local big = o.boomM or 3
-		table.insert(out, { a = c, off = Vector3.zero, r = radius, t = 0, m = 1 / (1 + big), pull = o.pull, gather = true, d = flat(d) })
-		table.insert(out, { a = c, off = Vector3.zero, r = o.boom or radius * 1.15, go = S.ShoalHold, t = S.ShoalHold + S.ShoalFly, m = big / (1 + big), boom = true, d = flat(d) })
+		-- cubes: оба удара берут ровно cubes на cubes блоков. Второй ложится на дно ямы (sink). Куда он встанет, решает S.square
+		local wide = o.cubes and o.cubes * CELL / 2
+		if wide then
+			c += flat(d) * 0.4
+		end
+		table.insert(out, { a = c, off = Vector3.zero, r = radius, t = 0, m = 1 / (1 + big), pull = o.pull, gather = true, d = flat(d), box = wide, square = o.square })
+		table.insert(out, { a = c, off = Vector3.zero, r = o.boom or radius * 1.15, go = S.ShoalHold, t = S.ShoalHold + S.ShoalFly, m = big / (1 + big), boom = true, d = flat(d), box = wide, square = o.square, sink = wide and true or nil })
 	elseif kind == "skerry" then
 		-- скала вырывается из земли под героем, потом падает. У живого игрока место и время падения решает сервер (второе нажатие),
 		-- здесь стоит самый поздний срок. Босс (hold) летит hold секунд и падает в target
@@ -476,15 +494,77 @@ function S.slagFly(dist)
 	return 0.08 + dist / 62
 end
 -- ВРЕМЯ СКИЛЛОВ SELKA (секунды после замаха)
+S.Cell = CELL
 S.LiftUp, S.Crush = 0.5, 0.3 -- блоки взлетают, сжимаются в точку
 S.NeedleAt, S.NeedleGap = 1.2, 0.045 -- первая игла в земле, шаг между иглами
-S.ShoalHold, S.ShoalFly = 0.8, 0.3 -- глыба собирается над рукой, летит до земли
+S.NeedleSeal = S.NeedleAt + 13 * S.NeedleGap + 0.16 -- последний, большой удар
+S.NeedlePush = S.NeedleSeal + 0.2 -- тяжесть наваливается второй раз и вдавливает меч по гарду (только вид)
+S.NeedleShut = S.NeedleSeal + 0.55 -- щелчок ножен: удар закончен, всё рассыпается (только вид)
+S.ShoalHold, S.ShoalFly = 1.2, 0.3 -- камни сбиваются в куб и сжимаются, куб падает
+S.ShoalCrush = { 0.36, 0.56, 0.76, 0.95 } -- доли ShoalHold: когда ком смяло в куб и три рывка сжатия. На каждом клинок глубже входит в трость, последний и есть щелчок: куб падает сразу
 S.RideMax, S.RideFall, S.RideHigh = 9, 0.3, 11 -- сколько можно летать на скале, сколько она падает, высота полёта
 S.MoonWind = 0.95 -- от нажатия до первого шага (начало катсцены)
 S.MoonStep = 0.62 -- шаг ритма: удары ног
 S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился в поднятой руке, разрез, меч убран
 S.MoonBack, S.MoonBackStep = 4.85, 0.5 -- пошёл обратно: первый шаг и ритм
 S.MoonHit = 6.6 -- луна упала
+-- Катсцена этого же удара (client/SelkaScene), секунды сюжета. На урон не влияет: сервер бьёт по S.Moon* выше
+S.MoonShot = {
+	-- блик, клинок вышел из ножен и пошёл взмах, разрез лопнул, стряхнул, лицо, щелчок ножен, конец ударных кадров щелчка, линия на небе, небо раскрылось
+	glint = 0.8, cut = 1.45, slash = 1.52, flick = 1.85, face = 2.35, click = 3.05, free = 3.41, line = 3.95, open = 4.25,
+	-- искра, пошёл, шаг, свет погас, удар и ударные кадры, взрыв, второй залп, лицо, корка лопнула
+	star = 5.25, walk = 5.77, step = 0.47, dark = 7.65, hit = 8.05, boom = 8.33, again = 8.8, near = 9.2, burst = 9.58,
+	-- выходит из света на камеру: пошёл, шаг, последний удар трости (всё, что висело, рухнуло), конец
+	go = 9.88, stride = 0.56, crush = 12.16, len = 13.3,
+	-- где он стоит до первой ходьбы, длина шага в первой и во второй
+	from = -0.4, way = 1.7, way2 = 1.55,
+}
+-- ТРОСТЬ: { оторвалась от земли, встала, где (x, z в осях сцены), сила толчка гравитации, как высоко поднял }. Между строчками конец трости стоит намертво.
+-- Каждый удар трости это толчок гравитации. Четвёртый в полной тишине: через 0.15 с падает планета. Последний роняет всё, что висит в воздухе
+do
+	local T = S.MoonShot
+	-- первый шаг из стойки вдвое короче, и в конце задняя нога приставляется ещё на полшага
+	local z1, z2 = T.from + T.way / 2, T.from + T.way * 4
+	T.cane = {
+		{ T.star + 0.1, T.star + 0.4, -1.5, T.from + 0.95, 0, 0.3 },
+		{ T.walk + T.step * 0.1, T.walk + T.step, -1.5, z1 + 1, 0.5, 0.5 },
+		{ T.walk + T.step * 2.05, T.walk + T.step * 3, -1.5, z1 + T.way * 2 + 1, 0.65, 0.55 },
+		{ T.dark + 0.02, T.hit - 0.15, -1.45, z2 + 0.95, 0.8, 0.5 },
+		{ T.go + T.stride * 0.1, T.go + T.stride, -1.5, z2 + T.way2 * 0.5 + 1, 0.8, 0.6 },
+		{ T.go + T.stride * 2.05, T.go + T.stride * 3, -1.5, z2 + T.way2 * 2.5 + 1, 0.95, 0.65 },
+		{ T.go + T.stride * 3.2, T.crush, -0.08, z2 + T.way2 * 3 + 1.05, 1.6, 0.42 },
+	}
+end
+-- ЗАМЕДЛЕНИЕ: { миг сюжета, скорость }, между точками скорость меняется плавно, две точки в один миг дают рывок.
+-- Меч выходит медленно, взмах почти стоит, разрез возвращает время рывком. Потом так же медленно ножны и рывок на щелчке
+do
+	local T = S.MoonShot
+	T.pace = {
+		{ 0, 1 }, { T.glint + 0.04, 1 }, { T.glint + 0.12, 0.4 }, { T.cut - 0.1, 0.4 }, { T.cut - 0.03, 0.08 }, { T.slash, 0.07 }, { T.slash, 1 },
+		{ T.face - 0.1, 1 }, { T.face + 0.2, 0.32 }, { T.click - 0.14, 0.26 }, { T.click - 0.03, 0.17 }, { T.click, 0.17 }, { T.click, 1 },
+		{ T.free, 1 }, { T.free + 0.04, 0.55 }, { T.free + 0.2, 0.6 }, { T.free + 0.35, 1 },
+		-- взрыв: рывок, и ударный фронт проходит мимо героя в замедлении. То же на последнем ударе трости
+		{ T.boom + 0.1, 1 }, { T.boom + 0.16, 0.5 }, { T.boom + 0.28, 0.55 }, { T.boom + 0.38, 1 },
+		{ T.crush + 0.02, 1 }, { T.crush + 0.07, 0.7 }, { T.crush + 0.2, 0.8 }, { T.len, 1 },
+	}
+	-- clock[i]: какой миг сюжета через (i - 1) / 480 с после начала
+	local clock, t, i = { 0 }, 0, 1
+	while t < T.len do
+		while T.pace[i + 1][1] <= t do
+			i += 1
+		end
+		local a, b = T.pace[i], T.pace[i + 1]
+		t = math.min(T.len, t + (a[2] + (b[2] - a[2]) * (t - a[1]) / (b[1] - a[1])) / 480)
+		clock[#clock + 1] = t
+	end
+	-- секунды на экране -> секунды сюжета, и сколько вся сцена идёт на экране
+	T.real = (#clock - 1) / 480
+	function T.at(real)
+		local k = math.clamp(real, 0, T.real) * 480
+		local n = math.min(math.floor(k), #clock - 2)
+		return clock[n + 1] + (clock[n + 2] - clock[n + 1]) * (k - n)
+	end
+end
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
 S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 2, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю (от нажатия)
@@ -604,9 +684,63 @@ function S.pull(shapes, m, boss)
 	return nil
 end
 
+-- box: квадрат по блокам. Полуинтервал шириной в три блока накрывает ровно три середины, куда ни наведи. Вниз на один слой
+local function inBox(p, sh)
+	local d = p - sh.a
+	return d.X > -sh.box and d.X <= sh.box and d.Z > -sh.box and d.Z <= sh.box and math.abs(d.Y) < CELL * 0.8
+end
+
+-- та же точка, но ровно над серединой своего блока. org: середина делянки, edge: на сколько блоков отойти от края, чтобы квадрат влез целиком
+function S.middle(org, p, edge)
+	local x, z = math.floor((p.X - org.X) / CELL + GRID / 2), math.floor((p.Z - org.Z) / CELL + GRID / 2)
+	if x < 0 or z < 0 or x >= GRID or z >= GRID then
+		return p
+	end
+	local at = function(i)
+		return (math.clamp(i, edge, GRID - 1 - edge) - (GRID - 1) / 2) * CELL
+	end
+	return Vector3.new(org.X + at(x), p.Y, org.Z + at(z))
+end
+
+-- куда встанет квадрат, который летит за прицелом. sh.org: середина делянки, sh.home: где был первый удар (в данже их нет). from: где герой.
+-- Пока прицел над первым квадратом, второй ложится точно в него: курсор проваливается в яму, и без этого квадрат уехал бы на блок вперёд
+function S.square(sh, p, from)
+	if not sh.org then
+		return p
+	end
+	local d = p - sh.home
+	if math.max(math.abs(d.X), math.abs(d.Z)) <= sh.box + 0.5 then
+		return sh.home
+	end
+	local f = flat(p - from)
+	return S.middle(sh.org, p + f * 0.4, math.floor(sh.box / CELL))
+end
+
+-- сдвинуть весь удар: так сервер ставит квадрат ровно по блокам
+function S.shift(shapes, by)
+	for _, sh in shapes do
+		sh.a += by
+		sh.b = sh.b and sh.b + by
+	end
+end
+
 -- pad: запас на размер цели
 function S.hits(shapes, p, pad, is2d)
 	for _, sh in shapes do
+		if sh.box and not is2d then
+			if inBox(p, sh) then
+				return true
+			end
+			continue
+		end
+		if sh.square then
+			-- в данже нет блоков, но зона та же: квадрат на полу
+			local d = p - sh.a
+			if math.max(math.abs(d.X), math.abs(d.Z)) <= sh.box + pad then
+				return true
+			end
+			continue
+		end
 		local d = dist(p, sh, is2d)
 		if d <= sh.r + pad and (not sh.inner or d >= sh.inner - pad) then
 			return true
@@ -618,7 +752,7 @@ end
 function S.bounds(shapes)
 	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, sh in shapes do
-		local r = Vector3.one * sh.r
+		local r = Vector3.one * math.max(sh.r, sh.box or 0)
 		for _, p in { sh.a, sh.b or sh.a } do
 			lo = lo:Min(p - r)
 			hi = hi:Max(p + r)

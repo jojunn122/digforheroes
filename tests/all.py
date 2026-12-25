@@ -8,9 +8,9 @@ HEROES = [m for m in re.findall(r'id = "(\w+)"[^\n]*\n[^\n]*', open(os.path.join
 T = [
     "rejoin store", "rejoin nostore", "rejoin live", "gates", "TOUCH=1 gates", "heroes", "sprites", "burn",
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
-    "tide fx", "tide server", "tide skin",
+    "tide fx", "TOUCH=1 tide fx", "NOMESH=1 tide fx", "tide server", "tide skin",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
-    "mesh", "crew", "skin", "motion", "life", "beast",
+    "mesh", "crew", "skin", "motion", "life", "sword", "beast",
 ]
 args = sys.argv[1:]
 if "--bot" in args:

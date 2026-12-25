@@ -67,6 +67,7 @@ local function ambience()
 		return
 	end
 	ambienceKey = key
+	Fx.Cine.dawn() -- свет ставим от дня, а не от ночи посреди удара
 	local clock, ambient, haze, density
 	if dungeon and not dungeon.wb then
 		local el = dungeon.colors
@@ -418,6 +419,9 @@ local function stepPlayers(dt, cam)
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
+				if p == player then
+					Fx.Scene.prepare(hero)
+				end
 				if not p:GetAttribute("Costume") then
 					r.rig:setBare()
 					bindSkin(r, p.Character)
@@ -881,7 +885,10 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		Ui.hide(true)
 		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, ch = rigs[p].skin and p.Character or nil, size = not rigs[p].skin and hero.size or nil, onEnd = function()
 			Ui.hide(false)
+			C2S:FireServer("awake")
 		end })
+	elseif mine and Balance.SceneSafe[kind] then
+		C2S:FireServer("awake") -- сцены не будет (в Roblox включено «меньше движения»)
 	end
 	if p and rigs[p] then
 		if hero and Anim[kind] == "stretch" then
@@ -1163,7 +1170,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
 	local root = rootOf(player)
 	stepDash(root)
-	local move = os.clock() < Fx.stopUntil and 0 or dt -- пауза на попадании
+	local move = Fx.pace(dt) -- пауза на попадании
 	stepPlayers(move, cam)
 	stepMobs(move)
 	stepNpcs(dt, cam)

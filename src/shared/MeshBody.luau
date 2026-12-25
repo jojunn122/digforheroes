@@ -6,6 +6,7 @@
 -- У тела из 15 частей (look.crew, Crew.luau) ещё pelvis, foreL/R, fistL/R, shinL/R, footL/R: локти, кисти, колени, ступни.
 -- Свои суставы модель описывает сама, списком follow: { name, of = за каким суставом ходит, at = где стоит,
 --   gear = true: вещь видна и на скине игрока, own = true: сустав двигает поза, hat = true: шляпа, её прячет треуголка, sway = { назад, вбок, длина }: качается сама,
+--   links = { ещё суставы }: полоса ткани из кусков, каждый висит на предыдущем (link = true), по ней бежит волна,
 --   arm = у какой руки (эполет, пустой рукав), turn = доля её поворота }.
 return function(Rig, tools)
 	local chainStep = tools.chainStep
@@ -58,6 +59,97 @@ return function(Rig, tools)
 		self.frames[name] = of * CF(at * s) * ANG(-math.clamp(math.atan2(d.Z, down), p0, p1), 0, math.clamp(math.atan2(d.X, down), r0, r1))
 	end
 
+	-- ТКАНЬ ПОЛОСАМИ: у куска k свой угол, к низу он гибче и позже остальных. Движение идёт сверху вниз с опозданием, поверх бежит волна.
+	-- Всё считается от времени, а не от кадров: на слабом телефоне и в замедлении катсцены ткань идёт так же
+	local function toward(have, goal, speed, dt)
+		return have + (goal - have) * (1 - math.exp(-speed * dt))
+	end
+	-- зажать между a и b. Если пол поднял ткань выше потолка, прав пол: math.clamp тут роняет скрипт
+	local function between(v, a, b)
+		return math.max(a, math.min(b, v))
+	end
+	function Rig:cloth(f, o, of, spot, hi, l, r, dt, wind)
+		local s, J, n = self.scale, self.frames, #f.links + 1
+		local c = self.chains[f.name]
+		local base = of * CF(spot * s)
+		local home = base.Position
+		if not c or (c.at - home).Magnitude > 25 then
+			c = { at = home, v = Vector3.zero, air = 0, wind = 0, ph = 0, seed = spot.X * 1.7, d = {}, a = {}, b = {} }
+			for k = 1, n do
+				c.d[k], c.a[k], c.b[k] = Vector3.new(0, -1, 0), 0, 0
+			end
+			self.chains[f.name] = c
+		end
+		if dt > 0 then
+			-- скорость плеч сглажена: рывок позы не дёргает ткань
+			c.v = c.v:Lerp((home - c.at) / dt, 1 - math.exp(-14 * dt))
+			if c.v.Magnitude > 60 then
+				c.v = c.v.Unit * 60
+			end
+			c.at = home
+			c.wind = toward(c.wind, math.min(1.6, wind), 8, dt)
+			c.air = toward(c.air, math.min(1.3, c.v.Magnitude / (24 * s) + c.wind * 0.9), 4, dt)
+			c.ph += dt * (1.9 + 6.5 * c.air)
+		end
+		local push = of:VectorToObjectSpace(Vector3.new(0, -1, 0) - c.v * (0.046 / s)) + Vector3.new(0, 0.3, 0.95) * c.wind
+		-- летит вниз: полы раскрываются назад, а не встают свечкой
+		push += Vector3.new(0, 0, math.max(0, push.Y) * 0.6)
+		local floor = self.feetAt and self.feetAt.Y + 0.05 * s
+		local last, lp, lr, at = base, 0, 0, home
+		for k = 1, n do
+			local u = k / n
+			local low = f.arm and 0 or 0.35
+			-- куда тянет: у плеч ткань почти следует за телом, у подола её несёт воздух
+			local pull = Vector3.yAxis * -1
+			pull = pull:Lerp(push, 0.55 + 0.45 * u)
+			local down = math.max(0.12, -pull.Y)
+			local top = hi + (k - 1) * 0.15
+			local p1 = between(math.atan2(pull.Z, down), -0.08, top)
+			local r1 = between(math.atan2(pull.X, down), l - (l < 0 and u * 0.1 or 0), r + (r > 0 and u * 0.1 or 0))
+			-- где кусок остался с прошлого кадра: тело повернулось, а ткань ещё там
+			local d = of:VectorToObjectSpace(c.d[k])
+			local p0, r0 = math.atan2(d.Z, math.max(0.02, -d.Y)), math.asin(math.clamp(d.X, -1, 1))
+			if dt > 0 then
+				local w = (f.arm and 12 or 13) - 6 * u
+				local steps = math.ceil(dt * 90)
+				local h = dt / steps
+				for _ = 1, steps do
+					c.a[k] += ((p1 - p0) * w * w - c.a[k] * 1.25 * w) * h
+					c.b[k] += ((r1 - r0) * w * w - c.b[k] * 1.25 * w) * h
+					p0 += c.a[k] * h
+					r0 += c.b[k] * h
+				end
+			end
+			-- где ткань висит без волны: отсюда пойдёт следующий кадр
+			c.d[k] = of:VectorToWorldSpace(Vector3.new(math.sin(r0), -math.cos(r0) * math.cos(p0), math.cos(r0) * math.sin(p0)))
+			-- волна бежит от плеч к подолу и там сильнее всего. В тишине едва дышит
+			local wave = (0.026 + 0.2 * c.air) * u ^ 1.2
+			p0 += wave * (math.sin(c.ph - k * 1.05 + c.seed) + 0.35 * math.sin(c.ph * 1.63 - k * 1.7))
+			r0 += wave * 0.45 * math.sin(c.ph * 0.77 - k * 0.8 + c.seed * 2)
+			-- изгиб между соседними кусками мягкий, назад в ноги ткань не уходит
+			local bend = 0.34 + low * 0.3
+			p0 = between(p0, math.max(-0.12, k > 1 and lp - bend or -1), math.min(top + 0.2, k > 1 and lp + bend or 9))
+			r0 = between(r0, math.max(l - 0.16, k > 1 and lr - 0.24 or -9), math.min(r + 0.16, k > 1 and lr + 0.24 or 9))
+			local len = o.len[k] * s
+			if floor and not f.arm then
+				-- подол не уходит под землю: ложится на неё
+				local up, back = of.UpVector.Y, -of.LookVector.Y
+				local m = math.sqrt(up * up + back * back)
+				if m > 0.1 then
+					local need = math.acos(math.clamp((at.Y - floor) / (len * m), -0.25, 1)) - math.atan2(back, up)
+					if need > p0 then
+						p0, c.a[k] = need, math.max(0, c.a[k])
+					end
+				end
+			end
+			local cf = k == 1 and base or last * CF(o.step[k] * s)
+			last = cf * ANG(lp - p0, 0, r0 - lr)
+			J[k == 1 and f.name or f.links[k - 1]] = last
+			at = last.Position + of:VectorToWorldSpace(Vector3.new(math.sin(r0), -math.cos(r0) * math.cos(p0), math.cos(r0) * math.sin(p0))) * len
+			lp, lr = p0, r0
+		end
+	end
+
 	-- обычный герой целиком из сетки. Зовётся из Rig.new
 	function Rig:meshBody(look)
 		self:wear(look.mesh)
@@ -66,6 +158,30 @@ return function(Rig, tools)
 		for _, f in self.follows do
 			self.gear[f.name] = f.gear
 		end
+	end
+	-- где висят куски полосы и какой они длины. На скине игрока шинель чуть шире, полоса растёт вместе с ней
+	function Rig:strips(f)
+		self.strip = self.strip or {}
+		local o = self.strip[f.name]
+		if o and o.bare == self.bare then
+			return o
+		end
+		local grow = self.bare and f.fit and Vector3.new(1.1, 1.03, 1.12) or Vector3.one
+		o = { bare = self.bare, step = {}, len = {} }
+		local n = #f.links + 1
+		for _, one in self.follows do
+			local k = table.find(f.links, one.name)
+			if k then
+				o.step[k + 1] = one.at * grow
+				o.len[k] = o.step[k + 1].Magnitude
+			end
+		end
+		o.len[n] = f.sway[3] * grow.Y
+		for k = 1, n - 1 do
+			o.len[n] -= o.len[k]
+		end
+		self.strip[f.name] = o
+		return o
 	end
 	-- свои суставы модели. Зовётся из Rig:step, когда обычные уже стоят
 	function Rig:followStep(dt)
@@ -76,8 +192,8 @@ return function(Rig, tools)
 			if self.bare and f.fit then
 				spot = spot * Vector3.new(1.1, 1.03, 1.12) + (f.arm and f.turn and Vector3.new(math.sign(f.at.X) * 0.06, 0.12, 0) or Vector3.zero)
 			end
-			if f.own then
-				continue -- этот сустав двигает сама поза
+			if f.own or f.link then
+				continue -- этот сустав двигает сама поза, а кусок полосы ставит cloth
 			elseif f.sway then
 				-- пустой рукав: рука в сторону отодвигает его наружу
 				local l, r = -f.sway[2], f.sway[2]
@@ -90,7 +206,11 @@ return function(Rig, tools)
 						l, r = math.min(l, -out - 0.1), -math.max(-0.05, out)
 					end
 				end
-				self:hang(f.name, of, spot, f.sway[3], -0.1, f.sway[1], l, r, math.min(dt, 1 / 30), wind)
+				if f.links then
+					self:cloth(f, self:strips(f), of, spot, f.sway[1], l, r, math.min(dt, 1 / 15), wind)
+				else
+					self:hang(f.name, of, spot, f.sway[3], -0.1, f.sway[1], l, r, math.min(dt, 1 / 30), wind)
+				end
 			elseif f.arm then
 				-- эполет: чуть поворачивается за поднятой рукой
 				J[f.name] = of * CF(spot * self.scale) * CF():Lerp((of:Inverse() * (G[f.arm] or J[f.arm])).Rotation, f.turn)
