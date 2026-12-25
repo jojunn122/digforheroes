@@ -40,7 +40,7 @@ return function(Fx, kit, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- где сейчас давит: мобов там вжимает в пол (Main.client берёт отсюда силу 0..1)
+	-- где сейчас давит, сила 0..1. Только у игрока: небо босса никого не прижимает (нет pin), как и на сервере
 	local zones = {}
 	function Leaden.weight(pos)
 		local w = 0
@@ -50,6 +50,17 @@ return function(Fx, kit, lib)
 			end
 		end
 		return w
+	end
+	-- вжать моба: он ниже и шире. Крупного и босса чуть-чуть. pos: где он стоит, cfs: места деталей на этот кадр
+	function Leaden.squash(pos, cfs, heavy)
+		local w = Leaden.weight(pos) * (heavy and 0.25 or 1)
+		if w > 0.01 then
+			for i, c in cfs do
+				local d = c.Position - pos
+				cfs[i] = CF(pos + V(d.X * (1 + 0.22 * w), d.Y * (1 - 0.6 * w), d.Z * (1 + 0.22 * w))) * c.Rotation
+			end
+		end
+		return cfs
 	end
 
 	---------------------------------------------------------------------------
@@ -79,8 +90,11 @@ return function(Fx, kit, lib)
 			falls[i] = { line = Light.line("solid", { bright = 2 }), a = i * 2.4, h = rng:NextNumber(0.02, 0.6), v = rng:NextNumber(0.7, 1.4) }
 			table.insert(list, falls[i].line)
 		end
-		local rim, light = Light.hoop("solid", { bright = 1.7 }), lamp(46)
-		table.insert(list, rim)
+		for _, e in rows do
+			e.rim = Light.line("solid", { bright = 1.7, n = LOW and 5 or 9 })
+			table.insert(list, e.rim)
+		end
+		local light = lamp(46)
 		table.insert(list, light)
 		local turn0 = rng:NextNumber(0, TAU)
 		zones[v] = true
@@ -128,12 +142,12 @@ return function(Fx, kit, lib)
 			local hush = ss(at[2] + 0.28, last - DROP, T) * (1 - math.clamp((T - last + DROP) / DROP, 0, 1))
 			y = (y + 1.8 * hush) * low
 			v.foot = y
-			v.press = n == 3 and 1 - ss(last + 0.45, last + 0.8, T) or n == 2 and 0.75 or n == 1 and 0.45 or 0
+			v.press = not s.pin and 0 or n == 3 and 1 - ss(last + 0.45, last + 0.8, T) or n == 2 and 0.75 or n == 1 and 0.45 or 0
 			-- ОБВАЛ: подошва легла на дно, и всё небо стекает в него воронкой: уже, быстрее, с закруткой
 			local u = math.max(0, T - last)
 			local sink = 330 * math.max(0, u - 0.09) ^ 2
 			local tall = math.max(0.3, math.min(TALL * low + 6, roof + 40) * (1 - 0.16 * flash * (u > 0 and 0 or 1) + 0.05 * hush))
-			local size = R * (u > 0 and 1 - 0.87 * ss(0.06, 0.42, u) or 0.96 + 0.04 * flash - 0.05 * hush)
+			local size = R * (u > 0 and 1 - 0.97 * ss(0.06, 0.46, u) or 0.96 + 0.04 * flash - 0.05 * hush)
 			-- землю уже проломило: небо опускается вслед за ней, но не до конца, чтобы было видно яму
 			v.low = v.low or 0
 			local deep = math.min(0, ground(g + V(0, 1, 0)).Y - g.Y)
@@ -177,7 +191,7 @@ return function(Fx, kit, lib)
 					was = inn
 				end
 			end
-			local bye = ss(last + 0.4, last + 0.52, T)
+			local bye = ss(last + 0.38, last + 0.47, T)
 			for i, e in rows do
 				-- прячем сразу: полупрозрачная ткань у камеры красит весь экран
 				e.hide = e.want == 1 and 1 or math.max(0, e.hide - dt * 5)
@@ -220,7 +234,18 @@ return function(Fx, kit, lib)
 				end
 			end
 			-- кромка подошвы и холодный свет под ней
-			Light.putHoop(rim, CF(c + V(0, 0.02 * tall, 0)), size * 1.03, (0.1 + 0.07 * flash) * (1 - bye), VIOLET:Lerp(ORCHID, flash), 0.35 - 0.25 * flash + 0.65 * bye)
+			local w, glow, r1, half = (0.1 + 0.07 * flash) * (1 - bye), VIOLET:Lerp(ORCHID, flash), size * 1.03, TAU / SECTORS / 2
+			local pull = 4 / 3 * math.tan(half / 2) * r1
+			for _, e in rows do
+				-- у каждой доли своя кромка: доля спряталась, и её край не висит полосой перед камерой
+				if e.hide > 0.9 or bye >= 1 then
+					Light.off(e.rim)
+				else
+					local a, b = round(e.a - half - rot), round(e.a + half - rot)
+					local o, tr = c + V(0, 0.02 * tall, 0), 0.35 - 0.25 * flash + 0.65 * math.max(bye, e.hide)
+					Light.put(e.rim, o + a * r1, o + b * r1, w, w, glow, tr, tr, o + a * r1 + V(-a.Z, 0, a.X) * pull, o + b * r1 - V(-b.Z, 0, b.X) * pull)
+				end
+			end
 			local pow = (0.9 * ss(-wind, 0, T) + 0.5 * n * (n < 3 and 1 or 0) + 2.6 * flash) * (1 - ss(last + 0.1, last + 0.6, T)) * (1 - 0.6 * hush)
 			light.put(V(g.X, math.max(g.Y + 2.5, c.Y - 3), g.Z), pow, COLD)
 			Fx.keepGlow(0.12 + 0.2 * flash, c)

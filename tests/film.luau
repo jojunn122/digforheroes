@@ -191,6 +191,17 @@ if WHAT ~= "scene" then
 	end
 end
 if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" then buildGround() end
+-- MOBS=1: три моба и тяжёлый голем там, куда бьёт скилл. Нужно для ударов, которые что-то делают с мобами
+local mobs = {}
+if process.env.MOBS then
+	for k, m in { { "imp", -4, -12, 1 }, { "imp", 3, -18, 1 }, { "blob", 5, -9, 1 }, { "golem", -5, -20, 1.7 } } do
+		local look = { beast = m[1], mesh = Rig.Beasts[m[1]], slime = m[1] == "blob" or nil, hair = m[1] == "imp" and "horns" or "none", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B", evil = true }
+		Rig.loadMesh(Rig.Beasts[m[1]])
+		local r = Rig.new(look, Heroes.Elements[hero.element], m[4])
+		r.model.Parent = ws
+		mobs[k] = { rig = r, at = CF.lookAt(base + V3.new(m[2], 0, m[3]), base), heavy = m[4] >= 1.6 }
+	end
+end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
@@ -207,6 +218,11 @@ local function tick(dt)
 		local cfs = rig:step(move, feet, speed)
 		for i, p in rig.parts do p.CFrame = cfs[i] end
 		if skin then Fx.Avatar.place(skin, rig.frames, feet) end
+	end
+	for _, m in mobs do
+		local fy = E.floorAt and E.floorAt(m.at.Position) or 1000
+		if fy < m.at.Y - 0.01 then m.at += V3.new(0, math.max(fy - m.at.Y, -45 * dt), 0) end
+		for i, c in Fx.Tide.squash(m.at.Position, m.rig:step(move, m.at, 0), m.heavy) do m.rig.parts[i].CFrame = c end
 	end
 	shake = Fx.step(move)
 	E.stepTweens()
@@ -232,6 +248,7 @@ local function record()
 	if WHAT == "gate" then table.insert(roots, ws.Gates) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
+	if not BLACK then for _, m in mobs do table.insert(roots, m.rig.model) end end
 	if cells[0] and not BLACK then table.insert(roots, ground) end
 	local marks = {}
 	for _, r in roots do

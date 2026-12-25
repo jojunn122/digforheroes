@@ -48,11 +48,16 @@ if MODE == "fx" then
 		for _, p in game.Workspace.Fx:GetChildren() do if p.Transparency < 0.98 then n += 1 end end
 		return n
 	end
+	-- висит: видно у прежней земли и не движется. Камешек, который падает мимо, не считается
 	local function hanging()
-		local n = 0
+		local was, n = {}, 0
 		for _, p in game.Workspace.Fx:GetChildren() do
-			local y = p.CFrame.Position.Y
-			if p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 then n += 1 end
+			if p:IsA("BasePart") then was[E.idOf(p)] = p.CFrame.Position.Y end
+		end
+		tick(1 / 30)
+		for _, p in game.Workspace.Fx:GetChildren() do
+			local y = p:IsA("BasePart") and p.CFrame.Position.Y or 0
+			if y > HIGH - 1 and y < HIGH + 0.6 and p.Transparency < 0.9 and math.abs(y - (was[E.idOf(p)] or 0)) < 0.02 then n += 1 end
 		end
 		return n
 	end
@@ -80,7 +85,8 @@ if MODE == "fx" then
 			end
 			if lookAt and not fell and t >= lookAt then
 				fell = true
-				check(sk.name .. ": nothing hangs in the air (" .. hanging() .. ")", hanging() == 0)
+				local n = hanging()
+				check(sk.name .. ": nothing hangs in the air (" .. n .. ")", n == 0)
 			end
 		end
 		check(string.format("%s: most visible parts %d of %d", sk.name, most, LIMIT), most <= LIMIT)

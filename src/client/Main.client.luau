@@ -697,7 +697,7 @@ local function dropMob(id, boom)
 				m.bar.Parent.Parent.Enabled = false
 			end
 			if left > 0 then
-				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left })
+				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left, heavy = m.boss or m.rig.scale >= 1.6 })
 				return
 			end
 		end
@@ -712,7 +712,7 @@ local function stepDying(dt)
 			table.remove(dying, i)
 			d.rig:destroy()
 		else
-			workspace:BulkMoveTo(d.rig.parts, d.rig:step(dt, d.at, 0), Enum.BulkMoveMode.FireCFrameChanged)
+			workspace:BulkMoveTo(d.rig.parts, Fx.Tide.squash(d.at.Position, d.rig:step(dt, d.at, 0), d.heavy), Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 end
@@ -736,14 +736,7 @@ local function stepMobs(dt)
 			end
 		end
 		local cfs = m.rig:step(dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0)
-		-- Leaden Sky: небо вжимает моба в пол, крупного и босса чуть-чуть
-		local w = Fx.Tide.weight(m.pos) * ((m.boss or m.rig.scale >= 1.6) and 0.25 or 1)
-		if w > 0.01 then
-			for i, c in cfs do
-				local d = c.Position - m.pos
-				cfs[i] = CFrame.new(m.pos + Vector3.new(d.X * (1 + 0.22 * w), d.Y * (1 - 0.6 * w), d.Z * (1 + 0.22 * w))) * c.Rotation
-			end
-		end
+		Fx.Tide.squash(m.pos, cfs, m.boss or m.rig.scale >= 1.6) -- Leaden Sky вжимает моба в пол
 		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
