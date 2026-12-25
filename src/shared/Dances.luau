@@ -282,8 +282,8 @@ return function(Rig, tools)
 		local T = S.MoonShot
 		-- низко присел: правая нога впереди согнута, левая далеко сзади, грудь почти на колене, рука на рукояти
 		local low = iai({ y = -1.05, lean = 0.62, head = 0.2, tw = 0.5, roll = 0.04, lR = 1.25, kR = 1.3, sR = 0.22, lL = -0.7, kL = 0.8, sL = 0.3, wpL = -0.08, wyL = 2.05, heat = 0.6 })
-		-- разрез слева направо: рука и клинок одной линией, корпус раскрылся вслед за ними
-		local cut = { y = -0.42, z = -0.5, lean = 0.16, head = -0.04, tw = -0.72, roll = -0.05, aR = 1.5, oR = 1.12, eR = 0.02, wpR = 0.12, wyR = -1.5, wrR = 1.5, aL = 0.1, oL = 0.3, eL = 1.1, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 0.92, kR = 0.75, sR = 0.2, lL = -0.78, kL = 0.2, sL = 0.2, heat = 1 }
+		-- разрез слева направо длинным выпадом: рука и клинок одной линией, корпус раскрылся вслед за ними, задняя нога вытянута
+		local cut = { y = -0.78, z = -0.75, lean = 0.3, head = 0.02, tw = -0.8, roll = -0.09, aR = 1.5, oR = 1.12, eR = 0.02, wpR = 0.12, wyR = -1.5, wrR = 1.5, aL = 0.1, oL = 0.3, eL = 1.1, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 1.16, kR = 1.02, sR = 0.24, lL = -1.02, kL = 0.12, sL = 0.26, heat = 1 }
 		-- стряхнул: встал прямо, клинок коротко хлестнул вниз и в сторону
 		local flick = { y = -0.06, z = -0.4, lean = 0.02, head = -0.12, tw = -0.24, aR = 0.42, oR = 0.62, eR = 0.05, wpR = -0.62, wyR = -0.75, wrR = 0.6, aL = 0.1, oL = 0.24, eL = 1.15, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 0.16, lL = -0.12, sL = 0.08, sR = 0.1, heat = 0.8 }
 		local home = iai({ y = -0.05, z = -0.4, lean = 0.05, head = -0.16, tw = 0.16, wpL = -0.24, wyL = 2.2 })
@@ -297,7 +297,7 @@ return function(Rig, tools)
 			K(T.glint, with(low, { y = -1.12, lean = 0.68, tw = 0.62, out = 0.16, heat = 1 }), "glide"),
 			K(T.cut - 0.03, with(low, { y = -1.14, lean = 0.7, tw = 0.66, out = 0.2, heat = 1 }), "hold"),
 			-- взмах и выход одним движением: почти весь путь за 0.08 с, потом тело долго тормозит вслед за клинком
-			K(T.cut + 0.27, with(cut, { tw = -0.86, oR = 1.28, wyR = -1.72, y = -0.36 }), "whip"),
+			K(T.cut + 0.27, with(cut, { tw = -0.98, oR = 1.34, wyR = -1.78, y = -0.7, lean = 0.22 }), "whip"),
 			-- дальше одна кривая без остановок: клинок поднялся, хлестнул вниз, стряхнул и пошёл к ножнам
 			K(T.flick + 0.13, with(flick, { aR = 0.95, oR = 0.98, eR = 0.6, wpR = 0.5, wyR = -1.15, tw = -0.5, y = -0.14 })),
 			K(T.flick + 0.27, with(flick, { aR = 0.36, oR = 0.66, wpR = -0.68, tw = -0.2 })),
@@ -314,13 +314,15 @@ return function(Rig, tools)
 		for k = 1, 4 do
 			local t, left = T.walk + k * T.step, k % 2 == 1
 			local a, b = left and "L" or "R", left and "R" or "L"
+			-- перенос: вес на опорной ноге, тело поднялось и качнулось к ней, другое колено пошло вперёд
 			keys[#keys + 1] = K(t - T.step * 0.5, with(cane, {
-				z = FROM + WAY * (k - 0.5), y = 0.03, tw = 0, ["l" .. a] = 0.36, ["k" .. a] = 0.62, ["l" .. b] = -0.04, ["k" .. b] = 0,
-				aR = left and 0.72 or 0.3, eR = left and 0.72 or 0.5, wpR = left and -0.98 or -1.3,
+				z = FROM + WAY * (k - 0.5), y = 0.05, tw = left and 0.03 or -0.03, roll = left and -0.05 or 0.05, lean = 0.05, head = -0.13, ["l" .. a] = 0.44, ["k" .. a] = 0.85, ["l" .. b] = -0.06, ["k" .. b] = 0,
+				aR = left and 0.92 or 0.2, eR = left and 0.8 or 0.42, wpR = left and -0.9 or -1.36, aL = left and 0.14 or 0.02, eL = 0.42,
 			}))
+			-- ступил: таз опустился, противоположное плечо вперёд, левая рука ушла маятником
 			keys[#keys + 1] = K(t, with(cane, {
-				z = FROM + WAY * k, y = -0.05, tw = left and 0.07 or -0.07, ["l" .. a] = 0.34, ["l" .. b] = -0.36, ["k" .. b] = 0.12, ["f" .. b] = 0.2,
-				aR = left and 0.6 or 0.36, eR = left and 0.5 or 0.62, wpR = left and -1.02 or -1.28, aL = left and -0.12 or 0.22,
+				z = FROM + WAY * k, y = -0.1, tw = left and 0.2 or -0.17, roll = left and 0.025 or -0.025, lean = 0.09, head = -0.17, ["l" .. a] = 0.46, ["k" .. a] = 0.08, ["l" .. b] = -0.46, ["k" .. b] = 0.2, ["f" .. b] = 0.35,
+				aR = left and 0.74 or 0.24, eR = left and 0.36 or 0.6, wpR = left and -1.06 or -1.24, aL = left and -0.34 or 0.42, eL = left and 0.22 or 0.55, oL = 0.2,
 			}))
 		end
 		local z = FROM + WAY * 4

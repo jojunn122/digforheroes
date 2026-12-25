@@ -1000,8 +1000,11 @@ return function(Rig, tools)
 		local A = self.robeA
 		A.F += (math.min(front, 1.5) - A.F) * math.min(1, dt * 26)
 		A.B += (math.min(back, 1.5) - A.B) * math.min(1, dt * 18)
-		J.robeF = pel * CF(0, -0.7 * s, -0.45 * s) * ANG(A.F, 0, 0)
-		J.robeB = pel * CF(0, -0.7 * s, 0.45 * s) * ANG(-A.B, 0, 0)
+		-- подол качается к той ноге, что впереди
+		local lead = pel:PointToObjectSpace(J.footL.Position).Z - pel:PointToObjectSpace(J.footR.Position).Z
+		A.S = (A.S or 0) + (math.clamp(lead / s * 0.05, -0.07, 0.07) - (A.S or 0)) * math.min(1, dt * 10)
+		J.robeF = pel * CF(0, -0.7 * s, -0.45 * s) * ANG(A.F, 0, A.S)
+		J.robeB = pel * CF(0, -0.7 * s, 0.45 * s) * ANG(-A.B, 0, A.S)
 	end
 	---------------------------------------------------------------------------
 	-- NPC у дороги: только стойка и приветствие (Life.ENTER), драться им не с кем

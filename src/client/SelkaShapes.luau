@@ -142,6 +142,59 @@ local function ribbon(out, path, width, deep, n)
 	fan(out, { rows[1][4], rows[1][3], rows[1][2], rows[1][1] })
 	fan(out, rows[n + 1])
 end
+-- стенка, у которой цвет течёт от нижнего ряда к верхнему
+local function shaded(out, low, high, c0, c1)
+	for i = 1, #low do
+		local j = i % #low + 1
+		local a, b, c, d = low[i], low[j], high[j], high[i]
+		if (b - a):Cross(c - a).Magnitude > 1e-7 then
+			table.insert(out, { a, b, c, { c0, c0, c1 } })
+		end
+		if (c - a):Cross(d - a).Magnitude > 1e-7 then
+			table.insert(out, { a, c, d, { c0, c1, c1 } })
+		end
+	end
+end
+local function gray(k)
+	k = math.floor(math.clamp(k, 0, 1) * 40 + 0.5) / 40
+	return Color3.new(k, k, k)
+end
+-- лента с переливом: hue(u, край) даёт цвет. край: 1 у кромки, 0 на ребре посередине. Ребро ярче кромки, и плоский язык смотрится объёмным
+local function painted(out, path, width, deep, n, hue)
+	local rows, dye = {}, {}
+	for i = 0, n do
+		local u = i / n
+		local x, y = path(u)
+		local x1, y1 = path(min(1, u + 0.01))
+		local x0, y0 = path(max(0, u - 0.01))
+		local t = V(x1 - x0, y1 - y0, 0)
+		t = t.Magnitude > 1e-6 and t.Unit or V(0, 1, 0)
+		local side, c, w = V(t.Y, -t.X, 0), V(x, y, 0), max(0.0015, width(u))
+		rows[i + 1] = { c + side * w, c + V(0, 0, w * deep), c - side * w, c - V(0, 0, w * deep) }
+		local rim, mid = hue(u, 1), hue(u, 0)
+		dye[i + 1] = { rim, mid, rim, mid }
+	end
+	for i = 1, n do
+		for k = 1, 4 do
+			local j = k % 4 + 1
+			local a, b, c, d = rows[i][k], rows[i][j], rows[i + 1][j], rows[i + 1][k]
+			local e, f, g, h = dye[i][k], dye[i][j], dye[i + 1][j], dye[i + 1][k]
+			table.insert(out, { a, b, c, { e, f, g } })
+			table.insert(out, { a, c, d, { e, g, h } })
+		end
+	end
+end
+-- три цвета подряд: k 0..1, семнадцать ступеней хватает, чтобы перехода не было видно
+local function ramp3(a, b, c)
+	local set = {}
+	for i = 0, 16 do
+		local k = i / 16
+		set[i] = k < 0.5 and a:Lerp(b, k * 2) or b:Lerp(c, k * 2 - 1)
+	end
+	return function(k)
+		return set[math.floor(math.clamp(k, 0, 1) * 16 + 0.5)]
+	end
+end
 -- обрезать плоский многоугольник прямой: остаётся сторона x*nx + y*ny <= d
 local function trim(poly, nx, ny, d)
 	local out = {}
@@ -289,8 +342,17 @@ local function ground()
 		end
 		local tris, shade = {}, r:NextNumber(0.8, 1)
 		local top, lip, belt, low = ring(0.965, 0), ring(1, -0.16), ring(0.94, -deep * 0.45, 0.5), ring(0.5, -deep, 0.9)
-		fan(tris, top, shade)
-		wall(tris, lip, top, shade * 1.12)
+		-- верх сколот гранями: середина чуть выше края, у каждой грани свой тон
+		local heart, chip = ring(0.52, 0), Random.new(900 + i)
+		for q = 1, #heart do
+			heart[q] += V(chip:NextNumber(-0.09, 0.09) * wide, i == 1 and 0 or chip:NextNumber(0, 0.05), chip:NextNumber(-0.09, 0.09) * wide)
+		end
+		for q = 1, #top do
+			local w = q % #top + 1
+			fan(tris, { top[q], top[w], heart[w], heart[q] }, shade * chip:NextNumber(0.84, 1))
+		end
+		fan(tris, heart, shade * 0.93)
+		wall(tris, lip, top, shade * 1.25)
 		wall(tris, belt, lip, shade * 0.62)
 		wall(tris, low, belt, shade * 0.5)
 		local under = {}
@@ -325,7 +387,8 @@ function recipes.valley()
 		for k = 1, SEG do
 			local j = k % SEG + 1
 			local a, b, c, d = rows[i][k], rows[i][j], rows[i + 1][j], rows[i + 1][k]
-			local s1, s2 = r:NextNumber(0.76, 1), r:NextNumber(0.76, 1)
+			local deep = 0.62 + 0.38 * (i / #RINGS)
+			local s1, s2 = r:NextNumber(0.78, 1) * deep, r:NextNumber(0.78, 1) * deep
 			if i % 2 == 0 then
 				fan(tris, { a, b, d }, s1)
 				fan(tris, { b, c, d }, s2)
@@ -367,8 +430,8 @@ for v = 1, 4 do
 	recipes["basalt" .. v] = function()
 		local tris, boxes = {}, {}
 		for _, o in bunch(v) do
-			wall(tris, o.low, o.high, o.shade)
-			fan(tris, o.high, 1)
+			shaded(tris, o.low, o.high, gray(o.shade * 0.4), gray(o.shade * min(1, 0.55 + 0.6 * o.h)))
+			fan(tris, o.high, min(1, 0.72 + 0.4 * o.h))
 			table.insert(boxes, { CF(o.x, o.h / 2, o.z) * ANG(0, 0, PI / 2), V(o.h, HEX * 1.9, HEX * 1.9), CYL })
 		end
 		-- без сеток хватит самых высоких столбов, зато потолще
@@ -421,7 +484,19 @@ for i, o in Shapes.spots do
 					for _, c in f do
 						flat = flat and abs(c:Dot(n) - d) < 1e-2
 					end
-					fan(tris, f, (flat or f == q.high) and 1 or q.shade)
+					if flat or f == q.high then
+						fan(tris, f, 1)
+					else
+						for m = 2, #f - 1 do
+							if (f[m] - f[1]):Cross(f[m + 1] - f[1]).Magnitude > 1e-7 then
+								local set = {}
+								for e, c in { f[1], f[m], f[m + 1] } do
+									set[e] = gray(q.shade * min(1, 0.4 + 0.75 * max(0, c.Y)))
+								end
+								table.insert(tris, { f[1], f[m], f[m + 1], set })
+							end
+						end
+					end
 				end
 			end
 			return { tris = tris, boxes = { { CF(0, 0.3, 0), V(0.6, 0.6, 0.6) } } }
@@ -474,31 +549,131 @@ for name, o in {
 	end
 end
 
--- ЯЗЫКИ СИЛЫ И ОГНЯ: изогнутый клинок пламени высотой 1, сбоку отрываются острые язычки
-for v = 1, 5 do
-	recipes["tongue" .. v] = function()
-		local r = Random.new(200 + v * 7)
-		local tris = {}
-		local ph, amp, bend = r:NextNumber(0, TAU), r:NextNumber(0.07, 0.12), r:NextNumber(-0.16, 0.16)
-		local function spine(u)
-			return amp * (sin(ph + u * 4.6) - sin(ph)) * u ^ 0.8 + bend * u * u, u
+-- ЯЗЫКИ СИЛЫ И ОГНЯ: пучок изогнутых клинков пламени высотой 1. По нему снизу вверх бежит волна, острые язычки рождаются у корня и срываются с верхушки.
+-- FLIP фаз по кругу: последняя переходит в первую, сцена листает их двадцать раз в секунду, и пламя живое.
+-- Корень раскалённый, к кончику и к кромке цвет темнее. Цвета множатся на цвет детали: f огонь, a сила героя
+Shapes.FLIP, Shapes.FLAMES = 10, 3
+for kind, hue in {
+	f = ramp3(Color3.new(0.74, 0.16, 0.1), Color3.new(1, 0.56, 0.3), Color3.new(1, 1, 1)),
+	a = ramp3(Color3.new(0.3, 0.12, 0.78), Color3.new(0.8, 0.46, 1), Color3.new(1, 1, 1)),
+} do
+	for v = 1, Shapes.FLAMES do
+		for phase = 1, Shapes.FLIP do
+			recipes["flame_" .. kind .. v .. "_" .. phase] = function()
+				local r = Random.new(200 + v * 7)
+				local tris, go = {}, (phase - 1) / Shapes.FLIP
+				local ph, amp, bend = r:NextNumber(0, TAU), r:NextNumber(0.055, 0.085), r:NextNumber(-0.14, 0.14)
+				-- клинок: корень на месте, волна растёт к кончику
+				local function blade(x0, high, fat, lean, shift)
+					local function spine(u)
+						local a = ph + shift - go * TAU
+						return x0 + amp * high * (sin(a + u * 5) - sin(a)) * u ^ 0.9 + (bend + lean) * u * u * high, u * high
+					end
+					painted(tris, spine, function(u)
+						local swell = 1 + 0.16 * sin(ph + shift + u * 9 - go * TAU) * u
+						return fat * swell * (0.55 + 0.45 * sin(PI * min(1, 0.2 + u))) * (1 - u) ^ 0.72
+					end, 0.5, 11, function(u, rim)
+						return hue((1 - u * high) ^ 1.25 * 1.08 - 0.3 * rim - 0.04)
+					end)
+					return spine
+				end
+				local main = blade(0, 1, 0.16, 0, 0)
+				local l, m = r:NextNumber(0.5, 0.66), r:NextNumber(0.62, 0.8)
+				blade(-0.13, l, 0.1, -0.16, 2.1)
+				blade(0.12, m, 0.105, 0.14, 4)
+				-- язычки: у корня малы, посередине велики, у верхушки сходят на нет
+				for i = 1, 3 do
+					local q = (go + i / 3) % 1
+					local big, side = sin(PI * q) ^ 0.8, i % 2 == 0 and 1 or -1
+					local y0 = 0.12 + 0.72 * q
+					local x0 = main(y0)
+					local out = 0.07 + 0.12 * q
+					painted(tris, function(u)
+						return x0 + side * (0.05 * (1 - q) + out * (1 - (1 - u) ^ 2)) + bend * 0.3 * u, y0 + 0.3 * big * (0.35 * u + 0.65 * u * u)
+					end, function(u)
+						return 0.055 * big * (0.7 + 0.3 * sin(PI * u)) * (1 - u) ^ 0.7 + 0.0005
+					end, 0.5, 6, function(u, rim)
+						return hue((1 - y0) * 1.05 - 0.35 * u - 0.2 * rim)
+					end)
+				end
+				-- без сеток: три бруска
+				local x1, x2 = main(0.3), main(0.7)
+				return { tris = tris, boxes = { { CF(x1 * 0.5, 0.22, 0) * ANG(0, PI / 4, 0), V(0.22, 0.46, 0.22) }, { CF(x1, 0.52, 0) * ANG(0, PI / 4, -x2), V(0.16, 0.34, 0.16) }, { CF(x2, 0.8, 0) * ANG(0, PI / 4, -x2), V(0.08, 0.36, 0.08) } } }
+			end
 		end
-		ribbon(tris, spine, function(u)
-			return 0.17 * (0.5 + 0.5 * sin(PI * min(1, 0.18 + u * 1.1))) * (1 - u) ^ 0.62
-		end, 0.42, 10)
-		for i = 1, 3 do
-			local side, u0 = i % 2 == 0 and 1 or -1, 0.08 + 0.17 * i + r:NextNumber(-0.04, 0.04)
-			local len, out = r:NextNumber(0.24, 0.4), r:NextNumber(0.1, 0.19)
-			local x0 = spine(u0)
-			ribbon(tris, function(u)
-				-- сначала отходит вбок, потом загибается вверх
-				return x0 + side * out * (1 - (1 - u) ^ 2) + bend * 0.3 * u, u0 + len * (0.35 * u + 0.65 * u * u)
-			end, function(u)
-				return 0.075 * (0.7 + 0.3 * sin(PI * u)) * (1 - u) ^ 0.7
-			end, 0.5, 6)
+	end
+end
+
+-- КЛУБ ДЫМА: гроздь гранёных шаров радиуса около 1. Свет нарисован прямо на гранях.
+-- dust: светлый верх, тёмный низ, красит сцена. soot: чёрный дым, со стороны взрыва (-Z) и снизу он горит
+local ICO = {}
+do
+	local g = (1 + math.sqrt(5)) / 2
+	local p = { V(-1, g, 0), V(1, g, 0), V(-1, -g, 0), V(1, -g, 0), V(0, -1, g), V(0, 1, g), V(0, -1, -g), V(0, 1, -g), V(g, 0, -1), V(g, 0, 1), V(-g, 0, -1), V(-g, 0, 1) }
+	for _, f in { { 1, 12, 6 }, { 1, 6, 2 }, { 1, 2, 8 }, { 1, 8, 11 }, { 1, 11, 12 }, { 2, 6, 10 }, { 6, 12, 5 }, { 12, 11, 3 }, { 11, 8, 7 }, { 8, 2, 9 }, { 4, 10, 5 }, { 4, 5, 3 }, { 4, 3, 7 }, { 4, 7, 9 }, { 4, 9, 10 }, { 5, 10, 6 }, { 3, 5, 12 }, { 7, 3, 11 }, { 9, 7, 8 }, { 10, 9, 2 } } do
+		local a, b, c = p[f[1]].Unit, p[f[2]].Unit, p[f[3]].Unit
+		local d, e, h = (a + b).Unit, (b + c).Unit, (c + a).Unit
+		for _, t in { { a, d, h }, { d, b, e }, { h, e, c }, { d, e, h } } do
+			table.insert(ICO, t)
 		end
-		local x1, x2 = spine(0.3), spine(0.7)
-		return { tris = tris, boxes = { { CF(x1 * 0.5, 0.22, 0) * ANG(0, PI / 4, 0), V(0.22, 0.46, 0.22) }, { CF(x1, 0.52, 0) * ANG(0, PI / 4, -x2), V(0.16, 0.34, 0.16) }, { CF(x2, 0.8, 0) * ANG(0, PI / 4, -x2), V(0.08, 0.36, 0.08) } } }
+	end
+end
+for v = 1, 3 do
+	for _, kind in { "dust", "soot" } do
+		recipes[kind .. v] = function()
+			local r = Random.new(700 + v)
+			local tris, balls = {}, { { V(0, 0.05, 0), 0.7 } }
+			for i = 1, 7 do
+				local a = i / 7 * TAU + r:NextNumber(-0.4, 0.4)
+				balls[i + 1] = { V(cos(a) * 0.62, r:NextNumber(-0.22, 0.3), sin(a) * 0.55) * r:NextNumber(0.7, 1.2), r:NextNumber(0.34, 0.6) }
+			end
+			local heat = ramp3(Color3.fromHex("241016"), Color3.fromHex("9C2E10"), Color3.fromHex("FFB450"))
+			for _, b in balls do
+				-- мятый камень, а не шар: рёбра видно, одна грань одного тона
+				local rough = {}
+				local function at(d)
+					local key = string.format("%.3f %.3f %.3f", d.X, d.Y, d.Z)
+					rough[key] = rough[key] or r:NextNumber(0.78, 1.14)
+					return b[1] + d * V(1.08, 0.86, 1) * b[2] * rough[key]
+				end
+				for _, t in ICO do
+					local x, y, z = at(t[1]), at(t[2]), at(t[3])
+					local d = (y - x):Cross(z - x).Unit
+					local jit = r:NextNumber(-0.05, 0.05)
+					if kind == "dust" then
+						fan(tris, { x, y, z }, 0.52 + 0.36 * d.Y + 0.14 * d.X + jit)
+					else
+						local c = heat(0.2 - 0.36 * d.Z - 0.42 * d.Y + 0.24 * abs(d.X) - 0.2 * b[1].Y + jit * 2)
+						table.insert(tris, { x, y, z, { c, c, c } })
+					end
+				end
+			end
+			return { tris = tris, boxes = { { CF(), V(1.7, 1.5, 1.6), BALL }, { CF(0.5, 0.2, 0.2), V(1.1, 1, 1), BALL } } }
+		end
+	end
+end
+
+-- ВИХРЬ СИЛЫ: запятая, которая закручивается к рукояти. В плоскости XY, голова на радиусе 1, хвост дальше и тоньше
+for v = 1, 3 do
+	recipes["wisp" .. v] = function()
+		local tris, boxes = {}, {}
+		local long, fat = 1.1 + 0.45 * v, 0.1 - 0.018 * v
+		local hue = ramp3(Color3.new(0.22, 0.08, 0.6), Color3.new(0.72, 0.36, 1), Color3.new(1, 1, 1))
+		local function path(u)
+			local a, d = -long * (1 - u), 1 + 0.42 * (1 - u) ^ 1.4
+			return cos(a) * d, sin(a) * d
+		end
+		painted(tris, path, function(u)
+			return fat * u ^ 1.3 * (1 - u) ^ 0.35 * 1.7
+		end, 0.55, 18, function(u, rim)
+			return hue(u ^ 1.4 * 1.05 - 0.3 * rim)
+		end)
+		for i = 1, 4 do
+			local x, y = path(i / 5)
+			local x1, y1 = path(i / 5 + 0.02)
+			table.insert(boxes, { CF(x, y, 0) * ANG(0, 0, math.atan2(y1 - y, x1 - x)), V(long * 0.27, fat * i / 5, fat * 0.4) })
+		end
+		return { tris = tris, boxes = boxes }
 	end
 end
 
@@ -536,6 +711,8 @@ do
 		-- у каждого волоска свой хвост: наружные держатся дольше
 		late[j], thin[j], wave[j] = 0.12 + 0.3 * r:NextNumber() * (1.15 - j / ALL) + (j == 1 and 0.1 or 0), r:NextNumber(0.45, 0.95), r:NextNumber(0, TAU)
 	end
+	local flow = { m = ramp3(Color3.new(0.5, 0.26, 0.9), Color3.new(0.86, 0.6, 1), Color3.new(1, 1, 1)), e = ramp3(Color3.new(0.78, 0.6, 1), Color3.new(0.97, 0.92, 1), Color3.new(1, 1, 1)) }
+	flow.d = flow.m
 	for stage = 1, Shapes.STROKE do
 		local s = (stage - 0.4) / Shapes.STROKE
 		local head = A0 + (A1 - A0) * (1 - (1 - min(1, s / 0.5)) ^ 2.4)
@@ -563,7 +740,7 @@ do
 							rows[i + 1] = { dir * (mid + half), dir * mid + V(0, h, 0), dir * (mid - half), dir * mid - V(0, h, 0) }
 						end
 						for i = 1, n do
-							wall(tris, rows[i], rows[i + 1])
+							shaded(tris, rows[i], rows[i + 1], flow[layer](((i - 1) / n) ^ 0.8 * 1.15), flow[layer]((i / n) ^ 0.8 * 1.15))
 						end
 					end
 				end

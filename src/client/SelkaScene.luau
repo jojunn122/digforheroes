@@ -98,6 +98,7 @@ return function(Fx, part, FLOOR)
 	local clickFire, wallFire, spikes = {}, {}, {}
 	local cosmos, haze, pull, tail, rays, halo, streaks = {}, {}, {}, {}, {}, {}, {}
 	local strokes, echo, flames, sparks, chunks = {}, {}, {}, {}, {}
+	local spare, starFire, soot, dust, scars, embers = {}, {}, {}, {}, {}, {}
 	local lamps = {}
 	local sky
 	local meshed = false -- декорации собраны из сеток, а не из запасных брусков
@@ -173,12 +174,38 @@ return function(Fx, part, FLOOR)
 		end
 	end
 
+	-- ПЛАМЯ ПО ФАЗАМ. Язык листает десять фаз, двадцать в секунду. Детали общие: отлистал фазу, она свободна для других
+	local function snuff(o)
+		if o.h then
+			o.h:hide()
+			spare[o.name] = spare[o.name] or {}
+			table.insert(spare[o.name], o.h)
+			o.h, o.name = nil, nil
+		end
+	end
+	local function blaze(o, t, tr)
+		local name = o.kind .. o.v .. "_" .. (meshed and math.floor(t * 20 + o.beat) % Shapes.FLIP + 1 or 1)
+		if o.name ~= name then
+			snuff(o)
+			local free = spare[name]
+			o.h, o.name = free and table.remove(free) or new(name, o.color, NEON), name
+		end
+		o.h:paint(o.color)
+		o.h:alpha(tr or 0)
+		return o.h
+	end
+	-- новый язык: огонь или сила, у каждого своя форма и свой сдвиг по фазе
+	local function fire(kind, i, color, o)
+		o.kind, o.v, o.beat, o.color = "flame_" .. kind, i % Shapes.FLAMES + 1, i * 3.7, typeof(color) == "Color3" and color or hex(color)
+		return o
+	end
+
 	local function buildGround(r)
 		-- яма под плитами, над ней диск света: он виден только в щелях
 		pit = put(V(3, 96, 96), CF(FLOOR - V(0, 6.2, 0)) * ANG(0, 0, PI / 2), "07050C", SLATE, Enum.PartType.Cylinder)
 		front = put(V(0.05, 1, 1), HIDE, "FFE3FF", NEON, Enum.PartType.Cylinder)
 		disc = put(V(0.05, 1, 1), HIDE, "9A35FF", NEON, Enum.PartType.Cylinder)
-		valley = new("valley", "2B2736", SLATE)
+		valley = new("valley", "3C3654", SLATE)
 		valley:set(ORIGIN)
 		for i = 1, Shapes.SLABS do
 			local at = Shapes.ground[i]
@@ -191,14 +218,16 @@ return function(Fx, part, FLOOR)
 		-- базальтовые столбы по бокам. Те, что поближе, рассечены взмахом: пень, верхушка и светящийся шов
 		for i, at in Shapes.spots do
 			if not PHONE or i % 2 == 1 then
-				local hue, cut = mix(hex("2C2738"), hex("1D1928"), r:NextNumber()), meshed and Shapes.sliced[i]
-				local o = { cf = ORIGIN * CF(at[1], -2, at[2]) * ANG(0, i * 1.7, 0), size = V(at[3], at[4], at[3]), wide = at[3] }
+				local hue, cut = mix(hex("4A4268"), hex("322C4C"), r:NextNumber()), meshed and Shapes.sliced[i]
+				local o = { cf = ORIGIN * CF(at[1], -2, at[2]) * ANG(0, i * 1.7, 0), size = V(at[3], at[4], at[3]), wide = at[3], hue = hue, haze = clamp((V(at[1], 0, at[2]).Magnitude - 45) / 120, 0, 0.8) }
 				if cut then
 					o.low, o.top, o.seam = new("low" .. i, hue, BASALT), new("top" .. i, hue, BASALT), new("seam" .. i, "FFFFFF", NEON)
 					o.at, o.side, o.far = cut.at, at[1] < 0 and -1 or 1, V(at[1], 0, at[2]).Magnitude
 					o.down = V(o.side, -0.42, 0).Unit
 					o.top:set(o.cf, o.size)
-					o.dust = beam({ c0 = "8A78C0", add = 0.4 })
+					if not LOW then
+						o.puffs = { new("dust" .. i % 3 + 1, "6E5CA8", NEON), new("dust" .. (i + 1) % 3 + 1, "584A8C", NEON) }
+					end
 				else
 					o.low = new("basalt" .. i % 4 + 1, hue, BASALT)
 				end
@@ -230,11 +259,13 @@ return function(Fx, part, FLOOR)
 			{ "skull", V(0, 2.78, 0.12), 0, 0.92, "head" }, { "brow", V(0, 2.98, 0.5), 0, 0.92, "head" }, { "jaw", V(0, 2.52, 0.34), 0, 0.92, "head" },
 		}
 		for i, g in G do
-			golem[i] = { h = new("golem_" .. g[1], i % 2 == 0 and "6A6274" or "5C5468", SLATE), at = g[2], yaw = g[3], s = g[4], of = g[5], spin = Random.new(i):NextUnitVector() }
+			golem[i] = { h = new("golem_" .. g[1], i % 2 == 0 and "5A5070" or "4A4260", SLATE), at = g[2], yaw = g[3], s = g[4], of = g[5], spin = Random.new(i):NextUnitVector() }
 		end
 		-- глаза горят под бровью, на груди трещина с тем же светом
-		for _, e in { { V(-0.19, 2.82, 0.5), V(0.17, 0.08, 0.1), "head" }, { V(0.19, 2.82, 0.5), V(0.17, 0.08, 0.1), "head" }, { V(0.06, 2.0, 0.5), V(0.07, 0.42, 0.08), "body" }, { V(-0.08, 1.8, 0.49), V(0.06, 0.26, 0.08), "body" } } do
-			table.insert(golem, { p = put(V(1, 1, 1), HIDE, "B46BFF", NEON), at = e[1], size = e[2], of = e[3], yaw = 0, s = 1, spin = V(1, 0, 0) })
+		for _, e in { { V(-0.19, 2.82, 0.5), V(0.17, 0.08, 0.1), "head" }, { V(0.19, 2.82, 0.5), V(0.17, 0.08, 0.1), "head" }, { V(0.06, 2.0, 0.5), V(0.07, 0.42, 0.08), "body" }, { V(-0.08, 1.8, 0.49), V(0.06, 0.26, 0.08), "body" },
+			{ V(0.22, 2.12, 0.49), V(0.26, 0.06, 0.08), "body" }, { V(-0.24, 1.98, 0.5), V(0.22, 0.055, 0.08), "body" }, { V(-1.1, 2.35, 0.5), V(0.3, 0.06, 0.08), "body" }, { V(1.12, 2.4, 0.56), V(0.07, 0.34, 0.08), "body" },
+			{ V(1.4, 0.9, 0.66), V(0.3, 0.06, 0.08), "armR" }, { V(-1.34, 0.96, 0.62), V(0.06, 0.28, 0.08), "armL" }, { V(1.36, 1.7, 0.32), V(0.06, 0.4, 0.06), "armR" }, { V(-1.3, 1.7, 0.32), V(0.06, 0.34, 0.06), "armL" } } do
+			table.insert(golem, { p = put(V(1, 1, 1), HIDE, "C98AFF", NEON), at = e[1], size = e[2], of = e[3], yaw = 0, s = 1, spin = V(1, 0, 0) })
 		end
 	end
 
@@ -324,6 +355,8 @@ return function(Fx, part, FLOOR)
 		core = put(V(1, 1, 1), HIDE, "FF7A1E", NEON, Enum.PartType.Ball)
 		for i, d in Shapes.planet do
 			plates[i] = { h = new("plate" .. i, mix(hex("4A3230"), hex("2C1D22"), r:NextNumber()), SLATE), d = d, fly = r:NextNumber(0.42, 0.95), axis = r:NextUnitVector(), turn = r:NextNumber(0.25, 0.7), wait = r:NextNumber(0, 0.05) }
+			-- раскалённая изнанка: видна, когда корка лопнула
+			plates[i].hot = not LOW and new("plate" .. i, "FFB45A", NEON) or nil
 		end
 		-- хвост: три ровных слоя и тонкие струи вокруг, все строго назад
 		for i, o in { { 3.1, 14, "E0300E", 2.2 }, { 2.4, 11, "FF6A1A", 2.4 }, { 1.6, 8, "FFD890", 2 } } do
@@ -346,10 +379,10 @@ return function(Fx, part, FLOOR)
 		for i = 1, n do
 			local row = i % 3 -- 0 снаружи, 2 у самой корки
 			flames[i] = {
-				h = new("tongue" .. i % 5 + 1, ({ [0] = "C4240A", "FF5E12", "FFB23E" })[row], NEON), a = i / n * TAU * 5 + r:NextNumber(-0.2, 0.2), ring = ({ [0] = 0.94, 0.86, 0.74 })[row] + r:NextNumber(-0.05, 0.05),
+				a = i / n * TAU * 5 + r:NextNumber(-0.2, 0.2), ring = ({ [0] = 0.94, 0.86, 0.74 })[row] + r:NextNumber(-0.05, 0.05),
 				len = ({ [0] = 3.4, 2.5, 1.6 })[row] * r:NextNumber(0.8, 1.2), w = ({ [0] = 1.05, 1.1, 0.95 })[row] * r:NextNumber(0.8, 1.15), rate = r:NextNumber(1.05, 1.5), ph = i * 0.618,
 			}
-			flames[i].h:alpha(i % 3 == 0 and 0.3 or 0.12)
+			fire("f", i, ({ [0] = "FF4410", "FF8A22", "FFDA8A" })[row], flames[i])
 		end
 		for i = 1, LOW and 8 or 26 do
 			sparks[i] = { p = put(V(1, 1, 1), HIDE, i % 3 == 0 and "FFE6B0" or "FF9A3A", NEON), a = i * 2.4, ring = r:NextNumber(0.75, 1.5), rate = r:NextNumber(0.7, 1.2), ph = i * 0.618, z = r:NextNumber(0.03, 0.07) }
@@ -366,9 +399,12 @@ return function(Fx, part, FLOOR)
 		halo[3] = beam({ c0 = "FFFFFF", tr = fade(0, 0, 0) })
 		halo[4] = beam({ c0 = "FFB45A", tr = fade(0, 0, 0) })
 		-- лучи белого ядра
-		for i = 1, LOW and 9 or 18 do
-			local b = beam({ c0 = "FFFFFF", c1 = i % 3 == 0 and "FFC27A" or "FFF1D6", tr = fade(0.1, 0.45, 1), soft = false, z = 2 })
-			b.a, b.w, b.len, b.spin = i / (LOW and 9 or 18) * TAU + r:NextNumber(-0.12, 0.12), r:NextNumber(0.1, 0.42), r:NextNumber(2.6, 4.6), (i % 2 * 2 - 1) * r:NextNumber(0.03, 0.09)
+		local m = LOW and 12 or 28
+		for i = 1, m do
+			-- через один: широкий мягкий и тонкий резкий
+			local wide = i % 2 == 0
+			local b = beam({ c0 = "FFF6DC", c1 = wide and "FF9A3A" or "FFE0A0", tr = wide and fade(0.35, 0.6, 1) or fade(0, 0.25, 1), soft = false, z = 2 })
+			b.a, b.w, b.len, b.spin = i / m * TAU + r:NextNumber(-0.09, 0.09), wide and r:NextNumber(0.5, 0.95) or r:NextNumber(0.07, 0.2), r:NextNumber(3.4, 5.6), (i % 4 < 2 and 1 or -1) * r:NextNumber(0.03, 0.09)
 			rays[i] = b
 		end
 	end
@@ -381,9 +417,10 @@ return function(Fx, part, FLOOR)
 			local row = i % 3 -- 0 дальний, 1 средний, 2 ближний
 			local a = r:NextNumber(-1, 1)
 			clickFire[i] = {
-				h = new("tongue" .. i % 5 + 1, mix(hex(({ [0] = "2A0880", "5A12CC", "B422C4" })[row]), hex(({ [0] = "4A12C0", "8A22E0", "FF5AC0" })[row]), r:NextNumber()), NEON), x = a * (row == 0 and 21 or row == 1 and 15 or 9), z = ({ [0] = 15, 9.5, 5.5 })[row] + r:NextNumber(-1.5, 1.5) + a * a * 3,
-				s = ({ [0] = 44, 29, 13 })[row] * r:NextNumber(0.6, 1.15) * (1 - 0.35 * abs(a)), slim = 0.72, lean = -a * 0.42, yaw = r:NextNumber(-0.5, 0.5), wait = r:NextNumber(0, 0.05) + (row == 0 and 0.03 or 0), ph = k * 9,
+				x = a * (row == 0 and 21 or row == 1 and 15 or 9), z = ({ [0] = 15, 9.5, 5.5 })[row] + r:NextNumber(-1.5, 1.5) + a * a * 3,
+				s = ({ [0] = 44, 29, 13 })[row] * r:NextNumber(0.6, 1.15) * (1 - 0.35 * abs(a)), slim = 0.85, lean = -a * 0.42, yaw = r:NextNumber(-0.5, 0.5), wait = r:NextNumber(0, 0.05) + (row == 0 and 0.03 or 0), ph = k * 9,
 			}
+			fire("a", i, mix(hex(({ [0] = "4A1CE0", "8A2CFF", "FF8AE8" })[row]), hex(({ [0] = "6A2CFF", "C04CFF", "FFD0F6" })[row]), r:NextNumber()), clickFire[i])
 		end
 		-- СТЕНА ОГНЯ за планетой: три ряда и второй залп выше первого
 		for wave = 1, 2 do
@@ -391,13 +428,46 @@ return function(Fx, part, FLOOR)
 			for i = 1, m do
 				local row = i % 3
 				local a = ((i // 3) + 0.5 + r:NextNumber(-0.35, 0.35)) / (m // 3) * 2 - 1
-				table.insert(wallFire, {
-					h = new("tongue" .. i % 5 + 1, ({ [0] = "8E1206", "F2560E", "FFC23A" })[row], NEON), wave = wave, row = row,
+				table.insert(wallFire, fire("f", i, ({ [0] = "E8380C", "FF8C1E", "FFE9A0" })[row], {
+					wave = wave, row = row,
 					x = LAND.X + a * ({ [0] = 175, 150, 125 })[row], z = ({ [0] = -205, -182, -164 })[row] + r:NextNumber(-7, 7) + a * a * 46,
 					s = ({ [0] = 250, 178, 104 })[row] * r:NextNumber(0.72, 1.12) * (wave == 2 and 1.2 or 1) * (1 - 0.35 * a * a), lean = -a * 0.5, yaw = r:NextNumber(-0.4, 0.4),
 					wait = abs(a) * 0.06 + r:NextNumber(0, 0.03), ph = r:NextNumber(0, TAU),
-				})
+				}))
 			end
+		end
+		-- ЗВЕЗДА ОГНЯ: в миг взрыва языки бьют из-за планеты во все стороны и втягиваются
+		local m = not meshed and 5 or LOW and 9 or 19
+		for wave = 1, 2 do
+			for i = 1, m do
+				local a = -0.35 + (i - 0.5 + r:NextNumber(-0.3, 0.3)) / m * (PI + 0.7)
+				table.insert(starFire, fire("f", i, i % 2 == 0 and "FFFAE0" or i % 3 == 0 and "FFC24A" or "FFE48A", {
+					wave = wave, d = V(cos(a), sin(a), 0), s = R * r:NextNumber(1, 1.7) * (i % 3 == 0 and 1.5 or 1), z = -R * (0.35 + 0.12 * (i % 3)), wait = r:NextNumber(0, 0.03), w = r:NextNumber(0.9, 1.3),
+				}))
+			end
+		end
+		-- ДЫМ: чёрные клубы с огненным подбоем катятся от места удара в стороны и вверх
+		for i = 1, not meshed and 5 or LOW and 9 or 26 do
+			local a = (i % 2 * 2 - 1) * (0.5 + 1.25 * r:NextNumber() ^ 0.8) -- 0 к камере, больше: вбок и назад
+			local far = V(sin(a), 0, cos(a))
+			soot[i] = {
+				h = new("soot" .. i % 3 + 1, "FFFFFF", NEON), at = V(LAND.X, 0, LAND.Z) + far * r:NextNumber(34, 46), v = far * r:NextNumber(40, 150) + V(0, r:NextNumber(4, 34), 0), s = r:NextNumber(5, 12) * (0.6 + 0.6 * abs(sin(a))),
+				wave = i % 3 == 0 and 2 or 1, wait = r:NextNumber(0, 0.12), spin = r:NextNumber(-0.7, 0.7), turn = r:NextNumber(-0.5, 0.5),
+			}
+		end
+		-- пыль у ног героя: от взмаха и от щелчка
+		for i = 1, not meshed and 4 or LOW and 8 or 18 do
+			local a = i * 2.4 + r:NextNumber(-0.3, 0.3)
+			dust[i] = { h = new("dust" .. i % 3 + 1, "5E4E9C", NEON), d = V(cos(a), 0, sin(a)), far = r:NextNumber(5, 15), s = r:NextNumber(0.35, 0.95), wave = i % 2 + 1, wait = r:NextNumber(0, 0.05), spin = r:NextNumber(-2, 2) }
+		end
+		-- шрамы света на земле: их оставил взмах, на щелчке они вспыхивают ещё раз
+		for i = 1, LOW and 4 or 9 do
+			local a = i / (LOW and 4 or 9) * TAU + r:NextNumber(-0.2, 0.2)
+			scars[i] = { h = new("vein" .. i % 4 + 1, "C77BFF", NEON), at = CF(FLOOR + V(0, 0.13, 0)) * ANG(0, a, 0) * CF(0, 0, -2.4), len = r:NextNumber(8, 17), w = r:NextNumber(4, 7), wait = r:NextNumber(0, 0.05) }
+		end
+		-- ИСКРЫ в воздухе: сперва фиолетовые пылинки, потом рыжие угли, после взрыва летят мимо камеры
+		for i = 1, LOW and 18 or 60 do
+			embers[i] = { p = put(V(0.1, 0.1, 0.1), HIDE, "FFFFFF", NEON), x = r:NextNumber(-1, 1), y = r:NextNumber(), z = r:NextNumber(-1, 1), s = r:NextNumber(0.05, 0.13), ph = r:NextNumber(0, TAU), go = r:NextNumber(0.6, 1.4) }
 		end
 		-- тушь ударных кадров: мазки кистью, на каждый кадр ложатся заново
 		for i = 1, LOW and 14 or 34 do
@@ -436,11 +506,12 @@ return function(Fx, part, FLOOR)
 		end
 		wave = new("slashcore", "E8CCFF", NEON)
 		glint = new("glint", "FFFFFF", NEON)
-		for i = 1, LOW and 8 or 24 do
-			-- сила стягивается к рукояти: хвостатые полосы по спирали
-			local b = beam({ c0 = i % 3 == 0 and "FFB0F0" or "B04BFF", c1 = "6A1CE8", tr = fade(0, 0.3, 1), soft = false, seg = 6 })
-			b.a, b.y, b.far, b.wait, b.w = i * 2.4, r:NextNumber(-0.25, 1), r:NextNumber(5, 11), r:NextNumber(0, 0.42), r:NextNumber(0.1, 0.3)
-			pull[i] = b
+		for i = 1, LOW and 8 or 18 do
+			-- сила стягивается к рукояти: запятые закручиваются внутрь, каждая в своей плоскости
+			pull[i] = {
+				h = new("wisp" .. i % 3 + 1, i % 3 == 0 and "FFC2F4" or i % 3 == 1 and "B45CFF" or "8A4BFF", NEON), a = i * 2.4, far = r:NextNumber(4.5, 9), wait = (i - 1) / (LOW and 8 or 18) * 0.42,
+				tilt = ANG(PI / 2 + r:NextNumber(-0.5, 0.5), 0, 0) * ANG(0, r:NextNumber(-0.45, 0.45), 0), turn = r:NextNumber(2.6, 4),
+			}
 		end
 		for i = 1, LOW and 8 or 26 do
 			local z = r:NextNumber(0.06, 0.16)
@@ -461,7 +532,7 @@ return function(Fx, part, FLOOR)
 	function D.build(folder)
 		stage, meshed, sky, slash, slashcore = folder, Shapes.ready, nil, nil, nil
 		LOW = PHONE or not meshed
-		for _, list in { walls, slabs, rocks, columns, golem, plates, stars, shards, motes, boulders, veins, clickFire, wallFire, spikes, cosmos, haze, pull, tail, rays, halo, streaks, lamps, strokes, echo, flames, sparks, chunks } do
+		for _, list in { walls, slabs, rocks, columns, golem, plates, stars, shards, motes, boulders, veins, clickFire, wallFire, spikes, cosmos, haze, pull, tail, rays, halo, streaks, lamps, strokes, echo, flames, sparks, chunks, spare, starFire, soot, dust, scars, embers } do
 			table.clear(list)
 		end
 		seed = Random.new(41)
@@ -527,12 +598,13 @@ return function(Fx, part, FLOOR)
 			{ T.open + 0.04, V(-0.6, 1.8, 13.2), V(-1.2, 7, -12), 60, 0 },
 			{ T.open + 0.5, V(2.6, 1.5, 15), V(-1.6, 9.4, -12), 68, -0.02 },
 			-- камера отъезжает, угол сужается: герой той же величины, а планета за ним растёт
-			{ T.star, V(3.4, 1.5, 15.8), V(5.4, 10.4, -12), 66, 0 },
-			{ T.star + 1.2, V(3.6, 1.4, 17.2), V(5.2, 10, -12), 63, 0 },
-			{ T.dark, V(3.5, 1.35, 19), V(3.6, 8.4, -12), 56, 0 },
-			{ T.hit, V(3.4, 1.35, 19.6), V(2.8, 7.4, -12), 53, 0, true },
-			{ T.hit + 0.1, V(3.5, 1.4, 20.5), V(2.6, 7.4, -12), 58, 0.012 },
-			{ T.boom, V(3.6, 1.5, 20.9), V(2.6, 7.5, -12), 59, 0.02 },
+			{ T.star, V(5.6, 1.05, 11.6), V(4.7, 9.4, -12), 71, -0.035 },
+			{ T.star + 0.9, V(4.9, 0.95, 13), V(5.2, 9.5, -12), 68, -0.015 },
+			{ T.star + 1.7, V(4.1, 1.1, 15.4), V(4.6, 9, -12), 62.5, 0.008 },
+			{ T.dark, V(3.6, 1.3, 17.6), V(3.4, 8, -12), 56.5, 0.015 },
+			{ T.hit, V(3.4, 1.35, 18.2), V(2.7, 7.2, -12), 53.5, 0, true },
+			{ T.hit + 0.1, V(3.5, 1.4, 19.2), V(2.6, 7.3, -12), 58, 0.012 },
+			{ T.boom, V(3.6, 1.5, 19.7), V(2.6, 7.4, -12), 59, 0.02 },
 			{ T.boom + 0.14, V(4.2, 1.95, 22.4), V(2.6, 7.6, -12), 70, 0.045 },
 			{ T.again, V(4, 1.9, 21.4), V(2.5, 7.6, -12), 67, 0.005 },
 			{ T.again + 0.14, V(3.9, 2.4, 20.4), V(2.2, 7.8, -11), 70, -0.03 },
@@ -631,7 +703,7 @@ return function(Fx, part, FLOOR)
 			if o.h then
 				dye(o.h, fg)
 			else
-				o.p.Color = f and f.core or hex("B46BFF")
+				o.p.Color = f and f.core or hex("C98AFF")
 			end
 		end
 		n.mark.Enabled = f ~= nil and not f.bare
@@ -759,8 +831,9 @@ return function(Fx, part, FLOOR)
 		end
 		-- космос: разгорается, краснеет перед планетой, гаснет перед ударом
 		local red = ss(T.star + 1, T.dark - 0.1, t)
-		local dim = t < T.hit and 1 - 0.86 * ss(T.dark, T.dark + 0.22, t) or (0.28 + 1.3 * pulse(T.boom, 0.5, t) + 0.6 * pulse(T.again, 0.45, t)) * (1 - ss(T.burst, T.burst + 0.5, t))
-		local lit = t >= T.open and not inkOn and (1 + 0.9 * pulse(T.open, 0.5, t)) * dim or 0
+		local dim = t < T.hit and 1 - 0.86 * ss(T.dark, T.dark + 0.22, t) or (0.28 + 1.3 * pulse(T.boom, 0.5, t) + 0.6 * pulse(T.again, 0.45, t))
+		-- корка лопнула: космоса больше не видно, вокруг свет
+		local lit = t >= T.open and t < T.burst and not inkOn and (1 + 0.9 * pulse(T.open, 0.5, t)) * dim or 0
 		for _, b in cosmos do
 			if b.dust then
 				show(b, lit > 0.05)
@@ -800,7 +873,7 @@ return function(Fx, part, FLOOR)
 		if t >= T.open and t < T.hit then
 			wall = mix(mix(BLACK, hex("0A0626"), ss(T.open, T.star, t)), hex("2E0608"), red):Lerp(BLACK, 0.8 * ss(T.dark, T.dark + 0.2, t))
 		elseif t >= T.hit then
-			wall = mix(mix(hex("5A1206"), hex("2C0806"), ss(T.hit + 0.2, T.burst, t)), hex("C9A48A"), ss(T.burst, T.burst + 0.5, t))
+			wall = mix(mix(hex("5A1206"), hex("2C0806"), ss(T.hit + 0.2, T.burst, t)), hex("B4551C"), t >= T.burst and 1 or 0)
 			-- взрыв на миг освещает всё небо
 			wall = mix(wall, hex("FF9A3C"), 0.95 * pulse(T.boom, 0.45, t) + 0.5 * pulse(T.again, 0.4, t))
 		end
@@ -868,6 +941,25 @@ return function(Fx, part, FLOOR)
 		end
 		for _, o in rocks do
 			local p, a = o.at, 0
+			local close = 1 - ss(9, 17, o.at.Magnitude)
+			if close > 0 and t < T.open + 0.1 + o.wait then
+				local lift = close * (0.5 + 0.22 * o.up)
+				local v = t - T.cut
+				local out = o.at.Magnitude > 0.1 and (o.at * V(1, 0, 1)).Unit or V(1, 0, 0)
+				if v < 0 then
+					-- сила собирается: камни дрожат и всплывают, за миг до удара замирают
+					local q = min(t, T.glint)
+					p += V(0, lift * ss(0.12 + 0.2 * o.wait, 0.75, q) + 0.05 * sin(q * 17 + o.ph) * close, 0)
+					a = q * 1.6
+				else
+					local fall = max(0, lift + 5 * v - 26 * v * v)
+					p += V(0, fall, 0)
+					a = T.glint * 1.6 + 5 * min(v, 0.45)
+				end
+				p += out * (v > 0 and 4.5 * close * (1 - exp(-5 * v)) or 0)
+			elseif close > 0 then
+				p += (o.at * V(1, 0, 1)).Unit * 4.5 * close
+			end
 			if t > T.open + 0.1 + o.wait and t < T.boom then
 				local u = t - T.open - 0.1 - o.wait
 				local free = min(u, T.dark - T.open - 0.1 - o.wait)
@@ -905,17 +997,31 @@ return function(Fx, part, FLOOR)
 
 	-- СТОЛБЫ: волна взмаха прошла, на камне горит косой шов. Щелчок ножен, и верхушки поехали вниз: сперва чуть, потом всё быстрее
 	local function stepColumns(t, inkOn)
+		local red = ss(T.star + 1, T.dark - 0.1, t)
+		local air = mix(mix(hex("241C46"), hex("4A3C9C"), ss(T.open, T.star, t)), hex("8A2C24"), red)
+		if t >= T.hit then
+			air = mix(mix(hex("7A2E18"), hex("C8501C"), pulse(T.boom, 0.6, t) + 0.6 * pulse(T.again, 0.5, t)), hex("8A3E1A"), ss(T.burst, T.burst + 0.3, t))
+		else
+			air = mix(air, hex("06040C"), 0.9 * ss(T.dark, T.dark + 0.2, t))
+		end
 		for _, o in columns do
+			if not inkOn then
+				local c = mix(o.hue, air, o.haze)
+				o.low:paint(c)
+				if o.top then
+					o.top:paint(c)
+				end
+			end
 			if not o.top then
 				continue
 			end
 			local s = t - T.cut - 0.03 - o.far / 330
 			local u = t - T.click - 0.05 - o.far / 420
-			local glow = s > 0 and max(0.32, 1 - s / 0.5) * (1 - ss(0.4, 1.7, u)) or 0
-			glow = max(glow, u > 0 and pulse(0, 1.3, u) or 0)
+			local glow = s > 0 and max(0.24, 1 - s / 0.45) * (1 - ss(0.2, 1.1, u)) or 0
+			glow = max(glow, u > 0 and pulse(0, 0.7, u) or 0)
 			if glow > 0.02 and not inkOn then
 				o.seam:set(o.cf, o.size)
-				o.seam:paint(mix(hex("5A18D8"), WHITE, glow * 1.1 - 0.1))
+				o.seam:paint(mix(hex("5A18D8"), hex("F0D8FF"), glow * 1.5 - 0.5))
 				o.seam:alpha(math.floor((1 - min(1, glow * 1.6)) * 20) / 20)
 			else
 				o.seam:hide()
@@ -938,14 +1044,21 @@ return function(Fx, part, FLOOR)
 				local tilt = 0.75 * ss(0, hit * 1.25, over) + 0.1 * ss(0, 0.5, after)
 				local spot = FLOOR + o.at
 				o.top:set(CF(spot + o.down * slide - V(0, drop, 0)) * ANG(0, 0, -o.side * tilt) * CF(-spot) * o.cf, o.size)
-				-- упала: клуб пыли
-				local puff = after > 0 and after < 1.1 and not inkOn and (1 - after / 1.1) ^ 1.5 or 0
-				shine(o.dust, o.at * V(1, 0, 1) + V(o.side * slide, 5, 6), o.wide * (0.8 + 1.5 * (1 - exp(-3 * max(0, after)))), 0.5 * puff)
+				-- упала: клубы пыли
+				for j, h in o.puffs or {} do
+					local w = after - j * 0.06
+					if w > 0 and w < 1.3 and not inkOn then
+						local z = o.wide * (0.16 + 0.2 * (1 - exp(-5 * w))) * (1 - ss(0.35, 1.3, w))
+						h:set(CF(FLOOR + o.at * V(1, 0, 1) + V(o.side * slide + (j * 2 - 3) * o.wide * 0.4 * (1 - exp(-3 * w)), z * 0.7 + 2 * w, 8)) * ANG(0.5 * w, j * 2 + w, 0), z)
+					else
+						h:hide()
+					end
+				end
 			end
 		end
 	end
 
-	local function stepGolem(t)
+	local function stepGolem(t, inkOn)
 		local S = 5
 		local up = ss(T.star + 0.7, T.star + 1.5, t) -- поднял голову и повернулся к планете
 		local fear = ss(T.star + 1.1, T.dark, t) * (t < T.hit and 1 or 0)
@@ -955,6 +1068,13 @@ return function(Fx, part, FLOOR)
 		local flung, spin = Vector3.zero, 0
 		if u > 0 then
 			-- сносит мимо камеры справа от неё
+			if t > T.boom + 0.02 and not inkOn then
+				for i, o in golem do
+					if o.h then
+						o.h:paint(mix(hex(i % 2 == 0 and "D8622A" or "B04A24"), hex(i % 2 == 0 and "3A2A34" or "2E222C"), u / 0.3))
+					end
+				end
+			end
 			flung = V(-4 * u, 30 * u - 22 * u * u, 150 * u)
 			spin = u * 5
 			if u > 1.1 then
@@ -1000,6 +1120,9 @@ return function(Fx, part, FLOOR)
 			core.CFrame = HIDE
 			for _, o in plates do
 				o.h:hide()
+				if o.hot then
+					o.hot:hide()
+				end
 			end
 			for _, b in tail do
 				show(b, false)
@@ -1011,7 +1134,7 @@ return function(Fx, part, FLOOR)
 				show(b, false)
 			end
 			for _, o in flames do
-				o.h:hide()
+				snuff(o)
 			end
 			for _, o in sparks do
 				o.p.CFrame = HIDE
@@ -1046,8 +1169,21 @@ return function(Fx, part, FLOOR)
 				local out = r * o.fly * (1 - exp(-6.5 * u)) + r * 0.05 * u
 				local orbit = around(V(0.15, 1, 0.1).Unit, 0.16 * u)
 				local dir = orbit * (spin * o.d)
-				o.h:set(CF(FLOOR + c + dir * (r + out)) * orbit * around(o.axis, o.turn * (1 - exp(-5 * u)) + 0.35 * u) * spin * CF(-o.d * r), r * (1 - 0.12 * min(1, u * 4)))
+				local at, z = CF(FLOOR + c + dir * (r + out)) * orbit * around(o.axis, o.turn * (1 - exp(-5 * u)) + 0.35 * u) * spin * CF(-o.d * r), r * (1 - 0.12 * min(1, u * 4))
+				o.h:set(at, z)
+				if o.hot then
+					if inkOn then
+						o.hot:hide()
+					else
+						-- тот же кусок, чуть меньше и сдвинут к ядру: торцы и низ светятся
+						o.hot:set(at * CF(-o.d * z * 0.028), z * 0.995)
+						o.hot:paint(mix(hex("FFC46A"), hex("FF7A1E"), ss(0, 0.7, u)))
+					end
+				end
 			else
+				if o.hot then
+					o.hot:hide()
+				end
 				o.h:set(CF(FLOOR + c) * spin, r)
 			end
 		end
@@ -1069,24 +1205,26 @@ return function(Fx, part, FLOOR)
 		-- языки пламени: поток вдоль той же прямой
 		local X = FROM:Cross(V(0, 1, 0)).Unit
 		local Y = X:Cross(FROM)
-		local blaze = inkOn and 0 or on * (1 - dim) * (0.5 + 0.5 * ss(T.star + 0.6, T.dark - 0.2, t))
+		local heat = inkOn and 0 or on * (1 - dim) * (0.5 + 0.5 * ss(T.star + 0.6, T.dark - 0.2, t))
 		for _, o in flames do
-			if blaze > 0.02 then
+			if heat > 0.02 then
 				local q = (t * o.rate + o.ph) % 1
 				local a = o.a + 0.35 * q
-				local fat = sin(PI * q) ^ 0.75 * blaze + 1e-3
+				local fat = sin(PI * q) ^ 0.75 * heat + 1e-3
 				local side = X * cos(a) + Y * sin(a)
 				local across = side:Cross(FROM)
-				local from = c + side * (r * o.ring * (1 - 0.35 * q * q)) + FROM * (r * (-0.2 + 2.3 * q * q))
-				o.h:set(CFrame.fromMatrix(FLOOR + from, across, FROM, side), V(r * o.w * fat, r * o.len * (0.5 + q) * fat, r * o.w * fat))
+				-- корень языка лежит на самой корке или позади неё, поэтому пламя её не прорезает
+				local ring = o.ring * (1 - 0.35 * q * q)
+				local from = c + side * (r * ring) + FROM * (r * (math.sqrt(max(0, 1.3 - ring * ring)) + 2.1 * q * q))
+				blaze(o, t, 0.1):set(CFrame.fromMatrix(FLOOR + from, across, FROM, side), V(r * o.w * fat, r * o.len * (0.5 + q) * fat, r * o.w * fat))
 			else
-				o.h:hide()
+				snuff(o)
 			end
 		end
 		for _, o in sparks do
-			if blaze > 0.02 then
+			if heat > 0.02 then
 				local q = (t * o.rate + o.ph) % 1
-				local z = max(0.05, r * o.z * (1 - q) * min(1, q * 8) * blaze)
+				local z = max(0.05, r * o.z * (1 - q) * min(1, q * 8) * heat)
 				local spot = c + (X * cos(o.a) + Y * sin(o.a)) * (r * o.ring) + FROM * (r * (0.1 + 7 * q ^ 1.3))
 				o.p.Size, o.p.CFrame = V(z, z, z), CF(FLOOR + spot) * ANG(q * 9, o.a, 0)
 			else
@@ -1094,10 +1232,10 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		for _, o in chunks do
-			if blaze > 0.02 then
+			if heat > 0.02 then
 				local spot = c + (X * cos(o.a) + Y * sin(o.a)) * (r * o.ring) + FROM * (r * o.back)
-				o.h:set(CF(FLOOR + spot) * ANG(o.spin.X * t, o.spin.Y * t, o.spin.Z * t), r * o.z * min(1, blaze * 1.3))
-				lay(o.b, spot, spot + FROM * (r * 2.2), r * o.z * 0.9, r * o.z * 0.1, 0.9 * blaze)
+				o.h:set(CF(FLOOR + spot) * ANG(o.spin.X * t, o.spin.Y * t, o.spin.Z * t), r * o.z * min(1, heat * 1.3))
+				lay(o.b, spot, spot + FROM * (r * 2.2), r * o.z * 0.9, r * o.z * 0.1, 0.9 * heat)
 			else
 				o.h:hide()
 				show(o.b, false)
@@ -1115,15 +1253,16 @@ return function(Fx, part, FLOOR)
 			shine(halo[2], c, r * (3 + 3.4 * w), broke > 0 and 0.95 * w or 0)
 			shine(halo[3], c + (eye - c).Unit * r * 0.5, r * (2 + 1.4 * w), broke > 0 and 0.9 * w or 0)
 			-- взрыв: из-за планеты бьёт свет, гаснет плавно
-			local bang = max(t >= T.boom and exp(-8 * (t - T.boom)) or 0, t >= T.again + 0.034 and 0.55 * exp(-11 * (t - T.again)) or 0) * (1 - w)
-			shine(halo[4], c + (eye - c).Unit * r * 1.1, r * (4.6 + 4 * (1 - bang)), bang > 0.02 and 1.9 * bang or 0)
+			local bang = max(t >= T.boom and exp(-13 * (t - T.boom)) or 0, t >= T.again + 0.034 and 0.55 * exp(-11 * (t - T.again)) or 0) * (1 - w)
+			-- свет залпа стоит за планетой: она остаётся тёмной, горит её край
+			shine(halo[4], c - (eye - c).Unit * r * 0.2, r * (5.4 + 4 * (1 - bang)), bang > 0.02 and 1.8 * bang or 0)
 		end
 		for _, b in rays do
 			if broke > 0 then
 				local w = 1 - exp(-8 * broke)
 				local a = b.a + b.spin * broke
 				local d = V(cos(a), sin(a), -0.45)
-				lay(b, c + d * r * 0.3, c + d * r * b.len * (0.4 + 0.6 * w), r * 0.03, r * b.w * w, 0.75 * w * (0.85 + 0.15 * sin(t * 7 + b.a * 5)))
+				lay(b, c + d * r * 0.3, c + d * r * b.len * (0.4 + 0.6 * w), r * 0.03, r * b.w * w, 1.1 * w * (0.85 + 0.15 * sin(t * 7 + b.a * 5)))
 			else
 				show(b, false)
 			end
@@ -1133,14 +1272,96 @@ return function(Fx, part, FLOOR)
 	local function tongue(o, at, u, hold, gone, t)
 		-- язык выстреливает с перелётом, качается и сжимается
 		if u <= 0 or u >= hold + gone then
-			return o.h:hide()
+			return snuff(o)
 		end
 		-- вырывается за четверть секунды и дальше всё ещё медленно растёт: движение не останавливается
 		local grow = 1 - exp(-13 * u) + 0.12 * exp(-5 * u) * sin(min(PI, u * 11)) + 0.16 * u
 		local out = 1 - ss(hold, hold + gone, u)
 		local sway = 0.08 * sin(t * 5 + o.ph)
 		local s = o.s
-		o.h:set(at * ANG(0, o.yaw, 0) * ANG(0, 0, o.lean + sway), V(s * (o.slim or 1) * (0.55 + 0.45 * out) * (1.05 + 0.1 * sin(t * 6.5 + o.ph)), max(0.02, s * grow * (out + (1 - out) * 0.15) * (1 + 0.07 * sin(t * 8 + o.ph * 1.7))), s * 0.6 * out + 0.01))
+		blaze(o, t):set(at * ANG(0, o.yaw, 0) * ANG(0, 0, o.lean + sway), V(s * (o.slim or 1) * (0.55 + 0.45 * out) * (1.05 + 0.1 * sin(t * 6.5 + o.ph)), max(0.02, s * grow * (out + (1 - out) * 0.15) * (1 + 0.07 * sin(t * 8 + o.ph * 1.7))), s * 0.6 * out + 0.01))
+	end
+
+	local function stepSmoke(t, eye, inkOn)
+		for _, o in starFire do
+			local u = t - (o.wave == 1 and T.boom - 0.02 or T.again + 0.03) - o.wait
+			if u > 0 and u < 0.62 and not inkOn then
+				local k = (1 - exp(-15 * u)) * (1 + 0.5 * u) * (1 - ss(0.2, 0.62, u) ^ 1.4)
+				local w = o.s * o.w * (0.7 + 0.3 * k) * (1 - ss(0.3, 0.62, u) * 0.6)
+				local z = V(0, 0, 1)
+				blaze(o, t):set(CFrame.fromMatrix(FLOOR + LAND + o.d * (R * 0.72) + V(0, 0, o.z), o.d:Cross(z), o.d, z), V(w, max(0.05, o.s * 1.5 * k), w * 0.6))
+			else
+				snuff(o)
+			end
+		end
+		-- после вспышки ядра всё повисает
+		local held = t > T.burst and (t - T.burst) * 0.86 or 0
+		for _, o in soot do
+			local u = t - held - (o.wave == 1 and T.boom or T.again) - o.wait
+			if u > 0 and u < 1.34 and not inkOn then
+				local go = (1 - exp(-2.2 * u)) / 2.2
+				local z = o.s * (0.3 + 0.9 * (1 - exp(-4 * u)) + 0.22 * u) * (1 - ss(0.55, 1.35, u))
+				o.h:set(CF(FLOOR + o.at + o.v * go + V(0, z * 0.45 + 5 * u, 0)) * ANG(0, 0, o.spin * u) * ANG(0, o.turn, 0), z)
+			else
+				o.h:hide()
+			end
+		end
+		for _, o in dust do
+			local u = t - (o.wave == 2 and t >= T.click and T.click or T.cut) - o.wait
+			local big = t >= T.click and 1.5 or 1
+			if u > 0 and u < 0.5 and not inkOn then
+				local z = o.s * big * (0.35 + 1.1 * (1 - exp(-9 * u))) * (1 - ss(0.08, 0.5, u))
+				local at = V(0, 0, -0.3) + o.d * (1.8 + o.far * big * (1 - exp(-6.5 * u))) + V(0, z * 0.3 + 1.6 * u, 0)
+				-- у самой камеры клуб закрыл бы героя
+				z *= ss(3, 7, (at - eye).Magnitude) * ss(0.9, 0.5, (at * V(1, 0, 1)).Unit:Dot((eye * V(1, 0, 1)).Unit)) + 0.001
+				-- вытянут по ходу: видно, что его сдуло
+				o.h:set(CFrame.lookAt(FLOOR + at, FLOOR + at + o.d) * ANG(-0.25 - 0.9 * u, 0, o.spin * u), V(z, z * 0.8, z * (1.2 + 0.8 * exp(-5 * u))))
+				o.h:paint(mix(hex("C08CFF"), hex("6A52C0"), ss(0, 0.28, u)))
+			else
+				o.h:hide()
+			end
+		end
+		for _, o in scars do
+			local u, v = t - T.cut - 0.03 - o.wait, t - T.click - o.wait
+			local k = max(u > 0 and 0.35 + 0.65 * pulse(0, 0.6, u) or 0, v > 0 and pulse(0, 0.5, v) or 0) * (1 - ss(0.25, 0.8, v))
+			if k > 0.02 and not inkOn then
+				o.h:set(o.at, V(o.w * (0.3 + 0.7 * k), 0.12, o.len * (1 - exp(-16 * u))))
+				o.h:paint(mix(hex("2A0E70"), hex("C27AFF"), k * 1.2 - 0.2))
+			else
+				o.h:hide()
+			end
+		end
+	end
+	local function stepEmbers(t, eye, inkOn)
+		local red = ss(T.star + 0.8, T.dark - 0.2, t)
+		local up = 0.7 * t + 1.6 * max(0, t - T.open) + 1.5 * max(0, t - T.star - 0.8) ^ 2
+		local calm = (1 - ss(T.dark, T.dark + 0.25, t)) * ss(0, 0.5, t)
+		local fly = t - T.boom
+		if t > T.burst then
+			fly -= (t - T.burst) * 0.88 -- вспышка ядра: угли повисают
+		end
+		for i, o in embers do
+			local at, dir, z = nil, nil, 0
+			if inkOn then
+				z = 0
+			elseif t < T.hit then
+				local q = (o.y + up * o.go / 15) % 1
+				at = V(o.x * 20 + 0.7 * sin(t * 0.9 + o.ph), q * 15 - 0.4, o.z * 19 + 1)
+				z = o.s * sin(PI * q) ^ 0.6 * calm * (0.75 + 0.35 * sin(t * 6 + o.ph))
+			elseif fly > 0 then
+				local go = (1 - exp(-1.1 * fly * o.go)) / 1.1
+				local v = V(o.x * 62, 14 + 34 * o.y, 104 + 40 * o.z)
+				at = V(LAND.X + o.x * 58, 3 + 46 * o.y, -82 + 14 * o.z) + v * go - V(0, 9 * fly * fly, 0)
+				dir, z = v, o.s * 2.6 * min(1, fly * 8) * (0.8 + 0.3 * sin(t * 14 + o.ph))
+			end
+			if at and z > 0.012 and (at - eye).Magnitude > 2.6 then
+				o.p.Size = dir and V(z, z, z * (1.5 + 5 * exp(-1.6 * fly))) or V(z, z, z)
+				o.p.CFrame = dir and CFrame.lookAt(FLOOR + at, FLOOR + at + dir) or CF(FLOOR + at) * ANG(t * o.go, o.ph + t, 0)
+				o.p.Color = t < T.hit and mix(hex(i % 3 == 0 and "FFC8F6" or "A06BFF"), hex(i % 3 == 0 and "FFD08A" or "FF6A22"), red) or mix(hex("FFD27A"), hex(i % 3 == 0 and "FF5A1A" or "FF9A3A"), min(1, fly * 1.4))
+			else
+				o.p.CFrame = HIDE
+			end
+		end
 	end
 
 	local function stepFire(t, eye, inkOn)
@@ -1149,7 +1370,7 @@ return function(Fx, part, FLOOR)
 		end
 		for _, o in wallFire do
 			local u = t - (o.wave == 1 and T.boom - 0.1 or T.again - 0.02) - o.wait
-			tongue(o, CF(FLOOR + V(o.x, -2, o.z)), inkOn and 0 or u, o.wave == 1 and 0.75 or 0.95, 0.5, t)
+			tongue(o, CF(FLOOR + V(o.x, -2, o.z)), inkOn and 0 or u, (o.wave == 1 and 0.75 or 0.95) - o.wait - (o.wave == 2 and T.again - 0.02 + 0.95 - T.burst - 0.02 or 0), o.wave == 1 and 0.5 or 0.4, t)
 		end
 		for _, o in boulders do
 			local u = t - (o.wave == 1 and T.boom or T.again) - o.wait
@@ -1178,23 +1399,18 @@ return function(Fx, part, FLOOR)
 		local guard = hilt + V(-0.35, 0.05, -0.25)
 		n.guard = guard
 		-- ветер тянет плащ: после щелчка порыв, перед планетой всё сильнее
-		local wind = max(0.3 * ss(0, 0.6, t) * (t < T.glint and 1 or 0), 0.9 * pulse(T.cut, 0.5, t), 1.1 * pulse(T.click, 0.9, t), 0.75 * ss(T.star + 0.6, T.dark, t) * (1 - ss(T.dark, T.dark + 0.15, t)), 1.4 * pulse(T.boom, 1.4, t))
+		local wind = max(0.3 * ss(0, 0.6, t) * (t < T.glint and 1 or 0), 0.9 * pulse(T.cut, 0.5, t), 1.1 * pulse(T.click, 0.9, t), 0.95 * pulse(T.open, 0.9, t), 0.75 * ss(T.star + 0.6, T.dark, t) * (1 - ss(T.dark, T.dark + 0.15, t)), 1.4 * pulse(T.boom, 1.4, t), t > T.burst and 0.8 - 0.35 * ss(T.burst + 0.3, T.len, t) + 0.12 * sin(t * 5) or 0)
 		n.rig.gust = max(n.rig.gust or 0, wind)
 		-- сила стягивается к рукояти, за миг до удара всё гаснет
 		local still = min(t, T.glint)
-		for _, b in pull do
-			local u = (still - b.wait) / 0.46
-			if u > 0 and u < 1.25 and t < T.cut then
-				local function at(q)
-					q = clamp(q, 0, 1)
-					local d = b.far * (1 - q) ^ 1.3
-					local a = b.a + 2.4 * q
-					return hilt + V(cos(a) * d, b.y * d * 0.6 + 0.02 * d, sin(a) * d)
-				end
-				local head, back = at(u), at(u - 0.34)
-				lay(b, head, back, b.w * min(1, 1.6 - u), b.w * 0.2, (1 - ss(T.glint - 0.08, T.glint, t)) * 1.2)
+		for _, o in pull do
+			local u = (still - o.wait) / 0.44
+			if u > 0 and u < 1 and t < T.cut and not inkOn then
+				local d = o.far * (1 - u) ^ 1.5 + 0.35 * u
+				o.h:set(CF(FLOOR + hilt) * ANG(0, o.a, 0) * o.tilt * ANG(0, 0, o.turn * u * u), V(d, d, d * 1.2 + 0.3))
+				o.h:alpha(math.floor((1 - ss(0, 0.3, u)) * 12) / 12)
 			else
-				show(b, false)
+				o.h:hide()
 			end
 		end
 		for _, m in motes do
@@ -1378,9 +1594,11 @@ return function(Fx, part, FLOOR)
 		stepSky(t, eye, inkOn)
 		stepGround(t, inkOn)
 		stepColumns(t, inkOn)
-		stepGolem(t)
+		stepGolem(t, inkOn)
 		stepPlanet(t, eye, inkOn)
 		stepFire(t, eye, inkOn)
+		stepSmoke(t, eye, inkOn)
+		stepEmbers(t, eye, inkOn)
 		stepHero(n, t, inkOn)
 		stepLight(n, t)
 		drawInk(n, t)
