@@ -202,6 +202,19 @@ roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
 roblox.implementMethod("Trail", "Clear", function() end)
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
+-- теги ставит сама Lune (part:AddTag), а списка по тегу у неё нет: ищем среди блоков делянок, раз за шаг
+local tagged, taggedAt = nil, nil
+roblox.implementMethod("CollectionService", "GetTagged", function(_, name)
+	if taggedAt ~= E.now then
+		tagged, taggedAt = {}, E.now
+		local plots = E.game:GetService("Workspace"):FindFirstChild("Plots")
+		for _, plot in plots and plots:GetChildren() or {} do
+			local f = plot:FindFirstChild("Blocks")
+			for _, p in f and f:GetChildren() or {} do if p:HasTag(name) then table.insert(tagged, p) end end
+		end
+	end
+	return table.clone(tagged)
+end)
 local tws = {}
 roblox.implementMethod("TweenService", "Create", function(_, o, info, props)
 	return { Play = function()

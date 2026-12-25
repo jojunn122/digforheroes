@@ -185,8 +185,12 @@ function B.levelCost(id, l)
 	return math.ceil(20 * Heroes.ById[id].rarity ^ 1.3 * 1.11 ^ (l - 1))
 end
 
+-- ЧЕМ ГЛУБЖЕ, ТЕМ РЕЖЕ ДАНЖ (в смысле редкости). Удача растёт ровно от поверхности мира до ядра, с каждым миром ещё чуть выше.
+-- Вес редкости умножается на удачу^(редкость - 1). В мире 1 у поверхности Common 71%, Legendary 1%, у ядра 36% и 15%
+B.GateLuck = { top = 0.75, core = 1.8, world = 0.15 }
 function B.luck(world, y, lucky)
-	local l = 1 + 1.4 * (B.absDepth(world, y) / (Config.Layers * #Worlds.List)) ^ 0.8
+	local g = B.GateLuck
+	local l = g.top + (g.core - g.top) * math.clamp(y / Config.Layers, 0, 1) + g.world * (world - 1)
 	return lucky and l * 1.15 or l
 end
 

@@ -51,10 +51,10 @@
 
 - `src/shared`: данные и формулы. `Config`, `Heroes`, `Worlds`, `Relics`, `Balance`, `SkillShapes` (формы ударов), `Rig` (модели), `Titan` (тело, бисенто и позы Hodrek), `HodrekMesh` (его сетка, руками не правится: её пишет `assets/models/sea_emperor/to_luau.py`), `MeshKit` (собирает сетки в игре), `MeshBody` (надевает сетку на героя с `look.mesh`), `Crew` (герои с локтями и коленями: стойки, бег, удар ЛКМ, оружие в кисти), `Moves` (приёмы движения: доли удара, волна силы, следы, отставание), `Dances` (позы всех скиллов, кроме катсцен), `Life` (прыжок, приземление, боль, победа, выход), `Beast` (мобы, краб и колосс: движение и смерть), `Fmt` (числа).
 - `src/server`: `Main.server` (обработчики запросов), `Mine` (блоки), `Dungeon` (волны и босс), `Data` (сохранения).
-- `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока: удары, стойка, бег, прыжок), `Motion` (пыль и камера в такт движению), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `MoonScene`, `TsunamiScene`), `Drop` (всё, что лежит на земле, падает вместе с ней).
+- `src/client`: `Main.client` (управление, события), `Ui` (интерфейс), `Fx` (эффекты), `Cine` (камера и экран в ударах), `Inferno` (формы огня), `Magma` (магма Brannok), `Tide` (гравитация Selka), `Quake` (землетрясение, торнадо и волны Hodrek), `Avatar` (позы героев на скине игрока: удары, стойка, бег, прыжок), `Motion` (пыль и камера в такт движению), `Scene` (катсцена на отдельной сцене; декорации, камера и время у каждой ульты свои: `ForgeScene`, `MoonScene`, `TsunamiScene`), `Drop` (всё, что лежит на земле, падает вместе с ней), `Gates` (вход в данж под землёй: святилище с порталом).
 - `assets/fx`: картинки для эффектов, их рисует `tools/fx_textures.py`. Номера в Roblox лежат в `src/shared/Textures.luau`.
 - `tests`: имитация Roblox на Lune и бот.
-- `tools/film.py`: видео и раскадровка скилла без Studio, например `python3 tools/film.py Hodrek 1 папка/имя` (ещё `scene`, `model` и `sheet`). Внутри `tests/film.luau` и `tools/film.c`. Готовые видео в репозиторий не клади.
+- `tools/film.py`: видео и раскадровка скилла без Studio, например `python3 tools/film.py Hodrek 1 папка/имя` (ещё `scene`, `model`, `sheet` и `gate`: входы в данжи по редкостям). Внутри `tests/film.luau` и `tools/film.c`. Готовые видео в репозиторий не клади.
 - `tools/model`: 3D-модели героев. `model.py new|build|look Имя` делает из текста `src/shared/ИмяMesh.luau` и показывает героя с восьми сторон, `forms.sculta` (общие формы), `base` и `warden` (образцы).
 - `.claude/skills/hero-model`: порядок работы над моделью и все грабли. Просят сделать или поправить модель: сначала прочитай `SKILL.md` оттуда. Claude находит его сам, Codex открывает руками.
 - `.claude/skills/hero-animation`: как делать движения и ударные позы, готовые приёмы, оценки и грабли. Просят оживить героя, сделать удар или скилл: сначала прочитай `SKILL.md` оттуда.
@@ -97,6 +97,8 @@ rojo build -o DigForHeroes.rbxl
 lune run tests/rejoin.luau store
 lune run tests/rejoin.luau nostore
 lune run tests/rejoin.luau live
+lune run tests/gates.luau
+TOUCH=1 lune run tests/gates.luau
 lune run tests/heroes.luau
 lune run tests/sprites.luau
 lune run tests/burn.luau

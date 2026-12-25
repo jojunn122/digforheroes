@@ -174,11 +174,11 @@ tag.Parent = player:WaitForChild("PlayerGui")
 local function showTarget(b)
 	box.Adornee = b
 	tag.Adornee = b
-	tag.Enabled = b ~= nil
+	tag.Enabled = b ~= nil and not b:GetAttribute("gate") -- у данжа своя табличка
 	if b then
 		local ore = b:GetAttribute("ore")
 		local y = math.floor(b:GetAttribute("k") / (Config.Grid * Config.Grid))
-		tagText.Text = b:GetAttribute("gate") and "DUNGEON" or ore and Worlds.Ores[ore].name or y >= Config.Layers and "THE CORE" or Worlds.layerAt(state.world, y).name
+		tagText.Text = ore and Worlds.Ores[ore].name or y >= Config.Layers and "THE CORE" or Worlds.layerAt(state.world, y).name
 		tagText.TextColor3 = ore and Worlds.Ores[ore].color:Lerp(Color3.new(1, 1, 1), 0.55) or Color3.new(1, 1, 1)
 		tagFill.Size = UDim2.fromScale(b:GetAttribute("h") or 1, 1)
 	end
@@ -1130,8 +1130,8 @@ local function checkGate(root)
 	end
 	local b = blocks()
 	local near, dist
-	for _, p in b and b:GetChildren() or {} do
-		if p:GetAttribute("gate") then
+	for _, p in b and Fx.Gates.all() or {} do
+		if p.Parent == b then
 			local d = (p.Position - root.Position).Magnitude
 			if d < 11 and (not dist or d < dist) then
 				near, dist = p, d
@@ -1168,6 +1168,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepMobs(move)
 	stepNpcs(dt, cam)
 	stepLights(cam)
+	Fx.Gates.step(dt, cam.CFrame.Position)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило

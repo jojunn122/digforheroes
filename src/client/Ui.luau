@@ -873,7 +873,7 @@ function Ui.showGate(key, info, cb)
 	gateStroke.Color = rar.color
 	label(gate, "⚔️ DUNGEON", 34, off(0, 14), off(470, 42), nil, CENTER)
 	label(gate, rar.name, 40, off(0, 58), off(470, 46), rar.color, CENTER)
-	label(gate, "Beat the waves and the boss to free a " .. rar.name .. " hero!", 19, off(30, 108), off(410, 48), P.dim, CENTER)
+	label(gate, "Beat the boss to free a " .. rar.name .. " hero. Deeper dungeons are rarer!", 19, off(30, 108), off(410, 48), P.dim, CENTER)
 	local ok = info.power >= info.need * 0.8
 	label(gate, "Your power " .. fmt(info.power) .. "   ·   Recommended " .. fmt(info.need), 18, off(0, 158), off(470, 26), ok and P.green or P.red, CENTER)
 	button(gate, "ENTER", P.green, off(24, 200), off(262, 68), 34, function()

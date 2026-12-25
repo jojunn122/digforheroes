@@ -363,7 +363,8 @@ function Mine:floorAt(p)
 end
 function Mine:setWorld(world)
 	self.world = world
-	self.cells, self.parts, self.sinceGate = {}, {}, 0
+	self.cells, self.parts = {}, {}
+	self.gateYs = {} -- на каких слоях уже были данжи, и пройденные тоже
 	self.chambers, self.gotFirst = {}, false
 	if self.blocks then
 		self.blocks:Destroy()
@@ -496,6 +497,18 @@ function Mine:buildProps(w)
 	end
 end
 
+-- шанс данжа на слое y. Рядом по высоте уже есть другой: 0. Долго ни одного: в 5 раз больше
+function Mine:gateChance(y, lucky)
+	local near = y -- если данжей ещё не было, считаем от поверхности
+	for i, other in self.gateYs do
+		near = i == 1 and math.abs(other - y) or math.min(near, math.abs(other - y))
+	end
+	if y < 3 or (#self.gateYs > 0 and near < (lucky and Config.GateGapLucky or Config.GateGap)) then
+		return 0
+	end
+	return Config.GateChance * (lucky and 1.5 or 1) * (near > Config.GateFar and 5 or 1)
+end
+
 -- данные блока создаются только когда до него дошли
 function Mine:get(x, y, z)
 	if x < 0 or z < 0 or y < 0 or x >= N or z >= N or y > DEEP then
@@ -512,13 +525,12 @@ function Mine:get(x, y, z)
 	if y >= DEEP then
 		c.kind = "core"
 	else
-		self.sinceGate += 1
 		local cleared, lucky = self.hooks.gateInfo(self.player)
-		local chance = Config.GateChance * (lucky and 1.5 or 1)
-		local first = cleared == 0 and y >= 3 and not self.gotFirst
-		if (y >= 3 and (rng:NextNumber() < chance or self.sinceGate > Config.GatePity)) or (first and x > 2 and x < 6 and z > 2 and z < 6) then
-			self.sinceGate = 0
+		local chance = self:gateChance(y, lucky)
+		local first = cleared == 0 and not self.gotFirst and x > 2 and x < 6 and z > 2 and z < 6
+		if chance > 0 and (first or rng:NextNumber() < chance) then
 			self.gotFirst = true
+			table.insert(self.gateYs, y)
 			c.kind = "gate"
 			c.hero = Heroes.roll(rng, Balance.luck(self.world, y, lucky), cleared == 0 and 1 or Balance.maxRarity(self.world), self.world)
 		elseif rng:NextNumber() < 0.13 then
@@ -560,23 +572,14 @@ function Mine:reveal(x, y, z)
 		p = block(nil, Vector3.one * CELL, cf, w.core, Enum.Material.Neon)
 	elseif c.kind == "gate" then
 		local rar = Heroes.Rarities[c.hero.rarity]
-		p = block(nil, Vector3.one * CELL, cf, Color3.fromHex("17131F"), Enum.Material.Slate)
-		for axis = 1, 3 do
-			for _, a in { -1, 1 } do
-				for _, b in { -1, 1 } do
-					local e = CELL / 2 - 0.3
-					local size = axis == 1 and Vector3.new(CELL + 0.2, 0.8, 0.8) or axis == 2 and Vector3.new(0.8, CELL + 0.2, 0.8) or Vector3.new(0.8, 0.8, CELL + 0.2)
-					local off = axis == 1 and Vector3.new(0, a * e, b * e) or axis == 2 and Vector3.new(a * e, 0, b * e) or Vector3.new(a * e, b * e, 0)
-					local bar = block(p, size, cf + off, rar.color, Enum.Material.Neon)
-					bar.CanCollide, bar.CanQuery = false, false
-				end
-			end
-		end
+		-- сервер ставит простой камень нужного размера, а святилище с порталом рисует клиент (client/Gates)
+		p = block(nil, Vector3.one * CELL, cf, layer.color:Lerp(Color3.fromHex("17131F"), 0.45), Enum.Material.Slate)
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = rar.color, 26, 3
+		light.Color, light.Range, light.Brightness = rar.color, 22 + c.hero.rarity * 2, 2.4
 		light.Parent = p
 		local bb = Instance.new("BillboardGui")
 		bb.Size = UDim2.fromOffset(170, 54)
+		bb.StudsOffset = Vector3.new(0, 4.6, 0) -- над входом, а не поверх него
 		bb.AlwaysOnTop = true
 		bb.MaxDistance = 70
 		local t = Instance.new("TextLabel")
@@ -592,6 +595,8 @@ function Mine:reveal(x, y, z)
 		p:SetAttribute("gate", true)
 		p:SetAttribute("rarity", rar.name)
 		p:SetAttribute("rank", c.hero.rarity)
+		p:SetAttribute("open", self:openSides(c))
+		p:AddTag("Gate")
 	else
 		p = block(nil, Vector3.one * CELL, cf, shade(layer.color, self.rng:NextNumber(0.9, 1.08)), layer.mat)
 		if c.ore then
@@ -614,6 +619,18 @@ function Mine:reveal(x, y, z)
 	c.part = p
 end
 
+-- какие стороны блока уже открыты: сумма степеней двойки в порядке NEIGHBORS. По ней клиент рисует двери данжа
+function Mine:openSides(c)
+	local sum = 0
+	for i, d in NEIGHBORS do
+		local x, y, z = c.x + d[1], c.y + d[2], c.z + d[3]
+		if x >= 0 and z >= 0 and y >= 0 and x < N and z < N and self.cells[key(x, y, z)] == false then
+			sum += 2 ^ (i - 1)
+		end
+	end
+	return sum
+end
+
 function Mine:remove(c)
 	self.cells[c.k] = false
 	if c.part then
@@ -621,7 +638,12 @@ function Mine:remove(c)
 		c.part = nil
 	end
 	for _, d in NEIGHBORS do
-		self:reveal(c.x + d[1], c.y + d[2], c.z + d[3])
+		local x, y, z = c.x + d[1], c.y + d[2], c.z + d[3]
+		self:reveal(x, y, z)
+		local n = self:get(x, y, z)
+		if n and n.kind == "gate" and n.part then
+			n.part:SetAttribute("open", self:openSides(n))
+		end
 	end
 end
 

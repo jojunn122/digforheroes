@@ -329,6 +329,7 @@ local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
 -- падение на землю: лужи, огонь и трещины не висят в воздухе, когда блок под ними сломали
 local Drop = require(script.Parent.Drop)(Blade.kit)
 Fx.Drop = Drop
+Fx.Gates = require(script.Parent.Gates)(Fx, tween) -- входы в данжи под землёй
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
 local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
 local Magma = require(script.Parent.Magma)(Fx, part, tween, Blade)

@@ -1,6 +1,7 @@
 -- Записывает скилл или катсцену героя для рисования: lune run tests/film.luau Герой файл.bin что [от] [до]
 -- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
+-- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -152,7 +153,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" then buildGround() end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
@@ -191,6 +192,7 @@ local function record()
 	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
+	if WHAT == "gate" then table.insert(roots, ws.Gates) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
 	if cells[0] and not BLACK then table.insert(roots, ground) end
@@ -381,6 +383,38 @@ if WHAT == "model" or WHAT == "sheet" then
 		local far = EYE == "far" and 17 or 13
 		cam.CFrame = CF.lookAt(base + V3.new(math.sin(a) * far * k, 4.6 * k, -math.cos(a) * far * k), base + V3.new(0, (EYE == "far" and 4.2 or 3.3) * k, 0))
 	end) end
+elseif WHAT == "gate" then
+	-- яма в породе: пол, задняя стена и по камню между входами. Открыты перед, верх и правый бок
+	local ranks = {}
+	for r in (process.env.RANKS or "1,2,4,5,6"):gmatch("%d+") do table.insert(ranks, tonumber(r)) end
+	cells[0] = {}
+	local layer = C3.fromHex(process.env.ROCK or "8C7A5C")
+	local function rock(x, y, z)
+		local b = E.env.Instance.new("Part")
+		b.Size, b.CFrame, b.Color = V3.new(1, 1, 1) * CELL, CF.new(x * CELL, 1003 + y * CELL, z * CELL), layer:Lerp(C3.new(), 0.05 + 0.08 * ((x * 7 + z * 13 + y * 5) % 3))
+		b.Parent = ground
+	end
+	local n = #ranks
+	for x = -1, n * 2 do for z = -2, 2 do rock(x, -1, z) end; for y = 0, 1 do rock(x, y, -1) end end
+	local nest = ws
+	for _, name in { "Plots", "Plot1", "Blocks" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+	for i, r in ranks do
+		local p = E.env.Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Color = "B", V3.new(1, 1, 1) * CELL, CF.new((i - 1) * 2 * CELL, 1003, 0), layer:Lerp(C3.fromHex("17131F"), 0.45)
+		p:SetAttribute("rank", r); p:SetAttribute("open", 1 + (EYE == "below" and 4 or 8) + 16)
+		local l = E.env.Instance.new("PointLight"); l.Color, l.Range, l.Brightness, l.Parent = Heroes.Rarities[r].color, 22 + r * 2, 2.4, p
+		p:AddTag("Gate")
+		p.Parent = nest
+	end
+	feet = CF.lookAt(V3.new((n - 1) * CELL + 6, 1000, 7), V3.new((n - 1) * CELL + 6, 1000, 20))
+	cam.FieldOfView = 40
+	run(T0 or 0, T1 or 2, function(t)
+		local c = V3.new((n - 1) * CELL, 1003.4, 0)
+		local far = 12 + n * 8
+		local e = EYE == "top" and V3.new(4, far, far * 0.45) or EYE == "side" and V3.new(far * 0.75, 5, far * 0.75) or EYE == "front" and V3.new(0, 1.5, far) or EYE == "below" and V3.new(4, -far * 0.6, far * 0.7) or V3.new(far * 0.35, far * 0.42, far * 0.85)
+		cam.CFrame = CF.lookAt(c + e, c)
+		Fx.Gates.step(1 / 60, c)
+	end)
 elseif WHAT == "jab" then
 	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
