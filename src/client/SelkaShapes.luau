@@ -792,6 +792,36 @@ for v = 1, 3 do
 	end
 end
 
+-- ОГНЕННЫЙ КЛУБ: гроздь гранёных шаров. Во впадинах между ними пламя, снаружи тёмная остывшая корка
+for v = 1, 3 do
+	recipes["blast" .. v] = function()
+		local r = Random.new(730 + v)
+		local tris, balls = {}, { { V(0, 0, 0), 0.66 } }
+		for i = 1, 9 do
+			local a, up = i * 2.4 + r:NextNumber(-0.3, 0.3), r:NextNumber(-0.5, 0.75)
+			balls[i + 1] = { V(cos(a) * 0.72, up * 0.7, sin(a) * 0.5) * r:NextNumber(0.8, 1.12), r:NextNumber(0.34, 0.52) }
+		end
+		local heat = ramp3(Color3.fromHex("3A1012"), Color3.fromHex("E2440E"), Color3.fromHex("FFE08A"))
+		for _, b in balls do
+			local rough = {}
+			local function at(d)
+				local key = string.format("%.3f %.3f %.3f", d.X, d.Y, d.Z)
+				rough[key] = rough[key] or r:NextNumber(0.86, 1.1)
+				return b[1] + d * b[2] * rough[key]
+			end
+			-- цвет в вершинах: пятна жара мягкие
+			local function dye(p, d)
+				return heat(1.86 - 1.12 * p.Magnitude - 0.3 * d.Y)
+			end
+			for _, t in ICO do
+				local x, y, z = at(t[1]), at(t[2]), at(t[3])
+				table.insert(tris, { x, y, z, { dye(x, t[1]), dye(y, t[2]), dye(z, t[3]) } })
+			end
+		end
+		return { tris = tris, boxes = { { CF(), V(1.8, 1.6, 1.5), BALL }, { CF(0.6, 0.3, 0.3), V(1.1, 1, 1), BALL } } }
+	end
+end
+
 -- ВИХРЬ СИЛЫ: запятая, которая закручивается к рукояти. В плоскости XY, голова на радиусе 1, хвост дальше и тоньше
 for v = 1, 3 do
 	recipes["wisp" .. v] = function()

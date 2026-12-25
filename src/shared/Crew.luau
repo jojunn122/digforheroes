@@ -317,6 +317,38 @@ return function(Rig, tools)
 				J["fist" .. side] = J["fore" .. side] * CF(0, -WRIST * s, 0)
 			end
 		end
+		-- keys.tip(t): сила 0..1, где конец трости (в осях, где стоит герой), насколько левая ладонь легла поверх правой.
+		-- Трость стоит на земле, а рука сама доводит рукоять
+		local tk, spot, lk = 0, nil, 0
+		if d and d.keys.tip and not self.held and self.caneTip then
+			tk, spot, lk = d.keys.tip(d.t)
+		end
+		if tk > 0.01 then
+			local tip = (self.feetNow * CF(spot * s)).Position
+			local hold = (J.fistR * CF(0, -GRIP * s, 0)).Position
+			local dir = (tip - hold).Magnitude > 0.1 and (tip - hold).Unit or V(0, -1, 0)
+			-- под двумя ладонями трость стоит прямо перед ним, чуть от себя
+			dir = dir:Lerp(root.LookVector * 0.09 - root.UpVector, lk).Unit
+			for side, goal in { R = tip - dir * (self.caneTip + 0.3 * lk) * s, L = tip - dir * (self.caneTip + 0.66) * s } do
+				local w = side == "R" and tk or lk
+				if w > 0.01 then
+					local x = side == "L" and -1 or 1
+					-- обе ладони на трости: плечи сведены вперёд, иначе руки не достают до середины
+					local sh = J["arm" .. side].Position + (root.LookVector * 0.14 - root.RightVector * x * 0.2) * s * lk
+					local bend = J["fore" .. side].Position - sh
+					local palm = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, w)
+					local pole = bend:Lerp(root.RightVector * x - root.UpVector * 0.8 - root.LookVector * 0.2, side == "L" and lk or 0)
+					local elbow, hand = reach(sh, palm, ELBOW * s, (WRIST + GRIP) * s, pole)
+					local front = J["fore" .. side].LookVector:Lerp(root.LookVector * 0.6 + root.UpVector * 0.4 - root.RightVector * x * 0.4, side == "L" and lk or 0)
+					J["arm" .. side], J["fore" .. side] = boneAt(sh, elbow, front), boneAt(elbow, hand, front)
+					local fist = J["fore" .. side] * CF(0, -WRIST * s, 0)
+					J["fist" .. side] = side == "R" and gripAt(fist.Position, dir, J.foreR) or fist
+				end
+			end
+			self.tipAt, self.tipK = tip, tk
+		else
+			self.tipK = 0
+		end
 		-- G: где вещи на самом деле. У модели это её суставы, у скина игрока настоящие кисти, корпус и голова
 		local G = J
 		if self.bare and (self.reach or self.follow) then
@@ -959,7 +991,7 @@ return function(Rig, tools)
 		}
 	end
 	MAKE.selka = function(self)
-		self.iaiW = true
+		self.iaiW, self.caneTip = true, CANE
 		self.back, self.holdArm = true, "R"
 		blades(self, { R = "handR" })
 		local z = self.blades.R[1].Size.Z / 2
@@ -1015,6 +1047,14 @@ return function(Rig, tools)
 		if self.bare then
 			J.handR *= CF(0, 0, -THICK * s)
 			J.cane = J.handR
+		end
+		if (self.tipK or 0) > 0.01 then
+			-- конец трости ровно в своей точке: ладонь чуть скользит по рукояти, а не трость по земле
+			local at = J.handR.Position
+			local to = self.tipAt - at
+			local up = math.abs(to.Unit:Dot(J.handR.UpVector)) > 0.95 and J.root.LookVector or J.handR.UpVector
+			local cane = CFrame.lookAt(self.tipAt, self.tipAt + to, up) * CF(0, 0, CANE * s)
+			J.cane = J.cane:Lerp(cane, self.tipK)
 		end
 		self.mouthAt = (J.sheath * CF(0, 0, MOUTH * s)).Position -- устье ножен: отсюда выходит клинок
 		-- полы халата идут за коленями: передняя за той ногой, что впереди, задняя за той, что сзади

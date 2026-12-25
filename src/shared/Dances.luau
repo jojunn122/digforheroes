@@ -291,7 +291,7 @@ return function(Rig, tools)
 		local home = iai({ y = -0.05, z = -0.4, lean = 0.05, head = -0.16, tw = 0.16, wpL = -0.24, wyL = 2.2 })
 		-- шаг с тростью: конец трости идёт вместе с левой ногой
 		local cane = { yaw = PI, lean = 0.05, head = -0.12, aL = 0.05, oL = 0.16, eL = 0.35, iL = 0.2, aR = 0.42, oR = 0.16, eR = 0.62, iR = -0.1, wpR = -1.13, wyR = -0.12, sL = 0.06, sR = 0.06, heat = 0.4 }
-		local WAY, FROM = 1.7, -0.4
+		local FROM = T.from
 		local keys = {
 			K(0, with(low, { y = -0.6, lean = 0.42, lR = 0.95, kR = 0.95, tw = 0.36 })),
 			K(0.5, low, "glide"),
@@ -318,37 +318,92 @@ return function(Rig, tools)
 			K(T.star + 0.24, with(cane, { yaw = PI * 0.4, z = FROM, tw = 0.1, lL = 0.14, lR = -0.12, y = -0.04 })),
 			K(T.walk, with(cane, { z = FROM, y = -0.02 })),
 		}
-		for k = 1, 4 do
-			local t, left = T.walk + k * T.step, k % 2 == 1
-			local a, b = left and "L" or "R", left and "R" or "L"
-			-- перенос: вес на опорной ноге, тело поднялось и качнулось к ней, другое колено пошло вперёд
-			keys[#keys + 1] = K(t - T.step * 0.5, with(cane, {
-				z = FROM + WAY * (k - 0.5), y = 0.05, tw = left and 0.03 or -0.03, roll = left and -0.05 or 0.05, lean = 0.05, head = -0.13, ["l" .. a] = 0.44, ["k" .. a] = 0.85, ["l" .. b] = -0.06, ["k" .. b] = 0,
-				aR = left and 0.92 or 0.2, eR = left and 0.8 or 0.42, wpR = left and -0.9 or -1.36, aL = left and 0.14 or 0.02, eL = 0.42,
-			}))
-			-- ступил: таз опустился, противоположное плечо вперёд, левая рука ушла маятником
-			keys[#keys + 1] = K(t, with(cane, {
-				z = FROM + WAY * k, y = -0.1, tw = left and 0.2 or -0.17, roll = left and 0.025 or -0.025, lean = 0.09, head = -0.17, ["l" .. a] = 0.46, ["k" .. a] = 0.08, ["l" .. b] = -0.46, ["k" .. b] = 0.2, ["f" .. b] = 0.35,
-				aR = left and 0.74 or 0.24, eR = left and 0.36 or 0.6, wpR = left and -1.06 or -1.24, aL = left and -0.34 or 0.42, eL = left and 0.22 or 0.55, oL = 0.2,
-			}))
+		-- ПОХОДКА: тяжёлая и спокойная. Плечи катятся навстречу тазу, голова плывёт ровно, ступня встаёт и больше не скользит.
+		-- a: когда пошёл, D: шаг, n: сколько шагов, z0: откуда, way: длина шага, m: размах плеч, more: что не так, как обычно.
+		-- Первый шаг из стойки вдвое короче: опорная нога ещё не вынесена вперёд, и на полном шаге она бы проехала по земле
+		local function stride(a, D, n, z0, way, m, more)
+			for k = 1, n do
+				local left = k % 2 == 1
+				local A, B, x = left and "L" or "R", left and "R" or "L", left and 1 or -1
+				local first = k == 1
+				local function key(u, P)
+					local q = with(cane, { z = z0 + way * (first and u / 2 or k - 1.5 + u) })
+					for f, v in P do
+						q[f] = v
+					end
+					for f, v in more or {} do
+						q[f] = type(v) == "function" and v(k - 1 + u, x) or v
+					end
+					keys[#keys + 1] = K(a + D * (k - 1 + u), q)
+				end
+				-- вес принял: таз ниже всего, колено мягкое, задняя пятка отрывается
+				key(0.2, { y = -0.13, tw = -0.22 * m * x, roll = -0.055 * m * x, lean = 0.075, head = -0.15, ["l" .. B] = first and -0.09 or 0.3, ["k" .. B] = first and 0.08 or 0.2, ["l" .. A] = first and -0.05 or -0.4, ["k" .. A] = first and 0.4 or 0.66, ["f" .. A] = 0.5, aL = -0.3 * x + 0.04, eL = 0.4, oL = 0.2 })
+				-- прошёл над опорной ногой: выше всего, чуть откинулся, плечо опорной стороны просело
+				key(0.5, { y = 0.045, tw = -0.02 * x, roll = -0.075 * m * x, lean = 0.015, head = -0.11, ["l" .. B] = first and -0.23 or 0, ["k" .. B] = 0, ["l" .. A] = 0.2, ["k" .. A] = 1.02, ["f" .. A] = 0.25, aL = 0.02, eL = 0.36 })
+				-- колено впереди, голень летит вперёд, таз поехал за ней
+				key(0.79, { y = 0.015, tw = 0.16 * m * x, roll = -0.03 * m * x, lean = 0.04, head = -0.13, ["l" .. B] = first and -0.36 or -0.28, ["k" .. B] = 0.03, ["f" .. B] = 0.12, ["l" .. A] = 0.53, ["k" .. A] = 0.46, ["f" .. A] = -0.16, aL = -0.24 * x, eL = 0.32 })
+				-- ступил
+				key(1, { y = -0.085, tw = 0.25 * m * x, roll = 0.02 * m * x, lean = 0.07, head = -0.15, ["l" .. A] = 0.46, ["k" .. A] = 0.06, ["l" .. B] = -0.46, ["k" .. B] = 0.2, ["f" .. B] = 0.35, aL = -0.36 * x + 0.03, eL = 0.36 })
+			end
+			return z0 + way * (n - 0.5)
 		end
-		local z = FROM + WAY * 4
+		local z = stride(T.walk, T.step, 4, FROM, T.way, 0.85)
+		z += T.way / 2
 		local still = with(cane, { z = z, y = -0.03, lL = 0.02, lR = -0.02 })
-		-- конец: стоит прямо, трость чуть впереди, лишнего не делает
-		local last = with(still, { lean = 0.03, head = -0.08, tw = -0.08, aR = 0.5, oR = 0.08, aL = 0, oL = 0.2, heat = 0.7 })
 		for _, k in {
-			K(T.dark + 0.28, still, "slow"),
+			-- приставил заднюю ногу
+			K(T.dark + 0.15, with(still, { z = z - T.way * 0.2, y = 0, lean = 0.04, lR = 0.18, kR = 0.04, lL = -0.12, kL = 0.62, fL = 0.2 })),
+			K(T.dark + 0.3, still, "slow"),
 			K(T.boom, still, "hold"),
 			-- взрыв толкает в спину: качнулся и выпрямился, не обернулся
 			K(T.boom + 0.2, with(still, { y = -0.12, lean = 0.2, head = -0.22, lL = 0.2, lR = -0.22, aL = 0.35, oL = 0.35 }), "out"),
 			K(T.again + 0.4, with(still, { lean = 0.02 }), "glide"),
-			K(T.near + 0.25, last, "slow"),
-			K(T.len + 0.5, with(last, { lean = 0.02, head = -0.06 }), "hold"),
+			K(T.burst, with(still, { lean = 0.02, head = -0.09 }), "slow"),
+			K(T.go, with(still, { y = -0.05, lean = 0.05, tw = 0.03, head = -0.13 })),
 		} do
 			keys[#keys + 1] = k
 		end
+		-- ВЫХОДИТ ИЗ СВЕТА: шаг медленнее и шире в плечах, левая рука идёт низко и далеко
+		local tuck = { heat = 0.8, oL = 0.34, iL = 0.1 }
+		z = stride(T.go, T.stride, 3, z, T.way2, 1.25, tuck)
+		-- приставил ногу, поднял трость перед собой, левая ладонь легла сверху
+		local lord = with(cane, { z = z + T.way2 * 0.5, y = -0.02, lean = 0.02, head = -0.06, tw = 0, lL = 0.03, lR = -0.03, sL = 0.13, sR = 0.13, aR = 0.75, oR = -0.1, eR = 1.0, iR = 0.4, aL = 0.75, oL = -0.1, eL = 1.0, iL = 0.4, heat = 1 })
+		for _, k in {
+			K(T.go + T.stride * 3.45, with(lord, { z = z + T.way2 * 0.42, y = 0.03, lean = -0.01, tw = 0.08, lL = 0.12, lR = 0.1, kR = 0.5, fR = 0.2 })),
+			K(T.crush - 0.1, with(lord, { y = 0.05, lean = -0.05, head = 0.0 })),
+			-- последний удар: весь вес ушёл в трость
+			K(T.crush, with(lord, { y = -0.22, lean = 0.2, head = -0.2 }), "snap"),
+			K(T.crush + 0.09, with(lord, { y = -0.23, lean = 0.21, head = -0.2 }), "hold"),
+			K(T.crush + 0.5, with(lord, { y = -0.06, lean = 0.08, head = -0.02 }), "glide"),
+			K(T.len + 0.5, with(lord, { y = -0.05, lean = 0.08, head = -0.01 }), "hold"),
+		} do
+			keys[#keys + 1] = k
+		end
+		-- конец трости: стоит на земле, пока тело проходит мимо, потом коротко взлетает и бьёт в новую точку
+		local function soft(u)
+			u = math.clamp(u, 0, 1)
+			return u * u * (3 - 2 * u)
+		end
+		local function tip(t)
+			local on = soft((t - T.star - 0.1) / 0.42)
+			if on <= 0 then
+				return 0
+			end
+			local was, now = T.cane[1], T.cane[1]
+			for _, c in T.cane do
+				if t >= c[1] then
+					was, now = now, c
+				end
+			end
+			local u = math.clamp((t - now[1]) / (now[2] - now[1]), 0, 1)
+			local go = soft(u / 0.94)
+			-- поднимается плавно, падает быстро: слышен удар
+			local up = u < 0.62 and soft(u / 0.62) or 1 - ((u - 0.62) / 0.38) ^ 2
+			local lk = soft((t - T.go - T.stride * 3.3) / (T.crush - 0.12 - T.go - T.stride * 3.3))
+			return on, V(was[3] + (now[3] - was[3]) * go, u < 1 and now[6] * up or 0, was[4] + (now[4] - was[4]) * go), lk
+		end
 		return dance({
-			chain = "arm", hit = T.cut, tool = "blade", quiet = true, hits = { { T.click, 0.05, 1.6 }, { T.boom, 0.1, 1.2 }, { T.again, 0.1, 1 } },
+			chain = "arm", hit = T.cut, tool = "blade", quiet = true, hits = { { T.click, 0.05, 1.6 }, { T.boom, 0.1, 1.2 }, { T.again, 0.1, 1 }, { T.crush, 0.09, 0.45 } }, tip = tip,
 			hold = { { 0, T.cut - 0.03, "iai", 0, 0.045 }, { T.cut - 0.03, T.face + 0.16, "draw" }, { T.face + 0.16, T.star + 0.16, "iai", 0.32 } },
 		}, keys)
 	end

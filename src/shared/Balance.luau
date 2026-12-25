@@ -105,7 +105,7 @@ B.TsunamiSafe = 2.2
 -- сколько секунд после последнего удара герой неуязвим (для скиллов из SkillShapes.Finale)
 B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe }
 -- катсцена длиннее удара: столько секунд после последнего удара герой неуязвим, пока она идёт. Пропустил её: остаётся SafeAfter
-B.SceneSafe = { moonfall = 7.6 }
+B.SceneSafe = { moonfall = 10.8 }
 
 for id, list in B.HeroSkills do
 	for i, numbers in list do

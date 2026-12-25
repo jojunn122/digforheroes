@@ -138,7 +138,7 @@ if MODE == "fx" then
 		return k
 	end
 	local wavy = 0
-	while Fx.Scene.active and E.now - t0 < 18 do
+	while Fx.Scene.active and E.now - t0 < 21 do
 		tick(1 / 60)
 		wavy = math.max(wavy, bent())
 		most = math.max(most, onStage())
@@ -153,7 +153,7 @@ if MODE == "fx" then
 	check(string.format("scene: wind bends %d points of the sky%s, flat at the end", wavy, still and " (phone: none)" or ""), (wavy > 300) == not still and bent() == 0)
 	check("scene over: light back", sameDay())
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (13-15)", len), len >= 13 and len <= 15)
+	check(string.format("scene lasts %.1f s (16-18.5)", len), len >= 16 and len <= 18.5)
 	check(string.format("scene: most visible parts %d of %d, stage too", most, LIMIT), most > 100 and most <= LIMIT)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
@@ -255,7 +255,7 @@ else
 		check("moonfall: skipped early, stands until the last hit", hum.WalkSpeed == 0)
 		run(3.4)
 		check("moonfall: skipped early, all 7 hits (" .. #log .. "), then walks", #log == 7 and hum.WalkSpeed == B.WalkSpeed)
-		run(56); C2S:FireServer("skill", 4, spot); run(15.5)
+		run(56); C2S:FireServer("skill", 4, spot); run(18.5)
 		check("moonfall: no word from the client, the server lets go by itself", hum.WalkSpeed == B.WalkSpeed)
 		run(56)
 		local made; local new0 = Dungeon.new
@@ -327,7 +327,7 @@ else
 		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5008)
 		check("the copy has hair in place", double and (double.Hair.Handle.CFrame.Position - double.Head.CFrame.Position).Magnitude < 1.2)
 		check("the hero stands while the scene is on", hum.WalkSpeed == 0)
-		-- пропуск на 8.5 с: удары уже прошли, а сам сервер отпустил бы героя только в 14.6
+		-- пропуск на 8.5 с: удары уже прошли, а сам сервер отпустил бы героя только в 18
 		run(5.5)
 		check("before the skip he still stands", Fx.Scene.active and hum.WalkSpeed == 0)
 		Fx.Scene.skip(); run(0.4)
