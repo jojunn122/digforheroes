@@ -5,7 +5,7 @@
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
-local KITS = { FxForms = require(Shared.FxFormsMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxBall = require(Shared.FxBallMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh), FxTwister = require(Shared.FxTwisterMesh), FxRoller = require(Shared.FxRollerMesh), FxGush = require(Shared.FxGushMesh), FxSurf = require(Shared.FxSurfMesh) }
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxBall = require(Shared.FxBallMesh), FxSky = require(Shared.FxSkyMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh), FxTwister = require(Shared.FxTwisterMesh), FxRoller = require(Shared.FxRollerMesh), FxGush = require(Shared.FxGushMesh), FxSurf = require(Shared.FxSurfMesh) }
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do

@@ -134,7 +134,7 @@ end
 
 local function below(root)
 	-- на летающей скале до земли дальше
-	return blockOf(cast(root.Position, Vector3.new(0, -14 - Fx.Tide.height(rigs[player] and rigs[player].rig), 0)))
+	return blockOf(cast(root.Position, Vector3.new(0, -14, 0)))
 end
 
 -- куда целимся: мышь, а если она не на блоке, то под ноги
@@ -246,15 +246,6 @@ local function skill(i)
 	local hero = Heroes.ById[state.equipped]
 	if not root or not hero or not hero.skills[i] then
 		return
-	end
-	-- Drifting Skerry: второе нажатие роняет скалу. Остальное в воздухе ждёт, работает только бросок глыбы
-	if Fx.Tide.riding(rigs[player] and rigs[player].rig) then
-		if hero.skills[i].kind == "skerry" then
-			send("skill", i, root.Position)
-		end
-		if hero.skills[i].kind ~= "shoal" then
-			return
-		end
 	end
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
@@ -372,32 +363,10 @@ local function bindSkin(r, ch)
 	end
 end
 -- земля под ступнями скина. Высоту скалы сюда не считаем: персонаж уже поднят вместе с ней
--- обычная высота корня. Рост скина может прийти позже персонажа, поэтому запоминаем её только в начале полёта
-local function hipOf(hum)
-	return hum:GetAttribute("Hip0") or hum.HipHeight
-end
 local function feetOf(root, hum)
-	local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hipOf(hum)
+	local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight
 	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
 end
--- свой персонаж держится выше земли, пока под ним скала
-local function stepRide(hum, rig)
-	if not hum then
-		return
-	end
-	local up, base = Fx.Tide.height(rig), hum:GetAttribute("Hip0")
-	if up > 0.01 then
-		if not base then
-			base = hum.HipHeight
-			hum:SetAttribute("Hip0", base)
-		end
-		hum.HipHeight = base + up
-	elseif base then
-		hum.HipHeight = base
-		hum:SetAttribute("Hip0", nil)
-	end
-end
-
 local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateType.Climbing] = true, [Enum.HumanoidStateType.Seated] = true, [Enum.HumanoidStateType.Dead] = true, [Enum.HumanoidStateType.Ragdoll] = true, [Enum.HumanoidStateType.Physics] = true }
 local function stepPlayers(dt, cam)
 	for _, p in Players:GetPlayers() do
@@ -446,7 +415,6 @@ local function stepPlayers(dt, cam)
 				bindSkin(r, p.Character)
 			end
 			if p == player then
-				stepRide(hum, r.rig)
 				-- в модели великана камера смотрит выше, иначе видно только спину
 				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1), 0)
 				if hum.CameraOffset ~= up then
@@ -768,6 +736,14 @@ local function stepMobs(dt)
 			end
 		end
 		local cfs = m.rig:step(dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0)
+		-- Leaden Sky: небо вжимает моба в пол, крупного и босса чуть-чуть
+		local w = Fx.Tide.weight(m.pos) * ((m.boss or m.rig.scale >= 1.6) and 0.25 or 1)
+		if w > 0.01 then
+			for i, c in cfs do
+				local d = c.Position - m.pos
+				cfs[i] = CFrame.new(m.pos + Vector3.new(d.X * (1 + 0.22 * w), d.Y * (1 - 0.6 * w), d.Z * (1 + 0.22 * w))) * c.Rotation
+			end
+		end
 		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
@@ -853,16 +829,6 @@ local function stepDash(root)
 	end
 	if over then
 		dash = nil
-	end
-end
--- скала пошла вниз (r: радиус удара) или пропала без удара (false)
-function on.ride(userId, r)
-	local p = Players:GetPlayerByUserId(userId)
-	local rig = p and rigs[p] and rigs[p].rig
-	if rig and r then
-		Fx.Tide.drop(rig, r)
-	elseif rig then
-		Fx.Tide.cancel(rig)
 	end
 end
 -- другой игрок ведёт очередь семян
@@ -1187,15 +1153,8 @@ RunService.RenderStepped:Connect(function(dt)
 	if not state then
 		return
 	end
-	local air
-	if Fx.Tide.riding(rigs[player] and rigs[player].rig) then
-		for i, sk in Heroes.ById[state.equipped].skills do
-			air = sk.kind == "skerry" and i or air
-		end
-	end
-	Ui.setDrop(air)
 	for i = 1, #cds do
-		Ui.setCooldown(i, i == air and 0 or (cds[i] - os.clock()) / cdLen[i])
+		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
 	end
 	if holding or auto then
 		hit(nil, holding and not Ui.hitButton)

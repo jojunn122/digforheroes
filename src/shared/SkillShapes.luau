@@ -8,7 +8,7 @@ S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "ga
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
 	bonfire = "fire", cyclone = "fire", suns = "fire",
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
-	needles = "tide", shoal = "tide", skerry = "tide", moonfall = "tide",
+	needles = "tide", shoal = "tide", leaden = "tide", moonfall = "tide",
 	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake" }
 local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
 
@@ -364,13 +364,20 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		table.insert(out, { a = c, off = Vector3.zero, r = radius, t = 0, m = 1 / (1 + big), pull = o.pull, gather = true, d = flat(d), box = wide, square = o.square })
 		table.insert(out, { a = c, off = Vector3.zero, r = o.boom or radius * 1.15, go = S.ShoalHold, t = S.ShoalHold + S.ShoalFly, m = big / (1 + big), boom = true, d = flat(d), box = wide, square = o.square, sink = wide and true or nil })
-	elseif kind == "skerry" then
-		-- скала вырывается из земли под героем, потом падает. У живого игрока место и время падения решает сервер (второе нажатие),
-		-- здесь стоит самый поздний срок. Босс (hold) летит hold секунд и падает в target
-		local base = origin - Vector3.new(0, 2.5, 0)
-		local big = o.landM or 4
-		table.insert(out, { a = base, r = o.rise or radius * 0.55, t = 0, m = 1 / (1 + big), torn = true })
-		table.insert(out, { a = o.hold and target or base, r = radius, t = o.hold or S.RideMax, m = big / (1 + big), ride = true })
+	elseif kind == "leaden" then
+		-- небо давит на одно место три раза (press = номер), последний раз самый сильный. disc: сколько блоков в ширину берёт круг,
+		-- каждый удар бьёт верхний целый блок каждого столбика (Mine:columns). pin: столько секунд мелкий моб лежит, вжатый в пол
+		local d = target - origin
+		local far = len or 26
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local big = o.lastM or 3
+		if o.disc then
+			c += flat(d) * 0.4
+		end
+		for i, t in S.LeadenAt do
+			local last = i == #S.LeadenAt
+			table.insert(out, { a = c, r = radius, t = t, m = (last and big or 1) / (#S.LeadenAt - 1 + big), press = i, last = last, disc = o.disc, pin = o.pin, d = flat(d) })
+		end
 	elseif kind == "moonfall" then
 		-- 4 шага: волна от каждого шире прошлой (step = номер), разрез по линии, потом луна и волна от неё
 		local base = origin - Vector3.new(0, 2.5, 0)
@@ -469,15 +476,15 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or kind == "moonfall" and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "skerry" and 0.5 or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
@@ -506,7 +513,8 @@ S.NeedlePush = S.NeedleSeal + 0.2 -- тяжесть наваливается в�
 S.NeedleShut = S.NeedleSeal + 0.55 -- щелчок ножен: удар закончен, всё рассыпается (только вид)
 S.ShoalHold, S.ShoalFly = 1.2, 0.3 -- камни сбиваются в куб и сжимаются, куб падает
 S.ShoalCrush = { 0.36, 0.56, 0.76, 0.95 } -- доли ShoalHold: когда ком смяло в куб и три рывка сжатия. На каждом клинок глубже входит в трость, последний и есть щелчок: куб падает сразу
-S.RideMax, S.RideFall, S.RideHigh = 9, 0.3, 11 -- сколько можно летать на скале, сколько она падает, высота полёта
+-- Leaden Sky: замах, три удара неба, второй толчок после последнего и когда земля отпускает (два последних только вид)
+S.LeadenWind, S.LeadenAt, S.LeadenPush, S.LeadenFree = 0.75, { 0, 0.5, 1.3 }, 0.2, 0.75
 S.MoonWind = 0.95 -- от нажатия до первого шага (начало катсцены)
 S.MoonStep = 0.62 -- шаг ритма: удары ног
 S.MoonDraw, S.MoonCut, S.MoonSheath = 2.7, 3.45, 4.35 -- меч появился в поднятой руке, разрез, меч убран
@@ -721,6 +729,31 @@ function S.pull(shapes, m, boss)
 		end
 	end
 	return nil
+end
+
+-- небо вжало мелкого моба в пол: сколько секунд он лежит, или nil. Босса и крупных не держит
+function S.pin(shapes, m, boss)
+	if m ~= boss and m.scale < 1.6 then
+		for _, sh in shapes do
+			if sh.pin and S.hits({ sh }, m.pos, 1.5 * m.scale, true) then
+				return sh.pin
+			end
+		end
+	end
+	return nil
+end
+
+-- КРУГ ИЗ БЛОКОВ шириной n: сдвиги столбиков от середины { x, z }. 5 это квадрат без четырёх углов
+function S.disc(n)
+	local out, half = {}, n // 2
+	for x = -half, half do
+		for z = -half, half do
+			if x * x + z * z <= (n / 2) ^ 2 then
+				table.insert(out, { x, z })
+			end
+		end
+	end
+	return out
 end
 
 -- box: квадрат по блокам. Полуинтервал шириной в три блока накрывает ровно три середины, куда ни наведи. Вниз на один слой

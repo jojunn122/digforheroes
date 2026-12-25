@@ -1,7 +1,7 @@
 -- Selka и свой скин игрока. Три части, их можно запускать одновременно:
--- lune run tests/tide.luau fx      эффекты: всё убирается, иглы и трещины падают вместе с землёй, скала держит и роняет, катсцена и SKIP
--- lune run tests/tide.luau server  сервер: полёт на скале и второе нажатие, бросок за прицелом, ульта, модель героя надеть и снять
--- lune run tests/tide.luau skin    клиент и сервер вместе, персонаж R15: позы на суставах, высота полёта, копия скина в катсцене
+-- lune run tests/tide.luau fx      эффекты: всё убирается, иглы и трещины падают вместе с землёй, небо бьёт в такт урону, катсцена и SKIP
+-- lune run tests/tide.luau server  сервер: круг столбиков под небом, бросок за прицелом, ульта, модель героя надеть и снять
+-- lune run tests/tide.luau skin    клиент и сервер вместе, персонаж R15: позы на суставах, копия скина в катсцене
 local process = require("@lune/process")
 local E = require("./env"); local MODE = process.args[1] or "fx"
 E.skipRigs = MODE == "server"; E.seed = 3
@@ -131,22 +131,51 @@ if MODE == "fx" then
 		local due = Shapes.ShoalHold + Shapes.ShoalFly
 		check(string.format("Undertow Throw at %d fps: cube lands %+.3f s, cane strikes %+.3f s from the damage", fps, (fell or 9) - due, (body or 9) - due), math.abs((fell or 9) - due) < 0.06 and math.abs((body or 9) - due) < 0.06)
 	end
+	-- Leaden Sky: круг земли садится и встаёт, подошва касается земли вместе с уроном, моба под ней вжимает
+	local LAST = Shapes.LeadenAt[#Shapes.LeadenAt]
+	most = 0
+	cast(3, 8, nil, nil, function() most = math.max(most, hidden()) end)
+	check(string.format("Leaden Sky: ground sinks (%d blocks) and comes back, %d left hidden", most, hidden()), most >= 20 and hidden() == 0)
+	for _, fps in { 60, 30 } do
+		local play, zero, fell, body = Fx.heroSound, 0, nil, nil
+		Fx.heroSound = function(id, key, ...)
+			if key == "h3" then fell = fell or E.now - zero end
+			return play(id, key, ...)
+		end
+		stops = true
+		local before, under, side, after = 0, 0, 0, 0
+		cast(3, 8, nil, nil, function(t)
+			zero = E.now - t
+			local d = rig.dancing
+			if not body and d and d.t >= d.keys.hit then body = t end
+			local w = Fx.Tide.weight(base + V3.new(0, 0, -12))
+			if t < -0.05 then before = math.max(before, w) elseif t > LAST + 0.02 and t < LAST + 0.3 then under = math.max(under, w) elseif t > LAST + 1.2 then after = math.max(after, w) end
+			side = math.max(side, Fx.Tide.weight(base + V3.new(0, 0, -34)))
+		end, 1 / fps)
+		stops, Fx.heroSound = false, play
+		check(string.format("Leaden Sky at %d fps: sky lands %+.3f s, palm strikes %+.3f s from the damage", fps, (fell or 9) - LAST, (body or 9) - LAST), math.abs((fell or 9) - LAST) < 0.06 and math.abs((body or 9) - LAST) < 0.06)
+		check(string.format("Leaden Sky: presses mobs only under it and only then (before %.1f, under %.1f, aside %.1f, after %.1f)", before, under, side, after), before == 0 and under > 0.95 and side == 0 and after == 0)
+	end
 	E.groundPart = nil
 	cast(1, 9, 2.1, 3.3)
 	-- земля уходит, когда плиты от удара уже стоят
 	cast(2, 8, Shapes.ShoalHold + Shapes.ShoalFly + 0.25, 2.95)
-	cast(3, 15)
-	-- живой игрок: скала держит, пока её не уронят
-	local top, held = 0, nil
-	cast(3, 9, nil, nil, function(t)
-		if t < 0 then rig.human = true end
-		top = math.max(top, Fx.Tide.height(rig))
-		if t > 2 and held == nil then
-			held = Fx.Tide.riding(rig)
-			Fx.Tide.drop(rig, 9)
-		end
-	end)
-	check(string.format("ride: up to %.1f, held until the second press", top), held == true and top > 9 and top < 14)
+	-- на блоках остались куски неба: блоки сломали, и небо ложится ниже. Плиты держатся миг и осыпаются, как у куба
+	cast(3, 8, LAST + 0.25, LAST + 1)
+	-- замахнулся, а удара не было (сменил героя, данж кончился): небо уходит само
+	do
+		rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+		rig.model.Parent = game.Workspace
+		tick(0.01)
+		local sk = hero.skills[3]
+		Fx.blade(rig, sk.kind, Shapes.make(sk.kind, sk.radius, base + V3.new(0, 2.5, 0), base + V3.new(0, 0, -12), E.Random.new(3), sk.len, sk), Shapes.delay(sk.kind), "Selka", "w3", true)
+		for _ = 1, 60 do tick(1 / 30) end
+		check("Leaden Sky: no hit after the wind-up, the sky leaves by itself", Fx.Tide.count() == 0 and Fx.Tide.weight(base + V3.new(0, 0, -12)) == 0)
+		for _ = 1, 60 do tick(1 / 30) end
+		check("Leaden Sky: nothing left of it (" .. visible() .. ")", visible() == 0)
+		rig:destroy()
+		rig = nil
+	end
 	cast(4, 16)
 
 	local ended = 0
@@ -228,10 +257,10 @@ else
 	local ch = E.player.Character
 	local root, hum = ch.HumanoidRootPart, ch.Humanoid
 	local C2S = game.ReplicatedStorage.C2S
-	local log, sent, rideMsg, mine, solid = {}, 0, 0, nil, false -- solid: удары только записываем, земля цела
+	local log, sent, mine, solid = {}, 0, nil, false -- solid: удары только записываем, земля цела
 	local shapes0 = Mine.damageShapes
 	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); if solid then return end; return shapes0(self, shapes, ...) end
-	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 elseif k == "ride" then rideMsg += 1 end end)
+	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 end end)
 	local home = CF.new(-150, 1004, -75)
 	root.CFrame = home
 	local spot = V3.new(-150, 1000, -75)
@@ -315,25 +344,40 @@ else
 		run(2)
 		check("throw: two hits, the rock follows the mouse", #log == 2 and log[2].shapes[1].a.X > spot.X + 7)
 
-		-- Drifting Skerry: держит, ускоряет, второе нажатие роняет там, где игрок сейчас
-		root.CFrame = home; run(11); log = {}
-		local n0 = sent
-		C2S:FireServer("skill", 3, spot); run(1.5)
-		check("ride: faster", math.abs(hum.WalkSpeed - B.WalkSpeed * B.RideSpeed) < 0.01)
-		C2S:FireServer("skill", 1, spot); C2S:FireServer("skill", 4, spot); run(0.3)
-		check("ride: other skills wait", sent == n0 + 1)
-		C2S:FireServer("skill", 2, spot); run(Sh.delay("shoal") + Sh.ShoalHold + Sh.ShoalFly + 0.3) -- пока куб не упадёт
-		check("ride: the throw works in the air", sent == n0 + 2)
-		root.CFrame += V3.new(8, 0, 0); log = {}
-		C2S:FireServer("skill", 3, spot); C2S:FireServer("skill", 3, spot); run(1)
-		check(string.format("ride: one drop, under the player (%d hits, %d messages, x %.1f of %.1f)", #log, rideMsg, log[1] and log[1].shapes[1].a.X or 0, root.CFrame.Position.X), #log == 1 and rideMsg == 1 and math.abs(log[1].shapes[1].a.X - root.CFrame.Position.X) < 0.5)
-		check("ride: speed back", hum.WalkSpeed == B.WalkSpeed)
-		run(14); root.CFrame = home; log = {}
-		C2S:FireServer("skill", 3, spot); run(Sh.delay("skerry") + Sh.RideMax + 1.5)
-		check("ride: falls by itself", #log == 2 and hum.WalkSpeed == B.WalkSpeed)
-		run(10); root.CFrame = home; log = {}
-		C2S:FireServer("skill", 3, spot); run(2); C2S:FireServer("equip", "Rukko"); run(12)
-		check("ride: another hero ends it without a hit", #log == 1 and hum.WalkSpeed == B.WalkSpeed)
+		-- Leaden Sky: три удара по одному кругу из 21 столбика, куда ни наведи. Каждый бьёт верхний целый блок, поэтому яма растёт вглубь
+		local function columns(list)
+			local n, seen, top, low = 0, {}, 1e9, -1e9
+			for _, sh in list do
+				local x, y, z = mine:cellAt(sh.a)
+				if not seen[x * 100 + z] then seen[x * 100 + z] = y; n += 1 end
+				top, low = math.min(top, y), math.max(low, y)
+			end
+			return n, seen, top, low
+		end
+		for i, off in { V3.new(0, 0, 0), V3.new(2.9, 0, -2.4), V3.new(-4.1, 0, 5.3) } do
+			solid = true
+			root.CFrame = home; run(14); log = {}
+			C2S:FireServer("skill", 3, spot + off); run(3)
+			local ok, first = #log == 3, nil
+			for k, one in log do
+				local n, seen = columns(one.shapes)
+				first = first or seen
+				ok = ok and n == 21 and #one.shapes == 21
+				for key in seen do ok = ok and first[key] ~= nil end
+			end
+			local at = Sh.LeadenAt
+			ok = ok and math.abs(log[2].t - log[1].t - at[2]) < 0.11 and math.abs(log[3].t - log[1].t - at[3]) < 0.11
+			check(string.format("leaden sky %d: %d hits, 21 columns each, the same circle", i, #log), ok)
+		end
+		solid = false
+		root.CFrame = home; run(14); log = {}
+		C2S:FireServer("skill", 3, spot); run(3)
+		local _, _, y1 = columns(log[1].shapes)
+		local _, _, y3, low3 = columns(log[3].shapes)
+		check(string.format("leaden sky: digs deeper every time (from layer %d to %d-%d), walks freely", y1, y3, low3), #log == 3 and low3 > y1 and hum.WalkSpeed == B.WalkSpeed)
+		root.CFrame = home; run(14); log = {}
+		C2S:FireServer("skill", 3, spot); run(Sh.LeadenWind + 0.25); C2S:FireServer("equip", "Rukko"); run(3)
+		check("leaden sky: another hero ends it (" .. #log .. " hit)", #log == 1)
 		C2S:FireServer("equip", "Selka"); run(1)
 
 		-- Moonfall
@@ -392,14 +436,49 @@ else
 					ok = ok and Sh.hits(shapes, c + V3.new(8.8, 0, 8.8), 0, true) and not Sh.hits(shapes, c + V3.new(9.3, 0, 0), 0, true) and not Sh.hits(shapes, c + V3.new(0, 0, -9.3), 0, true)
 				end
 				check("undertow throw in the dungeon: two square hits (" .. #seen .. (made.done and ", dungeon is over" or "") .. ")", ok)
+				-- Leaden Sky в данже: круг, мелкий моб прижат и не бьёт, босс и крупные свободны
+				if not made.done then
+					run(12); seen = {}
+					root.CFrame = CF.new(made.center + V3.new(0, 3, 0)); run(0.1)
+					local shapes, held, free = nil, 0, 0
+					made.skill = function(self, list, ...)
+						table.insert(seen, list)
+						local out = old(self, list, ...)
+						for _, m in self.mobs do
+							if m.alive and m ~= self.boss and m.scale < 1.6 and Sh.hits(list, m.pos, 0, true) then
+								held += (m.busy or 0) >= self.time + 0.8 and 1 or -99
+							elseif m.alive and not Sh.hits(list, m.pos, 3, true) then
+								free += (m.busy or 0) < self.time + 0.8 and 1 or -99
+							end
+						end
+						return out
+					end
+					-- мобов ставим сами: один в середине круга, один далеко, оба живучие
+					local n = 0
+					for _, m in made.mobs do
+						if m.alive and m ~= made.boss and m.scale < 1.6 then
+							n += 1
+							m.hp, m.max = 1e12, 1e12
+							m.pos = made.center + V3.new(n == 1 and 0 or 32, 0, 0)
+							m.busy = nil
+						end
+					end
+					C2S:FireServer("skill", 3, made.center); run(3)
+					local ok = #seen == 3
+					for _, list in seen do
+						local c = list[1].a
+						ok = ok and #list == 1 and Sh.hits(list, c + V3.new(12.5, 0, 0), 0, true) and not Sh.hits(list, c + V3.new(13.6, 0, 0), 0, true)
+					end
+					check(string.format("leaden sky in the dungeon: %d round hits, %d mobs placed, held %d times, free ones %d", #seen, n, held, free), ok and (n == 0 or held > 0) and free >= 0)
+				end
 			end
 		end
 	else
 		local Ui = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Ui)
 		local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
-		local shoulder, hip0 = arm.RightUpperArmJoint, hum.HipHeight
+		local shoulder = arm.RightUpperArmJoint
 		local function bent() local _, a = shoulder.Transform:ToAxisAngle(); return math.abs(a) end
-		for i, name in { "Needle Tide", "Undertow Throw" } do
+		for i, name in { "Needle Tide", "Undertow Throw", "Leaden Sky" } do
 			root.CFrame = home; run(0.3)
 			-- с тростью в руке герой стоит в своей стойке, а не в анимации Roblox: запоминаем её и ждём, что после скилла рука вернётся туда же
 			local calm = bent()
@@ -411,20 +490,6 @@ else
 			run(2); shoulder.Transform = CF.new(0, 0, 0); run(0.3)
 			check(name .. ": then the arm is back in the calm pose", math.abs(bent() - calm) < 0.05)
 		end
-		Ui.onSkill(3)
-		local top, low = 0, 1e9
-		run(2.5, function() top = math.max(top, hum.HipHeight) end)
-		check(string.format("ride: the character is lifted (%.1f)", top - hip0), top - hip0 > 8)
-		Ui.onSkill(3); run(1.2, function() low = math.min(low, hum.HipHeight) end)
-		check(string.format("ride: second press puts it down (%.1f, messages %d)", hum.HipHeight - hip0, rideMsg), math.abs(hum.HipHeight - hip0) < 0.05)
-		-- сервер отменил полёт ещё во время замаха (данж начался или кончился): скала не появляется и не держит игрока
-		run(16); root.CFrame = home
-		local fx0, S2C = sent, game.ReplicatedStorage.S2C
-		Ui.onSkill(3); run(0.25)
-		S2C:FireClient(E.player, "ride", E.player.UserId, false)
-		local after = 0
-		run(3, function() after = math.max(after, hum.HipHeight - hip0) end)
-		check(string.format("ride: cancelled during the wind-up, never lifts (%.1f, casts %d)", after, sent - fx0), sent == fx0 + 1 and after < 0.05)
 		run(10)
 		root.CFrame = home
 		Ui.onSkill(4)

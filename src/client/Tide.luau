@@ -1,5 +1,5 @@
 -- ГРАВИТАЦИЯ SELKA: чёрное и густо-фиолетовое с раскалёнными белыми краями. needles (камни всплыли, схлопнулись в чёрную точку, из неё льются копья),
--- shoal (каменный куб, лежит в Cube.luau), skerry (вырванный остров, падает метеором), moonfall (4 шага, меч, разрез, падает метеор; в катсцене луна).
+-- shoal (каменный куб, лежит в Cube.luau), leaden (ночное небо давит на землю, лежит в Leaden.luau), moonfall (4 шага, меч, разрез, падает метеор; в катсцене луна).
 -- Почти всё живёт в списке acts: функция вызывается каждый кадр, пока не выйдет срок, потом детали уходят в пул.
 -- Время ударов берём из фигур сервера и чисел SkillShapes, позу рисует Rig:dance. На телефоне частей вдвое меньше.
 return function(Fx, part, tween, Blade)
@@ -675,276 +675,7 @@ return function(Fx, part, tween, Blade)
 		end })
 		return base
 	end
-	-- земля СМЯЛАСЬ ВНУТРЬ: плиты по кругу наклоняются к середине, в середине чернота, по краю тонкая светлая дуга
-	local function crumple(g, r, h, life, wait)
-		local color, mat = kit.stuff(g)
-		local base = lie(g, life + (wait or 0))
-		local list = { hold("pit1", color:Lerp(NIGHT, 0.3), mat), hold("pit2", color:Lerp(NIGHT, 0.55), mat), hold("ball1", NIGHT, SMOOTH), hold("disk1", LILAC), not LOW and hold("disk1", VIOLET) or nil }
-		Forms.act(life, list, function(t, k)
-			local up = Forms.over(math.min(1, t / 0.22)) * (1 - ss(0.78, 1, k))
-			local rr = r * (1.22 - 0.22 * out3(t / 0.25))
-			Forms.put(list[1], CF(base.p), V(rr, math.max(0.05, h * up), rr))
-			Forms.put(list[2], CF(base.p + V(0, 0.05, 0)) * ANG(0, 0.5, 0), V(rr, math.max(0.05, h * 0.55 * up), rr))
-			local hole = r * 0.95 * math.min(1, t / 0.12) * (1 - ss(0.6, 0.95, k))
-			Forms.put(list[3], CF(base.p + V(0, 0.04, 0)), V(hole, 0.14, hole))
-			for i = 4, 5 do
-				if list[i] then
-					-- дуги сбегаются к середине и гаснут
-					local w = r * (i == 4 and 1.35 or 1.7) * (1 - out3(t / (0.42 + 0.1 * i)) * 0.8)
-					local a = t < 0.42 + 0.1 * i and w or 0.01
-					Forms.put(list[i], CF(base.p + V(0, 0.3 + 0.2 * (i - 4), 0)) * ANG(0, -t * (7 - i), 0), V(a, 2, a))
-				end
-			end
-		end, wait)
-		return base
-	end
-	-- камни летят наружу после схлопывания
-	local function debris(g, n, speed, size, up)
-		local color, mat = kit.stuff(g)
-		for i = 1, math.ceil(n * (LOW and 0.4 or 1)) do
-			local a = i * 2.4 + rng:NextNumber(-0.3, 0.3)
-			local out = speed * rng:NextNumber(0.35, 1)
-			Forms.fling("rock" .. (i % 3 + 1), g + V(math.cos(a), 0.8, math.sin(a)), V(math.cos(a) * out, speed * rng:NextNumber(0.7, 1.3) * (up or 1), math.sin(a) * out), size * rng:NextNumber(0.6, 1.5), color:Lerp(NIGHT, rng:NextNumber(0.1, 0.5)), { mat = mat, g = 80, floor = g.Y + 0.2, life = rng:NextNumber(0.9, 1.5) })
-		end
-	end
-	-- волна по земле: каменная, с тонкой белой кромкой
-	local function wave(base, r0, r1, h, life, wait)
-		Forms.blow("surge", { core = WHITE, color = VIOLET, edge = NIGHT, edgeTr = 0, life = life, wait = wait, at = function(q)
-			local r = r0 + (r1 - r0) * (1 - (1 - q) ^ 2.4)
-			return CF(base.p), V(r, h, r)
-		end })
-	end
-	-- разрыв вверх: тонкие белые иглы света из середины
-	local function shaft(base, w, h, life, wait)
-		for i, l in { { WHITE, 1, 1, 0 }, { VIOLET, 2.1, 0.72, 0.16 }, { LILAC, 1.1, 0.6, -0.2 } } do
-			if not (LOW and i == 3) then
-				local q = hold("needle", l[1])
-				Forms.act(life, { q }, function(_, k)
-					local z = w * l[2] * (1 - k) ^ 1.4
-					local tall = h * l[3] * Forms.over(math.min(1, k * 4))
-					Forms.put(q, CF(base.p) * ANG(0, i * 2, l[4]) * CF(0, tall * 0.42, 0) * ANG(PI / 2, 0, 0), V(z, z, tall))
-				end, (wait or 0) + (i - 1) * 0.03)
-			end
-		end
-	end
-	---------------------------------------------------------------------------
-	-- ОСТРОВ, на котором летает герой: вырванный с корнями кусок земли. Сверху дёрн цвета того места, в боках раскалённые жилы
-	local rides = {}
-	local function buildRock(g)
-		local color, mat = kit.stuff(g)
-		local list = {
-			{ h = hold("isle1", color:Lerp(NIGHT, 0.45), SLATE) }, { h = hold("turf1", color:Lerp(NIGHT, 0.08), mat) },
-			{ h = hold("fibre1", hex("4A3426"), SMOOTH) }, { h = hold("seam1", VIOLET), seam = true },
-		}
-		local sats = {}
-		for i = 1, LOW and 4 or 11 do
-			sats[i] = { h = hold("rock" .. (i % 3 + 1), color:Lerp(NIGHT, 0.2 + 0.05 * (i % 6)), mat), s = 0.5 + 0.8 * ((i * 0.57) % 1), a = i * 2.4, r = 4.6 + (i % 3) * 0.8, y = -3.4 + (i % 5) * 0.8, w = 0.45 + 0.12 * (i % 3) }
-		end
-		-- воздух под островом искажается: тонкие дуги одна под другой бегут вниз и сжимаются
-		local rings = {}
-		for i = 1, LOW and 2 or 4 do
-			rings[i] = { h = hold(i % 2 == 0 and "disk2" or "disk1", i % 2 == 0 and LILAC or VIOLET), at = (i - 1) / (LOW and 2 or 4) }
-		end
-		-- при падении остров раскаляется: снизу огненный щит
-		local shield = { hold("cone1", VIOLET), hold("cone2", WHITE) }
-		return list, sats, rings, shield
-	end
-	local function dropRide(v)
-		for _, list in { v.rock, v.sats, v.rings } do
-			for _, e in list do
-				Forms.give(e.h)
-			end
-		end
-		for _, h in v.shield do
-			Forms.give(h)
-		end
-		if v.lamp then
-			v.lamp:Destroy()
-		end
-		Fx.fadeLoop(v.loop or {}, 0.3)
-		if not v.rig.dead then
-			v.rig.riding, v.rig.lift = false, nil
-			v.rig:setHeat(0)
-		end
-	end
-	local function newRide(rig, heroId, focus)
-		for i = #rides, 1, -1 do
-			if rides[i].rig == rig then
-				dropRide(table.remove(rides, i))
-			end
-		end
-		local v = { rig = rig, heroId = heroId, focus = focus, t = 0, h = 0, face = nil, drip = 0 }
-		v.rock, v.sats, v.rings, v.shield = buildRock(ground(rig.feetAt or rig.frames.root * Vector3.zero))
-		v.lamp = part(Vector3.one * 0.2, HIDE, VIOLET, 1)
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = VIOLET, 22, 2.4, false
-		l.Parent = v.lamp
-		kit.emitter(v.lamp, { color = VIOLET, color2 = LILAC, size = 0.3, size2 = 0, life = 1.2, speed = 3, rate = 12, up = -8 })
-		v.loop = Fx.heroLoop(heroId, "r3", rig.feetAt or Vector3.zero)
-		rig.riding = true
-		rig:setHeat(0.7)
-		table.insert(rides, v)
-		return v
-	end
-	local function rideOf(rig)
-		for _, v in rides do
-			if v.rig == rig then
-				return v
-			end
-		end
-		return nil
-	end
-	-- на какой высоте сейчас держится герой: свой персонаж поднимает Main.client
-	function Tide.height(rig)
-		local v = rig and rideOf(rig)
-		return v and v.h or 0
-	end
-	function Tide.riding(rig)
-		local v = rig and rideOf(rig)
-		return v ~= nil and v.fall == nil
-	end
-	-- скала пошла вниз: через S.RideFall удар. at: куда упадёт (босс), иначе прямо под собой
-	function Tide.drop(rig, r)
-		local v = rideOf(rig)
-		if not v or v.fall then
-			return
-		end
-		v.fall, v.h0, v.r = 0, v.h, r or v.r or 9
-		rig:dance("skerrydrop", S.RideFall)
-		Fx.heroSound(v.heroId, "k3", rig.feetAt)
-		if v.focus then
-			Cine.punch(6)
-			Cine.hold(8, S.RideFall)
-		end
-	end
-	-- скала пропала без удара: сменил героя, ушёл в данж или вышел из него
-	local casts = {}
-	function Tide.cancel(rig)
-		-- отмена могла прийти ещё во время замаха: тогда скала не должна появиться потом
-		for _, c in casts do
-			if c.rig == rig then
-				c.noRide = true
-			end
-		end
-		for i = #rides, 1, -1 do
-			if rides[i].rig == rig then
-				dropRide(table.remove(rides, i))
-			end
-		end
-	end
-	local function stepRides(dt)
-		for i = #rides, 1, -1 do
-			local v = rides[i]
-			local rig = v.rig
-			v.t += dt
-			-- 25 секунд: страховка, если сервер не ответил
-			if not alive(rig) or not rig.feetAt or v.t > 25 then
-				table.remove(rides, i)
-				dropRide(v)
-				continue
-			end
-			local feet = rig.feetAt
-			if v.fall then
-				v.fall += dt
-				local u = math.clamp(v.fall / S.RideFall, 0, 1)
-				v.h = v.h0 * (1 - u * u)
-			else
-				local g = kit.ground(feet + V(0, 1, 0), 40)
-				local free = kit.room(feet + V(0, 6, 0), 8)
-				local want = math.max(3, S.RideHigh - math.max(0, 6 - free))
-				v.top = v.top and v.top + (want - v.top) * math.min(1, dt * 4) or want
-				v.h = v.top * math.max(0, back((v.t - 0.05) / 0.85)) + 0.28 * math.sin(v.t * 1.9) * ss(0.8, 1.4, v.t)
-				v.gy = g and g.Y or feet.Y - v.h
-				-- пока летит, снизу сыплется земля
-				if v.t > v.drip then
-					v.drip = v.t + (LOW and 0.5 or 0.16) * (v.t < 1 and 0.35 or 1)
-					local at = V(feet.X, feet.Y - 2.5, feet.Z)
-					local color, mat = kit.stuff(V(feet.X, v.gy, feet.Z))
-					Forms.fling("rock" .. rng:NextInteger(1, 3), at + V(rng:NextNumber(-2.6, 2.6), 0, rng:NextNumber(-2.6, 2.6)), V(0, -3, 0), rng:NextNumber(0.3, 0.8), color:Lerp(NIGHT, 0.3), { mat = mat, g = 45, floor = v.gy, life = 1.1 })
-				end
-			end
-			-- у босса и в просмотре героя поднимает сам Rig, у живого игрока поднимается персонаж
-			if not rig.human then
-				rig.lift = v.h
-				feet = V(feet.X, feet.Y - (v.lifted or 0) + v.h, feet.Z)
-				v.lifted = v.h
-			end
-			if v.fall and v.fall >= S.RideFall then
-				local g = ground(feet)
-				table.remove(rides, i)
-				dropRide(v)
-				-- метеор: остров вошёл в землю по пояс и ещё светится, земля смялась вокруг него
-				local r = v.r
-				local base = crumple(g, r * 0.85, 4.2, 2.6)
-				local mine = { hold("isle1", hex("4A3A5E"), SLATE), hold("seam1", WHITE) }
-				local turn = ANG(0.07, rng:NextNumber(0, TAU), 0.05)
-				Forms.act(1.7, mine, function(t, k)
-					local sink = 0.12 * out3(t / 0.12) + 1.3 * ss(0.72, 1, k)
-					local z = 5 * rig.scale
-					local cf = CF(base.p + V(0, 0.3 + z * (0.12 - sink), 0)) * turn
-					for _, h in ipairs(mine) do
-						Forms.put(h, cf, V(z, z * 0.95, z))
-					end
-					Forms.paint(mine[2], WHITE:Lerp(GRAPE, ss(0.15, 1.2, t)))
-				end)
-				Forms.glint(g + V(0, 2, 0), r * 3, WHITE, 0.16)
-				wave(base, r * 0.35, r * 1.1, 4.4, 0.6)
-				wave(base, r * 0.3, r * 1.4, 2.4, 0.75, 0.14)
-				-- столб света за спиной, а не поверх героя
-				local cam = workspace.CurrentCamera
-				shaft(lie(g + (cam and flatDir(g - cam.CFrame.Position) or V(0, 0, -1)) * 4.5, 0.8), 1.7, 30, 0.6)
-				debris(g, 28, 42, 2.2)
-				debris(g, 10, 22, 1.2, 2)
-				Forms.cracks(g, 12, r * 1.25, 3, NIGHT, VIOLET)
-				dust(g + V(0, 1.5, 0), 16, 2.8, 2)
-				kit.light(g + V(0, 4, 0), LILAC, 46, 7, 0.6)
-				feel(g, 1.15, 0.1, v.focus)
-				Fx.heroSound(v.heroId, "h3", g)
-				continue
-			end
-			-- скала плывёт с запаздыванием: наклоняется против хода, поворачивается мягко
-			local vel = v.last and dt > 0 and (feet - v.last) / dt or Vector3.zero
-			v.last = feet
-			v.vel = (v.vel or Vector3.zero):Lerp(V(vel.X, 0, vel.Z), math.min(1, dt * 5))
-			local look = flatDir(rig.frames.root.LookVector)
-			v.face = flatDir((v.face or look):Lerp(look, math.min(1, dt * 3)))
-			local tilt = v.vel * 0.012
-			local grow = back(v.t / 0.45)
-			local cf = CFrame.lookAt(feet, feet + v.face)
-			local lean = cf:VectorToObjectSpace(tilt)
-			cf *= ANG(math.clamp(lean.Z, -0.22, 0.22) + 0.03 * math.sin(v.t * 1.3), 0, math.clamp(-lean.X, -0.22, 0.22) + 0.03 * math.sin(v.t * 1.7))
-			local s = rig.scale * grow
-			local beat = 0.5 + 0.5 * math.sin(v.t * 4)
-			-- раскаляется в падении
-			local hot = v.fall and ss(0, S.RideFall * 0.7, v.fall) or 0
-			local z = 3.75 * s
-			for _, e in v.rock do
-				Forms.put(e.h, cf, V(z, z, z))
-				if e.seam then
-					Forms.paint(e.h, GRAPE:Lerp(ORCHID, beat):Lerp(WHITE, hot))
-				end
-			end
-			for _, e in v.sats do
-				local a = e.a + v.t * e.w
-				local up = e.y + 0.3 * math.sin(v.t * 1.6 + e.a) + 5 * hot
-				Forms.put(e.h, cf * CF(math.cos(a) * e.r * s, up * s, math.sin(a) * e.r * s) * ANG(v.t, a, v.t * 0.6), V(e.s, e.s, e.s) * s)
-			end
-			local far = math.max(1, v.h - 5.5 * s)
-			for _, e in v.rings do
-				local q = (e.at + v.t * 0.55) % 1
-				local w = (4.4 - 2.9 * q) * s * math.min(1, q * 6) * (1 - hot)
-				w = q > 0.93 and w * (1 - q) / 0.07 or w
-				Forms.put(e.h, CF(feet - V(0, 3.4 * s + far * q, 0)) * ANG(0, v.t * 3 + e.at * 9, 0), V(math.max(0.01, w), 3 * s, math.max(0.01, w)))
-			end
-			for j, h in ipairs(v.shield) do
-				-- щит под дном, язык света уходит вверх
-				local w = (j == 1 and 5 or 3.6) * s * hot + 0.01
-				Forms.put(h, CF(feet - V(0, 5.6 * s * hot, 0)) * ANG(-PI / 2, 0, 0) * ANG(0, 0, v.t * (j == 1 and 9 or -14)), V(w, w, 9 * s * hot + 0.01))
-			end
-			v.lamp.CFrame = cf * CF(0, -5.4 * s, 0)
-			Fx.keepGlow(0.18, feet)
-		end
-	end
+	local casts = {} -- удары, которые уже замахнулись
 
 	---------------------------------------------------------------------------
 	-- искры, которые никуда не спешат
@@ -1054,7 +785,7 @@ return function(Fx, part, tween, Blade)
 
 	-- ТЯЖЕСТЬ: соседние кубики кольцом проседают к середине, будто на землю наступил великан, держатся и медленно возвращаются. По краям светится щель.
 	-- Настоящий блок только прячем на этом экране (LocalTransparencyModifier) и ставим такой же ниже. from: с какого ряда от середины, rows: сколько рядов, deep: глубина
-	-- o: life, down(t) (доля глубины, если нужна своя), fall(row) (доля глубины в ряду), me() (вокруг героя земля не тронута), dark (щель без света)
+	-- o: life, down(t) (доля глубины, если нужна своя), fall(row, x, z) (доля глубины в ряду или в столбике), me() (вокруг героя земля не тронута), dark (щель без света)
 	-- o.early: за сколько секунд до удара земля уже начинает сдаваться под тяжестью. o.again: через сколько после удара навалится второй раз, ещё глубже
 	local function sag(g, from, rows, deep, me, o)
 		o = o or {}
@@ -1084,7 +815,7 @@ return function(Fx, part, tween, Blade)
 					continue
 				end
 				local far = V(at.X - g.X, 0, at.Z - g.Z)
-				local wait, low = far.Magnitude / 190, deep * (o.fall and o.fall(row) or 1 - 0.45 * row) * rng:NextNumber(0.85, 1.15)
+				local wait, low = far.Magnitude / 190, deep * (o.fall and o.fall(row, x, z) or 1 - 0.45 * row) * rng:NextNumber(0.85, 1.15)
 				local tip, base = far.Magnitude > 0.1 and V(-far.Z, 0, far.X).Unit * -0.07 or Vector3.zero, lie(at, life + 0.05)
 				local q, lit = take("box", b.Color, 1, b.Material), take("box", ORCHID, 1)
 				act(life, function(t)
@@ -1173,6 +904,9 @@ return function(Fx, part, tween, Blade)
 
 	-- UNDERTOW THROW: каменный куб, свой файл
 	local Cube = require(script.Parent.Cube)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hand = hand, ss = ss, out3 = out3, hold = hold, lie = lie, motes = motes, sparks = sparks, nudge = nudge, sag = sag })
+	-- LEADEN SKY: ночное небо давит на землю, свой файл
+	local Leaden = require(script.Parent.Leaden)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hand = hand, ss = ss, out3 = out3, hold = hold, lie = lie, nudge = nudge, sag = sag, cube = Cube.lib })
+	Tide.weight = Leaden.weight
 
 	local function needles(shapes, c, heroId, focus)
 		local s1 = shapes[1]
@@ -1661,25 +1395,19 @@ return function(Fx, part, tween, Blade)
 		local s = shapes[1]
 		local k = math.clamp(rig.scale, 1, 2.2)
 		local feet = ground(stand.Position + V(0, 1, 0))
-		local dir = flatDir((kind == "skerry" and stand.LookVector) or s.d or s.a - stand.Position)
+		local dir = flatDir(s.d or s.a - stand.Position)
 		casts[shapes] = { rig = rig, t0 = os.clock(), dir = dir, feet = feet }
 		rig.aim, rig.aimT = nil, 0
 		rig:dance(kind, wind, dir)
-		if focus and not lite and kind ~= "needles" and kind ~= "shoal" then
+		if focus and not lite and kind == "moonfall" then
 			Cine.dim(1, math.max(0.55, wind))
 		end
 		if kind == "needles" then
 			needlesReady(rig, s, wind, heroId, feet, k, focus and not lite)
 		elseif kind == "shoal" then
 			Cube.ready(casts[shapes], s, wind, heroId, feet, focus and not lite)
-		elseif kind == "skerry" then
-			hover(feet, 5 * k, wind, 18, 1.6)
-			Forms.cracks(feet, 9, 4.6 * k, 1.8, NIGHT, VIOLET)
-			local d1 = hold("disk1", VIOLET)
-			Forms.act(wind, { d1 }, function(t, q)
-				local r = (7 - 3.2 * q) * k
-				Forms.put(d1, CF(feet + V(0, 0.25, 0)) * ANG(0, -t * 6, 0), V(r, 1.8, r))
-			end)
+		elseif kind == "leaden" then
+			Leaden.ready(casts[shapes], s, wind, heroId, feet, focus and not lite)
 		elseif not lite then
 			-- MOONFALL: тишина перед первым шагом
 			hover(feet, 9 * k, wind + 2.6, 26, 2.2)
@@ -1690,43 +1418,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	local function skerry(shapes, c, heroId, focus)
-		if c and c.noRide then
-			return
-		end
-		local s, land = shapes[1], shapes[2]
-		local rig = c and c.rig
-		local g = ground(s.a)
-		-- земля рвётся: яма, комья с корнями, пыль столбом
-		local base = crumple(g, s.r * 0.72, 2.6, 2.4)
-		wave(base, s.r * 0.4, s.r * 1.25, 2.6, 0.5)
-		debris(g, 22, 32, 1.5)
-		Forms.cracks(g, 10, s.r * 1.4, 3, NIGHT, VIOLET)
-		for i = 1, LOW and 3 or 8 do
-			local a = i * 0.785
-			Forms.puff(g + V(math.cos(a) * 3, 0.8, math.sin(a) * 3), V(math.cos(a) * 9, 7, math.sin(a) * 9), rng:NextNumber(1.8, 2.8), i % 2 == 0 and DUST or hex("B0A088"), { life = rng:NextNumber(0.7, 1.1), up = 3 })
-		end
-		dust(g + V(0, 1.5, 0), 12, 2.6, 2)
-		feel(g, 0.85, 0.05, focus)
-		if not alive(rig) then
-			return
-		end
-		local v = newRide(rig, heroId, focus)
-		v.r = land.r
-		if focus then
-			-- пока летит, видно чуть дальше
-			Cine.hold(8, 1.2)
-		end
-		if not rig.human then
-			-- босс и просмотр: падает сам, живого игрока роняет сервер
-			task.delay(math.max(0.5, land.t - S.RideFall), function()
-				if alive(rig) then
-					Tide.drop(rig, land.r)
-				end
-			end)
-		end
-	end
-
 	-- shapes[1].off: катсцену пропустили, её хвост больше не нужен
 	-- lite: удар идёт в катсцене. Как только она закрылась (SKIP), в мире снова видно всё
 	local function moonfall(shapes, c, heroId, focus, lite)
@@ -1921,15 +1612,14 @@ return function(Fx, part, tween, Blade)
 			needles(shapes, c, heroId, focus)
 		elseif kind == "shoal" then
 			Cube.burst(shapes, c, heroId, focus)
-		elseif kind == "skerry" then
-			skerry(shapes, c, heroId, focus)
+		elseif kind == "leaden" then
+			Leaden.burst(shapes, c, heroId, focus)
 		else
 			moonfall(shapes, c, heroId, focus, lite)
 		end
 	end
 
 	function Tide.step(dt)
-		stepRides(dt)
 		stepActs(dt)
 		stepFlings(dt)
 		for shapes, c in casts do
@@ -1940,7 +1630,7 @@ return function(Fx, part, tween, Blade)
 	end
 	-- что ещё живо (для тестов)
 	function Tide.count()
-		return #acts + #flings + #rides
+		return #acts + #flings + Leaden.count()
 	end
 	Tide.fling = fling
 	-- общие помощники для других модулей эффектов (Quake)

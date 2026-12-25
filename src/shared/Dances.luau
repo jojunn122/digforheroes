@@ -286,32 +286,42 @@ return function(Rig, tools)
 			hold = { { 0.14, b + 0.6, "iai", 0.16, 0.3 } },
 		}, keys)
 	end
-	-- Drifting Skerry: поднял трость и один раз ударил ею о землю. Пласт земли вырвался, а он стоит, обе ладони на трости
-	local function onCane(more)
-		return with({ y = -0.04, lean = 0.05, head = -0.05, tw = 0, aR = 0.72, oR = -0.18, eR = 0.75, iR = 0.25, aL = 0.72, oL = -0.18, eL = 0.75, iL = 0.25, wpR = -1.5, wyR = 0, sL = 0.17, sR = 0.17, heat = 0.7 }, more or {})
-	end
-	Rig.onCane = onCane
-	function DANCES.skerry(w, _, self)
+	-- Leaden Sky: поставил трость сбоку, поднял левую ладонь к небу и тремя толчками вжимает его в землю. На каждом сам садится ниже.
+	-- Перед третьим медленно поднимает небо ещё раз и всем телом вбивает ладонь в пол. Трость всё это время стоит, правая рука на ней
+	function DANCES.leaden(w, _, self)
+		local A, B = w + S.LeadenAt[2], w + S.LeadenAt[3]
+		local function press(more)
+			return with({ aR = 0.6, oR = 0.2, eR = 1.2, iR = 0.1, wpR = -1.5, wyR = 0, sL = 0.16, sR = 0.18, heat = 1 }, more)
+		end
+		local up = press({ y = 0.03, lean = -0.2, head = -0.12, tw = -0.42, roll = 0.1, aL = 2.95, oL = 0.5, eL = 0, lL = -0.12, lR = 0.14 })
+		local one = press({ y = -0.3, lean = 0.1, head = -0.3, tw = -0.1, aL = 1.95, oL = 0.85, eL = 0.55, lL = -0.2, kL = 0.3, lR = 0.3, kR = 0.4 })
+		local two = press({ y = -0.6, lean = 0.32, head = -0.35, tw = -0.02, aL = 1.2, oL = 0.8, eL = 0.35, lL = -0.35, kL = 0.6, lR = 0.6, kR = 0.75 })
+		local lift = press({ y = -0.05, z = 0.1, lean = -0.28, head = 0.12, tw = -0.55, roll = 0.14, aL = 3.0, oL = 0.55, eL = 0, lL = -0.2, lR = 0.24, kR = 0.15 })
+		local slam = press({ y = -1.0, z = -0.35, lean = 0.92, head = -0.2, tw = -0.3, aL = 1.5, oL = 0.5, eL = 0.05, lL = -0.75, kL = 1.0, lR = 1.25, kR = 1.35 })
 		return dance({
-			chain = "arm", hit = w, tool = "fistR", quiet = true, hits = { { w, 0.12, 1.2 } }, steps = { { w, "R", 1.6 }, { w, "L", 1.6 } },
+			chain = "arm", hit = B, from = A + 0.2, tool = "fistL", quiet = true, free = B + 0.55, hits = { { w, 0.08, 0.7 }, { A, 0.1, 1 }, { B, 0.14, 2 } },
+			steps = { { w * 0.4, "R", 0.6 }, { w, "L", 0.8 }, { A, "R", 1.1 }, { B, "L", 2 } },
+			tip = function(t)
+				local k = math.min(1, math.max(0, (t - w * 0.12) / (w * 0.3))) * (1 - math.min(1, math.max(0, (t - B - 0.75) / 0.35)))
+				return k * k * (3 - 2 * k), V(1.0, 0, -0.75), 0
+			end,
 		}, {
 			K(0, stand(self)),
-			K(w * 0.55, onCane({ y = 0.02, lean = -0.08, head = 0.05, tw = -0.3, aR = 1.75, eR = 1.0, aL = 1.55, eL = 1.0, wpR = -1.45 }), "slow"),
-			K(w - 0.06, onCane({ y = 0.03, lean = -0.12, head = 0.06, tw = -0.38, aR = 1.9, eR = 1.0, aL = 1.7, eL = 1.0, wpR = -1.45 }), "hold"),
-			K(w, onCane({ y = -0.3, lean = 0.22, head = -0.25, tw = 0.1, aR = 0.6, aL = 0.6, heat = 1 }), "snap"),
-			K(w + 0.12, onCane({ y = -0.3, lean = 0.23, head = -0.25, tw = 0.1, aR = 0.6, aL = 0.6, heat = 1 }), "hold"),
-			K(w + 0.95, onCane(), "slow"),
-		})
-	end
-	function DANCES.skerrydrop(w)
-		local down = onCane({ y = -0.6, lean = 0.5, head = -0.35, tw = 0.15, aR = 0.95, aL = 0.95, eR = 0.45, eL = 0.45, lL = 0.95, lR = -0.7, sL = 0.18, sR = 0.2, wpR = -1.35, heat = 1 })
-		return dance({ chain = "arm", hit = w, tool = "fistR", quiet = true, hits = { { w, 0.14, 2 } }, steps = { { w, "L", 2 }, { w, "R", 2 } } }, {
-			K(0, onCane()),
-			K(w * 0.55, onCane({ y = 0.05, lean = -0.18, head = -0.1, tw = -0.25, aR = 2.0, aL = 1.8, eR = 0.9, eL = 0.9, heat = 1 }), "out"),
-			K(w - 0.06, onCane({ y = 0.05, lean = -0.2, head = -0.1, tw = -0.28, aR = 2.1, aL = 1.9, eR = 0.9, eL = 0.9, heat = 1 }), "hold"),
-			K(w, down, "snap"),
-			K(w + 0.45, with(down, { lean = 0.46 }), "hold"),
-			K(w + 1.1, onCane({ heat = 0.4 }), "slow"),
+			K(w * 0.4, press({ y = -0.12, lean = 0.1, head = -0.2, tw = 0.12, aL = 0.5, oL = 0.3, eL = 0.9, lR = 0.12, heat = 0.5 }), "slow"),
+			K(w * 0.88, up, "slow"),
+			K(w - 0.05, with(up, { y = 0.05, lean = -0.23 }), "hold"),
+			K(w, one, "snap"),
+			K(w + 0.1, with(one, { y = -0.33, aL = 1.9 }), "hold"),
+			K(A - 0.06, with(one, { y = -0.2, lean = 0.02, aL = 2.25, eL = 0.35, tw = -0.18 }), "slow"),
+			K(A, two, "snap"),
+			K(A + 0.12, with(two, { y = -0.63, aL = 1.15 }), "hold"),
+			K(B - 0.2, lift, "slow"),
+			K(B - 0.06, with(lift, { y = -0.02, lean = -0.32, aL = 3.08 }), "hold"),
+			K(B, slam, "snap"),
+			K(B + 0.14, with(slam, { lean = 0.95 }), "hold"),
+			K(B + S.LeadenPush + 0.03, with(slam, { y = -1.08, lean = 0.99 }), "snap"),
+			K(B + 0.45, with(slam, { y = -1.05, lean = 0.96 }), "hold"),
+			K(B + 1.15, stand(self), "slow"),
 		})
 	end
 

@@ -78,7 +78,7 @@ do
 	local h = List.ById[HERO]
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
-	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
+	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
 	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name == "GolemMesh" and WHAT == "scene" or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -134,6 +134,14 @@ E.groundPart = function(o)
 	local x, z = colOf(o)
 	local c = cells[x] and cells[x][z]
 	return c and c[c.top] or nil
+end
+-- круг столбиков: у каждого ломается верхний целый блок, как Mine:columns на сервере
+local function dig(s)
+	for _, d in Shapes.disc(s.disc) do
+		local x, z = colOf(s.a + V3.new(d[1] * CELL, 0, d[2] * CELL))
+		local c = cells[x] and cells[x][z]
+		if c and c.top < DEPTH and c[c.top] then c[c.top]:Destroy(); c[c.top] = false; c.top += 1 end
+	end
 end
 local function smash(shapes)
 	for x, col in cells do for z, c in col do
@@ -198,7 +206,7 @@ local function tick(dt)
 		if fy < feet.Position.Y - 0.01 then feet += V3.new(0, math.max(fy - feet.Position.Y, -45 * dt), 0) end
 		local cfs = rig:step(move, feet, speed)
 		for i, p in rig.parts do p.CFrame = cfs[i] end
-		if skin then Fx.Avatar.place(skin, rig.frames, feet * CF.new(0, rig.lift or 0, 0)) end
+		if skin then Fx.Avatar.place(skin, rig.frames, feet) end
 	end
 	shake = Fx.step(move)
 	E.stepTweens()
@@ -702,11 +710,11 @@ else
 	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -14)
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
 	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
-	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square = nil, nil; shapes = Shapes.make(sk.kind, 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
+	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square, sk.disc = nil, nil, nil; shapes = Shapes.make(sk.kind, sk.kind == "leaden" and 11 or 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
 	-- зона в кубиках встаёт ровно по блокам, как на сервере. Середина этой земли: x 0, z -9
-	if sk.cubes then
+	if sk.cubes or sk.disc then
 		local org = V3.new(0, 1000, -9)
-		Shapes.shift(shapes, Shapes.middle(org, shapes[1].a, sk.cubes // 2) - shapes[1].a)
+		Shapes.shift(shapes, Shapes.middle(org, shapes[1].a, (sk.cubes or sk.disc) // 2) - shapes[1].a)
 		for _, sh in shapes do if sh.go then sh.org, sh.home = org, shapes[1].a end end
 		if process.env.AIM then
 			local x, z = process.env.AIM:match("([^,]+),([^,]+)")
@@ -721,7 +729,7 @@ else
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
-		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
+		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
 	end) end
 	-- рывок: в игре героя толкает Main.client (DASH), тут двигаем сами
 	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or sk.kind == "crawl" and { 26, 8 } or nil

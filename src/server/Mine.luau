@@ -361,6 +361,25 @@ function Mine:floorAt(p)
 	end
 	return p
 end
+
+-- КРУГ СТОЛБИКОВ шириной n блоков вокруг точки a (Leaden Sky): у каждого верхний целый блок, стены выше точки не считаем.
+-- Блок сломался, и следующий удар достаёт уже до того, что был под ним
+function Mine:columns(a, n)
+	local cx, y0, cz = self:cellAt(a + Vector3.new(0, 0.3, 0))
+	local out = {}
+	for _, d in SkillShapes.disc(n) do
+		local x, z = cx + d[1], cz + d[2]
+		if x >= 0 and z >= 0 and x < N and z < N then
+			for i = math.max(y0, 0), DEEP do
+				if self.cells[key(x, i, z)] ~= false then
+					table.insert(out, { a = self:pos(x, i, z), r = CELL / 2, box = CELL / 2 })
+					break
+				end
+			end
+		end
+	end
+	return out
+end
 function Mine:setWorld(world)
 	self.world = world
 	self.cells, self.parts = {}, {}

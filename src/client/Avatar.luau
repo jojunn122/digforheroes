@@ -117,7 +117,7 @@ return function()
 		return out
 	end
 
-	-- каждый кадр после анимаций Roblox (RunService.Stepped). lift: на сколько герой поднят скалой
+	-- каждый кадр после анимаций Roblox (RunService.Stepped).
 	function Avatar.pose(b, rig, dt, feet)
 		local J = rig.frames
 		local up, down = rig:acting()

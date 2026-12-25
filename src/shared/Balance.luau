@@ -74,8 +74,9 @@ B.HeroSkills = {
 		-- cubes: оба удара берут квадрат 3 на 3 блока, square: в данже, где блоков нет, это тоже квадрат. radius и boom: половина его стороны,
 		-- pull: на сколько студов тянет мелкого моба, boomM: доля падения куба против рывка
 		{ radius = 9, cubes = 3, square = true, len = 26, pull = 5, boom = 9, boomM = 3, cap = 0.8, mult = 8, cd = 11 }, -- Undertow Throw
-		-- radius: удар упавшей скалы, rise: радиус места, откуда она вырвана, landM: доля падения против взлёта
-		{ radius = 9, rise = 5, landM = 4, cap = 0.8, mult = 8, cd = 16 }, -- Drifting Skerry
+		-- disc: в шахте круг в столько блоков шириной, radius: он же в данже, lastM: доля третьего удара против первых двух,
+		-- pin: столько секунд мелкий моб лежит, вжатый в пол
+		{ radius = 13, disc = 5, len = 26, lastM = 3, pin = 0.85, cap = 0.8, mult = 8, cd = 16 }, -- Leaden Sky
 		-- radius: падение луны, len: как далеко от себя, step: радиус волны первого шага (каждая следующая шире на stepUp),
 		-- cutM, moonM, ringM: доли разреза, луны и волны против одного шага
 		{ radius = 17, len = 13, step = 9, stepUp = 4, cutM = 3, moonM = 14, ringM = 3, cap = 0.75, mult = 32, cd = 60 }, -- Moonfall
@@ -98,9 +99,8 @@ B.Burn = { max = 2, gap = 0.4 }
 -- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
 B.CrawlSpeed = 1.6
 B.ForgeSafe = 1.8
--- Moonfall: столько секунд после падения луны герой ещё неуязвим. Drifting Skerry: во сколько раз быстрее на камне
+-- Moonfall: столько секунд после падения луны герой ещё неуязвим.
 B.MoonSafe = 2.2
-B.RideSpeed = 1.5
 -- Deepquake: пока герой бьёт ногами, он стоит и неуязвим, потом сразу бьётся как обычно. Twin Leviathans: сколько неуязвим после удара волн
 B.TremorSafe = 0.2
 B.TsunamiSafe = 3

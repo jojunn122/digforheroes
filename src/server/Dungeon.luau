@@ -171,6 +171,11 @@ function Dungeon:skill(shapes, dmg, tally)
 		if to then
 			m.pos = to
 		end
+		local hold = m.alive and SkillShapes.pin(shapes, m, self.boss)
+		if hold then
+			-- вжало в пол: не идёт и не бьёт
+			m.busy = math.max(m.busy or 0, self.time + hold)
+		end
 	end
 end
 
@@ -247,9 +252,9 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "shoal" then
 		-- круг у игрока, туда же прилетит глыба. Игрока не тянет
 		shapes = SkillShapes.make("shoal", 7, from, to, self.rng, 60, { boom = 10, boomM = 3 })
-	elseif sk.kind == "skerry" then
-		-- босс взлетает и через полторы секунды падает туда, где стоял игрок
-		shapes = SkillShapes.make("skerry", 12, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { rise = 8, landM = 3, hold = 1.5 })
+	elseif sk.kind == "leaden" then
+		-- небо трижды давит туда, где стоял игрок. Самого игрока не прижимает: после первого удара можно уйти от сильного
+		shapes = SkillShapes.make("leaden", 11, from, to, self.rng, 60, { lastM = 2 })
 	elseif sk.kind == "moonfall" then
 		-- шаги бьют вокруг босса, луна летит в место, где стоял игрок: время выбежать есть
 		shapes = SkillShapes.make("moonfall", 15, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { step = 7, stepUp = 3, cutM = 3, moonM = 7, ringM = 2, cut = 44 })
@@ -282,17 +287,6 @@ function Dungeon:bossCast(m, target)
 				m.pos += d.Unit * (d.Magnitude - 5)
 			end
 		end)
-	end
-	if sk.kind == "skerry" then
-		-- летит над ареной к месту падения
-		local go = shapes[#shapes]
-		for k = 1, 10 do
-			self:later(delay + go.t * k / 10, function()
-				if m.alive then
-					m.pos += flat(go.a - m.pos) / (11 - k)
-				end
-			end)
-		end
 	end
 	if sk.kind == "crawl" then
 		-- босс сам едет вместе с лужей
@@ -374,8 +368,7 @@ function Dungeon:step(dt)
 					self.o.send("dAtk", m.id)
 					self:later(0.35, function()
 						local r = self:root()
-						-- lifted: игрок летит на скале, рукой до него не достать
-						if m.alive and r and not self.lifted and flat(r.Position - m.pos).Magnitude < near + 4 then
+						if m.alive and r and flat(r.Position - m.pos).Magnitude < near + 4 then
 							self:hurtPlayer(m.dmg)
 						end
 					end)

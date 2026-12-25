@@ -25,7 +25,7 @@ num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 el
 
 
 # наборы, которые сейчас нужны игре. Остальные формы ждут своих героев: допиши набор сюда и в KITS в client/Forms.luau
-USED = {"FxFormsMesh", "FxVoidMesh", "FxGravityMesh", "FxBallMesh",
+USED = {"FxFormsMesh", "FxVoidMesh", "FxGravityMesh", "FxBallMesh", "FxSkyMesh",
         "FxTwisterMesh", "FxRollerMesh", "FxGushMesh", "FxSurfMesh", "FxRiftMesh", "FxWebAMesh", "FxWebBMesh"}
 
 
@@ -730,7 +730,6 @@ def hoop(name, seed, n, wisps):
 
 hoop("hoop1", 2, 40, True)
 
-spare("cone1", "cone2")
 flush("FxGardenMesh", "цветы, корни и туннель в воздухе")
 
 
@@ -1259,21 +1258,6 @@ flush("FxMagmaMesh", "каменная корка, лавовый зверь, б
 
 
 # ============================================================= ГРАВИТАЦИЯ SELKA: гранёный тёмный камень, всё падает внутрь
-def rock(seed, sx=1.0, sy=0.8, sz=0.9, times=1):
-    r = random.Random(seed)
-    seen = {}
-
-    def push(p):
-        key = tuple(round(c, 4) for c in p)
-        k = seen.setdefault(key, r.uniform(0.74, 1.1))
-        return (p[0] * 0.5 * sx * k, p[1] * 0.5 * sy * k, p[2] * 0.5 * sz * k)
-    return sphere(push, times)
-
-
-for i, (sx, sy, sz) in enumerate(((1, 0.8, 0.9), (0.8, 1.1, 0.75), (1.1, 0.6, 0.9))):
-    add(f"rock{i + 1}", rock(20 + i, sx, sy, sz), simple=[(0, 0, -0.3 * sz, 0, 0, 0.3 * sz, 0.75 * sx, 0.75 * sy)])
-
-
 def flat(tris):
     """плоское видно с двух сторон. Две стороны чуть разведены: у детали без толщины игра делит на ноль"""
     up = [tuple((x, 0.004, z) for x, _, z in t) for t in tris]
@@ -1281,91 +1265,6 @@ def flat(tris):
     face = lambda t: (t[1][2] - t[0][2]) * (t[2][0] - t[0][0]) - (t[1][0] - t[0][0]) * (t[2][2] - t[0][2])
     return [t if face(t) > 0 else (t[0], t[2], t[1]) for t in up] + [t if face(t) < 0 else (t[0], t[2], t[1]) for t in low]
 
-
-
-
-# тонкий диск: дуги разного радиуса, концы острые. Лежит в XZ, радиус 1
-def disk(name, arcs):
-    tris, seg = [], []
-    for a0, a1, r0, r1, w in arcs:
-        path = lambda u: (cos(a0 + (a1 - a0) * u) * (r0 + (r1 - r0) * u), 0, sin(a0 + (a1 - a0) * u) * (r0 + (r1 - r0) * u))
-        out = lambda u: (0, 1, 0)
-        n = int(abs(a1 - a0) * 6) + 3
-        tris += loft(path, lambda u: w * sin(PI * min(1, 0.04 + u * 0.96)) ** 0.6, out=out, flat=0.3, n=n, k=4)
-        m = max(3, int(abs(a1 - a0) * 1.6))
-        seg += [(*path(j / m), *path((j + 1) / m), w * 1.6, 0.03) for j in range(m)]
-    add(name, tris, simple=seg)
-
-
-disk("disk1", ((0, 4.6, 1.0, 0.9, 0.05), (3.4, 6.9, 0.84, 0.94, 0.03), (1.2, 4.1, 1.12, 1.08, 0.018)))
-disk("disk2", ((0, 2.3, 1.0, 1.05, 0.02), (2.7, 4.2, 1.02, 0.96, 0.016), (4.6, 6.0, 1.0, 1.03, 0.022)))
-
-
-# ------------------------------------------------------------- СМЯТАЯ ЗЕМЛЯ: плиты по кругу наклонены ВНУТРЬ, к середине ниже. Радиус 1, высота 1
-def pit(name, seed, n, r0, r1, low):
-    r = random.Random(seed)
-    tris, seg = [], []
-    for i in range(n):
-        a0, a1 = TAU * (i + r.uniform(0.02, 0.1)) / n, TAU * (i + r.uniform(0.84, 0.98)) / n
-        o, h, q = r1 * r.uniform(0.88, 1.1), r.uniform(0.55, 1.0), r0 * r.uniform(0.85, 1.2)
-        am = (a0 + a1) / 2
-        top = [(cos(a0) * q, low, sin(a0) * q), (cos(a1) * q, low * 0.6, sin(a1) * q), (cos(a1) * o, h * r.uniform(0.7, 1), sin(a1) * o), (cos(am) * o * 1.06, h, sin(am) * o * 1.06), (cos(a0) * o, h * r.uniform(0.6, 1), sin(a0) * o)]
-        bot = [(x * 1.09, y - 0.42, z * 1.09) for x, y, z in top]
-        tris += skin([bot[::-1], top[::-1]])
-        seg.append((cos(am) * q, low, sin(am) * q, cos(am) * o, h * 0.8, sin(am) * o, (a1 - a0) * (q + o) / 2, 0.16))
-    add(name, tris, simple=seg)
-
-
-pit("pit1", 4, 13, 0.62, 1.0, 0.02)
-pit("pit2", 7, 9, 0.24, 0.64, -0.02)
-
-
-# ------------------------------------------------------------- ЛЕТУЧИЙ ОСТРОВ: сверху ровно, y = 0. Радиус 1, глубина 1.5
-def isle():
-    r = random.Random(17)
-    n = 16
-    side = [r.uniform(0.86, 1.1) for _ in range(n)]
-    prof = [(-0.02, 0.5), (-0.03, 0.97), (-0.2, 1.0), (-0.27, 0.84), (-0.5, 0.88), (-0.6, 0.66), (-0.86, 0.6), (-0.98, 0.38), (-1.26, 0.26), (-1.55, 0.02)]
-    rows = []
-    for i, (y, q) in enumerate(prof):
-        rows.append([(cos(TAU * j / n) * q * (side[j] if i > 0 else 1) * r.uniform(0.92, 1.08), y + (r.uniform(-0.07, 0.07) if i > 1 else 0), sin(TAU * j / n) * q * (side[j] if i > 0 else 1) * r.uniform(0.92, 1.08)) for j in range(n)])
-    tris = skin(rows)
-    seg = [(0, -0.12, -0.8, 0, -0.12, 0.8, 1.5, 0.24), (0, -0.4, -0.6, 0, -0.4, 0.6, 1.2, 0.35), (0, -0.75, -0.4, 0, -0.75, 0.4, 0.8, 0.4), (0, -1.0, 0, 0, -1.5, 0, 0.4, 0.4)]
-    for i in range(8):          # висячие клыки
-        a, d, h = i * 2.4, r.uniform(0.35, 0.8), r.uniform(0.35, 0.65)
-        top = -0.3 - 0.9 * (0.8 - d)
-        path = lambda u, a=a, d=d, h=h, top=top: (cos(a) * d * (1 - 0.15 * u), top - h * u, sin(a) * d * (1 - 0.15 * u))
-        tris += loft(path, lambda u: 0.12 * (1 - u) + 0.003, out=lambda u: (1, 0, 0), flat=0.8, n=3)
-        seg.append((*path(0), *path(0.9), 0.13, 0.13))
-    add("isle1", tris, simple=seg)
-    # дёрн сверху с рваным краем
-    turf = [[(cos(TAU * j / n) * side[j] * q * (1 + 0.05 * (-1) ** j * e), y - 0.1 * e * (j % 3 == 0), sin(TAU * j / n) * side[j] * q * (1 + 0.05 * (-1) ** j * e)) for j in range(n)] for y, q, e in ((-0.13, 0.99, 1), (-0.02, 1.01, 0), (0.0, 0.9, 0))]
-    add("turf1", skin(turf), simple=[(0, -0.04, -0.85, 0, -0.04, 0.85, 1.6, 0.1), (-0.85, -0.05, 0, 0.85, -0.05, 0, 1.1, 0.1)])
-    # раскалённые жилы по бокам, сходятся к низу
-    tris, seg = [], []
-    for i in range(9):
-        a, q = TAU * i / 9 + r.uniform(-0.2, 0.2), [r.uniform(-0.16, 0.16) for _ in range(6)]
-        R = lambda y: 1.03 - 0.12 * (-y) - 0.42 * y * y if y > -0.9 else max(0.03, 0.62 - (-y - 0.9) * 0.9)
-        def path(u, a=a, q=q):
-            f = u * 4.99
-            j = int(f)
-            b = a + (q[j] + (q[j + 1] - q[j]) * (f - j)) * (1 - u)
-            y = -0.22 - 1.24 * u
-            return (cos(b) * R(y), y, sin(b) * R(y))
-        tris += loft(path, lambda u: 0.022 + 0.035 * u * (1 - u) * 4, out=lambda u, a=a: (cos(a), 0, sin(a)), flat=1.0, n=10, k=4)
-        seg += [(*path(0), *path(0.45), 0.07, 0.07), (*path(0.45), *path(0.95), 0.07, 0.07)]
-    add("seam1", tris, simple=seg)
-    # корни свисают с краёв
-    tris, seg = [], []
-    for i in range(11):
-        a, h, s = TAU * i / 11 + r.uniform(-0.2, 0.2), r.uniform(0.5, 1.15), r.uniform(-0.3, 0.3)
-        path = lambda u, a=a, h=h, s=s: (cos(a + s * u) * (0.98 + 0.12 * sin(u * 3)), -0.1 - h * u, sin(a + s * u) * (0.98 + 0.12 * sin(u * 3)))
-        tris += loft(path, lambda u: 0.034 * (1 - u) + 0.004, out=lambda u, a=a: (cos(a), 0, sin(a)), flat=0.9, n=6, k=4)
-        seg.append((*path(0), *path(1), 0.05, 0.05))
-    add("fibre1", tris, simple=seg)
-
-
-isle()
 
 # ------------------------------------------------------------- КРАТЕР от иглы, четыре детали: вал, воронка, трещины со светом, взрыв. Радиус у всех 1, лежат на y = 0
 def crater(name, seed, n):
@@ -1460,7 +1359,7 @@ def burst():
 
 burst()
 
-flush("FxVoidMesh", "камни, кратер, смятая земля, летучий остров")
+flush("FxVoidMesh", "кратер, воронка, трещины и взрыв")
 
 
 # ------------------------------------------------------------- SELKA, ВТОРОЙ ФАЙЛ (первый полон)
@@ -1704,6 +1603,112 @@ for t in swordparts()[2:5]:
 add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 0, 0.6, 0.012, 0.012), (-0.08, 0, 0.06, -0.08, 0, 0.6, 0.012, 0.012), (-0.05, 0, -0.01, 0.08, 0, 0.17, 0.012, 0.012), (-0.05, 0, -0.01, -0.08, 0, 0.06, 0.012, 0.012)])
 
 flush("FxGravityMesh", "камни и куски куба, плиты, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
+
+
+# ------------------------------------------------------------- ПОЛОГ НОЧНОГО НЕБА (Selka, Leaden Sky): небо провисло и давит вниз подошвой
+# Подошва в нуле, её радиус 1, верх на высоте 1 уходит за экран. Восемь долей с общим нулём: те, что закрыли бы героя, игра не рисует.
+# sky: ткань со складками и туманностями (видна с обеих сторон), skystar: звёзды на ней, skyvein: свет в складках
+NIGHT = {"One": PAINTS["One"], "NightA": ("8C5BFF", "0D0626"), "NightB": ("D767F0", "14062C"), "NightC": ("5574FF", "070A28")}
+SECTORS, STEP = 8, 4
+PROFILE = [(0.012, 0.4), (0.0, 0.9), (0.02, 1.0), (0.055, 0.97), (0.11, 0.83), (0.18, 0.71), (0.26, 0.66), (0.35, 0.7), (0.46, 0.84), (0.6, 1.14), (0.78, 1.7), (1.0, 2.6)]
+
+
+def drape():
+    r = random.Random(41)
+    ring = SECTORS * STEP
+    amp = [r.uniform(0.7, 1.3) for _ in range(ring)]        # глубина каждой складки своя
+    turn = [r.uniform(-0.05, 0.05) for _ in range(ring)]
+    wrap = lambda a: (a + PI) % TAU - PI
+
+    def at(k, j, out=0.0):
+        """точка ткани: складка k, высота j. out: насколько наружу"""
+        y, d = PROFILE[j]
+        k %= ring
+        deep = 0.0 if j < 2 else 0.035 + 0.13 * min(1, y / 0.3)
+        d *= 1 + (deep if k % 2 else -deep) * amp[k]
+        a = TAU * k / ring + turn[k] * min(1, y * 5) + 0.42 * y          # складки чуть закручены
+        d += out
+        return (cos(a) * d, y, sin(a) * d)
+
+    def glow(k, j):
+        """свет точки: два млечных пути наискосок, клочья в них, светлая кромка внизу, в складках темнее"""
+        k %= ring
+        a, y = TAU * k / ring, PROFILE[j][0]
+        band = max(math.exp(-(wrap(a - 0.6 - 3.4 * y) / 0.62) ** 2), math.exp(-(wrap(a - 3.7 - 3.0 * y) / 0.55) ** 2), 0.8 * math.exp(-(wrap(a - 5.2 + 2.2 * y) / 0.35) ** 2))
+        torn = 0.55 + 0.45 * sin(5 * a + 17 * y) * cos(3 * a - 23 * y)
+        rim = math.exp(-((y - 0.02) / 0.035) ** 2)
+        return min(1, (0.06 + 0.62 * band * torn) * (1.0 if k % 2 else 0.6) + 0.3 * rim)
+
+    m = len(PROFILE)
+    for s in range(SECTORS):
+        ks = [s * STEP + q for q in range(STEP + 1)]
+        rows = lambda out: [[(*at(k, j, out), glow(k, j)) for k in ks] for j in range(m)]
+        a, b = rows(0.0), rows(-0.035)
+        b[0] = [(p[0], p[1] + 0.012, p[2], p[3]) for p in b[0]]
+        b[1] = [(p[0], p[1] + 0.012, p[2], p[3]) for p in b[1]]
+        tris = []
+        quad = lambda ink, p, q, u, v: tris.extend([(ink, (p, q, u)), (ink, (p, u, v))])
+        for j in range(m - 1):
+            for q in range(STEP):
+                hue = sin(2 * TAU * (ks[q] + 0.5) / ring + 9 * PROFILE[j][0] + 0.7)
+                ink = "NightB" if hue > 0.55 else "NightC" if hue < -0.5 else "NightA"
+                quad(ink, a[j][q], a[j][q + 1], a[j + 1][q + 1], a[j + 1][q])
+                quad(ink, b[j][q + 1], b[j][q], b[j + 1][q], b[j + 1][q + 1])
+            quad("NightA", a[j + 1][0], b[j + 1][0], b[j][0], a[j][0])
+            quad("NightA", a[j][-1], b[j][-1], b[j + 1][-1], a[j + 1][-1])
+        for q in range(STEP):
+            quad("NightA", a[-1][q], a[-1][q + 1], b[-1][q + 1], b[-1][q])
+            quad("NightA", a[0][q + 1], a[0][q], b[0][q], b[0][q + 1])
+        # сторону граней решаем сразу по всему телу, потом раскладываем по краскам
+        flip = solid([t for _, t in tris])[0] != tris[0][1]
+        mid = s * STEP + STEP // 2
+        simple = [(*at(mid, j0), *at(mid, j1), 0.8 * PROFILE[(j0 + j1) // 2][1], 0.05) for j0, j1 in ((1, 4), (4, 7), (7, 9), (9, 11))]
+        for i, ink in enumerate(("NightA", "NightB", "NightC")):
+            add(f"sky{s + 1}", [(t[0], t[2], t[1]) if flip else t for q, t in tris if q == ink], ink, simple if i == 0 else ())
+        # звёзды: гранёные крупинки. Полог втрое выше, чем шире, поэтому сами они втрое ниже
+        tris, seg = [], []
+        for i in range(17):
+            u, y = s * STEP + r.uniform(0.2, STEP - 0.2), 0.03 + 0.8 * r.random() ** 1.3
+            j = max(q for q in range(2, m - 1) if PROFILE[q][0] <= y)
+            f, h = (y - PROFILE[j][0]) / (PROFILE[j + 1][0] - PROFILE[j][0]), u - int(u)
+            mix = lambda p, q, w: tuple(c + (e - c) * w for c, e in zip(p, q))
+            c = mix(mix(at(int(u), j, 0.012), at(int(u) + 1, j, 0.012), h), mix(at(int(u), j + 1, 0.012), at(int(u) + 1, j + 1, 0.012), h), f)
+            z = 0.021 if i < 2 else r.uniform(0.006, 0.013)
+            tris += grain(c, z, z * 0.42)
+            if i < 6:
+                seg.append((c[0], c[1] - z * 0.4, c[2], c[0], c[1] + z * 0.4, c[2], z * 1.6, z * 1.6))
+        add(f"skystar{s + 1}", solid(tris), simple=seg)
+        # свет в складках: лента от подошвы вверх, внизу шире, кверху сходит на нет
+        tris, seg = [], []
+        for k in (s * STEP + 2,) if s % 2 else (s * STEP + 2, s * STEP + 4 - 4 * (s % 4 == 0)):
+            last = r.choice((6, 7, 8))
+            rows = []
+            for j in range(3, last + 1):
+                c, w = at(k, j, 0.014), 0.034 * (1 - (j - 3) / (last - 3)) ** 0.8 + 0.0015
+                l = math.hypot(c[0], c[2])
+                t, o = (-c[2] / l, 0, c[0] / l), (c[0] / l, 0, c[2] / l)
+                rows.append([(c[0] + t[0] * w, c[1], c[2] + t[2] * w), (c[0] + o[0] * 0.012, c[1], c[2] + o[2] * 0.012), (c[0] - t[0] * w, c[1], c[2] - t[2] * w)])
+            tris += skin(rows)
+            seg.append((*at(k, 3, 0.02), *at(k, 6, 0.02), 0.03, 0.02))
+        add(f"skyvein{s + 1}", tris, simple=seg)
+
+
+def grain(c, z, h):
+    """звезда: крупинка с восемью гранями, z половина ширины, h половина высоты"""
+    rim = [(c[0] + z, c[1], c[2]), (c[0], c[1], c[2] + z), (c[0] - z, c[1], c[2]), (c[0], c[1], c[2] - z)]
+    top, low = (c[0], c[1] + h, c[2]), (c[0], c[1] - h, c[2])
+    return [t for q in range(4) for t in ((rim[q], top, rim[(q + 1) % 4]), (rim[(q + 1) % 4], low, rim[q]))]
+
+
+drape()
+
+# небо, которое легло на землю: звёзды на одном блоке, квадрат со стороной 1
+for i in range(3):
+    r = random.Random(70 + i)
+    spots = [((r.uniform(-0.44, 0.44), 0, r.uniform(-0.44, 0.44)), 0.035 if q == 0 else r.uniform(0.01, 0.02)) for q in range(9)]
+    add(f"starbed{i + 1}", solid([t for c, z in spots for t in grain(c, z, 0.012)]), simple=[(c[0] - z, 0, c[2], c[0] + z, 0, c[2], z * 2, 0.02) for c, z in spots[:3]])
+
+flush("FxSkyMesh", "полог ночного неба со звёздами и оно же на земле", paints=NIGHT)
 
 
 # ============================================================= MAELSTROM CROWN (Hodrek): торнадо от бисенто

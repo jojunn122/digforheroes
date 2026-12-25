@@ -77,7 +77,7 @@ if MODE == "fx" then
 			end
 		end
 	end
-	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.seam1 ~= nil)
+	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.sky1 ~= nil)
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
 	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
 	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
