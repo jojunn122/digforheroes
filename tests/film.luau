@@ -1,6 +1,7 @@
 -- Записывает скилл или катсцену героя для рисования: lune run tests/film.luau Герой файл.bin что [от] [до]
 -- что: 1..4 (скилл в шахте, камера за спиной игрока), scene (катсцена), model (герой со всех сторон),
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
+-- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -77,8 +78,8 @@ do
 	local h = List.ById[HERO]
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
-	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxTwister = true, FxRoller = true, FxGush = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
-	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxTwister = true, FxRoller = true, FxGush = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, FxPlanet = true, FxSlate = true }
+	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name == "GolemMesh" and WHAT == "scene" or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -181,7 +182,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" then buildGround() end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
@@ -220,6 +221,7 @@ local function record()
 	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
+	if WHAT == "gate" then table.insert(roots, ws.Gates) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
 	if cells[0] and not BLACK then table.insert(roots, ground) end
@@ -246,9 +248,22 @@ local function record()
 			local cl = p.ClassName
 			local egg = cl == "Part" and p:FindFirstChildOfClass("SpecialMesh")
 			local mesh = cl == "MeshPart" and p:GetAttribute("Mesh")
+			local em = mesh and E.meshes[mesh]
+			if em and em.m.moved and next(em.m.moved) then
+				-- сетку гнут на ходу: кладём в файл только сдвинутые треугольники, один раз на каждое изменение
+				if em.ver ~= em.m.ver then
+					local list = {}
+					for i, f in em.m.f do
+						if em.m.moved[f[1]] or em.m.moved[f[2]] or em.m.moved[f[3]] then table.insert(list, { i, em.m.v[f[1]], em.m.v[f[2]], em.m.v[f[3]] }) end
+					end
+					table.insert(E.meshes, { base = mesh, list = list })
+					em.ver, em.now = em.m.ver, #E.meshes
+				end
+				mesh = em.now
+			end
 			local k = mesh and 9 + mesh or cl == "WedgePart" and 3 or cl == "CornerWedgePart" and 4 or egg and 1 or KIND[p.Shape.Name] or 0
 			local cf, sz, col, mat = p.CFrame, p.Size, p.Color, MAT[p.Material.Name] or 0
-			if next(marks) then local h = marks[E.idOf(p)]; if h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 5.5 or mat end end
+			if next(marks) then local h = marks[E.idOf(p)]; if h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 6 or mat end end
 			if BLACK then col, mat = C3.new(), 0 end
 			if mat == 5.5 then mat = 0; if col.R + col.G + col.B > 1 then mat = 1 end end
 			local x, y, z, a, b, c, d, e, f, g, h, i = cf:GetComponents()
@@ -454,6 +469,7 @@ local function record()
 	-- ночь: насколько слабее солнце и тени и во что красит небо дымка
 	local Lt = game:GetService("Lighting")
 	local air = Lt:FindFirstChildOfClass("Atmosphere")
+	E.day = E.day or { math.max(0.01, Lt.Brightness), math.max(0.01, lum(Lt.OutdoorAmbient)) } -- sheet снимает без run
 	local o, m = Lt.OutdoorAmbient, 1 / E.day[2]
 	w(o.R * m, o.G * m, o.B * m, Lt.Brightness / E.day[1], air and air.Color.R or 0, air and air.Color.G or 0, air and air.Color.B or 0, air and math.clamp(air.Haze / 10, 0, 1) or 0)
 	-- сколько деталей именно у эффектов
@@ -542,6 +558,38 @@ elseif WHAT == "model" or WHAT == "sheet" then
 		local far = EYE == "far" and 17 or 13
 		cam.CFrame = CF.lookAt(base + V3.new(math.sin(a) * far * k, 4.6 * k, -math.cos(a) * far * k), base + V3.new(0, (EYE == "far" and 4.2 or 3.3) * k, 0))
 	end) end
+elseif WHAT == "gate" then
+	-- яма в породе: пол, задняя стена и по камню между входами. Открыты перед, верх и правый бок
+	local ranks = {}
+	for r in (process.env.RANKS or "1,2,4,5,6"):gmatch("%d+") do table.insert(ranks, tonumber(r)) end
+	cells[0] = {}
+	local layer = C3.fromHex(process.env.ROCK or "8C7A5C")
+	local function rock(x, y, z)
+		local b = E.env.Instance.new("Part")
+		b.Size, b.CFrame, b.Color = V3.new(1, 1, 1) * CELL, CF.new(x * CELL, 1003 + y * CELL, z * CELL), layer:Lerp(C3.new(), 0.05 + 0.08 * ((x * 7 + z * 13 + y * 5) % 3))
+		b.Parent = ground
+	end
+	local n = #ranks
+	for x = -1, n * 2 do for z = -2, 2 do rock(x, -1, z) end; for y = 0, 1 do rock(x, y, -1) end end
+	local nest = ws
+	for _, name in { "Plots", "Plot1", "Blocks" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+	for i, r in ranks do
+		local p = E.env.Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Color = "B", V3.new(1, 1, 1) * CELL, CF.new((i - 1) * 2 * CELL, 1003, 0), layer:Lerp(C3.fromHex("17131F"), 0.45)
+		p:SetAttribute("rank", r); p:SetAttribute("open", 1 + (EYE == "below" and 4 or 8) + 16)
+		local l = E.env.Instance.new("PointLight"); l.Color, l.Range, l.Brightness, l.Parent = Heroes.Rarities[r].color, 22 + r * 2, 2.4, p
+		p:AddTag("Gate")
+		p.Parent = nest
+	end
+	feet = CF.lookAt(V3.new((n - 1) * CELL + 6, 1000, 7), V3.new((n - 1) * CELL + 6, 1000, 20))
+	cam.FieldOfView = 40
+	run(T0 or 0, T1 or 2, function(t)
+		local c = V3.new((n - 1) * CELL, 1003.4, 0)
+		local far = 12 + n * 8
+		local e = EYE == "top" and V3.new(4, far, far * 0.45) or EYE == "side" and V3.new(far * 0.75, 5, far * 0.75) or EYE == "front" and V3.new(0, 1.5, far) or EYE == "below" and V3.new(4, -far * 0.6, far * 0.7) or V3.new(far * 0.35, far * 0.42, far * 0.85)
+		cam.CFrame = CF.lookAt(c + e, c)
+		Fx.Gates.step(1 / 60, c)
+	end)
 elseif WHAT == "forms" then
 	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти
 	local F, names = Fx.Forms, {}
@@ -605,9 +653,44 @@ elseif WHAT == "life" then
 		local f = feet.Position - V3.new(0, h * 0.4, 0)
 		cam.CFrame = CF.lookAt(f + V3.new(-6, 4.4, -12) * SIZE, f + V3.new(0, 3.1, 0) * SIZE)
 	end)
+elseif WHAT == "aura" then
+	-- аура и горящий меч (client/Aura) на тёмной сцене. Камера и времена как в ролике владельца, 14.5 секунды по кругу
+	local function wall(size, cf, color, mat) local p = E.env.Instance.new("Part"); p.Size, p.CFrame, p.Color, p.Material = size, cf, C3.fromHex(color), mat; p.Parent = ground; return p end
+	local SLATE, NEON = E.env.Enum.Material.SmoothPlastic, E.env.Enum.Material.Neon
+	for x = -9, 9 do for z = -9, 9 do wall(V3.new(6, 1, 6), CF.new(x * 6 + 2, 999.5, z * 6 + 1), (x + z) % 2 == 0 and "30366E" or "252A58", SLATE) end end
+	for _, d in { V3.new(1, 0, 0), V3.new(-1, 0, 0), V3.new(0, 0, 1), V3.new(0, 0, -1), V3.new(0, 1, 0) } do wall(V3.new(1, 1, 1) * 400 - V3.new(math.abs(d.X), math.abs(d.Y), math.abs(d.Z)) * 398, CF.new(base + d * 190), "03030C", NEON) end
+	feet = CF.lookAt(base, base + V3.new(0, 0, 1))
+	local KEYS = {
+		{ 0, 3.5, 3.6, 13, 3.5, 3.2 }, { 0.45, 5, 3.6, 12, 6, 3.3 }, { 0.9, 5.5, 3.4, 13, 8, 3.2 }, { 1.4, 7.5, 3.2, 9, 8.2, 3.9 }, { 2.3, 7.2, 3.4, 8.6, 8.5, 4.2 }, { 2.75, 7.4, 4.5, 9, 8.6, 5.6 }, { 3.2, 7.6, 3.6, 9, 8, 4 }, { 3.65, 6.5, 3.4, 10, 7.5, 3.6 },
+		{ 4.05, 1.2, 4.6, 9, 0.4, 2.6 }, { 4.5, 0.5, 4.8, 12, 0.4, 2.8 }, { 5, 1, 5.2, 17, 0.6, 2.8 }, { 5.5, 1, 6, 18, 0.8, 2.8 }, { 6, 1.5, 6, 18, 1, 2.8 }, { 6.8, -4, 6, 14, 1.5, 3 }, { 7.3, -9.5, 6.5, 10, 0.5, 2.6 }, { 7.75, -13, 6.6, 2.2, 0.5, 2.6 },
+		{ 8.2, -11.5, 6.6, 6, 0.8, 2.7 }, { 8.6, -5, 6.5, 13, 1.5, 3 }, { 9.1, -2, 6, 13.5, 3, 3 }, { 9.5, 1, 5.5, 14.5, 3, 3 }, { 10, 1.5, 5, 15.5, 4, 3 }, { 10.4, 5.5, 4.2, 11.5, 6.2, 3.4 }, { 10.9, 7, 3.6, 9.5, 8, 4 }, { 11.35, 5, 3.8, 11, 6.5, 3.8 },
+		{ 11.8, 3, 4, 13, 3.8, 3.2 }, { 12.25, 2.5, 5, 18, 3.5, 3.2 }, { 14.6, 2.7, 5, 17.4, 3.6, 3.2 },
+	}
+	local aura = Fx.Aura.new({ sword = true })
+	cam.FieldOfView = 60
+	for _ = 1, 30 do tick(1 / 60) end
+	-- первые 0.3 секунды сцена ещё темнеет, их не пишем
+	run((T0 or 0) + 0.3, (T1 or 14.5) + 0.3, function(t)
+		t -= 0.3
+		local i = 1
+		while i < #KEYS - 1 and t >= KEYS[i + 1][1] do i += 1 end
+		local p0, a, b, p3 = KEYS[i - 1] or KEYS[i], KEYS[i], KEYS[i + 1], KEYS[i + 2] or KEYS[i + 1]
+		local h = b[1] - a[1]
+		local k = math.clamp((t - a[1]) / h, 0, 1)
+		local function at(f)
+			local m0, m1 = (b[f] - p0[f]) / math.max(0.01, b[1] - p0[1]), (p3[f] - a[f]) / math.max(0.01, p3[1] - a[1])
+			return a[f] * (2 * k ^ 3 - 3 * k * k + 1) + m0 * h * (k ^ 3 - 2 * k * k + k) + b[f] * (3 * k * k - 2 * k ^ 3) + m1 * h * (k ^ 3 - k * k)
+		end
+		cam.CFrame = CF.lookAt(base + V3.new(at(2), at(3), at(4)), base + V3.new(at(5), at(6), 0))
+		Fx.Cine.night(1, 0.4, C3.fromHex("1A1450"))
+		aura.step(t + 5, feet, 1, CF.new(base + V3.new(8.8, 1.95 + 0.12 * math.sin(t * 1.6), -1)) * CF.Angles(0.05, 0.3 * t, -0.03))
+	end)
+	aura.stop()
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
+	Fx.Scene.prepare(hero)
+	for _ = 1, 400 do tick(1 / 60) end -- формы катсцены собираются по чуть-чуть, как в игре
 	Fx.Scene.play({ hero = hero, i = i, wind = wind, ch = char, size = hero.size })
 	run(T0 or 0, math.min(T1 or 99, Fx.Scene.length(hero.skills[i].kind, wind)))
 else
@@ -698,10 +781,22 @@ fs.writeFile(OUT .. ".json", serde.encode("json", texts))
 do
 	local out = { string.pack("<f", #E.meshes) }
 	for _, e in E.meshes do
+		if e.base then
+			-- поправка к сетке base: минус её номер, сколько треугольников, потом номер и 9 чисел на каждый
+			local b = E.meshes[e.base]
+			local h = b.size / 2
+			table.insert(out, string.pack("<ff", -e.base, #e.list))
+			for _, q in e.list do
+				table.insert(out, string.pack("<f", q[1] - 1))
+				for k = 2, 4 do local p = q[k] - b.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
+			end
+			continue
+		end
 		local m, h = e.m, e.size / 2
+		local v = m.v0 or m.v
 		table.insert(out, string.pack("<f", #m.f))
 		for _, f in m.f do
-			for k = 1, 3 do local p = m.v[f[k]] - e.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
+			for k = 1, 3 do local p = v[f[k]] - e.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
 			for k = 1, 3 do local q = m.n[f.n[k]]; table.insert(out, string.pack("<fff", q.X, q.Y, q.Z)) end
 			for k = 1, 3 do local q = f.c and m.c[f.c[k]] or C3.new(1, 1, 1); table.insert(out, string.pack("<fff", q.R, q.G, q.B)) end
 		end

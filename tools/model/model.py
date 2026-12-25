@@ -186,6 +186,10 @@ def build(a):
     paints, follow = conf["paints"], conf.get("follow", {})
     # free: существо не из 15 частей (дух из фонаря): свои места суставов в joints, низ не на земле, запасной вид делаем всегда
     free = conf.get("free", False)
+    # links: полоса ткани из кусков. tail с links [a, b] даёт ещё суставы tail2 и tail3, каждый висит на предыдущем
+    for name, f in list(follow.items()):
+        for i, at in enumerate(f.get("links", [])):
+            follow[f"{name}{i + 2}"] = {"of": name if i == 0 else f"{name}{i + 1}", "at": at, "link": True, **{k: f[k] for k in ("gear", "fit") if k in f}}
     joints = dict(JOINTS)
     for name, at in conf.get("joints", {}).items():
         joints[name] = tuple(at)
@@ -238,6 +242,11 @@ def build(a):
                 stop(f"{name}: нет краски {p}. Добавь её в model.json")
         if len(kinds) == 1:
             groups = [(paint, faces)]
+        elif len(kinds) == 2:       # sheet без кромки: лицо и изнанка. Для полос внахлёст, где кромка видна тонкой чертой по шву
+            first = min(i for f in faces for i in f)
+            groups = [(kinds[k], [f for f in faces if {(i - first) % 2 for i in f} == {k}]) for k in (0, 1)]
+            if not all(g for _, g in groups):
+                stop(f"{name}: две краски бывают только у sheet без других операций, меняющих вершины")
         elif len(kinds) == 3:       # sheet: лицо, изнанка, кромка. Чётные вершины лежат на лице
             first = min(i for f in faces for i in f)
             side = lambda f: {(i - first) % 2 for i in f}
@@ -245,7 +254,7 @@ def build(a):
             if not all(g for _, g in groups):
                 stop(f"{name}: три краски бывают только у sheet без других операций, меняющих вершины")
         else:
-            stop(f"{name}: красок одна или три (лицо, изнанка, кромка у sheet)")
+            stop(f"{name}: красок одна, две (лицо и изнанка у sheet) или три (ещё и кромка)")
         for p, fs in groups:
             shells.append((joint, p, fs))
             whats.append((what, 1))
@@ -257,8 +266,14 @@ def build(a):
                 shells.append((joint[:-1] + "R", p, flip(fs)))
                 whats.append((what, -1))
 
-    sky = shade(verts, [f for _, _, fs in shells for f in fs])
+    sky = list(shade(verts, [f for _, _, fs in shells for f in fs]))
     out, near, low, high = [], {}, 1e9, -1e9
+    # полосы ткани внахлёст: тень под каждым швом рисует ступеньки, поэтому у них она вчетверо слабее
+    flowing = {j for j, f in follow.items() if f.get("links") or f.get("link")}
+    for (joint, paint, fs), (what, _) in zip(shells, whats):
+        if joint in flowing and what == "band":
+            for i in {i for f in fs for i in f}:
+                sky[i] = 1 - (1 - sky[i]) * 0.25
     for joint, paint, fs in shells:
         fin = paints[paint][2] if len(paints[paint]) > 2 else "matte"
         for f in fs:
@@ -278,13 +293,15 @@ def build(a):
     rows = []
     for name, f in follow.items():
         at = sub(rig(joints[name]), rig(joints[f["of"]]))
-        more = "".join(f", {k} = true" for k in ("gear", "own", "hat", "worn", "fit") if f.get(k))
+        more = "".join(f", {k} = true" for k in ("gear", "own", "hat", "worn", "fit", "link") if f.get(k))
         # arm: эполет или пустой рукав у плеча. turn: на какую долю поворачивается за рукой
         if f.get("arm"):
             more += f', arm = "{f["arm"]}"' + (f', turn = {f["turn"]}' if f.get("turn") else "")
         if f.get("sway"):
             back, side_, length = f["sway"]
             more += f", sway = {{ {math.radians(back):.3f}, {math.radians(side_):.3f}, {length} }}"
+        if f.get("links"):
+            more += ", links = { " + ", ".join(f'"{name}{i + 2}"' for i in range(len(f["links"]))) + " }"
         rows.append(f'\t{{ name = "{name}", of = "{f["of"]}", at = {vec(at)}{more} }},')
     text = "-- свои суставы: за каким ходит, где стоит, видна ли вещь на скине (gear), качается ли (sway)\nbuild = { follow = {\n" + "\n".join(rows) + ("\n" if rows else "") + "} },"
     spare = 0
@@ -292,8 +309,14 @@ def build(a):
         # запасное тело: каждая оболочка становится бруском, шаром или клином. Поправки в model.json, поле simple
         fix, kinds = conf.get("simple", {}), sorted(paints)
         lines = []
+        done = set()
         for (joint, paint, fs), (what, side) in zip(shells, whats):
-            for one in simple(fs, verts, joints[joint], fix.get(f"{joint}__{what}", fix.get(what, "")), side):
+            how = fix.get(f"{joint}__{what}", fix.get(what, ""))
+            # у полотнища три краски (лицо, изнанка, кромка), а бруски из model.json одни на всех: берём их один раз, в цвет лица
+            if isinstance(how, list) and (joint, what, side) in done:
+                continue
+            done.add((joint, what, side))
+            for one in simple(fs, verts, joints[joint], how, side):
                 lines.append(f'\t{{ "{joint}", "{paints[paint][2] if len(paints[paint]) > 2 else "matte"}", {kinds.index(paint) + 1}, {one} }},')
         spare = len(lines)
         text += "\n-- запасное тело, пока сетка не собралась или выключена: сустав, покрытие, краска, форма, размер, место\nsimple = {\n" + "\n".join(lines) + "\n},"

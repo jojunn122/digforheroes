@@ -1944,6 +1944,14 @@ return function(Fx, part, tween, Blade)
 	end
 	Tide.fling = fling
 	-- общие помощники для других модулей эффектов (Quake)
+	-- база на земле: опускается вместе с блоком
+	local function lie(pos, life)
+		local base = { p = pos }
+		Fx.Drop.add({ pos = pos, life = life, move = function(dy)
+			base.p += Vector3.new(0, dy, 0)
+		end })
+		return base
+	end
 	Tide.lib = { take = take, give = give, act = act, acting = acting, fling = fling, burstRocks = burstRocks, ring = ring, dome = dome, implode = implode, hover = hover, cracks = cracks, crown = crown,
 		n1 = n1, ss = ss, out3 = out3, back = back, ground = ground, flatDir = flatDir, along = along, alive = alive, close = close, many = many, lie = lie }
 	return Tide

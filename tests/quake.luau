@@ -67,6 +67,17 @@ if MODE == "fx" then
 		end
 		return n
 	end
+	-- одно имя в двух наборах: одна форма молча подменит другую, и у героя на экране окажется чужая
+	local whose, twice = {}, {}
+	for _, m in game.ReplicatedStorage.Shared:GetChildren() do
+		if m.Name:match("^Fx%w+Mesh$") then
+			for name in m.Source:match("bones = (%b{})"):gmatch("\n\t(%w+) = {") do
+				if whose[name] then table.insert(twice, name) end
+				whose[name] = m.Name
+			end
+		end
+	end
+	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.seam1 ~= nil)
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
 	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
 	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }

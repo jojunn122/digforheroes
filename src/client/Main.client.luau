@@ -176,11 +176,11 @@ tag.Parent = player:WaitForChild("PlayerGui")
 local function showTarget(b)
 	box.Adornee = b
 	tag.Adornee = b
-	tag.Enabled = b ~= nil
+	tag.Enabled = b ~= nil and not b:GetAttribute("gate") -- у данжа своя табличка
 	if b then
 		local ore = b:GetAttribute("ore")
 		local y = math.floor(b:GetAttribute("k") / (Config.Grid * Config.Grid))
-		tagText.Text = b:GetAttribute("gate") and "DUNGEON" or ore and Worlds.Ores[ore].name or y >= Config.Layers and "THE CORE" or Worlds.layerAt(state.world, y).name
+		tagText.Text = ore and Worlds.Ores[ore].name or y >= Config.Layers and "THE CORE" or Worlds.layerAt(state.world, y).name
 		tagText.TextColor3 = ore and Worlds.Ores[ore].color:Lerp(Color3.new(1, 1, 1), 0.55) or Color3.new(1, 1, 1)
 		tagFill.Size = UDim2.fromScale(b:GetAttribute("h") or 1, 1)
 	end
@@ -466,6 +466,9 @@ local function stepPlayers(dt, cam)
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
+				if p == player then
+					Fx.Scene.prepare(hero)
+				end
 				if not p:GetAttribute("Costume") then
 					r.rig:setBare()
 					bindSkin(r, p.Character)
@@ -938,7 +941,10 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		Ui.hide(true)
 		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, ch = rigs[p].skin and p.Character or nil, size = not rigs[p].skin and hero.size or nil, onEnd = function()
 			Ui.hide(false)
+			C2S:FireServer("awake")
 		end })
+	elseif mine and Balance.SceneSafe[kind] then
+		C2S:FireServer("awake") -- сцены не будет (в Roblox включено «меньше движения»)
 	end
 	if p and rigs[p] then
 		if hero and Anim[kind] then
@@ -1183,8 +1189,8 @@ local function checkGate(root)
 	end
 	local b = blocks()
 	local near, dist
-	for _, p in b and b:GetChildren() or {} do
-		if p:GetAttribute("gate") then
+	for _, p in b and Fx.Gates.all() or {} do
+		if p.Parent == b then
 			local d = (p.Position - root.Position).Magnitude
 			if d < 11 and (not dist or d < dist) then
 				near, dist = p, d
@@ -1221,6 +1227,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepMobs(move)
 	stepNpcs(dt, cam)
 	stepLights(cam)
+	Fx.Gates.step(dt, cam.CFrame.Position)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило

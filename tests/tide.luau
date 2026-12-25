@@ -153,13 +153,54 @@ if MODE == "fx" then
 	local wind = Shapes.delay("moonfall")
 	local cf0, type0 = cam.CFrame, cam.CameraType
 	local function play() Fx.Scene.play({ hero = hero, i = 4, wind = wind, onEnd = function() ended += 1 end }) end
+	-- формы сцены собираются заранее, пока игрок ходит
+	local Forms = E.req(game.StarterPlayer.StarterPlayerScripts.Client.SelkaShapes)
+	Fx.Scene.prepare(hero)
+	for _ = 1, 900 do if Forms.ready then break end; tick(1 / 60) end
+	check("scene: forms are " .. (E.noMesh and "plain parts" or "meshes"), (Forms.ready == true) == not E.noMesh)
+	local n, tris, top1 = Forms.count()
+	check(string.format("scene: %d forms, %d triangles, most in one %d of 20000", n, tris, top1), top1 < 20000)
+	-- детали сцены: спрятанные стоят далеко внизу
+	local function onStage()
+		local k = visible()
+		local st = game.Workspace:FindFirstChild("Stage")
+		for _, p in st and st:GetDescendants() or {} do
+			if (p.ClassName == "Part" or p.ClassName == "MeshPart") and p.Transparency < 0.98 and (p.CFrame.Position - cam.CFrame.Position).Magnitude < 2500 then k += 1 end
+		end
+		return k
+	end
+	local Light = game.Lighting
+	local day = { Light.Ambient, Light.OutdoorAmbient, Light.Brightness }
+	local function sameDay() return Light.Ambient == day[1] and Light.OutdoorAmbient == day[2] and Light.Brightness == day[3] end
 	play()
 	local t0 = E.now
-	local most = 0
-	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
+	local most, jump, last = 0, 0, nil
+	-- волны ветра гнут небо: сколько его точек сдвинуто сейчас
+	local function bent()
+		local k = 0
+		for _, e in E.meshes do
+			for _ in e.m and e.m.moved or {} do k += 1 end
+		end
+		return k
+	end
+	local wavy = 0
+	while Fx.Scene.active and E.now - t0 < 21 do
+		tick(1 / 60)
+		wavy = math.max(wavy, bent())
+		most = math.max(most, onStage())
+		-- один кадр без склеек: за 1/60 с камера не прыгает
+		if Fx.Scene.active then
+			if last then jump = math.max(jump, (cam.CFrame.Position - last).Magnitude) end
+			last = cam.CFrame.Position
+		end
+	end
+	check(string.format("scene: one take, camera moves at most %.1f studs a frame", jump), jump < 3)
+	local still = process.env.TOUCH or E.noMesh
+	check(string.format("scene: wind bends %d points of the sky%s, flat at the end", wavy, still and " (phone: none)" or ""), (wavy > 300) == not still and bent() == 0)
+	check("scene over: light back", sameDay())
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (9-10)", len), len >= 9 and len <= 10)
-	check(string.format("scene: most visible parts %d of %d", most, LIMIT), most <= LIMIT)
+	check(string.format("scene lasts %.1f s (16-18.5)", len), len >= 16 and len <= 18.5)
+	check(string.format("scene: most visible parts %d of %d, stage too", most, LIMIT), most > 100 and most <= LIMIT)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
@@ -168,7 +209,7 @@ if MODE == "fx" then
 		play()
 		for _ = 1, at * 30 do tick(1 / 30) end
 		Fx.Scene.skip()
-		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0)
+		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0 and sameDay())
 		for _ = 1, 270 do tick(1 / 30) end
 		check("after skip: no effects left (" .. visible() .. ")", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
 	end
@@ -301,7 +342,16 @@ else
 		C2S:FireServer("skill", 1, spot); run(1)
 		check("moonfall: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
 		run(6)
-		check("moonfall: 7 hits, walks again (" .. #log .. ")", #log == 7 and hum.WalkSpeed == B.WalkSpeed)
+		check("moonfall: 7 hits (" .. #log .. "), still stands while the scene is on", #log == 7 and hum.WalkSpeed == 0)
+		C2S:FireServer("awake"); run(0.3)
+		check("moonfall: scene over, walks again", hum.WalkSpeed == B.WalkSpeed)
+		run(56); log = {}
+		C2S:FireServer("skill", 4, spot); run(2); C2S:FireServer("awake"); run(3)
+		check("moonfall: skipped early, stands until the last hit", hum.WalkSpeed == 0)
+		run(3.4)
+		check("moonfall: skipped early, all 7 hits (" .. #log .. "), then walks", #log == 7 and hum.WalkSpeed == B.WalkSpeed)
+		run(56); C2S:FireServer("skill", 4, spot); run(18.5)
+		check("moonfall: no word from the client, the server lets go by itself", hum.WalkSpeed == B.WalkSpeed)
 		run(56)
 		local made; local new0 = Dungeon.new
 		Dungeon.new = function(o) made = new0(o); return made end
@@ -316,9 +366,17 @@ else
 		if made then
 			local hp = made.hp
 			C2S:FireServer("skill", 4, made.center); run(0.3)
-			for _, t in { 0.1, 4, 4.5 } do run(t); made:hurtPlayer(1) end
+			for _, t in { 0.1, 4, 4.5, 5.2 } do run(t); made:hurtPlayer(1) end
 			check("moonfall: no damage until the scene ends", made.hp == hp)
-			run(2.5); made:hurtPlayer(1)
+			local blows = 0
+			made.melee = function() blows += 1 end
+			C2S:FireServer("hit"); run(0.1)
+			check("no blows while nothing can hurt him", blows == 0)
+			C2S:FireServer("awake"); run(0.3); made:hurtPlayer(1)
+			check("scene over: half a second more", made.hp == hp)
+			C2S:FireServer("hit"); run(0.1)
+			check("scene over: blows work", blows == 1)
+			run(0.4); made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
 			-- Undertow Throw в данже: блоков нет, но зона тот же квадрат. Мобы стоят внутри, в углу и за краем
 			if not made.done then
@@ -378,8 +436,13 @@ else
 		end)
 		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5008)
 		check("the copy has hair in place", double and (double.Hair.Handle.CFrame.Position - double.Head.CFrame.Position).Magnitude < 1.2)
-		run(9)
+		check("the hero stands while the scene is on", hum.WalkSpeed == 0)
+		-- пропуск на 8.5 с: удары уже прошли, а сам сервер отпустил бы героя только в 18
+		run(5.5)
+		check("before the skip he still stands", Fx.Scene.active and hum.WalkSpeed == 0)
+		Fx.Scene.skip(); run(0.4)
 		check("scene over", not Fx.Scene.active and game.Workspace:FindFirstChild("Stage") == nil and arm.Transparency == 0)
+		check("skip: the client told the server, the hero walks", hum.WalkSpeed == B.WalkSpeed)
 		-- лужа Brannok и растянутые руки Bozzo прячут скин и возвращают его
 		for _, id in { "Brannok", "Bozzo", "Tazo" } do
 			p.heroes[id] = { l = 5, s = 0, r = {} }

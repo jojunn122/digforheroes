@@ -425,7 +425,8 @@ end
 function H.hit(player, s, p, k)
 	local now = os.clock()
 	local id, e = current(p)
-	if not id or now < (s.hitAt or 0) then
+	-- пока идёт катсцена, герой неуязвим, поэтому и бить не может
+	if not id or now < (s.hitAt or 0) or s.scene and now < (s.still or 0) then
 		return
 	end
 	s.hitAt = now + Config.HitCooldown * 0.85
@@ -607,9 +608,16 @@ function H.skill(player, s, p, i, target)
 	elseif SkillShapes.Finale[sk.kind] then
 		-- удар уже не отменить, поэтому до конца катсцены герой стоит на месте и неуязвим
 		local last = delay + SkillShapes.Finale[sk.kind]
-		local safe = last + Balance.SafeAfter[sk.kind]
+		local safe = last + (Balance.SceneSafe[sk.kind] or Balance.SafeAfter[sk.kind])
 		s.lock = now + last + 0.2
 		s.still = s.lock
+		s.scene = nil
+		if Balance.SceneSafe[sk.kind] then
+			-- катсцена длиннее удара: пока она идёт, герой стоит, иначе игрок ушёл бы вслепую. Раньше отпускает H.awake
+			s.scene = { short = now + last + Balance.SafeAfter[sk.kind], lock = s.lock, dungeon = dungeon, boss = inBoss }
+			s.lock = now + safe - 0.5
+			s.still = s.lock
+		end
 		if dungeon then
 			dungeon.safeUntil = now + safe
 		elseif inBoss then
@@ -777,6 +785,21 @@ function H.skip(player, s, p, k)
 	end
 end
 
+-- катсцена у игрока кончилась или он её пропустил. Клиент этим может только укоротить себе защиту
+function H.awake(player, s)
+	local sc = s.scene
+	if not sc then
+		return
+	end
+	s.scene = nil
+	s.lock = math.min(s.lock or 0, sc.lock)
+	s.still = math.min(s.still or 0, sc.lock)
+	if sc.dungeon then
+		sc.dungeon.safeUntil = math.min(sc.dungeon.safeUntil or 0, math.max(os.clock() + 0.5, sc.short))
+	elseif sc.boss then
+		boss:unprotect(player, math.max(0.5, sc.short - os.clock()))
+	end
+end
 function H.leave(player, s)
 	if s.dungeon then
 		s.dungeon:finish(false)

@@ -326,6 +326,13 @@ function WB:protect(key, t)
 		pl.safe = math.max(pl.safe, self.time + t)
 	end
 end
+-- катсцену пропустили: защита не дольше t секунд от этого мига
+function WB:unprotect(key, t)
+	local pl = self.players[key]
+	if pl then
+		pl.safe = math.min(pl.safe, self.time + math.max(0, t))
+	end
+end
 function WB:hurt(key, frac, push)
 	local pl = self.players[key]
 	if not pl or not pl.alive or self.time < pl.safe then

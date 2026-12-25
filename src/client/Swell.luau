@@ -199,15 +199,15 @@ return function(Fx, kit, lib, part)
 			end)
 		end
 		-- одна трещина: светлая середина и тёмная кромка. Без Mesh API это просто линия
-		local real = Forms.solid("seam1")
+		local real = Forms.solid("slit1")
 		local function open(e, wall, near) -- вдали без кромки: там она рябит точками
 			if not real then
 				e.h = Light.line("solid", { bright = 1.7, z = 0.25 })
 				return
 			end
 			e.wall = wall
-			e.h = Forms.take(wall and "rib" .. e.kind or "seam" .. e.kind, WHITE, Enum.Material.Neon)
-			e.rim = near and kit.QUALITY >= 1 and Forms.take(wall and "ribrim" .. e.kind or "seamrim" .. e.kind, NIGHT, SMOOTH) or nil
+			e.h = Forms.take(wall and "rib" .. e.kind or "slit" .. e.kind, WHITE, Enum.Material.Neon)
+			e.rim = near and kit.QUALITY >= 1 and Forms.take(wall and "ribrim" .. e.kind or "slitrim" .. e.kind, NIGHT, SMOOTH) or nil
 		end
 		local function shut(e)
 			Forms.give(e.h)
