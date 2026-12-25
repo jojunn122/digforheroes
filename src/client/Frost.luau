@@ -10,7 +10,7 @@ return function(Fx, part, tween, Blade)
 	local GLASS, CYL = Enum.Material.Glass, Enum.PartType.Cylinder
 	local ICE, PALE, WHITE, SOUL = hex("7FD8FF"), hex("CFF3FF"), hex("FFFFFF"), hex("2CE6CF")
 	local LOW = kit.QUALITY < 1 -- телефон
-	local Demon = require(script.Parent.Demon)(part, kit)
+	local Demon = require(script.Parent.Demon)(Fx, part, kit)
 
 	-- лежит на земле плашмя
 	local function flatDisc(pos, r, color, tr)
@@ -55,7 +55,7 @@ return function(Fx, part, tween, Blade)
 		local cf = kit.look(pos, d) * CFrame.Angles(0, 0, (i % 2 == 0 and 1 or -1) * rng:NextNumber(0.45, 1.05))
 		local len = r * rng:NextNumber(2.2, 2.9)
 		for layer, o in { { WHITE, 0.07, 0 }, { ICE, 0.24, 0.45 } } do
-			local bar = part(Vector3.new(len * 0.08, r * o[2], 0.18 * layer), cf, o[1], o[3])
+			local bar = Fx.soft(part(Vector3.new(len * 0.08, r * o[2], 0.18 * layer), cf, o[1], o[3]))
 			tween(bar, 0.12, { Size = Vector3.new(len, r * o[2], 0.18 * layer) }, Enum.EasingStyle.Back)
 			task.delay(0.2, tween, bar, 0.12, { Size = Vector3.new(len * 1.1, 0.05, 0.05), Transparency = 1 })
 			Debris:AddItem(bar, 0.34)
@@ -72,7 +72,7 @@ return function(Fx, part, tween, Blade)
 		-- белый след от рывка
 		local len = (s.b - s.a).Magnitude
 		local mid = kit.look((s.a + s.b) / 2, s.d)
-		local streak = part(Vector3.new(0.35, 0.35, len), mid, PALE, 0.15)
+		local streak = Fx.soft(part(Vector3.new(0.35, 0.35, len), mid, PALE, 0.15))
 		tween(streak, 0.3, { Size = Vector3.new(0.05, 0.05, len), Transparency = 1 })
 		Debris:AddItem(streak, 0.35)
 		task.delay(s.t - 0.1, Fx.heroSound, heroId, "c1", s.a)
@@ -181,17 +181,14 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- ВОЛНЫ КРИКА: светящееся кольцо бежит по земле до края волны
-	local waves = {}
 	local RUN = 0.32 -- столько волна бежит до края; урон приходит чуть раньше, через LEAD
 	local LEAD = 0.2
 
 	local function wave(s, i, heroId)
-		local n = LOW and 6 or 16
-		local v = { s = s, t = 0, parts = {} }
-		for k = 1, n do
-			v.parts[k] = part(Vector3.one, CFrame.new(s.a), k % 2 == 0 and SOUL or PALE, 0.2)
+		-- волна крика: три кольца друг над другом, верхние тоньше
+		for k = 0, LOW and 1 or 2 do
+			Fx.hoop(CFrame.new(s.a + Vector3.new(0, -1.4 + k * 1.1, 0)), 0.6, s.r * (1 - k * 0.06), RUN + k * 0.05, k == 1 and PALE or SOUL, 1.7 - k * 0.4, { tr = 0.1 + 0.15 * k })
 		end
-		table.insert(waves, v)
 		local bubble = part(Vector3.one * 2, CFrame.new(s.a), SOUL, 0.82, Enum.PartType.Ball)
 		tween(bubble, RUN + 0.1, { Size = Vector3.one * s.r * 2, Transparency = 1 })
 		Debris:AddItem(bubble, RUN + 0.15)
@@ -199,29 +196,6 @@ return function(Fx, part, tween, Blade)
 		kit.light(s.a + Vector3.new(0, 4, 0), SOUL, math.min(55, s.r * 3), 4 + i, 0.4)
 		Fx.heroSound(heroId, "h3", s.a, 1.12 - i * 0.12)
 		Fx.addShake(0.35 + i * 0.27, s.a)
-	end
-
-	local function stepWaves(dt)
-		for i = #waves, 1, -1 do
-			local v = waves[i]
-			v.t += dt
-			local k = math.min(1, v.t / RUN)
-			if k >= 1 then
-				table.remove(waves, i)
-				for _, p in v.parts do
-					p:Destroy()
-				end
-				continue
-			end
-			local r = v.s.r * (1 - (1 - k) ^ 2)
-			local n = #v.parts
-			for j, p in v.parts do
-				local a = j / n * math.pi * 2
-				p.Size = Vector3.new(0.5 + 1.2 * (1 - k), 0.4 + 2.8 * (1 - k), r * 6.4 / n + 0.2)
-				p.CFrame = CFrame.new(v.s.a + Vector3.new(math.cos(a) * r, -0.8, math.sin(a) * r)) * CFrame.Angles(0, -a, 0)
-				p.Transparency = 0.2 + 0.8 * k * k
-			end
-		end
 	end
 
 	-- focus: свой удар или удар босса по нам
@@ -239,7 +213,6 @@ return function(Fx, part, tween, Blade)
 
 	function Frost.step(dt)
 		stepSpikes(dt)
-		stepWaves(dt)
 		Demon.step(dt)
 	end
 

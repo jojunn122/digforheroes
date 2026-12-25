@@ -33,6 +33,9 @@ return function(Fx, part, tween, Blade)
 	end
 	local function give(key, q)
 		q.Transparency, q.CFrame = 1, HIDE
+		if key == "seg" or key == "rock" then
+			Fx.hard(q)
+		end
 		pools[key] = pools[key] or {}
 		if #pools[key] < 90 then
 			table.insert(pools[key], q)
@@ -54,7 +57,7 @@ return function(Fx, part, tween, Blade)
 		a0.Parent, a1.Parent = q, q
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = a0, a1
-		t.FaceCamera, t.LightEmission, t.MinLength, t.Enabled = true, 1, 0.05, false
+		t.FaceCamera, t.LightEmission, t.MinLength, t.Enabled = true, 0.6, 0.05, false
 		t.Parent = q
 		return q
 	end
@@ -183,10 +186,14 @@ return function(Fx, part, tween, Blade)
 	end
 	-- smoke: не свет, а дым: матовое, толще, медленно тает. go: на сколько уезжает вперёд по своей оси
 	local function ring(cf, r0, r1, life, color, n, thick, smoke, go)
+		if not smoke then
+			return Fx.hoop(cf * CFrame.Angles(math.pi / 2, 0, 0), r0, r1, life, color, 1.1 * (thick or 1))
+		end
 		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1, smoke = smoke, go = go or 0 }
 		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
 			local q = take("seg", newSeg)
-			q.Color, q.Material = smoke and color or i % 2 == 0 and color or PALE, smoke and SMOOTH or NEON
+			q.Color, q.Material = color, SMOOTH
+			Fx.soft(q)
 			v.parts[i] = q
 		end
 		table.insert(rings, v)
@@ -264,6 +271,7 @@ return function(Fx, part, tween, Blade)
 		for i = 1, 3 do
 			local q = take("seg", newSeg)
 			q.Color, q.Material, q.Transparency = i == 3 and AMBER or color or hex("FFFFFF"), NEON, 1
+			Fx.soft(q)
 			v.parts[i] = q
 		end
 		table.insert(glints, v)
@@ -459,7 +467,7 @@ return function(Fx, part, tween, Blade)
 			v.sepals[i] = add(egg(LEAF2))
 		end
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = AMBER, 12 * k, 1.5
+		l.Color, l.Range, l.Brightness = AMBER, 12 * k, Fx.lux(1.5)
 		l.Parent = v.core
 		v.light = l
 		return v
@@ -545,6 +553,7 @@ return function(Fx, part, tween, Blade)
 		end
 		local glow = take("seg", newSeg)
 		glow.Color, glow.Material = LIME, NEON
+		Fx.soft(glow)
 		return { pts = pts, segs = list, twigs = twigs, glow = glow, tip = pts[#pts] }
 	end
 
@@ -668,7 +677,7 @@ return function(Fx, part, tween, Blade)
 					end
 				end
 				v.core.Size, v.core.CFrame, v.core.Transparency = V(1.9, 1.0 + 1.6 * kick, 1.6) * bs, hinge * CF(0, 0, -1.3 * bs), 0.05
-				v.light.Brightness = 1.5 + 6 * kick
+				v.light.Brightness = Fx.lux(1.5 + 6 * kick)
 				for n, q in v.spots do
 					local a = n * 2.4
 					q.Size = V(0.55, 0.3, 0.55) * bs
@@ -844,7 +853,7 @@ return function(Fx, part, tween, Blade)
 		v.rest = (v.tips[1] + v.tips[2]) / 2
 		v.bands = {}
 		for i = 1, 2 do
-			v.bands[i] = part(Vector3.one, HIDE, AMBER, 0, nil, NEON)
+			v.bands[i] = Fx.soft(part(Vector3.one, HIDE, AMBER, 0, nil, NEON))
 			table.insert(v.parts, v.bands[i])
 		end
 		v.pouch = part(Vector3.one, HIDE, hex("5A3A20"), 0, nil, FABRIC)
@@ -856,7 +865,7 @@ return function(Fx, part, tween, Blade)
 			table.insert(v.coreParts, { part(Vector3.one, HIDE, hex("4A5058"), 0, CYL, METAL), CFrame.Angles(n * 1.1, n * 0.7, 0) * CFrame.Angles(0, 0, math.pi / 2), "ring" })
 		end
 		for n = 1, 3 do
-			table.insert(v.coreParts, { part(Vector3.one, HIDE, AMBER, 0, nil, NEON), CFrame.Angles(n * 2, n * 1.3, 0.4), "crack" })
+			table.insert(v.coreParts, { Fx.soft(part(Vector3.one, HIDE, AMBER, 0, nil, NEON)), CFrame.Angles(n * 2, n * 1.3, 0.4), "crack" })
 		end
 		local l = Instance.new("PointLight")
 		l.Color, l.Range, l.Brightness = AMBER, 16 * k, 0
@@ -967,7 +976,7 @@ return function(Fx, part, tween, Blade)
 			if not v.flying and rel < 0 then
 				local grow = 0.3 + 0.7 * ss(0.45, W, t)
 				placeCore(v, at, 2.4 * k * grow, t * 1.2)
-				v.light.Brightness = 5 * pullK
+				v.light.Brightness = Fx.lux(5 * pullK)
 			end
 		end
 	end
@@ -1099,7 +1108,7 @@ return function(Fx, part, tween, Blade)
 			end
 			placeCore(v, c.from:Lerp(c.to, k), 2.4 * c.k, c.t * 22)
 			if v.light then
-				v.light.Brightness = 6
+				v.light.Brightness = Fx.lux(6)
 			end
 		end
 	end
@@ -1111,11 +1120,13 @@ return function(Fx, part, tween, Blade)
 		for i = 1, 4 do
 			local q = take("seg", newSeg)
 			q.Color, q.Material = hex("FFFFFF"), NEON
+			Fx.soft(q)
 			v.ticks[i] = q
 		end
 		for i = 1, LOW and 6 or 14 do
 			local q = take("seg", newSeg)
 			q.Color, q.Material = i % 2 == 0 and AMBER or GOLD, NEON
+			Fx.soft(q)
 			v.arcs[i] = q
 		end
 		v.disc = take("disc", newDisc)

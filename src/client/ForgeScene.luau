@@ -64,7 +64,7 @@ return function(Fx, part, FLOOR)
 			local p = put(V(0.2, 0.2, 0.2), CF(FLOOR + l[1]), l[2], Enum.Material.Neon)
 			p.Transparency = 1
 			local s = Instance.new("PointLight")
-			s.Color, s.Brightness, s.Range, s.Shadows = hex(l[2]), l[3], l[4], false
+			s.Color, s.Brightness, s.Range, s.Shadows = hex(l[2]), 1.4 * Fx.lux(l[3] / 1.4), l[4], false
 			s.Parent = p
 		end
 		-- пепел и искры в воздухе

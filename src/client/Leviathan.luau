@@ -247,8 +247,8 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		for i, x in { -1, 1 } do
 			local p = lib.take("ball", WHITE, 1)
 			p.Size = V(1, 1, 1) * 0.06 * s
-			local e = kit.emitter(p, { texture = kit.PUFF, color = WHITE, color2 = PALE, size = 0.24 * s, size2 = 2 * s, tr = 0.22, life = 1.35, speed = 12 * s * k, rate = LOW and 190 or 110 })
-			e.SpreadAngle, e.Drag, e.LightEmission, e.Acceleration = Vector2.new(7, 7), 3.6, 0.45, V(0, 0.7 * s, 0)
+			local e = kit.emitter(p, { texture = kit.PUFF, color = WHITE, color2 = PALE, size = 0.2 * s, size2 = 1.5 * s, tr = 0.6, life = 1.2, speed = 12 * s * k, rate = LOW and 110 or 70 })
+			e.SpreadAngle, e.Drag, e.LightEmission, e.Acceleration = Vector2.new(7, 7), 3.6, 0.1, V(0, 0.7 * s, 0)
 			jets[i] = { p = p, e = e, x = x }
 			list[i] = { give = function()
 				e:Destroy()

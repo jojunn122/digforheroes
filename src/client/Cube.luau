@@ -96,12 +96,12 @@ return function(Fx, kit, lib)
 	local function lamp(range)
 		local p = lib.part(Vector3.one * 0.1, CF(0, 1e4, 0), WHITE, 1)
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = COLD, range, 0
+		l.Color, l.Range, l.Brightness = COLD, math.min(Fx.LAMP_FAR, range), 0
 		l.Parent = p
 		return { give = function()
 			p:Destroy()
 		end, put = function(pos, power, color)
-			p.CFrame, l.Brightness, l.Color = CF(pos), power, color or COLD
+			p.CFrame, l.Brightness, l.Color = CF(pos), Fx.lux(power), color or COLD
 		end }
 	end
 	-- пыль цвета земли

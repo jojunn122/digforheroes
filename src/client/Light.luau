@@ -9,6 +9,12 @@ return function(Fx, part, kit)
 	local HIDE = CF(0, 1e4, 0)
 	local PI, TAU = math.pi, math.pi * 2
 	local LOW = kit.QUALITY < 1
+	-- ЯРКОСТЬ ЛУЧЕЙ. В игре всё, что ярче 1, выгорает в белое пятно и ещё раздувается свечением экрана, а лучи вдобавок складываются друг с другом.
+	-- Поэтому силу сверх 1 берём на пятую часть, а складываем свет только на две трети: цвет героя остаётся цветом
+	local LE = 0.66
+	local function tame(b)
+		return b <= 1 and b or 1 + (b - 1) * 0.2
+	end
 	local WHITE = Color3.new(1, 1, 1)
 	local TURN = ANG(0, PI / 2, 0) -- lookAt смотрит по -Z, а лучу нужна ось X
 	-- вид луча -> картинка. solid без картинки: ровная полоса с резким краем
@@ -32,11 +38,14 @@ return function(Fx, part, kit)
 	end
 	local function take(kind)
 		pools[kind] = pools[kind] or {}
+		local art = ART[kind]
 		local h = table.remove(pools[kind])
 		if h then
+			h.bare = art and not (Textures.id(art) and Textures.live(art)) or false
+			h.b.Texture = art and not h.bare and Textures.id(art) or ""
 			return h
 		end
-		local id = ART[kind] and Textures.id(ART[kind])
+		local id = art and Textures.live(art) and Textures.id(art)
 		local r = root()
 		local a0, a1, b = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
 		a0.Parent, a1.Parent = r, r
@@ -81,7 +90,7 @@ return function(Fx, part, kit)
 	function Light.line(kind, o)
 		o = o or {}
 		local h = take(kind or "glow")
-		h.b.Brightness, h.b.ZOffset, h.b.LightEmission, h.b.Segments = o.bright or 1, o.z or 0, o.le or 1, o.n or 1
+		h.b.Brightness, h.b.ZOffset, h.b.LightEmission, h.b.Segments = tame(o.bright or 1), o.z or 0, (o.le or 1) * LE, o.n or 1
 		h.give = back
 		return h
 	end
@@ -154,7 +163,7 @@ return function(Fx, part, kit)
 	local cards = {}
 	local PX = 512
 	function Light.card(name)
-		local id = Textures.id(name)
+		local id = Textures.live(name) and Textures.id(name) or nil
 		local h = table.remove(cards)
 		if not h then
 			local p = part(V(1, 1, 0.05), HIDE, WHITE, 1)
@@ -199,7 +208,7 @@ return function(Fx, part, kit)
 		end
 		h.p.Size, h.p.CFrame = V(math.max(0.05, w), math.max(0.05, tall), 0.05), cf
 		for _, f in h.faces do
-			f.m.ImageColor3, f.m.ImageTransparency, f.g.Brightness = color or WHITE, tr or 0, bright or 1
+			f.m.ImageColor3, f.m.ImageTransparency, f.g.Brightness = color or WHITE, tr or 0, tame(bright or 1)
 		end
 	end
 	-- cf для картинки, лежащей на земле

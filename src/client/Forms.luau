@@ -68,6 +68,9 @@ return function(Fx, part, kit)
 				end
 			end
 			p.Color, p.Material, p.Transparency = color, mat or NEON, h.tr
+			if not k then
+				Fx.soft(p) -- без Mesh API форма из капель, а не из светящихся коробок
+			end
 			h.parts[i] = p
 		end
 		return h
@@ -119,6 +122,9 @@ return function(Fx, part, kit)
 			p.Color = color
 			if mat then
 				p.Material = mat
+				if not h.k then
+					Fx.soft(p)
+				end
 			end
 		end
 	end

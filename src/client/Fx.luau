@@ -28,6 +28,34 @@ local function part(size, cf, color, tr, shape, mat, class)
 	return p
 end
 
+-- СВЕТЯЩАЯСЯ КОРОБКА в свечении экрана читается как квадратный блик. Поэтому всё неоновое рисуем каплей, вытянутой по размеру детали,
+-- а камень и металл остаются брусками. Зови после того, как поставил материал: деталь из пула могла быть и тем, и другим
+local EGG, BRICK = Enum.MeshType.Sphere, Enum.MeshType.Brick
+function Fx.soft(p)
+	local m = p:FindFirstChildOfClass("SpecialMesh")
+	local want = p.Material == NEON and EGG or BRICK
+	if not m and want == EGG then
+		m = Instance.new("SpecialMesh")
+		m.MeshType, m.Parent = EGG, p
+	elseif m and m.MeshType ~= want then
+		m.MeshType = want
+	end
+	return p
+end
+-- вернулась в пул: снова обычный брусок
+function Fx.hard(p)
+	local m = p:FindFirstChildOfClass("SpecialMesh")
+	if m then
+		m.MeshType = BRICK
+	end
+end
+-- СИЛА ТОЧЕЧНОГО СВЕТА: слабый почти не меняется, а сильный упирается в потолок. Иначе в тесной шахте стены от вспышки белые
+local LUX = 1.7
+function Fx.lux(b)
+	return LUX * (1 - math.exp(-math.max(0, b) / LUX))
+end
+Fx.LAMP_FAR = 34 -- и светит не дальше этого
+
 local function tween(o, t, props, style, dir)
 	local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
 	tw:Play()
@@ -313,12 +341,17 @@ function Fx.chunks(pos, color, n, power, mat, size)
 			return
 		end
 		local s = rng:NextNumber(0.5, 1.3) * (size or 1)
-		local p = part(Vector3.one * s, CFrame.new(pos + rng:NextUnitVector() * 2), color, 0, nil, mat or Enum.Material.Slate)
+		local hot = mat == NEON
+		local p = part(hot and Vector3.new(0.3, 0.3, 1.5) * s or Vector3.one * s, CFrame.new(pos + rng:NextUnitVector() * 2), color, 0, nil, mat or Enum.Material.Slate)
 		local v = rng:NextUnitVector() * power
-		table.insert(chunks, { p = p, v = Vector3.new(v.X, math.abs(v.Y) + power * 0.5, v.Z), r = rng:NextUnitVector() * 9, t = 0, life = rng:NextNumber(0.45, 0.8), s = s })
+		if hot then
+			Fx.soft(p) -- искра: тонкая и летит вдоль своего пути
+		end
+		table.insert(chunks, { p = p, v = Vector3.new(v.X, math.abs(v.Y) + power * 0.5, v.Z), r = rng:NextUnitVector() * 9, t = 0, life = rng:NextNumber(0.45, 0.8), s = s, hot = hot })
 	end
 end
 
+Fx.Day = require(script.Parent.Daylight)(Fx) -- солнце, тени, дымка и яркость экрана
 local Cine = require(script.Parent.Cine)(Fx)
 Fx.Cine = Cine
 local Blade = require(script.Parent.Blade)(Fx, folder, part, tween)
@@ -326,6 +359,22 @@ Fx.kit = Blade.kit
 local Forms = require(script.Parent.Forms)(Fx, part, Blade.kit)
 Fx.Light = require(script.Parent.Light)(Fx, part, Blade.kit) -- точный свет: линии, нити, кольца, блики
 Fx.Forms = Forms -- гладкие формы: камни, осколки, кратеры, вода, трещины
+-- КОЛЬЦО удара: ровная полоса света и мягкий край вокруг неё. Раньше его складывали из светящихся брусков, и вблизи было видно квадраты.
+-- cf: кольцо лежит в его плоскости XZ. w: толщина в начале. o: tr (прозрачность с начала), wait, thin (без мягкого края)
+function Fx.hoop(cf, r0, r1, life, color, w, o)
+	o = o or {}
+	local core, soft = Fx.Light.hoop("solid", { le = 0.5, z = 0.2 }), not o.thin and Fx.Light.hoop("glow", { le = 0.8 }) or nil
+	local pale = color:Lerp(Color3.new(1, 1, 1), 0.25)
+	Forms.act(life, { core, soft }, function(_, k)
+		local r = r0 + (r1 - r0) * (1 - (1 - k) ^ 3)
+		local tr = math.max(o.tr or 0.08, k * k)
+		local at = typeof(cf) == "function" and cf() or cf
+		Fx.Light.putHoop(core, at, r, w * 0.55 * (1 - k) + 0.05, pale, tr)
+		if soft then
+			Fx.Light.putHoop(soft, at, r, w * 2.4 * (1 - 0.6 * k), color, 0.35 + 0.65 * tr)
+		end
+	end, o.wait)
+end
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)
 local Garden = require(script.Parent.Garden)(Fx, part, tween, Blade)
@@ -408,8 +457,14 @@ function Fx.step(dt)
 			chunks[#chunks] = nil
 		else
 			c.v -= Vector3.new(0, 90 * dt, 0)
-			c.p.CFrame = (c.p.CFrame + c.v * dt) * CFrame.Angles(c.r.X * dt, c.r.Y * dt, c.r.Z * dt)
-			c.p.Size = Vector3.one * c.s * (1 - (c.t / c.life) ^ 3)
+			local s = c.s * (1 - (c.t / c.life) ^ 3)
+			if c.hot then
+				local at = c.p.CFrame.Position + c.v * dt
+				c.p.CFrame, c.p.Size = CFrame.lookAt(at, at + c.v + Vector3.new(0.01, 0, 0)), Vector3.new(0.3, 0.3, 1.5) * s
+			else
+				c.p.CFrame = (c.p.CFrame + c.v * dt) * CFrame.Angles(c.r.X * dt, c.r.Y * dt, c.r.Z * dt)
+				c.p.Size = Vector3.one * s
+			end
 		end
 	end
 	Fx.shake = math.max(0, Fx.shake - dt * 2.6)
@@ -454,7 +509,7 @@ end
 local function flash(pos, color, r)
 	local p = part(Vector3.one * 0.2, CFrame.new(pos), color, 1)
 	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness = color, math.min(60, r * 3), 6
+	l.Color, l.Range, l.Brightness = color, math.min(Fx.LAMP_FAR, r * 3), Fx.lux(6)
 	l.Parent = p
 	tween(l, 0.45, { Brightness = 0 })
 	Debris:AddItem(p, 0.5)

@@ -147,6 +147,25 @@ local function smash(shapes)
 	end end
 end
 
+-- GLARE=1: не снимаем, а ищем пересвет и квадраты: светящиеся коробки, силу точечного света и лучей. Кто создал деталь, видно по строке кода
+local GLARE = process.env.GLARE and { box = {}, lamp = 0, bright = 0, white = 0 }
+local born = {}
+if GLARE then
+	local make = E.env.Instance.new
+	E.env.Instance.new = function(c, ...)
+		local i = make(c, ...)
+		if c == "Part" or c == "PointLight" then
+			local at = {}
+			for line in debug.traceback():gmatch("[^\n]+") do
+				local f, n = line:match("([%w_]+)%.?l?u?a?u?[^%w]*:(%d+)")
+				if f and f ~= "film" and f ~= "env" then table.insert(at, f .. ":" .. n) end
+			end
+			born[E.idOf(i)] = table.concat(at, " < ", 1, math.min(4, #at))
+		end
+		return i
+	end
+end
+
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
 if Rig.Beasts[HERO] then
@@ -492,7 +511,8 @@ local function record()
 	local stop = at
 	at = 0
 	local R, U, L = view.RightVector, view.UpVector, view.LookVector
-	w(70, n[1], n[2], n[3], n[4], n[5], eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Fx.glow, b, c, s, tint.R, tint.G, tint.B)
+	-- первое число: во сколько раз прикрыта яркость экрана (Daylight). 70: старая сборка без него
+	w(Fx.Day and 2 ^ (-0.35 * Fx.glow) or 70, n[1], n[2], n[3], n[4], n[5], eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Fx.glow, b, c, s, tint.R, tint.G, tint.B)
 	-- ночь: насколько слабее солнце и тени и во что красит небо дымка
 	local Lt = game:GetService("Lighting")
 	local air = Lt:FindFirstChildOfClass("Atmosphere")
@@ -510,6 +530,23 @@ local function record()
 	end
 	for _, p in ws.Fx:GetChildren() do if p:IsA("BasePart") and p.Transparency < 0.985 then fx += 1 end end
 	table.insert(busy, fx)
+	if GLARE then
+		for _, p in all do
+			if p.ClassName == "Part" and p.Shape.Name == "Block" and p.Material.Name == "Neon" and p.Transparency < 0.85 and not p:GetAttribute("Mesh") and not p:FindFirstChildOfClass("SpecialMesh") then
+				local d = { p.Size.X, p.Size.Y, p.Size.Z }
+				table.sort(d)
+				if d[2] > 0.45 and d[3] / d[2] < 2.6 and (p.CFrame.Position - eye).Magnitude < 160 then
+					local k = born[E.idOf(p)] or p:GetFullName()
+					local g = GLARE.box[k] or { n = 0, size = 0, tr = 1 }
+					g.n += 1; g.size = math.max(g.size, d[2]); g.tr = math.min(g.tr, p.Transparency); GLARE.box[k] = g
+				end
+			end
+		end
+		local sum = 0
+		for _, l in lamps do local p = l.Parent; if l.Enabled and p and p:IsA("BasePart") and (p.CFrame.Position - eye).Magnitude < 120 then sum += l.Brightness * math.min(1, l.Range / 30) end end
+		GLARE.lamp = math.max(GLARE.lamp, sum)
+		for _, b in beams do if b.Enabled and b.LightEmission > 0.5 then GLARE.bright = math.max(GLARE.bright, b.Brightness) end end
+	end
 	peakFx, peakBits = math.max(peakFx or 0, fx), math.max(peakBits or 0, live)
 	peakBeams = math.max(peakBeams or 0, #beams)
 	table.insert(chunks, buffer.readstring(buf, 0, stop))
@@ -906,6 +943,11 @@ else
 		end
 		cam.CFrame = CF.lookAt(f + e, f + a)
 	end)
+end
+if GLARE then
+	print(string.format("GLARE lamps %.1f, beam bright %.1f", GLARE.lamp, GLARE.bright))
+	for k, g in GLARE.box do print(string.format("BOX %4d frames, size %.1f, tr %.2f  %s", g.n, g.size, g.tr, k)) end
+	process.exit(0)
 end
 if process.env.COUNT then print(string.format("PEAK %d %d", peakFx or 0, peakBits or 0)); process.exit(0) end
 fs.writeFile(OUT, table.concat(chunks))

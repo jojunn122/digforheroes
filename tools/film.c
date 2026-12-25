@@ -280,12 +280,15 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	}
 	float *e2 = malloc(sizeof(float) * W * H * 3); memcpy(e2, em, sizeof(float) * W * H * 3);
 	blur(em, W, H, H / 110 + 1); blur(e2, W, H, H / 26);
-	float k1 = 0.3f + 0.25f * glow, k2 = 0.3f + 0.45f * glow;
+	float k1 = 0.3f + 0.25f * glow, k2 = 0.3f + 0.45f * glow, shut = 1;
+	if (head[0] < 60) { shut = head[0]; k1 = 0.2f + 0.05f * glow; k2 = 0.17f + 0.08f * glow; }
 	for (int i = 0; i < W * H; i++) {
-		float c[3]; for (int k = 0; k < 3; k++) c[k] = img[i * 3 + k] + em[i * 3 + k] * k1 + e2[i * 3 + k] * k2;
+		float c[3]; for (int k = 0; k < 3; k++) c[k] = (img[i * 3 + k] + em[i * 3 + k] * k1 + e2[i * 3 + k] * k2) * shut;
 		float l = 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2];
 		for (int k = 0; k < 3; k++) { float q = l + (c[k] - l) * (1 + ccS); q = (q - 0.5f) * (1 + ccC) + 0.5f + ccB; img[i * 3 + k] = q * tint[k]; }
 	}
+	// HOT=1: какая доля экрана выгорела в белое (все три цвета у потолка), по кадрам
+	if (getenv("HOT")) { int hot = 0; for (int i = 0; i < W * H; i++) hot += img[i * 3] > 0.93f && img[i * 3 + 1] > 0.93f && img[i * 3 + 2] > 0.93f; fprintf(stderr, "HOT %.4f\n", (double)hot / (W * H)); }
 	for (int i = 0; i < ng; i++) {
 		Gui *g = G + i; float lx = 1e9, hx = -1e9, ly = 1e9, hy = -1e9;
 		for (int k = 0; k < 4; k++) { lx = fminf(lx, g->p[k * 2]); hx = fmaxf(hx, g->p[k * 2]); ly = fminf(ly, g->p[k * 2 + 1]); hy = fmaxf(hy, g->p[k * 2 + 1]); }

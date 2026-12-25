@@ -165,6 +165,10 @@ end
 for _, c in { "RemoteEvent", "UnreliableRemoteEvent" } do
 	roblox.implementMethod(c, "FireClient", function(i, player, ...) fire(i, "OnClientEvent", ...) end)
 end
+-- загрузка картинок: E.lost = { [номер] = true } не приезжают
+roblox.implementMethod("ContentProvider", "PreloadAsync", function(_, list, fn)
+	for _, o in list do if fn then fn(o.Image, E.lost and E.lost[o.Image] and roblox.Enum.AssetFetchStatus.Failure or roblox.Enum.AssetFetchStatus.Success) end end
+end)
 roblox.implementMethod("RemoteEvent", "FireServer", function(i, ...) fire(i, "OnServerEvent", E.player, ...) end)
 roblox.implementMethod("Instance", "WaitForChild", function(i, n, t)
 	local s = E.now

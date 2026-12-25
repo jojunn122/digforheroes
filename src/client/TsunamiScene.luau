@@ -106,7 +106,7 @@ return function(Fx, part, FLOOR)
 			local p = put(V(0.2, 0.2, 0.2), CF(FLOOR + l[1]), l[2], NEON)
 			p.Transparency = 1
 			local s = Instance.new("PointLight")
-			s.Color, s.Brightness, s.Range, s.Shadows = hex(l[2]), l[3], l[4], false
+			s.Color, s.Brightness, s.Range, s.Shadows = hex(l[2]), 1.4 * Fx.lux(l[3] / 1.4), l[4], false
 			s.Parent = p
 		end
 		return walls
@@ -117,7 +117,7 @@ return function(Fx, part, FLOOR)
 		-- на первый миг всё небо белое: на нём чёрный силуэт
 		for i, q in strips do
 			tones[i] = tones[i] or q.Color
-			q.Color = Color3.new(1, 1, 1)
+			q.Color = hex("B9C0CC")
 		end
 	end
 	function D.stop(n)

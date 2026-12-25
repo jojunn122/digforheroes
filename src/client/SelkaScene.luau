@@ -15,7 +15,13 @@ return function(Fx, part, FLOOR)
 	local Textures = require(Shared.Textures)
 	local Shapes = require(script.Parent.SelkaShapes)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
-	local hex = Color3.fromHex
+	-- чисто белое из неона в игре выгорает и слепит, а в этой сцене белым залит весь экран. Поэтому светлее этого порога красок тут нет
+	local TOP = 0.8
+	local function hex(s)
+		local c = Color3.fromHex(s)
+		local l = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+		return l > TOP and Color3.new(c.R * TOP / l, c.G * TOP / l, c.B * TOP / l) or c
+	end
 	local sin, cos, abs, max, min, exp, clamp = math.sin, math.cos, math.abs, math.max, math.min, math.exp, math.clamp
 	local PI, TAU = math.pi, math.pi * 2
 	local NEON, SLATE, BASALT = Enum.Material.Neon, Enum.Material.Slate, Enum.Material.Basalt
@@ -90,7 +96,7 @@ return function(Fx, part, FLOOR)
 		{ a = T.click + 0.21, len = 0.066, fg = "05000A", bg = "FFFFFF", core = "05000A", col = "B9A4D8", kind = "click", edge = 0.5, long = 1.2, turn = 0.6, bolt = "05000A", rim = "FF2E88", gale = 1.7 },
 		{ a = T.click + 0.276, len = 0.05, fg = "0A0014", bg = "5A12C8", core = "FFE0F4", col = "24065A", kind = "click", edge = 0.4, long = 1.6, turn = 1.3, bolt = "0A0014", rim = "FFB0E4", gale = 2.4 },
 		{ a = T.click + 0.326, len = 0.034, fg = "FFFFFF", bg = "14002A", core = "FF5CB0", col = "3A1470", kind = "click", edge = 0.35, long = 1.4, turn = 2.9, bolt = "FFFFFF", rim = "D23CFF", gale = 3.2 },
-		{ a = T.open, len = 0.05, fg = "000000", bg = "FFFFFF", core = "000000", kind = "tear", edge = 0, long = 1, turn = 0 },
+		{ a = T.open, len = 0.05, fg = "000000", bg = "B7A4E6", core = "000000", kind = "tear", edge = 0, long = 1, turn = 0 },
 		{ a = T.hit + 0.034, len = 0.05, fg = "000000", bg = "FFFFFF", core = "000000", kind = "hit", edge = 0.35, long = 0.8, turn = 0, crown = 1.02, lit = "FFFFFF", sun = 0.02 },
 		{ a = T.hit + 0.084, len = 0.05, fg = "FFFFFF", bg = "000000", core = "FFFFFF", kind = "hit", edge = 0.35, long = 1.1, turn = 0.35, crown = 1.1, lit = "000000", sun = 0.1 },
 		{ a = T.hit + 0.134, len = 0.05, fg = "0C0002", bg = "DE1410", core = "FFE9A8", kind = "hit", edge = 0.4, long = 1.4, turn = 0.8, crown = 1.16, lit = "A00A0C", sun = 0.1 },
@@ -135,6 +141,9 @@ return function(Fx, part, FLOOR)
 	local function put(size, cf, color, mat, shape)
 		local p = part(size, cf, typeof(color) == "Color3" and color or hex(color), 0, shape, mat)
 		p.Parent = stage
+		if mat == NEON and not shape then
+			Fx.soft(p) -- искры и звёзды: капли, а не кубики
+		end
 		return p
 	end
 	local function new(name, color, mat)
@@ -150,7 +159,7 @@ return function(Fx, part, FLOOR)
 		local a0, a1, b = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
 		a0.Parent, a1.Parent = anchor, anchor
 		b.Attachment0, b.Attachment1, b.FaceCamera, b.Segments = a0, a1, true, o.seg or 1
-		b.LightEmission, b.LightInfluence, b.Brightness, b.ZOffset = o.add or 1, 0, 1, o.z or 0
+		b.LightEmission, b.LightInfluence, b.Brightness, b.ZOffset = (o.add or 1) * 0.7, 0, 1, o.z or 0
 		if o.soft ~= false then
 			b.Texture, b.TextureMode, b.TextureLength, b.TextureSpeed = SOFT, Enum.TextureMode.Stretch, 1, 0
 		end
@@ -158,9 +167,11 @@ return function(Fx, part, FLOOR)
 		b.Color, b.Transparency = ColorSequence.new(c0, c1), o.tr or fade(0, 0, 0)
 		b.CurveSize0, b.CurveSize1 = 0, 0
 		b.Enabled, b.Parent = false, anchor
-		return { b = b, a0 = a0, a1 = a1, c0 = c0, c1 = c1, on = false }
+		return { b = b, a0 = a0, a1 = a1, c0 = c0, c1 = c1, on = false, soft = o.soft ~= false }
 	end
 	local function show(o, on)
+		-- без картинки мягкое сияние стало бы огромным светящимся квадратом
+		on = on and not (o.soft and not Textures.live("soft_glow"))
 		if o.on ~= on then
 			o.on, o.b.Enabled = on, on
 		end
@@ -174,7 +185,7 @@ return function(Fx, part, FLOOR)
 		o.a0.CFrame, o.a1.CFrame = CF(p0), CF(p1)
 		o.b.Width0, o.b.Width1 = w0, w1 or w0
 		if k then
-			o.b.Brightness = k
+			o.b.Brightness = k <= 1 and k or 1 + (k - 1) * 0.25 -- ярче 1 в игре выгорает в белое
 		end
 	end
 	-- круглое сияние: квадратный луч, стоит вертикально
@@ -192,7 +203,7 @@ return function(Fx, part, FLOOR)
 	local function light(name, at, k, color, range)
 		local o = lamps[name]
 		o.p.CFrame = CF(FLOOR + at)
-		o.l.Brightness, o.l.Enabled = k, k > 0.01
+		o.l.Brightness, o.l.Enabled = 1.4 * Fx.lux(k / 1.4), k > 0.01
 		if color then
 			o.l.Color = color
 		end
@@ -301,7 +312,9 @@ return function(Fx, part, FLOOR)
 		-- бока и верх дальше передней стены: иначе край туманности упирается в них и виден срезом
 		for _, d in { V(900, 0, 0), V(-900, 0, 0), V(0, 0, 500), V(0, 0, -500), V(0, 900, 0) } do
 			local size = d.X ~= 0 and V(4, 1840, 1010) or d.Y ~= 0 and V(1810, 4, 1010) or V(1810, 1840, 4)
-			table.insert(walls, put(size, CF(FLOOR + d), "000000", NEON))
+			local wall = put(size, CF(FLOOR + d), "000000", NEON)
+			Fx.hard(wall)
+			table.insert(walls, wall)
 		end
 		skyUp, skyDown = { new("up1", "000000", NEON), new("up2", "000000", NEON) }, { new("down1", "000000", NEON), new("down2", "000000", NEON) }
 		local function soft(h)
@@ -1483,7 +1496,7 @@ return function(Fx, part, FLOOR)
 		if inkOn then
 			core.Color = inked.core
 		elseif broke > 0 then
-			core.Color = mix(hex("FFC45A"), WHITE, broke / 0.1)
+			core.Color = mix(hex("FFC45A"), hex("FFE2A6"), broke / 0.1)
 		else
 			core.Color = mix(mix(hex("FF7A1E"), hex("FFA23A"), ss(T.star + 1, T.dark, t)), hex("6A1E08"), 0.85 * dim)
 		end
@@ -1719,8 +1732,8 @@ return function(Fx, part, FLOOR)
 			local hot = t < T.hit and on * 0.9 or 0.8 * (1 - 0.5 * ss(T.again + 0.2, T.burst, t))
 			shine(halo[1], c - FROM * r * 0.2, r * 5, hot)
 			local w = 1 - exp(-7 * broke)
-			shine(halo[2], c, r * (3 + 3.4 * w), broke > 0 and 0.95 * w or 0)
-			shine(halo[3], c + (eye - c).Unit * r * 0.5, r * (2 + 1.4 * w), broke > 0 and 0.9 * w or 0)
+			shine(halo[2], c, r * (3 + 3.4 * w), broke > 0 and 0.55 * w or 0)
+			shine(halo[3], c + (eye - c).Unit * r * 0.5, r * (2 + 1.4 * w), broke > 0 and 0.3 * w or 0)
 			-- взрыв: из-за планеты бьёт свет, гаснет плавно
 			local bang = max(t >= T.boom and exp(-13 * (t - T.boom)) or 0, t >= T.again + 0.034 and 0.55 * exp(-11 * (t - T.again)) or 0) * (1 - w)
 			-- свет залпа стоит за планетой: она остаётся тёмной, горит её край

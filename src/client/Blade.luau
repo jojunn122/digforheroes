@@ -39,7 +39,7 @@ return function(Fx, folder, part, tween)
 		e.RotSpeed = NumberRange.new(-200, 200)
 		e.Drag = 3
 		e.Acceleration = Vector3.new(0, o.up or 0, 0)
-		e.LightEmission = o.texture == PUFF and 0.1 or 1
+		e.LightEmission = o.texture == PUFF and 0.1 or 0.6 -- при 1 искры складываются в белое пятно
 		e.Rate = (o.rate or 0) * QUALITY
 		e.Enabled = o.rate ~= nil
 		e.Parent = parent
@@ -54,7 +54,7 @@ return function(Fx, folder, part, tween)
 	local function light(pos, color, range, power, t)
 		local p = part(Vector3.one * 0.2, CFrame.new(pos), color, 1)
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = color, range, power
+		l.Color, l.Range, l.Brightness = color, math.min(Fx.LAMP_FAR, range), Fx.lux(power)
 		l.Parent = p
 		tween(l, t, { Brightness = 0 })
 		Debris:AddItem(p, t + 0.05)
@@ -66,7 +66,7 @@ return function(Fx, folder, part, tween)
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = a0, a1
 		t.Color, t.Transparency = ColorSequence.new(c1, c2), fade(tr or 0.1)
-		t.Lifetime, t.LightEmission, t.FaceCamera, t.MinLength = life, 1, false, 0.05
+		t.Lifetime, t.LightEmission, t.FaceCamera, t.MinLength = life, 0.6, false, 0.05
 		t.Parent = p
 		return { a0, a1, t }
 	end
@@ -133,6 +133,24 @@ return function(Fx, folder, part, tween)
 		end
 	end
 
+	-- копия детали тела той же формы. Простая коробка по её размеру тут не годится: у скина игрока детали гладкие, и за рывком летели светящиеся кирпичи
+	local function shade(p, color, tr)
+		if typeof(p) ~= "Instance" then
+			return Fx.soft(part(p.Size, p.CFrame, color, tr)) -- у нашей модели это только размеры частей тела
+		end
+		local g = p:Clone()
+		for _, o in g:GetChildren() do
+			if not o:IsA("SpecialMesh") then
+				o:Destroy()
+			end
+		end
+		g.Anchored, g.CanCollide, g.CanQuery, g.CanTouch, g.CastShadow = true, false, false, false, false
+		if g:IsA("MeshPart") then
+			g.TextureID = ""
+		end
+		g.Material, g.Color, g.Transparency, g.CFrame, g.Parent = NEON, color, tr, p.CFrame, folder
+		return g
+	end
 	-- остаточный силуэт: только крупные детали модели
 	local function ghost(rig, c1, c2, life)
 		life = life or 0.35
@@ -141,7 +159,7 @@ return function(Fx, folder, part, tween)
 			if QUALITY < 1 and p.Size.X * p.Size.Y * p.Size.Z < 0.4 * rig.scale ^ 3 then
 				continue
 			end
-			local g = part(p.Size, p.CFrame, c1 or BLUE, 0.45)
+			local g = shade(p, c1 or BLUE, 0.55)
 			tween(g, life, { Transparency = 1, Color = c2 or WHITE })
 			Debris:AddItem(g, life + 0.05)
 		end
@@ -283,7 +301,7 @@ return function(Fx, folder, part, tween)
 		emitter(h, { color = GOLD, color2 = ORANGE, size = 1, life = 0.6, speed = 9, rate = 130, up = 9 })
 		emitter(h, { texture = PUFF, color = SMOKE, size = 1.6, size2 = 3.4, tr = 0.7, life = 0.7, speed = 3, rate = 30, up = 4 })
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = ORANGE, math.min(40, w * 5), 5
+		l.Color, l.Range, l.Brightness = ORANGE, math.min(Fx.LAMP_FAR, w * 5), Fx.lux(5)
 		l.Parent = h
 		-- яркий луч от меча до волны
 		local start = part(Vector3.one * 0.1, CFrame.new(s.a), GOLD, 1)
@@ -291,7 +309,7 @@ return function(Fx, folder, part, tween)
 		a0.Parent, a1.Parent = start, h
 		local beam = Instance.new("Beam")
 		beam.Attachment0, beam.Attachment1, beam.FaceCamera = a0, a1, true
-		beam.Width0, beam.Width1, beam.LightEmission = 0.2, w * 0.5, 1
+		beam.Width0, beam.Width1, beam.LightEmission = 0.2, w * 0.5, 0.6
 		beam.Color, beam.Transparency = ColorSequence.new(ORANGE, GOLD), fade(0.8, 0.2)
 		beam.Parent = start
 		v.beam, v.start = beam, start
@@ -428,7 +446,7 @@ return function(Fx, folder, part, tween)
 	end
 
 	Blade.kit = {
-		gather = gather,
+		gather = gather, shade = shade,
 		look = look, fade = fade, emitter = emitter, puff = puff, light = light, trail = trail, ground = ground, stuff = stuff, room = room, cast = cast, reach = reach, groove = groove,
 		QUALITY = QUALITY, PUFF = PUFF, SPARK = SPARK,
 	}

@@ -1453,6 +1453,17 @@ function H:paint(color, mat)
 		self.mat = mat
 		for _, p in self.parts do
 			p.Material = mat
+			-- запасной брусок из неона виден как яркий квадрат: делаем его каплей
+			if self.boxes and p.Shape == BLOCK then
+				local m = p:FindFirstChildOfClass("SpecialMesh")
+				local want = mat == Enum.Material.Neon and Enum.MeshType.Sphere or Enum.MeshType.Brick
+				if not m and want == Enum.MeshType.Sphere then
+					m = Instance.new("SpecialMesh")
+					m.MeshType, m.Parent = want, p
+				elseif m then
+					m.MeshType = want
+				end
+			end
 		end
 	end
 end

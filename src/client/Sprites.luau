@@ -53,6 +53,9 @@ return function(part, tween, kit, Drop)
 	end
 	-- одна вспышка: n частиц вокруг точки, area: размер площадки, откуда они вылетают
 	function Sprites.emit(pos, n, name, o)
+		if not Textures.live(name) then
+			return
+		end
 		local p = part(o.area or Vector3.one * 0.2, CFrame.new(pos), WHITE, 1)
 		Sprites.emitter(p, name, o):Emit(n)
 		Debris:AddItem(p, o.life + 0.1)
@@ -78,6 +81,9 @@ return function(part, tween, kit, Drop)
 		return { p = p, g = g, i = i }
 	end
 	function Sprites.ground(name, pos, o)
+		if not Textures.live(name) then
+			return
+		end
 		local d = table.remove(free) or sheet()
 		d.i.Image, d.i.ImageTransparency, d.g.Brightness = Textures.id(name) or "", 0, o.glow or 1
 		d.p.Size = Vector3.new(o.r0 * 2, 0.05, o.r0 * 2)

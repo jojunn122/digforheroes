@@ -2,7 +2,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local Lighting = game:GetService("Lighting")
 local StarterGui = game:GetService("StarterGui")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,6 +33,23 @@ pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 end)
 
+-- картинки эффектов грузим сразу: см. Textures.load
+task.spawn(function()
+	local pins = Instance.new("ScreenGui")
+	pins.Name, pins.DisplayOrder, pins.ResetOnSpawn, pins.IgnoreGuiInset = "Pins", -100, false, true
+	pins.Parent = player:WaitForChild("PlayerGui")
+	require(Shared.Textures).load(pins, function(name)
+		warn("Textures: picture " .. name .. " did not load, the effect is drawn without it")
+	end)
+end)
+-- владельцу игры: без этой настройки герои и удары собраны из простых деталей. Обычные игроки этого не видят
+task.delay(12, function()
+	local kit = require(Shared.MeshKit)
+	if next(kit.failed) and (RunService:IsStudio() or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
+		Ui.toast("OWNER ONLY: turn on Game Settings > Security > Allow Mesh / Image APIs. Now heroes and skills are built from simple parts", Color3.fromHex("FFB43B"))
+	end
+end)
+
 local rigFolder = Instance.new("Folder")
 rigFolder.Name = "Rigs"
 rigFolder.Parent = workspace
@@ -54,12 +70,6 @@ end
 
 -------------------------------------------------------------------------------
 -- Атмосфера
-local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-atmo.Parent = Lighting
-local bloom = Instance.new("BloomEffect")
-local BLOOM = { 0.5, 20, 1.4 } -- обычные Intensity, Size, Threshold
-bloom.Intensity, bloom.Size, bloom.Threshold = BLOOM[1], BLOOM[2], BLOOM[3]
-bloom.Parent = Lighting
 local ambienceKey
 local function ambience()
 	local key = dungeon and "d" .. dungeon.bossName or state and "w" .. state.world
@@ -68,24 +78,16 @@ local function ambience()
 	end
 	ambienceKey = key
 	Fx.Cine.dawn() -- свет ставим от дня, а не от ночи посреди удара
-	local clock, ambient, haze, density
 	if dungeon and not dungeon.wb then
-		local el = dungeon.colors
-		clock, ambient, haze, density = 0, el[1]:Lerp(Color3.fromRGB(170, 170, 190), 0.75), el[1]:Lerp(Color3.fromRGB(30, 26, 44), 0.7), 0.2
+		Fx.Day.arena(dungeon.colors[1])
 	else
 		-- арена мирового босса: светлое морское небо первого мира
-		local s = Worlds.List[dungeon and 1 or state.world].sky
-		clock, ambient, haze, density = s.clock, s.ambient, s.haze, s.density
+		Fx.Day.world(Worlds.List[dungeon and 1 or state.world].sky)
 	end
-	Lighting.ClockTime = clock
-	Lighting.Ambient = ambient
-	Lighting.OutdoorAmbient = ambient
-	atmo.Color, atmo.Decay = haze, haze
-	atmo.Density = density
 end
 
 local lamp = Instance.new("PointLight")
-lamp.Range, lamp.Brightness, lamp.Color = 34, 1.5, Color3.fromRGB(255, 240, 214)
+lamp.Range, lamp.Brightness, lamp.Color = 38, 0.85, Color3.fromRGB(255, 243, 224)
 
 if Config.MusicId ~= 0 then
 	local m = Instance.new("Sound")
@@ -1201,9 +1203,8 @@ RunService.RenderStepped:Connect(function(dt)
 	Fx.Ores.step(dt, cam.CFrame.Position)
 	Ui.step(dt)
 	local shake = Fx.step(move)
-	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило
-	local g = Fx.glow
-	bloom.Intensity, bloom.Size, bloom.Threshold = BLOOM[1] + 0.6 * g, BLOOM[2] + 14 * g, BLOOM[3] - 0.35 * g
+	-- солнце, тени, дымка и яркость экрана: по глубине и по тому, как ярко сейчас бьют
+	Fx.Day.step(root and not dungeon and Config.SurfaceY + 3 - root.Position.Y or 0, lamp, Fx.glow)
 	if shake then
 		cam.CFrame *= shake
 	end

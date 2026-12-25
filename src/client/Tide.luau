@@ -34,7 +34,7 @@ return function(Fx, part, tween, Blade)
 			end
 		end
 		q.Color, q.Material, q.Transparency = color, mat or NEON, tr or 0
-		return q
+		return kind == "box" and Fx.soft(q) or q
 	end
 	local function give(kind, q)
 		q.Transparency, q.CFrame = 1, HIDE
@@ -191,28 +191,7 @@ return function(Fx, part, tween, Blade)
 		if LOW and o.tr and (o.delay or 0) > 0 then
 			return
 		end
-		local n = LOW and 11 or (o.n or 14) * 2
-		local delay, h, w = o.delay or 0, o.h or 0.5, o.w or 1
-		local list = {}
-		for i = 1, n do
-			list[i] = take("box", color, 1)
-		end
-		acting(life + delay, "box", list, function(t)
-			if t < delay then
-				return
-			end
-			local k = (t - delay) / life
-			local r = r0 + (r1 - r0) * out3(k)
-			local tr = math.max(o.tr or 0, ss(0.3, 1, k))
-			local size = V(math.max(0.06, w * (1 - 0.75 * k)), math.max(0.05, h * (1 - k * k)), r * TAU / n * 1.08)
-			for i, q in list do
-				q.Size, q.Transparency = size, tr
-				q.CFrame = CF(g) * ANG(0, -i / n * TAU, 0) * CF(r, size.Y * 0.4 + 0.05, 0) * ANG(0, 0, -0.35)
-				if close(q.CFrame.Position, 4 + size.Y + size.Z * 0.5) then
-					q.Transparency = 1
-				end
-			end
-		end)
+		Fx.hoop(CF(g + V(0, 0.3, 0)), r0, r1, life, color, math.min(2.2, 0.35 + (o.w or 1) * 0.8), { tr = o.tr, wait = o.delay, thin = (o.w or 1) < 0.3 })
 	end
 	-- купол: воздух вокруг дрожит. mat ForceField: видны только края, поэтому не слепит
 	local function dome(pos, r0, r1, life, color, o)
@@ -531,7 +510,7 @@ return function(Fx, part, tween, Blade)
 		end
 		local holder = part(V(R, R, R), CF(from), WHITE, 1)
 		local lamp = Instance.new("PointLight")
-		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = LILAC, 60, 4, false
+		lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = LILAC, Fx.LAMP_FAR, Fx.lux(4), false
 		lamp.Parent = holder
 		kit.emitter(holder, { texture = kit.PUFF, color = hex("C9A8F2"), color2 = hex("33244F"), size = R * 0.7, size2 = R * 1.5, tr = 0.6, life = 1.3, speed = 6, rate = 22 })
 		kit.emitter(holder, { color = LILAC, color2 = VIOLET, size = R * 0.16, size2 = 0, life = 1.1, speed = R * 1.6, rate = 46 })
@@ -777,7 +756,7 @@ return function(Fx, part, tween, Blade)
 		v.rock, v.sats, v.rings, v.shield = buildRock(ground(rig.feetAt or rig.frames.root * Vector3.zero))
 		v.lamp = part(Vector3.one * 0.2, HIDE, VIOLET, 1)
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = VIOLET, 22, 2.4, false
+		l.Color, l.Range, l.Brightness, l.Shadows = VIOLET, 22, Fx.lux(2.4), false
 		l.Parent = v.lamp
 		kit.emitter(v.lamp, { color = VIOLET, color2 = LILAC, size = 0.3, size2 = 0, life = 1.2, speed = 3, rate = 12, up = -8 })
 		v.loop = Fx.heroLoop(heroId, "r3", rig.feetAt or Vector3.zero)

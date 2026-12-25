@@ -72,7 +72,7 @@ return function(Fx, kit, lib, part)
 	function Swell.lamp(life, range, color, fn)
 		local p = part(Vector3.one * 0.1, HIDE, WHITE, 1)
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = color, range, 0
+		l.Color, l.Range, l.Brightness = color, math.min(Fx.LAMP_FAR, range), 0
 		l.Parent = p
 		Forms.act(life, { { give = function()
 			p:Destroy()
@@ -81,7 +81,7 @@ return function(Fx, kit, lib, part)
 			if not pos then
 				return true
 			end
-			p.CFrame, l.Brightness = CF(pos), power
+			p.CFrame, l.Brightness = CF(pos), Fx.lux(power)
 		end)
 	end
 	-- камни. o: n, r (откуда), speed, size, up (от, до), slab (доля плит), life, g, open: не лететь в сторону камеры, герой остаётся на виду

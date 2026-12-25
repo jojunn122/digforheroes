@@ -40,7 +40,7 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 	local function newSeg()
-		return part(Vector3.one, HIDE, SILVER, 1, nil, NEON)
+		return Fx.soft(part(Vector3.one, HIDE, SILVER, 1, nil, NEON))
 	end
 	local function newSolid()
 		return part(Vector3.one, HIDE, DUST, 1, nil, SMOOTH)
@@ -178,9 +178,9 @@ return function(Fx, part, tween, Blade)
 			if LOW and q.Size.X * q.Size.Y * q.Size.Z < 0.4 * rig.scale ^ 3 then
 				continue
 			end
-			local g = take("solid", newSolid)
-			g.Size, g.CFrame, g.Color, g.Material, g.Transparency = q.Size, q.CFrame, color, NEON, 0.5
-			melt("solid", g, life, { Color = NIGHT })
+			local g = kit.shade(q, color, 0.55)
+			tween(g, life, { Transparency = 1, Color = NIGHT })
+			game:GetService("Debris"):AddItem(g, life + 0.05)
 		end
 	end
 	local function hipOf(rig)
@@ -341,7 +341,7 @@ return function(Fx, part, tween, Blade)
 			kit.trail(h, V(-w * 0.5, 0, -r + w * 0.6), V(w * 0.5, 0, -r + w * 0.6), STEEL, NIGHT, 0.16, 0.55),
 		}
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = SILVER, math.min(30, w * 4), 2.4, false
+		l.Color, l.Range, l.Brightness, l.Shadows = SILVER, math.min(30, w * 4), Fx.lux(2.4), false
 		l.Parent = h
 		v.light = l
 		v.ground = part(V(0.2, 0.2, 0.2), CF(s.a), DUST, 1)

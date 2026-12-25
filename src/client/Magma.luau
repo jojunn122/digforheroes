@@ -208,7 +208,7 @@ return function(Fx, part, tween, Blade)
 		if o.light then
 			v.holder = part(V(o.r * 1.6, 0.2, o.r * 1.6), CF(v.c + V(0, 1, 0)), ORG, 1)
 			v.lamp = Instance.new("PointLight")
-			v.lamp.Color, v.lamp.Range, v.lamp.Brightness, v.lamp.Shadows = ORG, math.min(40, o.r * 7), 0, false
+			v.lamp.Color, v.lamp.Range, v.lamp.Brightness, v.lamp.Shadows = ORG, math.min(Fx.LAMP_FAR, o.r * 7), 0, false
 			v.lamp.Parent = v.holder
 			v.ember = kit.emitter(v.holder, { color = WHITE, color2 = RED, size = 0.26, size2 = 0, life = 1.5, speed = 4, rate = 14, up = 8 })
 			v.fume = kit.emitter(v.holder, { texture = kit.PUFF, color = SMOKE, color2 = ASH, size = 1.2, size2 = 3.4, tr = 0.72, life = 2.4, speed = 2, rate = 3, up = 5 })
@@ -310,7 +310,7 @@ return function(Fx, part, tween, Blade)
 			end
 			if v.holder then
 				v.holder.CFrame = CF(v.c.X, mid + 0.8, v.c.Z)
-				v.lamp.Brightness = (2 + 0.6 * n1(v.seed, v.t * 3) + 2 * v.pulse) * grow * (1 - cool)
+				v.lamp.Brightness = Fx.lux((2 + 0.6 * n1(v.seed, v.t * 3) + 2 * v.pulse) * grow * (1 - cool))
 				v.ember.Rate, v.fume.Rate = 14 * kit.QUALITY * (1 - cool), 3 * kit.QUALITY * (1 + cool) * (1 - bye)
 				Fx.keepGlow(0.2 * (1 - cool), v.c)
 			end
@@ -480,16 +480,7 @@ return function(Fx, part, tween, Blade)
 		end
 	end
 	local function ring(g, r0, r1, life, color, w)
-		local n = LOW and 12 or 26
-		for i = 1, n do
-			local a = i / n * TAU
-			local d = V(math.cos(a), 0, math.sin(a))
-			local q = take(color)
-			local cf = CFrame.lookAt(g + V(0, 0.2, 0), g + V(0, 0.2, 0) + d)
-			q.Transparency, q.Size, q.CFrame = 0.1, V(r0 * TAU / n * 1.8, 0.3, w), cf * CF(0, 0, -r0)
-			tween(q, life, { Size = V(r1 * TAU / n * 1.8, 0.08, w * 0.3), CFrame = cf * CF(0, 0, -r1), Transparency = 1 })
-			task.delay(life + 0.05, give, q)
-		end
+		Fx.hoop(CF(g + V(0, 0.25, 0)), r0, r1, life, color, 1.3 * w)
 	end
 	local function feel(pos, shake, stop, focus)
 		Fx.addShake(shake, pos)

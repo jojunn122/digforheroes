@@ -44,7 +44,7 @@ local function buildArena(center, hero)
 				block(f, Vector3.new(5, 20, 5), CFrame.new(pos + Vector3.new(0, 10, 0)), dark:Lerp(Color3.new(1, 1, 1), 0.12), Enum.Material.Marble)
 				local orb = block(f, Vector3.new(3.4, 3.4, 3.4), CFrame.new(pos + Vector3.new(0, 22.5, 0)) * CFrame.Angles(0.6, 0.6, 0), el[1], Enum.Material.Neon)
 				local l = Instance.new("PointLight")
-				l.Range, l.Brightness, l.Color = 40, 1.6, el[1]
+				l.Range, l.Brightness, l.Color = 34, 0.8, el[1]
 				l.Parent = orb
 			end
 		end

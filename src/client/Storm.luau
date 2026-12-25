@@ -83,38 +83,8 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- КОЛЬЦО ВОДЫ: бежит по земле от r0 до r1
-	local rings = {}
-	local function ring(pos, r0, r1, life, color, n)
-		local v = { pos = pos, r0 = r0, r1 = r1, life = life, t = 0, parts = {} }
-		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
-			local p = take("seg", newSeg)
-			p.Color, p.Material = i % 2 == 0 and color or WHITE, NEON
-			v.parts[i] = p
-		end
-		table.insert(rings, v)
-	end
-	local function stepRings(dt)
-		for i = #rings, 1, -1 do
-			local v = rings[i]
-			v.t += dt
-			local k = math.min(1, v.t / v.life)
-			if k >= 1 then
-				table.remove(rings, i)
-				for _, p in v.parts do
-					give("seg", p)
-				end
-				continue
-			end
-			local e = 1 - (1 - k) ^ 3
-			local r = v.r0 + (v.r1 - v.r0) * e
-			local n = #v.parts
-			for j, p in v.parts do
-				local a = j / n * math.pi * 2
-				p.Size = V(0.35 + 0.5 * (1 - k), 0.25 + 0.9 * (1 - k), r * 6.6 / n + 0.15)
-				p.CFrame = CF(v.pos + V(math.cos(a) * r, 0.15, math.sin(a) * r)) * CFrame.Angles(0, -a, 0)
-				p.Transparency = 0.15 + 0.85 * k * k
-			end
-		end
+	local function ring(pos, r0, r1, life, color)
+		Fx.hoop(CF(pos + V(0, 0.2, 0)), r0, r1, life, color, 1.1)
 	end
 
 	-- лужица или ожог, который тихо гаснет
@@ -405,27 +375,19 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- МОЛНИЯ: ломаная с ветками, белая внутри, жёлто-голубая снаружи, живёт 0.12 с
-	local bolts = {}
+	-- МОЛНИЯ: ломаная с ветками из лучей света: белая нить внутри, жёлто-голубое сияние снаружи, живёт 0.18 с
 	local function segment(a, b, w, list)
-		local len = (b - a).Magnitude
-		if len < 0.05 then
+		if (b - a).Magnitude < 0.05 then
 			return
 		end
-		local cf = CFrame.lookAt((a + b) / 2, b)
-		for layer, o in { { WHITE, 1, 0 }, { BOLT, 2.6, 0.45 } } do
-			if layer == 2 and LOW and rng:NextNumber() < 0.5 then
-				continue
-			end
-			local p = take("seg", newSeg)
-			p.Material, p.Color = NEON, layer == 2 and (rng:NextNumber() < 0.5 and BOLT or YELLOW) or o[1]
-			p.Size, p.CFrame, p.Transparency = V(w * o[2], w * o[2], len + w), cf, o[3]
-			table.insert(list, p)
+		table.insert(list, { h = Fx.Light.line("solid", { bright = 1.6, z = 0.6 }), a = a, b = b, w = w, c = WHITE, tr = 0 })
+		if not (LOW and rng:NextNumber() < 0.5) then
+			table.insert(list, { h = Fx.Light.line("glow", { bright = 1.2, z = 0.3 }), a = a, b = b, w = w * 6, c = rng:NextNumber() < 0.5 and BOLT or YELLOW, tr = 0.25 })
 		end
 	end
 
 	local function zap(from, to, thick)
-		local v = { t = 0, parts = {} }
+		local v = { parts = {} }
 		local d = to - from
 		local len = d.Magnitude
 		local side = d:Cross(Vector3.xAxis).Magnitude > 0.1 and d:Cross(Vector3.xAxis).Unit or Vector3.zAxis
@@ -449,24 +411,16 @@ return function(Fx, part, tween, Blade)
 				dir = (dir + side * rng:NextNumber(-0.6, 0.6)).Unit
 			end
 		end
-		table.insert(bolts, v)
-	end
-
-	local function stepBolts(dt)
-		for i = #bolts, 1, -1 do
-			local v = bolts[i]
-			v.t += dt
-			if v.t > 0.18 then
-				table.remove(bolts, i)
-				for _, p in v.parts do
-					give("seg", p)
-				end
-			elseif v.t > 0.12 then
-				for _, p in v.parts do
-					p.Transparency = math.max(p.Transparency, (v.t - 0.12) / 0.06)
-				end
-			end
+		local hold = {}
+		for j, e in v.parts do
+			hold[j] = e.h
 		end
+		Fx.Forms.act(0.18, hold, function(t)
+			local fade = math.max(0, (t - 0.12) / 0.06)
+			for _, e in v.parts do
+				Fx.Light.put(e.h, e.a, e.b, e.w, nil, e.c, math.max(e.tr, fade))
+			end
+		end)
 	end
 
 	local function strike(s, i, n, cl, heroId, focus)
@@ -698,9 +652,7 @@ return function(Fx, part, tween, Blade)
 		stepSwings(dt)
 		stepBubbles(dt)
 		stepClouds(dt)
-		stepBolts(dt)
 		stepDrops(dt)
-		stepRings(dt)
 		stepRainbows(dt)
 	end
 

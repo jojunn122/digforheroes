@@ -34,6 +34,9 @@ return function(Fx, part, tween, Blade)
 	end
 	local function give(key, q)
 		q.Transparency, q.CFrame = 1, HIDE
+		if key == "rock" then
+			Fx.hard(q)
+		end
 		pools[key] = pools[key] or {}
 		if #pools[key] < 120 then
 			table.insert(pools[key], q)
@@ -52,7 +55,7 @@ return function(Fx, part, tween, Blade)
 		return egg(CORAL)
 	end
 	local function newSeg()
-		return part(Vector3.one, HIDE, CORAL, 1, nil, NEON)
+		return Fx.soft(part(Vector3.one, HIDE, CORAL, 1, nil, NEON))
 	end
 	local function newDisc()
 		return part(V(0.08, 1, 1), HIDE, SCORCH, 1, CYL, SMOOTH)
@@ -67,7 +70,7 @@ return function(Fx, part, tween, Blade)
 		a0.Parent, a1.Parent = q, q
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = a0, a1
-		t.FaceCamera, t.LightEmission, t.MinLength, t.Enabled = true, 1, 0.05, false
+		t.FaceCamera, t.LightEmission, t.MinLength, t.Enabled = true, 0.6, 0.05, false
 		t.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CORE), ColorSequenceKeypoint.new(0.35, CORAL), ColorSequenceKeypoint.new(1, CRIM) })
 		t.Transparency = NumberSequence.new(0.05, 1)
 		t.Parent = q
@@ -186,37 +189,8 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- КОЛЬЦО огня: в плоскости XY у cf, растёт от r0 до r1
-	local rings = {}
-	local function ring(cf, r0, r1, life, color, n, thick)
-		local v = { cf = cf, r0 = r0, r1 = r1, life = life, t = 0, parts = {}, thick = thick or 1 }
-		for i = 1, LOW and math.min(n, r1 < 5 and 8 or 12) or n do -- у большого кольца меньше 12 кусков: видно углы
-			local q = take("flame", newFlame)
-			q.Color, q.Material = i % 3 == 0 and CORE or color, NEON
-			v.parts[i] = q
-		end
-		table.insert(rings, v)
-	end
-	local function stepRings(dt)
-		for i = #rings, 1, -1 do
-			local v = rings[i]
-			v.t += dt
-			local k = math.min(1, v.t / v.life)
-			if k >= 1 then
-				table.remove(rings, i)
-				for _, q in v.parts do
-					give("flame", q)
-				end
-				continue
-			end
-			local rad = v.r0 + (v.r1 - v.r0) * (1 - (1 - k) ^ 3)
-			local n = #v.parts
-			for j, q in v.parts do
-				local a = j / n * TAU
-				q.Size = V((0.3 + 0.6 * (1 - k)) * v.thick, rad * TAU / n * 2.1 + 0.15, (0.25 + 0.9 * (1 - k)) * v.thick)
-				q.CFrame = v.cf * CF(math.cos(a) * rad, math.sin(a) * rad, 0) * CFrame.Angles(0, 0, a)
-				q.Transparency = 0.15 + 0.85 * k * k
-			end
-		end
+	local function ring(cf, r0, r1, life, color, _, thick)
+		Fx.hoop(cf * CFrame.Angles(math.pi / 2, 0, 0), r0, r1, life, color, 1.1 * (thick or 1))
 	end
 
 	-- раскалённые трещины: сначала светятся оранжевым, потом темнеют и гаснут
@@ -276,6 +250,7 @@ return function(Fx, part, tween, Blade)
 			local q = take("rock", newRock)
 			local s = (size or 0.6) * rng:NextNumber(0.6, 1.3)
 			q.Size, q.Color, q.Material, q.Transparency = Vector3.one * s, rng:NextNumber() < 0.5 and EMBER or ROCK, rng:NextNumber() < 0.5 and NEON or BASALT, 0
+			Fx.soft(q)
 			local v = rng:NextUnitVector() * speed
 			table.insert(embers, { q = q, key = "rock", pos = pos + rng:NextUnitVector(), v = V(v.X, math.abs(v.Y) + speed * 0.5, v.Z), t = 0, life = rng:NextNumber(0.6, 1), s = s, g = 80, spin = rng:NextUnitVector() * 8 })
 		end
@@ -448,6 +423,7 @@ return function(Fx, part, tween, Blade)
 			local ang, d = rng:NextNumber(0, TAU), o.r * math.sqrt(rng:NextNumber())
 			local q = take("rock", newRock)
 			q.Size, q.Material, q.Color, q.Transparency = Vector3.one * rng:NextNumber(0.35, 0.7) * s, NEON, EMBER, 0
+			Fx.soft(q)
 			local at = ground(o.c + V(math.cos(ang) * d, 0, math.sin(ang) * d))
 			q.CFrame = CF(at + V(0, 0.15, 0)) * CFrame.Angles(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0)
 			f.coals[i] = q
@@ -543,7 +519,7 @@ return function(Fx, part, tween, Blade)
 			for _, t in f.tongues do
 				t.k = 0.25 + 0.75 * fade
 			end
-			f.light.Brightness = (2.2 + 0.9 * n1(f.c.X, f.t * 5) + 0.4 * n1(f.c.Z + 9, f.t * 13)) * warm
+			f.light.Brightness = Fx.lux((2.2 + 0.9 * n1(f.c.X, f.t * 5) + 0.4 * n1(f.c.Z + 9, f.t * 13)) * warm)
 			Fx.keepGlow(0.28 * warm, f.c)
 			for j, q in f.glow do
 				q.Transparency = 1 - (0.32 + 0.12 * n1(f.c.X + j * 3, f.t * 5)) * warm
@@ -635,6 +611,7 @@ return function(Fx, part, tween, Blade)
 		for i = 1, LOW and 2 or 6 do
 			local q = take("rock", newRock)
 			q.Size, q.Material, q.Color = Vector3.one * rng:NextNumber(0.35, 0.7), i % 2 == 0 and NEON or BASALT, i % 2 == 0 and EMBER or ROCK
+			Fx.soft(q)
 			v.rocks[i] = { q = q, ang = rng:NextNumber(0, TAU), hk = rng:NextNumber(0.15, 0.85), sp = rng:NextNumber(5, 8), rk = rng:NextNumber(0.35, 0.7) }
 		end
 		v.holder = part(Vector3.one * 0.2, CF(o.c + V(0, 1, 0)), CORAL, 1)
@@ -729,7 +706,7 @@ return function(Fx, part, tween, Blade)
 			v.holder.CFrame = CF(v.c + V(0, H * 0.4, 0))
 			v.spark.Rate = 45 * Q * grow * (1 - open)
 			v.dust.Rate = 10 * Q * grow * (1 - open)
-			v.light.Brightness = (2 + 1.1 * n1(v.c.X, v.t * 6)) * grow * (1 - open)
+			v.light.Brightness = Fx.lux((2 + 1.1 * n1(v.c.X, v.t * 6)) * grow * (1 - open))
 			Fx.keepGlow(0.4 * grow * (1 - open), v.c)
 			-- гул нарастает вместе с вихрем и выше по тону
 			for _, snd in v.sound do
@@ -1355,7 +1332,6 @@ return function(Fx, part, tween, Blade)
 				o.vel *= math.max(0, 1 - dt * 3)
 			end
 		end
-		stepRings(dt)
 		stepEmbers(dt)
 		stepFires(dt)
 		stepTwisters(dt)

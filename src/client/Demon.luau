@@ -1,6 +1,6 @@
 -- ДЕМОН ИЗ ФОНАРЯ (Lantern Wail): рогатый дух по пояс, раза в 4 выше героя.
 -- Вырастает из фонаря, вдыхает, кричит волнами и втягивается обратно. Всё движение считается от времени t.
-return function(part, kit)
+return function(Fx, part, kit)
 	local Demon = {}
 	local rng = Random.new()
 	local hex, rad = Color3.fromHex, math.rad
@@ -109,12 +109,15 @@ return function(part, kit)
 		for _, b in BUILD do
 			if not (lite and b.extra) then
 				local p = part(b.size * 0.05, CF(s.a), b.color, 1, b.ball and Enum.PartType.Ball or nil, b.mat, b.wedge and "WedgePart" or nil)
+				if not b.ball and not b.wedge then
+					Fx.soft(p)
+				end
 				table.insert(d.parts, p)
 				table.insert(d.defs, b)
 			end
 		end
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = SOUL, math.min(60, 34 * size), 0
+		l.Color, l.Range, l.Brightness = SOUL, math.min(Fx.LAMP_FAR, 34 * size), 0
 		l.Parent = d.parts[1]
 		d.light = l
 		-- дым: из груди и со спины
@@ -199,7 +202,7 @@ return function(part, kit)
 			end
 			d.k = k
 			workspace:BulkMoveTo(d.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
-			d.light.Brightness = shown * (2 + 3 * cry)
+			d.light.Brightness = Fx.lux(shown * (2 + 3 * cry))
 			for _, e in d.smoke do
 				e.Enabled = grow > 0.3 and melt == 0
 			end

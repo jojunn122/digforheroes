@@ -126,19 +126,13 @@ return function(Fx)
 	end
 	-- НОЧЬ: темнеют солнце, тени и небо, а неон, лучи и частицы горят как горели. dim гасит весь экран вместе с ударом, ночь только мир вокруг.
 	-- sec: сколько держать, потом сама светлеет. Новый вызов продлевает
-	local night, day, dark = nil, nil, 0
+	local night, dark = nil, 0
 	function Cine.night(k, sec, tint)
 		night = { till = os.clock() + sec, k = calm() and k * 0.5 or k, tint = tint or Color3.fromHex("110A26") }
 	end
 	-- вернуть день сразу: мир сменился и сейчас поставит свой свет
 	function Cine.dawn()
-		if day then
-			Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient = day.sun, day.ambient, day.outdoor
-			if day.air then
-				day.air.Color, day.air.Decay, day.air.Haze = day.color, day.decay, day.haze
-			end
-			day = nil
-		end
+		Fx.Day.night(0)
 		night, dark = nil, 0
 	end
 	local function stepNight(now, dt)
@@ -151,20 +145,7 @@ return function(Fx)
 			Cine.dawn()
 			return
 		end
-		if not day then
-			local air = Lighting:FindFirstChildOfClass("Atmosphere")
-			day = { sun = Lighting.Brightness, ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, air = air }
-			if air then
-				day.color, day.decay, day.haze = air.Color, air.Decay, air.Haze
-			end
-		end
-		local f = dark * dark * (3 - 2 * dark)
-		local deep = night.tint:Lerp(Color3.fromHex("7A62C8"), 0.16)
-		Lighting.Brightness = day.sun * (1 - 0.9 * f)
-		Lighting.Ambient, Lighting.OutdoorAmbient = day.ambient:Lerp(deep, 0.9 * f), day.outdoor:Lerp(deep, 0.9 * f)
-		if day.air then
-			day.air.Color, day.air.Decay, day.air.Haze = day.color:Lerp(night.tint, f), day.decay:Lerp(night.tint, f), day.haze + (10 - day.haze) * f
-		end
+		Fx.Day.night(dark * dark * (3 - 2 * dark), night.tint)
 	end
 	-- гравитация тянет экран внутрь: угол обзора сжимается, края темнеют. Зовут каждый кадр, пока тянет. k: 0..1
 	function Cine.squeeze(k)
@@ -395,11 +376,11 @@ return function(Fx)
 			local t, k = now - shot.t0, shot.k
 			cc.Enabled = true
 			if t < 0.05 then
-				cc.Contrast, cc.Saturation, cc.Brightness, cc.TintColor = 0.7 * k, -0.75 * k, -0.06 * k, WHITE
+				cc.Contrast, cc.Saturation, cc.Brightness, cc.TintColor = 0.4 * k, -0.6 * k, -0.12 * k, WHITE
 			elseif t < 0.6 then
 				local f = 1 - (t - 0.05) / 0.55
 				f *= f * k
-				cc.Contrast, cc.Saturation, cc.Brightness, cc.TintColor = 0.22 * f, 0.35 * f, 0.03 * f, WHITE:Lerp(WARM, f)
+				cc.Contrast, cc.Saturation, cc.Brightness, cc.TintColor = 0.1 * f, 0.2 * f, -0.03 * f, WHITE:Lerp(WARM, 0.7 * f)
 			else
 				cc.Enabled, shot = false, nil
 			end
@@ -408,7 +389,7 @@ return function(Fx)
 			local t = now - dim.t0
 			local f = math.clamp(t / 0.12, 0, 1) * math.clamp((dim.sec - t) / 0.2, 0, 1) * dim.k
 			dimmer.Enabled = t < dim.sec
-			dimmer.Brightness, dimmer.Contrast, dimmer.Saturation = -0.22 * f, 0.25 * f, 0.15 * f
+			dimmer.Brightness, dimmer.Contrast, dimmer.Saturation = -0.2 * f, 0.12 * f, 0.1 * f
 			dimmer.TintColor = dim.tint and Color3.new(1, 1, 1):Lerp(dim.tint, f / math.max(0.01, dim.k)) or Color3.new(1, 1, 1)
 			if t >= dim.sec then
 				dim = nil
@@ -442,7 +423,7 @@ return function(Fx)
 
 	-- всё ли вернулось к обычному (для тестов)
 	function Cine.idle()
-		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not night and not day and not ink and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
+		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not night and Fx.Day.dark == 0 and not ink and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
 	end
 
 	return Cine

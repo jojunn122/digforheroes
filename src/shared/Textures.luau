@@ -55,6 +55,46 @@ function Textures.icon(sheet, col, row)
 	end
 end
 
+-- ЗАГРУЗКА. Пока картинка не приехала (или её не пропустила проверка Roblox), луч и блик с ней видны как сплошной светящийся квадрат.
+-- Поэтому клиент грузит все картинки сразу при входе, держит их в памяти, а эффект без готовой картинки рисуется по-другому или не рисуется совсем.
+local waiting = {} -- [имя] = true: ещё не загрузилась
+function Textures.live(name)
+	return not waiting[name]
+end
+-- onBad(имя): картинка не загрузилась
+function Textures.load(gui, onBad)
+	local ask, names = {}, {}
+	for name in Textures.Lib do
+		local id = Textures.id(name)
+		if id then
+			waiting[name] = true
+			-- почти невидимая точка на экране: Roblox выбрасывает из памяти то, чего не видно, и первый удар снова ждал бы загрузку
+			local pin = Instance.new("ImageLabel")
+			pin.Name, pin.BackgroundTransparency, pin.ImageTransparency = name, 1, 0.98
+			pin.Size, pin.Position, pin.Image = UDim2.fromOffset(3, 3), UDim2.fromOffset(#ask * 3, 0), id
+			pin.Parent = gui
+			table.insert(ask, pin)
+			names[id] = name
+		end
+	end
+	local ok = pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync(ask, function(id, status)
+			local name = names[tostring(id)]
+			if not name then
+				return
+			end
+			if status == Enum.AssetFetchStatus.Success then
+				waiting[name] = nil
+			elseif onBad then
+				onBad(name)
+			end
+		end)
+	end)
+	if not ok then
+		waiting = {}
+	end
+end
+
 -- номер картинки в виде "rbxassetid://123" или nil, если его ещё нет
 function Textures.id(name)
 	local n = string.match(tostring(Textures.Lib[name] or ""), "%d+")
@@ -66,7 +106,7 @@ local FIRE = { "flame", "burst", "smoke", "ring", "cracks", "flare" }
 -- все нужные картинки на месте: Textures.ready({ "slash", "soft_glow" }). Без списка: набор для огня
 function Textures.ready(names)
 	for _, name in names or FIRE do
-		if not Textures.id(name) then
+		if not Textures.id(name) or not Textures.live(name) then
 			return false
 		end
 	end

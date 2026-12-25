@@ -12,7 +12,8 @@ return function(Fx, part)
 	local Rig, Shapes, Heroes = require(Shared.Rig), require(Shared.SkillShapes), require(Shared.Heroes)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
-	local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+	-- небо в первый миг светлое, а не белое: белый неон во весь экран слепит
+	local WHITE, BLACK, PALE = Color3.new(1, 1, 1), Color3.new(0, 0, 0), Color3.fromHex("B9C0CC")
 	local FLOOR = V(0, 5000, 0) -- верх пола сцены
 	local Avatar = Fx.Avatar
 	local DIRECTORS = {
@@ -74,7 +75,7 @@ return function(Fx, part)
 		gui.stroke.Parent = gui.title
 		gui.sub = frame({ BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0.24), Text = "", TextScaled = true, Font = Enum.Font.GothamBlack, ZIndex = 4 }, gui.box)
 		gui.line = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.02), Size = UDim2.new(0, 0, 0, 5), ZIndex = 4 }, gui.box)
-		gui.white = frame({ BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6 }, g)
+		gui.white = frame({ BackgroundColor3 = PALE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6 }, g)
 		local skip = Instance.new("TextButton")
 		skip.AnchorPoint, skip.Position, skip.Size = Vector2.new(1, 0), UDim2.new(1, -24, 0, 24), UDim2.fromOffset(132, 52)
 		skip.BackgroundColor3, skip.BackgroundTransparency, skip.TextColor3 = BLACK, 0.35, WHITE
@@ -149,7 +150,7 @@ return function(Fx, part)
 		gui.title.Text, gui.sub.Text = D.name and D.name(sk.name:upper()) or sk.name:upper(), (o.hero.id .. "  •  " .. o.hero.title):upper()
 		gui.g.Enabled = true
 		for _, w in D.walls do
-			w.Color = WHITE
+			w.Color = PALE
 		end
 		Scene.pose(0)
 		if D.start then
@@ -261,7 +262,7 @@ return function(Fx, part)
 		end
 		local white = math.max(1 - ss(0, 0.12, t), D.white(t, w), ss(stop - 0.16, stop, t))
 		gui.white.BackgroundTransparency = 1 - white
-		gui.white.BackgroundColor3 = t < 0.3 and D.from or WHITE
+		gui.white.BackgroundColor3 = t < 0.3 and D.from or PALE
 		-- название влетает большим и вбивается на место
 		local a, z = D.titleAt(w)
 		local on = t > a and t < z
