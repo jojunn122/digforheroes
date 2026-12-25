@@ -1,5 +1,6 @@
 """Модели карты: пальмы, палатки, облака, корабль, дальние острова. Пишет src/shared/Map*Mesh.luau.
 python3 tools/model/map_forms.py                       всё заново
+python3 tools/model/map_forms.py only MapHallMesh       только эти файлы
 python3 tools/model/map_forms.py look папка/имя.png palm tent     посмотреть модели, чьи имена начинаются так, файлы не трогать"""
 import random, sys, subprocess, os, tempfile
 from map_kit import *
@@ -100,7 +101,7 @@ def crown(name, at, seed, count=11, stations=11, low=False):
 for i, (bend, tall, seed) in enumerate([((6.0, 0.6, -0.8), 16.5, 3), ((-3.4, 2.2, 1.0), 19.0, 5), ((8.6, -1.6, 0.9), 13.5, 8)], 1):
     top = trunk(f"palm{i}", bend, tall, seed)
     crown(f"crown{i}", top, seed + 20)
-crown("crownlow", vec(0, 0, 0), 40, 8, 6, True)             # телефон и дальние острова
+crown("crownlow", vec(0, 0, 0), 40, 8, 5, True)             # телефон и дальние острова
 
 
 def blade(f, at, az, e0, long, droop, wide, paint, n=4, fold=0.22):
@@ -131,7 +132,7 @@ for i in range(4):
     f.ball(c + UP * 0.22, 0.13, "Pollen", 0)
 f, r = form("MapPalmMesh", "bush2", reach=2.0, dim=0.85), random.Random(6)
 for i in range(9):
-    frond(f, vec(0, 0.1, 0), i * 2.4, r.uniform(0.75, 1.25), r.uniform(3.0, 4.2), r.uniform(1.2, 1.8), ("FernB", "Fern", "Leaf")[i % 3], 6, 0.1, 0.44, segs=3, rachis=False)
+    frond(f, vec(0, 0.1, 0), i * 2.4, r.uniform(0.75, 1.25), r.uniform(3.0, 4.2), r.uniform(1.2, 1.8), ("FernB", "Fern", "Leaf")[i % 3], 5, 0.1, 0.5, segs=3, rachis=False)
 f, r = form("MapPalmMesh", "grass1", reach=1.0, dim=0.7), random.Random(9)
 for i in range(9):
     a, l = i * 2.4, r.uniform(0.9, 1.9)
@@ -183,7 +184,7 @@ cloud("cloud4", 51, [(0, 5, 0, 9), (-13, 4, 2, 7), (14, 4, 0, 8), (26, 2, 0, 5)]
 
 if __name__ == "__main__":
     sys.modules["map_forms"] = sys.modules["__main__"]  # лагерь, корабль и острова лежат отдельно: файл стал бы слишком длинным
-    import map_camp, map_ship, map_wild
+    import map_camp, map_ship, map_wild, map_tavern
     if sys.argv[1:2] == ["look"]:
         exe = os.path.join(tempfile.mkdtemp(), "film")
         subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-w", "-o", exe, str(ROOT / "tools/film.c"), "-lm"], check=True)
@@ -191,6 +192,8 @@ if __name__ == "__main__":
         look(sys.argv[2], [f for l in ALL.values() for f in l if not want or any(f.name.startswith(w) for w in want)], exe)
     else:
         tops = "-- верхушки пальм: вокруг них качается крона\ntops = { " + ", ".join(f"{k} = Vector3.new({v[0]:.3f}, {v[1]:.3f}, {v[2]:.3f})" for k, v in TOPS.items()) + " },"
-        ABOUT = {"MapPalmMesh": "пальмы, кусты, трава", "MapSkyMesh": "облака", "MapSkiesMesh": "облака", "MapCampMesh": "палатки, флаг, костёр", "MapLootMesh": "бочка, ящик, сундук, гора сокровищ", "MapTownMesh": "таверна, вышка, лодка, обломки", "MapShipMesh": "пиратский корабль", "MapIsleMesh": "дальний остров с водопадом", "MapIslesMesh": "остров-столб и остров-череп", "MapLandMesh": "горы и летающий остров для других миров", "MapWildMesh": "растения, кристаллы и камни миров 2-5"}
+        ABOUT = {"MapPalmMesh": "пальмы, кусты, трава", "MapSkyMesh": "облака", "MapSkiesMesh": "облака", "MapCampMesh": "палатки, флаг, костёр", "MapLootMesh": "бочка, ящик, сундук, гора сокровищ", "MapTownMesh": "рыбацкая хижина, вышка, лодка, обломки", "MapShipMesh": "пиратский корабль", "MapIsleMesh": "дальний остров с водопадом", "MapIslesMesh": "остров-столб и остров-череп", "MapLandMesh": "горы и летающий остров для других миров", "MapWildMesh": "растения, кристаллы и камни миров 2-5", "MapHallMesh": "зал таверны в центре порта", "MapRoofMesh": "крыша таверны и праздничный колпак", "MapKrakenMesh": "кракен с якорем на крыше таверны", "MapStallMesh": "места NPC: кузня и стол карт", "MapShopMesh": "место торговца"}
         for file, forms in ALL.items():
+            if sys.argv[2:] and file not in sys.argv[2:]:
+                continue
             save(file, ABOUT[file], forms, tops if file == "MapPalmMesh" else "soft = true, -- без граней: общая нормаль у всех соседей" if "Sk" in file else "")

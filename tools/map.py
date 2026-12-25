@@ -1,6 +1,6 @@
 """Снимки карты без Studio: порт, острова и окружение мира.
 python3 tools/map.py папка/имя --world 3 --views top,bridge,spawn      имя_top.png, имя_bridge.png...
-Виды: top, wide, far, bridge, square, ship, light, gate, dock, deck, spawn, isle, sea, pit (см. tests/mapshot.luau).
+Виды: top, wide, far, bridge, square, inn, smith, navigator, merchant, hall, kraken, ship, light, gate, dock, deck, spawn, isle, sea, pit (см. tests/mapshot.luau).
 --sheet 2: ещё и общая картинка в два столбца. Окружение: BUSY, DIG, TOUCH, NOMESH (без гладких моделей), HAZE. Текстур Roblox тут нет, тени и дымка свои, примерные.
 Нужны lune, gcc и Pillow."""
 import argparse, os, subprocess, tempfile

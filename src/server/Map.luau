@@ -4,7 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Layout = require(Shared.Layout)
 local Props = require(Shared.Props)
 local Npcs = require(Shared.Npcs)
-local Booths = require(script.Parent.Booths)
+local Tavern = require(script.Parent.Tavern)
 local Signs = require(script.Parent.Signs)
 local Islands = require(script.Parent.Islands)
 
@@ -111,41 +111,6 @@ local function buildSquare(f)
 			add(flags, V(1.1, 1.1, 0.12), CFrame.lookAt(mid, mid + (b - last)) * A(0, math.pi / 2, 0) * CF(0, -0.55, 0) * A(0, 0, rad(45)), FLAG[(i + k) % 4 + 1], M.Fabric)
 			last = b
 		end
-	end
-end
-
--- памятник: золотой якорь в щупальцах каменного кракена
-local function buildAnchor(f)
-	for i = 0, 2 do
-		disc(f, CENTER * CF(0, 1.2 + i * 0.9, 0), 11 - i * 1.7, 1.4, i % 2 == 0 and "B7AB97" or "9A8E7C", M.Slate, SOLID)
-	end
-	local rng = Random.new(5)
-	for i = 0, 5 do
-		add(f, V(4, 3.4, 3.6), CENTER * A(0, i / 6 * TAU, 0) * CF(3.6, 3.4, 0) * A(rng:NextNumber(-0.4, 0.4), i, rng:NextNumber(-0.4, 0.4)), i % 2 == 0 and "5E6B6E" or "4C585C", M.Slate, SOLID)
-	end
-	local a = CENTER * CF(0, 3, 0) * A(0, 0.4, rad(7))
-	local GOLD, DEEP = "FFC933", "D99A1E"
-	add(f, V(2.1, 19, 2.1), a * CF(0, 11, 0), GOLD, M.Metal, SOLID)
-	add(f, V(11, 1.6, 1.6), a * CF(0, 17.4, 0), DEEP, M.Metal, SOLID)
-	for _, s in { -1, 1 } do
-		add(f, V(2.4, 2.4, 2.4), a * CF(s * 5.8, 17.4, 0), GOLD, M.Metal, { shape = Enum.PartType.Ball })
-		-- лапа острым концом вверх
-		add(f, V(1.7, 5, 3.6), a * CF(s * 9.2, 9.4, 0) * A(0, -s * math.pi / 2, 0), GOLD, M.Metal, { class = "WedgePart", solid = true })
-	end
-	ring(f, a * CF(0, 22.6, 0), 2.1, 10, 0.9, 0.9, GOLD, M.Metal)
-	for i = -4, 4 do
-		local q = i / 4 * rad(66)
-		add(f, V(3.1, 2, 2), a * CF(0, 11.5, 0) * A(0, 0, q) * CF(0, -9.8, 0), i % 2 == 0 and GOLD or DEEP, M.Metal, SHADOW)
-	end
-	-- щупальца выходят из камней, обвивают якорь и загибаются наружу
-	for i = 0, 3 do
-		local a0 = i * TAU / 4 + 0.5
-		local tall = 13 + i % 2 * 5
-		Props.tentacle(f, function(t)
-			local r = 7.4 - 5 * math.sin(math.min(1, t * 1.35) * math.pi / 2) + math.max(0, t - 0.68) * 15
-			local q = a0 + t * 2.7
-			return CENTER * V(math.cos(q) * r, 2 + tall * math.sin(t * math.pi * 0.62), math.sin(q) * r)
-		end, 11, 1.35, 0.3, i % 2 == 0 and "7B4FA8" or "6A4396")
 	end
 end
 
@@ -342,15 +307,14 @@ local function buildBridge(f, fine, slot)
 end
 
 -------------------------------------------------------------------------------
--- NPC вокруг памятника, общие для всех. Сервер ставит невидимую опору с ProximityPrompt и табличкой,
--- модель рисует клиент через Rig. Вокруг каждого своя будка (Booths).
+-- NPC за прилавками таверны (Tavern), общие для всех. Сервер ставит невидимую опору с ProximityPrompt и табличкой,
+-- модель рисует клиент через Rig.
 local npcParts = {}
 local function buildNpcs(parent)
 	local f = folder("Npcs", parent)
-	local booths = folder("Booths", parent)
 	for _, n in Npcs.List do
-		local feet = Npcs.feet(n) * CF(0, 0.4, 0) -- на мостовой
-		local p = add(nil, V(2.6, 5.4, 2.6), feet * CF(0, 2.7, 0), "FFFFFF", nil, { solid = true, t = 1, name = n.id })
+		local feet = Npcs.feet(n)
+		local p = add(nil, V(3.2, 6.8, 3.2), feet * CF(0, 3.4, 0), "FFFFFF", nil, { solid = true, t = 1, name = n.id })
 		p.CastShadow = false
 		p:SetAttribute("Npc", n.id)
 		local prompt = Instance.new("ProximityPrompt")
@@ -364,7 +328,7 @@ local function buildNpcs(parent)
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "Tag"
 		bb.Size = UDim2.fromOffset(240, 64)
-		bb.StudsOffset = V(0, 11.4, 0) -- над крышей будки
+		bb.StudsOffsetWorldSpace = feet.LookVector * 9.5 + V(0, 12, 0) -- над вывеской
 		bb.MaxDistance = 320
 		bb.LightInfluence = 0
 		for i, text in { n.name, n.sub } do
@@ -382,7 +346,6 @@ local function buildNpcs(parent)
 		bb.Parent = p
 		p.Parent = f
 		npcParts[n.id] = p
-		Booths.build(booths, n, feet)
 	end
 end
 
@@ -398,7 +361,7 @@ function Map.build()
 	local f = folder("Street", workspace)
 	swaps = folder("Swaps", f)
 	buildSquare(folder("Square", f))
-	buildAnchor(folder("Anchor", f))
+	Tavern.build(f, swaps)
 	buildShip(folder("Ship", f))
 	buildLighthouse(folder("Lighthouse", f))
 	buildDock(folder("Dock", f))

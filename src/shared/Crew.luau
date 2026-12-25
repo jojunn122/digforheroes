@@ -1094,7 +1094,7 @@ return function(Rig, tools)
 	---------------------------------------------------------------------------
 	-- NPC у дороги: только стойка и приветствие (Life.ENTER), драться им не с кем
 	GRIPS.smith, GRIPS.navigator, GRIPS.merchant = { rest = "R" }, { rest = "L" }, { rest = "R" }
-	-- кузнец покачивает молотом, широко стоит, борода вздыхает вместе с ним
+	-- кузнец-акула покачивает молотом, широко стоит
 	IDLE.smith = function(_, ph)
 		local b, tap = math.sin(ph * 0.8), math.max(0, math.sin(ph * 1.6)) ^ 3
 		return {
@@ -1111,12 +1111,14 @@ return function(Rig, tools)
 			aL = 0.62, oL = -0.12, eL = 1.15, iL = 0.2, wpL = 0.45, wyL = -0.1, aR = 0.2 + 2.1 * far, oR = 0.3 + 0.35 * far, eR = 1.2 + 0.75 * far, iR = 0.8 * (1 - far),
 		}
 	end
-	-- торговец пританцовывает и показывает склянку покупателю
+	-- кот-торговец пританцовывает, показывает дублон и время от времени зовёт к себе поднятой лапой
 	IDLE.merchant = function(_, ph)
 		local b, sw = math.sin(ph * 1.5), math.sin(ph * 0.75)
+		local call = math.clamp(math.sin(ph * 0.42) * 3, 0, 1) -- лапа поднята
+		local wave = call * math.max(0, math.sin(ph * 4.2)) -- и машет вниз
 		return {
-			y = -0.05 + 0.04 * math.abs(sw), lean = 0.1 + 0.02 * b, head = 0.05 * b, tw = 0.16 * sw, roll = 0.05 * sw, sL = 0.12, sR = 0.12, lL = 0.06, lR = -0.06, kL = 0.12, kR = 0.12,
-			aL = 0.6 + 0.08 * b, oL = 0.35, eL = 1.35, iL = 0.7, aR = 1.05 + 0.08 * b, oR = 0.35, eR = 1.25, wpR = 1.35, wyR = 0.2 * sw, wrR = 0,
+			y = -0.05 + 0.04 * math.abs(sw), lean = 0.08 + 0.02 * b, head = 0.05 * b, tw = 0.16 * sw * (1 - call) - 0.12 * call, roll = 0.05 * sw + 0.05 * call, sL = 0.12, sR = 0.12, lL = 0.06, lR = -0.06, kL = 0.12, kR = 0.12,
+			aL = 0.6 + 0.08 * b + 0.95 * call - 0.1 * wave, oL = 0.35 + 0.25 * call, eL = 1.35 + 0.75 * call - 0.8 * wave, iL = 0.7 * (1 - call), aR = 1.05 + 0.08 * b, oR = 0.35, eR = 1.25, wpR = 1.35, wyR = 0.2 * sw, wrR = 0,
 		}
 	end
 	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света

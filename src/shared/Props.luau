@@ -80,7 +80,7 @@ Props.ring = ring
 
 -------------------------------------------------------------------------------
 -- МОДЕЛИ. Порядок файлов это порядок загрузки: сначала то, что рядом с игроком
-local FILES = { "MapPalmMesh", "MapCampMesh", "MapLootMesh", "MapTownMesh", "MapShipMesh", "MapSkyMesh", "MapSkiesMesh", "MapIsleMesh", "MapIslesMesh", "MapLandMesh", "MapWildMesh" }
+local FILES = { "MapHallMesh", "MapRoofMesh", "MapKrakenMesh", "MapStallMesh", "MapShopMesh", "MapPalmMesh", "MapCampMesh", "MapLootMesh", "MapTownMesh", "MapShipMesh", "MapSkyMesh", "MapSkiesMesh", "MapIsleMesh", "MapIslesMesh", "MapLandMesh", "MapWildMesh" }
 -- обо что в модели можно удариться: невидимые бруски { размер, место } при k = 1. Сами модели проходимые
 local HARD = {
 	palm1 = { { V(1.5, 11, 1.5), CF(0.5, 4.5, 0) * A(0, 0, -0.16) } },

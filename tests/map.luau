@@ -135,8 +135,11 @@ for slot = 1, 8 do
 		check(reach(seen, p, 8) ~= nil, "slot " .. slot .. " cannot walk to " .. n.id)
 		local flat = V3.new(p.X - start.X, 0, p.Z - start.Z).Magnitude - 8
 		table.insert(line, string.format("%s %.0fs", n.id, flat / Balance.WalkSpeed))
+		check(reach(seen, p, 1.9) == nil, "can get behind the counter of " .. n.id)
+		check(reach(seen, p + Npcs.feet(n).LookVector * 6, 2.5) ~= nil, "no place in front of the counter of " .. n.id)
 		check(flat / Balance.WalkSpeed < 11, "slot " .. slot .. " is too far from " .. n.id)
 	end
+	for _, a in { 30, 150, 270 } do check(reach(seen, Layout.at(a, 8), 2.5) ~= nil, "slot " .. slot .. " cannot enter the tavern from " .. a) end
 	local gate = ws.Street.Gate.Portal.CFrame.Position
 	table.insert(line, string.format("boss %.0fs", (V3.new(gate.X - start.X, 0, gate.Z - start.Z).Magnitude - 18) / Balance.WalkSpeed))
 	check(reach(seen, gate, 18) ~= nil, "slot " .. slot .. " cannot walk to the boss portal")
@@ -240,7 +243,8 @@ for world = 1, 5 do
 	for _, f in ws:GetChildren() do if f.Name == "Scenery" then folders += 1 end end
 	check(folders == 1, "scenery folders " .. folders)
 	local f = ws.Scenery
-	each({ f }, function(p) count += 1; if p.ClassName == "MeshPart" then tris += #E.meshes[p:GetAttribute("Mesh")].m.f end end)
+	each({ f }, function(p) count += 1 end)
+	each({ f, ws.Street.Swaps }, function(p) if p.ClassName == "MeshPart" then tris += #E.meshes[p:GetAttribute("Mesh")].m.f end end)
 	check(f:FindFirstChild("Horizon") and #f.Horizon:GetChildren() > 20, "empty horizon in world " .. world)
 	for slot = 1, 8 do check(f:FindFirstChild("Isle" .. slot) and #f["Isle" .. slot]:GetChildren() > 20, "island " .. slot .. " is not decorated in world " .. world) end
 	check((Props.models.palm1 ~= nil) == not E.noMesh and (f.Isle1:FindFirstChild("Beach") ~= nil) == not E.noMesh, "smooth models and Mesh API do not match")
@@ -248,7 +252,7 @@ for world = 1, 5 do
 	rooted()
 	inShaft(f, "world " .. world)
 	print("world", world, "scenery parts", count, "triangles", tris)
-	check(tris < (E.touch and 270000 or 580000), "too many triangles in world " .. world)
+	check(tris < (E.touch and 300000 or 600000), "too many triangles in world " .. world)
 	check(count < (E.noMesh and (E.touch and 3000 or 7200) or E.touch and 1900 or 2600), "too many parts in world " .. world)
 end
 -- игрок ушёл: остров снова свободен, и клиент его украсил
@@ -266,10 +270,27 @@ mines[3]:setWorld(2)
 for _ = 1, 20 do E.step(0.1); Scenery.step(0.1, cam) end
 check(ws.Plots.Plot3:GetAttribute("World") == 2 and #ws.Scenery.Isle3:GetChildren() > 20, "island 3 did not follow its owner")
 if not E.noMesh then
-	local ship = ws.Street.Swaps.ship1
+	for _, name in { "ship1", "tavern2", "tavroof1", "kraken1", "stallsmith", "stallnav", "stallshop" } do
+	local ship = ws.Street.Swaps[name]
 	local shown, solids = 0, 0
 	for _, p in ship:GetDescendants() do if p.ClassName == "Part" or p.ClassName == "WedgePart" then if p.Transparency < 1 then shown += 1 end; if p.CanCollide then solids += 1 end end end
-	check(shown == 0 and solids > 5 and ship:FindFirstChildOfClass("MeshPart") ~= nil, "the ship is not swapped: " .. shown .. " old parts are visible, " .. solids .. " solid")
+	check(shown == 0 and (solids > 5 or name == "tavroof1" or name == "kraken1") and ship:FindFirstChildOfClass("MeshPart") ~= nil, name .. " is not swapped: " .. shown .. " old parts are visible, " .. solids .. " solid")
+	end
 	check(E.meshLive == 0, E.meshLive .. " temporary meshes left")
 end
+-- крыша таверны тает, только когда игрок под ней, а камера над ней
+do
+	local char = Inst.new("Model"); local root = Inst.new("Part"); root.Name = "HumanoidRootPart"; root.Parent = char; char.Parent = ws
+	E.player = { UserId = 1, Character = char }
+	local function clear(at, eye)
+		for _ = 1, 20 do E.step(0.05); root.CFrame, cam.CFrame = E.CF.new(at), E.CF.new(eye); Scenery.step(0.05, cam) end
+		local n, all = 0, 0
+		each({ ws.Street.Swaps.tavroof1, ws.Street.Swaps.kraken1 }, function(p) all += 1; if (p.LocalTransparencyModifier or 0) > 0.5 then n += 1 end end)
+		return n == all and "clear" or n == 0 and "solid" or "half"
+	end
+	local a, b, c = clear(Layout.at(30, 8, 4), Layout.at(30, 20, 16)), clear(Layout.at(30, 8, 4), Layout.at(30, 18, 7)), clear(Layout.at(30, 60, 4), Layout.at(30, 70, 16))
+	print("roof: inside from above", a, "inside from below", b, "far away", c)
+	check(a == "clear" and b == "solid" and c == "solid", "the tavern roof does not fade right")
+end
+for e, n in E.errors do bad += 1; print("ERR", n, e) end
 print(bad == 0 and "MAP OK" or "MAP BAD " .. bad)

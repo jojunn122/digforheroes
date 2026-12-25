@@ -266,7 +266,7 @@ function HORIZON.palms(f, rng, breathe)
 	end
 	breathe()
 	for i, s in { { 58, 330, 0.7 }, { 168, 300, 2.4 }, { 284, 420, 4 }, { 350, 380, 1.2 } } do
-		if FEW and i > (solid and 1 or 2) or solid and i > 3 then
+		if FEW and i > (solid and 0 or 2) or solid and i > 3 then
 			break
 		end
 		Props.ship(f, polar(s[1], s[2], -1.4) * A(0, s[3], 0), 1.5, true)
@@ -551,7 +551,7 @@ end
 -- Уголки порта: четыре широких промежутка между мостиками. В мире 1 там пиратский посёлок, в остальных скамейки с видом на море
 local CORNERS = { 45, 135, 225, 315 }
 local TOWN = {
-	function(f, base, rng) -- таверна
+	function(f, base, rng) -- рыбацкая хижина
 		Props.put(f, "tavern1", base * CF(0, 0, 3.4), 0.96)
 		Props.barrel(f, base * CF(-9.6, 0, -3.4), 0.95)
 		Props.barrel(f, base * CF(-10.2, 0, -0.6), 0.8)
@@ -825,6 +825,30 @@ function Scenery.set(world)
 	end)
 end
 
+-- крыша таверны и кракен: игрок под крышей, а камера над ней. Тогда крыша тает, и видно зал. Только у себя
+local ROOF, roofK = { "tavroof1", "kraken1", "xmas1" }, 0
+function Scenery.roof(dt, cam)
+	local me = Players.LocalPlayer
+	local root = me and me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+	local q = root and root.CFrame.Position
+	local under = q ~= nil and q.X * q.X + q.Z * q.Z < 22.5 ^ 2 and q.Y < TOP + 9 and q.Y > TOP - 5 and cam.CFrame.Position.Y > TOP + 9.5
+	local k = math.clamp(roofK + (under and dt or -dt) * 4, 0, 1)
+	if k == roofK then
+		return
+	end
+	roofK = k
+	local street = workspace:FindFirstChild("Street")
+	local swaps = street and street:FindFirstChild("Swaps")
+	for _, name in ROOF do
+		local f = swaps and swaps:FindFirstChild(name)
+		for _, p in f and f:GetDescendants() or {} do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = k * 0.93
+			end
+		end
+	end
+end
+
 local slow = 0
 function Scenery.step(dt, cam)
 	if not folder then
@@ -847,6 +871,7 @@ function Scenery.step(dt, cam)
 	if p.Y < TOP - 30 then
 		return -- глубоко в шахте моря не видно
 	end
+	Scenery.roof(dt, cam)
 	local now = os.clock()
 	for _, f in live do
 		f(now)

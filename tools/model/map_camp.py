@@ -68,7 +68,7 @@ f.box((-1.9, 0.98, 2.9), (1.5, 0.45, 1.0), "Red", cut=0.18)
 f = form("MapCampMesh", "tent2", reach=6.0)
 N, R0, E0, TOPY = 24, 8.4, 7.2, 14.6
 roof = lambda u, v: vec(cos(u * TAU), 0, sin(u * TAU)) * mix(R0 * (1 + 0.035 * cos(u * TAU * 12)), 0.35, v) + UP * (E0 + (TOPY - E0) * (0.42 * v + 0.58 * v ** 2.6) - 0.35 * sin(v * pi) * (0.5 - 0.5 * cos(u * TAU * 12)))
-f.sheet(roof, 48, 7, STRIPE(24))
+f.sheet(roof, 48, 5, STRIPE(24))
 for i in range(N):                                          # зубцы по краю
     pts = [roof((i + k / 4) / N, 0) for k in range(5)]
     low = [p - UP * (0.35 + 1.05 * sin(k / 4 * pi) ** 0.6) + vec(p[0], 0, p[2]) * 0.012 for k, p in enumerate(pts)]
@@ -100,15 +100,17 @@ f.lathe(prof + [(0.92, 3.2), (0.9, 3.05)], 11, lambda i, j: ("Wood", "WoodB", "W
 for y, r in ((0.42, 1.2), (1.05, 1.32), (2.1, 1.33), (2.72, 1.21)):
     f.lathe([(r - 0.02, y - 0.13), (r + 0.075, y - 0.11), (r + 0.075, y + 0.11), (r - 0.02, y + 0.13)], 11, "Iron", caps=False)
 f = form("MapLootMesh", "crate1", reach=1.0)
+f.box((0, 1.33, 0), (2.3, 2.3, 2.3), "Dark")              # щели между досками тёмные
 for ax in range(3):
     for s in (-1, 1):
         for i in range(4):                                  # доски стенок
-            m, z = [0, 0, 0], [0, 0, 0]
             a, b = [(1, 2), (2, 0), (0, 1)][ax]
-            m[ax], z[ax] = s * 1.16, 0.16
-            m[a], z[a] = -0.9 + i * 0.6, 0.55
-            z[b] = 2.4
-            f.box((m[0], m[1] + 1.32, m[2]), z, ("WoodC", "Wood", "WoodC", "Wood")[(i + ax) % 4])
+            q = []
+            for e, g in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                m = [0, 1.32, 0]
+                m[ax] += s * (1.24 - (i % 2) * 0.05); m[a] += -0.9 + i * 0.6 + e * 0.28; m[b] += g * 1.2
+                q.append(vec(*m))
+            f.quad(*(q if s > 0 else q[::-1]), ("WoodC", "Wood", "WoodC", "Wood")[(i + ax) % 4])
 for x in (-1, 1):
     for y in (-1, 1):
         for c, sz in (((x, y, 0), (0.42, 0.42, 2.72)), ((x, 0, y), (0.42, 2.72, 0.42)), ((0, x, y), (2.72, 0.42, 0.42))):
@@ -137,8 +139,8 @@ def heap(f, at, rx, rz, h, n, seed, coins=1.0):
 f = form("MapLootMesh", "chest1", reach=1.6)
 for i in range(3):
     for s in (-1, 1):
-        f.box((0, 0.3 + i * 0.56, s * 1.13), (3.5, 0.53, 0.2), ("Wood", "WoodB", "WoodC")[i], cut=0.04)
-        f.box((s * 1.7, 0.3 + i * 0.56, 0), (0.2, 0.53, 2.2), ("WoodB", "WoodC", "Wood")[i], cut=0.04)
+        f.box((0, 0.3 + i * 0.56, s * 1.13), (3.5, 0.53, 0.2), ("Wood", "WoodB", "WoodC")[i])
+        f.box((s * 1.7, 0.3 + i * 0.56, 0), (0.2, 0.53, 2.2), ("WoodB", "WoodC", "Wood")[i])
 f.box((0, 0.08, 0), (3.6, 0.16, 2.4), "Dark")
 for x in (-1.72, -0.62, 0.62, 1.72):
     for s in (-1, 1):
@@ -149,7 +151,7 @@ arc = [i / 7 * pi for i in range(8)]
 f.rows([[lid(x, a, 1.24) for a in arc] + [lid(x, a, 1.02) for a in arc[::-1]] for x in (-1.8, 1.8)], lambda i, j: ("Wood", "WoodC", "WoodB")[j % 3] if j < 7 else "Dark", flip=True)
 for x in (-1.72, -0.62, 0.62, 1.72):
     f.rows([[lid(x + e, a, 1.33) for a in arc] + [lid(x + e, a, 1.2) for a in arc[::-1]] for e in (-0.16, 0.16)], "GoldD", flip=True)
-heap(f, (0, 1.15, 0), 1.6, 1.02, 1.0, 26, 3)
+heap(f, (0, 1.15, 0), 1.6, 1.02, 1.0, 15, 3)
 for i, (x, z, q) in enumerate(((-0.8, -0.3, "GemR"), (0.7, 0.2, "GemG"), (0.1, -0.6, "GemB"))):
     f.ball((x, 1.95, z), 0.3, q, 0)
 f.box((0, 1.35, -1.3), (0.62, 0.72, 0.14), "Gold", cut=0.05)
@@ -198,7 +200,7 @@ for name, paint, tongues in (("flame1", "Fire", ((0, 0, 0.95, 4.3), (0.62, 0.2, 
                 f.p(p, 0.35 + 0.75 * (1 - t))
         f.rows(rows, paint, flip=True)
 
-# ------------------------------------------------------------- таверна: доски, свайный помост, крыша из листьев, вывеска
+# ------------------------------------------------------------- рыбацкая хижина (tavern1): доски, свайный помост, крыша из листьев, вывеска
 f = form("MapTownMesh", "tavern1", reach=5.0)
 r = random.Random(12)
 for i in range(16):
@@ -245,12 +247,12 @@ for s in (-1, 1):                                           # перила по�
 f.box((0, 7.9, -8.6), (6.6, 2.7, 0.36), "WoodC", rot(0.12), 0.1)
 for y in (-1.25, 1.25):
     f.box(vec(0, 7.9, -8.62) + rot(0.12) @ vec(0, y, 0), (7.0, 0.32, 0.5), "Dark", rot(0.12))
-q = rot(0.12)                                               # на вывеске кружка с пеной
+q = rot(0.12)                                               # на вывеске рыба: таверна теперь в центре порта, тут рыбацкая хижина
 P = lambda x, y, z: vec(0, 7.9, -8.86) + q @ vec(x, y, z)
-f.box(P(-0.1, -0.15, 0), (1.3, 1.5, 0.24), "Gold", q, 0.1)
-for x in (-0.55, -0.1, 0.35):
-    f.ball(P(x, 0.68, 0), 0.34, "Cream", 1)
-f.box(P(0.85, -0.1, 0), (0.5, 0.2, 0.2), "Gold", q); f.box(P(0.85, -0.6, 0), (0.5, 0.2, 0.2), "Gold", q); f.box(P(1.05, -0.35, 0), (0.2, 0.7, 0.2), "Gold", q)
+f.ball(P(-0.2, 0, 0), 1.0, "Navy", 1, sq=(1.15, 0.62, 0.2), m=q)
+f.poly([P(0.7, 0, -0.12), P(1.55, 0.7, -0.12), P(1.3, 0, -0.12), P(1.55, -0.7, -0.12)], "Gold", True)
+f.poly([P(-0.5, 0.5, -0.1), P(0.1, 1.0, -0.1), P(0.4, 0.45, -0.1)], "Gold", True)
+f.ball(P(-0.85, 0.16, -0.16), 0.14, "Cream", 0)
 for s in (-1, 1):
     f.box(P(s * 2.1, 0, 0), (0.24, 1.5, 0.2), "Dark", rot(0.12, 0, s * 0.7)); f.box(P(s * 2.1, 0, 0), (0.24, 1.5, 0.2), "Dark", rot(0.12, 0, -s * 0.7))
 

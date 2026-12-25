@@ -37,6 +37,13 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 		far = { V3.new(-120, 1060, 250), V3.new(30, 1010, -60), 70 },
 		bridge = { d * 124 + up * 1011 + V3.new(4, 0, 0), V3.new(0, 1010, 0), 70 }, -- идём с острова на площадь
 		square = { Layout.at(200, 52, 12), Layout.at(20, 40, 9), 72 },
+		inn = { Layout.at(66, 50, 11), Layout.at(0, 0, 15.5), 66 }, -- таверна целиком
+		smith = { Layout.at(212, 29.5, 7), Layout.at(209, 12, 6), 62 }, -- места NPC глазами покупателя
+		navigator = { Layout.at(332, 29.5, 7), Layout.at(329, 12, 6), 62 },
+		merchant = { Layout.at(92, 29.5, 7), Layout.at(89, 12, 6), 62 },
+		hall = { Layout.at(30, 17.5, 7.6), Layout.at(212, 9, 4.2), 86 }, -- внутри
+		table = { Layout.at(268, 13, 7.4), Layout.at(75, 6, 3.4), 90 },
+		kraken = { Layout.at(76, 40, 25), Layout.at(80, 0, 26), 62 },
 		ship = { Layout.at(289, 58, 9), V3.new(-6, 1016, -98), 80 },
 		light = { Layout.at(342, 34, 7), Layout.at(0, 69, 24), 80 },
 		gate = { Layout.at(70, 34, 7), Layout.at(90, 66, 14), 80 },
@@ -63,6 +70,16 @@ cam.CFrame = E.CF.new(0, 1030, 30)
 Scenery.set(WORLD)
 for _ = 1, 60 do E.step(0.1); Scenery.step(0.1, cam) end
 
+-- NPC за прилавками
+local Rig, Npcs = E.req(Shared.Rig), E.req(Shared.Npcs)
+local people = Inst.new("Folder"); people.Name = "People"; people.Parent = ws
+for _, n in Npcs.List do
+	Rig.loadMesh(n.look.mesh)
+	local rig, feet = Rig.new(n.look, n.colors, Npcs.SIZE), Npcs.feet(n)
+	rig.model.Parent = people
+	for _ = 1, tonumber(process.env.POSE or "40") do local cfs = rig:step(0.05, feet, 0); for i, p in rig.parts do p.CFrame = cfs[i] end end
+end
+
 local MAT = { Neon = 1, ForceField = 2, Glass = 3, Metal = 4, DiamondPlate = 4, SmoothPlastic = 5 }
 local parts, lamps, count = {}, {}, {}
 local function write(kind, mat, cf, size, color, alpha)
@@ -71,7 +88,7 @@ local function write(kind, mat, cf, size, color, alpha)
 	for _, v in { size.X, size.Y, size.Z, color.R, color.G, color.B, alpha } do table.insert(r, v) end
 	table.insert(parts, r)
 end
-for _, root in { ws.Street, ws.Plots, ws:FindFirstChild("Scenery") } do
+for _, root in { ws.Street, ws.Plots, people, ws:FindFirstChild("Scenery") } do
 	for _, p in root:GetDescendants() do
 		if p:IsA("BasePart") and p.Transparency < 0.99 then
 			count[root.Name] = (count[root.Name] or 0) + 1
@@ -110,8 +127,8 @@ if process.env.COUNT then
 end
 if process.env.COUNT then -- у каких моделей сколько треугольников
 	local t, sum = {}, 0
-	for _, p in ws.Scenery:GetDescendants() do
-		if p.ClassName == "MeshPart" then local n = #E.meshes[p:GetAttribute("Mesh")].m.f; sum += n; local q = t[p.Name] or { 0, 0 }; q[1] += 1; q[2] += n; t[p.Name] = q end
+	for _, p in ws:GetDescendants() do
+		if p.ClassName == "MeshPart" and not p:IsDescendantOf(people) then local n = #E.meshes[p:GetAttribute("Mesh")].m.f; sum += n; local q = t[p.Name] or { 0, 0 }; q[1] += 1; q[2] += n; t[p.Name] = q end
 	end
 	local line = {}
 	for k, v in t do table.insert(line, { v[2], string.format("%s %dx = %d", k, v[1], v[2]) }) end
