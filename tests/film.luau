@@ -199,7 +199,7 @@ if process.env.MOBS then
 		Rig.loadMesh(Rig.Beasts[m[1]])
 		local r = Rig.new(look, Heroes.Elements[hero.element], m[4])
 		r.model.Parent = ws
-		mobs[k] = { rig = r, at = CF.lookAt(base + V3.new(m[2], 0, m[3]), base), heavy = m[4] >= 1.6 }
+		mobs[k] = { rig = r, at = CF.lookAt(base + V3.new(m[2], 0, m[3]), base) }
 	end
 end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
@@ -222,7 +222,7 @@ local function tick(dt)
 	for _, m in mobs do
 		local fy = E.floorAt and E.floorAt(m.at.Position) or 1000
 		if fy < m.at.Y - 0.01 then m.at += V3.new(0, math.max(fy - m.at.Y, -45 * dt), 0) end
-		for i, c in Fx.Tide.stepMob(m.rig, move, m.at, 0, m.heavy) do m.rig.parts[i].CFrame = c end
+		for i, c in Fx.Tide.stepMob(m.rig, move, m.at, 0) do m.rig.parts[i].CFrame = c end
 	end
 	shake = Fx.step(move)
 	E.stepTweens()

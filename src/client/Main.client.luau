@@ -697,7 +697,7 @@ local function dropMob(id, boom)
 				m.bar.Parent.Parent.Enabled = false
 			end
 			if left > 0 then
-				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left, heavy = m.boss or m.rig.scale >= 1.6 })
+				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left, boss = m.boss })
 				return
 			end
 		end
@@ -712,7 +712,7 @@ local function stepDying(dt)
 			table.remove(dying, i)
 			d.rig:destroy()
 		else
-			workspace:BulkMoveTo(d.rig.parts, Fx.Tide.stepMob(d.rig, dt, d.at, 0, d.heavy), Enum.BulkMoveMode.FireCFrameChanged)
+			workspace:BulkMoveTo(d.rig.parts, Fx.Tide.stepMob(d.rig, dt, d.at, 0, d.boss), Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 end
@@ -736,7 +736,7 @@ local function stepMobs(dt)
 			end
 		end
 		-- Leaden Sky вжимает моба в пол
-		local cfs = Fx.Tide.stepMob(m.rig, dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0, m.boss or m.rig.scale >= 1.6)
+		local cfs = Fx.Tide.stepMob(m.rig, dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0, m.boss)
 		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end

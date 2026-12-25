@@ -1605,92 +1605,217 @@ add("swordrim1", [(a, c, b) for a, b, c in hull], simple=[(0.08, 0, 0.17, 0.08, 
 flush("FxGravityMesh", "камни и куски куба, плиты, каменный меч", "-- середины кусков каменного меча в долях его длины\nslots = { " + ", ".join("{ " + num(m) + " }" for m in SLOTS) + " },")
 
 
-# ------------------------------------------------------------- ПОЛОГ НОЧНОГО НЕБА (Selka, Leaden Sky): небо провисло и давит вниз подошвой
-# Подошва в нуле, её радиус 1, верх на высоте 1 уходит за экран. Восемь долей с общим нулём: те, что закрыли бы героя, игра не рисует.
-# sky: ткань со складками и туманностями (видна с обеих сторон), skystar: звёзды на ней, skyvein: свет в складках
+# ------------------------------------------------------------- РУКА ИЗ НОЧНОГО НЕБА (Selka, Leaden Sky): огромная левая ладонь давит вниз
+# Ладонь смотрит вниз, пальцы вперёд (-Z), большой палец справа (+X). Длина от запястья до кончиков около 1.8, ширина ладони около 1.
+# Каждая фаланга своя форма, ноль в её суставе, тянется вперёд: игра сгибает пальцы сама. handcore: свет в щели сустава.
+# sleeve: рваные полосы рукава, ноль в запястье, тянутся вверх (+Y) вокруг руки и сходят на нет, поэтому края у руки не видно
 NIGHT = {"One": PAINTS["One"], "NightA": ("8C5BFF", "0D0626"), "NightB": ("D767F0", "14062C"), "NightC": ("5574FF", "070A28")}
-SECTORS, STEP = 8, 4
-PROFILE = [(0.012, 0.4), (0.0, 0.9), (0.02, 1.0), (0.055, 0.97), (0.11, 0.83), (0.18, 0.71), (0.26, 0.66), (0.35, 0.7), (0.46, 0.84), (0.6, 1.14), (0.78, 1.7), (1.0, 2.6)]
+# палец: где сустав на ладони (x, y, z), наклон вбок, половина ширины, длины фаланг. Те же числа в client/Leaden.luau
+FINGERS = [((-0.415, 0.02, -0.12), 0.24, 0.122, (0.27, 0.18, 0.17)), ((-0.15, 0.035, -0.22), 0.09, 0.142, (0.34, 0.23, 0.2)),
+           ((0.13, 0.04, -0.255), -0.05, 0.15, (0.37, 0.25, 0.21)), ((0.405, 0.03, -0.205), -0.21, 0.143, (0.33, 0.22, 0.2))]
+THUMB = ((0.4, -0.03, 0.22), 0.165, (0.33, 0.29))
 
 
-def drape():
-    r = random.Random(41)
-    ring = SECTORS * STEP
-    amp = [r.uniform(0.7, 1.3) for _ in range(ring)]        # глубина каждой складки своя
-    turn = [r.uniform(-0.05, 0.05) for _ in range(ring)]
-    wrap = lambda a: (a + PI) % TAU - PI
+def smooth(a, b, x):
+    k = min(1, max(0, (x - a) / (b - a)))
+    return k * k * (3 - 2 * k)
 
-    def at(k, j, out=0.0):
-        """точка ткани: складка k, высота j. out: насколько наружу"""
-        y, d = PROFILE[j]
-        k %= ring
-        deep = 0.0 if j < 2 else 0.035 + 0.13 * min(1, y / 0.3)
-        d *= 1 + (deep if k % 2 else -deep) * amp[k]
-        a = TAU * k / ring + turn[k] * min(1, y * 5) + 0.42 * y          # складки чуть закручены
-        d += out
-        return (cos(a) * d, y, sin(a) * d)
 
-    def glow(k, j):
-        """свет точки: два млечных пути наискосок, клочья в них, светлая кромка внизу, в складках темнее"""
-        k %= ring
-        a, y = TAU * k / ring, PROFILE[j][0]
-        band = max(math.exp(-(wrap(a - 0.6 - 3.4 * y) / 0.62) ** 2), math.exp(-(wrap(a - 3.7 - 3.0 * y) / 0.55) ** 2), 0.8 * math.exp(-(wrap(a - 5.2 + 2.2 * y) / 0.35) ** 2))
-        torn = 0.55 + 0.45 * sin(5 * a + 17 * y) * cos(3 * a - 23 * y)
-        rim = math.exp(-((y - 0.02) / 0.035) ** 2)
-        return min(1, (0.06 + 0.62 * band * torn) * (1.0 if k % 2 else 0.6) + 0.3 * rim)
+def nebula(p):
+    """свет туманности в точке руки (в осях всей ладони): два млечных пути наискосок, в них клочья"""
+    x, y, z = p
+    band = lambda c, w, kx, kz: math.exp(-((kx * x + kz * z + 0.5 * y - c) / w) ** 2)
+    torn = 0.6 + 0.4 * sin(9 * x + 5 * z) * cos(7 * z - 6 * x + 3 * y)
+    return max(band(0.12, 0.16, 0.8, 0.6), 0.9 * band(-0.62, 0.17, 0.5, 0.85), 0.7 * band(0.72, 0.13, 0.9, 0.5)) * torn
 
-    m = len(PROFILE)
-    for s in range(SECTORS):
-        ks = [s * STEP + q for q in range(STEP + 1)]
-        rows = lambda out: [[(*at(k, j, out), glow(k, j)) for k in ks] for j in range(m)]
-        a, b = rows(0.0), rows(-0.035)
-        b[0] = [(p[0], p[1] + 0.012, p[2], p[3]) for p in b[0]]
-        b[1] = [(p[0], p[1] + 0.012, p[2], p[3]) for p in b[1]]
-        tris = []
-        quad = lambda ink, p, q, u, v: tris.extend([(ink, (p, q, u)), (ink, (p, u, v))])
-        for j in range(m - 1):
-            for q in range(STEP):
-                hue = sin(2 * TAU * (ks[q] + 0.5) / ring + 9 * PROFILE[j][0] + 0.7)
-                ink = "NightB" if hue > 0.55 else "NightC" if hue < -0.5 else "NightA"
-                quad(ink, a[j][q], a[j][q + 1], a[j + 1][q + 1], a[j + 1][q])
-                quad(ink, b[j][q + 1], b[j][q], b[j + 1][q], b[j + 1][q + 1])
-            quad("NightA", a[j + 1][0], b[j + 1][0], b[j][0], a[j][0])
-            quad("NightA", a[j][-1], b[j][-1], b[j + 1][-1], a[j + 1][-1])
-        for q in range(STEP):
-            quad("NightA", a[-1][q], a[-1][q + 1], b[-1][q + 1], b[-1][q])
-            quad("NightA", a[0][q + 1], a[0][q], b[0][q], b[0][q + 1])
-        # сторону граней решаем сразу по всему телу, потом раскладываем по краскам
-        flip = solid([t for _, t in tris])[0] != tris[0][1]
-        mid = s * STEP + STEP // 2
-        simple = [(*at(mid, j0), *at(mid, j1), 0.8 * PROFILE[(j0 + j1) // 2][1], 0.05) for j0, j1 in ((1, 4), (4, 7), (7, 9), (9, 11))]
-        for i, ink in enumerate(("NightA", "NightB", "NightC")):
-            add(f"sky{s + 1}", [(t[0], t[2], t[1]) if flip else t for q, t in tris if q == ink], ink, simple if i == 0 else ())
-        # звёзды: гранёные крупинки. Полог втрое выше, чем шире, поэтому сами они втрое ниже
-        tris, seg = [], []
-        for i in range(17):
-            u, y = s * STEP + r.uniform(0.2, STEP - 0.2), 0.03 + 0.8 * r.random() ** 1.3
-            j = max(q for q in range(2, m - 1) if PROFILE[q][0] <= y)
-            f, h = (y - PROFILE[j][0]) / (PROFILE[j + 1][0] - PROFILE[j][0]), u - int(u)
-            mix = lambda p, q, w: tuple(c + (e - c) * w for c, e in zip(p, q))
-            c = mix(mix(at(int(u), j, 0.012), at(int(u) + 1, j, 0.012), h), mix(at(int(u), j + 1, 0.012), at(int(u) + 1, j + 1, 0.012), h), f)
-            z = 0.021 if i < 2 else r.uniform(0.006, 0.013)
-            tris += grain(c, z, z * 0.42)
-            if i < 6:
-                seg.append((c[0], c[1] - z * 0.4, c[2], c[0], c[1] + z * 0.4, c[2], z * 1.6, z * 1.6))
-        add(f"skystar{s + 1}", solid(tris), simple=seg)
-        # свет в складках: лента от подошвы вверх, внизу шире, кверху сходит на нет
-        tris, seg = [], []
-        for k in (s * STEP + 2,) if s % 2 else (s * STEP + 2, s * STEP + 4 - 4 * (s % 4 == 0)):
-            last = r.choice((6, 7, 8))
-            rows = []
-            for j in range(3, last + 1):
-                c, w = at(k, j, 0.014), 0.034 * (1 - (j - 3) / (last - 3)) ** 0.8 + 0.0015
-                l = math.hypot(c[0], c[2])
-                t, o = (-c[2] / l, 0, c[0] / l), (c[0] / l, 0, c[2] / l)
-                rows.append([(c[0] + t[0] * w, c[1], c[2] + t[2] * w), (c[0] + o[0] * 0.012, c[1], c[2] + o[2] * 0.012), (c[0] - t[0] * w, c[1], c[2] - t[2] * w)])
-            tris += skin(rows)
-            seg.append((*at(k, 3, 0.02), *at(k, 6, 0.02), 0.03, 0.02))
-        add(f"skyvein{s + 1}", tris, simple=seg)
+
+def ink(p):
+    h = sin(5.1 * p[0] + 3.7 * p[2] + 0.6) + 0.5 * sin(8 * p[2] - 4 * p[0])
+    return "NightB" if h > 0.62 else "NightC" if h < -0.62 else "NightA"
+
+
+def put(name, tris, place, simple=(), glow=0.0, side=0.55):
+    """тело фаланги: краска по месту на всей ладони. place: из осей детали в оси ладони (примерно, для узора)"""
+    flip = solid(tris)[0] != tris[0]
+    box = {"NightA": [], "NightB": [], "NightC": []}
+    for t in tris:
+        if flip:
+            t = (t[0], t[2], t[1])
+        mid = place([sum(p[i] for p in t) / 3 for i in range(3)])
+        u, v = [t[1][i] - t[0][i] for i in range(3)], [t[2][i] - t[0][i] for i in range(3)]
+        n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+        m = math.sqrt(sum(c * c for c in n))
+        if m < 1e-7:
+            continue
+        up = n[1] / m
+        out = []
+        for p in t:
+            q = place(p[:3])
+            own = p[3] if len(p) > 3 else 0
+            lit = 0.1 + 0.16 * max(0, up) + 0.8 * nebula(q) * (side + (1 - side) * max(0, up)) + glow + own
+            out.append((p[0], p[1], p[2], min(1, max(0, lit))))
+        box[ink(mid)].append(tuple(out))
+    first = True
+    for k, list_ in box.items():
+        if list_:
+            add(name, list_, k, simple if first else ())
+            first = False
+
+
+def cut(w, up, down, z, y=0.0, n=10, flat=0.72, own=0.0):
+    """сечение пальца: сверху круглее, снизу подушечка площе"""
+    ring = []
+    for q in range(n):
+        a = TAU * (q + 0.5) / n
+        c, s = cos(a), sin(a)
+        c, s = math.copysign(abs(c) ** flat, c), math.copysign(abs(s) ** flat, s)
+        ring.append((c * w, y + s * (up if s > 0 else down), z, own * max(0, s)))
+    return ring
+
+
+def phalanx(name, r, l, kind, place):
+    """фаланга: у суставов толще, посередине уже, концы скруглены и прячутся друг в друга. kind: base | mid | tip | thumb"""
+    if kind in ("tip", "thumb"):
+        rows = [cut(0.6 * r, 0.6 * r, 0.6 * r, 0.42 * r), cut(0.93 * r, 0.92 * r, 0.86 * r, 0.16 * r), cut(1.0 * r, 1.04 * r, 0.92 * r, -0.12 * r, own=0.12), cut(0.92 * r, 0.86 * r, 0.96 * r, -0.4 * l),
+                cut(0.96 * r, 0.8 * r, 1.06 * r, -0.66 * l), cut(0.84 * r, 0.62 * r, 0.96 * r, -0.92 * l, own=0.06), cut(0.52 * r, 0.32 * r, 0.62 * r, -1.1 * l, -0.05 * r, own=0.1)]
+        tris = skin(rows)
+        # ноготь: приподнятая пластина, светлее пальца
+        w, z0, z1, y0, y1 = 0.56 * r, -0.44 * l, -1.1 * l, 0.92 * r, 0.52 * r
+        top = [(-0.8 * w, y0, z0, 0.32), (0.8 * w, y0, z0, 0.32), (w, (y0 + y1) / 2 + 0.06 * r, (z0 + z1) / 2, 0.42), (0.62 * w, y1, z1, 0.55), (-0.62 * w, y1, z1, 0.55), (-w, (y0 + y1) / 2 + 0.06 * r, (z0 + z1) / 2, 0.42)]
+        low = [(p[0], p[1] - 0.4 * r, p[2], 0) for p in top]
+        tris += solid([(top[0], top[i], top[i + 1]) for i in range(1, 5)] + [(low[0], low[i + 1], low[i]) for i in range(1, 5)]
+                      + [t for i in range(6) for t in ((top[i], low[i], low[(i + 1) % 6]), (top[i], low[(i + 1) % 6], top[(i + 1) % 6]))])
+    else:
+        rows = [cut(0.62 * r, 0.62 * r, 0.62 * r, 0.42 * r), cut(0.95 * r, 0.98 * r, 0.88 * r, 0.16 * r, own=0.06), cut(1.02 * r, 1.12 * r, 0.93 * r, -0.12 * r, own=0.16), cut(0.95 * r, 0.96 * r, 1.0 * r, -0.4 * l),
+                cut(0.92 * r, 0.9 * r, 1.03 * r, -0.66 * l), cut(0.95 * r, 0.96 * r, 0.9 * r, -l + 0.3 * r, own=0.05), cut(0.88 * r, 0.9 * r, 0.83 * r, -l + 0.06 * r), cut(0.55 * r, 0.55 * r, 0.55 * r, -l - 0.2 * r)]
+        tris = skin(rows)
+    put(name, tris, place, [(0, 0, 0.1 * r, 0, 0, -l - (0.1 * r if kind in ("tip", "thumb") else 0), 1.9 * r, 1.8 * r)])
+
+
+def palm():
+    """ладонь: сетка поперёк u и вдоль v. Сверху косточки и сухожилия, снизу подушечки и впадина"""
+    U, V_ = [-1, -0.93, -0.78, -0.56, -0.3, -0.05, 0.22, 0.48, 0.72, 0.9, 1], [0, 0.14, 0.32, 0.5, 0.68, 0.84, 0.95, 1]
+    at_ = [f[0][0] / 0.55 for f in FINGERS]
+    knee = [f[0][2] for f in FINGERS]
+
+    def end(u):
+        x = u * 0.55
+        if x <= FINGERS[0][0][0]:
+            return knee[0] + 0.05
+        for i in range(3):
+            a, b = FINGERS[i][0][0], FINGERS[i + 1][0][0]
+            if x <= b:
+                return knee[i] + (knee[i + 1] - knee[i]) * (x - a) / (b - a)
+        return knee[3] + 0.05
+    half = lambda v: 0.31 + 0.15 * smooth(0, 0.45, v) + 0.1 * smooth(0.4, 0.95, v)
+    edge = lambda u: max(0.0, 1 - abs(u) ** 3.2) ** 0.55
+
+    def top(u, v):
+        bump = sum(math.exp(-((u - c) / 0.14) ** 2) for c in at_)
+        h = 0.165 + 0.035 * sin(PI * min(1, v * 1.1)) + bump * (0.06 * smooth(0.6, 0.95, v) + 0.024 * smooth(0.1, 0.5, v)) - 0.05 * smooth(0.93, 1, v)
+        return h * edge(u) * (1 - 0.12 * u * u)
+
+    def low(u, v):
+        ball = 0.075 * math.exp(-((u - 0.62) / 0.36) ** 2 - ((v - 0.36) / 0.3) ** 2) + 0.05 * math.exp(-((u + 0.66) / 0.34) ** 2 - ((v - 0.34) / 0.36) ** 2)
+        pad = 0.035 * smooth(0.6, 0.85, v)
+        return (0.11 + ball + pad - 0.03 * math.exp(-((u + 0.02) / 0.3) ** 2 - ((v - 0.5) / 0.3) ** 2)) * edge(u)
+    pos = lambda u, v, y: (u * half(v), y, 0.62 + (end(u) - 0.62) * v)
+    bone = lambda u, v: 0.16 * sum(math.exp(-((u - c) / 0.1) ** 2) for c in at_) * smooth(0.7, 0.95, v)
+    a = [[(*pos(u, v, top(u, v)), bone(u, v)) for u in U] for v in V_]
+    b = [[(*pos(u, v, -low(u, v)), 0) for u in U] for v in V_]
+    # ряд: сверху слева направо, снизу обратно. Крайние точки у верха и низа общие
+    rows = [r + s[-2:0:-1] for r, s in zip(a, b)]
+    put("handpalm", skin(rows), lambda p: p, [(-0.24, 0, 0.6, -0.26, 0, -0.2, 0.5, 0.26), (0.2, 0, 0.6, 0.24, 0, -0.24, 0.5, 0.27)])
+    # СВЕТ В ТРЕЩИНАХ: по тыльной стороне от запястья к косточкам, снизу три линии ладони
+    r, tris, seg = random.Random(7), [], []
+
+    def crack(way, w, y):
+        """ломаная по точкам (u, v): гранёная полоска, к концам острая"""
+        pts = [pos(u, v, y(u, v)) for u, v in way]
+        m = len(pts) - 1
+        for i in range(m):
+            p, q = pts[i], pts[i + 1]
+            d = math.hypot(q[0] - p[0], q[2] - p[2]) or 1
+            nx, nz = (q[2] - p[2]) / d, -(q[0] - p[0]) / d
+            wa, wb = w * sin(PI * (i + 0.12) / (m + 0.24)), w * sin(PI * (i + 1.12) / (m + 0.24))
+            s = 0.012
+            f = lambda c, k, dy: (c[0] + nx * k, c[1] + dy, c[2] + nz * k)
+            ra, rb = [f(p, wa, 0), f(p, 0, s), f(p, -wa, 0), f(p, 0, -s)], [f(q, wb, 0), f(q, 0, s), f(q, -wb, 0), f(q, 0, -s)]
+            tris.extend(skin([ra, rb]))
+        seg.append((*pts[0], *pts[-1], w * 2, 0.02))
+    for c in at_:
+        way = [(c * 0.45 + r.uniform(-0.05, 0.05), 0.12)] + [(c * (0.45 + 0.55 * v) + r.uniform(-0.1, 0.1), v + r.uniform(-0.03, 0.03)) for v in (0.3, 0.46, 0.62, 0.78)] + [(c, 0.93)]
+        crack(way, 0.013, top)
+    for way in ([(0.86, 0.8), (0.5, 0.66), (0.15, 0.58), (-0.3, 0.5), (-0.7, 0.36)], [(-0.86, 0.74), (-0.5, 0.78), (-0.1, 0.8), (0.3, 0.9)], [(0.84, 0.76), (0.4, 0.6), (0.16, 0.4), (0.12, 0.16)]):
+        crack(way, 0.02, lambda u, v: -low(u, v))
+    add("handvein", tris, simple=seg)
+    # звёзды на ладони
+    spots = [(r.uniform(-0.85, 0.85), r.uniform(0.08, 0.95), q % 3 != 2) for q in range(26)]
+    stars = [(pos(u, v, top(u, v) if s else -low(u, v)), r.uniform(0.007, 0.013) * (1.9 if q % 9 == 0 else 1)) for q, (u, v, s) in enumerate(spots)]
+    add("handstar", solid([t for c, z in stars for t in grain(c, z, z)]), simple=[(c[0] - z, c[1], c[2], c[0] + z, c[1], c[2], 2 * z, 0.02) for c, z in stars[:4]])
+
+
+def bones_():
+    for i, (at0, yaw, r, ls) in enumerate(FINGERS):
+        z = 0.0
+        for j, l in enumerate(ls):
+            place = lambda p, z=z: (at0[0] - sin(yaw) * (z - p[2]) + cos(yaw) * p[0], p[1], at0[2] - cos(yaw) * (z - p[2]) - sin(yaw) * p[0])
+            phalanx(f"hand{i + 1}{'abc'[j]}", r * (1, 0.93, 0.87)[j], l, ("base", "mid", "tip")[j], place)
+            z += l
+    at0, r, ls = THUMB
+    for j, l in enumerate(ls):
+        place = lambda p, j=j: (at0[0] + 0.7 * (j * ls[0] - p[2]) + 0.7 * p[0], p[1], at0[2] - 0.7 * (j * ls[0] - p[2]) + 0.7 * p[0])
+        phalanx(f"hand5{'ab'[j]}", r * (1, 0.9)[j], l, ("base", "thumb")[j], place)
+    # свет в щели сустава: гранёный диск чуть уже пальца, половина ширины пальца = 1
+    add("handcore", skin([cut(0.6, 0.6, 0.6, 0.16, n=8), cut(0.965, 0.98, 0.92, 0.0, n=8), cut(0.6, 0.6, 0.6, -0.16, n=8)]), simple=[(0, 0, 0.1, 0, 0, -0.1, 1.9, 1.9)])
+
+
+def sleeve():
+    """РУКАВ: манжета у запястья и четыре рваные полосы, игра ставит их по кругу внахлёст"""
+    turn = lambda a, d, y: (cos(a) * d, y, sin(a) * d)
+    n = 14
+    row = lambda d, y, own: [(*turn(-TAU * q / n, d * (1.0 if q % 2 else 0.95), y), own) for q in range(n)]
+    here = lambda p: (0.9 * p[0], 0.6 * p[1], 0.6 + 0.5 * p[2] + 0.8 * p[1])
+    put("handcuff", skin([row(0.33, -0.02, 0), row(0.44, -0.05, 0.5), row(0.49, 0.01, 0.6), row(0.47, 0.1, 0.08), row(0.51, 0.17, 0.5), row(0.46, 0.22, 0.35), row(0.35, 0.32, 0)]), here,
+        [(-0.4, 0.05, 0, 0.4, 0.05, 0, 0.8, 0.2)])
+    # само предплечье внутри рукава
+    arm = lambda d, y: [(*turn(-TAU * q / 10, d * (1 if q % 2 else 0.96), y), 0) for q in range(10)]
+    put("handarm", skin([arm(0.2, -0.16), arm(0.28, -0.06), arm(0.29, 0.1), arm(0.31, 0.6), arm(0.27, 1.2), arm(0.1, 1.9)]), here, [(0, -0.1, 0, 0, 1.5, 0, 0.52, 0.52)])
+    for s in range(4):
+        r = random.Random(90 + s)
+        tall, w0 = (2.7, 2.1, 3.1, 2.4)[s], TAU / 8 * 0.66
+        m, k = 11, 4
+        rows = []
+        for j in range(m + 1):
+            v = j / m
+            y = 0.1 + tall * v ** 1.15
+            # расходится от манжеты, перехвачен у локтя и снова шире. К верху полоса сужается и рвётся
+            d = 0.46 + 0.16 * smooth(0, 0.3, v) - 0.1 * smooth(0.3, 0.55, v) + 0.42 * v * v
+            body = w0 * (1 - smooth(0.35, 1.0, v) ** 1.2) * (1 + 0.14 * sin(9 * v + s * 2) + r.uniform(-0.1, 0.1) * v) + 0.012
+            lean = 0.34 * v * v * (1 if s % 2 else -0.7) + 0.05 * sin(6 * v + s)
+            line = []
+            for q in range(k + 1):
+                f = q / k * 2 - 1
+                fold = 0.035 * (1 if q % 2 else -1) * (0.4 + v)
+                own = 0.4 * math.exp(-(v / 0.05) ** 2) + 0.3 * smooth(0.5, 1, v) + (0.14 if q % 2 else -0.03)
+                line.append((f * body + lean, d + fold, y + (0.05 * r.uniform(-1, 1) if 0 < q < k else 0) * v, own))
+            rows.append([(*turn(a, dd, yy), o) for a, dd, yy, o in line] + [(*turn(a, dd - 0.03, yy), o) for a, dd, yy, o in reversed(line)])
+        ang = [(0.0, rows[j][k // 2]) for j in (0, 3, 6, 9, m)]
+        put(f"sleeve{s + 1}", skin(rows), lambda p, s=s: (p[0] - 0.55 + 0.35 * s, 0.0, 0.55 * p[1] - 0.75 + 0.2 * s),
+            glow=0.05, side=1.0, simple=[(*ang[i][1][:3], *ang[i + 1][1][:3], (0.62, 0.6, 0.45, 0.2)[i], 0.05) for i in range(4)])
+
+
+def mark():
+    """плоский след: ладонь (handmark1) и палец (handmark2, длина 1 от сустава, половина ширины 1). Сначала это тень руки, потом светлый отпечаток"""
+    def flat(pts):
+        n, up, low = len(pts), [(x, 0.5, z) for x, z in pts], [(x, -0.5, z) for x, z in pts]
+        out = [t for i in range(1, n - 1) for t in ((up[0], up[i], up[i + 1]), (low[0], low[i + 1], low[i]))]
+        for i in range(n):
+            k = (i + 1) % n
+            out += [(up[i], low[i], low[k]), (up[i], low[k], up[k])]
+        return solid(out)
+    add("handmark1", flat([(-0.3, 0.62), (-0.46, 0.4), (-0.52, 0.1), (-0.5, -0.14), (-0.3, -0.2), (0.0, -0.25), (0.28, -0.24), (0.5, -0.2), (0.54, 0.05), (0.5, 0.36), (0.3, 0.62)]), simple=[(0, 0, 0.62, 0, 0, -0.22, 0.95, 0.9)])
+    add("handmark2", flat([(-0.95, 0.12), (-0.98, -0.3), (-0.9, -0.75), (-0.66, -0.94), (-0.24, -1.0), (0.24, -1.0), (0.66, -0.94), (0.9, -0.75), (0.98, -0.3), (0.95, 0.12)]), simple=[(0, 0, 0.1, 0, 0, -1, 1.9, 0.9)])
 
 
 def grain(c, z, h):
@@ -1700,7 +1825,10 @@ def grain(c, z, h):
     return [t for q in range(4) for t in ((rim[q], top, rim[(q + 1) % 4]), (rim[(q + 1) % 4], low, rim[q]))]
 
 
-drape()
+palm()
+bones_()
+sleeve()
+mark()
 
 # небо, которое легло на землю: звёзды на одном блоке, квадрат со стороной 1
 for i in range(3):
@@ -1708,7 +1836,7 @@ for i in range(3):
     spots = [((r.uniform(-0.44, 0.44), 0, r.uniform(-0.44, 0.44)), 0.035 if q == 0 else r.uniform(0.01, 0.02)) for q in range(9)]
     add(f"starbed{i + 1}", solid([t for c, z in spots for t in grain(c, z, 0.012)]), simple=[(c[0] - z, 0, c[2], c[0] + z, 0, c[2], z * 2, 0.02) for c, z in spots[:3]])
 
-flush("FxSkyMesh", "полог ночного неба со звёздами и оно же на земле", paints=NIGHT)
+flush("FxSkyMesh", "рука из ночного неба по частям и небо на земле", paints=NIGHT)
 
 
 # ============================================================= MAELSTROM CROWN (Hodrek): торнадо от бисенто

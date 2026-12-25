@@ -110,6 +110,11 @@ return function()
 				else
 					turn = CF()
 				end
+				if J.clothed and (r == "armL" or r == "armR") then
+					-- на плечах шинель: плечо скина это брусок, поднятое оно углом протыкало бы ткань сзади. Выдвигаем его вперёд
+					local up = math.clamp((1 - turn.UpVector.Y) * 1.3, 0, 1)
+					turn = CF(b.r6 and turn.UpVector * -0.4 * up + Vector3.new(0, 0, -0.12 * up) or Vector3.new(0, 0, -0.2 * up)) * turn
+				end
 				t = o.c0.Rotation:Inverse() * turn * o.c1.Rotation
 			end
 			out[o] = t

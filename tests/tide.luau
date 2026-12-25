@@ -137,7 +137,7 @@ if MODE == "fx" then
 		local due = Shapes.ShoalHold + Shapes.ShoalFly
 		check(string.format("Undertow Throw at %d fps: cube lands %+.3f s, cane strikes %+.3f s from the damage", fps, (fell or 9) - due, (body or 9) - due), math.abs((fell or 9) - due) < 0.06 and math.abs((body or 9) - due) < 0.06)
 	end
-	-- Leaden Sky: круг земли садится и встаёт, подошва касается земли вместе с уроном, моба под ней вжимает
+	-- Leaden Sky: круг земли садится и встаёт, рука ложится на землю вместе с уроном, моба под ней вжимает
 	local LAST = Shapes.LeadenAt[#Shapes.LeadenAt]
 	most = 0
 	cast(3, 8, nil, nil, function() most = math.max(most, hidden()) end)
@@ -159,7 +159,7 @@ if MODE == "fx" then
 			side = math.max(side, Fx.Tide.weight(base + V3.new(0, 0, -34)))
 		end, 1 / fps)
 		stops, Fx.heroSound = false, play
-		check(string.format("Leaden Sky at %d fps: sky lands %+.3f s, palm strikes %+.3f s from the damage", fps, (fell or 9) - LAST, (body or 9) - LAST), math.abs((fell or 9) - LAST) < 0.06 and math.abs((body or 9) - LAST) < 0.06)
+		check(string.format("Leaden Sky at %d fps: hand lands %+.3f s, palm strikes %+.3f s from the damage", fps, (fell or 9) - LAST, (body or 9) - LAST), math.abs((fell or 9) - LAST) < 0.06 and math.abs((body or 9) - LAST) < 0.06)
 		check(string.format("Leaden Sky: presses mobs only under it and only then (before %.1f, under %.1f, aside %.1f, after %.1f)", before, under, side, after), before == 0 and under > 0.95 and side == 0 and after == 0)
 	end
 	E.groundPart = nil
@@ -168,7 +168,7 @@ if MODE == "fx" then
 	cast(2, 8, Shapes.ShoalHold + Shapes.ShoalFly + 0.25, 2.95)
 	-- на блоках остались куски неба: блоки сломали, и небо ложится ниже. Плиты держатся миг и осыпаются, как у куба
 	cast(3, 8, LAST + 0.25, LAST + 1)
-	-- замахнулся, а удара не было (сменил героя, данж кончился): небо уходит само
+	-- замахнулся, а удара не было (сменил героя, данж кончился): рука уходит сама
 	do
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
 		rig.model.Parent = game.Workspace
@@ -176,7 +176,7 @@ if MODE == "fx" then
 		local sk = hero.skills[3]
 		Fx.blade(rig, sk.kind, Shapes.make(sk.kind, sk.radius, base + V3.new(0, 2.5, 0), base + V3.new(0, 0, -12), E.Random.new(3), sk.len, sk), Shapes.delay(sk.kind), "Selka", "w3", true)
 		for _ = 1, 60 do tick(1 / 30) end
-		check("Leaden Sky: no hit after the wind-up, the sky leaves by itself", Fx.Tide.count() == 0 and Fx.Tide.weight(base + V3.new(0, 0, -12)) == 0)
+		check("Leaden Sky: no hit after the wind-up, the hand leaves by itself", Fx.Tide.count() == 0 and Fx.Tide.weight(base + V3.new(0, 0, -12)) == 0)
 		for _ = 1, 60 do tick(1 / 30) end
 		check("Leaden Sky: nothing left of it (" .. visible() .. ")", visible() == 0)
 		rig:destroy()

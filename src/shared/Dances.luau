@@ -304,7 +304,7 @@ return function(Rig, tools)
 		local one = press({ y = -0.35, lean = 0.1, head = -0.2, tw = -0.05, aL = 1.5, oL = 0.5, eL = 0.1, lL = 0.5, kL = 0.55, lR = -0.3, kR = 0.3 })
 		local two = press({ y = -0.6, lean = 0.22, head = -0.25, tw = -0.15, aL = 1.0, oL = 0.45, eL = 0.05, lL = 0.85, kL = 0.95, lR = -0.5, kR = 0.5, sR = 0.3 })
 		local lift = press({ y = 0, z = 0.05, lean = -0.3, head = 0.15, tw = 0, roll = 0.06, aL = 2.4, oL = 0.15, eL = 0, lL = 0.35, kL = 0.25, lR = -0.25, kR = 0.1 })
-		local slam = press({ y = -1.0, z = -0.3, lean = 0.4, head = -0.15, tw = -0.4, aL = 1.2, oL = 0.3, eL = 0, lL = 1.35, kL = 1.4, lR = -0.85, kR = 0.9, sL = 0.25, sR = 0.3 })
+		local slam = press({ yaw = 2.2, y = -1.0, z = -0.3, lean = 0.3, head = -0.15, tw = -0.3, aL = 1.3, oL = 0.35, eL = 0, lL = 1.35, kL = 1.4, lR = -0.85, kR = 0.9, sL = 0.25, sR = 0.3 })
 		return dance({
 			chain = "arm", hit = B, from = A + 0.2, tool = "fistL", quiet = true, free = B + 0.55, hits = { { w, 0.08, 0.7 }, { A, 0.1, 1 }, { B, 0.14, 2 } },
 			steps = { { w * 0.4, "R", 0.6 }, { w, "L", 0.8 }, { A, "R", 1.1 }, { B, "L", 2 } },
@@ -325,9 +325,9 @@ return function(Rig, tools)
 			K(B - 0.2, lift, "slow"),
 			K(B - 0.06, with(lift, { y = 0.05, lean = -0.34, aL = 2.46 }), "hold"),
 			K(B, slam, "snap"),
-			K(B + 0.14, with(slam, { lean = 0.43 }), "hold"),
-			K(B + S.LeadenPush + 0.03, with(slam, { y = -1.1, lean = 0.52, aL = 1.12 }), "snap"),
-			K(B + 0.5, with(slam, { y = -1.07, lean = 0.5, aL = 1.12 }), "hold"),
+			K(B + 0.14, with(slam, { lean = 0.33 }), "hold"),
+			K(B + S.LeadenPush + 0.03, with(slam, { y = -1.1, lean = 0.4, aL = 1.22 }), "snap"),
+			K(B + 0.5, with(slam, { y = -1.07, lean = 0.39, aL = 1.22 }), "hold"),
 			K(B + 1.2, stand(self), "slow"),
 		})
 	end

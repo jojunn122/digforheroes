@@ -1,9 +1,10 @@
--- LEADEN SKY (Selka), тяжёлое небо. Главная картинка: над местом удара провисает кусок ночного неба, широкий тёмный столб со звёздами,
--- и тремя толчками вдавливает землю, будто на неё ставят ногу. На каждый щелчок клинка небо падает на ступень ниже, земля садится глубже,
--- мобов прижимает к полу. Перед третьим миг тишины, потом небо рушится целиком, ложится звёздами на дно ямы и гаснет.
--- Всё давит вниз: вверх ничего не бьёт, струи падают, камни вбивает в пол. Камень всегда цвета своего места, светится только само небо.
--- ready: замах (небо опускается из-за края экрана), burst: три толчка. Время берём из фигур сервера, T = 0 это первый щелчок.
--- Полог (FxSkyMesh): восемь долей sky1..8, на каждой звёзды skystar и свет в складках skyvein. Долю, которая встала между экраном и героем, прячем.
+-- LEADEN SKY (Selka), тяжёлое небо. Главная картинка: из неба опускается огромная рука, слепленная из ночи и звёзд, и давит вниз ладонью.
+-- Она повторяет левую руку героя. На каждый щелчок клинка ладонь падает на ступень ниже, земля под ней садится глубже, мобов прижимает к полу.
+-- Перед третьим миг тишины: рука отошла, пальцы раскрылись, потом она вбивает ладонь в землю, вгрызается пальцами и уходит в дно, как в воду.
+-- На дне остаются звёзды и светлый отпечаток. Всё давит вниз: вверх ничего не бьёт, струи падают, камни вбивает в пол. Камень всегда цвета
+-- своего места, светится только сила. ready: замах (рука опускается из-за края экрана), burst: три толчка. Время из фигур сервера, T = 0 это первый щелчок.
+-- Рука (FxSkyMesh) собрана из частей: handpalm, фаланги hand1a..hand5b, рукав handarm, handcuff, sleeve1..4, свет handvein, handcore, handstar, след handmark1..2.
+-- Часть, которая встала между экраном и героем, не рисуем.
 return function(Fx, kit, lib)
 	local Leaden = {}
 	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
@@ -17,27 +18,26 @@ return function(Fx, kit, lib)
 	local WHITE, LILAC, ORCHID, VIOLET, NIGHT = hex("FFFAFF"), hex("E6CCFF"), hex("BE62FF"), hex("8A35F5"), hex("0B0416")
 	local COLD = hex("6E62FF")
 	local BED = { hex("1A0C3A"), hex("240C40"), hex("101440") } -- небо на блоках
+	local BARE = { hex("3C1F86"), hex("57217E"), hex("263A96") } -- рука без сеток
 	local LOW = kit.QUALITY < 1
 	local TAU = math.pi * 2
 	local HIDE = CF(0, 1e4, 0)
 	local rng = Random.new()
 
-	-- на какой высоте стоит подошва: после замаха и после каждого толчка. Высота самого полога, глубина вмятины
-	local LEVEL, TALL, DEEP = { 19, 12.4, 7, 0 }, 46, 4.6
+	-- на какой высоте стоит ладонь: после замаха и после каждого толчка. Глубина вмятины
+	local LEVEL, DEEP = { 19, 12.4, 7, 0 }, 4.6
 	local STEP = { 0.28, 0.32, 0.4 } -- доли глубины в каждом толчке
-	local DROP = 0.07 -- за сколько подошва пролетает ступень: удар ровно в щелчок
-	local SECTORS = 8
-	-- радиус полога по высоте (доли), как в fx_forms.py: нужен, чтобы понять, какая доля закрыла героя
-	local PROFILE = { { 0, 1 }, { 0.055, 0.97 }, { 0.11, 0.83 }, { 0.18, 0.71 }, { 0.26, 0.66 }, { 0.35, 0.7 }, { 0.46, 0.84 }, { 0.6, 1.14 }, { 0.78, 1.7 }, { 1, 2.6 } }
-	local function wide(y)
-		for i = 2, #PROFILE do
-			local a, b = PROFILE[i - 1], PROFILE[i]
-			if y <= b[1] then
-				return a[2] + (b[2] - a[2]) * math.clamp((y - a[1]) / (b[1] - a[1]), 0, 1)
-			end
-		end
-		return 2.6
-	end
+	local DROP = 0.07 -- за сколько ладонь пролетает ступень: удар ровно в щелчок
+	local TURN = 2.1 -- куда смотрят пальцы: влево и чуть к экрану, так из-за спины видны все пять
+	-- суставы руки в долях её размера, те же числа в tools/model/fx_forms.py: место на ладони, поворот вбок, половина ширины, длины фаланг. Пятый большой
+	local FINGERS = {
+		{ V(-0.415, 0.02, -0.12), 0.24, 0.122, { 0.27, 0.18, 0.17 } },
+		{ V(-0.15, 0.035, -0.22), 0.09, 0.142, { 0.34, 0.23, 0.2 } },
+		{ V(0.13, 0.04, -0.255), -0.05, 0.15, { 0.37, 0.25, 0.21 } },
+		{ V(0.405, 0.03, -0.205), -0.21, 0.143, { 0.33, 0.22, 0.2 } },
+		{ V(0.4, -0.03, 0.22), 0, 0.165, { 0.33, 0.29 } },
+	}
+	local ROW = { 1, 0.93, 0.87 }
 
 	---------------------------------------------------------------------------
 	-- где сейчас давит, сила 0..1. Только у игрока: небо босса никого не прижимает (нет pin), как и на сервере
@@ -51,9 +51,10 @@ return function(Fx, kit, lib)
 		end
 		return w
 	end
-	-- шаг моба под небом: его вжимает в пол, он ниже и шире. Крупного и босса чуть-чуть. pos: где он стоит. Вернёт места деталей на этот кадр
-	function Leaden.stepMob(rig, dt, at, speed, heavy)
-		local pos, w = at.Position, Leaden.weight(at.Position) * (heavy and 0.25 or 1)
+	-- шаг моба под небом: его вжимает в пол, он ниже и шире. Крупного и босса чуть-чуть, пока ладонь не легла. pos: где он стоит. Вернёт места деталей на этот кадр
+	function Leaden.stepMob(rig, dt, at, speed, boss)
+		local pos, w = at.Position, Leaden.weight(at.Position)
+		w *= (boss or rig.scale >= 1.6) and 0.25 + (boss and 0.15 or 0.65) * math.clamp(w * 4 - 3, 0, 1) or 1 -- под самой ладонью и великана вжало
 		rig.flat = w -- мягкий (слайм) плющится сам: у него меняется размер, см. MOVE.blob в Beast
 		local cfs = rig:step(dt, at, speed)
 		if w > 0.01 and rig.beast ~= "blob" then
@@ -66,39 +67,70 @@ return function(Fx, kit, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- ПОЛОГ. Живёт сам от замаха до конца, T: секунды от первого щелчка (в замахе меньше нуля)
-	local function drape(s, rig, wind, focus)
+	-- РУКА. Живёт сама от замаха до конца, T: секунды от первого щелчка (в замахе меньше нуля)
+	local function giant(s, rig, wind, focus)
 		local g = ground(s.a)
 		local v = { g = g, r = s.r and s.disc and S.Cell * s.disc / 2 or s.r, press = 0, done = 0, rig = rig, at = S.LeadenAt, foot = LEVEL[1] }
-		local R = v.r * 0.97
+		local Z = math.min(v.r * 1.1, 10.5) -- размер руки: чуть меньше круга, иначе она накрыла бы самого героя
 		local at, last = v.at, v.at[#v.at]
+		local d = s.d and s.d.Magnitude > 0.1 and s.d.Unit or V(0, 0, -1)
+		local ahead = CFrame.lookAt(Vector3.zero, V(d.X, 0, d.Z)).Rotation
+		local face = ahead * ANG(0, TURN, 0)
 		-- в пещере неба мало: ступени ниже
-		local roof = kit.room(g + V(0, 1, 0), 60)
-		local low = math.clamp((roof - 3) / 24, 0.35, 1)
-		local rows, list = {}, {}
-		for i = 1, SECTORS do
-			local e = { sky = hold("sky" .. i, WHITE, SMOOTH), star = hold("skystar" .. i, WHITE), vein = (not LOW or i % 2 == 0) and hold("skyvein" .. i, VIOLET) or nil, hide = 0, a = (i - 0.5) / SECTORS * TAU, ph = rng:NextNumber(0, TAU) }
-			rows[i] = e
-			if not e.sky.k then
-				-- сетки нет: цвета внутри тоже нет, красим бруски сами
-				Forms.paint(e.sky, BED[i % 3 + 1])
+		local low = math.clamp((kit.room(g + V(0, 1, 0), 60) - 3) / 24, 0.35, 1)
+		local list, body, glow = {}, {}, {}
+		local function add(name, color, mat, into, o)
+			local e = o or {}
+			e.h, e.hide = hold(name, color, mat), 0
+			table.insert(list, e.h)
+			table.insert(into, e)
+			return e
+		end
+		-- тело: цвет внутри сетки. Сетки нет: красим бруски сами. c: середина, r: размер, по ним видно, не закрывает ли деталь героя
+		local function flesh(name, c, r)
+			local e = add(name, WHITE, SMOOTH, body, { c = c, r = r })
+			if not e.h.k then
+				Forms.paint(e.h, BARE[#body % 3 + 1])
 			end
-			for _, h in { e.sky, e.star, e.vein } do
-				table.insert(list, h)
+			return e
+		end
+		local palm = flesh("handpalm", V(0, 0, 0.15), 0.42)
+		local vein = add("handvein", VIOLET, NEON, glow, { on = palm })
+		local star = add("handstar", WHITE, NEON, glow, { on = palm })
+		local arm, cuff = flesh("handarm", V(0, 0.8, 0), 0.4), flesh("handcuff", V(0, 0.1, 0), 0.4)
+		local fingers = {}
+		for i, f in FINGERS do
+			fingers[i] = { at = f[1], yaw = f[2], r = f[3], long = f[4], seg = {}, core = {} }
+			for j, l in f[4] do
+				local e = flesh("hand" .. i .. ("abc"):sub(j, j), V(0, 0, -l / 2), l * 0.6)
+				fingers[i].seg[j] = e
+				if j == 1 or not LOW then
+					fingers[i].core[j] = add("handcore", VIOLET, NEON, glow, { on = e })
+				end
 			end
+		end
+		local strips = {}
+		for i = 1, LOW and 6 or 9 do
+			local e = flesh("sleeve" .. (i - 1) % 4 + 1, V(0, 1.2, 0), 0.5)
+			e.a, e.ph = i / (LOW and 6 or 9) * TAU + 0.2, rng:NextNumber(0, TAU)
+			strips[i] = e
+		end
+		-- след на земле: сперва тень руки, после удара светлый отпечаток. Каждый кусок падает со своим блоком
+		local prints = {}
+		for i = 0, 5 do
+			local h = hold(i == 0 and "handmark1" or "handmark2", NIGHT, SMOOTH, 1)
+			prints[i + 1] = { h = h, i = i }
+			table.insert(list, h)
 		end
 		local falls = {}
-		for i = 1, LOW and 5 or 16 do
-			falls[i] = { line = Light.line("solid", { bright = 2 }), a = i * 2.4, h = rng:NextNumber(0.02, 0.6), v = rng:NextNumber(0.7, 1.4) }
+		for i = 1, LOW and 4 or 14 do
+			falls[i] = { line = Light.line("solid", { bright = 2 }), a = i * 2.4, h = rng:NextNumber(0, 2.4), v = rng:NextNumber(0.7, 1.4) }
 			table.insert(list, falls[i].line)
 		end
-		for _, e in rows do
-			e.rim = Light.line("solid", { bright = 1.7, n = LOW and 5 or 9 })
-			table.insert(list, e.rim)
-		end
+		local rim = Light.hoop("solid", { bright = 1.5 })
+		table.insert(list, rim)
 		local light = lamp(46)
 		table.insert(list, light)
-		local turn0 = rng:NextNumber(0, TAU)
 		zones[v] = true
 
 		-- кого нельзя закрывать: самого героя и своего игрока, если он рядом
@@ -114,19 +146,20 @@ return function(Fx, kit, lib)
 			end
 			return out
 		end
+		local drag, wasY = 0, nil
 		Forms.act(wind + last + 2.1, list, function(t, _, dt)
 			if v.live and not v.off then
-				-- удар начался: с этого кадра часы неба и ударов одни
+				-- удар начался: с этого кадра часы руки и ударов одни
 				v.off = t - dt
 			end
 			local T = t - (v.off or wind)
-			if T > 0.4 and not v.live or T > last + 0.62 then
-				-- удара не было (героя сменили, он погиб) или небо уже всё ушло в землю
+			if T > 0.4 and not v.live or T > last + 1.25 then
+				-- удара не было (героя сменили, он погиб) или рука уже ушла в землю и отпечаток погас
 				zones[v] = nil
 				return true
 			end
-			-- СТУПЕНИ: подошва разгоняется вниз и бьёт ровно в щелчок, потом упруго дрожит
-			local y, flash, n = LEVEL[1] + 30 * (1 - ss(-wind, -0.12, T)) ^ 1.5, 0, 0
+			-- СТУПЕНИ: ладонь разгоняется вниз и бьёт ровно в щелчок, потом упруго дрожит
+			local y, flash, n, kick = LEVEL[1] + 30 * (1 - ss(-wind, -0.12, T)) ^ 1.5, 0, 0, 0
 			for i, a in at do
 				if T > a - DROP then
 					local u = T - a
@@ -134,125 +167,172 @@ return function(Fx, kit, lib)
 					if u > 0 then
 						n = i
 						flash = math.max(0, 1 - u / 0.3)
+						kick = math.exp(-u * 9)
 						y += i < #at and 1.1 * math.exp(-u * 13) * math.sin(u * 38) - 0.7 * ss(0.1, 0.5, u) or 0
 					elseif i > 1 then
 						y -= 0.7 * (1 - (u + DROP) / DROP)
 					end
 				end
 			end
-			-- тишина перед третьим: небо чуть вздулось и звёзды разгорелись
-			local hush = ss(at[2] + 0.28, last - DROP, T) * (1 - math.clamp((T - last + DROP) / DROP, 0, 1))
-			y = (y + 1.8 * hush) * low
+			-- тишина перед третьим: рука отошла вверх, запястье отогнулось, пальцы раскрыты во всю ширину
+			local hush = ss(at[2] + 0.28, last - DROP - 0.06, T) * (1 - math.clamp((T - last + DROP) / DROP, 0, 1))
+			local u = math.max(0, T - last)
+			local down = ss(last - 0.02, last + 0.02, T)
+			-- второй толчок: пальцы вгрызаются в землю. Потом рука уходит в неё целиком
+			local claw = ss(last + S.LeadenPush - 0.03, last + S.LeadenPush + 0.05, T)
+			local dive = 300 * math.max(0, u - 0.4) ^ 2
+			local sink = math.min(1, dive / (3 * Z))
+			y = (y + 4.2 * hush) * low
 			v.foot = y
 			v.press = not s.pin and 0 or n == 3 and 1 - ss(last + 0.45, last + 0.8, T) or n == 2 and 0.75 or n == 1 and 0.45 or 0
-			-- ОБВАЛ: подошва легла на дно, и всё небо стекает в него воронкой: уже, быстрее, с закруткой
-			local u = math.max(0, T - last)
-			local sink = 330 * math.max(0, u - 0.09) ^ 2
-			local tall = math.max(0.3, math.min(TALL * low + 6, roof + 40) * (1 - 0.16 * flash * (u > 0 and 0 or 1) + 0.05 * hush))
-			-- верх стекает быстрее низа и уходит под землю раньше, чем ткань погаснет: иначе сбоку торчит обрезанная труба
-			tall *= 1 - 0.93 * ss(0.12, 0.45, u)
-			local size = R * (u > 0 and 1 - 0.97 * ss(0.06, 0.46, u) or 0.96 + 0.04 * flash - 0.05 * hush)
-			-- землю уже проломило: небо опускается вслед за ней, но не до конца, чтобы было видно яму
 			v.low = v.low or 0
+			-- землю уже проломило: рука опускается вслед за ней
 			local deep = math.min(0, ground(g + V(0, 1, 0)).Y - g.Y)
 			v.deep = deep
 			v.low += ((u > 0 and deep or 0.55 * deep) - v.low) * math.min(1, dt * (u > 0 and 40 or 7))
-			local c = V(g.X, g.Y + v.low + y + (u > 0 and 0.3 or 0) - sink, g.Z)
-			local rot = turn0 + t * 0.09 + 0.05 * flash + 9 * u * u
-			local cf = CF(c) * ANG(0, rot, 0)
-			-- доля между экраном и героем
-			for _, e in rows do
-				e.want = 0
-			end
+			-- давит изо всех сил: мелкая дрожь
+			local shiver = n > 0 and u == 0 and (0.03 + 0.05 * hush) * math.sin(t * 47) or 0
+			local base = g.Y + v.low + y + shiver
+			-- скорость вниз: полосы рукава отстают и вытягиваются вверх
+			local fall = wasY and dt > 0 and math.clamp((wasY - base) / dt / 90, -0.3, 1.2) or 0
+			wasY = base
+			drag += (fall - drag) * (1 - math.exp(-dt * (fall > drag and 40 or 7)))
+			local open = ss(-wind * 0.62, -0.1, T) -- в замахе это кулак, перед щелчком он раскрывается
+			local tilt = 0.2 * (1 - open) + 0.5 * hush - 0.1 * kick * (n < 3 and 1 or 0) + (n < 3 and 0.05 or 0) * (1 - hush)
+			-- высоко рука повёрнута к герою ладонью, низко тыльной стороной: ребром к экрану она не стоит никогда
+			local nod = (-0.42 + 0.2 * ss(0, 0.12, T) + 0.56 * ss(at[2] - 0.12, at[2] + 0.02, T) + 0.1 * hush) * (1 - down)
+			local bow = 0.5 - 0.22 * down - tilt
+			local root = CF(V(g.X, base + (0.2 - 0.04 * down - 0.05 * claw) * Z, g.Z)) * ahead * ANG(nod, TURN, 0) * ANG(0, 0, 0.05 * math.sin(t * 1.7) * (1 - down)) * ANG(tilt, 0, 0) * CF(0, 0, 0.26 * Z)
+			-- уходит в дно, как в воду: вдоль руки, быстрее и быстрее
+			root += (root * ANG(bow, 0, 0)).UpVector * -dive
+
 			local cam = workspace.CurrentCamera
 			local eye = cam and cam.CFrame.Position
-			local function clear(p, h, near)
-				local a = math.atan2(p.Z, p.X) + rot - 0.42 * h
-				for _, e in rows do
-					if math.abs((a - e.a + math.pi) % TAU - math.pi) < near then
-						e.want = 1
+			local who = eye and heads() or {}
+			-- деталь между экраном и героем или у самой камеры: прячем сразу, полупрозрачная красит весь экран
+			local function covers(p, r)
+				if not eye then
+					return false
+				elseif (p - eye).Magnitude < r + 2.5 then
+					return true
+				end
+				for _, head in who do
+					local way = head - eye
+					local q = math.clamp((p - eye):Dot(way) / math.max(0.01, way:Dot(way)), 0, 1)
+					if q < 0.97 and (eye + way * q - p).Magnitude < r + 0.8 then
+						return true
 					end
 				end
+				return false
 			end
-			if eye then
-				-- ткань у самой камеры закрыла бы весь экран
-				local p = eye - c
-				local h = p.Y / tall
-				if h > -0.05 and h < 1 and math.abs(V(p.X, 0, p.Z).Magnitude - wide(math.max(0, h)) * size) < 7 then
-					clear(p, h, 1.2)
-				end
-			end
-			for _, head in eye and heads() or {} do
-				local was
-				for q = 0, 1, 0.1 do
-					local p = eye:Lerp(head, q) - c
-					local h = p.Y / tall
-					local d = V(p.X, 0, p.Z).Magnitude / size
-					local inn = h > 0 and h < 1 and d < wide(h) + 0.06
-					if was ~= nil and inn ~= was then
-						clear(p, h, 0.75)
-					end
-					was = inn
-				end
-			end
-			local bye = ss(last + 0.38, last + 0.47, T)
-			for i, e in rows do
-				-- прячем сразу: полупрозрачная ткань у камеры красит весь экран
-				e.hide = e.want == 1 and 1 or math.max(0, e.hide - dt * 5)
-				local tr = math.max(e.hide > 0.97 and 1 or e.hide, bye)
-				local at_ = tr < 1 and cf or HIDE
-				local z = V(size, tall, size)
-				Forms.put(e.sky, at_, z)
-				Forms.fade(e.sky, tr)
-				-- третий удар: на миг вспыхивают все туманности
-				local lit = n == 3 and flash > 0.62
+			local lit = n == 3 and flash > 0.62 -- третий удар: на миг вспыхивают все туманности
+			local gone = ss(last + 0.7, last + 0.76, T)
+			local function show(e, cf, size, more)
+				e.hide = (covers(cf * (e.c * Z), e.r * Z) or more and covers(cf * (more * Z), e.r * Z)) and 1 or math.max(0, e.hide - dt * 6)
+				local tr = math.max(e.hide > 0.97 and 1 or e.hide, gone)
+				Forms.put(e.h, tr < 1 and cf or HIDE, size or V(Z, Z, Z))
+				Forms.fade(e.h, tr)
 				if lit ~= e.lit then
 					e.lit = lit
-					Forms.paint(e.sky, e.sky.parts[1].Color, lit and NEON or SMOOTH)
-				end
-				Forms.put(e.star, at_, z)
-				Forms.fade(e.star, tr)
-				local tw = 0.5 + 0.5 * math.sin(t * 5 + e.ph)
-				Forms.paint(e.star, ORCHID:Lerp(WHITE, math.clamp(0.45 + 0.35 * tw + 0.5 * hush + flash, 0, 1)))
-				if e.vein then
-					Forms.put(e.vein, at_, z)
-					Forms.fade(e.vein, math.max(tr, 0.25 * (1 - flash)))
-					Forms.paint(e.vein, NIGHT:Lerp(VIOLET, 0.35 + 0.3 * tw + 0.35 * hush):Lerp(ORCHID, 0.8 * flash))
+					Forms.paint(e.h, e.h.parts[1].Color, lit and NEON or SMOOTH)
 				end
 			end
-			-- небо стекает вниз: звёзды срываются и бегут по ткани к земле, на щелчке быстрее
-			for i, e in falls do
-				e.h -= dt * (0.32 + 0.5 * flash) * e.v * (1 - 0.8 * hush)
-				if e.h < 0.02 then
-					e.h, e.a, e.v = rng:NextNumber(0.4, 0.62), e.a + 2.4, rng:NextNumber(0.7, 1.4)
+			show(palm, root)
+			local hot = math.clamp(0.25 + 0.25 * n * (n < 3 and 1 or 0) + 0.4 * hush + flash, 0, 1) * (1 - sink)
+			local warm = NIGHT:Lerp(VIOLET, math.min(1, hot * 1.6)):Lerp(ORCHID, math.clamp(hot * 1.6 - 0.8, 0, 1))
+			-- ПАЛЬЦЫ: у каждого своя задержка, поэтому кулак раскрывается веером
+			for i, f in fingers do
+				local mine = i == 5 and ss(-wind * 0.7, -0.15, T) or ss(-wind * (0.66 - 0.05 * i), -0.06 - 0.02 * i, T)
+				local calm = 1 - mine
+				local breath = 0.05 * math.sin(t * 2.6 + i * 1.3) * (1 - down)
+				-- на щелчке пальцы отгибает назад, потом они снова давят вниз
+				local grip = (n > 0 and n < 3 and 0.2 or 0.1) * (1 - hush) * (1 - down) - 0.3 * kick * (n < 3 and 1 or 0) - 0.16 * hush
+				local bend = { 1.05 * calm + grip + breath - 0.02 * down - 0.34 * claw, 1.25 * calm + grip * 0.8 + 0.1 * hush + 0.02 * down + 0.55 * claw, 0.8 * calm + grip * 0.6 + 0.08 * hush + 0.5 * claw }
+				local wide = 0.3 + 0.75 * mine + 0.3 * hush + 0.3 * down
+				local cf = root * CF(f.at * Z) * ANG(0, f.yaw * wide, 0)
+				if i == 5 then
+					cf = root * CF(f.at * Z) * ANG(0, -0.35 - 0.5 * math.min(1.2, wide), 0) * ANG(0, 0, -0.5)
+					bend = { 0.5 * calm + 0.5 * grip + 0.05 * down - 0.1 * claw, 0.9 * calm + grip + 0.5 * claw }
 				end
-				local h0, h1 = e.h, math.min(0.7, e.h + 0.075 * e.v)
-				local side = rows[math.floor((e.a) % TAU / TAU * SECTORS) + 1]
-				if bye > 0 or side.hide > 0.3 or u > 0 then
+				for j, l in f.long do
+					cf *= ANG(-bend[j], 0, 0)
+					show(f.seg[j], cf)
+					if f.core[j] then
+						local q = f.r * ROW[j] * Z
+						f.core[j].cf, f.core[j].z = cf, V(q, q, q)
+					end
+					cf *= CF(0, 0, -l * Z)
+				end
+			end
+			-- РУКАВ: рука идёт из одной точки неба, запястье гнётся само
+			local up = root * CF(0, 0.02 * Z, 0.6 * Z) * ANG(bow, 0, 0)
+			show(arm, up)
+			show(cuff, up)
+			local tall, slim = (1 + 0.45 * drag) * (1 - 0.5 * sink), 1 - 0.45 * sink
+			for i, e in strips do
+				local sway = 0.07 * math.sin(t * 2.2 + e.ph) + 0.05 * math.sin(t * 3.7 + e.ph * 2) + 0.09 * hush - 0.1 * math.max(0, drag) - 0.12 * sink
+				show(e, up * ANG(0, e.a + 0.1 * math.sin(t * 0.9 + i), 0) * ANG(0, 0, -sway), V(Z * slim, Z * tall, Z * slim), V(0, 2.1, 0))
+			end
+			-- СВЕТ: трещины на ладони, щели суставов, звёзды
+			vein.cf, star.cf = root, root
+			for _, e in glow do
+				local tr = math.max(e.on.hide > 0.97 and 1 or e.on.hide, gone, e == star and 0 or 0.75 * (1 - math.min(1, hot * 1.5)))
+				Forms.put(e.h, tr < 1 and e.cf or HIDE, e.z or V(Z, Z, Z))
+				Forms.fade(e.h, tr)
+				Forms.paint(e.h, e == star and ORCHID:Lerp(WHITE, math.clamp(0.5 + 0.4 * math.sin(t * 6) + 0.5 * hush + flash, 0, 1)) or warm)
+			end
+			-- звёзды стекают по рукаву в ладонь: чем тише, тем их больше
+			for i, e in falls do
+				e.h -= dt * (0.9 + 1.1 * hush) * e.v
+				if e.h < 0.05 then
+					e.h, e.a = rng:NextNumber(1.6, 2.5), e.a + 2.4
+				end
+				if u > 0 or T < -0.3 or covers(up * V(0, e.h * Z, 0), 0.6 * Z) then
 					Light.off(e.line)
 				else
 					local function spot(h)
-						return c + round(e.a - rot + 0.42 * h) * size * (wide(h) * 1.08 + 0.02) + V(0, h * tall, 0)
+						local r = (0.6 + 0.16 * h) * Z
+						return up * V(math.cos(e.a + 0.5 * h) * r, h * Z, math.sin(e.a + 0.5 * h) * r)
 					end
-					Light.put(e.line, spot(h0), spot(h1), 0.15, 0.03, i % 3 == 0 and LILAC or ORCHID, 0.1, 1)
+					Light.put(e.line, spot(e.h), spot(e.h + 0.22 * e.v), 0.15, 0.03, i % 3 == 0 and LILAC or ORCHID, 0.1, 1)
 				end
 			end
-			-- кромка подошвы и холодный свет под ней
-			local w, glow, r1, half = (0.1 + 0.07 * flash) * (1 - bye), VIOLET:Lerp(ORCHID, flash), size * 1.03, TAU / SECTORS / 2
-			local pull = 4 / 3 * math.tan(half / 2) * r1
-			for _, e in rows do
-				-- у каждой доли своя кромка: доля спряталась, и её край не висит полосой перед камерой
-				if e.hide > 0.9 or bye >= 1 then
-					Light.off(e.rim)
-				else
-					local a, b = round(e.a - half - rot), round(e.a + half - rot)
-					local o, tr = c + V(0, 0.02 * tall, 0), 0.35 - 0.25 * flash + 0.65 * math.max(bye, e.hide)
-					Light.put(e.rim, o + a * r1, o + b * r1, w, w, glow, tr, tr, o + a * r1 + V(-a.Z, 0, a.X) * pull, o + b * r1 - V(-b.Z, 0, b.X) * pull)
+			-- СЛЕД: тень густеет, пока рука ниже, а в удар становится светом
+			local bright = u > 0 and math.max(0, 1 - ss(0.5, 1.2, u)) or 0
+			for _, e in prints do
+				local f = e.i > 0 and fingers[e.i] or nil
+				local flat = CF(V(g.X, 0, g.Z)) * face * CF(0, 0, 0.26 * Z)
+				local spin, size = CF(), V(Z, 0.12, Z)
+				if f then
+					local all = 0
+					for _, l in f.long do
+						all += l
+					end
+					flat *= CF(f.at.X * Z, 0, f.at.Z * Z)
+					spin, size = ANG(0, e.i == 5 and -0.95 or f.yaw * 1.3, 0), V(f.r * Z, 0.12, all * 0.98 * Z)
+				end
+				local mid = (flat * spin * CF(0, 0, f and -size.Z / 2 or 0)).Position
+				if t >= (e.look or 0) then
+					e.look = t + (LOW and 0.12 or 0.06)
+					e.floor = ground(V(mid.X, g.Y + 1, mid.Z)).Y
+				end
+				e.y = e.y and math.max(e.floor, e.y - 160 * dt) or e.floor
+				local at_ = CF(0, (u > 0 and e.y or math.min(e.y, g.Y - (v.sag or 0))) + 0.3 + 0.02 * e.i, 0) * flat * spin
+				local tr = u > 0 and 1 - 0.85 * bright or 1 - 0.55 * ss(-wind, 0, T) * (0.6 + 0.2 * n)
+				Forms.put(e.h, at_, size)
+				Forms.fade(e.h, tr)
+				if u > 0 and not e.hot then
+					e.hot = true
+					Forms.paint(e.h, VIOLET, NEON)
+				elseif u > 0 then
+					Forms.paint(e.h, NIGHT:Lerp(VIOLET, bright):Lerp(ORCHID, flash))
 				end
 			end
+			-- граница удара на земле
+			Light.putHoop(rim, CF(g + V(0, 0.45, 0)), v.r * (1 + 0.35 * (1 - open)), 0.06 + 0.04 * flash, VIOLET:Lerp(ORCHID, 0.6 * flash), math.max(0.6 - 0.25 * flash, 1 - 0.4 * open, ss(last + 0.1, last + 0.45, T)))
 			local pow = (0.9 * ss(-wind, 0, T) + 0.5 * n * (n < 3 and 1 or 0) + 2.6 * flash) * (1 - ss(last + 0.1, last + 0.6, T)) * (1 - 0.6 * hush)
-			light.put(V(g.X, math.max(g.Y + 2.5, c.Y - 3), g.Z), pow, COLD)
-			Fx.keepGlow(0.12 + 0.2 * flash, c)
+			light.put(V(g.X, math.max(g.Y + 2.5, base - 2), g.Z), pow, COLD)
+			Fx.keepGlow(0.12 + 0.2 * flash, V(g.X, base, g.Z))
 			if focus then
 				Cine.squeeze(T < last and 0.12 * n + 0.42 * hush or 0)
 			end
@@ -327,7 +407,7 @@ return function(Fx, kit, lib)
 	---------------------------------------------------------------------------
 	-- ЗАМАХ: воздух темнеет, сверху опускается подошва неба, по земле дрожит крошка
 	function Leaden.ready(c, s, wind, heroId, feet, focus)
-		c.sky = drape(s, c.rig, wind, focus)
+		c.sky = giant(s, c.rig, wind, focus)
 		local v = c.sky
 		if focus then
 			Cine.night(0.62, wind + 0.5)
@@ -361,7 +441,7 @@ return function(Fx, kit, lib)
 	function Leaden.burst(shapes, c, heroId, focus)
 		local s = shapes[1]
 		local rig = c and c.rig
-		local v = c and c.sky or drape(s, rig, 0, focus)
+		local v = c and c.sky or giant(s, rig, 0, focus)
 		local g, r = v.g, v.r
 		local AT, last = S.LeadenAt, S.LeadenAt[#S.LeadenAt]
 		local color, mat = kit.stuff(g)
@@ -388,6 +468,7 @@ return function(Fx, kit, lib)
 				deep += STEP[i] * Forms.over((t - at) / 0.09) + (i < 3 and 0.05 * ss(at + 0.1, at + 0.5, t) or 0)
 			end
 			deep += 0.16 * Forms.over((t - last - S.LeadenPush) / 0.1)
+			v.sag = DEEP * deep
 			return deep * (1 - ss(free, free + 0.6, t))
 		end })
 
@@ -395,9 +476,14 @@ return function(Fx, kit, lib)
 		local function click(i)
 			if alive(rig) then
 				Light.flare(function()
-					-- чуть вперёд от рукояти и к экрану, иначе щелчок закроют плечо и плащ
+					-- тело между рукоятью и экраном: выносим блик вперёд, иначе его закроют плечо и плащ. Спереди он сидит прямо на рукояти
 					local at, cam = alive(rig) and hand(rig, "R", 1.7) or nil, workspace.CurrentCamera
-					return at and cam and at + ((cam.CFrame.Position - at).Unit + rig.frames.root.LookVector * 1.5) * rig.scale or at
+					if not at or not cam then
+						return at
+					end
+					local to = (cam.CFrame.Position - at).Unit
+					local root = rig.frames.root
+					return at + (to + root.LookVector * 1.5 * ss(0, 0.5, -to:Dot(root.RightVector))) * rig.scale
 				end, (1.5 + 0.45 * i) * rig.scale, VIOLET, 0.2, { long = 0.5 + 0.25 * i })
 			end
 		end
@@ -438,7 +524,6 @@ return function(Fx, kit, lib)
 				slabs(g, r, 1.1, rig, color, mat, nil, { { 1, LOW and 7 or 12, 0.62, -0.2 } })
 				spit(v, LOW and 8 or 24, 34, 1.7, color, mat)
 				sweep(v, 3, 2, color)
-				Light.ripple(CF(g + V(0, 0.5, 0)), r, r * 1.35, 0.17, VIOLET, 0.38, { bright = 1.1 })
 				-- НЕБО НА ДНЕ: каждый блок стал куском неба со звёздами, гаснут от края к середине
 				for i, d in S.disc(n) do
 					local far = math.sqrt(d[1] ^ 2 + d[2] ^ 2) / (n / 2)
