@@ -302,7 +302,8 @@ return function(Rig, tools)
 		if iai > 0 then
 			-- меч в ножнах перед животом: левая держит ножны, правая лежит на рукояти. Руки сами дотягиваются до места, out: рукоять отошла от устья
 			local dir = aim(root, P.wpL, P.wyL, 0).LookVector
-			local hilt = (root * CF(-0.12 * s, 2.72 * s, -0.98 * s)).Position - dir * (P.out or 0) * 0.9 * s
+			-- ahead: меч дальше от живота, когда герой низко согнулся, иначе рукоять прячется в халате
+			local hilt = (root * CF(-0.12 * s, 2.72 * s, (-0.98 - (P.ahead or 0)) * s)).Position - dir * (P.out or 0) * 0.9 * s
 			for side, goal in { L = hilt + dir * (0.62 + (P.out or 0) * 0.9) * s, R = hilt } do
 				local sh, x = J["arm" .. side].Position, side == "L" and -1 or 1
 				local palm = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, iai)
@@ -967,7 +968,7 @@ return function(Rig, tools)
 		local h = d and d.keys.hold
 		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
 			if one[3] == "iai" then
-				best = math.max(best, (one[1] <= 0 and 1 or ss(one[1] - (one[4] or 0.16), one[1], d.t)) * (1 - ss(one[2] - 0.03, one[2] + 0.09, d.t)))
+				best = math.max(best, (one[1] <= 0 and 1 or ss(one[1] - (one[4] or 0.16), one[1], d.t)) * (1 - ss(one[2] - 0.03, one[2] + (one[5] or 0.09), d.t)))
 			end
 		end
 		return best
@@ -983,6 +984,10 @@ return function(Rig, tools)
 			for _, one in type(d.keys.hold) == "table" and d.keys.hold or {} do
 				if type(one) == "table" and one[4] and d.t < one[1] and d.t > one[1] - one[4] * 0.55 then
 					J.handR = CF(J.handR.Position) * J.handR.Rotation:Lerp(J.handL.Rotation, ss(one[1] - one[4] * 0.55, one[1], d.t))
+				end
+				-- пятое число: столько секунд клинок ещё смотрит вдоль ножен, из которых вышел
+				if type(one) == "table" and one[5] and d.t >= one[2] and d.t < one[2] + one[5] then
+					J.handR = CF(J.handR.Position) * J.handL.Rotation:Lerp(J.handR.Rotation, ss(one[2], one[2] + one[5], d.t))
 				end
 			end
 		end

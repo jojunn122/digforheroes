@@ -1,4 +1,6 @@
--- РЕЖИССЁР MOONFALL (Selka): ночная каменная долина, 9.5 секунды одним кадром, камера ни разу не режется.
+-- РЕЖИССЁР MOONFALL (Selka): ночная каменная долина, около 14 секунд одним кадром, камера ни разу не режется.
+-- ДВОЕ ЧАСОВ. Всё ниже считает в секундах сюжета (T), а на экране время течёт по T.pace: меч выходит и машет в сильном замедлении,
+-- разрез рывком возвращает время, потом так же медленно ножны. Щелчок: семь кадров тушью и ВСПЛЕСК, чёрные молнии и ударная волна.
 -- Взмах рассекает столбы долины, после щелчка ножен их верхушки съезжают. Небо рвётся по прямой линии, внутри космос, оттуда летит планета.
 -- Герой идёт на камеру и не оборачивается. Удар: белый кадр, пять кадров тушью (FRAMES), стена огня за планетой, второй залп.
 -- В конце корка планеты лопается, внутри белое ядро.
@@ -51,25 +53,42 @@ return function(Fx, part, FLOOR)
 	end
 
 	function D.length()
-		return T.len
+		return T.real
+	end
+	D.clock = T.at
+	-- сколько сейчас замедления, 0..1: мир темнеет, чёрные полосы сходятся, светится только клинок
+	local function dusk(t)
+		return max(ss(T.glint + 0.08, T.cut - 0.15, t) * (1 - ss(T.slash - 0.004, T.slash, t)), ss(T.face + 0.15, T.click - 0.2, t) * (t < T.click and 1 or 0))
+	end
+	function D.bars(real)
+		local t = T.at(real)
+		return 1 + 0.35 * (t < T.slash and ss(T.glint + 0.08, T.cut - 0.15, t) or t < T.click and 1 - ss(T.slash, T.slash + 0.2, t) + ss(T.face + 0.1, T.click - 0.2, t) or 1 - ss(T.free, T.free + 0.35, t))
 	end
 	function D.titleAt()
 		return 99, 99
 	end
-	function D.white(t)
+	function D.white(real)
+		local t = T.at(real)
 		-- первый кадр удара белый целиком, взрыв ядра засвечивает, но героя видно
 		local v = t >= T.hit and t < T.hit + 0.034 and 1 or 0
-		return max(v, 0.1 * pulse(T.burst + 0.05, 0.25, t), 0.14 * pulse(T.click + 0.05, 0.16, t))
+		return max(v, 0.1 * pulse(T.burst + 0.05, 0.25, t), 0.05 * pulse(T.free, 0.2, t))
 	end
 
 	-- УДАРНЫЕ КАДРЫ: сцена на миг нарисована тушью в два-три цвета, каждый кадр новый рисунок.
 	-- a: когда, len: сколько, fg: фигуры и мазки, bg: фон, core: щели земли и ядро, kind: откуда бьют мазки, edge: доля мазков от краёв экрана, long: длина, turn: поворот, crown: корона вокруг планеты
 	-- Больше трёх вспышек в секунду нельзя: у части людей это вызывает приступ. Поэтому соседние кадры идут от светлого к тёмному и обратно не чаще
-	-- lit: цвет освещённой стороны планеты, sun: сколько её освещено (больше: меньше света), col: столбы, bare: героя не закрашивать (крупный план)
+	-- lit: цвет освещённой стороны планеты, sun: сколько её освещено (больше: меньше света), col: столбы, bare: героя не закрашивать (крупный план). bolt, rim: молнии всплеска и их край, gale: ударная волна такой величины
 	local FRAMES = {
-		{ a = T.cut, len = 0.034, fg = "14041F", bg = "EADBFF", core = "8A2BF0", col = "C3A6F2", kind = "cut", edge = 0.4, long = 0.75, turn = 0.2 },
-		{ a = T.cut + 0.034, len = 0.034, fg = "F6ECFF", bg = "0A0216", core = "8A2BF0", col = "3A1470", kind = "cut", edge = 0.5, long = 0.9, turn = 0.7 },
-		{ a = T.click, len = 0.05, fg = "10031C", bg = "EADBFF", core = "FFFFFF", col = "C3A6F2", kind = "click", edge = 0.25, long = 1.3, turn = 0.1, bare = true },
+		{ a = T.slash, len = 0.034, fg = "14041F", bg = "EADBFF", core = "8A2BF0", col = "C3A6F2", kind = "cut", edge = 0.4, long = 0.75, turn = 0.2 },
+		{ a = T.slash + 0.034, len = 0.034, fg = "F6ECFF", bg = "0A0216", core = "8A2BF0", col = "3A1470", kind = "cut", edge = 0.5, long = 0.9, turn = 0.7 },
+		-- щелчок и всплеск силы: две крупных кадра у ножен, камеру отбрасывает, дальше весь герой. Светлых кадров только два, первый и пятый
+		{ a = T.click, len = 0.05, fg = "10031C", bg = "F2E6FF", core = "FFFFFF", col = "C3A6F2", kind = "click", edge = 0.25, long = 1.3, turn = 0.1, bare = true, bolt = "10031C", rim = "B45CFF" },
+		{ a = T.click + 0.05, len = 0.05, fg = "FFFFFF", bg = "0A0014", core = "FF2E88", col = "1E0838", kind = "click", edge = 0.3, long = 0.9, turn = 0.9, bare = true, bolt = "FFFFFF", rim = "FF2E88" },
+		{ a = T.click + 0.1, len = 0.05, fg = "08000E", bg = "A80E4C", core = "FFD6EE", col = "4E0626", kind = "click", edge = 0.5, long = 0.8, turn = 1.7, bolt = "08000E", rim = "FF8CC4", gale = 0.8 },
+		{ a = T.click + 0.15, len = 0.06, fg = "FFFFFF", bg = "06000C", core = "FF2E88", col = "2A0A4A", kind = "click", edge = 0.45, long = 1, turn = 2.3, bolt = "FFFFFF", rim = "FF2E88", gale = 1.2 },
+		{ a = T.click + 0.21, len = 0.066, fg = "05000A", bg = "FFFFFF", core = "05000A", col = "B9A4D8", kind = "click", edge = 0.5, long = 1.2, turn = 0.6, bolt = "05000A", rim = "FF2E88", gale = 1.7 },
+		{ a = T.click + 0.276, len = 0.05, fg = "0A0014", bg = "5A12C8", core = "FFE0F4", col = "24065A", kind = "click", edge = 0.4, long = 1.6, turn = 1.3, bolt = "0A0014", rim = "FFB0E4", gale = 2.4 },
+		{ a = T.click + 0.326, len = 0.034, fg = "FFFFFF", bg = "14002A", core = "FF5CB0", col = "3A1470", kind = "click", edge = 0.35, long = 1.4, turn = 2.9, bolt = "FFFFFF", rim = "D23CFF", gale = 3.2 },
 		{ a = T.open, len = 0.05, fg = "000000", bg = "FFFFFF", core = "000000", kind = "tear", edge = 0, long = 1, turn = 0 },
 		{ a = T.hit + 0.034, len = 0.05, fg = "000000", bg = "FFFFFF", core = "000000", kind = "hit", edge = 0.35, long = 0.8, turn = 0, crown = 1.02, lit = "FFFFFF", sun = 0.02 },
 		{ a = T.hit + 0.084, len = 0.05, fg = "FFFFFF", bg = "000000", core = "FFFFFF", kind = "hit", edge = 0.35, long = 1.1, turn = 0.35, crown = 1.1, lit = "000000", sun = 0.1 },
@@ -80,7 +99,7 @@ return function(Fx, part, FLOOR)
 		{ a = T.burst, len = 0.05, fg = "000000", bg = "FFFFFF", core = "000000", kind = "hit", edge = 0.3, long = 2.4, turn = 0.5, lit = "FFFFFF", sun = -2, bare = true },
 	}
 	for i, f in FRAMES do
-		f.fg, f.bg, f.core, f.lit, f.col, f.seed = hex(f.fg), hex(f.bg), hex(f.core), f.lit and hex(f.lit), hex(f.col or f.fg), i
+		f.fg, f.bg, f.core, f.lit, f.col, f.seed, f.bolt, f.rim = hex(f.fg), hex(f.bg), hex(f.core), f.lit and hex(f.lit), hex(f.col or f.fg), i, f.bolt and hex(f.bolt), f.rim and hex(f.rim)
 	end
 	local function frameAt(t)
 		for _, f in FRAMES do
@@ -99,6 +118,7 @@ return function(Fx, part, FLOOR)
 	local cosmos, haze, pull, tail, rays, halo, streaks = {}, {}, {}, {}, {}, {}, {}
 	local strokes, echo, flames, sparks, chunks = {}, {}, {}, {}, {}
 	local spare, starFire, soot, dust, scars, embers = {}, {}, {}, {}, {}, {}
+	local bolts, gales, trail = {}, {}, {}
 	local lamps = {}
 	local sky
 	local meshed = false -- декорации собраны из сеток, а не из запасных брусков
@@ -505,6 +525,22 @@ return function(Fx, part, FLOOR)
 			slash, slashcore = new("slash", "5E10DC", NEON), new("slashcore", "E2BCFF", NEON)
 		end
 		wave = new("slashcore", "E8CCFF", NEON)
+		-- всплеск: молнии (сердцевина и светящийся край) и две ударные волны
+		for i = 1, LOW and 9 or 20 do
+			local v = i % Shapes.BOLTS + 1
+			bolts[i] = { h = new("bolt" .. v, "0A0014", NEON), rim = new("rim" .. v, "FF4FB4", NEON) }
+		end
+		for i = 1, 2 do
+			gales[i] = new("gale" .. i, "FFFFFF", NEON)
+		end
+		-- след клинка в замедленном взмахе: белая нить за кончиком и две светящиеся полосы там, где прошло лезвие
+		for i = 1, PHONE and 14 or 30 do
+			trail[i] = { thin = beam({ c0 = "FFFFFF", soft = false, z = 0.4 }), edge = beam({ c0 = "D9A6FF", soft = false }), wide = beam({ c0 = "7A24F0", soft = false }) }
+			for _, b in trail[i] do
+				b.b.FaceCamera = false
+			end
+			trail[i].thin.b.FaceCamera = true
+		end
 		glint = new("glint", "FFFFFF", NEON)
 		for i = 1, LOW and 8 or 18 do
 			-- сила стягивается к рукояти: запятые закручиваются внутрь, каждая в своей плоскости
@@ -532,7 +568,7 @@ return function(Fx, part, FLOOR)
 	function D.build(folder)
 		stage, meshed, sky, slash, slashcore = folder, Shapes.ready, nil, nil, nil
 		LOW = PHONE or not meshed
-		for _, list in { walls, slabs, rocks, columns, golem, plates, stars, shards, motes, boulders, veins, clickFire, wallFire, spikes, cosmos, haze, pull, tail, rays, halo, streaks, lamps, strokes, echo, flames, sparks, chunks, spare, starFire, soot, dust, scars, embers } do
+		for _, list in { walls, slabs, rocks, columns, golem, plates, stars, shards, motes, boulders, veins, clickFire, wallFire, spikes, cosmos, haze, pull, tail, rays, halo, streaks, lamps, strokes, echo, flames, sparks, chunks, spare, starFire, soot, dust, scars, embers, bolts, gales, trail } do
 			table.clear(list)
 		end
 		seed = Random.new(41)
@@ -582,19 +618,27 @@ return function(Fx, part, FLOOR)
 			{ 0, V(-8.6, 1.05, -7.6), V(0.2, 2.1, 0), 47, 0.02 },
 			{ 0.45, V(-7.2, 1.05, -6.9), V(0.15, 2.1, -0.1), 44, 0 },
 			{ T.glint, V(-6.2, 1.1, -6.05), V(0.1, 2.1, -0.2), 41.5, -0.02 },
-			{ T.cut - 0.01, V(-6.05, 1.1, -5.9), V(0.1, 2.1, -0.2), 41, -0.024, true },
-			-- взмах отбрасывает камеру: быстро, потом она долго плывёт по инерции
-			{ T.cut + 0.09, V(-7.1, 2.2, -10), V(0, 2.65, 0), 63, 0.05 },
-			{ T.cut + 0.3, V(-6.5, 2.75, -10.2), V(0, 3, 0), 60, 0.04 },
+			-- медленно к рукояти: клинок выходит прямо перед камерой, за ним лицо
+			{ T.glint + 0.22, V(-3.9, 1.7, -5.2), V(0.35, 2.35, -0.3), 43, -0.03 },
+			{ T.cut - 0.12, V(-3.3, 1.75, -5.5), V(0.4, 2.5, -0.4), 44, -0.02 },
+			-- взмах почти стоит, камера поднимается перед героем: клинок описывает полукруг прямо под ней
+			{ T.cut + 0.01, V(-2.6, 3.9, -8.6), V(0, 2.4, -1.2), 54, 0.02 },
+			{ T.slash - 0.004, V(-1.4, 5.9, -10.4), V(-0.3, 2.2, -1.4), 57, 0.06 },
+			-- разрез отбрасывает камеру: быстро, потом она долго плывёт по инерции
+			{ T.slash + 0.09, V(-7.1, 2.2, -10), V(0, 2.65, 0), 63, 0.05 },
+			{ T.slash + 0.24, V(-6.5, 2.75, -10.2), V(0, 3, 0), 60, 0.04 },
 			{ T.flick + 0.2, V(-4, 2.9, -7.6), V(0.05, 3.5, 0), 50, 0.01 },
 			{ T.face, head + V(-1.15, 0.08, -3.4), head + V(0.08, -0.08, 0), 38, 0 },
 			{ T.face + 0.3, arm + V(-1.65, 0.9, -4), arm + V(0.2, -0.4, 0), 40, 0 },
 			{ T.click - 0.2, guard + V(-2, 0.95, -3.3), guard + V(-0.1, 0, 0), 38, 0 },
 			{ T.click - 0.01, guard + V(-1.9, 0.86, -3), guard + V(-0.1, 0, 0), 36.5, 0, true },
-			{ T.click + 0.06, guard + V(-2, 0.95, -3.3), guard + V(-0.1, 0.1, 0), 40, 0 },
-			{ T.click + 0.2, V(-5.4, 1.9, -9.6), V(0, 5, 2), 68, 0.05 },
-			{ T.click + 0.32, V(-9, 2.4, -5), V(0, 4.8, 1), 66, 0.03 },
-			{ T.click + 0.52, V(-9.4, 2.3, 4.2), V(-0.4, 4.7, -1.6), 64, 0 },
+			-- всплеск: камеру отшвыривает низко перед героем, он весь в кадре, вокруг молнии
+			{ T.click + 0.06, guard + V(-2, 0.95, -3.4), guard + V(-0.1, 0.1, 0), 42, 0 },
+			{ T.click + 0.15, V(-3, 0.95, -9.2), V(0, 3.9, 0), 70, 0.07 },
+			{ T.free, V(-3.6, 1.05, -10.4), V(0, 4.1, 0), 72, 0.05 },
+			{ T.free + 0.3, V(-6.4, 1.5, -9.4), V(0, 4.4, 0), 70, 0.03 },
+			{ T.click + 0.8, V(-9.6, 2.2, -3), V(0, 4.7, 0.4), 66, 0.02 },
+			{ T.click + 0.95, V(-9, 2.2, 5), V(-0.4, 4.7, -1.6), 64, 0 },
 			{ T.open + 0.04, V(-0.6, 1.8, 13.2), V(-1.2, 7, -12), 60, 0 },
 			{ T.open + 0.5, V(2.6, 1.5, 15), V(-1.6, 9.4, -12), 68, -0.02 },
 			-- камера отъезжает, угол сужается: герой той же величины, а планета за ним растёт
@@ -636,9 +680,10 @@ return function(Fx, part, FLOOR)
 		return glide(k, i, t)
 	end
 	-- толчки должны бить сразу, всё остальное сглаживаем: камера это среднее по короткому окну времени
-	local KICKS = { T.cut, T.click, T.boom, T.again }
+	local KICKS = { T.slash, T.click + 0.1, T.boom, T.again }
 	local BELL = { 1, 3, 5, 6, 5, 3, 1 }
-	function D.shot(t, _, n)
+	function D.shot(real, _, n)
+		local t = T.at(real)
 		local k = path(n)
 		local w = 0.085
 		for _, c in KICKS do
@@ -651,7 +696,7 @@ return function(Fx, part, FLOOR)
 			eye, at, fov, roll = eye + a * m, at + b * m, fov + c * m, roll + d * m
 		end
 		-- гул: планета близко, земля дрожит. Плавная волна, а не дёрганье
-		local hum = 0.05 * ss(T.star + 1.2, T.dark, t) * (1 - ss(T.dark, T.dark + 0.1, t)) + (t >= T.boom and 0.34 * exp(-3.6 * (t - T.boom)) or 0) + (t >= T.again and 0.2 * exp(-4 * (t - T.again)) or 0) + (t >= T.cut and 0.12 * exp(-9 * (t - T.cut)) or 0)
+		local hum = 0.05 * ss(T.star + 1.2, T.dark, t) * (1 - ss(T.dark, T.dark + 0.1, t)) + (t >= T.boom and 0.34 * exp(-3.6 * (t - T.boom)) or 0) + (t >= T.again and 0.2 * exp(-4 * (t - T.again)) or 0) + (t >= T.slash and 0.12 * exp(-9 * (t - T.slash)) or 0) + (t >= T.click and 0.2 * exp(-5 * (t - T.click)) or 0)
 		if hum > 0.002 then
 			local q = V(sin(t * 41) + 0.6 * sin(t * 67 + 1), sin(t * 47 + 2) + 0.6 * sin(t * 73), 0) * hum
 			eye, at, roll = eye + q * 0.5, at + q, roll + 0.012 * hum * sin(t * 39)
@@ -920,8 +965,11 @@ return function(Fx, part, FLOOR)
 		for _, o in slabs do
 			local y, turn = o.up, 0
 			local w = run - o.far / 100
-			if w > 0 and w < 0.4 then
-				y += 0.42 * sin(w / 0.4 * PI) * (1 - o.far / 70) * ss(12, 26, o.far) -- у ног не прыгают: закрывают героя
+			if w > 0 and w < 0.7 then
+				-- у ног не прыгают: закрывают героя. Дальше плиты встают дыбом, край от него
+				local k = sin(w / 0.7 * PI) * exp(-1.5 * w) * max(0, 1 - o.far / 80) * ss(7, 20, o.far)
+				y += 1.5 * k
+				turn = 0.3 * k
 			end
 			y += 0.07 * shake * sin(t * 47 + o.ph)
 			if t > T.boom - 0.02 then
@@ -944,17 +992,17 @@ return function(Fx, part, FLOOR)
 			local close = 1 - ss(9, 17, o.at.Magnitude)
 			if close > 0 and t < T.open + 0.1 + o.wait then
 				local lift = close * (0.5 + 0.22 * o.up)
-				local v = t - T.cut
+				local v = t - T.slash
 				local out = o.at.Magnitude > 0.1 and (o.at * V(1, 0, 1)).Unit or V(1, 0, 0)
 				if v < 0 then
 					-- сила собирается: камни дрожат и всплывают, за миг до удара замирают
-					local q = min(t, T.glint)
+					local q = t
 					p += V(0, lift * ss(0.12 + 0.2 * o.wait, 0.75, q) + 0.05 * sin(q * 17 + o.ph) * close, 0)
 					a = q * 1.6
 				else
 					local fall = max(0, lift + 5 * v - 26 * v * v)
 					p += V(0, fall, 0)
-					a = T.glint * 1.6 + 5 * min(v, 0.45)
+					a = T.slash * 1.6 + 5 * min(v, 0.45)
 				end
 				p += out * (v > 0 and 4.5 * close * (1 - exp(-5 * v)) or 0)
 			elseif close > 0 then
@@ -980,6 +1028,12 @@ return function(Fx, part, FLOOR)
 				local u = t - T.boom
 				p += V((o.at.X < 0 and -1 or 1) * 26 * u, 16 * u - 6 * u * u + o.up * 0.6 * u, 34 * u)
 				a = 4 * u + 1
+			end
+			-- всплеск подбрасывает все камни разом, дальние чуть позже
+			local hop = t - T.click - o.at.Magnitude / 150
+			if hop > 0 and hop < 0.8 then
+				p += V(0, (1.4 + 0.35 * o.up) * sin(hop / 0.8 * PI) * exp(-1.2 * hop), 0)
+				a += 2.4 * (1 - exp(-6 * hop)) * (1 - ss(0.5, 0.8, hop))
 			end
 			o.h:set(CF(FLOOR + p) * o.rest * ANG(o.spin.X * a, o.spin.Y * a, o.spin.Z * a), o.s)
 		end
@@ -1015,7 +1069,7 @@ return function(Fx, part, FLOOR)
 			if not o.top then
 				continue
 			end
-			local s = t - T.cut - 0.03 - o.far / 330
+			local s = t - T.slash - 0.03 - o.far / 330
 			local u = t - T.click - 0.05 - o.far / 420
 			local glow = s > 0 and max(0.24, 1 - s / 0.45) * (1 - ss(0.2, 1.1, u)) or 0
 			glow = max(glow, u > 0 and pulse(0, 0.7, u) or 0)
@@ -1307,11 +1361,10 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		for _, o in dust do
-			local u = t - (o.wave == 2 and t >= T.click and T.click or T.cut) - o.wait
-			local big = t >= T.click and 1.5 or 1
+			local u = t - T.slash - o.wait
 			if u > 0 and u < 0.5 and not inkOn then
-				local z = o.s * big * (0.35 + 1.1 * (1 - exp(-9 * u))) * (1 - ss(0.08, 0.5, u))
-				local at = V(0, 0, -0.3) + o.d * (1.8 + o.far * big * (1 - exp(-6.5 * u))) + V(0, z * 0.3 + 1.6 * u, 0)
+				local z = o.s * (0.35 + 1.1 * (1 - exp(-9 * u))) * (1 - ss(0.08, 0.5, u))
+				local at = V(0, 0, -0.3) + o.d * (1.8 + o.far * (1 - exp(-6.5 * u))) + V(0, z * 0.3 + 1.6 * u, 0)
 				-- у самой камеры клуб закрыл бы героя
 				z *= ss(3, 7, (at - eye).Magnitude) * ss(0.9, 0.5, (at * V(1, 0, 1)).Unit:Dot((eye * V(1, 0, 1)).Unit)) + 0.001
 				-- вытянут по ходу: видно, что его сдуло
@@ -1322,7 +1375,7 @@ return function(Fx, part, FLOOR)
 			end
 		end
 		for _, o in scars do
-			local u, v = t - T.cut - 0.03 - o.wait, t - T.click - o.wait
+			local u, v = t - T.slash - 0.03 - o.wait, t - T.free + 0.03 - o.wait
 			local k = max(u > 0 and 0.35 + 0.65 * pulse(0, 0.6, u) or 0, v > 0 and pulse(0, 0.5, v) or 0) * (1 - ss(0.25, 0.8, v))
 			if k > 0.02 and not inkOn then
 				o.h:set(o.at, V(o.w * (0.3 + 0.7 * k), 0.12, o.len * (1 - exp(-16 * u))))
@@ -1366,7 +1419,7 @@ return function(Fx, part, FLOOR)
 
 	local function stepFire(t, eye, inkOn)
 		for _, o in clickFire do
-			tongue(o, CF(FLOOR + V(o.x, -0.6, o.z)), inkOn and 0 or t - T.click - 0.03 - o.wait, 0.3, 0.3, t)
+			tongue(o, CF(FLOOR + V(o.x, -0.6, o.z)), inkOn and 0 or t - T.free + 0.02 - o.wait, 0.34, 0.3, t)
 		end
 		for _, o in wallFire do
 			local u = t - (o.wave == 1 and T.boom - 0.1 or T.again - 0.02) - o.wait
@@ -1393,13 +1446,152 @@ return function(Fx, part, FLOOR)
 		end
 	end
 
+	-- СЛЕД КЛИНКА: живёт только в замедлении, после разреза сразу тает
+	local function stepTrail(n, t, inkOn)
+		local mem = n.trail
+		local on = inkOn and 0 or 1 - ss(T.slash + 0.02, T.slash + 0.12, t)
+		-- точек может быть больше, чем лучей: делим весь путь на равные доли
+		local last = #mem
+		for i, o in trail do
+			local a, b = 1 + (last - 1) * (i - 1) / #trail, 1 + (last - 1) * i / #trail
+			if last > 2 and on > 0.02 then
+				local function at(k, key)
+					local j = clamp(math.floor(k), 1, last - 1)
+					return mem[j][key]:Lerp(mem[j + 1][key], k - j)
+				end
+				local v, w = ((i - 1) / #trail) ^ 1.3, (i / #trail) ^ 1.3
+				lay(o.thin, at(a, "at"), at(b, "at"), 0.02 + 0.09 * v, 0.02 + 0.09 * w, on * (0.2 + 1.1 * w))
+				-- полоса лежит там, где прошло лезвие: поперёк пути и вдоль клинка
+				local function band(q, key, wide, k)
+					local p0, p1 = at(a, key), at(b, key)
+					if (p1 - p0).Magnitude < 1e-3 then
+						return show(q, false)
+					end
+					lay(q, p0, p1, wide * v, wide * w, k)
+					for h, c in { [q.a0] = at(a, "across"), [q.a1] = at(b, "across") } do
+						local x = (p1 - p0).Unit
+						h.CFrame = CFrame.fromMatrix(h.CFrame.Position, x, c:Cross(x).Unit)
+					end
+				end
+				band(o.edge, "far", mem[1].long * 0.32, on * 1.5 * w)
+				band(o.wide, "mid", mem[1].long * 0.36, on * 1.1 * w)
+			else
+				show(o.thin, false)
+				show(o.edge, false)
+				show(o.wide, false)
+			end
+		end
+	end
+
+	-- ВСПЛЕСК СИЛЫ на щелчке ножен: чёрные молнии с горящим краем бьют от героя во все стороны, от него уходит ударная волна
+	local HEART = V(0, 3.4, -0.2)
+	local function rnd(i, k, s)
+		return (sin(i * 127.1 + k * 311.7 + s * 74.7) * 43758.5453) % 1
+	end
+	-- молния от p0 до p1, повёрнута плоскостью к камере
+	local function strike(o, p0, p1, eye, fat, core, rim)
+		local y = (p1 - p0).Unit
+		local x = y:Cross(eye - (p0 + p1) / 2)
+		x = x.Magnitude > 1e-3 and x.Unit or V(1, 0, 0)
+		local cf, len = CFrame.fromMatrix(FLOOR + p0, x, y, x:Cross(y)), (p1 - p0).Magnitude
+		o.h:set(cf, V(len * fat, len, len * fat))
+		o.rim:set(cf, V(len * fat, len, len * fat * 0.6))
+		o.h:paint(core)
+		o.rim:paint(rim)
+	end
+	local function stepBurst(n, t, inkOn)
+		local eye = n.eye
+		local f = inkOn and inked.bolt and inked or nil
+		local u = t - T.free
+		if not eye then
+			return
+		end
+		local cam = CFrame.lookAt(eye, n.look or HEART)
+		-- перед щелчком у устья ножен уже потрескивает
+		local eve = ss(T.click - 0.2, T.click - 0.03, t) * (t < T.click and 1 or 0)
+		for i, o in bolts do
+			local on = false
+			if f then
+				-- в кадрах тушью: в плоскости экрана, от рукояти или от груди до самых краёв
+				local close = f.bare
+				local c = close and n.guard or HEART
+				local far = (c - eye).Magnitude
+				local many = close and 6 or 11
+				if i <= many then
+					local a = (i + 0.7 * rnd(i, 1, f.seed)) / many * TAU
+					local d = cam.RightVector * cos(a) * 1.5 + cam.UpVector * sin(a)
+					local back = cam.LookVector * (i % 3 == 0 and -0.6 or 1.2)
+					strike(o, c + back + d * far * 0.05, c + back + d * far * (0.55 + 0.65 * rnd(i, 2, f.seed)), eye, 1.3 + 0.9 * rnd(i, 3, f.seed), f.bolt, f.rim)
+					on = true
+				end
+			elseif inkOn then
+				on = false
+			elseif eve > 0 and i <= 3 then
+				local k = math.floor(n.real * 14 + i / 3)
+				if rnd(i, k, 1) < 0.35 + 0.5 * eve then
+					local J = n.rig.frames
+					local c = J.handL.Position:Lerp(J.handR.Position, 0.45) - FLOOR + (eye - n.guard).Unit * 0.5
+					local d = (V(rnd(i, k, 2) - 0.5, rnd(i, k, 3) - 0.35, rnd(i, k, 4) - 0.8)).Unit
+					strike(o, c, c + d * (0.5 + 0.9 * eve * rnd(i, k, 5)), eye, 1.6, hex("1A0430"), hex("E08CFF"))
+					on = true
+				end
+			elseif u >= 0 and u < 0.62 then
+				-- каждая живёт около десятой доли секунды и бьёт в новое место. К концу их всё меньше
+				local beat = u / 0.1 + i * 0.37
+				local k = math.floor(beat)
+				if rnd(i, k, 6) < 0.85 - 1.1 * u then
+					local a = rnd(i, k, 7) * TAU
+					local d = V(cos(a), 0, sin(a))
+					local r0, r1 = 0.9 + 6 * u, 7 + 13 * rnd(i, k, 8) * (0.5 + u)
+					local p0, p1
+					if i % 5 < 2 then
+						-- ползёт по земле
+						p0, p1 = d * r0 + V(0, 0.35, 0), d * (r1 * 1.3) + V(0, 0.25, 0)
+					else
+						local up = 0.15 + 1.1 * rnd(i, k, 9)
+						p0 = HEART + (d + V(0, up * 0.6, 0)).Unit * r0
+						p1 = HEART + (d + V(0, up, 0)).Unit * r1
+					end
+					-- мимо камеры и не перед лицом героя
+					local ahead = ((p1 - p0) * V(1, 0, 1)).Unit:Dot(((eye - HEART) * V(1, 0, 1)).Unit)
+					if ahead < 0.45 and (p1 - eye).Magnitude > 7 and ((p0 + p1) / 2 - eye).Magnitude > 6 then
+						local hot = 1 - (beat - k)
+						strike(o, p0, p1, eye, (1 + 0.8 * rnd(i, k, 10)) * (0.4 + 0.6 * hot), hex("0A0014"), mix(hex("8A2CFF"), i % 2 == 0 and hex("FF3E96") or hex("E9A6FF"), hot))
+						on = true
+					end
+				end
+			end
+			if not on then
+				o.h:hide()
+				o.rim:hide()
+			end
+		end
+		for i, h in gales do
+			local w = u - (i - 1) * 0.09
+			if f and f.gale and i == 1 then
+				local z = 4.6 * f.gale
+				h:paint(f.fg)
+				h:alpha(0)
+				h:set(CF(FLOOR + HEART) * cam.Rotation * ANG(0, 0, f.turn * 2) * CF(0, 0, -2.5), V(z, z, z))
+			elseif w > 0 and w < 0.42 and not inkOn then
+				local k = 1 - (1 - w / 0.42) ^ 2.4
+				local z = 4 + (i == 1 and 40 or 27) * k
+				h:paint(WHITE)
+				h:alpha(math.floor((0.05 + 0.95 * ss(0.12, 0.42, w)) * 20) / 20)
+				h:set(CF(FLOOR + HEART) * cam.Rotation * ANG(0, 0, i * 2 + 0.6 * k) * CF(0, 0, -4 - 10 * k), V(z, z, z))
+			else
+				h:hide()
+			end
+		end
+	end
+
 	local function stepHero(n, t, inkOn)
 		local J = n.rig.frames
 		local hilt = (J.fistR or J.handR).Position - FLOOR
 		local guard = hilt + V(-0.35, 0.05, -0.25)
 		n.guard = guard
 		-- ветер тянет плащ: после щелчка порыв, перед планетой всё сильнее
-		local wind = max(0.3 * ss(0, 0.6, t) * (t < T.glint and 1 or 0), 0.9 * pulse(T.cut, 0.5, t), 1.1 * pulse(T.click, 0.9, t), 0.95 * pulse(T.open, 0.9, t), 0.75 * ss(T.star + 0.6, T.dark, t) * (1 - ss(T.dark, T.dark + 0.15, t)), 1.4 * pulse(T.boom, 1.4, t), t > T.burst and 0.8 - 0.35 * ss(T.burst + 0.3, T.len, t) + 0.12 * sin(t * 5) or 0)
+		local wind = max(0.3 * ss(0, 0.6, t) * (t < T.glint and 1 or 0), 0.45 * dusk(t) * (t < T.slash and 1 or 0), 0.9 * pulse(T.slash, 0.5, t), 1.5 * pulse(T.click, 1.2, t), 0.95 * pulse(T.open, 0.9, t), 0.75 * ss(T.star + 0.6, T.dark, t) * (1 - ss(T.dark, T.dark + 0.15, t)), 1.4 * pulse(T.boom, 1.4, t), t > T.burst and 0.8 - 0.35 * ss(T.burst + 0.3, T.len, t) + 0.12 * sin(t * 5) or 0)
 		n.rig.gust = max(n.rig.gust or 0, wind)
 		-- сила стягивается к рукояти, за миг до удара всё гаснет
 		local still = min(t, T.glint)
@@ -1424,37 +1616,50 @@ return function(Fx, part, FLOOR)
 				m.p.CFrame = HIDE
 			end
 		end
-		local charge = t < T.cut and ss(0.1, T.glint, t) or 0
+		local charge = ss(0.1, T.glint, t) * (1 - 0.8 * ss(T.glint + 0.05, T.glint + 0.16, t)) * (1 - ss(T.cut - 0.12, T.cut, t))
 		shine(streaks.hilt, hilt, 2 + 5 * charge, charge * 1.1)
 		-- белый блик у гарды
-		local g = t >= T.glint - 0.02 and t < T.cut + 0.02 and ss(T.glint - 0.02, T.glint + 0.03, t) or 0
-		local spark = t >= T.click and pulse(T.click, 0.22, t) or 0
+		local g = ss(T.glint - 0.02, T.glint + 0.03, t) * (1 - ss(T.glint + 0.06, T.glint + 0.16, t))
+		local spark = t >= T.click and t < T.click + 0.1 and pulse(T.click, 0.3, t) or 0
 		if g + spark > 0.02 and n.eye then
 			local at = guard
-			glint:set(CFrame.lookAt(FLOOR + at + (n.eye - at).Unit * 0.7, FLOOR + n.eye) * ANG(0, 0, 0.2 + t), max(g * 1.9, spark * 2.4))
+			glint:set(CFrame.lookAt(FLOOR + at + (n.eye - at).Unit * 0.7, FLOOR + n.eye) * ANG(0, 0, 0.2 + t), max(g * 1.9, spark * 1.5))
 		else
 			glint:hide()
 		end
 		-- КЛИНОК: свет течёт по лезвию
 		local steel = n.rig.blades and n.rig.blades.R and n.rig.blades.R[1]
-		local open = t >= T.cut - 0.03 and t < T.click
+		local open = t >= T.glint and t < T.click
 		if steel and open and not inkOn then
 			local z = steel.Size.Z / 2
-			local heel, tip = (steel.CFrame * CF(0, 0, z * 0.4)).Position - FLOOR, (steel.CFrame * CF(0, 0, -z)).Position - FLOOR
-			local hot = max(pulse(T.cut, 0.7, t), 0.8 * pulse(T.flick + 0.16, 0.5, t), 0.35 * (1 - ss(T.click - 0.3, T.click - 0.05, t)))
+			local heel, tip = (steel.CFrame * CF(0, 0, z * (n.rig.held == "iai" and 0.95 or 0.4))).Position - FLOOR, (steel.CFrame * CF(0, 0, -z)).Position - FLOOR
+			-- в ножнах светится только та часть, что уже вышла: сколько вышло, столько между кистями
+			local mouth
+			if n.rig.held == "iai" then
+				local gap = max(0.02, (J.handR.Position - J.handL.Position).Magnitude - 1.15)
+				mouth = heel + (tip - heel).Unit * min(gap, (tip - heel).Magnitude)
+				tip = mouth
+			end
+			local hot = max(ss(T.glint, T.glint + 0.12, t) * (t < T.slash and 1 or 0), pulse(T.slash, 0.7, t), 0.8 * pulse(T.flick + 0.16, 0.5, t), 0.35 + 0.5 * dusk(t) * (t > T.face and 1 or 0))
 			lay(streaks.edge, heel, tip, 0.1 + 0.25 * hot, 0.05 + 0.12 * hot, hot)
 			-- блик пробегает от рукояти к кончику после стряхивания, потом обратно к устью, пока клинок входит в ножны
-			local q = t < T.face + 0.2 and ss(T.flick + 0.2, T.face - 0.05, t) or 1 - ss(T.face + 0.25, T.click - 0.18, t)
-			local k = max(0.9 * sin(PI * ramp(T.flick + 0.2, T.face - 0.05, t)), t > T.face + 0.2 and 1 or 0)
+			local q = mouth and 1 or t < T.face + 0.2 and ss(T.flick + 0.2, T.face - 0.05, t) or 1 - ss(T.face + 0.25, T.click - 0.18, t)
+			local k = max(0.9 * sin(PI * ramp(T.flick + 0.2, T.face - 0.05, t)), (mouth or t > T.face + 0.2) and 1 or 0)
 			shine(streaks.sheen, heel:Lerp(tip, q), 0.7 + 0.5 * k, k)
-			shine(streaks.tip, tip, 1.4, 1.2 * pulse(T.cut, 0.35, t))
+			shine(streaks.tip, tip, 1.4, mouth and 0 or max(1.2 * pulse(T.slash, 0.35, t), t < T.slash and 0.8 or 0))
+			-- след: запоминаем, где был кончик, и тянем за ним нить
+			local mem = n.trail
+			if not mouth and t < T.slash + 0.02 and (not mem[1] or t - mem[#mem].t > 0.0034) and #mem < 400 then
+				table.insert(mem, { t = t, at = tip, far = heel:Lerp(tip, 0.84), mid = heel:Lerp(tip, 0.5), across = (tip - heel).Unit, long = (tip - heel).Magnitude })
+			end
 		else
 			show(streaks.edge, false)
 			show(streaks.sheen, false)
 			show(streaks.tip, false)
 		end
 		-- ВЗМАХ: мазок рисует себя сам. Голова дуги бежит за клинком, хвост рвётся на волоски и догоняет её
-		local u = (t - T.cut) / 0.3
+		stepTrail(n, t, inkOn)
+		local u = (t - T.slash) / 0.3
 		local flat = CF(FLOOR + V(0, 3.2, -0.3)) * ANG(-0.85, 0, 0) * ANG(0, 0, -0.42)
 		local wide = 4.7 + 2.5 * (1 - (1 - clamp(u, 0, 1)) ^ 2.5)
 		if meshed then
@@ -1469,7 +1674,7 @@ return function(Fx, part, FLOOR)
 				end
 			end
 			-- эхо: второй мазок чуть позже, уже и под другим углом
-			local v = (t - T.cut - 0.05) / 0.26
+			local v = (t - T.slash - 0.05) / 0.26
 			local late = v >= 0 and v < 1 and not inkOn and math.floor(v * #echo) + 1 or 0
 			for i, h in echo do
 				if i == late then
@@ -1491,7 +1696,7 @@ return function(Fx, part, FLOOR)
 			slashcore:hide()
 		end
 		-- волна уходит от взмаха через всю долину и режет столбы
-		local w = (t - T.cut - 0.05) / 0.32
+		local w = (t - T.slash - 0.05) / 0.32
 		if w >= 0 and w < 1 and not inkOn then
 			local z = 7 + 170 * w ^ 1.35
 			wave:set(CF(FLOOR + V(0, 3.2 + 13 * w, 0)) * ANG(0.03, 0, -0.05) * ANG(0, 2.6, 0), V(z, 9 + z * 0.16, z))
@@ -1500,9 +1705,9 @@ return function(Fx, part, FLOOR)
 			wave:hide()
 		end
 		-- сияние позади героя после щелчка
-		local back = t >= T.click and 1 - ss(T.click + 0.2, T.click + 0.5, t) or 0
-		shine(streaks.back, V(0, 8, 13), 42 * ss(T.click - 0.05, T.click + 0.12, t) + 1, back * 0.75)
-		shine(streaks.back2, V(0, 3, 8), 22 * ss(T.click - 0.05, T.click + 0.08, t) + 1, back * 0.35)
+		local back = t >= T.click and 1 - ss(T.free + 0.2, T.free + 0.5, t) or 0
+		shine(streaks.back, V(0, 8, 13), 42 * ss(T.free - 0.05, T.free + 0.12, t) + 1, back * 0.75)
+		shine(streaks.back2, V(0, 3, 8), 22 * ss(T.free - 0.05, T.free + 0.08, t) + 1, back * 0.35)
 		-- искра в разрыве, из неё выйдет планета
 		local s = t >= T.star and t < T.star + 1.5 and ss(T.star, T.star + 0.14, t) * (1 - ss(T.star + 0.3, T.star + 1.4, t)) or 0
 		if s > 0.01 and n.eye and not inkOn then
@@ -1531,7 +1736,9 @@ return function(Fx, part, FLOOR)
 			sun = 0.4
 		end
 		ambient = mix(ambient, hex("100C1C"), dark)
-		Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = ambient, ambient, n.light.b * sun * (1 - 0.9 * dark)
+		local slow = dusk(t)
+		ambient = mix(ambient, hex("140E26"), 0.72 * slow)
+		Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.Brightness = ambient, ambient, n.light.b * sun * (1 - 0.9 * dark) * (1 - 0.5 * slow)
 		local at = n.rig.frames.torso and n.rig.frames.torso.Position - FLOOR or V(0, 3, 0)
 		local eye = n.eye or V(-4, 1, -8)
 		local side = (eye - at) * V(1, 0, 1)
@@ -1539,14 +1746,14 @@ return function(Fx, part, FLOOR)
 		-- свет рядом с камерой, чуть сбоку и сверху: лицо всегда видно
 		local key = at + side * 6 + V(-side.Z, 0, side.X) * 4.5 + V(0, 4.5, 0)
 		local late = t >= T.burst and 0.35 or 1
-		light("key", key, (2.1 + 1.4 * open) * (1 - 0.88 * dark) * late, mix(hex("D9CCFF"), hex("FFB98A"), red * (t < T.hit and 0.25 or 0.1)))
+		light("key", key, (2.1 + 1.4 * open) * (1 - 0.88 * dark) * (1 - 0.45 * slow) * late, mix(hex("D9CCFF"), hex("FFB98A"), red * (t < T.hit and 0.25 or 0.1)))
 		local rim = t < T.open and 3.2 or 2.6
 		-- рыжий огонь красит фиолетовое кимоно в розовый: спереди подсвечиваем героя холодным
 		light("rim", at - side * 6 + V(0, 5, 0), (rim + (t >= T.hit and 3.5 or 0)) * (1 - 0.9 * dark), t >= T.hit and mix(hex("FF8A3A"), hex("FFF3E0"), ss(T.burst, T.burst + 0.1, t)) or mix(hex("9A5CFF"), hex("FF6A2A"), red))
 		local J = n.rig.frames
 		local hilt = (J.fistR or J.handR).Position - FLOOR
-		local p = t < T.cut and 4 * ss(0.05, T.glint, t) or max(9 * pulse(T.cut, 0.3, t), 10 * pulse(T.click, 0.7, t))
-		light("power", t < T.click and hilt + side * 0.8 or V(0, 5, 5), p, hex("B45CFF"), t < T.cut and 14 or 44)
+		local p = t < T.slash and 4 * ss(0.05, T.glint, t) * (1 - 0.6 * ss(T.glint + 0.05, T.glint + 0.16, t)) or max(9 * pulse(T.slash, 0.3, t), 2.2 * slow, 10 * pulse(T.click, 1.3, t))
+		light("power", t < T.click and hilt + side * 0.8 or V(0, 5, 5), p, hex("B45CFF"), t < T.slash and 14 or 44)
 		light("sky", V(0, 26, -26), 3.2 * open + (t > T.open and 1.6 or 0) * (1 - dark) * (1 - red * 0.6) * (t < T.hit and 1 or 0), hex("A98BFF"))
 		light("golem", GOLEM + V(-12, 16, 16), (t < T.hit and 2.6 or 1) * (1 - 0.9 * dark), mix(hex("A98BFF"), hex("FF7A3A"), red), 44)
 		local fire = t >= T.boom and 5 + 5 * pulse(T.boom, 0.4, t) + 5 * pulse(T.again, 0.4, t) or 9 * red * (1 - dark)
@@ -1557,17 +1764,19 @@ return function(Fx, part, FLOOR)
 	---------------------------------------------------------------------------
 	-- звуки и тряска: каждая один раз
 	local CUES = {
-		{ 0.04, "w4" }, { T.glint, "k1", nil, 0.12 }, { T.cut, "c4", 0.25 }, { T.flick + 0.18, "k2" }, { T.face + 0.2, "d4" }, { T.click, "e4", 0.2 }, { T.click + 0.03, "u4" }, { T.open, "c4", 0.25 }, { T.open + 0.04, "g2" },
+		{ 0.04, "w4" }, { T.glint, "k1", nil, 0.12 }, { T.glint + 0.1, "d4" }, { T.cut - 0.02, "k2" }, { T.slash, "c4", 0.25 }, { T.flick + 0.18, "k2" }, { T.face + 0.2, "d4" }, { T.click - 0.3, "w4" }, { T.click, "e4", 0.2 }, { T.click + 0.03, "c4" }, { T.click + 0.1, "h3", 0.25 }, { T.free, "u4" }, { T.open, "c4", 0.25 }, { T.open + 0.04, "g2" },
 		{ T.hit, "c4", 0.25 }, { T.boom, "h4", 0.5 }, { T.again, "h3", 0.3 }, { T.burst, "x1", 0.25 }, { T.burst + 0.04, "u4" },
 	}
 	function D.start(n)
 		n.light = { a = Lighting.Ambient, o = Lighting.OutdoorAmbient, b = Lighting.Brightness }
 		n.eye = nil
-		n.loops = {}
+		n.loops, n.trail, n.real = {}, {}, 0
 		inked = nil
 		D.step(n, 0, 0, 0)
 	end
-	function D.step(n, t)
+	function D.step(n, real)
+		local t = T.at(real)
+		n.real = real
 		local id = n.hero.id
 		for i, c in CUES do
 			if t >= c[1] and not n[c] then
@@ -1600,10 +1809,11 @@ return function(Fx, part, FLOOR)
 		stepSmoke(t, eye, inkOn)
 		stepEmbers(t, eye, inkOn)
 		stepHero(n, t, inkOn)
+		stepBurst(n, t, inkOn)
 		stepLight(n, t)
 		drawInk(n, t)
 		-- свечение экрана: сильнее там, где светится само небо или огонь
-		local glow = max(0.5 * pulse(T.cut, 0.3, t), 0.7 * pulse(T.click, 0.6, t), 0.6 * pulse(T.open, 0.8, t), t >= T.boom and 0.45 or 0, t >= T.burst and 0.8 or 0)
+		local glow = max(0.5 * pulse(T.slash, 0.3, t), 0.35 * dusk(t), 0.8 * pulse(T.click, 1, t), 0.6 * pulse(T.open, 0.8, t), t >= T.boom and 0.45 or 0, t >= T.burst and 0.8 or 0)
 		if glow > 0.02 and not inkOn then
 			Fx.keepGlow(glow, FLOOR + eye)
 		end

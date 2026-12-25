@@ -884,7 +884,10 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		Ui.hide(true)
 		Fx.Scene.play({ hero = hero, look = rigs[p].look, i = i, wind = delay, ch = rigs[p].skin and p.Character or nil, size = not rigs[p].skin and hero.size or nil, onEnd = function()
 			Ui.hide(false)
+			C2S:FireServer("awake")
 		end })
+	elseif mine and Balance.SceneSafe[kind] then
+		C2S:FireServer("awake") -- сцены не будет (в Roblox включено «меньше движения»)
 	end
 	if p and rigs[p] then
 		if hero and Anim[kind] == "stretch" then

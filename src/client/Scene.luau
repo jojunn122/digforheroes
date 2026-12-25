@@ -230,7 +230,8 @@ return function(Fx, part)
 		if t >= stop then
 			return Scene.stop()
 		end
-		Scene.pose(dt)
+		-- часы режиссёра: замедление касается и тела, и плаща, а не только камеры
+		Scene.pose(D.clock and D.clock(t) - D.clock(t - dt) or dt)
 		if not n.lit and t >= D.FLASH then
 			n.lit = true
 			n.mark.Enabled = false
@@ -256,7 +257,7 @@ return function(Fx, part)
 		-- экран
 		local bars = ss(0.1, 0.4, t) * (1 - ss(stop - 0.2, stop, t))
 		for _, b in gui.bars do
-			b.Size = UDim2.fromScale(1, 0.11 * bars)
+			b.Size = UDim2.fromScale(1, 0.11 * bars * (D.bars and D.bars(t) or 1))
 		end
 		local white = math.max(1 - ss(0, 0.12, t), D.white(t, w), ss(stop - 0.16, stop, t))
 		gui.white.BackgroundTransparency = 1 - white

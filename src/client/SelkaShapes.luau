@@ -1005,6 +1005,83 @@ for v = 1, 4 do
 		return { tris = tris, boxes = { { CF(0, 0.3, 0), V(0.13, 0.6, 0.05) }, { CF(0, 0.75, 0) * ANG(0, PI / 4, 0), V(0.07, 0.4, 0.05) } } }
 	end
 end
+-- МОЛНИЯ СИЛЫ: ломаная с ветками вдоль Y длиной 1, в плоскости XY. bolt: чёрная сердцевина, rim: то же шире и площе, светится по краю. Толщина со знаком минус: стенки смотрят наружу
+Shapes.BOLTS = 5
+for v = 1, Shapes.BOLTS do
+	for name, o in { bolt = { 1, -0.7 }, rim = { 1.75, -0.1 } } do
+		recipes[name .. v] = function()
+			local r = Random.new(900 + v)
+			local tris, boxes = {}, {}
+			-- ветка: идёт от точки в сторону a, ломается через неравные куски, внутри себя ветвится ещё раз
+			local function branch(x, y, a, len, fat, depth)
+				local n = depth == 0 and 10 or depth == 1 and 5 or 3
+				local pts, way = { { x, y } }, r:NextInteger(0, 1) * 2 - 1
+				for i = 1, n do
+					local q = a + way * r:NextNumber(0.2, 1.05)
+					way = r:NextNumber() < 0.8 and -way or way
+					local d = len / n * r:NextNumber(0.45, 1.6)
+					x, y = x + sin(q) * d, y + cos(q) * d
+					pts[i + 1] = { x, y }
+				end
+				if depth == 0 then
+					-- главная ветка кончается ровно в точке (0, 1)
+					local ex, ey = x, y
+					for i = 0, n do
+						local k = i / n
+						pts[i + 1][1] -= ex * k
+						pts[i + 1][2] += (1 - ey) * k
+					end
+				end
+				ribbon(tris, function(u)
+					local k = min(n - 1e-6, max(0, u * n))
+					local i = math.floor(k)
+					local p1, p2 = pts[i + 1], pts[i + 2]
+					return p1[1] + (p2[1] - p1[1]) * (k - i), p1[2] + (p2[2] - p1[2]) * (k - i)
+				end, function(u)
+					-- оба конца острые: у корня молния не обрублена
+					return (fat * (1 - u) ^ 0.8 * min(1, 0.12 + u * (depth == 0 and 5 or 40)) + 0.0014) * o[1]
+				end, o[2], n * 2)
+				if depth == 0 then
+					for i = 1, n do
+						local p1, p2 = V(pts[i][1], pts[i][2], 0), V(pts[i + 1][1], pts[i + 1][2], 0)
+						table.insert(boxes, { CFrame.fromMatrix((p1 + p2) / 2, (p2 - p1).Unit:Cross(V(0, 0, 1)), (p2 - p1).Unit), V(fat * 2 * (1.05 - i / n) * o[1], (p2 - p1).Magnitude * 1.1, name == "rim" and 0.006 or 0.012) })
+					end
+				end
+				if depth < 2 then
+					for i = 2, n, depth == 0 and 1 or 2 do
+						if r:NextNumber() < 0.62 then
+							local side = i % 2 == 0 and 1 or -1
+							branch(pts[i][1], pts[i][2], a + side * r:NextNumber(0.5, 1.05), len * r:NextNumber(0.16, 0.36) * (1.15 - 0.6 * i / n), fat * 0.5 * (1 - 0.6 * i / n), depth + 1)
+						end
+					end
+				end
+			end
+			branch(0, 0, 0, 1, 0.015, 0)
+			return { tris = tris, boxes = boxes }
+		end
+	end
+end
+-- УДАРНАЯ ВОЛНА: рваное кольцо, внутри пусто, наружу летят клочья. Радиус 1, лицом к камере
+for v = 1, 2 do
+	recipes["gale" .. v] = function()
+		local r = Random.new(640 + v)
+		local tris, m = {}, 38
+		local hue = ramp3(Color3.new(0.12, 0.02, 0.2), Color3.new(0.85, 0.24, 0.72), Color3.new(1, 0.9, 1))
+		for i = 1, m do
+			local a0, long = (i + r:NextNumber(-0.3, 0.3)) / m * TAU, r:NextNumber(0.45, 1.25)
+			local d0, fat, lean = r:NextNumber(0.86, 1.02), r:NextNumber(0.006, 0.026), r:NextNumber(0.02, 0.2)
+			painted(tris, function(u)
+				local a, d = a0 + long * u, d0 + lean * u * u
+				return cos(a) * d, sin(a) * d
+			end, function(u)
+				return fat * min(1, 0.1 + u * 5) * (1 - u) ^ 0.6
+			end, 0.35, 14, function(u, rim)
+				return hue(1.05 - 0.75 * u - 0.35 * rim)
+			end)
+		end
+		return { tris = tris, boxes = { { CF(), V(0.1, 0.1, 0.1) } } }
+	end
+end
 -- корона туши: рваное кольцо с длинными брызгами наружу, дыра внутри под планету (радиус 1)
 function recipes.crown()
 	local r = Random.new(61)

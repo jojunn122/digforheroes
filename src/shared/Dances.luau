@@ -281,7 +281,7 @@ return function(Rig, tools)
 	function DANCES.moonshot()
 		local T = S.MoonShot
 		-- низко присел: правая нога впереди согнута, левая далеко сзади, грудь почти на колене, рука на рукояти
-		local low = iai({ y = -1.05, lean = 0.62, head = 0.2, tw = 0.5, roll = 0.04, lR = 1.25, kR = 1.3, sR = 0.22, lL = -0.7, kL = 0.8, sL = 0.3, wpL = -0.08, wyL = 2.05, heat = 0.6 })
+		local low = iai({ y = -1.05, lean = 0.62, head = 0.2, tw = 0.5, roll = 0.04, lR = 1.25, kR = 1.3, sR = 0.22, lL = -0.7, kL = 0.8, sL = 0.3, wpL = -0.08, wyL = 2.05, ahead = 0.7, heat = 0.6 })
 		-- разрез слева направо длинным выпадом: рука и клинок одной линией, корпус раскрылся вслед за ними, задняя нога вытянута
 		local cut = { y = -0.78, z = -0.75, lean = 0.3, head = 0.02, tw = -0.8, roll = -0.09, aR = 1.5, oR = 1.12, eR = 0.02, wpR = 0.12, wyR = -1.5, wrR = 1.5, aL = 0.1, oL = 0.3, eL = 1.1, iL = 0.35, wpL = -0.35, wyL = 2.75, lR = 1.16, kR = 1.02, sR = 0.24, lL = -1.02, kL = 0.12, sL = 0.26, heat = 1 }
 		-- стряхнул: встал прямо, клинок коротко хлестнул вниз и в сторону
@@ -295,9 +295,14 @@ return function(Rig, tools)
 			K(0.5, low, "glide"),
 			-- большой палец медленно выдвигает клинок: он показался и блеснул
 			K(T.glint, with(low, { y = -1.12, lean = 0.68, tw = 0.62, out = 0.16, heat = 1 }), "glide"),
-			K(T.cut - 0.03, with(low, { y = -1.14, lean = 0.7, tw = 0.66, out = 0.2, heat = 1 }), "hold"),
+			-- клинок выходит из ножен (на экране это больше секунды): тело разворачивается вслед за рукой
+			K(T.glint + 0.12, with(low, { y = -1.14, lean = 0.7, tw = 0.66, out = 0.24, heat = 1 }), "hold"),
+			K(T.cut - 0.03, with(low, { y = -1.0, lean = 0.5, head = 0.12, tw = 0.4, out = 1.5, ahead = 0.8, wpR = -0.02, wyR = 2.0, wrR = 1.5, heat = 1 })),
+			-- взмах в замедлении: клинок описывает полукруг перед собой, сперва таз, за ним корпус, рука и последним клинок
+			K(T.cut + 0.022, with(cut, { y = -0.92, z = -0.45, lean = 0.42, head = 0.08, tw = 0.12, roll = -0.03, aR = 1.5, oR = -0.3, eR = 0.16, wpR = 0, wyR = 0.75 })),
+			K(T.slash + 0.004, with(cut, { y = -0.84, z = -0.65, lean = 0.36, tw = -0.42, aR = 1.5, oR = 0.66, eR = 0.04, wpR = 0.08, wyR = -0.95 })),
 			-- взмах и выход одним движением: почти весь путь за 0.08 с, потом тело долго тормозит вслед за клинком
-			K(T.cut + 0.27, with(cut, { tw = -0.98, oR = 1.34, wyR = -1.78, y = -0.7, lean = 0.22 }), "whip"),
+			K(T.slash + 0.2, with(cut, { tw = -0.98, oR = 1.34, wyR = -1.78, y = -0.7, lean = 0.22 }), "whip"),
 			-- дальше одна кривая без остановок: клинок поднялся, хлестнул вниз, стряхнул и пошёл к ножнам
 			K(T.flick + 0.13, with(flick, { aR = 0.95, oR = 0.98, eR = 0.6, wpR = 0.5, wyR = -1.15, tw = -0.5, y = -0.14 })),
 			K(T.flick + 0.27, with(flick, { aR = 0.36, oR = 0.66, wpR = -0.68, tw = -0.2 })),
@@ -341,8 +346,8 @@ return function(Rig, tools)
 			keys[#keys + 1] = k
 		end
 		return dance({
-			chain = "arm", hit = T.cut, tool = "blade", quiet = true, hits = { { T.click, 0.05, 0.8 }, { T.boom, 0.1, 1.2 }, { T.again, 0.1, 1 } },
-			hold = { { 0, T.cut - 0.03, "iai" }, { T.cut - 0.03, T.face + 0.16, "draw" }, { T.face + 0.16, T.star + 0.16, "iai", 0.32 } },
+			chain = "arm", hit = T.cut, tool = "blade", quiet = true, hits = { { T.click, 0.05, 1.6 }, { T.boom, 0.1, 1.2 }, { T.again, 0.1, 1 } },
+			hold = { { 0, T.cut - 0.03, "iai", 0, 0.045 }, { T.cut - 0.03, T.face + 0.16, "draw" }, { T.face + 0.16, T.star + 0.16, "iai", 0.32 } },
 		}, keys)
 	end
 

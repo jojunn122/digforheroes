@@ -129,7 +129,7 @@ if MODE == "fx" then
 	play()
 	local t0 = E.now
 	local most, jump, last = 0, 0, nil
-	while Fx.Scene.active and E.now - t0 < 14 do
+	while Fx.Scene.active and E.now - t0 < 18 do
 		tick(1 / 60)
 		most = math.max(most, onStage())
 		-- один кадр без склеек: за 1/60 с камера не прыгает
@@ -141,7 +141,7 @@ if MODE == "fx" then
 	check(string.format("scene: one take, camera moves at most %.1f studs a frame", jump), jump < 3)
 	check("scene over: light back", sameDay())
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (9-10)", len), len >= 9 and len <= 10)
+	check(string.format("scene lasts %.1f s (13-15)", len), len >= 13 and len <= 15)
 	check(string.format("scene: most visible parts %d of %d, stage too", most, LIMIT), most > 100 and most <= LIMIT)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
@@ -235,7 +235,16 @@ else
 		C2S:FireServer("skill", 1, spot); run(1)
 		check("moonfall: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
 		run(6)
-		check("moonfall: 7 hits, walks again (" .. #log .. ")", #log == 7 and hum.WalkSpeed == B.WalkSpeed)
+		check("moonfall: 7 hits (" .. #log .. "), still stands while the scene is on", #log == 7 and hum.WalkSpeed == 0)
+		C2S:FireServer("awake"); run(0.3)
+		check("moonfall: scene over, walks again", hum.WalkSpeed == B.WalkSpeed)
+		run(56); log = {}
+		C2S:FireServer("skill", 4, spot); run(2); C2S:FireServer("awake"); run(3)
+		check("moonfall: skipped early, stands until the last hit", hum.WalkSpeed == 0)
+		run(3.4)
+		check("moonfall: skipped early, all 7 hits (" .. #log .. "), then walks", #log == 7 and hum.WalkSpeed == B.WalkSpeed)
+		run(56); C2S:FireServer("skill", 4, spot); run(15.5)
+		check("moonfall: no word from the client, the server lets go by itself", hum.WalkSpeed == B.WalkSpeed)
 		run(56)
 		local made; local new0 = Dungeon.new
 		Dungeon.new = function(o) made = new0(o); return made end
@@ -250,9 +259,17 @@ else
 		if made then
 			local hp = made.hp
 			C2S:FireServer("skill", 4, made.center); run(0.3)
-			for _, t in { 0.1, 4, 4.5 } do run(t); made:hurtPlayer(1) end
+			for _, t in { 0.1, 4, 4.5, 5.2 } do run(t); made:hurtPlayer(1) end
 			check("moonfall: no damage until the scene ends", made.hp == hp)
-			run(2.5); made:hurtPlayer(1)
+			local blows = 0
+			made.melee = function() blows += 1 end
+			C2S:FireServer("hit"); run(0.1)
+			check("no blows while nothing can hurt him", blows == 0)
+			C2S:FireServer("awake"); run(0.3); made:hurtPlayer(1)
+			check("scene over: half a second more", made.hp == hp)
+			C2S:FireServer("hit"); run(0.1)
+			check("scene over: blows work", blows == 1)
+			run(0.4); made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
 		end
 	else
@@ -297,8 +314,13 @@ else
 		end)
 		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5008)
 		check("the copy has hair in place", double and (double.Hair.Handle.CFrame.Position - double.Head.CFrame.Position).Magnitude < 1.2)
-		run(9)
+		check("the hero stands while the scene is on", hum.WalkSpeed == 0)
+		-- пропуск на 8.5 с: удары уже прошли, а сам сервер отпустил бы героя только в 14.6
+		run(5.5)
+		check("before the skip he still stands", Fx.Scene.active and hum.WalkSpeed == 0)
+		Fx.Scene.skip(); run(0.4)
 		check("scene over", not Fx.Scene.active and game.Workspace:FindFirstChild("Stage") == nil and arm.Transparency == 0)
+		check("skip: the client told the server, the hero walks", hum.WalkSpeed == B.WalkSpeed)
 		-- лужа Brannok и растянутые руки Bozzo прячут скин и возвращают его
 		for _, id in { "Brannok", "Bozzo", "Tazo" } do
 			p.heroes[id] = { l = 5, s = 0, r = {} }
