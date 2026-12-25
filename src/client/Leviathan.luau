@@ -6,6 +6,8 @@
 -- Время в SkillShapes (S.Tsu*). Замах, присед и удар кулаками идут одинаково в сцене и в мире.
 return function(Fx, kit, lib, Swell, Rift, fist)
 	local Lev = { rift = Rift } -- трещины нужны и катсцене
+	local Ocean = require(script.Parent.Ocean)(Fx, kit)
+	Lev.ocean = Ocean
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
 	local S, TRACK = require(Shared.SkillShapes), require(Shared.FxRollerMesh).track
@@ -121,6 +123,66 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		return w
 	end
 
+	-- ДВЕ ВОЛНЫ НАВСТРЕЧУ. Живая вода (Ocean), а если её нет, прежние складчатые. Порядок в кадре: step(dt, up, curl), потом put каждой.
+	-- up: насколько поднялась (0..1), curl: насколько завернулась (0..3), put(n, cf, h, wide): n-я волна, h: полная высота, wide: размер в длину
+	function Lev.twins(n)
+		local live, at, w = Ocean.wave(), {}, {}
+		local up, curl = 0, 0
+		if live then
+			function w.step(dt, u, c)
+				up, curl = u, c
+				live.shape(dt, u, c)
+			end
+			function w.put(i, cf, h, wide)
+				at[i] = { cf = cf, s = V(wide, h, h) }
+				live.put(i, cf, at[i].s)
+			end
+			function w.lip(i, x)
+				return at[i].cf * (live.lip(x) * at[i].s)
+			end
+			w.drop = live.give
+			-- УДАРИЛИСЬ: гребень проваливается вперёд, вся масса оседает пеной и расходится
+			function w.fall(life, gone)
+				Forms.act(life, { live }, function(t, k, dt)
+					if gone and gone() then
+						return true
+					end
+					live.shape(dt, up, curl, k)
+					for i, e in at do
+						live.put(i, e.cf * CF(0, -0.12 * e.s.Y * k * k, e.s.Z * (0.85 * out3(t / life) - 0.12 * out3(t / 0.12))), e.s)
+					end
+				end)
+			end
+			return w
+		end
+		local list = {}
+		for i = 1, n do
+			list[i] = Lev.wave()
+		end
+		local step = 0
+		function w.step(dt, u, c)
+			step, up, curl = dt, u, c
+		end
+		function w.put(i, cf, h, wide)
+			at[i] = { cf = cf, h = h * (0.04 + 0.96 * up) }
+			list[i].put(cf, at[i].h, -0.1 + 0.1 * curl, step, wide * 1.2)
+		end
+		function w.lip(i, x)
+			return list[i].lip(at[i].cf, at[i].h, x)
+		end
+		function w.fall(life, gone)
+			for _, q in list do
+				q.fall(life, gone)
+			end
+		end
+		function w.drop()
+			for _, q in list do
+				q.drop()
+			end
+		end
+		return w
+	end
+
 	---------------------------------------------------------------------------
 	-- ОСКОЛКИ ВОДЫ: острые, летят остриём назад, на земле пропадают. o: speed, up, size, r, floor, life, dir (летят в одну сторону), g, wait
 	function Lev.drops(pos, n, o)
@@ -154,10 +216,40 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		end
 	end
 
+	-- ВЗРЫВ ЖИВОЙ ВОДЫ (Ocean.burst): стена и струи рвутся вверх, зависают и падают под своей тяжестью. at: список { g: середина низа, axis: вдоль чего стоит },
+	-- h: высота, long: половина длины. o: rush (за сколько взлетела), hang (сколько падает), away (куда сносит), gone. Вернёт false, если живой воды нет
+	function Lev.spout(at, h, long, o)
+		local live = Ocean.burst({ rush = o.rush, hang = o.hang })
+		if not live then
+			return false
+		end
+		local put = {}
+		for i, e in at do
+			local face = V(-e.axis.Z, 0, e.axis.X)
+			local lens = o.away and -o.away or flatDir(eye() - e.g)
+			face = face:Dot(e.face or lens) < 0 and -face or face -- лицом к камере
+			put[i] = CFrame.lookAt(e.g, e.g - face)
+		end
+		Forms.act(12, { live }, function(_, _, dt)
+			if o.gone and o.gone() then
+				return true
+			end
+			for i, cf in put do
+				local k = at[i].k or 1
+				live.put(i, cf, V(long, h * k, h))
+			end
+			return live.step(dt)
+		end)
+		return true
+	end
+
 	-- СТЕНА ВОДЫ: две волны выдавили её между собой. Взлетела разом, её рвёт в обе стороны, зависла и рухнула.
 	-- g: середина низа, axis: вдоль чего она стоит, h: высота, long: половина длины. o: wait, from (начать не с нуля), wide (толщина, доля обычной), away (куда её сносит, пока падает: в мире от камеры, иначе она ляжет на экран), gone (вернёт true, когда сцена сменила план)
 	function Lev.clash(g, axis, h, long, life, o)
 		o = o or {}
+		if o.live and Lev.spout({ { g = g, axis = axis } }, h, long, o) then
+			return
+		end
 		local list = { hold("clash", WIND:Lerp(SKY, 0.6), SMOOTH), hold("clashedge", THREAD, NEON), hold("clashfoam", FOAM, SMOOTH), not LOW and hold("clashvein", VEIN, SMOOTH) or nil }
 		local base = CFrame.lookAt(g, g + axis) * ANG(0, (o.flip and PI or 0), 0)
 		Forms.act(life, list, function(t)
@@ -199,6 +291,21 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		local floor, lens = o.floor or g.Y + 0.3, flatDir(eye() - g)
 		local across = V(-axis.Z, 0, axis.X)
 		across = across:Dot(lens) < 0 and -across or across
+		-- одна и та же вода трижды, повёрнута и сдвинута: стена густая, а считается как одна
+		local walls = { { g = g, axis = axis, face = across }, { g = g - across * h * 0.12 + axis * long * 0.16, axis = axis, face = -across, k = 1.08 }, { g = g - across * h * 0.05 - axis * long * 0.24, axis = axis, face = -across, k = 0.86 } }
+		if Lev.spout(LOW and { walls[1], walls[2] } or walls, h * 1.15, long * 0.8, { rush = o.rush or life * 0.24, hang = o.hang or life * 0.62, gone = o.gone }) then
+			-- белая водяная пыль над стеной: край взрыва мягкий, а не вырезанный
+			for i = 0, LOW and 1 or 4 do
+				when(0.1 + 0.09 * i, function()
+					if not (o.gone and o.gone()) then
+						for x = -1, 1, LOW and 2 or 1 do
+							Lev.mist(g + axis * x * long * 0.38 + UP * h * (0.35 + 0.16 * i) + across * h * 0.12, LOW and 2 or 4, h * 0.16, h * 0.13, 1.5, h * 0.05)
+						end
+					end
+				end)
+			end
+			return Lev.shock(g, h, o, axis, across, lens, floor, long, life)
+		end
 		-- высокая середина и две стены пониже по краям, повёрнуты к камере
 		Lev.clash(g, axis, h, long * 0.62, life, { gone = o.gone, wide = o.wide, away = o.away })
 		-- второй взрыв: выше первого, за ним
@@ -206,6 +313,10 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		for i, x in { 1, -1 } do
 			Lev.clash(g + axis * x * long * 0.72 + across * long * 0.12, (axis + across * x * 0.45).Unit, h * (0.76 - 0.1 * i), long * 0.46, life * 0.94, { wait = 0.04 * i, gone = o.gone, flip = i == 1, wide = o.wide, away = o.away })
 		end
+		Lev.shock(g, h, o, axis, across, lens, floor, long, life)
+	end
+	-- всё вокруг столкновения: брызги, треснувший воздух, кольца, пыль. Общее для живой и складчатой воды
+	function Lev.shock(g, h, o, axis, across, lens, floor, long, life)
 		for i = 0, LOW and 1 or 4 do
 			local x = (i % 2 == 0 and -0.5 or 0.5) * i / 2
 			local p = g + axis * x * long
@@ -216,19 +327,21 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 				if i == 0 then
 					Light.flare(p + UP * h * 0.3 + lens * h * 0.15, h * 0.9, BLUE, 0.3)
 				end
-				Lev.drops(p + UP * h * 0.2, LOW and 8 or 16, { speed = h * 0.8, up = h * rng:NextNumber(1.5, 2.1), size = h * 0.05, r = h * 0.15, floor = floor, life = 1.9, g = h * 1.8 })
+				Lev.drops(p + UP * h * 0.2, LOW and 8 or 16, { speed = h * 0.8, up = h * rng:NextNumber(1.5, 2.1), size = h * 0.05 * (o.drop or 1), r = h * 0.15, floor = floor, life = 1.9, g = h * 1.8 })
 			end)
 		end
 		Rift.star(Rift.behind(g + UP * h * 0.55 + lens * h * 0.12), o.star or h * 0.8, { tint = BLUE, life = 1.1, snap = 0.36, panes = 16, push = lens * h * 0.4, floor = floor })
 		for _, x in LOW and {} or { -1, 1 } do
 			Rift.star(Rift.behind(g + UP * h * 0.4 + axis * x * long * 0.75 + across * h * 0.1), h * 0.42, { tint = BLUE, life = 0.95, snap = 0.34, panes = 8, push = axis * x * h * 0.3, floor = floor })
-			Lev.drops(g + axis * x * h * 0.3 + UP * h * 0.2, 12, { dir = axis * x, speed = h * 1.5, up = h * 0.7, size = h * 0.045, r = h * 0.2, floor = floor, life = 1.4, g = h * 1.6 })
+			Lev.drops(g + axis * x * h * 0.3 + UP * h * 0.2, 12, { dir = axis * x, speed = h * 1.5, up = h * 0.7, size = h * 0.045 * (o.drop or 1), r = h * 0.2, floor = floor, life = 1.4, g = h * 1.6 })
 		end
 		Rift.rays(g + UP * h * 0.3 + lens * h * 0.15, h * 1.1, LOW and 9 or 26)
 		-- ударная волна: кольцо в воздухе лицом к камере и кольцо по земле
 		Light.ripple(Rift.behind(g + UP * h * 0.4), h * 0.15, h * 1.5, h * 0.035, WHITE, 0.45)
 		Light.ripple(CF(g + UP * 0.4), h * 0.2, h * 1.7, h * 0.025, WHITE, 0.7)
-		Lev.surf(g, h * 0.17, o.surf or h * 0.9, life * 0.85, { wait = 0.08, gone = o.gone })
+		if o.surf ~= 0 then
+			Lev.surf(g, h * 0.17, o.surf or h * 0.9, life * 0.85, { wait = 0.08, gone = o.gone })
+		end
 		for i = -1, 1 do
 			Lev.mist(g + axis * i * long * 0.6 + UP * h * 0.06, LOW and 3 or 7, h * 0.35, h * 0.18, 1.4, h * 0.14)
 		end
@@ -369,6 +482,7 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 	-- shapes[1].stage: идёт на сцене, там волны и столкновение ставит TsunamiScene. shapes[1].off: сцену закрыли
 	-- lite: этот же удар прямо сейчас показывает катсцена. Закрыли её (SKIP), и в мире снова видно всё
 	function Lev.ready(c, shapes, wind, heroId, focus, lite)
+		task.spawn(Ocean.load) -- кто-то рядом начал эту ульту: до первой волны вода успеет собраться
 		local rig = c.rig
 		local s = math.clamp(rig.scale, 1, 2.2)
 		local stage = shapes[1].stage
@@ -573,7 +687,7 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 				end)
 				Cine.punch(15)
 				Cine.hold(8, 0.6)
-				Cine.quake(stage and 1 or 0.75, 0.7)
+				Cine.quake(stage and 1 or 0.7, 0.7)
 			end
 			Fx.heroSound(heroId, "c4", g)
 			-- ЗЕМЛЕТРЯСЕНИЕ: ещё три толчка вслед за ударом, каждый глуше
@@ -610,12 +724,10 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 			local loop, list = Fx.heroLoop(heroId, "r4", g0), nil
 			local spit, ys = 0, {}
 			Forms.act(span, { { give = function()
-				for _, w in list or {} do
-					if alive(rig) and not quiet() then
-						w.fall(0.6)
-					else
-						w.drop()
-					end
+				if list and alive(rig) and not quiet() then
+					list.fall(0.7)
+				elseif list then
+					list.drop()
 				end
 				Fx.fadeLoop(loop, 0.4)
 			end } }, function(t, _, dt)
@@ -625,21 +737,23 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 				if quiet() then
 					return
 				end
-				list = list or { Lev.wave(0.6), Lev.wave(0.6) }
+				list = list or Lev.twins(2)
 				local go = S.tsuGo(t)
-				local h = 27 * (0.05 + 0.95 * ss(0, 0.8, t / span)) * (1 + 0.1 * go)
-				local far = W * 1.25 * (1 - go) + h * 0.62
+				local up = ss(0, 0.8, t / span)
+				local h = 27 * (1 + 0.1 * go)
+				list.step(dt, 0.05 + 0.95 * up, 0.3 + 2.7 * ss(0.3, 0.95, t / span))
+				local far = W * 1.25 * (1 - go) + h * 0.66
 				spit -= dt
-				for i, w in list do
+				for i = 1, 2 do
 					local x = i == 1 and -1 or 1
 					local p = g0 + across * x * far + fwd * 9 -- чуть впереди героя: сзади стоит камера
 					local gp = kit.ground(p + UP * 6, 30) or p
 					ys[i] = ys[i] and ys[i] + (gp.Y - ys[i]) * math.min(1, dt * 8) or gp.Y
 					local at = V(p.X, ys[i] - 0.4, p.Z)
 					local cf = CFrame.lookAt(at, at - across * x)
-					w.put(cf, h, 0.24 * go, dt, 27 * 0.6)
+					list.put(i, cf, h, 27 * 0.55)
 					if spit <= 0 then
-						Lev.drops(w.lip(cf, h, rng:NextNumber(-0.7, 0.7)), 2, { dir = -across * x, speed = 16, up = 9, size = 0.9, floor = at.Y + 0.5, life = 0.8 })
+						Lev.drops(list.lip(i, rng:NextNumber(-0.7, 0.7)), 2, { dir = -across * x, speed = 16, up = 9, size = 0.9, floor = at.Y + 0.5, life = 0.8 })
 						Lev.mist(at - across * x * h * 0.5 + fwd * h * rng:NextNumber(-1, 1) + UP, 1, 0, 2.6, 0.8)
 					end
 				end

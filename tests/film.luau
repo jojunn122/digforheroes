@@ -210,6 +210,27 @@ local MAT = { Neon = 1, ForceField = 2, Glass = 3, Metal = 4, SmoothPlastic = 5,
 local chunks, texts, count, busy = {}, {}, 0, {}
 local buf = buffer.create(2 ^ 24)
 local trails = {} -- [номер] = прошлые точки
+-- гладкие нормали живой сетки: сумма площадей соседних граней. Строка: место (от -1 до 1) и нормаль каждой вершины
+local function smooth(em, v)
+	local m, h, sum, out = em.m, em.size / 2, {}, {}
+	for i in v do sum[i] = V3.zero end
+	for _, f in m.f do
+		local a, b, c = v[f[1]], v[f[2]], v[f[3]]
+		local n = (b - a):Cross(c - a)
+		sum[f[1]] += n; sum[f[2]] += n; sum[f[3]] += n
+	end
+	-- у вершины может быть и своя нормаль, заданная числом: тогда форма на неё не влияет
+	if not em.own then
+		em.own = {}
+		for _, f in m.f do for k = 1, 3 do em.own[f[k]] = f.n and m.n[f.n[k]] or nil end end
+	end
+	for i, p in v do
+		local n, q = em.own[i] or sum[i], p - em.mid
+		n = n.Magnitude > 1e-12 and n.Unit or V3.yAxis
+		out[i] = string.pack("<ffffff", q.X / h.X, q.Y / h.Y, q.Z / h.Z, n.X, n.Y, n.Z)
+	end
+	return table.concat(out), sum
+end
 local function record()
 	count += 1
 	local at = 34 * 4
@@ -251,7 +272,11 @@ local function record()
 			local em = mesh and E.meshes[mesh]
 			if em and em.m.moved and next(em.m.moved) then
 				-- сетку гнут на ходу: кладём в файл только сдвинутые треугольники, один раз на каждое изменение
-				if em.ver ~= em.m.ver then
+				if em.ver ~= em.m.ver and em.m.auto then
+					-- живая вода: двигаются все точки, нормали гладкие. Кладём место и нормаль каждой вершины
+					table.insert(E.meshes, { live = mesh, data = smooth(em, em.m.v) })
+					em.ver, em.now = em.m.ver, #E.meshes
+				elseif em.ver ~= em.m.ver then
 					local list = {}
 					for i, f in em.m.f do
 						if em.m.moved[f[1]] or em.m.moved[f[2]] or em.m.moved[f[3]] then table.insert(list, { i, em.m.v[f[1]], em.m.v[f[2]], em.m.v[f[3]] }) end
@@ -780,7 +805,17 @@ fs.writeFile(OUT .. ".json", serde.encode("json", texts))
 -- сетки: число, потом у каждой число треугольников и по 27 чисел на каждый (места от -1 до 1, нормали, цвета)
 do
 	local out = { string.pack("<f", #E.meshes) }
+	local told = {}
 	for _, e in E.meshes do
+		if e.live then
+			-- живая сетка: минус миллион и её номер, сколько вершин, сколько граней (номера вершин пишем один раз), сами вершины
+			local m = E.meshes[e.live].m
+			table.insert(out, string.pack("<fff", -1e6 - e.live, #m.v, told[e.live] and 0 or #m.f))
+			if not told[e.live] then for _, f in m.f do table.insert(out, string.pack("<fff", f[1] - 1, f[2] - 1, f[3] - 1)) end end
+			told[e.live] = true
+			table.insert(out, e.data)
+			continue
+		end
 		if e.base then
 			-- поправка к сетке base: минус её номер, сколько треугольников, потом номер и 9 чисел на каждый
 			local b = E.meshes[e.base]
@@ -794,10 +829,11 @@ do
 		end
 		local m, h = e.m, e.size / 2
 		local v = m.v0 or m.v
+		local auto = m.auto and select(2, smooth(e, v))
 		table.insert(out, string.pack("<f", #m.f))
 		for _, f in m.f do
 			for k = 1, 3 do local p = v[f[k]] - e.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
-			for k = 1, 3 do local q = m.n[f.n[k]]; table.insert(out, string.pack("<fff", q.X, q.Y, q.Z)) end
+			for k = 1, 3 do local q = m.n[f.n[k]] or auto[f[k]]; q = q.Magnitude > 1e-12 and q.Unit or V3.yAxis; table.insert(out, string.pack("<fff", q.X, q.Y, q.Z)) end
 			for k = 1, 3 do local q = f.c and m.c[f.c[k]] or C3.new(1, 1, 1); table.insert(out, string.pack("<fff", q.R, q.G, q.B)) end
 		end
 	end

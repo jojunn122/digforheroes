@@ -84,11 +84,19 @@ static void blur(float *img, int w, int h, int r) {
 }
 // сетки MeshPart: треугольники от -1 до 1 в осях детали, 27 чисел на каждый
 // MFIX: сетку согнули на ходу. Тогда в MESH только сдвинутые треугольники: номер и 9 чисел на каждый, остальное берём у сетки MFIX - 1
-static float **MESH; static int *MTRI, *MFIX, MESHES;
+// MLIVE: живая вода. Двигаются все точки: место и нормаль каждой вершины, номера вершин лежат у сетки MFIX - 1 в MIDX
+static float **MESH, **MIDX; static int *MTRI, *MFIX, *MLIVE, MESHES;
 static void loadMeshes(const char *path) {
 	FILE *f = fopen(path, "rb"); float n; if (!f || fread(&n, 4, 1, f) != 1) return;
-	MESH = malloc(sizeof(float *) * (n + 1)); MTRI = malloc(sizeof(int) * (n + 1)); MFIX = calloc(n + 1, sizeof(int));
-	for (int i = 0; i < n; i++) { float t; if (fread(&t, 4, 1, f) != 1) break; int w = 27; if (t < 0) { MFIX[i] = -t; w = 10; if (fread(&t, 4, 1, f) != 1) break; } MTRI[i] = t; MESH[i] = malloc(w * 4 * (size_t)t + 4); if (fread(MESH[i], w * 4, t, f) != t) break; MESHES++; }
+	MESH = malloc(sizeof(float *) * (n + 1)); MTRI = malloc(sizeof(int) * (n + 1)); MFIX = calloc(n + 1, sizeof(int)); MLIVE = calloc(n + 1, sizeof(int)); MIDX = calloc(n + 1, sizeof(float *));
+	for (int i = 0; i < n; i++) { float t; if (fread(&t, 4, 1, f) != 1) break; int w = 27;
+		if (t <= -1e6f) {
+			float g[2]; if (fread(g, 4, 2, f) != 2) break; int b = -t - 1e6f; MFIX[i] = b; MLIVE[i] = g[0];
+			if (g[1] > 0) { MIDX[b - 1] = malloc(12 * (size_t)g[1]); if (fread(MIDX[b - 1], 12, (size_t)g[1], f) != (size_t)g[1]) break; }
+			MESH[i] = malloc(24 * (size_t)g[0]); if (fread(MESH[i], 24, (size_t)g[0], f) != (size_t)g[0]) break;
+			MESHES++; continue;
+		}
+		if (t < 0) { MFIX[i] = -t; w = 10; if (fread(&t, 4, 1, f) != 1) break; } MTRI[i] = t; MESH[i] = malloc(w * 4 * (size_t)t + 4); if (fread(MESH[i], w * 4, t, f) != t) break; MESHES++; }
 	fclose(f);
 }
 // цвет точки: n и dd в осях детали, wp в мире
@@ -152,7 +160,8 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 			float *mesh = MESH[id], *bent = 0; int tris = MTRI[id];
 			if (MFIX[id]) {
 				int b = MFIX[id] - 1; bent = malloc(27 * 4 * (size_t)MTRI[b]); memcpy(bent, MESH[b], 27 * 4 * (size_t)MTRI[b]);
-				for (int t = 0; t < tris; t++) memcpy(bent + (int)mesh[t * 10] * 27, mesh + t * 10 + 1, 36);
+				if (MLIVE[id]) for (int t = 0; t < MTRI[b]; t++) for (int k = 0; k < 3; k++) { float *q = mesh + (int)MIDX[b][t * 3 + k] * 6; memcpy(bent + t * 27 + k * 3, q, 12); memcpy(bent + t * 27 + 9 + k * 3, q + 3, 12); }
+				else for (int t = 0; t < tris; t++) memcpy(bent + (int)mesh[t * 10] * 27, mesh + t * 10 + 1, 36);
 				mesh = bent; tris = MTRI[b];
 			}
 			for (int t = 0; t < tris; t++) {

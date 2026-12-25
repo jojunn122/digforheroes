@@ -104,7 +104,7 @@ B.MoonSafe = 2.2
 B.RideSpeed = 1.5
 -- Deepquake: пока герой бьёт ногами, он стоит и неуязвим, потом сразу бьётся как обычно. Twin Leviathans: сколько неуязвим после удара волн
 B.TremorSafe = 0.2
-B.TsunamiSafe = 3
+B.TsunamiSafe = 2.4
 -- сколько секунд после последнего удара герой неуязвим (для скиллов из SkillShapes.Finale)
 B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe }
 -- катсцена длиннее удара: столько секунд после последнего удара герой неуязвим, пока она идёт. Пропустил её: остаётся SafeAfter
