@@ -10,6 +10,7 @@
 --   steps = {{ t, "L"|"R", сила }}   ступня ударила в землю: пыль (рисует client/Motion)
 --   smear = {{ с, до, сустав, цвет1, цвет2, ширина }}   смазанный след за кулаком, ступнёй или клинком
 --   cam = {{ t, градусы }}  толчок камеры, только у своего игрока
+--   flow(P, t)           правка позы после выборки: для движения, которое идёт одной формулой без кадров (вращение Hodrek)
 --   tool, hit            чем и когда бьёт: по ним проверяет tests/motion.luau. quiet = true: герой нарочно почти не шевелится
 return function(Rig)
 	local Moves = {}
@@ -85,6 +86,9 @@ return function(Rig)
 				out.roll += 0.02 * k * sin(u * 150 + 1)
 				out.lean += 0.025 * k * sin(u * 190)
 			end
+		end
+		if keys.flow then
+			keys.flow(out, t)
 		end
 		return out
 	end

@@ -67,9 +67,20 @@ if MODE == "fx" then
 		end
 		return n
 	end
+	-- одно имя в двух наборах: одна форма молча подменит другую, и у героя на экране окажется чужая
+	local whose, twice = {}, {}
+	for _, m in game.ReplicatedStorage.Shared:GetChildren() do
+		if m.Name:match("^Fx%w+Mesh$") then
+			for name in m.Source:match("bones = (%b{})"):gmatch("\n\t(%w+) = {") do
+				if whose[name] then table.insert(twice, name) end
+				whose[name] = m.Name
+			end
+		end
+	end
+	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.seam1 ~= nil)
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
-	-- владелец просил почти убрать тряску на Q и R и ослабить на E и F: { студов, секунд }
-	local CALM = { { 0.2, 1.5 }, { 0.4, 5 }, { 0.2, 1.5 }, { 0.6, 7 } }
+	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
+	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
@@ -107,8 +118,8 @@ if MODE == "fx" then
 	end
 	cast(1, 7.5, 1.9, 2.9)
 	cast(1, 7.5, nil, nil, hero.size)
-	cast(2, 9, 4.2, 5.2)
-	cast(3, 10, 2.6, 4.3)
+	cast(2, 11, 5.1, 6.1)
+	cast(3, 10, 2.2, 3.9)
 	cast(3, 10, nil, nil, hero.size)
 	cast(4, 15)
 	cast(4, 15, nil, nil, hero.size)
@@ -120,14 +131,24 @@ if MODE == "fx" then
 	play()
 	local t0 = E.now
 	local most = 0
-	while Fx.Scene.active and E.now - t0 < 14 do tick(1 / 30); most = math.max(most, visible()) end
+	-- вся сцена одним кадром: между соседними кадрами камера не прыгает ни местом, ни взглядом. Без тряски, она добавляется отдельно
+	local eye0, look0, hop, spin = nil, nil, 0, 0
+	while Fx.Scene.active and E.now - t0 < 14 do
+		tick(1 / 30); most = math.max(most, visible())
+		if Fx.Scene.active then
+			local c = cam.CFrame
+			if eye0 then hop = math.max(hop, (c.Position - eye0).Magnitude); spin = math.max(spin, math.deg(math.acos(math.clamp(c.LookVector:Dot(look0), -1, 1)))) end
+			eye0, look0 = c.Position, c.LookVector
+		end
+	end
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (9.5-10)", len), len >= 9.5 and len <= 10)
+	check(string.format("scene lasts %.1f s (11.2-11.8)", len), len >= 11.2 and len <= 11.8)
+	check(string.format("scene is one shot: camera moves up to %.1f studs and turns up to %.1f degrees per frame", hop, spin), hop < 2.5 and spin < 6)
 	check(string.format("scene: most visible parts %d of %d", most, STAGE), most <= STAGE)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
-	for _, at in { 1.2, 2.6, 4.7, 7 } do
+	for _, at in { 0.6, 2.3, 3.6, 4.5, 6.5, 8.7, 9.6, 11 } do
 		local n = ended
 		play()
 		for _ = 1, at * 30 do tick(1 / 30) end
@@ -181,24 +202,28 @@ else
 		check("tornado: another hero ends it (" .. #log .. ")", #log > 0 and #log < 9)
 		C2S:FireServer("equip", "Hodrek"); run(14)
 
-		-- Deepquake: две секунды стоит, потом свободен
+		-- Deepquake: три удара ногой, всё это время стоит, потом свободен
 		root.CFrame = home; log = {}
 		local n0 = sent
-		C2S:FireServer("skill", 3, spot); run(1.5)
-		C2S:FireServer("skill", 1, spot); run(0.2)
-		check("deepquake: stands and charges, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1 and #log == 0)
-		run(0.8)
-		check("deepquake: walks again after the slam", hum.WalkSpeed == B.WalkSpeed and #log >= 1)
+		-- моменты берём из SkillShapes: первый удар с кольцами прошёл, второй прошёл, третий прошёл
+		local wind, T = Sh.QuakeWind.tremor, Sh.StompAt
+		C2S:FireServer("skill", 3, spot); run(wind + 0.3)
+		C2S:FireServer("skill", 1, spot); run(0.15)
+		check("deepquake: first stomp, still stands, other skills wait (" .. #log .. ")", hum.WalkSpeed == 0 and sent == n0 + 1 and #log == 3)
+		run(T[2])
+		check("deepquake: stands until the third stomp (" .. #log .. ")", hum.WalkSpeed == 0 and #log == 6)
+		run(T[3] - T[2] + 0.1)
+		check("deepquake: walks again after the third stomp", hum.WalkSpeed == B.WalkSpeed)
 		run(4)
-		check("deepquake: slam and 10 waves (" .. #log .. ")", #log == 11)
-		check("deepquake: waves grow", log[11].shapes[1].r > log[2].shapes[1].r * 1.5)
+		check("deepquake: 3 stomps, 3 hits each (" .. #log .. ")", #log == 9)
+		check("deepquake: every stomp is wider", log[6].shapes[1].r > log[3].shapes[1].r * 1.2 and log[9].shapes[1].r > log[6].shapes[1].r * 1.2)
 
 		-- Twin Leviathans
 		run(24); root.CFrame = home; log = {}; n0 = sent
-		C2S:FireServer("skill", 4, spot); run(4)
-		C2S:FireServer("skill", 1, spot); run(1)
+		C2S:FireServer("skill", 4, spot); run(2.5)
+		C2S:FireServer("skill", 1, spot); run(4)
 		check("leviathans: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
-		run(5)
+		run(5.6)
 		check("leviathans: 10 hits, walks again (" .. #log .. ")", #log == 10 and hum.WalkSpeed == B.WalkSpeed)
 		local wave = log[4].shapes
 		check("leviathans: waves come from both sides", #wave == 2 and (wave[1].a.X - home.Position.X) * (wave[2].a.X - home.Position.X) < 0)
@@ -217,13 +242,13 @@ else
 			local hp = made.hp
 			C2S:FireServer("skill", 3, made.center); run(1.9); made:hurtPlayer(1)
 			check("deepquake: safe while charging", made.hp == hp)
-			run(0.6); made:hurtPlayer(1)
-			check("deepquake: not safe after the slam", made.hp < hp or made.done)
+			run(2.2); made:hurtPlayer(1)
+			check("deepquake: not safe after the last stomp", made.hp < hp or made.done)
 			hp = made.hp
 			run(3)
 			C2S:FireServer("skill", 4, made.center); run(0.3)
 			n0 = sent - 1; hp = made.hp
-			for _, t in { 0.1, 4, 4.5 } do run(t); made:hurtPlayer(1) end
+			for _, t in { 0.1, 2.5, 2.6, 2.6, 2.6 } do run(t); made:hurtPlayer(1) end
 			check(string.format("leviathans: no damage until the scene ends (hp %s of %s, sent %d)", made.hp, hp, sent - n0), made.hp >= hp)
 			run(2.5); hp = made.hp; made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
@@ -284,7 +309,7 @@ else
 		check("hero look: the camera looks higher", hum.CameraOffset.Y > 1.5)
 		C2S:FireServer("costume", "Hodrek", false); run(0.6)
 		check("skin back, camera back", hum.CameraOffset.Y == 0 and arm.Transparency == 0)
-		for i, len in { 4, 6, 7 } do
+		for i, len in { 4, 8, 7 } do
 			root.CFrame = home; run(0.3)
 			shoulder.Transform = CF.new(0, 0, 0)
 			Ui.onSkill(i)

@@ -84,10 +84,10 @@ B.HeroSkills = {
 	Hodrek = {
 		-- radius: удар кулаком по воздуху, len: сколько летит шар, orb: радиус шара в полёте, boom: взрыв в конце, firstM, boomM: доли удара и взрыва против одного куска пути
 		{ radius = 6.5, len = 34, orb = 5.2, boom = 10, firstM = 4, boomM = 6, cap = 0.6, mult = 11, cd = 7 }, -- Skybreaker
-		-- radius: торнадо вокруг себя (идёт за героем), n: сколько ударов, pull: на сколько студов тянет мелкого моба за удар, bloom: радиус последнего удара долей radius
+		-- radius: торнадо вокруг себя (идёт за героем), n: сколько ровных ударов (шаг S.MaelGap), pull: на сколько студов тянет мелкого моба за удар, bloom: радиус последнего удара долей radius
 		{ radius = 10, n = 12, pull = 2.2, bloom = 1.4, lastM = 4, cap = 0.45, mult = 12, cd = 14 }, -- Maelstrom Crown
-		-- radius: удар двумя кулаками, n: сколько толчков за 3 секунды, wide: радиус последнего толчка долей radius, slamM: доля удара против одного толчка
-		{ radius = 13, n = 10, wide = 1.45, slamM = 6, lastM = 3, cap = 0.7, mult = 20, cd = 24 }, -- Deepquake
+		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз
+		{ radius = 16, wide = 1.75, lastM = 2.2, cap = 0.47, mult = 30, cd = 24 }, -- Deepquake
 		-- radius: место, где сошлись волны, len: как далеко от себя, side: откуда идёт каждая волна, n: сколько раз бьёт по пути, punchM, crashM: доли ударов по воздуху и столкновения
 		{ radius = 20, len = 12, side = 27, n = 6, punchM = 2, crashM = 12, cap = 0.75, mult = 34, cd = 70 }, -- Twin Leviathans
 	},
@@ -101,9 +101,9 @@ B.ForgeSafe = 1.8
 -- Moonfall: столько секунд после падения луны герой ещё неуязвим. Drifting Skerry: во сколько раз быстрее на камне
 B.MoonSafe = 2.2
 B.RideSpeed = 1.5
--- Deepquake: пока герой сжимает кулаки, он стоит и неуязвим, потом сразу бьётся как обычно. Twin Leviathans: сколько неуязвим после удара волн
+-- Deepquake: пока герой бьёт ногами, он стоит и неуязвим, потом сразу бьётся как обычно. Twin Leviathans: сколько неуязвим после удара волн
 B.TremorSafe = 0.2
-B.TsunamiSafe = 2.2
+B.TsunamiSafe = 3
 -- сколько секунд после последнего удара герой неуязвим (для скиллов из SkillShapes.Finale)
 B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe }
 -- катсцена длиннее удара: столько секунд после последнего удара герой неуязвим, пока она идёт. Пропустил её: остаётся SafeAfter

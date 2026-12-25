@@ -255,7 +255,7 @@ return function(Fx, part)
 		Fx.fov.scene = fov - 70
 
 		-- экран
-		local bars = ss(0.1, 0.4, t) * (1 - ss(stop - 0.2, stop, t))
+		local bars = D.bars == false and 0 or ss(0.1, 0.4, t) * (1 - ss(stop - 0.2, stop, t)) -- D.bars = false: режиссёр просит без чёрных полос
 		for _, b in gui.bars do
 			b.Size = UDim2.fromScale(1, 0.11 * bars * (D.bars and D.bars(t) or 1))
 		end
