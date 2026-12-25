@@ -301,9 +301,11 @@ return function(Fx, kit)
 				local row = p[i]
 				for j = 0, ROWS do
 					local q = c0[j]:Lerp(c1[j], f)
-					local e = (j > BACK and j * 1.15 + flow * 13 or j * 1.4 - flow * 5) % 64
+					local e = j > BACK and j * 1.15 + flow * 13 or j * 1.4 - flow * 5
 					local r = floor(e)
-					local bump = (rise[r + 1] + (rise[(r + 1) % 64 + 1] - rise[r + 1]) * (e - r)) * 0.032 * c.fat
+					e -= r
+					r %= 64 -- сначала целое, потом по кругу: дробное -1e-17 % 64 даёт ровно 64, а такой точки нет
+					local bump = (rise[r + 1] + (rise[(r + 1) % 64 + 1] - rise[r + 1]) * e) * 0.032 * c.fat
 					local far = abs(j - BACK)
 					q += out[j] * bump
 					if far < 3 then
