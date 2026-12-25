@@ -237,7 +237,8 @@ return function(Rig, tools)
 	function Rig.loadMesh(name)
 		MeshKit.load(name, require(Shared[name]))
 	end
-	Rig.Beasts = { blob = "BlobMesh", imp = "ImpMesh", golem = "GolemMesh", crab = "CrabMesh", colossus = "ColossusMesh" } -- звери (Beast.luau)
+	-- звери (Beast.luau)
+	Rig.Beasts = { fuse = "FuseMesh", quill = "QuillMesh", skewer = "SkewerMesh", shellback = "ShellbackMesh", inky = "InkyMesh", crab = "CrabMesh", colossus = "ColossusMesh" }
 	-- модели всех героев собираем по одной, чтобы игра не замирала
 	task.spawn(function()
 		for _, h in Heroes.List do

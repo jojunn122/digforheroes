@@ -342,6 +342,9 @@ function WB:hurt(key, frac, push)
 		return -- именная реликвия Selka: удар прошёл мимо
 	end
 	local dmg = pl.max * frac
+	if self.hooks.braced and self.hooks.braced(key) then
+		dmg *= Balance.CastGuard -- посреди скилла герой стоит и увернуться не может
+	end
 	pl.hitAt = self.time
 	pl.hp = math.max(0, pl.hp - dmg)
 	self.hooks.send(key, "dHp", pl.hp, pl.max, dmg)

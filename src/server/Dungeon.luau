@@ -1,59 +1,171 @@
--- Данж: 3 волны мобов и босс, который дерётся скиллами того героя, которого ты освобождаешь.
+-- Данж: 3 волны мобов (кто и чем бьёт: shared/Foes) и босс, который дерётся скиллами того героя, которого ты освобождаешь.
+-- Босс быстрый: рывки к игроку, серии ударов вблизи, упреждение, две смены фазы.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Heroes = require(Shared.Heroes)
 local SkillShapes = require(Shared.SkillShapes)
+local Balance = require(Shared.Balance)
+local Foes = require(Shared.Foes)
 local Mine = require(script.Parent.Mine)
 
 local Dungeon = {}
 Dungeon.__index = Dungeon
 
 local ARENA = 104
-Dungeon.ARENA = ARENA -- нужна боту в tests/bot.luau
+Dungeon.ARENA = ARENA -- поперечник круглого зала, нужен боту в tests/bot.luau
+Dungeon.CELL = Vector3.new(0, 0, -39) -- где стоит кристалл с героем (клиент ищет его по папке Prison)
 local TICK = 0.1
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- ТЮРЬМА ГЕРОЯ: круглый затонувший зал. Пол кругами, вокруг колонны и рёбра свода, в дальнем конце на ступенях кристалл,
+-- внутри него тот, кого ты освобождаешь (саму фигуру в кристалл ставит клиент). На боссе кристалл лопается
 local function buildArena(center, hero)
 	local el = Heroes.Elements[hero.element]
+	local rng = Random.new(hero.rarity * 31 + #hero.id)
 	local f = Instance.new("Folder")
 	f.Name = "Arena"
-	local dark = el[1]:Lerp(Color3.fromHex("3A3850"), 0.8)
+	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
+	local mix = Color3.fromHex("343246")
+	local dark = el[1]:Lerp(mix, 0.84)
+	local stone, pale = dark:Lerp(Color3.new(1, 1, 1), 0.1), dark:Lerp(Color3.new(1, 1, 1), 0.24)
+	local paint = el[1]:Lerp(mix, 0.35)
 	local block = Mine.block
-	block(f, Vector3.new(ARENA, 4, ARENA), CFrame.new(center - Vector3.new(0, 2, 0)), dark, Enum.Material.Slate)
-	-- узор на полу
-	for i = 0, 23 do
-		local a = i / 24 * math.pi * 2
-		local p = block(f, Vector3.new(8.2, 0.2, 0.7), CFrame.new(center + Vector3.new(math.cos(a) * 30, 0.02, math.sin(a) * 30)) * CFrame.Angles(0, -a + math.pi / 2, 0), el[1], Enum.Material.Neon)
-		p.CanCollide = false
-	end
-	local half = ARENA / 2
-	for _, s in { -1, 1 } do
-		block(f, Vector3.new(ARENA + 8, 26, 4), CFrame.new(center + Vector3.new(0, 11, s * (half + 2))), dark, Enum.Material.Cobblestone)
-		block(f, Vector3.new(4, 26, ARENA), CFrame.new(center + Vector3.new(s * (half + 2), 11, 0)), dark, Enum.Material.Cobblestone)
-		block(f, Vector3.new(ARENA, 0.6, 0.6), CFrame.new(center + Vector3.new(0, 22, s * (half - 0.2))), el[1], Enum.Material.Neon)
-		block(f, Vector3.new(0.6, 0.6, ARENA), CFrame.new(center + Vector3.new(s * (half - 0.2), 22, 0)), el[1], Enum.Material.Neon)
-		-- невидимые стены повыше, чтобы никто не выпрыгнул
-		for _, w in { { Vector3.new(ARENA + 8, 80, 4), Vector3.new(0, 64, s * (half + 2)) }, { Vector3.new(4, 80, ARENA), Vector3.new(s * (half + 2), 64, 0) } } do
-			block(f, w[1], CFrame.new(center + w[2]), dark).Transparency = 1
+	local R = ARENA / 2
+	-- detail: только для вида, об него не спотыкаются и камера в него не упирается
+	local function detail(size, cf, color, mat, shape)
+		local p = block(f, size, cf, color, mat)
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		if shape then
+			p.Shape = shape
 		end
-		for _, t in { -1, 1 } do
-			for _, k in { 0.42, 0.9 } do
-				local pos = center + Vector3.new(s * half * 0.9, 0, t * half * k)
-				block(f, Vector3.new(5, 20, 5), CFrame.new(pos + Vector3.new(0, 10, 0)), dark:Lerp(Color3.new(1, 1, 1), 0.12), Enum.Material.Marble)
-				local orb = block(f, Vector3.new(3.4, 3.4, 3.4), CFrame.new(pos + Vector3.new(0, 22.5, 0)) * CFrame.Angles(0.6, 0.6, 0), el[1], Enum.Material.Neon)
+		return p
+	end
+	local function disc(r, y, color, mat)
+		return detail(V(0.12, r * 2, r * 2), CF(center + V(0, y, 0)) * ANG(0, 0, math.pi / 2), color, mat, Enum.PartType.Cylinder)
+	end
+	block(f, V(ARENA + 12, 4, ARENA + 12), CF(center - V(0, 2, 0)), dark, Enum.Material.Slate)
+	-- пол: круги разного камня, один внутри другого
+	disc(R, -0.05, stone, Enum.Material.Slate)
+	disc(R - 9, -0.035, dark, Enum.Material.Cobblestone)
+	disc(29, -0.02, paint, Enum.Material.SmoothPlastic)
+	disc(28, -0.005, stone, Enum.Material.Slate)
+	disc(12.6, 0.01, paint, Enum.Material.SmoothPlastic)
+	disc(11.6, 0.025, dark, Enum.Material.Marble)
+	-- восемь лучей узора
+	for i = 0, 7 do
+		local a = i / 8 * math.pi * 2 + math.pi / 8
+		detail(V(0.9, 0.12, 14), CF(center) * ANG(0, a, 0) * CF(0, 0.02, -20.2), paint, Enum.Material.SmoothPlastic)
+		detail(V(2.6, 0.12, 2.6), CF(center) * ANG(0, a, 0) * CF(0, 0.03, -28.4) * ANG(0, math.pi / 4, 0), el[1]:Lerp(mix, 0.15), Enum.Material.SmoothPlastic)
+	end
+	-- стена из 24 плит, через одну колонна с фонарём и ребро свода
+	local n = 24
+	local wide = 2 * math.pi * (R + 2) / n + 0.8
+	for i = 0, n - 1 do
+		local at = CF(center) * ANG(0, i / n * math.pi * 2, 0)
+		block(f, V(wide, 24, 4), at * CF(0, 10, -(R + 2)), i % 2 == 0 and dark or stone, Enum.Material.Cobblestone)
+		block(f, V(wide, 90, 2), at * CF(0, 66, -(R + 2)), dark).Transparency = 1 -- невидимая стена повыше, чтобы никто не выпрыгнул
+		detail(V(wide, 1.6, 5), at * CF(0, 22.6, -(R + 1.6)), pale, Enum.Material.Marble)
+		detail(V(wide, 2, 4.8), at * CF(0, 1, -(R + 1.4)), pale, Enum.Material.Marble)
+		detail(V(wide, 0.7, 0.5), at * CF(0, 19, -(R - 0.2)), paint, Enum.Material.SmoothPlastic)
+		if i % 2 == 0 and i > 0 then
+			-- витраж в цветах стихии: рама, круглый верх, переплёт
+			local z = -(R - 0.15)
+			local a, b = el[1]:Lerp(mix, 0.4), el[2]:Lerp(mix, 0.55)
+			detail(V(0.4, 7.6, 7.6), at * CF(0, 12.4, z) * ANG(0, math.pi / 2, 0), pale, Enum.Material.Marble, Enum.PartType.Cylinder)
+			detail(V(7.6, 8.6, 0.4), at * CF(0, 8.2, z), pale, Enum.Material.Marble)
+			detail(V(0.4, 6.4, 6.4), at * CF(0, 12.4, z + 0.12) * ANG(0, math.pi / 2, 0), b, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+			detail(V(6.4, 7.6, 0.4), at * CF(0, 8.4, z + 0.13), a, Enum.Material.SmoothPlastic)
+			detail(V(2.6, 2.6, 0.4), at * CF(0, 12.6, z + 0.24) * ANG(0, 0, math.pi / 4), a:Lerp(el[2], 0.5), Enum.Material.SmoothPlastic)
+			detail(V(0.35, 11, 0.4), at * CF(0, 10, z + 0.2), pale, Enum.Material.Marble)
+			detail(V(6.6, 0.35, 0.4), at * CF(0, 9, z + 0.2), pale, Enum.Material.Marble)
+			detail(V(8.6, 0.8, 1.2), at * CF(0, 3.9, z + 0.3), pale, Enum.Material.Marble)
+		end
+		if i % 2 == 1 then
+			local tall = rng:NextNumber() < 0.25 and rng:NextNumber(9, 14) or 21 -- часть колонн обломана
+			detail(V(tall, 3.6, 3.6), at * CF(0, tall / 2, -(R - 1.2)) * ANG(0, 0, math.pi / 2), pale, Enum.Material.Marble, Enum.PartType.Cylinder)
+			detail(V(4.8, 1.4, 4.8), at * CF(0, 0.7, -(R - 1.2)), stone, Enum.Material.Marble)
+			if tall > 20 then
+				detail(V(4.8, 1.4, 4.8), at * CF(0, 21, -(R - 1.2)), stone, Enum.Material.Marble)
+				-- ребро свода: три звена к проёму в середине
+				local a, b = V(0, 23, -(R - 1)), nil
+				for _, q in { V(0, 35, -(R - 12)), V(0, 43, -(R - 28)), V(0, 46, -9) } do
+					b = q
+					detail(V(1.6, 2.2, (b - a).Magnitude + 1), at * CFrame.lookAt((a + b) / 2, b), stone, Enum.Material.Slate)
+					a = b
+				end
+			end
+			if tall <= 20 then
+				-- обломки колонны лежат рядом, между ними проросли кристаллы
+				detail(V(6, 3.4, 3.4), at * CF(5.4, 1.5, -(R - 5)) * ANG(0, rng:NextNumber(-0.7, 0.7), 0), pale, Enum.Material.Marble, Enum.PartType.Cylinder)
+				for k = 1, 3 do
+					local w = rng:NextNumber(1, 2)
+					detail(V(w, w * 0.8, w), at * CF(rng:NextNumber(-5, 5), w * 0.3, -(R - rng:NextNumber(5, 8))) * ANG(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), stone, Enum.Material.Marble)
+					local h = rng:NextNumber(2, 4.4)
+					detail(V(0.9, h, 0.9), at * CF(-4.4 + k * 1.1, h * 0.35, -(R - 3.4)) * ANG(rng:NextNumber(-0.1, 0.5), rng:NextNumber(0, 1), (2 - k) * 0.4), el[1]:Lerp(mix, 0.12 * k), Enum.Material.Glass).Transparency = 0.15
+				end
+			end
+			if i % 4 == 1 then
+				-- фонарь на цепи
+				local p = at * CF(0, 13.5, -(R - 5))
+				detail(V(0.25, 9, 0.25), p * CF(0, 5.6, 0), mix, Enum.Material.Metal)
+				-- круглый огонёк цвета стихии в клетке: светящийся кубик издалека выглядел квадратным бликом
+				for y = -1, 1, 2 do
+					detail(V(0.4, 2.2, 2.2), p * CF(0, y * 1.35, 0) * ANG(0, 0, math.pi / 2), mix, Enum.Material.Metal, Enum.PartType.Cylinder)
+				end
+				for k = 0, 3 do
+					detail(V(0.2, 2.6, 0.2), p * ANG(0, (k + 0.5) * math.pi / 2, 0) * CF(0, 0, -0.95), mix, Enum.Material.Metal)
+				end
+				local lamp = detail(V(1.5, 1.5, 1.5), p, el[1]:Lerp(el[2], 0.15), Enum.Material.Neon, Enum.PartType.Ball)
+				lamp.Transparency = 0.1
 				local l = Instance.new("PointLight")
-				l.Range, l.Brightness, l.Color = 34, 0.8, el[1]
-				l.Parent = orb
+				l.Range, l.Brightness, l.Color = 36, 0.8, el[1]:Lerp(Color3.new(1, 1, 1), 0.35)
+				l.Parent = lamp
 			end
 		end
 	end
+	-- проём свода: кольцо из восьми камней, в нём видно ночное небо
+	for i = 0, 7 do
+		detail(V(8, 2.4, 2.4), CF(center) * ANG(0, i / 8 * math.pi * 2, 0) * CF(0, 46.2, -9), pale, Enum.Material.Marble)
+	end
+	-- лужи: зал затонувший, вода капает со свода
+	for _ = 1, 6 do
+		local a, q, r = rng:NextNumber(0, 6.28), rng:NextNumber(16, R - 10), rng:NextNumber(2, 4.5)
+		local p = detail(V(0.12, r * 2, r * 1.6), CF(center + V(math.cos(a) * q, 0.02, math.sin(a) * q)) * ANG(0, a, 0) * ANG(0, 0, math.pi / 2), dark:Lerp(Color3.fromHex("4F7FA8"), 0.4), Enum.Material.Glass, Enum.PartType.Cylinder)
+		p.Transparency, p.Reflectance = 0.35, 0.12
+	end
+	-- ступени и кристалл с героем: у дальней стены
+	local cell = center + Dungeon.CELL
+	for i, r in { 13, 10.5, 8 } do
+		detail(V(0.5, r * 2, r * 2), CF(cell + V(0, 0.25 * i - 0.1, 0)) * ANG(0, 0, math.pi / 2), i % 2 == 1 and pale or stone, Enum.Material.Marble, Enum.PartType.Cylinder)
+	end
+	local g = Instance.new("Folder")
+	g.Name = "Prison"
+	for i = 0, 6 do
+		-- один большой кристалл в середине и шесть вокруг
+		local a = i / 6 * math.pi * 2
+		local h = i == 0 and 16 or rng:NextNumber(5, 9)
+		local w = i == 0 and 7.6 or rng:NextNumber(2, 3.2)
+		local cf = i == 0 and CF(cell + V(0, h / 2 + 1.1, 0)) or CF(cell + V(math.cos(a) * 6, h / 2 - 0.4, math.sin(a) * 6)) * ANG(math.sin(a) * 0.35, a, -math.cos(a) * 0.35)
+		local p = detail(V(w, h, w), cf, i == 0 and el[1]:Lerp(el[2], 0.4) or el[1], Enum.Material.Glass)
+		p.Transparency, p.Name = i == 0 and 0.55 or 0.25, i == 0 and "Core" or "Shard"
+		p.Parent = g
+	end
+	-- цепи от кристалла к колоннам
+	for _, s in { -1, 1 } do
+		for k = 0, 1 do
+			local a, b = cell + V(s * 2.6, 9 - k * 4, 0), cell + V(s * 19, 17 - k * 7, 3)
+			local p = detail(V(0.35, 0.35, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), Color3.fromHex("5B5F70"), Enum.Material.Metal)
+			p.Name, p.Parent = "Chain", g
+		end
+	end
+	g.Parent = f
 	f.Parent = workspace.Arenas
 	return f
 end
 
--- opts: player, slot, hero, blockHp, worldIdx, maxHp, easy, send(type, ...), pos(list), finish(win)
+-- opts: player, slot, hero, blockHp, worldIdx, maxHp, easy (первый данж), ease (доля урона и здоровья врагов, 1: обычная), send(type, ...), pos(list), finish(win)
 function Dungeon.new(opts)
 	local self = setmetatable({}, Dungeon)
 	self.o = opts
@@ -66,6 +178,8 @@ function Dungeon.new(opts)
 	self.rng = Random.new()
 	self.acc, self.wait, self.time = 0, 2, 0
 	self.pending = {}
+	self.nextCast, self.vel, self.raw, self.spin = 0, Vector3.zero, Vector3.zero, 0
+	self.pools = {}
 	return self
 end
 
@@ -73,39 +187,53 @@ function Dungeon:entry()
 	return CFrame.lookAt(self.center + Vector3.new(0, 4, 40), self.center + Vector3.new(0, 4, 0))
 end
 
-function Dungeon:spawnMob(kind, pos, hp, dmg, speed, scale)
+function Dungeon:spawnMob(kind, pos, hp, dmg, speed, scale, elite)
 	local m = {
-		id = self.nextId, kind = kind, pos = pos, hp = hp, max = hp, dmg = dmg, speed = speed, scale = scale,
+		id = self.nextId, kind = kind, pos = pos, hp = hp, max = hp, dmg = dmg, speed = speed, scale = scale, elite = elite,
 		cd = 1 + self.rng:NextNumber(), dir = Vector3.new(0, 0, 1), alive = true, turn = 1,
 	}
 	self.nextId += 1
 	self.mobs[m.id] = m
-	self.o.send("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale })
+	self.o.send("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale, elite = elite })
+	return m
+end
+
+-- моб из Foes.List. k: доля обычного здоровья
+function Dungeon:spawnFoe(kind, pos, elite, k)
+	local f, e = Foes.List[kind], elite and Foes.Elite
+	local ease = self.o.ease or 1
+	local tough = (1 + 0.35 * (self.o.worldIdx - 1)) * ease
+	local m = self:spawnMob(kind, pos, self.o.blockHp * ease * f.hp * (k or 1) * (e and e.hp or 1), f.dmg * tough * (e and e.dmg or 1) * (self.o.easy and 0.6 or 1),
+		f.speed, (f.scale or 1) * (e and e.scale or 1), elite)
+	m.foe, m.look = f, m.dir
+	m.orbit = self.rng:NextNumber() < 0.5 and -1 or 1
+	m.cd = 1.1 + self.rng:NextNumber() * 1.6
+	m.healCd = f.healCd
 	return m
 end
 
 function Dungeon:nextWave()
 	self.wave += 1
 	local rank = self.hero.rarity
-	local b = self.o.blockHp
+	local ease = self.o.ease or 1
+	local b = self.o.blockHp * ease
 	local w = self.o.worldIdx
 	local easy = self.o.easy
-	local tough = 1 + 0.35 * (w - 1)
+	local tough = (1 + 0.35 * (w - 1)) * ease
 	local boss = self.wave > self.waves
-	self.hp = math.min(self.maxHp, self.hp + self.maxHp * (self.wave == 1 and 1 or 0.35))
+	self.hp = math.min(self.maxHp, self.hp + self.maxHp * (self.wave == 1 and 1 or easy and 0.4 or Foes.Rest))
 	self.o.send("dWave", { wave = self.wave, waves = self.waves, boss = boss, hp = self.hp, max = self.maxHp })
 	if boss then
-		local hp = b * (easy and 6 or 13) * (1 + 0.3 * (rank - 1))
-		self.boss = self:spawnMob("boss", self.center + Vector3.new(0, 0, -30), hp, (easy and 11 or 16 + rank * 2) * tough, 11 + rank * 0.5, 2.1 + rank * 0.08)
-		self.boss.cd = 2.2
+		local B = Foes.Boss
+		local hp = b * (easy and B.easyHp or B.hp) * (1 + B.hpRank * (rank - 1))
+		self.boss = self:spawnMob("boss", self.center + Vector3.new(0, 0, -36), hp, (easy and B.easyDmg or B.dmg + rank * B.dmgRank) * tough, (easy and B.easySpeed or B.speed + rank * B.perRank), 2.1 + rank * 0.08)
+		self.boss.cd, self.boss.dashCd, self.boss.flurryCd = 1.8, 2.5, 3
+		self.boss.phase, self.boss.orbit = 1, 1
 	else
-		local n = (easy and 2 or 3) + self.wave
-		for i = 1, n do
-			local a = i / n * math.pi * 2 + self.rng:NextNumber()
-			local golem = self.wave >= 2 and i % 3 == 0
-			local pos = self.center + Vector3.new(math.cos(a) * 30, 0, math.sin(a) * 26 - 8)
-			self:spawnMob(golem and "golem" or (i % 2 == 0 and "imp" or "slime"), pos,
-				b * (golem and 2.3 or 0.9) * (easy and 0.7 or 1), (golem and 10 or 5) * tough, golem and 8 or 13, golem and 1.5 or 1)
+		local list = Foes.wave(self.wave, rank, w, easy, self.rng)
+		for i, q in list do
+			local a = i / #list * math.pi * 2 + self.rng:NextNumber()
+			self:spawnFoe(q.kind, self.center + Vector3.new(math.cos(a) * 30, 0, math.sin(a) * 26 - 8), q.elite, easy and 0.7 or 1)
 		end
 	end
 end
@@ -122,6 +250,9 @@ function Dungeon:hurtPlayer(dmg)
 	if self.o.guard and self.o.guard() then
 		return -- именная реликвия Selka: удар прошёл мимо
 	end
+	if self.o.braced and self.o.braced() then
+		dmg *= Balance.CastGuard
+	end
 	self.hp = math.max(0, self.hp - dmg)
 	self.o.send("dHp", self.hp, self.maxHp, dmg)
 	if self.hp <= 0 then
@@ -135,6 +266,14 @@ function Dungeon:hurtPlayer(dmg)
 	end
 end
 
+-- щит черепахи: удар спереди почти не проходит, пока она не замахнулась
+function Dungeon:blocked(m)
+	local f = m.foe
+	local root = f and f.block and not (m.busy and self.time < m.busy) and self:root()
+	local d = root and flat(root.Position - m.pos)
+	return d and d.Magnitude > 0.1 and m.look:Dot(d.Unit) > math.cos(math.rad(f.arc)) and f.block or nil
+end
+
 function Dungeon:hurtMob(m, dmg)
 	if not m.alive or self.done then
 		return
@@ -143,15 +282,33 @@ function Dungeon:hurtMob(m, dmg)
 	if crit then
 		dmg *= 2
 	end
+	local block = self:blocked(m)
+	dmg *= block or 1
 	m.hp -= dmg
-	self.o.send("dHit", m.id, dmg, math.max(0, m.hp), crit)
+	self.o.send("dHit", m.id, dmg, math.max(0, m.hp), crit, nil, block and true or nil)
 	if m.hp <= 0 then
 		m.alive = false
 		self.mobs[m.id] = nil
 		if m == self.boss then
-			self:finish(true)
-		elseif next(self.mobs) == nil then
-			self.wait = 1.6
+			return self:finish(true)
+		end
+		if m.kind == "fuse" then
+			-- бочонок за спиной: взрывается там, где крыса упала
+			local f = m.foe
+			self:foeCast(m, "last", { { a = m.pos, r = f.lastR } }, f.last, m.dmg, { dead = true })
+		end
+		if not self.boss and next(self.mobs) == nil then
+			self.wait = 1.8
+		end
+	elseif m == self.boss then
+		local list = self.o.easy and Foes.Boss.easyPhases or Foes.Boss.phases
+		local phase = 1
+		for i, k in list do
+			phase = m.hp / m.max <= k and i + 1 or phase
+		end
+		if phase > m.phase then
+			m.phase = phase
+			m.roar = true -- закричит, как только закончит удар
 		end
 	end
 end
@@ -191,8 +348,136 @@ function Dungeon:later(t, fn)
 	table.insert(self.pending, { at = self.time + t, fn = fn })
 end
 
+-- удар моба или босса: красные зоны, потом урон. o: dead (бьёт, даже если хозяин уже мёртв), low (до летящего на скале не достаёт), hit (что ещё сделать)
+function Dungeon:foeCast(m, kind, shapes, delay, dmg, o)
+	o = o or {}
+	self.o.send("dFoe", m.id, kind, shapes, delay, o.n)
+	for _, one in SkillShapes.strikes(shapes) do
+		self:later(delay + one.t, function()
+			local root = self:root()
+			if (m.alive or o.dead) and root and not (o.low and self.lifted) and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
+				self:hurtPlayer(dmg * one.m)
+				if o.hit then
+					o.hit()
+				end
+			end
+		end)
+	end
+end
+
+-- едет из a в b за time секунд, начиная через wait
+function Dungeon:glide(m, to, wait, time)
+	self:later(wait, function()
+		if m.alive then
+			m.glide = { a = m.pos, b = to, at = self.time, time = time }
+		end
+	end)
+end
+
+local SKILL = {}
+-- бомба летит туда, где игрок будет. У элиты три, по очереди
+function SKILL.fuse(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.fuse or 1
+	local side = Vector3.new(-m.dir.Z, 0, m.dir.X)
+	local shapes = {}
+	for i = 1, n do
+		local k = i == 1 and 0 or i % 2 == 0 and 1 or -1
+		shapes[i] = { a = self:clampTo(target + side * k * 9), r = f.r, t = (i - 1) * 0.22 }
+	end
+	self:foeCast(m, "fuse", shapes, f.wind, m.dmg)
+	return f.wind + (n - 1) * 0.22 + 0.3
+end
+-- веер игл. У элиты шире, и через полсекунды второй залп в промежутки
+function SKILL.quill(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.quill or f.n
+	local d = flat(target - m.pos)
+	d = d.Magnitude > 0.1 and d.Unit or m.dir
+	local shapes = {}
+	local function fan(count, t)
+		for i = 1, count do
+			local dir = CFrame.Angles(0, (i - (count + 1) / 2) * f.gap, 0) * d
+			table.insert(shapes, { a = m.pos + dir * 2, b = m.pos + dir * f.len, r = f.r, t = t })
+		end
+	end
+	fan(n, 0)
+	if m.elite then
+		fan(n - 1, 0.5)
+	end
+	self:foeCast(m, "quill", shapes, f.wind, m.dmg)
+	return f.wind + (m.elite and 0.8 or 0.35)
+end
+-- пролетает насквозь и дальше, потом секунду качается. Элита сразу разворачивается и летит ещё раз
+function SKILL.skewer(self, m, f, target, again)
+	local from = m.pos
+	local d = flat(target - from)
+	local dir = d.Magnitude > 0.1 and d.Unit or m.dir
+	local to = self:clampTo(from + dir * math.min(d.Magnitude + f.over, 34))
+	local shapes = {}
+	for i = 1, 3 do
+		shapes[i] = { a = from:Lerp(to, (i - 1) / 3), b = from:Lerp(to, i / 3), r = f.r, t = (i - 1) * f.go / 3 }
+	end
+	local wind = again and f.wind * 0.8 or f.wind
+	self:foeCast(m, "skewer", shapes, wind, m.dmg, { low = true })
+	self:glide(m, to, wind, f.go)
+	if m.elite and not again then
+		self:later(wind + f.go + 0.15, function()
+			local root = self:root()
+			if m.alive and root then
+				m.busy = self.time + SKILL.skewer(self, m, f, self:ahead(root.Position, 0.3), true)
+			end
+		end)
+	end
+	return wind + f.go + f.tired
+end
+-- удар якорем: круг, потом кольцо вокруг него. Можно выбежать наружу или шагнуть внутрь после первого
+function SKILL.shellback(self, m, f)
+	self:foeCast(m, "shellback", { { a = m.pos, r = f.r, t = 0 }, { a = m.pos, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg, { low = true })
+	return f.wind + f.ringT + 0.5
+end
+-- лужа чернил: тормозит и жжёт, пока стоишь в ней
+function SKILL.inky(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.inky or 1
+	local shapes = {}
+	for i = 1, n do
+		local a = i / n * math.pi * 2 + self.rng:NextNumber()
+		-- первая лужа под ногами, остальные рядом
+		shapes[i] = { a = self:clampTo(target + (i > 1 and Vector3.new(math.cos(a), 0, math.sin(a)) * 9 or Vector3.zero)), r = f.r, t = 0 }
+	end
+	self:foeCast(m, "inky", shapes, f.wind, m.dmg)
+	self:later(f.wind, function()
+		if m.alive then
+			for _, s in shapes do
+				table.insert(self.pools, { a = s.a, r = s.r, till = self.time + f.life, tick = 0, dmg = m.dmg, foe = f })
+			end
+		end
+	end)
+	return f.wind + 0.4
+end
+
+-- точка внутри арены
+function Dungeon:clampTo(p, pad)
+	local r = flat(p - self.center)
+	local far = ARENA / 2 - (pad or 4)
+	return self.center + (r.Magnitude > far and r.Unit * far or r)
+end
+-- какую долю замаха учесть: каждый раз другую, иначе хватает бегать по кругу и ни один удар не попадёт
+function Dungeon:lead()
+	return self.rng:NextNumber(Foes.Lead[1], Foes.Lead[2])
+end
+-- где игрок будет через t секунд, если продолжит так же. spin: бежит по дуге, и точка тоже ложится на дугу
+function Dungeon:ahead(target, t)
+	local v = self.vel
+	for _ = 1, 4 do
+		v = CFrame.Angles(0, self.spin * t / 4, 0) * v
+		target += v * t / 4
+	end
+	return self:clampTo(target, 2)
+end
+
 function Dungeon:bossCast(m, target)
+	local rush = Foes.Boss.rush[m.phase]
 	m.turn = m.turn % #self.hero.skills + 1
+	target = self.o.easy and target or self:ahead(target, SkillShapes.bossDelay(self.hero.skills[m.turn].kind) * rush * self:lead())
 	local sk = self.hero.skills[m.turn]
 	local radius = math.clamp(sk.radius, 9, 16)
 	local from = Vector3.new(m.pos.X, self.center.Y, m.pos.Z)
@@ -211,10 +496,10 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "lunge" then
 		shapes = SkillShapes.make("lunge", 5, from, to, self.rng, 36)
 	elseif sk.kind == "spikes" then
-		shapes = SkillShapes.make("spikes", 15, from, to, self.rng)
+		shapes = SkillShapes.make("spikes", 11, from, to, self.rng)
 	elseif sk.kind == "wail" then
 		-- первая волна у ног босса, дальние приходят позже: от них можно отбежать
-		shapes = SkillShapes.make("wail", 26, from, to, self.rng, nil, sk.waves)
+		shapes = SkillShapes.make("wail", 20, from, to, self.rng, nil, sk.waves)
 	elseif sk.kind == "bubbles" then
 		-- у босса пузыри летят насквозь: красная зона = полоса каждого пузыря
 		shapes = SkillShapes.make("bubbles", 2.2, from, to, self.rng, 44, { n = 12 })
@@ -284,9 +569,10 @@ function Dungeon:bossCast(m, target)
 		d = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)
 		shapes = { { a = from, b = from + d * 80, r = math.min(radius * 0.5, 7) } }
 	end
-	local delay = SkillShapes.bossDelay(sk.kind)
+	-- злой босс замахивается быстрее, но не короче самой анимации
+	local delay = math.max(SkillShapes.bossWind(sk.kind) + 0.05, SkillShapes.bossDelay(sk.kind) * (self.o.easy and 1 or rush))
 	local strikes = SkillShapes.strikes(shapes)
-	m.busy = self.time + delay + strikes[#strikes].t + 0.4
+	m.busy = self.time + delay + strikes[#strikes].t + 0.3
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
 	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
 		self:later(delay - 0.1, function()
@@ -319,14 +605,180 @@ function Dungeon:bossCast(m, target)
 			end
 		end
 	end
+	-- скилл из многих мелких ударов (пузыри, семена, капли) раньше почти не ранил: у каждого удара есть нижний порог, а у всего скилла потолок
 	local dmg = m.dmg * ({ 1, 1.35, 1.6, 1.9 })[m.turn]
+	local left = dmg * Foes.Boss.most
 	for _, one in strikes do
 		self:later(delay + one.t, function()
 			local root = self:root()
-			if m.alive and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
-				self:hurtPlayer(dmg * one.m)
+			if left > 0 and m.alive and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
+				local d = math.min(left, dmg * math.max(one.m, Foes.Boss.least))
+				left -= d
+				self:hurtPlayer(d)
 			end
 		end)
+	end
+end
+
+-- быстрые удары вблизи: каждый со своей красной зоной, босс шагает вслед
+function Dungeon:flurry(m)
+	local B = Foes.Boss.flurry
+	local rush = Foes.Boss.rush[m.phase]
+	local n = B.n + (m.phase == 3 and 1 or 0)
+	local gap = B.gap * rush
+	for i = 1, n do
+		self:later((i - 1) * gap, function()
+			local root = self:root()
+			if not m.alive or not root then
+				return
+			end
+			local d = flat(self:ahead(root.Position, B.wind * rush * self:lead()) - m.pos)
+			local dir = d.Magnitude > 0.1 and d.Unit or m.dir
+			if i > 1 and d.Magnitude > Foes.Boss.near then
+				m.pos = self:clampTo(m.pos + dir * math.min(B.step, d.Magnitude - Foes.Boss.near))
+			end
+			self:foeCast(m, "flurry", { { a = m.pos + dir * math.clamp(d.Magnitude, B.at, B.far), r = B.r } }, B.wind * rush, m.dmg * B.dmg, { low = true, n = i })
+		end)
+	end
+	return (n - 1) * gap + B.wind * rush + 0.25
+end
+
+-- смена фазы: крик, круг вокруг босса, подмога
+function Dungeon:bossRoar(m)
+	local B = Foes.Boss
+	m.roar = nil
+	self.o.send("dPhase", m.phase)
+	self:foeCast(m, "roar", { { a = m.pos, r = B.roar.r } }, B.roar.wind, m.dmg * B.roar.dmg)
+	if not self.o.easy then
+		for i, kind in B.adds[m.phase - 1] do
+			local side = i == 1 and -1 or 1
+			self:spawnFoe(kind, self:clampTo(self.center + Vector3.new(side * 34, 0, -10)), false, B.addHp)
+		end
+	end
+	m.cd, m.chain = 0.5, 0
+	return B.roar.wind + 0.35
+end
+
+-- ход босса: что он делает, если свободен. Вернёт, сколько секунд занят (nil: просто идёт)
+function Dungeon:bossTurn(m, target, dist)
+	local B = Foes.Boss
+	local haste = B.haste[m.phase] * (self.o.easy and 1.5 or 1)
+	if m.roar then
+		return self:bossRoar(m)
+	end
+	-- удар вокруг себя издалека никого не достанет: сначала рывок вплотную
+	local around = SkillShapes.Around[self.hero.skills[m.turn % #self.hero.skills + 1].kind]
+	if m.cd <= 0 and around and dist > B.dash.around and m.leapt ~= m.turn and not self.o.easy then
+		m.leapt = m.turn
+		return self:bossDash(m, target, B.dash.close, SkillShapes.bossDelay(self.hero.skills[m.turn % #self.hero.skills + 1].kind) * B.dash.cut)
+	end
+	if m.cd <= 0 then
+		m.leapt = nil
+		-- серия: сразу следующий скилл, потом передышка
+		m.chain = (m.chain or 0) + 1
+		local more = m.chain < m.phase and not self.o.easy and self.rng:NextNumber() < B.chain[m.phase]
+		self:bossCast(m, target)
+		-- отсчёт с конца удара, а не с начала: долгий скилл не съедает передышку
+		m.cd = m.busy - self.time + (more and 0.1 or m.chain > 1 and B.rest + 0.5 or math.max(B.rest * 0.6, (B.cd - self.hero.rarity * 0.05) * haste))
+		m.chain = more and m.chain or 0
+		return m.busy - self.time
+	end
+	if self.o.easy then
+		return nil
+	end
+	if dist < B.flurry.reach and m.flurryCd <= 0 and m.cd > 0.4 then
+		m.flurryCd = B.flurry.cd * haste
+		return self:flurry(m)
+	end
+	if dist > B.dash.from and m.dashCd <= 0 then
+		m.dashCd = B.dash.cd * haste
+		return self:bossDash(m, target, B.dash.stop)
+	end
+	return nil
+end
+-- рывок туда, где игрок окажется к его концу. stop: сколько не доезжает, more: ещё на столько секунд вперёд (перерезает дорогу)
+function Dungeon:bossDash(m, target, stop, more)
+	local B = Foes.Boss.dash
+	local d = flat(self:ahead(target, B.wind + B.go + (more or 0)) - m.pos)
+	local to = self:clampTo(m.pos + (d.Magnitude > stop and d.Unit * (d.Magnitude - stop) or Vector3.zero))
+	self.o.send("dFoe", m.id, "dash", { { a = m.pos, b = to, r = 1 } }, B.wind)
+	self:glide(m, to, B.wind, B.go)
+	return B.wind + B.go + 0.05
+end
+
+-- ход моба
+function Dungeon:foeTurn(m, target, dist, step)
+	local f = m.foe
+	if f.heal then
+		m.healCd -= step
+		if m.healCd <= 0 then
+			m.healCd = f.healCd
+			local ids = {}
+			for _, n in self.mobs do
+				if n ~= m and n ~= self.boss and n.hp < n.max and flat(n.pos - m.pos).Magnitude < f.healR then
+					n.hp = math.min(n.max, n.hp + n.max * f.heal)
+					table.insert(ids, n.id)
+					table.insert(ids, n.hp)
+				end
+			end
+			if #ids > 0 then
+				self.o.send("dMend", m.id, ids)
+			end
+		end
+	end
+	if m.cd > 0 or dist > f.reach or self.time < self.nextCast then
+		return nil
+	end
+	-- не все сразу: иначе от красных зон некуда уйти
+	local now = 0
+	for _, n in self.mobs do
+		now += n.foe and n.busy and n.windTill and self.time < n.windTill and 1 or 0
+	end
+	if now >= (self.o.easy and Foes.Crowd.easy or Foes.Crowd.max) then
+		return nil
+	end
+	self.nextCast = self.time + Foes.Crowd.gap * (self.o.easy and 2 or 1)
+	m.cd = f.cd * (m.elite and Foes.Elite.cd or 1) * (self.o.easy and 1.4 or 1) * (0.85 + self.rng:NextNumber() * 0.4)
+	m.windTill = self.time + f.wind
+	local busy = SKILL[m.kind](self, m, f, self.o.easy and self:clampTo(target) or self:ahead(target, f.wind * self:lead()))
+	m.cd += busy
+	return busy
+end
+
+-- куда шагает: держит расстояние near..far и ходит по кругу
+function Dungeon:walk(m, dist, step)
+	local near, far = Foes.Boss.near, Foes.Boss.near + 3
+	if m.foe then
+		near, far = m.foe.near, m.foe.far
+	end
+	local side = Vector3.new(-m.dir.Z, 0, m.dir.X) * m.orbit
+	local go = dist > far and m.dir or dist < near and m.foe and (side * 0.5 - m.dir) or side * (m.foe and 0.55 or 0.35)
+	m.pos += go * m.speed * step
+	if flat(m.pos - self.center).Magnitude > ARENA / 2 - 6 then
+		m.orbit = -m.orbit
+	end
+end
+
+function Dungeon:stepPools(root, step)
+	local slow
+	for i = #self.pools, 1, -1 do
+		local q = self.pools[i]
+		if self.time >= q.till then
+			table.remove(self.pools, i)
+		elseif not self.lifted and flat(root.Position - q.a).Magnitude < q.r then
+			slow = q.foe.slow
+			q.tick -= step
+			if q.tick <= 0 then
+				q.tick = q.foe.tick
+				self:hurtPlayer(q.dmg * 0.5)
+			end
+		end
+	end
+	if slow ~= self.slow then
+		self.slow = slow
+		if self.o.slow then
+			self.o.slow(slow)
+		end
 	end
 end
 
@@ -348,6 +800,20 @@ function Dungeon:step(dt)
 			end
 		end
 	end
+	local root = self:root()
+	if root then
+		-- скорость игрока: по ней мобы и босс целятся с упреждением
+		local v = flat(root.Position - (self.was or root.Position)) / step
+		v = v.Magnitude < 40 and v or Vector3.zero
+		local w = v.Magnitude > 4 and self.raw.Magnitude > 4 and math.atan2(self.raw:Cross(v).Y, self.raw:Dot(v)) / step or 0
+		self.spin += (math.clamp(w, -1.5, 1.5) - self.spin) * 0.3
+		self.vel, self.raw = self.vel:Lerp(v, 0.6), v
+		self.was = root.Position
+		self:stepPools(root, step)
+		if self.done then
+			return
+		end
+	end
 	if self.wait then
 		self.wait -= step
 		if self.wait <= 0 then
@@ -356,48 +822,51 @@ function Dungeon:step(dt)
 		end
 		return
 	end
-	local root = self:root()
 	if not root then
 		return
 	end
 	local target = root.Position
-	local half = ARENA / 2 - 4
 	local list = {}
-	for _, m in self.mobs do
+	for _, m in table.clone(self.mobs) do
 		local d = flat(target - m.pos)
 		local dist = d.Magnitude
 		if dist > 0.1 then
 			m.dir = d.Unit
 		end
-		m.cd -= step
+		for _, k in { "cd", "dashCd", "flurryCd" } do
+			m[k] = m[k] and m[k] - step
+		end
 		local isBoss = m == self.boss
-		local near = isBoss and 8 or 4 + m.scale
-		if not m.busy or self.time >= m.busy then
-			m.busy = nil
-			if dist > near then
-				m.pos += m.dir * math.min(m.speed * step, dist - near + 0.1)
+		if m.look and not m.busy then
+			-- черепаха поворачивается медленно: её можно обойти
+			local turn = m.foe.turn and m.foe.turn * step or 9
+			local a = math.atan2(m.look:Cross(m.dir).Y, m.look:Dot(m.dir))
+			m.look = CFrame.Angles(0, math.clamp(a, -turn, turn), 0) * m.look
+		end
+		if m.glide then
+			local g = m.glide
+			local k = math.min(1, (self.time - g.at + step) / g.time)
+			m.pos = g.a:Lerp(g.b, k)
+			if k >= 1 then
+				m.glide = nil
 			end
-			if m.cd <= 0 and (isBoss or dist < near + 2.5) then
-				if isBoss then
-					m.cd = 3.1 - self.hero.rarity * 0.1
-					self:bossCast(m, target)
-				else
-					m.cd = 1.5
-					m.busy = self.time + 0.5
-					self.o.send("dAtk", m.id)
-					self:later(0.35, function()
-						local r = self:root()
-						-- lifted: игрок летит на скале, рукой до него не достать
-						if m.alive and r and not self.lifted and flat(r.Position - m.pos).Magnitude < near + 4 then
-							self:hurtPlayer(m.dmg)
-						end
-					end)
-				end
+		elseif not m.busy or self.time >= m.busy then
+			m.busy = nil
+			local busy
+			if isBoss then
+				busy = self:bossTurn(m, target, dist)
+			else
+				busy = self:foeTurn(m, target, dist, step)
+			end
+			if busy then
+				m.busy = self.time + busy
+			else
+				self:walk(m, dist, step)
 			end
 		end
 		-- мобы не слипаются
 		for _, n in self.mobs do
-			if n ~= m then
+			if n ~= m and not m.glide then
 				local gap = flat(m.pos - n.pos)
 				local want = (m.scale + n.scale) * 1.7
 				if gap.Magnitude < want and gap.Magnitude > 0.01 then
@@ -405,8 +874,7 @@ function Dungeon:step(dt)
 				end
 			end
 		end
-		local r = m.pos - self.center
-		m.pos = self.center + Vector3.new(math.clamp(r.X, -half, half), 0, math.clamp(r.Z, -half, half))
+		m.pos = self:clampTo(m.pos)
 		table.insert(list, m.id)
 		table.insert(list, math.floor(m.pos.X * 10) / 10)
 		table.insert(list, math.floor(m.pos.Z * 10) / 10)

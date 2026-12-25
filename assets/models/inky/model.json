@@ -1,0 +1,21 @@
+{
+  "paints": {
+    "Bell":  ["B45AD0", "3E1662"],
+    "BellL": ["F2B4F0", "A052B8"],
+    "BellD": ["7E3AA8", "2A0E4A"],
+    "Face":  ["2C1C48", "0E0820"],
+    "Eye":   ["FFE680", "FFB43B", "gem"],
+    "Glow":  ["1FC7B6", "0F7F76", "gem"],
+    "Ink":   ["100A1C", "040208"],
+    "Hat":   ["34305C", "12102A"],
+    "Gold":  ["F2C04A", "7E4A14"],
+    "Bone":  ["F6EEDA", "9A8C78"],
+    "Red":   ["F0563E", "7E1C22"]
+  },
+  "follow": {
+    "hatB": { "of": "root", "at": [0, 0, 3.8], "own": true },
+    "tentA": { "of": "root", "at": [0, 0, 2.3], "own": true },
+    "tentB": { "of": "root", "at": [0, 0, 2.3], "own": true },
+    "tentC": { "of": "root", "at": [0, 0, 2.3], "own": true }
+  }
+}

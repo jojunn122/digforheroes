@@ -4,6 +4,8 @@
 -- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев. Обе сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
 -- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes, иначе обычный экран, SIG=2: уровень именной реликвии).
+-- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=quill,skewer+ (кто выйдет, + элита),
+-- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), HP=0.5 (сколько здоровья у босса), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -15,6 +17,7 @@ local HERO, OUT, WHAT = process.args[1], process.args[2], process.args[3]
 local T0, T1 = tonumber(process.args[4]), tonumber(process.args[5])
 local FPS = tonumber(process.env.FPS or 30)
 local game = E.load(process.env.PLACE or "DigForHeroes.rbxl")
+local PLAYER = process.env.PLAYER or "Tazo" -- fight: кем играет игрок
 
 local function lum(q) return 0.3 * q.R + 0.59 * q.G + 0.11 * q.B end
 -- ЧАСТИЦЫ: своя маленькая имитация
@@ -80,8 +83,10 @@ do
 	local h = List.ById[HERO]
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
-	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxMagma = true, FxVoid = true, FxGravity = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
-	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name == "GolemMesh" and WHAT == "scene" or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	local FOES = { [PLAYER .. "Mesh"] = true }
+	for _, f in WHAT == "fight" and E.req(Sh.Foes).List or {} do FOES[f.mesh] = true end
+	do local q = List.ById[PLAYER]; if q and q.look.mesh then FOES[q.look.mesh] = true end end
+	Kit.load = function(name, ...) if name:sub(1, 2) == "Fx" or name == want or WHAT == "fight" and FOES[name] or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -100,7 +105,7 @@ E.floorY = 1000
 
 -- ЗЕМЛЯ: блоки по 6 студов, как на делянке. Удары их ломают
 local EYE = process.env.EYE
-local bodySide, camY, camFree
+local bodySide, camY, camFree, camAim
 local CELL, GRID = 6, 7
 local cells, ground = {}, E.env.Instance.new("Folder")
 local function colOf(p) return math.floor(p.X / CELL + 0.5), math.floor((p.Z + 9) / CELL + 0.5) end
@@ -169,8 +174,8 @@ end
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
 if Rig.Beasts[HERO] then
-	-- моб: blob imp golem crab colossus. Своя стихия: EL=имя
-	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], [HERO == "blob" and "slime" or HERO] = HERO ~= "imp" and HERO ~= "golem" or nil, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
+	-- моб: fuse quill skewer shellback inky crab colossus. Своя стихия: EL=имя
+	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], [(HERO == "quill" or HERO == "inky") and "slime" or HERO] = HERO ~= "fuse" and HERO ~= "skewer" and HERO ~= "shellback" or nil, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
 	Rig.loadMesh(Rig.Beasts[HERO])
 end
 for _, n in E.req(S.Npcs).List do if n.id == HERO then hero = { look = n.look, element = next(Heroes.Elements), skills = {} } end end
@@ -244,6 +249,7 @@ local function record()
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
 	if WHAT == "gate" then table.insert(roots, ws.Gates) end
 	if WHAT == "mine" then table.insert(roots, ws.Ores) end
+	if WHAT == "fight" then table.insert(roots, ws.Arenas); table.insert(roots, ws.Rigs) end
 	if ws:FindFirstChild("Shelf") then table.insert(roots, ws.Shelf) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
@@ -790,6 +796,86 @@ elseif WHAT == "jab" then
 		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or V3.new(-7, 4.4, -9)
 		cam.CFrame = CF.lookAt(f + e * SIZE, f + V3.new(0, 3, -0.8) * SIZE)
 	end)
+elseif WHAT == "fight" then
+	-- быстро прокапываемся до входа, дальше всё как в игре
+	E.skipRigs = true
+	E.saved = {
+		coins = 0, ores = {}, relics = {}, equipped = PLAYER, rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = tonumber(process.env.CLEARED or 5), blocks = 0,
+		heroes = { [PLAYER] = { l = 40, s = 0, r = {} } }, costume = { [PLAYER] = true },
+	}
+	local Srv = game.ServerScriptService.Server
+	E.run(Srv.Main)
+	E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
+	for _ = 1, 30 do E.step(0.1) end
+	local Foes = E.req(S.Foes)
+	local root, C2S = E.player.Character.HumanoidRootPart, game.ReplicatedStorage.C2S
+	if process.env.FOES then
+		local list = {}
+		for k in process.env.FOES:gmatch("[^,]+") do table.insert(list, { kind = k:gsub("%+", ""), elite = k:find("%+") ~= nil or nil }) end
+		Foes.wave = function() return list end
+	end
+	local made = require("./enter")(E, game, hero)
+	E.skipRigs = false
+	local WAVE = tonumber(process.env.WAVE or 1)
+	made.wave = WAVE - 1
+	if WAVE > 1 then made.hp = made.maxHp end
+	-- пол зала под эффектами: шахты тут нет
+	E.floorAt, E.floorY = nil, made.center.Y
+	local c = made.center
+	root.CFrame = CF.lookAt(c + V3.new(0, 3, 14), c + V3.new(0, 3, 0))
+	tick = function(dt)
+		E.freeze = true
+		made.hp = made.maxHp
+		E.step(dt)
+	end
+	local walk, castAt, k = process.env.WALK, 2.5, 0
+	local lone
+	local cut
+	run(T0 or 0, T1 or 10, function(t)
+		local p = root.CFrame.Position
+		if walk then
+			local a = t * 0.75
+			p = c + V3.new(math.sin(a) * 15, 3, math.cos(a) * 15)
+			local ahead = V3.new(math.cos(a), 0, -math.sin(a))
+			root.CFrame = CF.lookAt(p, p + ahead)
+		end
+		if made.boss and process.env.HP and not cut then cut = true; made.boss.hp = made.boss.max * tonumber(process.env.HP) + 1; made:hurtMob(made.boss, 1) end
+		-- ACT=flurry|dash|roar: босс повторяет только это
+		local b, act = made.boss, process.env.ACT
+		if b and act then
+			b.cd, b.flurryCd, b.dashCd = 99, act == "flurry" and b.flurryCd or 99, 99
+			if t > (made.actAt or 3) and not (b.busy and made.time < b.busy) then
+				made.actAt = t + 2
+				if act == "flurry" then b.flurryCd = 0 elseif act == "dash" then b.dashCd = 0; b.pos = made:clampTo(p + V3.new(0, 0, -30)) else b.phase = 2; b.roar = true end
+			end
+		end
+		if made.boss and not process.env.HP then made.boss.hp = made.boss.max end
+		if process.env.SKILL and t > castAt then
+			castAt = t + 2.2; k = k % 4 + 1
+			local _, m = next(made.mobs)
+			if m then C2S:FireServer("skill", k, m.pos) end
+		end
+		local mid, n = V3.new(0, 0, 0), 0
+		for _, m in made.mobs do mid += m.pos; n += 1 end
+		mid = n > 0 and mid / n or c
+		if EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 17, 46), c + V3.new(0, 6, -20)); cam.FieldOfView = 78
+		elseif EYE == "top" then cam.CFrame = CF.lookAt(c + V3.new(0, 44, 30), c + V3.new(0, 0, 2))
+		elseif EYE == "foe" then
+			-- сбоку: и моб, и игрок
+			lone = lone or select(2, next(made.mobs))
+			local at = lone and lone.pos or c
+			local q = (at + p - V3.new(0, 3, 0)) / 2
+			local d = V3.new(at.X - p.X, 0, at.Z - p.Z); d = d.Magnitude > 1 and d.Unit or V3.new(0, 0, -1)
+			camAim = camAim and camAim:Lerp(d, 0.05) or d
+			cam.CFrame = CF.lookAt(q + V3.new(-camAim.Z, 0, camAim.X).Unit * 21 + V3.new(0, 10, 0), q + V3.new(0, 2.5, 0))
+		elseif EYE == "boss" then local at = made.boss and made.boss.pos or c + V3.new(0, 0, -36); cam.CFrame = CF.lookAt(at + V3.new(10, 9, 22), at + V3.new(0, 5, 0))
+		else
+			local d = V3.new(mid.X - p.X, 0, mid.Z - p.Z)
+			d = d.Magnitude > 1 and d.Unit or V3.new(0, 0, -1)
+			camAim = camAim and camAim:Lerp(d, 0.05) or d
+			cam.CFrame = CF.lookAt(p - camAim.Unit * 17 + V3.new(0, 12, 0), p + camAim.Unit * 8)
+		end
+	end)
 elseif WHAT == "beast" then
 	-- моб: стоит 0-0.8, идёт до 2, удар 2.2, боль 3.0, скилл 3.4, смерть 5
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("B9A07A"); fl.Parent = ground; cells[0] = {}
@@ -802,7 +888,7 @@ elseif WHAT == "beast" then
 		feet += V3.new(0, 0, -speed / 60)
 		once("bite", t, 2.2, function() rig:punch() end)
 		once("hurt", t, 3.0, function() rig:hurt(1) end)
-		once("cast", t, 3.4, function() rig:castSkill() end)
+		once("cast", t, 3.4, function() if HERO == "crab" or HERO == "colossus" then rig:castSkill() else rig:act(0.7) end end)
 		once("die", t, 5, function() rig:die() end)
 		local f = feet.Position
 		cam.CFrame = CF.lookAt(f + V3.new(-6.5, 5, -10) * SIZE, f + V3.new(0, 2.4, 0) * SIZE)
@@ -893,17 +979,26 @@ else
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
 	end) end
-	-- рывок: в игре героя толкает Main.client (DASH), тут двигаем сами
-	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or sk.kind == "crawl" and { 26, 8 } or nil
+	-- рывок: в игре героя ведёт client/Dash по Shapes.leap, тут едем по тем же числам
+	local LEAP = Shapes.leap and Shapes.leap(sk.kind, shapes)
+	local crawl, feet0 = 0, feet
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
-	local gone = 0
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
-		if DASH and t > wind - (sk.kind == "lunge" and 0 or 0.1) and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += (shapes[1].d or V3.new(0, 0, -1)) * (sk.kind == "lunge" and V3.one or V3.new(1, 0, 1)) * d
-			local y = E.floorAt and E.floorAt(feet.Position + V3.new(0, 3, 0)); if y and feet.Position.Y < y then feet += V3.new(0, y - feet.Position.Y, 0) end end
+		if LEAP and t >= LEAP.from then
+			local q = math.min(1, (t - LEAP.from) / LEAP.time)
+			local e = LEAP.high and q or 1 - (1 - q) ^ 1.6
+			local by = V3.new(LEAP.by.X, sk.kind == "lunge" and LEAP.by.Y or 0, LEAP.by.Z)
+			local p = feet0.Position + by * e + V3.new(0, (LEAP.high or 0) * 4 * q * (1 - q), 0)
+			local y = E.floorAt and E.floorAt(p + V3.new(0, 3, 0)) or 1000
+			feet = feet0.Rotation + V3.new(p.X, math.max(p.Y, y), p.Z)
+		elseif sk.kind == "crawl" and t > wind and crawl < 26 then
+			local d = math.min(8 / 60, 26 - crawl); crawl += d; feet += (shapes[1].d or V3.new(0, 0, -1)) * d
+		end
 		-- FOLLOW=1: камера едет за героем вниз, как в игре (с небольшим отставанием)
 		if process.env.FOLLOW then camY = (camY or feet.Position.Y) + (feet.Position.Y - (camY or feet.Position.Y)) * 0.12 end
 		local f, k = V3.new(feet.Position.X, camY or 1000, feet.Position.Z), math.sqrt(SIZE)
+		if process.env.STAY then f = V3.new(feet0.Position.X, 1000, feet0.Position.Z) end -- STAY=1: камера стоит, видно, куда уехал герой
 		local e, a = V3.new(8, 15, 19) * k, V3.new(0, 2, -9)
 		if EYE == "side" then e, a = V3.new(24, 9, -7) * k, V3.new(0, 5, -7)
 		elseif EYE == "show" then

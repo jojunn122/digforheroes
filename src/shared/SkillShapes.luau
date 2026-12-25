@@ -63,17 +63,25 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local r = radius / 2
 		for _, k in { 0, -1, 1 } do
 			local a = origin + side * k * r
-			table.insert(out, { a = a, b = a + d * (len or radius * 7), r = r, w = radius, d = d, t = S.CutT })
+			table.insert(out, { a = a, b = a + d * (len or radius * 7), r = r, w = radius, d = d, t = S.CutT, far = (target - origin).Magnitude })
 		end
 	elseif kind == "cross" then
 		-- круг перед собой, не дальше len. d: куда рывок
 		local d = target - origin
 		local far = len or radius * 2
-		table.insert(out, { a = d.Magnitude > far and origin + d.Unit * far or target, r = radius, d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0) })
+		table.insert(out, { a = d.Magnitude > far and origin + d.Unit * far or target, r = radius, d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0), hop = origin })
 	elseif kind == "lunge" then
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
-		table.insert(out, { a = origin, b = origin + d * (len or radius * 6), r = radius, d = d, t = LATE })
+		local far = len or radius * 6
+		if o.dive then
+			-- у игрока рывок сам пробивает линию (доля dive) и открывает герою дорогу, разрезы добивают остаток
+			far = math.clamp((target - origin).Magnitude + 5, 16, far)
+		end
+		table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = LATE, m = o.dive and 1 - o.dive or nil })
+		if o.dive then
+			table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = 0, m = o.dive, dive = true })
+		end
 	elseif kind == "spikes" then
 		-- круг вокруг себя, на уровне ног
 		table.insert(out, { a = origin - Vector3.new(0, 2.5, 0), r = radius, d = flat(target - origin) })
@@ -230,7 +238,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local n, big, wave = o.ticks or 9, o.slamM or 4, o.ringM or 2
 		local sum = big + wave + n
 		local hit = S.FlipUp + S.FlipDown
-		table.insert(out, { a = c, r = radius, t = hit, m = big / sum, slam = true, d = flat(d) })
+		table.insert(out, { a = c, r = radius, t = hit, m = big / sum, slam = true, d = flat(d), hop = origin })
 		table.insert(out, { a = c, r = radius * 1.8, inner = radius * 0.7, t = hit + S.WaveLag, m = wave / sum, wave = true })
 		local till = hit + S.BurnStart + (n - 1) * S.BurnTick + S.BurnFade
 		for k = 1, n do
@@ -239,12 +247,17 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 	elseif kind == "cyclone" then
 		-- стойка на руках и вращение: торнадо вокруг себя бьёт n раз, потом раскрывается цветком.
 		-- spin = номер удара, pull = насколько тянет мелких мобов к центру за удар
+		-- len: сначала рывок к прицелу, торнадо встаёт там. Высоту не меняем: герой едет по земле
 		local base = origin - Vector3.new(0, 2.5, 0)
+		local go = Vector3.new(target.X - origin.X, 0, target.Z - origin.Z)
+		if len and go.Magnitude > 0.5 then
+			base += go.Unit * math.min(len, go.Magnitude)
+		end
 		local n, fin = o.n or 10, o.lastM or 4
 		local sum = n + fin
 		local till = S.SpinUp + (n - 1) * S.SpinTick + 0.1
 		for k = 1, n do
-			table.insert(out, { a = base, r = radius, t = S.SpinUp + (k - 1) * S.SpinTick, m = 1 / sum, spin = k, pull = o.pull, till = till })
+			table.insert(out, { a = base, r = radius, t = S.SpinUp + (k - 1) * S.SpinTick, m = 1 / sum, spin = k, pull = o.pull, till = till, hop = len and origin or nil })
 		end
 		table.insert(out, { a = base, r = radius * (o.bloom or 1.5), t = S.SpinUp + n * S.SpinTick + 0.05, m = fin / sum, bloom = true, sink = true })
 	elseif kind == "suns" then
@@ -465,6 +478,71 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		table.insert(out, { a = target, r = radius })
 	end
 	return out
+end
+
+---------------------------------------------------------------------------
+-- ДВИЖЕНИЕ ГЕРОЯ ВО ВРЕМЯ СКИЛЛА. Одни числа для сервера (не даёт ходить) и клиента (двигает героя)
+
+-- на сколько стадов от героя достаёт удар: дальше прицел не уходит
+local LINE = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, bubbles = true }
+function S.reach(sk)
+	return LINE[sk.kind] and 1e3 or sk.len or Config.Reach
+end
+-- бьют вокруг героя: прицел им нужен только чтобы повернуться
+S.Around = { spikes = true, wail = true, skyfall = true, maelstrom = true, tremor = true, skerry = true, crawl = true }
+-- двигаться во время этих скиллов и есть их смысл: лужа ползёт, скала летит, торнадо идёт за героем
+S.Walks = { crawl = true, skerry = true, maelstrom = true }
+-- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
+local TAIL = { cannon = 0.55, stomp = 0.55, crescent = 0.45, cross = 0.55, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
+	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, airbreak = 0.35, maelstrom = 0.45 }
+function S.busy(kind, shapes)
+	local w = S.delay(kind)
+	if kind == "seedling" then
+		return w + 0.55 -- бросил семя и свободен: дальше стреляет растение
+	elseif kind == "skerry" then
+		return w + 0.35
+	elseif S.Finale[kind] then
+		return w + S.Finale[kind] + (kind == "tremor" and 0.42 or 0.2)
+	end
+	local last = 0
+	for _, sh in shapes do
+		if not sh.burn and not sh.ember then
+			last = math.max(last, sh.t or 0)
+		end
+	end
+	return w + math.max(last + (TAIL[kind] or 0.4), 0.5)
+end
+
+-- РЫВОК: куда и когда едет сам герой. by: на сколько сдвинется, from: через сколько секунд после нажатия, time: сколько едет,
+-- high: высота дуги прыжка, wait: ждёт, пока удар сломает блоки на пути. nil: герой стоит на месте
+function S.leap(kind, shapes)
+	local s = shapes[1]
+	local w = S.delay(kind)
+	local function level(v)
+		return Vector3.new(v.X, 0, v.Z)
+	end
+	if kind == "lunge" then
+		local d = s.b - s.a
+		local far = math.max(0, d.Magnitude - 4.5)
+		return { by = d.Unit * far, from = w, time = math.max(0.08, far / 140), wait = true }
+	elseif kind == "crescent" then
+		-- короткий шаг вслед за клинком, не ближе 5 стадов к цели
+		local d = level(s.d)
+		local far = math.min(9, (s.far or 0) * d.Magnitude - 5)
+		return far > 1 and { by = d.Unit * far, from = w, time = 0.14 } or nil
+	elseif kind == "cross" and s.hop then
+		local d = level(s.a - s.hop)
+		local far = d.Magnitude - 3
+		return far > 1 and { by = d.Unit * far, from = w - 0.12, time = 0.12 + far / 260 } or nil
+	elseif kind == "bonfire" and s.hop then
+		-- в шахте точка лежит на земле, а корень персонажа выше неё на 3. В арене обе точки на одной высоте
+		local d = s.a - s.hop
+		return { by = math.abs(d.Y) < 0.05 and d or d + Vector3.new(0, 3, 0), from = w, time = S.FlipUp + S.FlipDown, high = 5 }
+	elseif kind == "cyclone" and s.hop then
+		local d = level(s.a - s.hop)
+		return d.Magnitude > 1 and { by = d, from = 0.12, time = w - 0.14 } or nil
+	end
+	return nil
 end
 
 function S.delay(kind)

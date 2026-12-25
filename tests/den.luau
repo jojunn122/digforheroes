@@ -1,0 +1,166 @@
+-- ДАНЖ ГЕРОЯ: сервер и клиент вместе. Каждый моб и его скилл, щит, лужа, лечение, бочонок, элита, волны; у босса рывок, серия, крик, упреждение; кристалл с героем.
+-- lune run tests/den.luau foes | boss [Герой]      TOUCH=1: телефон, NOMESH=1: без сеток
+local process = require("@lune/process")
+local E = require("./env"); E.seed = 5
+E.touch = process.env.TOUCH ~= nil
+local MODE, BOSS = process.args[1] or "foes", process.args[2] or "Skarn"
+local game = E.load("DigForHeroes.rbxl")
+local bad = 0
+local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
+local S, Srv = game.ReplicatedStorage.Shared, game.ServerScriptService.Server
+local V3, CF = E.env.Vector3, E.CF
+if process.env.NOMESH then E.req(S.MeshKit).load = function() end end
+E.skipRigs = true
+E.saved = {
+	coins = 0, ores = {}, relics = {}, equipped = "Tazo", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 9, blocks = 0,
+	heroes = { Tazo = { l = 30, s = 0, r = {} } },
+}
+E.run(Srv.Main); E.join()
+E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
+for _ = 1, 40 do E.step(0.1) end
+local Foes, B, Shapes, Dungeon = E.req(S.Foes), E.req(S.Balance), E.req(S.SkillShapes), E.req(Srv.Dungeon)
+local made = require("./enter")(E, game, E.req(S.Heroes).ById[BOSS])
+E.skipRigs, E.freeze = false, true
+local ws, root, hum = game.Workspace, E.player.Character.HumanoidRootPart, E.player.Character.Humanoid
+local c = made.center
+local log = {}
+E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, a, b, d, e) if k:sub(1, 1) == "d" then table.insert(log, { k = k, a = a, b = b, d = d, e = e, t = E.now }) end end)
+local function seen(k, b) local n, last = 0, nil; for _, q in log do if q.k == k and (not b or q.b == b) then n += 1; last = q end end; return n, last end
+local DT, lost = 1 / 30, 0
+-- бой идёт sec секунд, герой не умирает. each: каждый шаг
+local function run(sec, each)
+	for _ = 1, math.ceil(sec / DT) do
+		made.hp = made.maxHp
+		E.step(DT)
+		lost += made.maxHp - made.hp
+		for _, m in made.mobs do assert(m.pos == m.pos, "NaN " .. m.kind) end
+		if each and each() then return true end
+	end
+	return false
+end
+local function stand(x, z) root.CFrame = CF.new(c + V3.new(x, 3, z)) end
+local function clear() for _, m in made.mobs do made.mobs[m.id] = nil; m.alive = false end; table.clear(made.pending); table.clear(made.pools) end
+local function visible() local n = 0; for _, p in ws.Fx:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 0.98 and p.CFrame.Position.Y < 5000 then n += 1 end end; return n end
+local quiet = made.time
+made.wait = 1e9 -- волны потом, сначала мобы по одному
+check("round hall: " .. #made.arena:GetDescendants() .. " parts", #made.arena:GetDescendants() < 900)
+check("prison is built", made.arena:FindFirstChild("Prison") ~= nil)
+
+if MODE == "foes" then
+	made.wait = nil
+	for kind, f in Foes.List do
+		for _, elite in { false, true } do
+			clear(); table.clear(log); lost = 0
+			stand(0, 8); made.vel, made.was = V3.zero, nil
+			local m = made:spawnFoe(kind, c + V3.new(0, 0, -8), elite)
+			m.cd = 0; made.nextCast = 0
+			local casts = 0
+			run(8, function() local n, q = seen("dFoe", kind); casts = n; return n >= (elite and 1 or 2) end)
+			local _, q = seen("dFoe", kind)
+			run(3)
+			local want = elite and Foes.Elite.n[kind] or nil
+			local ok = casts > 0 and (not want or kind == "skewer" and seen("dFoe", kind) >= 2 or #q.d >= want)
+			check(string.format("%s%s: %s x%d, hits a standing hero (%.0f hp)", elite and "elite " or "", kind, f.skill, casts, lost), ok and lost > 0)
+			check("  stays inside the hall", (m.pos - c).Magnitude < Dungeon.ARENA / 2)
+		end
+	end
+	-- замах отменили: зоны гаснут, удар не приходит
+	clear(); table.clear(log); run(6); stand(0, 8); lost = 0
+	local calm = visible()
+	local m = made:spawnFoe("quill", c + V3.new(0, 0, -8)); m.cd = 0
+	run(6, function() return seen("dFoe", "quill") > 0 end)
+	run(0.1); local hot = visible()
+	made:hurtMob(m, 1e9); run(1.4)
+	check(string.format("killed in the windup: no hit, zones are gone (%d -> %d, calm %d)", hot, visible(), calm), lost == 0 and hot > calm and visible() <= calm + 12)
+	-- бочонок крысы
+	clear(); table.clear(log); lost = 0
+	m = made:spawnFoe("fuse", c + V3.new(0, 0, 6)); m.cd = 9; made:hurtMob(m, 1e9)
+	run(Foes.List.fuse.last - 0.3); local before = lost
+	run(0.6); check(string.format("dead rat leaves a keg: %.0f hp at %.2f s", lost, Foes.List.fuse.last), before == 0 and lost > 0)
+	-- щит
+	clear()
+	m = made:spawnFoe("shellback", c + V3.new(0, 0, 0)); m.cd = 9; stand(0, 9); run(2.5); m.pos = c
+	local function hit() local was = m.hp; local crit = made.rng; made.rng = { NextNumber = function() return 0.5 end }; made:hurtMob(m, 10); made.rng = crit; return was - m.hp end
+	m.look = V3.new(0, 0, 1)
+	local front = hit(); m.look = V3.new(0, 0, -1); local back = hit()
+	m.look = V3.new(0, 0, 1); m.busy = made.time + 1; local open = hit(); m.busy = nil
+	check(string.format("shield: front %.1f, back %.1f, in the windup %.1f", front, back, open), math.abs(front - 10 * Foes.List.shellback.block) < 0.01 and back == 10 and open == 10)
+	local _, blocked = seen("dHit")
+	check("client hears the block", blocked ~= nil)
+	run(1)
+	-- поворачивается не быстрее, чем написано
+	m.look = V3.new(0, 0, -1); m.cd = 9; stand(0, 9)
+	run(0.5); local turned = math.deg(math.acos(math.clamp(m.look:Dot(V3.new(0, 0, -1)), -1, 1)))
+	check(string.format("shellback turns slowly: %.0f deg in half a second", turned), turned < 75 and turned > 15)
+	-- лужа тормозит, вышел: снова быстрый
+	clear(); stand(0, 8); run(0.5)
+	local full = hum.WalkSpeed
+	m = made:spawnFoe("inky", c + V3.new(0, 0, -10)); m.cd = 0; made.vel = V3.zero; table.clear(log)
+	run(6, function() return seen("dFoe", "inky") > 0 end); run(Foes.List.inky.wind + 0.6); m.cd = 99
+	local slow = hum.WalkSpeed
+	stand(26, 20); run(0.6)
+	check(string.format("ink pool slows: %.0f -> %.0f -> %.0f", full, slow, hum.WalkSpeed), math.abs(slow - full * Foes.List.inky.slow) < 0.1 and hum.WalkSpeed == full)
+	-- лечит других
+	local n = made:spawnFoe("skewer", m.pos + V3.new(6, 0, 0)); n.cd, n.hp = 99, n.max * 0.3; m.healCd = 0.2; table.clear(log)
+	run(0.6)
+	check("jelly heals the others", n.hp > n.max * 0.3 and seen("dMend") > 0); run(1)
+	-- волны целиком: каждую убираем, растёт число мобов, кристалл цел
+	clear(); made.wave, made.wait = 0, 0.1; table.clear(log)
+	for w = 1, 3 do
+		run(3, function() return next(made.mobs) ~= nil end)
+		local count = 0; for _ in made.mobs do count += 1 end
+		check("wave " .. w .. ": " .. count .. " foes", made.wave == w and count >= 4)
+		run(4); for _, q in table.clone(made.mobs) do made:hurtMob(q, 1e9) end
+	end
+	run(3, function() return made.boss ~= nil end)
+	check("then the boss", made.boss ~= nil)
+else
+	made.wait = nil
+	made.wave = 3; made:nextWave(); stand(0, 8); run(0.5)
+	local b = made.boss
+	check("boss is out, the crystal is broken", b ~= nil and #made.arena.Prison:GetChildren() > 0 and made.arena.Prison.Core.Transparency == 1)
+	local hero = E.req(S.Heroes).ById[BOSS]
+	-- бежим по кругу: босс рвётся вперёд, бьёт сериями, крутит все скиллы
+	local kinds, a, aim, aimed = {}, 0, 0, 0
+	local n0 = 0
+	run(45, function()
+		a += DT * B.WalkSpeed / 24
+		root.CFrame = CF.new(c + V3.new(math.sin(a) * 24, 3, math.cos(a) * 24))
+		b.hp = math.max(b.hp, b.max * 0.7)
+		for i = n0 + 1, #log do
+			local q = log[i]
+			if q.k == "dCast" then kinds[q.e] = (kinds[q.e] or 0) + 1 end
+		end
+		n0 = #log
+		return false
+	end)
+	for _, q in log do if q.k == "dCast" then kinds[q.e] = true end end
+	local casts = seen("dCast")
+	check(string.format("hero runs: %d skills, %d dashes, %d quick hits in 45 s, %.0f hp lost", casts, seen("dFoe", "dash"), seen("dFoe", "flurry"), lost), casts >= 6 and seen("dFoe", "dash") >= 3 and lost > 0)
+	-- вблизи: серии
+	table.clear(log); b.hp = b.max
+	run(20, function() root.CFrame = CF.new(b.pos + V3.new(0, 3, 8)); b.hp = b.max; return false end)
+	local close = seen("dFoe", "flurry")
+	check("hero is close: " .. close .. " quick hits", close >= 3)
+	-- фазы
+	table.clear(log); stand(0, 8)
+	local gap = {}
+	for phase = 2, 3 do
+		b.hp = b.max * Foes.Boss.phases[phase - 1] + 1; made:hurtMob(b, 2)
+		run(9, function() return seen("dPhase") >= phase - 1 end)
+		local adds = 0; for _, m in made.mobs do if m ~= b then adds += 1 end end
+		check(string.format("phase %d: roar and %d helpers", b.phase, adds), b.phase == phase and seen("dFoe", "roar") == phase - 1 and adds >= 2)
+		local from = seen("dCast"); run(14, function() b.hp = math.max(b.hp, b.max * 0.29); return false end)
+		gap[phase] = seen("dCast") - from
+	end
+	check(string.format("angrier is faster: %d and %d skills in 14 s", gap[2], gap[3]), gap[3] >= gap[2] and gap[2] >= 2)
+	-- победа: герой свободен, зал убран, эффекты не висят
+	made:hurtMob(b, 1e12); run(9)
+	check("win", made.done and E.player:GetAttribute("InDungeon") ~= true)
+	check("hall is removed", #ws.Arenas:GetChildren() == 0)
+	check("nothing is left in the air: " .. visible(), visible() < 25)
+	check("walks again", hum.WalkSpeed == B.WalkSpeed)
+end
+for e in E.errors do bad += 1; print("ERR", e) end
+print("den " .. MODE .. " test " .. (bad == 0 and "PASS" or "FAIL " .. bad))
+if bad > 0 then process.exit(1) end

@@ -18,6 +18,7 @@ local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
+local Aim = require(script.Parent.Aim)
 
 local S2C = ReplicatedStorage:WaitForChild("S2C")
 local C2S = ReplicatedStorage:WaitForChild("C2S")
@@ -200,9 +201,20 @@ local function nearestMob(pos)
 	return best, dist
 end
 
+-- рывки и стойка своего героя, пока идёт скилл
+local Dash = require(script.Parent.Dash)(function()
+	local list = { rigFolder, Fx.folder }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(list, p.Character)
+		end
+	end
+	return list
+end)
+
 local nextHit = 0
 local function hit(screen, useMouse)
-	if not state or Ui.busy or Fx.Scene.active or os.clock() < nextHit then
+	if not state or Ui.busy or Fx.Scene.active or os.clock() < math.max(nextHit, lockUntil) or Dash.busy() then
 		return
 	end
 	local mine = rigs[player]
@@ -230,14 +242,26 @@ local function hit(screen, useMouse)
 	Fx.sound("hit")
 end
 
--- куда бьёт скилл: в данже ближайший моб, в шахте блок под мышью
-local function skillTarget(root)
-	if dungeon then
+-- куда бьёт скилл: точка под курсором. На телефоне и геймпаде курсора нет, целит середина экрана
+local function skillTarget(root, sk)
+	local pad = UserInputService:GetLastInputType() == Enum.UserInputType.Gamepad1
+	local center = Ui.hitButton ~= nil or pad
+	local from, dir = mouseRay(center and workspace.CurrentCamera.ViewportSize / 2 or nil)
+	local on = not dungeon and cast(from, dir) or nil
+	local p = Aim.point({
+		root = root.Position, from = from, dir = dir, hit = on and on.Position, mobs = dungeon and dungeon.mobs, touch = center,
+		reach = sk and Aim.reach(sk), floor = dungeon and dungeon.center.Y or nil,
+		down = function(at)
+			local g = cast(at + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0))
+			return g and g.Position
+		end,
+	})
+	if center and dungeon and (p - root.Position).Magnitude > 30 then
+		-- в середине экрана пусто: ближайший моб
 		local m = nearestMob(root.Position)
-		return m and m.pos or root.Position + root.CFrame.LookVector * 14
+		return m and m.pos or p
 	end
-	local _, p = aim(nil, not Ui.hitButton)
-	return p or root.Position - Vector3.new(0, 3, 0)
+	return p
 end
 
 local function skill(i)
@@ -261,7 +285,7 @@ local function skill(i)
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
-	local target = skillTarget(root)
+	local target = skillTarget(root, hero.skills[i])
 	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
@@ -270,20 +294,24 @@ local function skill(i)
 	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
 	send("skill", i, target)
 	local sk = hero.skills[i]
+	if not Shapes.Walks[sk.kind] then
+		-- встал сразу по нажатию. Точное время придёт вместе с фигурами удара (on.fx)
+		Dash.hold(Shapes.delay(sk.kind) + 0.3, root, target)
+	end
 	if sk.kind == "crawl" then
 		lockUntil = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick + 0.35
 	elseif Shapes.Finale[sk.kind] then
 		lockUntil = os.clock() + Shapes.delay(sk.kind) + Shapes.Finale[sk.kind] + 0.35
 	end
 	if sk.kind == "pips" or sk.kind == "rain" or sk.kind == "shoal" then
-		-- очередь можно вести: в данже за ближайшим мобом, в шахте за мышью (на телефоне прицел остаётся прежним)
+		-- очередь можно вести за курсором (на телефоне за ближайшим мобом, в шахте прицел остаётся прежним)
 		local follow = dungeon ~= nil or not Ui.hitButton
 		task.spawn(function()
 			local stop = os.clock() + Shapes.delay(sk.kind) + (sk.kind == "shoal" and Shapes.ShoalHold or 2.6)
 			while follow and os.clock() < stop and state do
 				task.wait(0.1)
 				local r = rootOf(player)
-				local to = r and skillTarget(r)
+				local to = r and skillTarget(r, sk)
 				if to then
 					send("aim", to)
 					if rigs[player] then
@@ -659,16 +687,12 @@ end
 
 -------------------------------------------------------------------------------
 -- Данж
+local FoeList = require(Shared.Foes).List
 local function mobLook(kind, hero)
+	-- запасное тело, пока сетки нет: круглые из деталей слизня, остальные человечком
 	local el = Heroes.Elements[hero.element]
 	local dark = el[1]:Lerp(Color3.fromHex("1A1622"), 0.55)
-	if kind == "slime" then
-		return { beast = "blob", mesh = "BlobMesh", slime = true }
-	elseif kind == "golem" then
-		local stone = Color3.fromHex("6C7080"):Lerp(el[1], 0.25)
-		return { beast = "golem", mesh = "GolemMesh", hair = "none", hc = dark, skin = stone, top = stone:Lerp(Color3.new(), 0.25), bot = dark, acc = el[1], evil = true, glow = true }
-	end
-	return { beast = "imp", mesh = "ImpMesh", hair = "horns", hc = dark, skin = el[1]:Lerp(Color3.new(1, 1, 1), 0.15), top = dark, bot = dark, acc = el[2], evil = true }
+	return { beast = kind, mesh = FoeList[kind].mesh, slime = (kind == "quill" or kind == "inky") or nil, hair = "horns", hc = dark, skin = el[1]:Lerp(Color3.new(1, 1, 1), 0.15), top = dark, bot = dark, acc = el[2], evil = true }
 end
 
 local function addMob(info)
@@ -686,7 +710,7 @@ local function addMob(info)
 	local scale = info.scale * (boss and hero and hero.size and 1.3 or 1)
 	local rig = Rig.new(look, dungeon.colors, scale)
 	rig.model.Parent = rigFolder
-	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = scale, boss = boss, face = Vector3.new(0, 0, 1) }
+	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = scale, boss = boss, kind = info.kind, elite = info.elite, face = Vector3.new(0, 0, 1) }
 	dungeon.mobs[info.id] = m
 	if boss then
 		dungeon.boss = m
@@ -703,17 +727,32 @@ local function addMob(info)
 		end
 	else
 		local g = Instance.new("BillboardGui")
-		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(70, 9), true, Vector3.new(0, info.kind == "slime" and 3 or 4.4 * info.scale, 0)
+		-- полоска здоровья и имя: у элиты золотые
+		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(info.elite and 96 or 76, 24), true, Vector3.new(0, (info.kind == "quill" and 3.2 or 4.6) * info.scale, 0)
+		local foe = FoeList[info.kind]
+		if foe then
+			local name = Instance.new("TextLabel")
+			name.Size, name.BackgroundTransparency = UDim2.fromScale(1, 0.58), 1
+			name.Text, name.Font, name.TextScaled = (info.elite and "ELITE " or "") .. foe.name:upper(), Enum.Font.GothamBlack, true
+			name.TextColor3, name.TextStrokeTransparency = info.elite and Color3.fromRGB(255, 210, 90) or Color3.fromRGB(235, 238, 250), 0.35
+			name.Parent = g
+		end
 		local back = Instance.new("Frame")
-		back.Size, back.BackgroundColor3, back.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(15, 12, 25), 0
+		back.Size, back.Position, back.BackgroundColor3, back.BorderSizePixel = UDim2.fromScale(1, 0.36), UDim2.fromScale(0, 0.64), Color3.fromRGB(15, 12, 25), 0
 		back.Parent = g
 		local fill = Instance.new("Frame")
-		fill.Size, fill.BackgroundColor3, fill.BorderSizePixel = UDim2.fromScale(1, 1), Color3.fromRGB(255, 77, 94), 0
+		fill.Size, fill.BackgroundColor3, fill.BorderSizePixel = UDim2.fromScale(1, 1), info.elite and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 77, 94), 0
 		fill.Parent = back
 		m.bar = fill
 		g.Parent = rig.parts[5] or rig.parts[1]
 	end
-	Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * math.min(info.scale, 3) } }, dungeon.colors, "smash")
+	if FoeList[info.kind] then
+		Fx.Foes.arrive(m, dungeon.colors)
+	elseif boss and dungeon.prison then
+		dungeon.prison.free()
+	else
+		Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * math.min(info.scale, 3) } }, dungeon.colors, "smash")
+	end
 end
 
 local dying = {} -- мобы, которые доигрывают смерть
@@ -721,7 +760,9 @@ local function dropMob(id, boom)
 	local m = dungeon and dungeon.mobs[id]
 	if m then
 		dungeon.mobs[id] = nil
-		if boom then
+		m.gone = true -- удар, который он готовил, отменён: зона гаснет
+		Fx.unwarn(m.zone)
+		if boom and not FoeList[m.kind] then
 			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * math.min(m.scale, 3) } }, dungeon.colors, "smash")
 		end
 		if boom then
@@ -756,15 +797,38 @@ local function stepMobs(dt)
 	if not dungeon then
 		return
 	end
+	if dungeon.prison then
+		dungeon.prison.step(dt)
+	end
 	local root = rootOf(player)
 	for _, m in dungeon.mobs do
 		local old = m.pos
-		m.pos = m.pos:Lerp(m.to, 1 - math.exp(-dt * 12))
+		if m.fly then
+			-- рывок рисуем сами, плавно: сервер присылает место только 10 раз в секунду
+			local f = m.fly
+			f.t += dt
+			m.pos = f.a:Lerp(f.b, math.min(1, f.t / f.time))
+			if f.t > f.time + 0.15 then
+				m.fly = nil
+			end
+		else
+			m.pos = m.pos:Lerp(m.to, 1 - math.exp(-dt * 12))
+		end
 		local move = (m.pos - old).Magnitude / math.max(dt, 1e-3)
 		if root then
 			local d = root.Position - m.pos
 			d = Vector3.new(d.X, 0, d.Z)
-			if d.Magnitude > 0.5 then
+			local foe = FoeList[m.kind]
+			if m.lock and os.clock() < m.lock.till then
+				m.face = m.face:Lerp(m.lock.face, 1 - math.exp(-dt * 16)) -- уже прицелился: за игроком не поворачивается
+			elseif foe and foe.turn then
+				-- черепаха разворачивается медленно, как на сервере: её щит можно обойти
+				local u = m.face.Unit
+				local turn = os.clock() < (m.still or 0) and 0 or foe.turn * dt
+				if d.Magnitude > 0.5 then
+					m.face = CFrame.Angles(0, math.clamp(math.atan2(u:Cross(d.Unit).Y, u:Dot(d.Unit)), -turn, turn), 0) * u
+				end
+			elseif d.Magnitude > 0.5 then
 				local f = m.face:Lerp(d.Unit, 1 - math.exp(-dt * 9))
 				m.face = f.Magnitude > 0.01 and f or d.Unit
 			end
@@ -778,6 +842,9 @@ local function clearDungeon()
 	if dungeon then
 		for id in table.clone(dungeon.mobs) do
 			dropMob(id, false)
+		end
+		if dungeon.prison then
+			dungeon.prison.stop()
 		end
 		dungeon = nil
 		Ui.dungeon(false)
@@ -832,31 +899,6 @@ function on.act(userId, kind, pos)
 		rigs[p].rig:punch()
 	end
 end
--- рывок своего героя: толкаем скоростью, поэтому сквозь стены не пройти
-local DASH_SPEED, DASH_MAX = 85, { cross = 9, lunge = 15 }
-local dash
-local function startDash(kind, shape, delay)
-	local root = rootOf(player)
-	local d = root and (shape.b or shape.a) - root.Position
-	d = d and Vector3.new(d.X, 0, d.Z)
-	if d and d.Magnitude > 4 then
-		local at = os.clock() + delay - 0.1
-		dash = { v = d.Unit * DASH_SPEED, from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX[kind]) / DASH_SPEED }
-	end
-end
-local function stepDash(root)
-	if not dash or os.clock() < dash.from then
-		return
-	end
-	local over = os.clock() > dash.to
-	if root then
-		local v = over and Vector3.zero or dash.v
-		root.AssemblyLinearVelocity = Vector3.new(v.X, root.AssemblyLinearVelocity.Y, v.Z)
-	end
-	if over then
-		dash = nil
-	end
-end
 -- скала пошла вниз (r: радиус удара) или пропала без удара (false)
 function on.ride(userId, r)
 	local p = Players:GetPlayerByUserId(userId)
@@ -882,6 +924,16 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	local p = Players:GetPlayerByUserId(userId)
 	local hero = Heroes.ById[heroId]
 	local mine = p == player
+	if mine then
+		-- герой стоит до конца скилла, рывки делает сам. Лужа, скала и торнадо ходят вместе с героем
+		Dash.stop()
+		local busy = Shapes.busy(kind, shapes)
+		if not Shapes.Walks[kind] and not Balance.SceneSafe[kind] then
+			Dash.hold(busy)
+		end
+		lockUntil = math.max(lockUntil, os.clock() + busy)
+		Dash.start(kind, shapes)
+	end
 	-- у своего игрока самый сильный скилл идёт катсценой, остальные видят удар в мире
 	if mine and rigs[p] and hero and Fx.Scene.has(kind) then
 		Ui.hide(true)
@@ -897,9 +949,6 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
 		elseif hero and Anim[kind] then
 			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, mine, Fx.Scene.active and mine)
-			if p == player and DASH_MAX[kind] then
-				startDash(kind, shapes[1], delay)
-			end
 		elseif p ~= player then
 			rigs[p].rig:castSkill()
 		end
@@ -973,6 +1022,21 @@ function on.dStart(info)
 		dungeon.colors = Heroes.Elements[hero.element]
 		dungeon.bossName = hero.id:upper() .. ", " .. hero.title
 		dungeon.bossColor = Heroes.Rarities[hero.rarity].color
+		-- в дальнем конце зала кристалл, в нём сам герой: сначала видно, за кем пришёл, потом с ним же и дерёшься
+		local colors, center = dungeon.colors, info.center
+		dungeon.prison = Fx.Foes.prison(function()
+			for _, a in workspace.Arenas:GetChildren() do
+				local core = a:FindFirstChild("Prison") and a.Prison:FindFirstChild("Core")
+				if core and (core.CFrame.Position - center).Magnitude < 80 then
+					return a
+				end
+			end
+			return nil
+		end, function()
+			local rig = Rig.new(hero.look, colors, (hero.size and 1.2 or 1) * 1.9)
+			rig.model.Parent = rigFolder
+			return rig
+		end, colors)
 	else
 		dungeon.colors = { Color3.fromHex("1FC7B6"), Color3.fromHex("FF8A7A") }
 		dungeon.bossName = (info.name or "World Boss"):upper()
@@ -993,6 +1057,9 @@ function on.dSpawn(info)
 end
 function on.dWave(i)
 	if dungeon then
+		if dungeon.prison and i.wave > 1 and not i.boss then
+			dungeon.prison.crack(i.wave)
+		end
 		Ui.dungeonWave(i)
 		Ui.dungeonHp(i.hp, i.max)
 	end
@@ -1012,13 +1079,16 @@ function on.dHp(hp, max, dmg)
 		Fx.text(root.Position + Vector3.new(0, 4, 0), "-" .. math.ceil(dmg), Color3.fromRGB(255, 70, 70), 26)
 	end
 end
-function on.dHit(id, dmg, hp, crit, max)
+function on.dHit(id, dmg, hp, crit, max, blocked)
 	local m = dungeon and dungeon.mobs[id]
 	if not m then
 		return
 	end
 	m.hp = hp
 	m.max = max or m.max
+	if blocked then
+		Fx.Foes.block(m)
+	end
 	if dmg > 0 then Fx.text(m.pos + Vector3.new(0, 4.5 * m.scale, 0), fmt(dmg) .. (crit and "!" or ""), crit and Color3.fromRGB(255, 200, 60) or Color3.new(1, 1, 1), crit and 36 or 25) end
 	Fx.chunks(m.pos + Vector3.new(0, 2.5 * m.scale, 0), dungeon.colors[2], 2, 20, Enum.Material.Neon, 0.5)
 	if m.boss then
@@ -1037,6 +1107,48 @@ function on.dAtk(id)
 	local m = dungeon and dungeon.mobs[id]
 	if m then
 		m.rig:punch()
+	end
+end
+-- скилл моба, рывок, серия или крик босса
+function on.dFoe(id, kind, shapes, delay, n)
+	local m = dungeon and dungeon.mobs[id]
+	if kind == "last" then
+		-- крыса уже убита: взрывается её бочонок
+		Fx.warn(shapes, delay)
+		return Fx.Foes.cast(m or { pos = shapes[1].a, scale = 1 }, kind, shapes, delay, { colors = dungeon and dungeon.colors })
+	end
+	if not m then
+		return
+	end
+	if kind ~= "dash" then
+		m.zone = Fx.warn(shapes, delay)
+	end
+	m.still = os.clock() + delay + 0.4
+	Fx.Foes.cast(m, kind, shapes, delay, { colors = dungeon.colors, n = n })
+end
+function on.dMend(id, list)
+	local m = dungeon and dungeon.mobs[id]
+	local who = {}
+	for i = 1, #list, 2 do
+		local n = dungeon and dungeon.mobs[list[i]]
+		if n then
+			n.hp = list[i + 1]
+			if n.bar then
+				n.bar.Size = UDim2.fromScale(math.clamp(n.hp / n.max, 0, 1), 1)
+			end
+			table.insert(who, n)
+		end
+	end
+	if m then
+		Fx.Foes.mend(m, who)
+	end
+end
+function on.dPhase(phase)
+	local m = dungeon and dungeon.boss
+	if m then
+		local name = dungeon.bossName:match("^[^,]+")
+		Ui.toast(phase == 3 and "LAST STAND: " .. name .. "!" or name .. " IS ANGRY!", "bad")
+		Fx.Foes.aura(m, phase == 3 and Color3.fromRGB(255, 60, 50) or dungeon.colors[1], 2.2 * m.scale)
 	end
 end
 function on.dCast(id, shapes, element, kind, name, delay, turn)
@@ -1192,8 +1304,8 @@ end
 local slow = 0
 RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
-	local root = rootOf(player)
-	stepDash(root)
+	local root, hum = rootOf(player)
+	Dash.step(root, hum, dt)
 	local move = Fx.pace(dt) -- пауза на попадании
 	stepPlayers(move, cam)
 	stepMobs(move)
@@ -1218,6 +1330,9 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	Ui.setDrop(air)
+	-- кружок на земле: сюда придёт удар
+	local aimAt = root and not Ui.busy and not Fx.Scene.active and state.equipped and (dungeon or root.Position.Y < Config.SurfaceY + 30) and skillTarget(root) or nil
+	Aim.show(aimAt, dungeon and dungeon.colors[2] or Color3.new(1, 1, 1), rigFolder)
 	for i = 1, #cds do
 		Ui.setCooldown(i, i == air and 0 or (cds[i] - os.clock()) / cdLen[i])
 	end

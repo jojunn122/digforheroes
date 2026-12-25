@@ -34,6 +34,10 @@ if START then
 	E.saved = { rolled = true, world = START, unlocked = START, best = best, cleared = START > 1 and 9 or 0, equipped = id,
 		heroes = { [id] = { l = START > 1 and E.req(Sh.Balance).levelCap(START - 1) or 1, s = tonumber(process.env.STARS) or math.min(START, 5), r = r, sig = START > 1 and START - 1 or nil } } }
 end
+-- лучи игры видят настоящие блоки и стены шахты: без этого рывок героя проезжал сквозь породу и застревал за краем
+local Mine, mine = E.req(game.ServerScriptService.Server.Mine), nil
+local mine0 = Mine.new
+Mine.new = function(...) mine = mine0(...); return mine end
 E.run(game.ServerScriptService.Server.Main)
 -- стен арены в имитации нет: бот сам держится внутри, как держала бы стена
 E.join()
@@ -62,16 +66,23 @@ Ui.onAuto()
 local restUntil, nextSkill = 0, 0
 local S = game.ReplicatedStorage
 local H, B, R = E.req(S.Shared.Heroes), E.req(S.Shared.Balance), E.req(S.Shared.Relics)
--- арена данжа: бот двигается записью CFrame, стен для него нет, поэтому держим его внутри сами (1 студ: половина тела)
+-- арена данжа круглая: бот двигается записью CFrame, стен для него нет, поэтому держим его внутри сами (1 студ: половина тела)
 local EDGE, arena = E.req(game.ServerScriptService.Server.Dungeon).ARENA / 2 - 1, nil
 local function inside(q)
 	if not arena then return q end
-	return V3.new(math.clamp(q.X, arena.X - EDGE, arena.X + EDGE), q.Y, math.clamp(q.Z, arena.Z - EDGE, arena.Z + EDGE))
+	local d = V3.new(q.X - arena.X, 0, q.Z - arena.Z)
+	return d.Magnitude > EDGE and V3.new(arena.X, q.Y, arena.Z) + d.Unit * EDGE or q
 end
-local zones, got = {}, {}
+E.floorAt = function(q)
+	if arena and (q - arena).Magnitude < 300 then return V3.new(q.X - arena.X, 0, q.Z - arena.Z).Magnitude > EDGE + 1 and arena.Y + 60 or arena.Y end
+	local x, _, z = mine:cellAt(q)
+	return (x < 0 or z < 0 or x > 8 or z > 8) and mine.org.Y or mine:floorAt(q).Y
+end
+local got = {}
+local pilot = require("./pilot")(E, S.Shared, not DODGE and 1e9 or LIVE and LIVE.react or 0, inside)
 local REACH = E.req(S.Shared.Config).Reach
 E.sig(S.S2C, "OnClientEvent"):Connect(function(k, a, b, c, d, e, f)
-	if k == "dCast" then local last = 0; for _, sh in b do last = math.max(last, sh.t or 0) end; table.insert(zones, { b, E.now + f + last, E.now + (LIVE and LIVE.react or 0) }) end
+	pilot.hear(k, a, b, c, d, e, f)
 	if k == "dStart" then arena = a.center end
 	if k == "broke" then for _, q in b do if q[3] then got[q[3]] = (got[q[3]] or 0) + (q[4] or 1) end end end
 	if k == "dEnd" then lost = a and 0 or lost + 1; if LIVE then restUntil = E.now + LIVE.pause end; print(string.format("  %.0fs dungeon %s %s(%s) %s", E.now, a and "WIN" or "LOSE", b, H.rarity(b).name, tostring(c or ""))) end
@@ -86,7 +97,10 @@ while E.now < LIMIT do
 	E.step(DT)
 	local s = Ui.state
 	local root = E.player.Character:FindFirstChild("HumanoidRootPart")
+	local hum = E.player.Character:FindFirstChildOfClass("Humanoid") -- скорость ставит сервер: 0 посреди скилла, меньше в луже
 	local inD = E.player:GetAttribute("InDungeon")
+	-- скиллы летят в курсор: в данже бот наводится на ближайшего врага, как игрок
+	E.cursor = inD and E.mobPos and E.mobPos(root.CFrame.Position) or nil
 	if not LIVE then
 		for i = 1, 4 do Ui.onSkill(i) end
 	else
@@ -101,28 +115,12 @@ while E.now < LIMIT do
 		local best, bd
 		for _, r in game.Workspace.Rigs:GetChildren() do end
 		local want
-		for i = #zones, 1, -1 do if zones[i][2] < E.now then table.remove(zones, i) end end
-		if DODGE and zones[1] and E.now >= zones[1][3] then
-			local Sh = E.req(S.Shared.SkillShapes)
-			if Sh.hits(zones[1][1], pos, 1, true) then
-				local dd
-				for a = 0, 15 do for _, r in { 6, 12, 18, 24 } do
-					local q = inside(pos + V3.new(math.cos(a / 8 * math.pi) * r, 0, math.sin(a / 8 * math.pi) * r))
-					if not Sh.hits(zones[1][1], q, 1.5, true) and (not dd or r < dd) then want, dd = q, r end
-				end end
-			else
-				-- зона есть, но не под нами: идём к боссу, если шаг безопасен, иначе ждём. Раньше бот просто стоял, и бой с Selka не кончался
-				local to = E.mobPos and E.mobPos(pos)
-				local d = to and V3.new(to.X - pos.X, 0, to.Z - pos.Z)
-				want = d and d.Magnitude > 1 and not Sh.hits(zones[1][1], pos + d.Unit * 4, 1.5, true) and to or pos
-			end
-		end
-		if not want and E.mobPos then want = E.mobPos(pos) end
+		want = pilot.go(pos, E.mobPos and E.mobPos(pos))
 		if want then
 			local d = want - pos; d = V3.new(d.X, 0, d.Z)
-			if d.Magnitude > 0.5 then root.CFrame = CF.new(inside(pos + d.Unit * math.min(22 * DT, d.Magnitude))) end
+			if d.Magnitude > 0.5 then root.CFrame = CF.new(inside(pos + d.Unit * math.min(hum.WalkSpeed * DT, d.Magnitude))) end
 		end
-	else zones = {}
+	else table.clear(pilot.zones)
 		if process.env.WALLS and E.now >= restUntil then
 			-- ближайшая руда, до которой достаёт рука
 			local best, bd

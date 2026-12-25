@@ -361,6 +361,24 @@ function Mine:floorAt(p)
 	end
 	return p
 end
+-- до какой точки можно дойти от a к b по прямой на одной высоте: упирается в первый целый блок
+function Mine:walk(a, b)
+	local d = b - a
+	local far = d.Magnitude
+	if far < 0.5 then
+		return a
+	end
+	local u, go = d.Unit, 0
+	while go < far do
+		local at = math.min(far, go + 1)
+		local x, y, z = self:cellAt(a + u * (at + 1.6))
+		if y >= 0 and (x < 0 or z < 0 or x >= N or z >= N or self.cells[key(x, y, z)] ~= false) then
+			break
+		end
+		go = at
+	end
+	return a + u * go
+end
 function Mine:setWorld(world)
 	self.world = world
 	self.cells, self.parts = {}, {}

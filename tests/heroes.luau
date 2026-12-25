@@ -55,7 +55,8 @@ for _, id in { "Bozzo", "Skarn", "Bramble", "Rukko", "Brannok", "Selka", "Hodrek
 	-- у Brannok 4 запирает остальные скиллы, а имитация не держит порядок: сначала 3, потом 4. У Selka так же с 1 (3 это полёт)
 	if id == "Hodrek" then for _ = 1, 600 do E.step(0.1) end end -- кулдаун ульты Selka общий по номеру скилла
 	if id == "Selka" or id == "Hodrek" then for _, i in { 1, 4 } do game.ReplicatedStorage.C2S:FireServer("skill", i, E.CF.new(-150, 990, -75).Position); for _ = 1, 100 do E.step(0.1) end end; continue end
-	if id == "Brannok" then game.ReplicatedStorage.C2S:FireServer("skill", 3, E.CF.new(-150, 990, -75).Position); for _ = 1, 10 do E.step(0.1) end end
+	-- герой занят, пока скилл не закончился: 4 ждёт, пока пройдёт 3
+	if id == "Brannok" then game.ReplicatedStorage.C2S:FireServer("skill", 3, E.CF.new(-150, 990, -75).Position); for _ = 1, 50 do E.step(0.1) end end
 	for _, i in { 3, 4, 0, 1.5, 0 / 0, "1" } do game.ReplicatedStorage.C2S:FireServer("skill", i, E.CF.new(-150, 990, -75).Position) end
 	for _ = 1, id == "Brannok" and 460 or 260 do E.step(0.1) end -- кулдауны общие по номеру скилла: ждём, пока пройдёт самый длинный
 end

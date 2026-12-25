@@ -10,7 +10,8 @@ T = [
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "TOUCH=1 tide fx", "NOMESH=1 tide fx", "tide server", "tide skin",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
-    "mesh", "crew", "skin", "motion", "life", "sword", "beast", "light",
+    "mesh", "crew", "skin", "motion", "life", "sword", "beast", "light", "aim",
+    "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",
 ]
 args = sys.argv[1:]
 if "--bot" in args:

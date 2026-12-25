@@ -384,6 +384,7 @@ Fx.Drop = Drop
 Fx.Gates = require(script.Parent.Gates)(Fx, tween) -- входы в данжи под землёй
 Fx.Ores = require(script.Parent.Ores)(Fx) -- находки в стенах шахты
 Fx.Charms = require(script.Parent.Charms)(Fx) -- пассивки именных реликвий
+Fx.Foes = require(script.Parent.FoesFx)(Fx, part, tween) -- мобы данжа, рывки босса, кристалл с героем
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
 local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
 local Magma = require(script.Parent.Magma)(Fx, part, tween, Blade)
@@ -586,9 +587,28 @@ function Fx.fall(target, r, colors, t)
 	end
 end
 
--- красная зона, из которой надо убежать
+-- КРАСНАЯ ЗОНА, из которой надо убежать: тёмная подложка, по ней растёт заливка (заполнилась: удар), по краю чёткая линия.
+-- Это краска, а не свет: зон теперь много, и светящиеся слепили. Вернёт список: моба убили раньше удара, и зона гаснет сразу (Fx.unwarn)
+local zone = part
+local PAINT = Enum.Material.SmoothPlastic
 function Fx.warn(shapes, delay)
-	local red = Color3.fromRGB(255, 45, 45)
+	local made = { parts = {}, dead = false }
+	local function part(size, cf, color, tr, shape)
+		local p = zone(size, cf, color, tr, shape, PAINT)
+		table.insert(made.parts, p)
+		return p
+	end
+	local red, rim = Color3.fromRGB(235, 40, 45), Color3.fromRGB(255, 120, 95)
+	local few = #shapes <= (Fx.kit.QUALITY < 1 and 3 or 6) -- край только пока зон немного: иначе рябит
+	local function edge(at, r, life)
+		if few then
+			local h = Fx.Light.hoop("solid", { bright = 1.1, le = 0, n = Fx.kit.QUALITY < 1 and 4 or 7 })
+			Fx.Light.putHoop(h, CFrame.new(at.X, at.Y + 0.36, at.Z), r - 0.12, 0.26, rim, 0.1)
+			Forms.act(life, { h }, function()
+				return made.dead
+			end)
+		end
+	end
 	for i, s in shapes do
 		local size, cf
 		-- пожар и торнадо бьют много раз в одном месте: одна зона, она горит до конца (till)
@@ -599,36 +619,52 @@ function Fx.warn(shapes, delay)
 		local hold = s.till and delay + s.till or t
 		if s.inner then
 			-- кольцо: красные сегменты между inner и r, в центре безопасно
-			local n = 28
+			local n = Fx.kit.QUALITY < 1 and 18 or 28
 			local w, mid = s.r - s.inner, (s.r + s.inner) / 2
 			for i = 1, n do
 				local ang = i / n * math.pi * 2
 				local cf = CFrame.new(s.a + Vector3.new(math.cos(ang) * mid, 0.25, math.sin(ang) * mid)) * CFrame.Angles(0, -ang, 0)
-				local p = part(Vector3.new(w, 0.2, mid * 2 * math.pi / n + 0.3), cf, red, 0.6)
-				local f = part(Vector3.new(0.2, 0.24, mid * 2 * math.pi / n + 0.3), cf * CFrame.new(-w / 2, 0, 0), red, 0.35)
+				local p = part(Vector3.new(w, 0.2, mid * 2 * math.pi / n + 0.3), cf, red, 0.68)
+				local f = part(Vector3.new(0.2, 0.24, mid * 2 * math.pi / n + 0.3), cf * CFrame.new(-w / 2, 0, 0), red, 0.4)
 				tween(f, t, { Size = Vector3.new(w, 0.24, f.Size.Z), CFrame = cf }, Enum.EasingStyle.Linear)
 				Debris:AddItem(p, t)
 				Debris:AddItem(f, t)
 			end
+			edge(s.a, s.r, t)
 			continue
 		end
 		if s.b and (Vector3.new(s.b.X, 0, s.b.Z) - Vector3.new(s.a.X, 0, s.a.Z)).Magnitude > 1 then
 			local len = (s.b - s.a).Magnitude
 			cf = CFrame.lookAt((s.a + s.b) / 2 + Vector3.new(0, 0.25, 0), s.b + Vector3.new(0, 0.25, 0))
 			size = Vector3.new(s.r * 2, 0.2, len)
-			local p = part(size, cf, red, 0.65)
-			local f = part(Vector3.new(0.2, 0.24, len), cf, red, 0.35)
+			local p = part(size, cf, red, 0.68)
+			local f = part(Vector3.new(0.2, 0.24, len), cf, red, 0.4)
 			tween(f, t, { Size = Vector3.new(s.r * 2, 0.24, len) }, Enum.EasingStyle.Linear)
 			Debris:AddItem(p, t)
 			Debris:AddItem(f, t)
+			if few then
+				for k = -1, 1, 2 do
+					Debris:AddItem(part(Vector3.new(0.24, 0.26, len), cf * CFrame.new(k * s.r, 0.02, 0), rim, 0.1), t)
+				end
+			end
 		else
 			local g = s.g or s.a -- молния: зона на земле, а не в воздухе
 			cf = CFrame.new(g.X, g.Y + (s.m and 0.25 - i * 0.01 or 0.25), g.Z) * CFrame.Angles(0, 0, math.pi / 2)
-			local p = part(Vector3.new(0.2, s.r * 2, s.r * 2), cf, red, 0.65, Enum.PartType.Cylinder)
-			local f = part(Vector3.new(0.24, 0.2, 0.2), cf, red, 0.35, Enum.PartType.Cylinder)
+			local p = part(Vector3.new(0.2, s.r * 2, s.r * 2), cf, red, 0.68, Enum.PartType.Cylinder)
+			local f = part(Vector3.new(0.24, 0.2, 0.2), cf, red, 0.4, Enum.PartType.Cylinder)
 			tween(f, t, { Size = Vector3.new(0.24, s.r * 2, s.r * 2) }, Enum.EasingStyle.Linear)
 			Debris:AddItem(p, hold)
 			Debris:AddItem(f, hold)
+			edge(g, s.r, hold)
+		end
+	end
+	return made
+end
+function Fx.unwarn(made)
+	if made then
+		made.dead = true
+		for _, p in made.parts do
+			p:Destroy()
 		end
 	end
 end

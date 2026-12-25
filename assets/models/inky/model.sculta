@@ -1,0 +1,20 @@
+# INK JELLY (медуза-колдунья): купол с капитанской треуголкой, лицо под куполом, щупальца в три пучка (tentA, tentB, tentC), плывёт над землёй
+root__Bell__bell = loft([(2.3, ring(1.2, 1.16, 0, 18, 0, 0.05, 9)), (2.42, ring(1.46, 1.42, 0, 18, 0, 0.05, 9)), (2.8, ring(1.42, 1.38, 0, 18, 0, 0.02, 9)), (3.3, ring(1.2, 1.16, 0, 18, 0)), (3.75, ring(0.78, 0.76, 0.02, 18, 0)), (3.98, ring(0.24, 0.24, 0.03, 18, 0))])
+root__BellL__spots = union([ball(r, r, 0.07, 7, 3) | rot(ax, ay, 0) | move(x, y, z) for (x, y, z, r, ax, ay) in [(-0.86, -0.72, 3.26, 0.2, 48, -46), (0.98, -0.6, 3.12, 0.15, 42, 54), (0.6, 0.9, 3.3, 0.22, -52, 32), (-0.7, 0.98, 3.16, 0.17, -58, -34)]])
+root__BellL__rim = sweep(circle2d(0.07, segs=5), [(1.46 * cos(i * pi / 9) , 1.42 * sin(i * pi / 9), 2.4 + 0.05 * (1 - 2 * (i % 2))) for i in range(18)], closed=true)
+root__Face__face = ball(1.0, 0.86, 0.78, 12, 7) | move(0, -0.42, 1.98)
+root__Eye__eye_LR = ball(0.26, 0.1, 0.19, 8, 4) | rot(0, -18, 18) | move(0.42, -1.2, 2.04)
+root__Ink__slit_LR = box(0.06, 0.05, 0.28) | move(0.4, -1.31, 2.04)
+root__Bone__smile = union([extrude2d([(x - 0.08, 1.74 + 0.5 * x * x), (x + 0.08, 1.74 + 0.5 * x * x), (x, 1.56 + 0.5 * x * x)], 1.0, 1.26) | rot(90, 0, 0) for x in [-0.36, -0.18, 0, 0.18, 0.36]])
+# треуголка
+hatB__Hat__brim = loft([(0, [(1.24 * (0.72 + 0.28 * cos(3 * a)) * cos(a - pi / 2), 1.24 * (0.72 + 0.28 * cos(3 * a)) * sin(a - pi / 2)) for a in [2 * pi * i / 18 for i in range(18)]]), (0.24, [(1.3 * (0.72 + 0.28 * cos(3 * a)) * cos(a - pi / 2), 1.3 * (0.72 + 0.28 * cos(3 * a)) * sin(a - pi / 2)) for a in [2 * pi * i / 18 for i in range(18)]])], exact=true) | move(0, 0, 3.78)
+hatB__Gold__trim = sweep(circle2d(0.05, segs=4), [(1.31 * (0.72 + 0.28 * cos(3 * 2 * pi * i / 18)) * cos(2 * pi * i / 18 - pi / 2), 1.31 * (0.72 + 0.28 * cos(3 * 2 * pi * i / 18)) * sin(2 * pi * i / 18 - pi / 2), 4.02) for i in range(18)], closed=true)
+hatB__Hat__crown = loft([(3.9, circle2d(0.62, segs=10)), (4.3, circle2d(0.54, segs=10)), (4.44, circle2d(0.36, segs=10))])
+hatB__Bone__skull = union([ball(0.2, 0.08, 0.19, 8, 5) | move(0, -0.62, 4.24), box(0.18, 0.1, 0.12) | move(0, -0.66, 4.04)])
+hatB__Red__feather = extrude2d([(0, 0), (0.3, 0.5), (0.74, 0.9), (1.2, 0.98), (0.98, 0.62), (0.58, 0.3), (0.16, -0.06)], -0.04, 0.04) | rot(90, 0, 60) | move(0.36, 0.2, 4.1)
+# щупальца
+def tent(a, r, l, w, ph) = sweep(circle2d(w, segs=5), [(r * cos(a), r * sin(a), 2.3), ((r + 0.12) * cos(a + 0.14 * ph), (r + 0.12) * sin(a + 0.14 * ph), 2.3 - l * 0.35), ((r - 0.06) * cos(a - 0.12 * ph), (r - 0.06) * sin(a - 0.12 * ph), 2.3 - l * 0.7), ((r + 0.14) * cos(a + 0.18 * ph), (r + 0.14) * sin(a + 0.18 * ph), 2.3 - l)], scales=[1, 0.85, 0.6, 0.15])
+tentA__Bell__a = union([tent(a, 1.12, 1.9, 0.15, p) for (a, p) in [(0.2, 1), (1.4, -1), (2.5, 1)]])
+tentB__BellD__b = union([tent(a, 0.98, 2.05, 0.17, p) for (a, p) in [(-0.4, 1), (0.8, 1), (1.95, -1), (3.4, 1)]])
+tentC__Bell__c = union([tent(a, 1.1, 1.7, 0.13, p) for (a, p) in [(-0.95, -1), (4.1, 1)]])
+tentC__Glow__orbs = union([ball(0.12, 0.12, 0.12, 6, 4) | move(1.16 * cos(a), 1.16 * sin(a), 0.62) for a in [-0.95, 4.1]])

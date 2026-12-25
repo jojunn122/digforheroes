@@ -194,6 +194,7 @@ roblox.implementMethod("Player", "LoadCharacter", function(p)
 end)
 roblox.implementMethod("PVInstance", "PivotTo", function(i, cf) i:FindFirstChild("HumanoidRootPart").CFrame = cf end)
 roblox.implementMethod("Humanoid", "GetState", function() return E.state or roblox.Enum.HumanoidStateType.Running end)
+roblox.implementMethod("Humanoid", "SetStateEnabled", function(i, st, on) E.states = E.states or {}; E.states[st.Name] = on end)
 roblox.implementMethod("RunService", "IsStudio", function() return E.studio ~= false end)
 roblox.implementMethod("DataStoreService", "GetDataStore", function() if E.noStore then error("must publish") end; return { GetAsync = function(_, k) return E.saved end, SetAsync = function(_, k, v) E.saved = deepcopy(v) end } end)
 roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function() return false end)
@@ -287,7 +288,7 @@ roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 end)
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
-	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 then return nil end
+	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 and not (rp.RespectCanCollide and math.abs(d.X) + math.abs(d.Z) > 0.05) then return nil end
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then
 		-- луч не прямо вниз: идём по нему шагами и ищем, где он ушёл под землю
 		if math.abs(d.X) + math.abs(d.Z) > 0.05 then
@@ -413,7 +414,7 @@ function E.step(dt)
 		if pos.Y < 1300 and pl then
 			local h = ws:Raycast(pos, V3.new(0, -200, 0), { FilterDescendantsInstances = { pl.Blocks } })
 			local floor = h and h.Position.Y + 3 or pos.Y
-			root.CFrame = CF.new(pos.X, math.max(floor, pos.Y - 50 * dt), pos.Z)
+			root.CFrame = root.CFrame.Rotation + V3.new(pos.X, math.max(floor, pos.Y - 50 * dt), pos.Z)
 		end
 		if not E.camFixed then ws.CurrentCamera.CFrame = CF.lookAt(root.CFrame.Position + V3.new(0, 14, 12), root.CFrame.Position) end
 	end

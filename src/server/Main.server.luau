@@ -15,6 +15,7 @@ local Npcs = require(Shared.Npcs)
 local Data = require(script.Parent.Data)
 local Mine = require(script.Parent.Mine)
 local Dungeon = require(script.Parent.Dungeon)
+local Foes = require(Shared.Foes)
 
 Players.CharacterAutoLoads = false
 
@@ -339,7 +340,7 @@ local function startDungeon(player, gate)
 	s.back = root.CFrame
 	s.gate = gate
 	s.dungeon = Dungeon.new({
-		player = player, slot = s.slot, hero = gate.hero, worldIdx = p.world, easy = p.cleared == 0,
+		player = player, slot = s.slot, hero = gate.hero, worldIdx = p.world, easy = p.cleared == 0, ease = Foes.Ramp[p.cleared],
 		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e),
 		send = function(...)
 			S2C:FireClient(player, ...)
@@ -355,6 +356,21 @@ local function startDungeon(player, gate)
 		end,
 		mend = function(left)
 			return Passives.mend(player, s, id, e, left)
+		end,
+		-- герой посреди скилла стоит и увернуться не может
+		braced = function()
+			return os.clock() < (s.still or 0)
+		end,
+		-- лужа чернил: сразу, не дожидаясь общей проверки скорости
+		slow = function(k)
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				local speed = Balance.WalkSpeed * (boosted(p, "speed") and Balance.SpeedBoost or 1) * (k or 1)
+				hum:SetAttribute("Speed", speed)
+				if os.clock() >= (s.still or 0) then
+					hum.WalkSpeed = speed
+				end
+			end
 		end,
 	})
 	player:SetAttribute("InDungeon", true)
@@ -399,6 +415,10 @@ boss = WorldBoss.new({
 			return false
 		end
 		return Passives.guard(player, s, current(p))
+	end,
+	braced = function(player)
+		local s = sessions[player]
+		return s ~= nil and os.clock() < (s.still or 0)
 	end,
 	mend = function(player, left)
 		local p, s = Data.get(player), sessions[player]
@@ -507,7 +527,8 @@ function H.hit(player, s, p, k)
 	local now = os.clock()
 	local id, e = current(p)
 	-- пока идёт катсцена, герой неуязвим, поэтому и бить не может
-	if not id or now < (s.hitAt or 0) or s.scene and now < (s.still or 0) then
+	-- то же, пока идёт любой скилл: анимация должна закончиться
+	if not id or now < (s.hitAt or 0) or now < (s.still or 0) then
 		return
 	end
 	s.hitAt = now + Config.HitCooldown * 0.85
@@ -625,6 +646,12 @@ function H.skill(player, s, p, i, target)
 			end
 		end
 	end
+	if sk.kind == "cyclone" and not arenaC then
+		-- герой едет к прицелу по земле и упирается в первый целый блок: торнадо встаёт там же
+		local base = shapes[1].a
+		local at = s.mine:walk(origin, Vector3.new(base.X, origin.Y, base.Z))
+		SkillShapes.shift(shapes, Vector3.new(at.X - base.X, 0, at.Z - base.Z))
+	end
 	if sk.kind == "bubbles" then
 		local mine, N = s.mine, Config.Grid
 		SkillShapes.trace(shapes, function(q)
@@ -648,6 +675,16 @@ function H.skill(player, s, p, i, target)
 		end)
 	end
 	local delay = SkillShapes.delay(sk.kind)
+	-- ГЕРОЙ ЗАНЯТ: пока удар не закончен, он стоит, не бьёт рукой и не начинает другой скилл. Долгие удары (Finale) ставят своё время ниже
+	local busy = SkillShapes.busy(sk.kind, shapes)
+	s.lock = now + busy - 0.1
+	if not SkillShapes.Walks[sk.kind] then
+		s.still = now + busy
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.WalkSpeed = 0
+		end
+	end
 	for _, other in Players:GetPlayers() do
 		S2C:FireClient(other, "fx", player.UserId, shapes, hero.element, sk.kind, delay, id, i)
 	end
@@ -710,7 +747,7 @@ function H.skill(player, s, p, i, target)
 		-- удар уже не отменить, поэтому до конца катсцены герой стоит на месте и неуязвим
 		local last = delay + SkillShapes.Finale[sk.kind]
 		local safe = last + (Balance.SceneSafe[sk.kind] or Balance.SafeAfter[sk.kind])
-		s.lock = now + last + 0.2
+		s.lock = now + busy
 		s.still = s.lock
 		s.scene = nil
 		if Balance.SceneSafe[sk.kind] then
@@ -1352,7 +1389,10 @@ RunService.Heartbeat:Connect(function(dt)
 						Data.touch(player)
 					end
 				end
-				local speed = Balance.WalkSpeed * (boosted(p, "speed") and Balance.SpeedBoost or 1)
+				local speed = Balance.WalkSpeed * (boosted(p, "speed") and Balance.SpeedBoost or 1) * (s.dungeon and s.dungeon.slow or 1)
+				if hum and hum:GetAttribute("Speed") ~= speed then
+					hum:SetAttribute("Speed", speed) -- с этой скоростью клиент отпускает героя после скилла
+				end
 				-- лужа ползёт быстрее, а с молотом в небе герой стоит
 				speed *= os.clock() < (s.crawl or 0) and Balance.CrawlSpeed or 1
 				speed *= s.ride and Balance.RideSpeed or 1

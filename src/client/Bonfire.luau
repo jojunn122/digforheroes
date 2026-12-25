@@ -961,12 +961,15 @@ return function(Fx, part, tween, Blade)
 			-- огненный разрез: нога рисует круг в сальто, потом рубит сверху вниз
 			task.delay(wind + 0.06, function()
 				if alive(rig) then
-					Inferno.arc({ cf = plane(feetPos + V(0, 5 * k, 0), dir), r = 3.4 * k, a0 = -1.2, a1 = 3.9, grow = 0.34, life = 0.72, thick = 1.15 * k })
+					-- герой летит к цели: огонь рисуем там, где он сейчас
+					local now = rig.feetAt or feetPos
+					Inferno.arc({ cf = plane(now + V(0, 5 * k, 0), dir), r = 3.4 * k, a0 = -1.2, a1 = 3.9, grow = 0.34, life = 0.72, thick = 1.15 * k })
 				end
 			end)
 			task.delay(fly - 0.02, function()
 				if alive(rig) then
-					Inferno.arc({ cf = plane(feetPos + dir * 1.2 * k + V(0, 2.6 * k, 0), dir), r = 5 * k, a0 = 2.2, a1 = -0.75, grow = 0.17, life = 0.6, thick = 2.1 * k })
+					local now = rig.feetAt and rig.feetAt + V(0, -1.6, 0) or feetPos
+					Inferno.arc({ cf = plane(now + dir * 1.2 * k + V(0, 2.6 * k, 0), dir), r = 5 * k, a0 = 2.2, a1 = -0.75, grow = 0.17, life = 0.6, thick = 2.1 * k })
 				end
 			end)
 			task.delay(wind + Shapes.FlipUp + Shapes.FlipDown + 0.5, function()

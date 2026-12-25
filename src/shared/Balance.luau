@@ -12,16 +12,17 @@ local B = {}
 B.HeroSkills = {
 	Bozzo = {
 		{ radius = 4, len = 32, mult = 3, cd = 4 }, -- Twin Spring Cannon
-		{ radius = 9, len = 14, mult = 5, cd = 11 }, -- Heel Quake
+		{ radius = 9, len = 22, mult = 5, cd = 11 }, -- Heel Quake
 	},
 	-- Bozzo бьёт по площади, Tazo сильнее по одной линии и вплотную
 	Tazo = {
 		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
-		{ radius = 4.5, len = 10, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
+		{ radius = 4.5, len = 20, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
-		{ radius = 4, len = 26, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
+		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит с разрезами
+		{ radius = 4, len = 26, dive = 0.7, mult = 3.8, cd = 4.5 }, -- Frostbite Lunge
 		{ radius = 9, mult = 5, cd = 10 }, -- Glacier Spikes
 		-- Lantern Wail. waves: r = доля радиуса, m = доля урона (в сумме 1), t = когда волна бьёт, секунды от начала крика
 		{ radius = 14, mult = 12.5, cd = 24, waves = { { r = 0.5, m = 0.25, t = 0.2 }, { r = 0.75, m = 0.33, t = 0.55 }, { r = 1, m = 0.42, t = 0.9 } } },
@@ -49,9 +50,9 @@ B.HeroSkills = {
 	Rukko = {
 		-- radius: удар пяткой, len: как далеко от себя, ticks: тиков пожара, burn: радиус пожара долей radius,
 		-- slamM, ringM: доли удара и кольца огня против одного тика
-		{ radius = 6, len = 8, ticks = 9, burn = 1.15, slamM = 4, ringM = 2, cap = 0.5, mult = 10.5, cd = 7 }, -- Falling Bonfire
+		{ radius = 6, len = 22, ticks = 9, burn = 1.15, slamM = 4, ringM = 2, cap = 0.5, mult = 10.5, cd = 7 }, -- Falling Bonfire
 		-- radius: торнадо вокруг себя, n: ударов за 2.5 с, pull: на сколько студов тянет мелкого моба за удар, bloom: радиус цветка долей radius
-		{ radius = 8, n = 10, pull = 1.2, bloom = 1.5, lastM = 4, cap = 0.45, mult = 10.5, cd = 12 }, -- Carnival Cyclone
+		{ radius = 8, len = 16, n = 10, pull = 1.2, bloom = 1.5, lastM = 4, cap = 0.45, mult = 10.5, cd = 12 }, -- Carnival Cyclone
 		-- radius: взрыв фаербола, big: радиус третьего, side: как далеко в стороны падают первые два, lastM: доля третьего, emberM: кольцо углей
 		{ radius = 5, len = 30, big = 7.5, side = 5.5, lastM = 3, emberM = 0.6, cap = 0.6, mult = 17, cd = 18 }, -- Three Suns
 	},
@@ -64,13 +65,13 @@ B.HeroSkills = {
 		-- radius: один кусок, n: сколько, spread: разброс вокруг прицела, last: радиус последнего, lastM: его доля, ticks: тиков от луж
 		{ radius = 4, n = 12, spread = 8, last = 6.5, lastM = 3, ticks = 5, pool = 2.6, cap = 0.45, mult = 16, cd = 18 }, -- Dozen Cinders
 		-- radius: удар молота, len: как далеко от себя, ringM: доля кольца, pools, pool, ticks: лужи в кратере
-		{ radius = 12, len = 9, slamM = 9, ringM = 3, pools = 7, pool = 4, ticks = 6, cap = 0.7, mult = 24, cd = 45 }, -- Worldforge
+		{ radius = 12, len = 16, slamM = 9, ringM = 3, pools = 7, pool = 4, ticks = 6, cap = 0.7, mult = 24, cd = 45 }, -- Worldforge
 	},
 	-- Selka: Legendary, как Brannok. mult на весь скилл, cap: доля скилла на одну цель
 	Selka = {
 		-- radius: удар в землю, cubes: сколько блоков по стороне квадрата берут первый и последний удар, len: как далеко от себя, n: сколько игл,
 		-- needle: радиус одной, slamM: доля удара, lastM: доля последней, большой
-		{ radius = 9, cubes = 3, len = 9, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
+		{ radius = 9, cubes = 3, len = 22, n = 14, needle = 2.8, slamM = 5, lastM = 4, cap = 0.5, mult = 10, cd = 7 }, -- Needle Tide
 		-- cubes: оба удара берут квадрат 3 на 3 блока, square: в данже, где блоков нет, это тоже квадрат. radius и boom: половина его стороны,
 		-- pull: на сколько студов тянет мелкого моба, boomM: доля падения куба против рывка
 		{ radius = 9, cubes = 3, square = true, len = 26, pull = 5, boom = 9, boomM = 3, cap = 0.8, mult = 8, cd = 11 }, -- Undertow Throw
@@ -78,7 +79,7 @@ B.HeroSkills = {
 		{ radius = 9, rise = 5, landM = 4, cap = 0.8, mult = 8, cd = 16 }, -- Drifting Skerry
 		-- radius: падение луны, len: как далеко от себя, step: радиус волны первого шага (каждая следующая шире на stepUp),
 		-- cutM, moonM, ringM: доли разреза, луны и волны против одного шага
-		{ radius = 17, len = 13, step = 9, stepUp = 4, cutM = 3, moonM = 14, ringM = 3, cap = 0.75, mult = 32, cd = 60 }, -- Moonfall
+		{ radius = 17, len = 24, step = 9, stepUp = 4, cutM = 3, moonM = 14, ringM = 3, cap = 0.75, mult = 32, cd = 60 }, -- Moonfall
 	},
 	-- Hodrek: Mythic, base 55 против 34 у Legendary. mult на весь скилл, cap: доля скилла на одну цель
 	Hodrek = {
@@ -89,12 +90,14 @@ B.HeroSkills = {
 		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз
 		{ radius = 16, wide = 1.75, lastM = 2.2, cap = 0.47, mult = 30, cd = 24 }, -- Deepquake
 		-- radius: место, где сошлись волны, len: как далеко от себя, side: откуда идёт каждая волна, n: сколько раз бьёт по пути, punchM, crashM: доли ударов по воздуху и столкновения
-		{ radius = 20, len = 12, side = 27, n = 6, punchM = 2, crashM = 12, cap = 0.75, mult = 34, cd = 70 }, -- Twin Leviathans
+		{ radius = 20, len = 22, side = 27, n = 6, punchM = 2, crashM = 12, cap = 0.75, mult = 34, cd = 70 }, -- Twin Leviathans
 	},
 }
 -- ПОЖАР (Falling Bonfire): max = сколько пожаров одного игрока горит сразу (старый гаснет),
 -- gap = одна цель горит не чаще раза в столько секунд, даже если пожары перекрылись
 B.Burn = { max = 2, gap = 0.4 }
+-- пока герой делает скилл, он стоит и не может увернуться: урон по нему в столько раз меньше
+B.CastGuard = 0.25
 -- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
 B.CrawlSpeed = 1.6
 B.ForgeSafe = 1.8
@@ -133,8 +136,9 @@ function B.rawHp(world, y)
 end
 
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет, поэтому это чистая длина мира:
--- хочешь мир длиннее, увеличь его число. Первые ToughFrom метров первого мира обычные, к ToughFull метрам множитель полный.
-B.Tough = { 3.4, 6, 6.5, 10, 8 }
+-- хочешь мир длиннее, увеличь его число. 2026-12-25 уменьшены в 1.35 раза: герой стоит весь скилл и рукой в это время не копает,
+-- время копки осталось прежним. Первые ToughFrom метров первого мира обычные, к ToughFull метрам множитель полный.
+B.Tough = { 2.5, 4.4, 4.8, 7.4, 5.9 }
 B.ToughFrom = 5
 B.ToughFull = 40
 
@@ -187,9 +191,9 @@ end
 
 -- СКИЛЛЫ ПРОТИВ БЛОКОВ. У редких героев скиллы огромные и ломают десятки блоков за раз, поэтому по породе они бьют слабее (доля урона по редкости).
 -- По мобам и боссам урон полный, удар рукой тоже полный
-B.Dig = { 1, 1, 1, 1, 0.58, 0.29, 0.27, 0.25, 0.24 }
+B.Dig = { 1, 1, 1, 1, 0.64, 0.29, 0.27, 0.25, 0.24 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Selka = 0.46, Hodrek = 0.21 }
+B.DigHero = { Selka = 0.52, Hodrek = 0.29 }
 function B.digDamage(id, entry, i)
 	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity])
 end
