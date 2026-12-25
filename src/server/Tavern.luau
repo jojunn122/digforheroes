@@ -223,7 +223,10 @@ function Tavern.build(parent, swaps)
 			add(q, V(4.6, 1, 4.6), FLOOR * CF(0.9, 30.6, 1.4), "F4F8FC", M.Snow)
 			add(q, V(3, 3, 3), FLOOR * CF(1.1, 32.2, 1.4) * A(0, 0, -0.25), "E0303A", M.Fabric)
 		end)
-		tree(f, Layout.face(52, 25, true, 0.4))
+		local pine = Layout.face(52, 25.5, true, 0.45)
+		Props.swap(swaps, "pine1", pine, 1, function(q)
+			tree(q, pine)
+		end)
 	end
 	local booths = Instance.new("Folder")
 	booths.Name = "Booths"

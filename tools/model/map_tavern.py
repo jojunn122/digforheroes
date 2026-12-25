@@ -327,6 +327,43 @@ q = rot(-0.1, 0, -0.2)
 f.rows([[T0 + q @ vec(cos(a) * u * (1 + 0.05 * sin(a * 9)), h, sin(a) * u * (1 + 0.05 * sin(a * 9))) for a in (j / 18 * TAU for j in range(18))] for u, h in ((2.1, -0.5), (2.7, -0.35), (2.8, 0.2), (2.5, 0.6), (2.0, 0.6))], "Snowy", flip=True)
 f.ball(way[-1] - UP * 0.4, 0.85, "Snowy", 1, 0.1)
 
+# ёлка с подарками, тоже праздничная
+PAINTS.update({"Pine": ("3FAE58", "0E4A34"), "PineB": ("55C268", "15593A")})
+f = form("MapRoofMesh", "pine1", reach=3.0)
+f.lathe([(0.55, -0.1), (0.42, 1.6)], 7, "Dark")
+f.lathe([(1.0, -0.05), (1.25, 0.9), (1.1, 0.9)], 10, "Red", caps=False); f.lathe([(1.22, 0.62), (1.32, 0.76), (1.24, 0.92)], 10, "Gold", caps=False)
+g = random.Random(12)
+for i in range(5):                                          # ярусы с зубчатым краем, на концах снег
+    w, y, h, n = 2.9 - i * 0.5, 1.5 + i * 1.35, 2.3 - i * 0.14, 16 - i * 2
+    rim = [pol((j + i * 0.5) / n * 360, w * (1.0 if j % 2 else 0.74), y + (-0.22 if j % 2 else 0.12)) for j in range(n)]
+    mid = [pol((j + i * 0.5) / n * 360, w * (0.56 if j % 2 else 0.44), y + h * 0.42) for j in range(n)]
+    top = vec(0, y + h, 0)
+    for j in range(n):
+        k = (j + 1) % n
+        f.quad(rim[j], mid[j], mid[k], rim[k], "Pine" if j % 4 < 2 else "PineB")
+        f.tri(mid[j], top, mid[k], "PineB" if j % 4 < 2 else "Pine")
+        f.tri(rim[j], rim[k], vec(0, y + 0.3, 0), "Pine")
+        if j % 2:
+            a, b = mix(rim[j], rim[j - 1], 0.45) + UP * 0.08, mix(rim[j], rim[k], 0.45) + UP * 0.08
+            c = mix(rim[j], mid[j], 0.5) + UP * 0.12
+            f.tri(rim[j] + UP * 0.05, a, c, "Snowy", True); f.tri(rim[j] + UP * 0.05, c, b, "Snowy", True)
+    for j in range(1, n, 4 if i % 2 else 2):                # шары на концах веток
+        if (j + i) % 3:
+            f.ball(rim[j] - UP * 0.2, 0.26 - i * 0.015, ("Red", "Gold", "GemB", "Violet")[(j // 2 + i) % 4], 1)
+line = [pol(t * 360 * 3.4, mix(2.45, 0.5, t), mix(1.95, 7.9, t)) for t in (i / 44 for i in range(45))]
+f.tube(line, 0.08, 4, "Gold")                               # мишура
+S0 = vec(0, 9.55, 0)
+for s in (-1, 1):
+    pts = [S0 + vec(sin(i * pi / 5) * (0.85 if i % 2 == 0 else 0.36), cos(i * pi / 5) * (0.85 if i % 2 == 0 else 0.36), 0) for i in range(10)]
+    for i in range(10):
+        f.tri(S0 + vec(0, 0, s * 0.26), pts[i], pts[(i + 1) % 10], "Yolk", True)
+for x, z, w, h, t, a, b in ((-2.9, -1.4, 1.6, 1.4, 0.4, "Red", "Gold"), (2.7, -1.6, 1.3, 1.7, -0.3, "Navy", "Cream"), (-1.5, -3.0, 1.1, 0.9, 0.9, "Violet", "Yolk"), (1.0, -3.0, 1.5, 0.8, 0.1, "Teal", "Red")):
+    c, m = vec(x, h / 2, z), rot(0, t)                      # подарки с бантами
+    f.box(c, (w, h, w), a, m); f.box(c + UP * (h / 2 - 0.12), (w + 0.12, 0.28, w + 0.12), a, m)
+    f.box(c, (w + 0.16, h + 0.06, 0.26), b, m); f.box(c, (0.26, h + 0.06, w + 0.16), b, m)
+    for s in (-1, 1):
+        f.tube([c + UP * (h / 2 + 0.03), c + m @ vec(s * 0.42, h / 2 + 0.5, 0), c + m @ vec(s * 0.6, h / 2 + 0.16, 0), c + UP * (h / 2 + 0.03)], [0.08, 0.13, 0.12, 0.06], 4, b)
+
 # ============================================================= МЕСТА NPC
 def stall(name, cloth, back=True):
     """общее: задняя стена из досок, боковые борта, рама вывески"""
