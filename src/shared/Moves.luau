@@ -25,6 +25,10 @@ return function(Rig)
 		over = function(u) local k = u - 1; return 1 + 2.6 * k ^ 3 + 1.6 * k * k end,
 		hold = function(u) return u end,
 		lin = function(u) return u end,
+		-- хлыст: мягко сорвался, почти весь путь за первую четверть, потом долго и плавно тормозит. Удар и выход одним движением, без остановки
+		whip = function(u) local g = math.min(1, u / 0.12); return (1 - (1 - u) ^ 5) * g * g * (3 - 2 * g) end,
+		-- очень мягко: ни рывка в начале, ни в конце
+		glide = function(u) return u * u * u * (u * (6 * u - 15) + 10) end,
 	}
 	Moves.EASE = EASE
 

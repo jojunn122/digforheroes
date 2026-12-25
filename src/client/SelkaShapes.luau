@@ -339,31 +339,37 @@ function recipes.valley()
 end
 
 -- БАЗАЛЬТ: пучок шестигранных столбов ступенями, как у настоящего. Высота около 1, ширина около 1
+local HEX = 0.115
+local function bunch(v)
+	local r = Random.new(50 + v)
+	local list = {}
+	for i = -4, 4 do
+		for j = -4, 4 do
+			local x, z = (i + (j % 2) * 0.5) * HEX * 1.76, j * HEX * 1.53
+			local d = math.sqrt(x * x + z * z)
+			if d < 0.5 + r:NextNumber(-0.06, 0.06) then
+				local h = max(0.12, (1 - d * 1.35) * 0.95 + r:NextNumber(-0.16, 0.16))
+				local low, high, lean = {}, {}, V(r:NextNumber(-0.02, 0.02), 0, r:NextNumber(-0.02, 0.02))
+				local slope = V(r:NextNumber(-0.25, 0.25), 0, r:NextNumber(-0.25, 0.25))
+				for k = 6, 1, -1 do
+					local a = k / 6 * TAU + 0.52
+					local p = V(cos(a), 0, sin(a)) * HEX * 0.985
+					table.insert(low, V(x, -0.08, z) + p)
+					table.insert(high, V(x, h + p:Dot(slope), z) + p + lean)
+				end
+				table.insert(list, { low = low, high = high, shade = r:NextNumber(0.62, 0.8), x = x, z = z, h = h })
+			end
+		end
+	end
+	return list
+end
 for v = 1, 4 do
 	recipes["basalt" .. v] = function()
-		local r = Random.new(50 + v)
 		local tris, boxes = {}, {}
-		local R = 0.115
-		for i = -4, 4 do
-			for j = -4, 4 do
-				local x, z = (i + (j % 2) * 0.5) * R * 1.76, j * R * 1.53
-				local d = math.sqrt(x * x + z * z)
-				if d < 0.5 + r:NextNumber(-0.06, 0.06) then
-					local h = max(0.12, (1 - d * 1.35) * 0.95 + r:NextNumber(-0.16, 0.16))
-					local low, high, lean = {}, {}, V(r:NextNumber(-0.02, 0.02), 0, r:NextNumber(-0.02, 0.02))
-					local slope = V(r:NextNumber(-0.25, 0.25), 0, r:NextNumber(-0.25, 0.25))
-					for k = 6, 1, -1 do
-						local a = k / 6 * TAU + 0.52
-						local p = V(cos(a), 0, sin(a)) * R * 0.985
-						table.insert(low, V(x, -0.08, z) + p)
-						table.insert(high, V(x, h + p:Dot(slope), z) + p + lean)
-					end
-					local s = r:NextNumber(0.62, 0.8)
-					wall(tris, low, high, s)
-					fan(tris, high, 1)
-					table.insert(boxes, { CF(x, h / 2, z) * ANG(0, 0, PI / 2), V(h, R * 1.9, R * 1.9), CYL })
-				end
-			end
+		for _, o in bunch(v) do
+			wall(tris, o.low, o.high, o.shade)
+			fan(tris, o.high, 1)
+			table.insert(boxes, { CF(o.x, o.h / 2, o.z) * ANG(0, 0, PI / 2), V(o.h, HEX * 1.9, HEX * 1.9), CYL })
 		end
 		-- без сеток хватит самых высоких столбов, зато потолще
 		table.sort(boxes, function(a, b)
@@ -373,13 +379,86 @@ for v = 1, 4 do
 			boxes[i] = nil
 		end
 		for _, b in boxes do
-			b[2] = V(b[2].X, R * 3, R * 3)
+			b[2] = V(b[2].X, HEX * 3, HEX * 3)
 		end
 		return { tris = tris, boxes = boxes }
 	end
 end
 
 -- ТЁСАНЫЕ КАМНИ
+-- где стоят столбы: x, z, ширина, высота. Середина открыта: и вперёд, и назад
+Shapes.spots = {
+	{ -51, -22, 34, 42 }, { -56, 12, 30, 34 }, { -50, 40, 26, 30 }, { -72, -58, 38, 58 }, { -84, -8, 40, 60 }, { -78, 44, 38, 52 }, { -62, -94, 34, 44 }, { -110, -110, 52, 84 }, { -116, 20, 52, 78 },
+	{ 52, -4, 32, 40 }, { 54, 26, 28, 30 }, { 82, -18, 32, 36 }, { 84, -70, 38, 40 }, { 86, 14, 40, 58 }, { 74, 52, 36, 46 }, { 130, -40, 50, 60 }, { 118, 60, 50, 76 },
+	{ -34, 78, 26, 26 }, { 38, 84, 28, 32 }, { -58, 104, 40, 50 }, { 66, 112, 42, 54 }, { 146, -120, 50, 60 },
+}
+-- РАЗРЕЗ: взмах рассёк столбы по обе стороны долины. low<i> пень, top<i> то, что съедет, seam<i> светящийся шов между ними.
+-- Срез косой, вниз и наружу: верхушки уезжают от середины и не закрывают героя. sliced[i] = { n: наклон, at: точка на срезе }
+Shapes.sliced = {}
+for i, o in Shapes.spots do
+	local lean, mid = V(o[1] < 0 and -0.42 or 0.42, 1, 0).Unit, V(o[1], min(26, max(9, o[4] * 0.4)), o[2])
+	-- та же плоскость в осях самого столба
+	local size, turn, at = V(o[3], o[4], o[3]), ANG(0, i * 1.7, 0), V(o[1], -2, o[2])
+	local n = turn:VectorToObjectSpace(lean) * size
+	local d = lean:Dot(mid - at)
+	local top = 0
+	for _, q in bunch(i % 4 + 1) do
+		top = max(top, V(q.x, q.h, q.z):Dot(n) - d)
+	end
+	-- слишком дальние не режем: их не видно. Верхушка тоньше 4 студов не считается
+	if top > 4 and V(o[1], 0, o[2]).Magnitude < 125 then
+		Shapes.sliced[i] = { n = lean, at = mid }
+		local function side(keep)
+			local tris = {}
+			for _, q in bunch(i % 4 + 1) do
+				local faces = { q.high }
+				for k = 1, 6 do
+					local j = k % 6 + 1
+					table.insert(faces, { q.low[k], q.low[j], q.high[j], q.high[k] })
+				end
+				for _, f in cut(faces, n * keep, d * keep) do
+					local flat = true
+					for _, c in f do
+						flat = flat and abs(c:Dot(n) - d) < 1e-2
+					end
+					fan(tris, f, (flat or f == q.high) and 1 or q.shade)
+				end
+			end
+			return { tris = tris, boxes = { { CF(0, 0.3, 0), V(0.6, 0.6, 0.6) } } }
+		end
+		recipes["low" .. i] = function()
+			return side(1)
+		end
+		recipes["top" .. i] = function()
+			return side(-1)
+		end
+		recipes["seam" .. i] = function()
+			local tris = {}
+			for _, q in bunch(i % 4 + 1) do
+				local rim, hit = {}, true
+				for k = 1, 6 do
+					local a, b = q.low[k], q.high[k]
+					local da, db = a:Dot(n) - d, b:Dot(n) - d
+					hit = hit and da < 0 and db > 0
+					rim[k] = hit and a:Lerp(b, da / (da - db)) or a
+				end
+				if hit then
+					local mid, up = V(0, 0, 0), V(0, 0.32 / o[4], 0)
+					for _, c in rim do
+						mid += c / 6
+					end
+					local low, high = {}, {}
+					for k, c in rim do
+						local wide = mid + (c - mid) * 1.05
+						low[k], high[k] = wide - up, wide + up
+					end
+					wall(tris, low, high)
+				end
+			end
+			return { tris = tris, boxes = { { CF(0, 0.3, 0), V(0.6, 0.02, 0.6) } } }
+		end
+	end
+end
 for i = 1, 5 do
 	recipes["rock" .. i] = function()
 		return stone(80 + i, V(1, 0.6 + 0.09 * i, 0.8 + 0.05 * i), 13, 0.3)
@@ -445,6 +524,57 @@ local function sweep(from, till, fat, thick, seed)
 	fan(tris, { rows[1][4], rows[1][3], rows[1][2], rows[1][1] })
 	fan(tris, rows[n + 1])
 	return { tris = tris, boxes = boxes }
+end
+-- МАЗОК: тот же взмах, но нарисован по стадиям, как в мультфильме. Голова дуги бежит вперёд, хвост рвётся на волоски и догоняет её.
+-- Слои: e раскалённый край снаружи, m середина, d тёмный след внутри. 14 стадий, сцена листает их и между ними плавно ведёт размер
+Shapes.STROKE = 14
+do
+	local A0, A1, FAT, ALL = -2.95, 2.5, 0.6, 9
+	local r = Random.new(77)
+	local late, thin, wave = {}, {}, {}
+	for j = 1, ALL do
+		-- у каждого волоска свой хвост: наружные держатся дольше
+		late[j], thin[j], wave[j] = 0.12 + 0.3 * r:NextNumber() * (1.15 - j / ALL) + (j == 1 and 0.1 or 0), r:NextNumber(0.45, 0.95), r:NextNumber(0, TAU)
+	end
+	for stage = 1, Shapes.STROKE do
+		local s = (stage - 0.4) / Shapes.STROKE
+		local head = A0 + (A1 - A0) * (1 - (1 - min(1, s / 0.5)) ^ 2.4)
+		for layer, o in { e = { 1, 1 }, m = { 2, 6 }, d = { 7, 9 } } do
+			recipes["stroke_" .. layer .. stage] = function()
+				local tris = {}
+				for j = o[1], o[2] do
+					local tail = A0 + (A1 - A0) * max(0, (s - late[j]) / (1.04 - late[j])) ^ 1.5
+					if head - tail > 0.08 then
+						local n = math.ceil((head - tail) / (A1 - A0) * 38) + 3
+						local gone = max(0, (s - 0.2) / 0.8)
+						local rows = {}
+						for i = 0, n do
+							local u = i / n
+							local a = tail + (head - tail) * u
+							-- ширина всей дуги в этом месте: у головы толще, оба конца острые
+							local all = FAT * u ^ 0.8 * (1 - u) ^ 0.3 * 1.5 * (1 - 0.45 * gone)
+							local w = all / ALL * (1 - thin[j] * gone ^ 0.8)
+							local mid = 1 - all * (j - 0.5) / ALL + 0.02 * gone * sin(a * 5 + wave[j])
+							local dir = V(sin(a), 0, -cos(a))
+							local h = max(0.001, w * 0.32 + 0.012 * u * (1 - u))
+							w = max(0.001, w)
+							-- соседние волоски чуть заходят друг на друга, пока дуга целая
+							local half = w * (0.5 + 0.12 * (1 - gone))
+							rows[i + 1] = { dir * (mid + half), dir * mid + V(0, h, 0), dir * (mid - half), dir * mid - V(0, h, 0) }
+						end
+						for i = 1, n do
+							wall(tris, rows[i], rows[i + 1])
+						end
+					end
+				end
+				if #tris == 0 then
+					-- хвост уже догнал голову: точка, чтобы сетка не была пустой
+					fan(tris, { V(0, 0, 0), V(0.001, 0, 0), V(0, 0.001, 0.001) })
+				end
+				return { tris = tris, boxes = { { CF(0, 0, -1), V(0.1, 0.02, 0.1) } } }
+			end
+		end
+	end
 end
 function recipes.slash()
 	return sweep(-2.7, 2.35, 0.44, 0.11, 1)
@@ -668,6 +798,48 @@ for name, C in {
 		end
 		return { tris = tris, boxes = { { CF(0, 60, 0), V(W, H, 1) } } }
 	end
+end
+
+-- ТУШЬ для ударных кадров: мазок кистью вдоль Y длиной 1, начало толстое, конец расходится на волоски
+for v = 1, 4 do
+	recipes["brush" .. v] = function()
+		local r = Random.new(500 + v)
+		local tris, m = {}, 6
+		for j = 1, m do
+			local x0 = ((j - 0.5) / m - 0.5) * 0.17
+			local from, len = r:NextNumber(0, 0.07), r:NextNumber(0.55, 1)
+			local drift, w = r:NextNumber(-0.02, 0.02), 0.17 / m
+			ribbon(tris, function(u)
+				local y = from + (len - from) * u
+				return x0 * (1 - 0.75 * y) + drift * u * u, y
+			end, function(u)
+				return w * (0.72 - 0.1 * u) * (u < 0.08 and (u / 0.08) ^ 0.5 or 1) * (1 - max(0, (u - 0.35) / 0.65) ^ 1.6)
+			end, 0.3, 9)
+		end
+		-- капли туши, сорвались с конца
+		for i = 1, 3 do
+			local x, y, z = r:NextNumber(-0.05, 0.05), r:NextNumber(0.8, 1.08), r:NextNumber(0.006, 0.014)
+			ribbon(tris, function(u)
+				return x, y + z * 5 * u
+			end, function(u)
+				return z * sin(PI * min(1, 0.1 + u * 0.9)) ^ 0.7
+			end, 0.5, 5)
+		end
+		return { tris = tris, boxes = { { CF(0, 0.3, 0), V(0.13, 0.6, 0.05) }, { CF(0, 0.75, 0) * ANG(0, PI / 4, 0), V(0.07, 0.4, 0.05) } } }
+	end
+end
+-- корона туши: рваное кольцо с длинными брызгами наружу, дыра внутри под планету (радиус 1)
+function recipes.crown()
+	local r = Random.new(61)
+	local tris, inner, outer, n = {}, {}, {}, 84
+	for i = 1, n do
+		local a = i / n * TAU
+		local long = i % 2 == 0 and r:NextNumber(1.18, 1.5) + (i % 6 == 0 and r:NextNumber(0.3, 0.9) or 0) or r:NextNumber(1.06, 1.14)
+		inner[i], outer[i] = V(cos(a), sin(a), 0) * (0.97 + 0.025 * sin(a * 7)), V(cos(a), sin(a), i % 2 * 0.04) * long
+	end
+	wall(tris, inner, outer)
+	wall(tris, outer, inner)
+	return { tris = tris, boxes = { { CF(), V(0.1, 0.1, 0.1) } } }
 end
 
 -- осколок неба: плоский острый кусок

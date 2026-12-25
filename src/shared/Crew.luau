@@ -961,13 +961,13 @@ return function(Rig, tools)
 		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.4), V(0, 0, -z), "FFFFFF", "8A3CF0", 0.18)
 		self.robeA = { F = 0, B = 0 }
 	end
-	-- насколько руки уже на мече: тянутся за 0.16 с до того, как он появился в ножнах, и отпускают быстро
+	-- насколько руки уже на мече: тянутся за 0.16 с (или one[4]) до того, как он появился в ножнах, и отпускают быстро
 	function Rig:iaiWeight(d)
 		local best = 0
 		local h = d and d.keys.hold
 		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
 			if one[3] == "iai" then
-				best = math.max(best, (one[1] <= 0 and 1 or ss(one[1] - 0.16, one[1], d.t)) * (1 - ss(one[2] - 0.03, one[2] + 0.09, d.t)))
+				best = math.max(best, (one[1] <= 0 and 1 or ss(one[1] - (one[4] or 0.16), one[1], d.t)) * (1 - ss(one[2] - 0.03, one[2] + 0.09, d.t)))
 			end
 		end
 		return best
@@ -978,6 +978,13 @@ return function(Rig, tools)
 		if self.held == "iai" then
 			-- клинок лежит в ножнах: смотрит туда же, куда они, рукоять в правой ладони
 			J.handR = CF(J.handR.Position) * J.handL.Rotation
+		elseif d and self.held == "draw" then
+			-- окно с one[4]: клинок доворачивается к ножнам заранее, пока рука тянется, и не прыгает в них
+			for _, one in type(d.keys.hold) == "table" and d.keys.hold or {} do
+				if type(one) == "table" and one[4] and d.t < one[1] and d.t > one[1] - one[4] * 0.55 then
+					J.handR = CF(J.handR.Position) * J.handR.Rotation:Lerp(J.handL.Rotation, ss(one[1] - one[4] * 0.55, one[1], d.t))
+				end
+			end
 		end
 		-- полы халата идут за коленями: передняя за той ногой, что впереди, задняя за той, что сзади
 		local pel = J.pelvis
