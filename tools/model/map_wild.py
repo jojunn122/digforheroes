@@ -89,7 +89,7 @@ f, g = form(FILE, "obelisk1", reach=2.5), form(FILE, "obelisk1glow", reach=1.0, 
 f.box((0, 0.3, 0), (5.0, 1.2, 5.0), "NightB", cut=0.2); f.box((0, 1.2, 0), (3.9, 0.9, 3.9), "Night", cut=0.2)
 tw = lambda y: rot(0, y * 0.045, 0)
 sq = lambda y, w: [vec(0, y, 0) + tw(y) @ vec(a * w, 0, b * w) for a, b in ((1, 0.72), (0.72, 1), (-0.72, 1), (-1, 0.72), (-1, -0.72), (-0.72, -1), (0.72, -1), (1, -0.72))]
-f.rows([sq(y, w) for y, w in ((1.4, 1.5), (4.4, 1.28), (4.6, 1.42), (7.6, 1.2), (7.8, 1.34), (10.8, 1.1), (11.2, 1.3), (12.6, 0.4))], lambda i, j: ("Night", "NightB")[(i + j) % 2])
+f.rows([sq(y, w) for y, w in ((1.4, 1.5), (4.4, 1.28), (4.6, 1.42), (7.6, 1.2), (7.8, 1.34), (10.8, 1.1), (11.2, 1.3), (12.6, 0.4))], lambda i, j: ("Night", "NightB")[(i + j) % 2], flip=True)
 for i in range(3):
     for j in range(4):
         y = 2.9 + i * 3.2

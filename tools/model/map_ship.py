@@ -90,10 +90,10 @@ for i in range(N + 1):
     r = 2.5 * (1 - t) ** 0.85 + 0.02
     # ряды закручены ровно на одну грань, поэтому полосы идут чистой спиралью
     rows.append([B0 + bx @ vec(1.0 + t * 9.6, cos(a) * r * k, sin(a) * r * k) for a, k in (((j + i) / 14 * TAU, 1 + 0.17 * max(0, cos((j - 1) / 14 * TAU * 2)) ** 2 * (1 if i else 0)) for j in range(14))])
-f.rows(rows, lambda i, j: "Gold" if j % 7 < 3 else "Iron", flip=True)
+f.rows(rows, lambda i, j: "Gold" if j % 7 < 3 else "Iron")
 for a, b, r in ((-1.8, 0.2, 2.2), (0.1, 1.15, 2.95)):
     rows = [[B0 + bx @ vec(x, cos(q) * k, sin(q) * k) for q in (j / 14 * TAU for j in range(14))] for x, k in ((a, r * 0.86), (a + 0.2, r), (b - 0.2, r), (b, r * 0.86))]
-    f.rows(rows, "Red" if r < 2.5 else "GoldD", flip=True)
+    f.rows(rows, "Red" if r < 2.5 else "GoldD")
 for j in range(10):
     q = j / 10 * TAU
     f.ball(B0 + bx @ vec(0.62, cos(q) * 2.98, sin(q) * 2.98), 0.3, "Gold", 0)

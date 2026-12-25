@@ -58,7 +58,7 @@ class Form:
 
     def rows(s, rows, paint, caps=True, close=True, both=False, flip=False):
         """ряды точек -> стенка. close: ряд замкнут в кольцо. paint: краска или функция (ряд, номер)"""
-        n = len(rows[0])
+        n, first = len(rows[0]), len(s.f)
         pick = paint if callable(paint) else lambda i, j: paint
         for i in range(len(rows) - 1):
             a, b = rows[i], rows[i + 1]
@@ -73,6 +73,10 @@ class Form:
                 for j in range(n):
                     k = (j + 1) % n
                     s.tri(mid, *((r[j], r[k]) if t else (r[k], r[j])), pick(i, j))
+            # замкнутое тело: объём с минусом значит, что грани смотрят внутрь, и в игре будет видно изнанку
+            c = np.array([[s.v[i] for i in q[:3]] for q in s.f[first:]])
+            if len(c) and not both and np.einsum("ij,ij->i", c[:, 0], np.cross(c[:, 1], c[:, 2])).sum() < -1e-3:
+                raise ValueError(f"{s.name}: грани вывернуты внутрь, поменяй flip")
 
     def tube(s, path, rad, n, paint, caps=True, turn=0.0, flat=1.0):
         path = [np.asarray(p, dtype=float) for p in path]
