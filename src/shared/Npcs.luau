@@ -23,8 +23,19 @@ Npcs.List = {
 		lines = { "Fresh potions! Shiny hats! Purr-fect prices!", "Coins for treasure, treasure for coins!", "Looking sharp? Look sharper, meow!" },
 	},
 }
+-- Мастер чернил: красит обводку Iron Will. Стоит не в таверне, а в своём шатре на площади (server/InkDen): r стадов от центра,
+-- лицом к таверне
+Npcs.Ink = {
+	id = "inker", hex = "C77BFF", name = "Ink Master", sub = "Will Colors", panel = "ink", at = 135, r = 43, color = Color3.fromHex("C77BFF"),
+	colors = { Color3.fromHex("2BE0FF"), Color3.fromHex("FF8AD0") },
+	look = { mesh = "InkerMesh", crew = "inker", hair = "none", hc = "6E42C4", skin = "9A6BE8", top = "5A3E34", bot = "33405E", acc = "2BE0FF" },
+	lines = { "Black is only the base. Pick your glow!", "Eight arms, a million colors!", "Hold still... this ink never fades!" },
+}
+-- все NPC порта: трое в таверне и мастер чернил
+Npcs.All = table.clone(Npcs.List)
+table.insert(Npcs.All, Npcs.Ink)
 Npcs.ById = {}
-for _, n in Npcs.List do
+for _, n in Npcs.All do
 	Npcs.ById[n.id] = n
 end
 
@@ -32,6 +43,9 @@ end
 -- над землёй, STEP: помост за прилавком, SIZE: NPC чуть крупнее игрока
 Npcs.R, Npcs.DECK, Npcs.STEP, Npcs.SIZE = 14, 1, 0.6, 1.25
 function Npcs.feet(npc)
+	if npc.r then
+		return Layout.face(npc.at, npc.r, false, Npcs.STEP)
+	end
 	return Layout.face(npc.at, Npcs.R, true, Npcs.DECK + Npcs.STEP)
 end
 

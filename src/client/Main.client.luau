@@ -503,6 +503,11 @@ local function stepPlayers(dt, cam)
 		local loot = p:GetAttribute("Loot") or ""
 		local key = id and id .. loot .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
 		local r = rigs[p]
+		local ink = p:GetAttribute("WillColor")
+		if r and r.ink ~= ink then
+			r.ink = ink
+			Fx.Wills.tint(p.UserId, ink and Color3.fromHex(ink)) -- цвет обводки Iron Will
+		end
 		if r and (not root or r.hero ~= key) then
 			dropRig(p)
 			r = nil
@@ -700,6 +705,33 @@ local function stepLights(cam)
 	end
 end
 
+-- кулак над шатром мастера чернил светится твоим цветом Iron Will
+local fistLine
+local function stepFist(cam)
+	if fistLine and not fistLine.Parent then
+		fistLine = nil
+	end
+	local street = workspace:FindFirstChild("Street")
+	local swaps = street and street:FindFirstChild("Swaps")
+	local f = swaps and swaps:FindFirstChild("inkfist1")
+	local part = f and f:FindFirstChildWhichIsA("BasePart")
+	local close = part ~= nil and (part.CFrame.Position - cam.CFrame.Position).Magnitude < 150
+	if not close then
+		if fistLine then
+			fistLine.Enabled = false
+		end
+		return
+	end
+	if not fistLine then
+		fistLine = Instance.new("Highlight")
+		fistLine.FillTransparency, fistLine.DepthMode = 1, Enum.HighlightDepthMode.Occluded
+		fistLine.Parent = Fx.folder
+	end
+	fistLine.Enabled, fistLine.Adornee = true, part
+	fistLine.OutlineColor = Color3.fromHex(player:GetAttribute("WillColor") or Balance.Wills.iron.color)
+	fistLine.OutlineTransparency = 0.12 + 0.12 * math.sin(os.clock() * 2.4)
+end
+
 -- свой остров: зелёная рамка и стрелка. Видит только хозяин.
 local function markSigns()
 	local street = workspace:FindFirstChild("Street")
@@ -808,16 +840,12 @@ end
 
 local function addMob(info)
 	local hero = dungeon.hero
-	local boss = info.kind == "boss" or info.kind == "colossus" or info.kind == "morrow"
+	local boss = info.kind == "boss" or info.kind == "morrow"
 	local look
-	if info.kind == "colossus" then
-		look = { beast = "colossus", mesh = "ColossusMesh", colossus = true }
-	elseif info.kind == "morrow" then
+	if info.kind == "morrow" then
 		look = { beast = "morrow", mesh = "MorrowMesh" }
 	elseif info.kind == "mate" then
 		look = MATE
-	elseif info.kind == "crab" then
-		look = { beast = "crab", mesh = "CrabMesh", crab = true }
 	else
 		look = boss and hero.look or mobLook(info.kind, info.elite)
 	end
@@ -837,7 +865,7 @@ local function addMob(info)
 			if dungeon == here and here.boss == m then
 				local W = Balance.WB
 				if here.wb then
-					Ui.bossLook(nil, info.kind == "morrow" and "👑" or "🐙", here.bossColor, { W.Phase2, W.Phase3, W.Rage })
+					Ui.bossLook(nil, "👑", here.bossColor, { W.Phase2, W.Phase3, W.Rage })
 				else
 					Ui.bossLook(hero.id, nil, here.bossColor, here.easy and Boss.easyPhases or Boss.phases)
 				end
@@ -1201,10 +1229,10 @@ function on.dStart(info)
 			return rig
 		end)
 	else
-		dungeon.def = Balance.WBById[info.boss or "colossus"]
-		dungeon.colors = { Color3.fromHex("1FC7B6"), Color3.fromHex("FF8A7A") }
+		dungeon.def = Balance.WBById[info.boss]
+		dungeon.colors = { Color3.fromHex("FF2A3C"), Color3.fromHex("FFE0D2") } -- до первого wbPhase, дальше их ведёт Crimson
 		dungeon.bossName = (info.name or "World Boss"):upper()
-		dungeon.bossColor = Color3.fromHex(info.boss == "morrow" and "E3263F" or "1FC7B6")
+		dungeon.bossColor = Color3.fromHex("E3263F")
 		dungeon.barColor = dungeon.bossColor
 	end
 	Ui.dungeon(true)
@@ -1212,11 +1240,7 @@ function on.dStart(info)
 	Ui.dungeonHp(info.hp, info.hp, true)
 	if info.wb then
 		Ui.dungeonWave({ text = "WORLD BOSS" })
-		if info.boss == "morrow" then
-			Fx.Crimson.begin(dungeon) -- краски и небо дальше ведёт он
-		else
-			Fx.Fort.mood(Fx.Fort.MOODS.colossus[1])
-		end
+		Fx.Crimson.begin(dungeon) -- краски и небо дальше ведёт он
 	end
 	showTarget(nil)
 end
@@ -1356,6 +1380,11 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 		return
 	end
 	local stuns = m.stuns -- King's Will сорвал удар: дальше его не рисуем
+	if m.boss and name ~= "" then
+		-- удар начался: вместо прогноза настоящая красная зона
+		Fx.Wills.unsee()
+		Ui.foresee(nil)
+	end
 	if m.kind == "morrow" then
 		Fx.Crimson.warn(kind, shapes, delay, o)
 	else
@@ -1372,12 +1401,6 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 	end
 	if #shapes == 0 then
 		return m.rig:castSkill()
-	end
-	if d.wb and name ~= "" then
-		Fx.sound("warn")
-	end
-	if kind == "meteor" then
-		Fx.fall(shapes[1].a, shapes[1].r, Heroes.Elements[element], delay)
 	end
 	local anim = d.hero and Anim[kind]
 	local wind = Shapes.bossWind(kind)
@@ -1437,8 +1460,14 @@ function on.will(who, id, info)
 			m.gone, m.fly, m.lock = true, nil, nil -- начатый удар не дорисовываем
 			Fx.unwarn(m.zone)
 			m.held = os.clock() + info.stun
-			if m.boss then
+			if m.kind == "morrow" then
+				Fx.Crimson.halt(m, info.stun)
+			elseif m.boss then
 				m.rig:show("dizzy", info.stun)
+			end
+			if m.boss then
+				Fx.Wills.unsee()
+				Ui.foresee(nil)
 			end
 			task.delay(info.stun, function()
 				-- второй игрок мог заморозить его ещё раз
@@ -1456,11 +1485,20 @@ function on.willOff(who, id)
 		Ui.willLeft(id)
 	end
 end
-function on.willDodge(who, left)
+-- from, to: сервер перенёс героя из-под удара (Seer's Will)
+function on.willDodge(who, left, from, to)
 	local get, rigOf = getters(who)
-	Fx.Wills.dodge(who, left, get, rigOf)
+	Fx.Wills.dodge(who, left, get, rigOf, from, to, who == player.UserId)
 	if who == player.UserId then
 		Ui.willLeft("seer", left)
+	end
+end
+-- у меня включена Seer's Will: босс ещё не замахнулся, а я уже вижу, куда он ударит
+function on.foresee(info)
+	local m = dungeon and dungeon.mobs[info.id]
+	if m then
+		Fx.Wills.foresee(info, m)
+		Ui.foresee(info.name, info.left)
 	end
 end
 function on.willCd(id, cd, time)
@@ -1527,7 +1565,6 @@ function on.wbAid(who, k, left, n)
 end
 
 -- мировой босс
-local inkFrame
 -- silent: игрок только вошёл в идущий бой, показать без рёва
 function on.wbPhase(phase, rage, silent)
 	if not dungeon or not dungeon.wb then
@@ -1537,32 +1574,15 @@ function on.wbPhase(phase, rage, silent)
 	dungeon.phase = phase
 	dungeon.rage = rage
 	local def = dungeon.def
-	if def and def.phases then
-		-- у босса с именами фаз: своё название на экране, рёв и цвета рисует его модуль
-		Fx.Crimson.phase(phase, rage, silent)
-		local text = rage and def.rageText or def.phases[phase]
-		Ui.dungeonWave({ text = text })
-		if dungeon.boss then
-			Ui.bossBar(dungeon.bossName, dungeon.boss.hp, dungeon.boss.max, dungeon.barColor)
-		end
-		if not silent and (changed or rage) then
-			Ui.toast(text, dungeon.bossColor)
-		end
-		return
-	end
-	local red = Color3.fromRGB(255, 50, 40)
-	Fx.Fort.mood(Fx.Fort.MOODS.colossus[rage and 4 or phase])
+	-- название фазы на экране, рёв и цвета рисует модуль босса
+	Fx.Crimson.phase(phase, rage, silent)
+	local text = rage and def.rageText or def.phases[phase]
+	Ui.dungeonWave({ text = text })
 	if dungeon.boss then
-		dungeon.boss.rig:setCracks(phase == 3 and red or dungeon.colors[1])
+		Ui.bossBar(dungeon.bossName, dungeon.boss.hp, dungeon.boss.max, dungeon.barColor)
 	end
-	Ui.dungeonWave({ text = rage and "RAGE!" or "PHASE " .. phase .. " / 3" })
-	if rage then
-		Ui.toast("The Colossus is enraged! Debris is falling!", "bad")
-		Fx.sound("roar", 0.8)
-	elseif changed and phase > 1 then
-		Ui.toast("PHASE " .. phase .. "! Faster attacks!", "bad")
-		Fx.sound("roar")
-		Fx.addShake(1)
+	if not silent and (changed or rage) then
+		Ui.toast(text, dungeon.bossColor)
 	end
 end
 -- команда жива: король под куполом
@@ -1576,7 +1596,7 @@ end
 function on.wbEnd(coins, share, survived, id)
 	Fx.sound("win")
 	afterScene(function()
-		Ui.toast((Balance.WBById[id or "colossus"].short:upper()) .. " DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
+		Ui.toast((Balance.WBById[id].short:upper()) .. " DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
 	end)
 end
 -- удар отбросил или подтянул игрока
@@ -1586,27 +1606,9 @@ function on.push(v)
 		root.AssemblyLinearVelocity = v
 	end
 end
--- чернила: экран темнеет, красные зоны всё равно видно
-function on.ink(t)
-	if not inkFrame then
-		local g = Instance.new("ScreenGui")
-		g.Name, g.IgnoreGuiInset, g.DisplayOrder = "Ink", true, -1
-		inkFrame = Instance.new("Frame")
-		inkFrame.Size, inkFrame.BorderSizePixel = UDim2.fromScale(1, 1), 0
-		inkFrame.BackgroundColor3 = Color3.fromRGB(10, 8, 30)
-		inkFrame.BackgroundTransparency = 1
-		inkFrame.Parent = g
-		g.Parent = player:WaitForChild("PlayerGui")
-	end
-	inkFrame.BackgroundTransparency = 0.4
-	game:GetService("TweenService"):Create(inkFrame, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
-end
 function on.dGone()
 	clearDungeon()
 	closedGate = nil
-	if inkFrame then
-		inkFrame.BackgroundTransparency = 1
-	end
 end
 
 S2C.OnClientEvent:Connect(function(kind, ...)
@@ -1669,6 +1671,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepMobs(move)
 	stepNpcs(dt, cam)
 	stepLights(cam)
+	stepFist(cam)
 	Fx.Gates.step(dt, cam.CFrame.Position)
 	Fx.Ores.step(dt, cam.CFrame.Position)
 	Scenery.step(dt, cam)

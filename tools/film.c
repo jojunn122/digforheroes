@@ -26,6 +26,9 @@ static void lay(Cell *c, float t, float r, float g, float b, float a, float e, f
 	Frag q = { t, r, g, b, a > 1 ? 1 : a, e, le }; c->f[c->n++] = q;
 }
 static void put(Cell *c, float t, float r, float g, float b, float a, float e) { lay(c, t, r, g, b, a, e, 0); }
+// ОБВОДКА Highlight (mat 8): деталь не рисуется, а отмечает свои точки. Потом вокруг отмеченного ложится линия толщиной в две точки
+typedef struct { float t, r, g, b, a; } Mark;
+static void mark(Mark **m, int n, int i, float t, Part *p) { if (!*m) *m = calloc(n, sizeof(Mark)); Mark *q = *m + i; if (!q->t || t < q->t) *q = (Mark){ t, p->cr, p->cg, p->cb, p->alpha }; }
 // картинки из assets/fx: их распаковал film.py. У каждой уменьшенные копии, чтобы не рябило вдали
 typedef struct { int w, h, n; uint8_t *lv[12]; } Tex;
 static Tex *TEX; static int TEXES;
@@ -161,7 +164,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	float f = H / 2.0f / tanf(head[18] * M_PI / 360), glow = head[19];
 	float ccB = head[20], ccC = head[21], ccS = head[22]; float tint[3] = { head[23], head[24], head[25] }, *day = head + 26; // day: свет в тени (3), солнце, цвет дымки (3), её сила
 	Part *P = (Part *)d; Sprite *S = (Sprite *)(P + np); Quad *Q = (Quad *)(S + ns); Lamp *A = (Lamp *)(Q + nq); Gui *G = (Gui *)(A + nl);
-	Cell *cells = calloc(W * H, sizeof(Cell));
+	Cell *cells = calloc(W * H, sizeof(Cell)); Mark *marks = 0;
 	V sun = mul(v3(0.4f, 0.8f, -0.5f), 1 / len(v3(0.4f, 0.8f, -0.5f)));
 	SHM = 0;
 	if (getenv("SUN") && day[3] > 0) {
@@ -245,6 +248,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 					V n = add(mul(nn[0], a), add(mul(nn[1], b), mul(nn[2], c))); n = mul(n, 1 / (len(n) + 1e-6f));
 					V loc = add(mul(lp[0], a), add(mul(lp[1], b), mul(lp[2], c)));
 					float cr = p->cr * (a * co[0].x + b * co[1].x + c * co[2].x), cg = p->cg * (a * co[0].y + b * co[1].y + c * co[2].y), cb = p->cb * (a * co[0].z + b * co[1].z + c * co[2].z), al = p->alpha, e = 0;
+					if ((int)p->mat % 10 == 8) { mark(&marks, W * H, y * W + x, zz, p); continue; }
 					V wp = add(eye, mul(add(L, add(mul(R, (X - W / 2.0f) / f), mul(U, (H / 2.0f - Y) / f))), zz));
 					shade(p, n, sub(loc, o), ls, wp, day, A, nl, &cr, &cg, &cb, &al, &e);
 					put(cells + y * W + x, zz, cr, cg, cb, al, e);
@@ -283,10 +287,19 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 				}
 			}
 			if (t1 <= t0 || t0 <= 0.05f) continue;
+			if ((int)p->mat % 10 == 8) { mark(&marks, W * H, y * W + x, t0, p); continue; }
 			float a = p->alpha * thin, r = p->cr, g = p->cg, b = p->cb, e = 0;
 			shade(p, n, dd, ls, add(eye, mul(add(L, add(mul(R, u), mul(U, v))), t0)), day, A, nl, &r, &g, &b, &a, &e);
 			put(cells + y * W + x, t0, r, g, b, a, e);
 		}
+	}
+	if (marks) {
+		int q = 2 * SS;
+		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (!marks[y * W + x].t) {
+			Mark *m = 0; for (int j = -q; j <= q; j++) for (int i = -q; i <= q; i++) if (i * i + j * j <= q * q && x + i >= 0 && x + i < W && y + j >= 0 && y + j < H) { Mark *k = marks + (y + j) * W + x + i; if (k->t && (!m || k->t < m->t)) m = k; }
+			if (m) put(cells + y * W + x, m->t, m->r, m->g, m->b, m->a, 0);
+		}
+		free(marks);
 	}
 	for (int i = 0; i < ns; i++) {
 		Sprite *s = S + i; V rel = sub(v3(s->px, s->py, s->pz), eye); float z = dot(rel, L); if (z < 0.6f) continue;

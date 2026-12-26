@@ -184,7 +184,7 @@ cloud("cloud4", 51, [(0, 5, 0, 9), (-13, 4, 2, 7), (14, 4, 0, 8), (26, 2, 0, 5)]
 
 if __name__ == "__main__":
     sys.modules["map_forms"] = sys.modules["__main__"]  # лагерь, корабль и острова лежат отдельно: файл стал бы слишком длинным
-    import map_camp, map_ship, map_wild, map_tavern, map_fort, map_king
+    import map_camp, map_ship, map_wild, map_tavern, map_ink, map_fort, map_king
     if sys.argv[1:2] == ["look"]:
         exe = os.path.join(tempfile.mkdtemp(), "film")
         subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-w", "-o", exe, str(ROOT / "tools/film.c"), "-lm"], check=True)
@@ -192,7 +192,7 @@ if __name__ == "__main__":
         look(sys.argv[2], [f for l in ALL.values() for f in l if not want or any(f.name.startswith(w) for w in want)], exe)
     else:
         tops = "-- верхушки пальм: вокруг них качается крона\ntops = { " + ", ".join(f"{k} = Vector3.new({v[0]:.3f}, {v[1]:.3f}, {v[2]:.3f})" for k, v in TOPS.items()) + " },"
-        ABOUT = {"MapPalmMesh": "пальмы, кусты, трава", "MapSkyMesh": "облака", "MapSkiesMesh": "облака", "MapCampMesh": "палатки, флаг, костёр", "MapLootMesh": "бочка, ящик, сундук, гора сокровищ", "MapTownMesh": "рыбацкая хижина, вышка, лодка, обломки", "MapShipMesh": "пиратский корабль", "MapIsleMesh": "дальний остров с водопадом", "MapIslesMesh": "остров-столб и остров-череп", "MapLandMesh": "горы и летающий остров для других миров", "MapWildMesh": "растения, кристаллы и камни миров 2-5", "MapHallMesh": "зал таверны в центре порта", "MapRoofMesh": "крыша таверны и праздничный колпак", "MapKrakenMesh": "кракен с якорем на крыше таверны", "MapStallMesh": "места NPC: кузня и стол карт", "MapShopMesh": "место торговца", "MapFortMesh": "стены и пол крепости мирового босса", "MapGateMesh": "башни и ворота крепости", "MapKeepMesh": "дома за стеной крепости и маяк", "MapKingMesh": "галеон Morrow: корпус и мачты", "MapSailMesh": "паруса галеона Morrow и пена за ним", "MapReefMesh": "скалы под крепостью и кости левиафана", "MapArmsMesh": "жаровня, пушка, якорь, знамя, оружие крепости"}
+        ABOUT = {"MapInkMesh": "шатёр мастера чернил", "MapPalmMesh": "пальмы, кусты, трава", "MapSkyMesh": "облака", "MapSkiesMesh": "облака", "MapCampMesh": "палатки, флаг, костёр", "MapLootMesh": "бочка, ящик, сундук, гора сокровищ", "MapTownMesh": "рыбацкая хижина, вышка, лодка, обломки", "MapShipMesh": "пиратский корабль", "MapIsleMesh": "дальний остров с водопадом", "MapIslesMesh": "остров-столб и остров-череп", "MapLandMesh": "горы и летающий остров для других миров", "MapWildMesh": "растения, кристаллы и камни миров 2-5", "MapHallMesh": "зал таверны в центре порта", "MapRoofMesh": "крыша таверны и праздничный колпак", "MapKrakenMesh": "кракен с якорем на крыше таверны", "MapStallMesh": "места NPC: кузня и стол карт", "MapShopMesh": "место торговца", "MapFortMesh": "стены и пол крепости мирового босса", "MapGateMesh": "башни и ворота крепости", "MapKeepMesh": "дома за стеной крепости и маяк", "MapKingMesh": "галеон Morrow: корпус и мачты", "MapSailMesh": "паруса галеона Morrow и пена за ним", "MapReefMesh": "скалы под крепостью и кости левиафана", "MapArmsMesh": "жаровня, пушка, якорь, знамя, оружие крепости"}
         for file, forms in ALL.items():
             if sys.argv[2:] and file not in sys.argv[2:]:
                 continue

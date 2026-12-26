@@ -54,9 +54,9 @@ local root = me.Character.HumanoidRootPart
 if MODE == "solo" then
 	-- ДАННЫЕ
 	check("old save gets empty treasure lists", next(p.loot) == nil and next(p.worn) == nil)
-	local wills, morrow, colossus = 0, #T.from("morrow"), #T.from("colossus")
+	local wills, morrow = 0, #T.from("morrow")
 	for _, t in T.List do wills += t.will and 1 or 0; assert(B.WBById[t.boss or "morrow"], t.id) end
-	check("3 wills and 3 things from each boss", wills == 3 and morrow == 6 and colossus == 6 and #T.List == 9)
+	check("3 wills and 3 things from the boss", wills == 3 and morrow == 6 and #T.List == 6)
 
 	-- ПОЛОСКА ЗДОРОВЬЯ
 	local Bars = E.req(Client.Bars)
@@ -80,7 +80,7 @@ if MODE == "solo" then
 	log = {}
 	C2S:FireServer("test", "loot"); run(2.4)
 	local got = saw("loot")
-	check("9 treasures come, first of each place is put on", got and #got.a == 9 and p.worn.iron and p.worn.seer and p.worn.king and p.worn.crown and p.worn.coat and p.worn.saber and not p.worn.coral)
+	check("6 treasures come, first of each place is put on", got and #got.a == 6 and p.worn.iron and p.worn.seer and p.worn.king and p.worn.crown and p.worn.coat and p.worn.saber)
 	check("find is shown on the whole screen", Ui.busy == true and shown(find("NEW TREASURE!")) and find("IRON WILL") ~= nil)
 	for _ = 1, 12 do
 		local b = find("NEXT", "TextButton") or find("AWESOME", "TextButton")
@@ -89,16 +89,19 @@ if MODE == "solo" then
 	check("all finds are closed", Ui.busy == false)
 	-- ОКНО
 	Ui.toggle("loot"); run(0.3)
-	local need = { "TREASURES", "Iron Will", "Seer's Will", "King's Will", "Crimson Crown", "Drowned Anchor" }
+	local need = { "TREASURES", "Iron Will", "Seer's Will", "King's Will", "Crimson Crown", "Black Saber" }
 	local all = true
 	for _, n in need do all = all and shown(find(n)) end
 	check("window shows every will and thing", all)
-	C2S:FireServer("treasure", "coral", true); run(0.4)
-	check("coral crown takes the place of the crimson one", p.worn.coral and not p.worn.crown and me:GetAttribute("Loot") == T.outfit(p) and T.outfit(p):find("coral"))
+	-- вещи Coral Colossus, которого убрали: в старом сохранении отметки остались, игра их не замечает
+	p.loot.coral, p.worn.coral = true, true
+	C2S:FireServer("treasure", "coral", true); C2S:FireServer("treasure", "crown", false); run(0.4)
+	check("a thing can be taken off, things of the removed boss are ignored", not p.worn.crown and me:GetAttribute("Loot") == T.outfit(p) and not T.outfit(p):find("coral") and find("👑 TREASURES  6 / 6") ~= nil)
+	p.loot.coral, p.worn.coral = nil, nil
 	Ui.toggle("heroes"); run(0.3); Ui.toggle(nil); run(0.3)
 	-- БОНУСЫ
 	local function near(a, b) return math.abs(a - b) < 1e-6 end
-	check("bonuses count only what is worn", near(T.bonus(p, "ore"), 0.15) and T.bonus(p, "coins") == 0 and near(T.bonus(p, "guard"), 0.15) and near(T.bonus(p, "boss"), 0.15) and T.bonus(p, "dig") == 0)
+	check("bonuses count only what is worn", T.bonus(p, "ore") == 0 and T.bonus(p, "coins") == 0 and near(T.bonus(p, "guard"), 0.15) and near(T.bonus(p, "boss"), 0.15) and T.bonus(p, "dig") == 0)
 
 	-- ВОЛЯ КОРОЛЯ В ШАХТЕ
 	local Mine = E.req(Srv.Mine)
@@ -166,7 +169,7 @@ if MODE == "solo" then
 	local c = made.center
 	local function safe() made.hp = made.maxHp end
 	for _ = 1, 400 do if next(made.mobs) then break end; E.step(0.05); safe() end
-	check("coat and shells: health and armor", near(made.maxHp, B.maxHp("Tazo", p.heroes.Tazo)) and near(made.o.armor(), 0.85))
+	check("coat: armor", near(made.maxHp, B.maxHp("Tazo", p.heroes.Tazo)) and near(made.o.armor(), 0.85))
 	-- провидец: десять промахов, потом больно
 	root.CFrame = CF.new(c + V3.new(0, 3, 0))
 	made.o.guard0 = nil
@@ -254,7 +257,7 @@ else
 		if b and shown(b) then E.sig(b, "Activated"):Fire(); run(0.1) end
 	end
 	local function as(who, ...) E.player = who; C2S:FireServer(...); E.player = me end
-	boss:spawnNow("colossus")
+	boss:spawnNow("morrow")
 	boss.timer = 3
 	local there = mate.Character.HumanoidRootPart
 	local function enter()
@@ -265,12 +268,12 @@ else
 	check("both are in the fight", p ~= q and boss.players[me] ~= nil and boss.players[mate] ~= nil)
 	local C = boss.center
 	local think0, strike0 = boss.think, boss.strike
-	boss.think = function() end -- босс не бьёт: проверяем, что делают игроки
+	boss.think, boss.choose = function() end, function() end -- босс не бьёт: проверяем, что делают игроки
 	run(9)
 	local function put(a, b) root.CFrame = CF.new(C + a); there.CFrame = CF.new(C + b) end
 	put(V3.new(30, 3, 30), V3.new(-30, 3, 30)); run(0.5)
 	local maxHp = boss.players[me].max
-	check("shells are off, health is plain ", math.abs(maxHp - B.maxHp("Tazo", p.heroes.Tazo)) < 1e-6)
+	check("health is plain", math.abs(maxHp - B.maxHp("Tazo", p.heroes.Tazo)) < 1e-6)
 
 	-- ПОЛОСКА НАД СОЮЗНИКОМ
 	boss.players[mate].safe = 0
@@ -320,14 +323,14 @@ else
 	hp = boss.players[me].hp
 	boss:hurt(me, 0.3); run(0.2)
 	check("seer: world boss misses", boss.players[me].hp >= hp and saw("willDodge", me.UserId) and saw("willDodge").b == B.Wills.seer.n - 1)
-	local crab = boss:spawnMob("crab", C + V3.new(0, 0, 30), 1e6, 1.2)
+	local mob = boss:spawnMob("mate", C + V3.new(0, 0, 30), 1e6, 1.2)
 	run(0.3)
-	local at, stood = crab and crab.pos, boss.boss.pos
+	local at, stood = mob and mob.pos, boss.boss.pos
 	C2S:FireServer("will", "king"); run(0.3)
 	local w = saw("will", me.UserId)
-	check("king: crabs freeze, the world boss resists", w and w.b == "king" and w.c.resist == boss.boss.id and #w.c.ids == 1)
-	at = crab.pos; run(3)
-	check("king: crab stands", (crab.pos - at).Magnitude < 0.05)
+	check("king: his sailor and the world boss itself freeze", w and w.b == "king" and #w.c.ids == 2 and table.find(w.c.ids, boss.boss.id) ~= nil)
+	at = mob.pos; run(3)
+	check("king: his sailor stands", (mob.pos - at).Magnitude < 0.05)
 	-- железо и сабля
 	boss.rng = { NextNumber = function() return 0.5 end, NextInteger = function(_, a) return a end }
 	boss.guardTill, boss.shielded = nil, false
@@ -358,8 +361,8 @@ else
 	log = {}
 	boss:hurtMob(me, boss.boss, 1e12); run(1)
 	local got = saw("loot")
-	check("win: sure drop gives all six of this boss", got and #got.a == 6 and p.loot.coral and p.loot.iron and not p.loot.crown and p.worn.coral)
-	check("win: the fallen one gets his reward and stands up", q.loot.anchor == true and (boss.players[mate] == nil or not boss.players[mate].down))
+	check("win: sure drop gives all six", got and #got.a == 6 and p.loot.crown and p.loot.iron and p.worn.crown)
+	check("win: the fallen one gets his reward and stands up", q.loot.saber == true and (boss.players[mate] == nil or not boss.players[mate].down))
 	B.WB.Drop = drop0
 	run(B.WB.Out + 10)
 	check("home again, find is shown after the scene", me:GetAttribute("InBoss") ~= true and Ui.busy == true and find("NEW TREASURE!") ~= nil)
@@ -367,12 +370,12 @@ else
 	local n, tries = 0, 4000
 	for _ = 1, tries do
 		p.loot, p.worn = {}, {}
-		boss.hooks.reward(me, 0.5, 1, true, B.WBById.colossus, true)
+		boss.hooks.reward(me, 0.5, 1, true, B.WBById.morrow, true)
 		for _ in p.loot do n += 1 end
 	end
 	check(string.format("drop chance is 5%% each: %.2f%%", n / tries / 6 * 100), math.abs(n / tries / 6 - drop0) < 0.006)
 	p.loot, p.worn = {}, {}
-	boss.hooks.reward(me, 0.01, 1, true, B.WBById.colossus, false)
+	boss.hooks.reward(me, 0.01, 1, true, B.WBById.morrow, false)
 	check("who came for one hit gets coins only", next(p.loot) == nil)
 end
 for e in E.errors do bad += 1; print("ERR", e) end

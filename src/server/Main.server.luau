@@ -62,6 +62,7 @@ local function applyLooks(player, p)
 	player:SetAttribute("Hat", p.wear.hat == true)
 	player:SetAttribute("Pick", p.wear.pick == true)
 	player:SetAttribute("Loot", Treasures.outfit(p))
+	player:SetAttribute("WillColor", Balance.ink(p.ink))
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then
 		return
@@ -151,7 +152,7 @@ local function sendState(player)
 		S2C:FireClient(player, "state", {
 			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
 			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
-			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn,
+			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn, ink = Balance.ink(p.ink),
 		})
 	end
 end
@@ -346,6 +347,9 @@ local function startDungeon(player, gate)
 		armor = function()
 			return Wills.armor(p)
 		end,
+		seer = function()
+			return Wills.on(s, "seer")
+		end,
 		versus = function()
 			return Wills.versus(s, p)
 		end,
@@ -466,6 +470,10 @@ boss = WorldBoss.new({
 		local p = Data.get(player)
 		return p and Wills.armor(p) or 1
 	end,
+	seer = function(player)
+		local s = sessions[player]
+		return s ~= nil and Wills.on(s, "seer")
+	end,
 	versus = function(player)
 		local p, s = Data.get(player), sessions[player]
 		return p and s and Wills.versus(s, p) or 1
@@ -579,6 +587,25 @@ Wills.setup({
 	reward = reward,
 	boss = function()
 		return boss
+	end,
+	-- Seer's Will: рывок от удара. Посреди своего скилла герой стоит: клиент ведёт его по точному пути, и рывок бы его сбил
+	blink = function(player, s)
+		local ch = player.Character
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not root or os.clock() < (s.still or 0) then
+			return nil
+		end
+		local from, to = root.Position, nil
+		if s.dungeon then
+			to = s.dungeon:refuge(root.CFrame)
+		elseif s.wb then
+			to = boss:refuge(root.CFrame)
+		end
+		if not to then
+			return nil
+		end
+		root.CFrame = root.CFrame.Rotation + to
+		return from, to
 	end,
 })
 
@@ -1236,6 +1263,17 @@ function H.will(player, s, p, id)
 	if why then
 		note(player, why, "bad")
 	end
+end
+
+-- мастер чернил: цвет обводки Iron Will, шесть hex-знаков. Бесплатно, на силу не влияет
+function H.willColor(player, s, p, code)
+	local good = Balance.ink(code, true)
+	if not good or good == p.ink or not near(player, s, "inker") then
+		return
+	end
+	p.ink = good
+	note(player, "New will color!", "good")
+	publish(player)
 end
 
 -- надеть или снять сокровище

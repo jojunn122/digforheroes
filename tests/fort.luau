@@ -173,7 +173,7 @@ end
 Fort.mood(nil)
 for _ = 1, 60 do Fort.step(1 / 30, cam) end
 check("after the fight the sea is calm again", math.abs(sea.Color.R - calm.R) + math.abs(sea.Color.B - calm.B) < 0.03)
-check("five moods of the king, four of the colossus", seen.morrow5 and seen.colossus4 and not seen.morrow6)
+check("five moods of the king", seen.morrow5 and not seen.morrow6)
 
 -- 8. далеко от арены крепость не рисуется, вернулся: на месте
 cam.CFrame = CF.new(0, 1010, 0)

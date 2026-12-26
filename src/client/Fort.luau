@@ -36,7 +36,7 @@ local function at(deg, r, y)
 end
 local BACK = A(0, pi, 0) -- перёд наружу, в море
 
--- обычный вечер. calm: краски без босса или у колосса
+-- обычный вечер. calm: краски без босса
 local CALM = { flame = hex("FFB347"), sea = hex("1E7FB8"), cloud = hex("FFF1E4"), wind = 1, moon = 0 }
 local mood, from, to, moodK = table.clone(CALM), CALM, CALM, 1
 local function tone(flame, sea, cloud, blow, moon)
@@ -45,7 +45,6 @@ end
 -- краски боя по фазам. Четвёртая: ярость, пятая у Morrow: король пал, гроза разошлась
 Fort.MOODS = {
 	morrow = { tone("FFA23C", "1C5C8E", "E6A494", 1.3), tone("FF6A30", "27466E", "A8605A", 1.8), tone("FF3E46", "2B2C50", "74404C", 2.5, 1), tone("FF2F3C", "2C203E", "66303A", 3, 1), tone("FFC860", "2C86B8", "FFE2BE", 0.8) },
-	colossus = { tone("4CF0DC", "1C93A8", "EAF6FF", 1), tone("5CB8FF", "1C6FA0", "B9CBE0", 1.6), tone("FF7A4C", "235A80", "A48E9A", 2.2), tone("FF5040", "24476A", "8A6A74", 2.8) },
 }
 
 -------------------------------------------------------------------------------

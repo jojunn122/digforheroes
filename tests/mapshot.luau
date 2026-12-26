@@ -55,6 +55,8 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 		sea = { o + d * 30 + up * 10, o + d * 300 + up * 24, 74 }, -- с острова в море
 		deck = { V3.new(3, 1012, -99), V3.new(0, 1008, 0), 80 }, -- с палубы
 		tavern = { Layout.at(39, 55, 7), Layout.at(46, 73, 5.5), 76 }, -- уголки порта
+		ink = { Layout.at(139, 27, 8), Layout.at(135, 43, 7), 66 }, -- шатёр мастера чернил глазами гостя
+		inkway = { Layout.at(118, 34, 11), Layout.at(136, 45, 8), 74 }, -- и сбоку, от таверны
 		captain = { Layout.at(141, 53, 7), Layout.at(133, 74, 6), 78 },
 		tower = { Layout.at(219, 53, 7), Layout.at(226, 72, 11), 84 },
 		camp = { Layout.at(311, 53.5, 6.5), Layout.at(316, 72, 4.6), 76 },
@@ -79,7 +81,7 @@ for _ = 1, 10 do E.step(0.1); Scenery.step(0.1, cam) end
 -- NPC за прилавками
 local Rig, Npcs = E.req(Shared.Rig), E.req(Shared.Npcs)
 local people = Inst.new("Folder"); people.Name = "People"; people.Parent = ws
-for _, n in Npcs.List do
+for _, n in Npcs.All do
 	Rig.loadMesh(n.look.mesh)
 	local rig, feet = Rig.new(n.look, n.colors, Npcs.SIZE), Npcs.feet(n)
 	rig.model.Parent = people

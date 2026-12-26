@@ -1,5 +1,6 @@
 -- ТРИ ВОЛИ (Treasures.Wills, числа в Balance.Wills). Всё считает сервер: кто может включить, сколько действует, что сломано.
--- Клиент рисует по событиям: will(кто, id, что) включилась, willOff(кто, id) кончилась, willDodge(кто, сколько промахов осталось).
+-- Клиент рисует по событиям: will(кто, id, что) включилась, willOff(кто, id) кончилась, willDodge(кто, сколько промахов осталось, откуда, куда):
+-- без места, если герой посреди своего скилла и уклонился, не сходя с него.
 -- Самому игроку ещё willCd(id, перезарядка, сколько действует) для кнопок. Состояние лежит в s.wills.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Balance = require(Shared.Balance)
@@ -9,7 +10,7 @@ local Treasures = require(Shared.Treasures)
 local Wills = {}
 local W = Balance.Wills
 -- o.all(...) событие всем, o.own(player, ...) самому, o.pos(player) где стоит, o.reward(player, broken) награда за блоки,
--- o.boss() мировой босс (WorldBoss)
+-- o.boss() мировой босс (WorldBoss), o.blink(player, s) рывок в безопасное место: вернёт откуда и куда или nil
 local o
 function Wills.setup(hooks)
 	o = hooks
@@ -55,7 +56,7 @@ function Wills.dodge(player, s)
 	end
 	w.same = now + 0.25
 	w.left -= 1
-	o.all("willDodge", player.UserId, w.left)
+	o.all("willDodge", player.UserId, w.left, o.blink(player, s))
 	if w.left <= 0 then
 		-- последний промах ещё считается
 		task.delay(0.25, Wills.off, player, s, "seer")
@@ -118,11 +119,12 @@ function Wills.use(player, s, p, id)
 		end
 		info = { stun = n.stun, ids = held }
 	elseif s.wb then
-		local held, boss = o.boss():freeze(n.stun)
-		if #held == 0 and not boss then
-			return "Nothing to freeze yet"
+		-- никого не задело: перезарядку не тратит
+		local held, left = o.boss():freeze(n.stun)
+		if #held == 0 then
+			return left and string.format("The boss can't be stunned for %d s more", math.ceil(left)) or "Nothing to freeze yet"
 		end
-		info = { stun = n.stun, ids = held, resist = boss }
+		info = { stun = n.stun, ids = held }
 	else
 		local out = shatter(player, s, at)
 		if #out == 0 then

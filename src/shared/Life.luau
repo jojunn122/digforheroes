@@ -221,6 +221,12 @@ return function(Rig, tools)
 		return act(self, { steps = { { 0.3, "L", 0.4 } } }, { { 0 }, { 0.18, { y = -0.25, lean = 0.3, aL = 0.9, oL = -0.2, eL = 1.8, aR = 0.9, oR = -0.1, eR = 1.8 }, "slow" }, { 0.36, wide, "over" }, { 0.9, with(wide, { roll = 0.08 }), "hold" }, { 1.4, {}, "slow" } })
 	end
 
+	function ENTER.inker(self)
+		-- вскинул чёрный кулак и сжал его: вот так будет выглядеть воля
+		local fist = { y = -0.08, lean = -0.12, head = 0.12, tw = 0.35, aL = 1.75, oL = 0.35, eL = 1.55, iL = 0, aR = 0.3, oR = 0.8, eR = 1.2, wpR = 0.9, sL = 0.2, sR = 0.2 }
+		return act(self, { steps = { { 0.3, "R", 0.5 } } }, { { 0 }, { 0.16, { y = -0.22, lean = 0.28, tw = -0.3, aL = 0.4, oL = 0.1, eL = 2.0, aR = 0.7, eR = 1.6 }, "slow" }, { 0.34, fist, "over" }, { 1.0, with(fist, { roll = -0.06, eL = 1.7 }), "hold" }, { 1.5, {}, "slow" } })
+	end
+
 	---------------------------------------------------------------------------
 	-- прыжок, полёт и приземление. base: стойка или бег. inAir: точный ответ от Humanoid (Main), без него судим по скорости ступней
 	function Rig:life(dt, feet, base)
@@ -347,10 +353,11 @@ return function(Rig, tools)
 			local low = { y = -0.4, lean = 0.3, tw = -0.5, head = 0.12, aL = 1.15, oL = 0.35, eL = 0.55, aR = -0.55, oR = 0.65, eR = 0.9, iL = 0, iR = 0, lL = 0.75, kL = 0.85, lR = -0.6, kR = 0.65, sL = 0.12, sR = 0.2 }
 			return act(self, { legs = true, free = 0.6 }, { { 0 }, { 0.14, { y = 0.05, lean = -0.12, head = 0.3, aL = 0.5, oL = 0.7, eL = 0.3, aR = 0.5, oR = 0.7, eR = 0.3 }, "slow" }, { 0.24, low, "out" }, { 0.8, with(low, { y = -0.44, tw = -0.56 }), "slow" }, { 1.15, {}, "slow" } })
 		end,
-		-- ладонь от бедра вперёд: шар в ней висит чуть сбоку, чтобы его было видно и со спины
+		-- воля идёт из головы, руки ни при чём: опустил голову, потом рывком поднял взгляд. На каждый толчок (WillFx BEATS) подаётся вперёд грудью
 		king = function(self)
-			local push = { y = -0.15, lean = 0.05, tw = 0.4, head = 0.05, aR = 1.95, oR = 0.75, eR = 0.05, iR = 0, aL = -0.35, oL = 0.7, eL = 0.5, iL = 0, lL = 0.5, kL = 0.45, lR = -0.45, kR = 0.2, sL = 0.25, sR = 0.25 }
-			return act(self, { legs = true, free = 0.95, hits = { { 0.17, 0.08, 1.3 } }, steps = { { 0.15, "L", 1.4 } } }, { { 0 }, { 0.12, { y = -0.2, lean = -0.12, tw = -0.6, head = 0.1, aR = -0.45, oR = 0.45, eR = 1.7, aL = 0.9, oL = 0.4, eL = 0.4, lL = 0.2, kL = 0.4, lR = -0.2, kR = 0.5 }, "slow" }, { 0.17, push, "snap" }, { 0.27, with(push, { lean = 0.0 }), "hold" }, { 0.95, with(push, { aR = 1.88, lean = 0.02 }), "slow" }, { 1.35, {}, "slow" } })
+			local stare = { y = 0.04, lean = -0.12, head = 0.2, tw = 0, aL = -0.3, oL = 0.42, eL = 0.35, iL = 0, aR = -0.3, oR = 0.42, eR = 0.35, iR = 0, lL = 0.12, lR = -0.12, kL = 0.05, kR = 0.05, sL = 0.24, sR = 0.24 }
+			local push = with(stare, { lean = 0.06, head = -0.04, y = -0.06, aL = -0.55, oL = 0.6, aR = -0.55, oR = 0.6 })
+			return act(self, { legs = true, free = 1.0, hits = { { 0.16, 0.06, 1 } } }, { { 0 }, { 0.12, { y = -0.14, lean = 0.3, head = -0.5, aL = 0.25, oL = 0.12, eL = 0.9, iL = 0.2, aR = 0.25, oR = 0.12, eR = 0.9, iR = 0.2, kL = 0.3, kR = 0.3, lL = 0.2, lR = 0.1 }, "slow" }, { 0.17, push, "snap" }, { 0.36, stare, "slow" }, { 0.45, push, "snap" }, { 0.66, stare, "slow" }, { 0.75, with(push, { lean = 0.1 }), "snap" }, { 1.05, stare, "slow" }, { 1.45, {}, "slow" } })
 		end,
 	}
 	-- победа и выход. Скилл или шаг прерывают их сразу. dizzy обрывает и начатый замах: оглушённый не бьёт

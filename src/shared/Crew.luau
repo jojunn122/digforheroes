@@ -1104,7 +1104,7 @@ return function(Rig, tools)
 	end
 	---------------------------------------------------------------------------
 	-- NPC у дороги: только стойка и приветствие (Life.ENTER), драться им не с кем
-	GRIPS.smith, GRIPS.navigator, GRIPS.merchant = { rest = "R" }, { rest = "L" }, { rest = "R" }
+	GRIPS.smith, GRIPS.navigator, GRIPS.merchant, GRIPS.inker = { rest = "R" }, { rest = "L" }, { rest = "R" }, { rest = "R" }
 	-- кузнец-акула покачивает молотом, широко стоит
 	IDLE.smith = function(_, ph)
 		local b, tap = math.sin(ph * 0.8), math.max(0, math.sin(ph * 1.6)) ^ 3
@@ -1130,6 +1130,17 @@ return function(Rig, tools)
 		return {
 			y = -0.05 + 0.04 * math.abs(sw), lean = 0.08 + 0.02 * b, head = 0.05 * b, tw = 0.16 * sw * (1 - call) - 0.12 * call, roll = 0.05 * sw + 0.05 * call, sL = 0.12, sR = 0.12, lL = 0.06, lR = -0.06, kL = 0.12, kR = 0.12,
 			aL = 0.6 + 0.08 * b + 0.95 * call - 0.1 * wave, oL = 0.35 + 0.25 * call, eL = 1.35 + 0.75 * call - 0.8 * wave, iL = 0.7 * (1 - call), aR = 1.05 + 0.08 * b, oR = 0.35, eR = 1.25, wpR = 1.35, wyR = 0.2 * sw, wrR = 0,
+		}
+	end
+	-- мастер чернил показывает чёрный кулак и водит по нему иглой, время от времени поднимает глаза на гостя
+	IDLE.inker = function(_, ph)
+		local b = math.sin(ph * 0.9)
+		local look = math.clamp(math.sin(ph * 0.37) * 4, 0, 1) -- 1: смотрит на гостя, игла в стороне
+		local buzz = (1 - look) * math.sin(ph * 9) -- игла мелко дрожит, пока работает
+		return {
+			y = -0.05 + 0.02 * b, lean = 0.1 - 0.12 * look, head = -0.2 + 0.24 * look, tw = -0.1 + 0.12 * look, roll = 0.03 * b, sL = 0.14, sR = 0.14, lL = 0.06, lR = -0.06, kL = 0.08, kR = 0.08,
+			aL = 0.85 + 0.35 * look, oL = 0.2 + 0.2 * look, eL = 1.55 + 0.45 * look, iL = 0.75 * (1 - look), aR = 0.95 - 0.25 * look + 0.02 * buzz, oR = 0.15 + 0.35 * look, eR = 1.35 + 0.03 * buzz, iR = 0.55 * (1 - look),
+			wpR = 0.2 + 0.05 * buzz + 0.5 * look, wyR = 0.55 * (1 - look), wrR = 0,
 		}
 	end
 	-- когда меч в руке. Клинок в Moonfall настоящий, а не из света

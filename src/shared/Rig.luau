@@ -254,12 +254,12 @@ function Rig.new(look, colors, scale)
 	self.model = Instance.new("Model")
 	self.phase, self.attack, self.cast, self.side = 0, 1, 1, 1
 	self.frames = {}
-	self.slime = look.slime or look.crab
+	self.slime = look.slime
 	local neon = Enum.Material.Neon
 	local c1, c2 = colors[1], colors[2]
 
 	if look.beast then
-		-- моб или колосс: сетка, а пока её нет, то же тело из деталей ниже. Движение: Beast.luau
+		-- моб или мировой босс: сетка, а пока её нет, то же тело из деталей ниже. Движение: Beast.luau
 		local plain = table.clone(look)
 		plain.beast, plain.mesh = nil, nil
 		if Rig.meshReady(look) then
@@ -280,91 +280,6 @@ function Rig.new(look, colors, scale)
 			add(self, "root", V(0.2, 0.25, 0.1), CF(x - 0.1, 1.68, -1.6), "FFFFFF", { mat = neon })
 		end
 		add(self, "root", V(0.9, 0.2, 0.2), CF(0, 0.85, -1.5), "101018")
-		return self
-	end
-
-	if look.crab then
-		-- краб из свиты колосса: одно тело, прыгает как слизень
-		local shell, light = "E4572E", "FF9A6B"
-		add(self, "root", V(2.6, 1, 2), CF(0, 0.9, 0), shell, { shadow = true })
-		add(self, "root", V(2, 0.5, 1.6), CF(0, 1.5, 0), light)
-		for _, x in { -1, 1 } do
-			add(self, "root", V(0.25, 0.7, 0.25), CF(x * 0.4, 1.8, -0.8), shell)
-			add(self, "root", V(0.35, 0.35, 0.35), CF(x * 0.4, 2.2, -0.8), "101018")
-			add(self, "root", V(1.1, 0.7, 0.8), CF(x * 1.7, 1.1, -1.1) * CFrame.Angles(0, rad(x * 25), 0), shell)
-			add(self, "root", V(0.5, 0.35, 0.9), CF(x * 1.9, 1.3, -1.7), light)
-			for i = -1, 1 do
-				add(self, "root", V(1.1, 0.2, 0.25), CF(x * 1.5, 0.45, i * 0.55) * CFrame.Angles(0, 0, rad(x * -30)), shell)
-			end
-		end
-		return self
-	end
-
-	if look.colossus then
-		-- Coral Colossus: камень, коралл и обломки кораблей, бирюзовые трещины, якорь на цепи
-		local stone, dark, coral, coral2 = "5E6B73", "3B464D", "FF6F61", "FFB38A"
-		local rust, wood, weed = "8A4B2A", "6B4A2F", "3E8E4F"
-		local crack = c1
-		self.cracks = {}
-		local function glow(joint, size, offset)
-			table.insert(self.cracks, add(self, joint, size, offset, crack, { mat = neon }))
-		end
-		-- ноги-валуны
-		for _, side in { "legL", "legR" } do
-			add(self, side, V(1.25, 1.6, 1.3), CF(0, -0.8, 0), stone, { shadow = true, mat = Enum.Material.Slate })
-			add(self, side, V(1.5, 0.55, 1.6), CF(0, -1.75, -0.1), dark, { mat = Enum.Material.Slate })
-			glow(side, V(0.12, 1.1, 0.06), CF(0.2, -0.7, -0.66) * CFrame.Angles(0, 0, rad(14)))
-			add(self, side, V(0.6, 0.6, 0.6), CF(-0.45, -1.2, 0.5), coral, { class = "WedgePart" })
-		end
-		-- корпус
-		add(self, "torso", V(2.5, 2.3, 1.7), CF(0, 0.05, 0), stone, { shadow = true, mat = Enum.Material.Slate })
-		add(self, "torso", V(2.1, 0.9, 1.5), CF(0, -0.95, 0.05), dark, { mat = Enum.Material.Slate })
-		glow("torso", V(0.14, 1.6, 0.06), CF(-0.35, 0.1, -0.86) * CFrame.Angles(0, 0, rad(20)))
-		glow("torso", V(0.12, 1.1, 0.06), CF(0.45, 0.3, -0.86) * CFrame.Angles(0, 0, rad(-28)))
-		glow("torso", V(0.9, 0.12, 0.06), CF(0.1, -0.45, -0.86) * CFrame.Angles(0, 0, rad(8)))
-		add(self, "torso", V(0.75, 0.75, 0.75), CF(0, 0.2, -0.88) * CFrame.Angles(0, 0, rad(45)), crack, { mat = neon })
-		-- коралловые наросты и обломки корабля на спине
-		for i, o in { { -0.9, 0.9, 0.7, -20 }, { 0.8, 1.0, 0.75, 25 }, { -0.2, 1.25, 0.6, 5 }, { 1.05, -0.2, 0.6, 50 } } do
-			add(self, "torso", V(0.45, 1.2 - i * 0.1, 0.45), CF(o[1], o[2], o[3]) * CFrame.Angles(0, 0, rad(o[4])), i % 2 == 0 and coral2 or coral, { mat = Enum.Material.Rock })
-		end
-		add(self, "torso", V(0.3, 2.8, 0.5), CF(-0.5, 0.6, 1.0) * CFrame.Angles(rad(-10), 0, rad(30)), wood, { mat = Enum.Material.WoodPlanks })
-		add(self, "torso", V(0.3, 2.4, 0.5), CF(0.6, 0.4, 1.0) * CFrame.Angles(rad(-8), 0, rad(-22)), wood, { mat = Enum.Material.WoodPlanks })
-		add(self, "torso", V(0.8, 1, 0.8), CF(0.2, -0.3, 1.05), "7A5230", { class = "Part", shape = Enum.PartType.Cylinder, mat = Enum.Material.Wood })
-		-- голова вросла в плечи
-		add(self, "head", V(1.35, 1.05, 1.25), CF(0, -0.35, -0.1), dark, { shadow = true, mat = Enum.Material.Slate })
-		for _, x in { -0.32, 0.32 } do
-			table.insert(self.cracks, add(self, "head", V(0.32, 0.18, 0.06), CF(x, -0.3, -0.75), crack, { mat = neon }))
-		end
-		add(self, "head", V(1.45, 0.3, 0.4), CF(0, 0.05, -0.62), stone, { mat = Enum.Material.Slate })
-		for i = -1, 1 do
-			add(self, "head", V(0.3, 0.9 - math.abs(i) * 0.3, 0.3), CF(i * 0.45, 0.35, 0), coral, { class = "WedgePart" })
-		end
-		-- руки: ракушки и водоросли на плечах, в правой якорь
-		for _, side in { { "armL", -1 }, { "armR", 1 } } do
-			local j, x = side[1], side[2]
-			add(self, j, V(1.15, 1.2, 1.15), CF(0, -0.2, 0), stone, { shadow = true, mat = Enum.Material.Slate })
-			add(self, j, V(1.0, 0.9, 1.0), CF(0, -1.0, 0), dark, { mat = Enum.Material.Slate })
-			add(self, j, V(1.25, 0.75, 1.25), CF(0, -1.65, 0), stone, { mat = Enum.Material.Slate })
-			glow(j, V(0.06, 0.9, 0.1), CF(x * 0.6, -0.6, -0.2))
-			add(self, j, V(0.7, 0.7, 0.7), CF(0, 0.55, 0), "F2E2C9", { shape = Enum.PartType.Ball, mat = Enum.Material.Marble })
-			add(self, j, V(0.45, 0.45, 0.45), CF(x * 0.35, 0.45, 0.4), "FFD1DC", { shape = Enum.PartType.Ball })
-			for k = -1, 1 do
-				add(self, j, V(0.14, 1.3, 0.1), CF(k * 0.3, -0.25, -0.62) * CFrame.Angles(0, 0, rad(k * 8)), weed, { mat = Enum.Material.Grass })
-			end
-		end
-		-- цепь и якорь
-		for i = 1, 4 do
-			add(self, "armR", V(0.16, 0.42, 0.3), CF(0.62, -1.6 + i * 0.36, 0.25) * CFrame.Angles(0, rad(i * 90), 0), "4A4F55", { mat = Enum.Material.Metal })
-		end
-		-- якорь в кулаке, лапы почти у земли
-		local anchor = CF(0, -2.1, -0.45)
-		add(self, "armR", V(0.3, 2.4, 0.3), anchor, rust, { mat = Enum.Material.CorrodedMetal })
-		add(self, "armR", V(1.4, 0.25, 0.3), anchor * CF(0, 0.9, 0), rust, { mat = Enum.Material.CorrodedMetal })
-		add(self, "armR", V(0.6, 0.6, 0.2), anchor * CF(0, 1.3, 0), rust, { shape = Enum.PartType.Cylinder, mat = Enum.Material.CorrodedMetal })
-		for _, x in { -1, 1 } do
-			add(self, "armR", V(1.1, 0.28, 0.3), anchor * CF(x * 0.5, -1.05, 0) * CFrame.Angles(0, 0, rad(x * 35)), rust, { mat = Enum.Material.CorrodedMetal })
-			add(self, "armR", V(0.3, 0.5, 0.3), anchor * CF(x * 0.95, -0.75, 0), rust, { class = "WedgePart", mat = Enum.Material.CorrodedMetal })
-		end
 		return self
 	end
 
@@ -1421,7 +1336,7 @@ function Rig:setHeat(k)
 	self.heatGoal = k
 end
 
--- трещины колосса: бирюзовые, в третьей фазе красные
+-- светящиеся трещины мирового босса: цвет меняется по фазам
 function Rig:setCracks(color)
 	for _, p in self.cracks or {} do
 		p.Color = color
@@ -2309,7 +2224,11 @@ function Rig:step(dt, feet, speed)
 		end
 	end
 	J.sunk = sunk
-	local gone = m > 0.8 or sunk > 6.2 * self.scale
+	-- blink: героя «стёрли» на столько секунд (рывок Seer's Will, client/WillFx)
+	if self.blink then
+		self.blink = self.blink > dt and self.blink - dt or nil
+	end
+	local gone = m > 0.8 or sunk > 6.2 * self.scale or self.blink ~= nil
 	if gone ~= (self.gone or false) then
 		self.gone = gone
 		self.solid = self.solid or {}

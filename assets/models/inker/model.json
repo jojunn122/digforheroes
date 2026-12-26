@@ -1,0 +1,37 @@
+{
+ "paints": {
+  "Skin": ["9A6BE8", "3C2080"],
+  "SkinD": ["6E42C4", "2A1560"],
+  "Suck": ["FFC9E6", "B0709C"],
+  "Shirt": ["F6EEDC", "9A8E84"],
+  "Stripe": ["2B3558", "121830"],
+  "White": ["FFFFFF", "C2CAD6"],
+  "Apron": ["5A3E34", "221612"],
+  "ApronD": ["452E28", "1A100E"],
+  "Leather": ["7A4A2C", "34200F"],
+  "Pants": ["33405E", "151B30"],
+  "Boot": ["3A3240", "17131C"],
+  "Dark": ["17161C", "0A0A0E"],
+  "Gold": ["FFC940", "A06A10", "metal"],
+  "Steel": ["C6D2E0", "56637A", "metal"],
+  "Wood": ["C98F56", "5E3A1E"],
+  "Iris": ["FFD84A", "D98A1E"],
+  "Lacquer": ["1E1C26", "08070C", "metal"],
+  "Sheen": ["6A6A86", "2A2A3A"],
+  "InkC": ["2BE0FF", "2BE0FF", "gem"],
+  "InkP": ["FF4FA8", "FF4FA8", "gem"],
+  "InkY": ["FFD23F", "FFD23F", "gem"],
+  "InkG": ["5CFF7A", "5CFF7A", "gem"],
+  "InkR": ["FF4B3E", "FF4B3E", "gem"]
+ },
+ "follow": {
+  "skirt": { "of": "pelvis", "at": [0, -0.6, 2.18], "sway": [8, 6, 1.0] },
+  "beard": { "of": "head", "at": [0, -0.5, 4.08], "sway": [12, 14, 0.7] },
+  "handR": { "of": "fistR", "at": [-1.36, 0, 1.87], "gear": true, "own": true },
+  "tentA": { "of": "torso", "at": [0.34, 0.52, 3.3], "sway": [10, 10, 2.4] },
+  "tentB": { "of": "torso", "at": [-0.34, 0.52, 3.3], "sway": [10, 10, 2.4] },
+  "tentC": { "of": "torso", "at": [0.36, 0.5, 2.7], "sway": [10, 10, 2.0] },
+  "tentD": { "of": "torso", "at": [-0.36, 0.5, 2.7], "sway": [10, 10, 2.0] }
+ },
+ "simple": {}
+}

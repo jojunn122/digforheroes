@@ -130,14 +130,14 @@ for slot = 1, 8 do
 	check(math.abs(V3.new(o.X, 0, o.Z).Magnitude - V3.new(Layout.origin(1).X, 0, Layout.origin(1).Z).Magnitude) < 0.1, "island " .. slot .. " is not at the same distance")
 	local seen, fell = walk(start, 2.3)
 	local line = {}
-	for _, n in Npcs.List do
+	for _, n in Npcs.All do
 		local p = Npcs.feet(n).Position
 		check(reach(seen, p, 8) ~= nil, "slot " .. slot .. " cannot walk to " .. n.id)
 		local flat = V3.new(p.X - start.X, 0, p.Z - start.Z).Magnitude - 8
 		table.insert(line, string.format("%s %.0fs", n.id, flat / Balance.WalkSpeed))
 		check(reach(seen, p, 1.9) == nil, "can get behind the counter of " .. n.id)
-		check(reach(seen, p + Npcs.feet(n).LookVector * 6, 2.5) ~= nil, "no place in front of the counter of " .. n.id)
-		check(flat / Balance.WalkSpeed < 11, "slot " .. slot .. " is too far from " .. n.id)
+		check(reach(seen, p + Npcs.feet(n).LookVector * (n.r and 7 or 6), 2.5) ~= nil, "no place in front of the counter of " .. n.id)
+		check(flat / Balance.WalkSpeed < (n.r and 13 or 11), "slot " .. slot .. " is too far from " .. n.id)
 	end
 	for _, a in { 30, 150, 270 } do check(reach(seen, Layout.at(a, 8), 2.5) ~= nil, "slot " .. slot .. " cannot enter the tavern from " .. a) end
 	local gate = ws.Street.Gate.Portal.CFrame.Position

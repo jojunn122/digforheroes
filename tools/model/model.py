@@ -371,7 +371,8 @@ def look(a):
     out = Path(a.out or TOOLS / "out" / (a.name + ("_skin" if a.skin else "") + ("_simple" if a.simple else ""))).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     known = f'mesh = "{a.name}Mesh"' in (ROOT / "src/shared/Heroes.luau").read_text(encoding="utf-8")
-    subprocess.run([sys.executable, "tools/film.py", a.name if known else a.name + "Mesh", "sheet", str(out), "--fps", "8", "--size", "920x1040", "--tiles", "4x2", "--tw", "460", "--novideo"], cwd=ROOT, env=env, check=True)
+    npc = f'mesh = "{a.name}Mesh"' in (ROOT / "src/shared/Npcs.luau").read_text(encoding="utf-8") # NPC снимаем по его id
+    subprocess.run([sys.executable, "tools/film.py", a.name if known else a.name.lower() if npc else a.name + "Mesh", "sheet", str(out), "--fps", "8", "--size", "920x1040", "--tiles", "4x2", "--tw", "460", "--novideo"], cwd=ROOT, env=env, check=True)
     print(f"картинка: {out}.png")
 
 

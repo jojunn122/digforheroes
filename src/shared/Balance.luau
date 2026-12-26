@@ -289,7 +289,7 @@ function B.maxRarity(world)
 end
 
 
--- МИРОВЫЕ БОССЫ: Morrow, the Crimson King и Coral Colossus, приходят по очереди. Урон босса считается долей от здоровья игрока, поэтому одинаково честен в любом мире.
+-- МИРОВОЙ БОСС: Morrow, the Crimson King. Добавят других в WBBosses, будут приходить по очереди. Урон босса считается долей от здоровья игрока, поэтому одинаково честен в любом мире.
 B.WB = {
 	Center = Vector3.new(0, 1000, 2600), -- где стоит арена Ironclad Fortress
 	Water = -6.5, -- море вокруг неё ниже площади на столько
@@ -303,8 +303,6 @@ B.WB = {
 	RefPower = 40,
 	HpPerPower = 560,
 	HpScale = 0.9,
-	Scale = 7, -- рост колосса в ростах героя
-	Speed = 7,
 	RageSpeed = 1.4, -- в ярости ходит и бьёт быстрее
 	Phase2 = 0.7,
 	Phase3 = 0.4,
@@ -318,8 +316,7 @@ B.WB = {
 	RageDebris = 0.8, -- в ярости обломки падают так часто
 	DebrisR = 6,
 	DebrisFrac = 0.1,
-	CrabHp = 0.006, -- краб: доля здоровья босса
-	CrabFrac = 0.04, -- удар краба: доля здоровья игрока
+	MateFrac = 0.04, -- удар матроса из команды: доля здоровья игрока
 	-- монеты за победу по числу открытых миров. Это 56 и 85% цены всех уровней мира в мирах 1-2 и по 60% в мирах 3-5 (выбор владельца, 2026-12-26)
 	Reward = { 5000, 100000, 960000, 13000000, 177000000 },
 	SurviveBonus = 0.3, -- доля награды за то, что дожил до конца
@@ -338,28 +335,24 @@ B.WB = {
 -- ТРИ ВОЛИ: падают с мировых боссов, надеваются в окне TREASURES, у каждой своя кнопка (Treasures.Wills). Считает server/Wills.
 -- cd: перезарядка, time: сколько действует
 B.Wills = {
-	iron = { time = 12, cd = 45, all = 1.5, boss = 2 }, -- урон рукой и скиллами: по блокам и мобам all, по боссам boss
-	seer = { time = 20, cd = 60, n = 10 }, -- столько ударов проходят мимо
-	king = { cd = 60, blocks = 10, r = 10, stun = 5 }, -- ломает до blocks видимых блоков не дальше r, в данже все замирают на stun секунд
+	iron = { time = 12, cd = 45, all = 1.5, boss = 2, color = "8A35FF" }, -- урон рукой и скиллами: по блокам и мобам all, по боссам boss
+	-- n ударов проходят мимо, и каждый раз героя рывком уносит в ближайшее безопасное место: blink это на сколько стадов пробуем,
+	-- ahead: каких ударов оно должно избежать, секунд вперёд. look: за сколько секунд до начала виден следующий удар босса
+	seer = { time = 20, cd = 60, n = 10, look = 1.6, blink = { 10, 15, 21, 28, 38, 50, 64 }, ahead = 1.4 },
+	king = { cd = 60, blocks = 10, r = 10, stun = 5, rest = 20 }, -- ломает до blocks видимых блоков не дальше r, вокруг все замирают на stun секунд, и мировой босс тоже. rest: столько секунд после этого мировой босс не поддаётся, иначе толпа держала бы его вечно
 }
 
--- скиллы босса: tele = сколько горит красная зона, frac = урон долей здоровья игрока
-B.WBSkills = {
-	{ id = "anchor", name = "Anchor Slam", tele = 1.4, frac = 0.24, r = 14 },
-	{ id = "sweep", name = "Chain Sweep", tele = 1.3, frac = 0.22, r = 34, inner = 11 },
-	{ id = "wave", name = "Tidal Wave", tele = 1.5, frac = 0.22, r = 12, len = 130, push = 60 },
-	{ id = "cannon", name = "Cannon Barrage", tele = 1.2, frac = 0.15, r = 7, n = 7, step = 0.2 },
-	{ id = "spikes", name = "Coral Spikes", tele = 1.0, frac = 0.18, r = 6, n = 9, step = 0.1 },
-	{ id = "whirl", name = "Whirlpool", tele = 2.0, frac = 0.3, r = 13, pull = 35 },
-	{ id = "hook", name = "Chain Hook", tele = 1.1, frac = 0.12, r = 4, len = 90, pull = 70 },
-	{ id = "wreck", name = "Shipwreck Rain", tele = 1.8, frac = 0.2, r = 8, n = 10 },
-	{ id = "mines", name = "Sea Mines", tele = 3.0, frac = 0.25, r = 7, n = 6 },
-	{ id = "crabs", name = "Crab Swarm", tele = 1.0, n = 4 },
-	{ id = "ink", name = "Ink Cloud", tele = 1.6, frac = 0.15, r = 9, dur = 5 },
-	{ id = "roar", name = "Colossus Roar", tele = 1.6, frac = 0.2, r = 28, push = 70 },
-}
-B.WBPhaseSkills = { 5, 10, 12 } -- фаза 1: скиллы 1-5, фаза 2: 1-10, фаза 3: все
+-- цвет обводки Iron Will: шесть hex-знаков. Кривой код: strict вернёт nil (запрос игрока), иначе цвет по умолчанию (сохранение)
+function B.ink(code, strict)
+	if type(code) == "string" and #code == 6 and not code:find("%X") then
+		return code:upper()
+	end
+	return not strict and B.Wills.iron.color or nil
+end
+-- образцы в окне мастера чернил
+B.Inks = { "8A35FF", "2BE0FF", "2E6BFF", "5CFF7A", "B8FF3A", "FFD23F", "FF8A1E", "FF3A3A", "FF4FA8", "FFB7E1", "FFFFFF", "7A1024" }
 
+-- СКИЛЛЫ МИРОВОГО БОССА: tele = сколько горит красная зона, frac = урон долей здоровья игрока
 -- MORROW, THE CRIMSON KING: капитан пиратов с саблей в чёрных молниях. from: с какой фазы скилл в ходу. Рисует их client/Crimson
 B.MorrowSkills = {
 	{ id = "cleave", name = "King's Cleave", tele = 1.5, frac = 0.28, r = 7, len = 112, fan = { 1, 2, 3 }, from = 1 }, -- по линии на каждую фазу, веером
@@ -389,7 +382,6 @@ B.WBBosses = {
 		ult = "edge", ultEvery = 6, -- удар ярости: первым в ней и потом раз в столько ударов
 		intro = 6.8, out = 9.5, -- сцена выхода (его не ранить, он не бьёт) и сколько ждать после победы: там сцена смерти
 	},
-	{ id = "colossus", kind = "colossus", name = "Coral Colossus", short = "Coral Colossus", scale = B.WB.Scale, speed = B.WB.Speed, skills = B.WBSkills, hp = 1, element = "Water", count = B.WBPhaseSkills },
 }
 B.WBById = {}
 for _, b in B.WBBosses do
@@ -424,9 +416,7 @@ function B.willWaves(phase)
 end
 -- сколько секунд скилл занимает босса: следующий в связке начнётся после него, а не поверх
 function B.wbLong(s, tele, phase)
-	if s.id == "mines" then
-		return math.max(1.2, tele)
-	elseif s.id == "crescent" then
+	if s.id == "crescent" then
 		return tele + s.back
 	elseif s.id == "rows" then
 		return tele + (phase > 1 and s.again or 0)

@@ -6,6 +6,7 @@ local SkillShapes = require(Shared.SkillShapes)
 local Balance = require(Shared.Balance)
 local Foes = require(Shared.Foes)
 local Mine = require(script.Parent.Mine)
+local Refuge = require(script.Parent.Refuge)
 
 local Dungeon = {}
 Dungeon.__index = Dungeon
@@ -165,6 +166,7 @@ function Dungeon.new(opts)
 	self.pending = {}
 	self.nextCast, self.vel, self.raw, self.spin = 0, Vector3.zero, Vector3.zero, 0
 	self.pools = {}
+	self.zones = {} -- где и когда ударит: { shapes, at }. Нужны рывку Seer's Will
 	self.free = {} -- порча -> до какого времени её нельзя повесить снова
 	return self
 end
@@ -410,6 +412,18 @@ function Dungeon:freeze(t)
 	return ids
 end
 
+-- Seer's Will: куда уйти рывком. Лужи под ногами тоже обходим
+function Dungeon:refuge(cf)
+	self.was = nil -- рывок не считаем скоростью игрока: босс целится с упреждением
+	local zones = table.clone(self.zones)
+	for _, q in self.pools do
+		table.insert(zones, { shapes = { { a = q.a, r = q.r } }, at = self.time })
+	end
+	return Refuge.find(zones, self.time, cf, function(p)
+		return self:clampTo(p, 6)
+	end, self.mobs, self.rng:NextNumber() < 0.5)
+end
+
 function Dungeon:later(t, fn)
 	table.insert(self.pending, { at = self.time + t, fn = fn })
 end
@@ -420,6 +434,7 @@ function Dungeon:foeCast(m, kind, shapes, delay, dmg, o)
 	self.o.send("dFoe", m.id, kind, shapes, delay, o.n)
 	local stuns = m.stuns
 	for _, one in SkillShapes.strikes(shapes) do
+		table.insert(self.zones, { shapes = one.shapes, at = self.time + delay + one.t })
 		self:later(delay + one.t, function()
 			local root = self:root()
 			if (m.alive or o.dead) and m.stuns == stuns and self.time >= (m.pinned or 0) and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
@@ -544,103 +559,139 @@ function Dungeon:ahead(target, t)
 	return self:clampTo(target, 2)
 end
 
-function Dungeon:bossCast(m, target)
+-- какой скилл у босса следующий и его кости. Кости одни и те же и в прогнозе Seer's Will, и в самом ударе
+function Dungeon:bossNext(m)
+	m.seed = m.seed or self.rng:NextInteger(1, 1e6)
+	return m.turn % #self.hero.skills + 1, m.seed
+end
+-- фигуры скилла sk. target: где игрок сейчас
+function Dungeon:bossShapes(m, sk, target, seed)
 	local rush = Foes.Boss.rush[m.phase]
-	m.turn = m.turn % #self.hero.skills + 1
-	target = self.o.easy and target or self:ahead(target, SkillShapes.bossDelay(self.hero.skills[m.turn].kind) * rush * self:lead())
-	local sk = self.hero.skills[m.turn]
+	local rng = Random.new(seed)
+	local lead = rng:NextNumber(Foes.Lead[1], Foes.Lead[2])
+	target = self.o.easy and target or self:ahead(target, SkillShapes.bossDelay(sk.kind) * rush * lead)
 	local radius = math.clamp(sk.radius, 9, 16)
 	local from = Vector3.new(m.pos.X, self.center.Y, m.pos.Z)
 	local to = Vector3.new(target.X, self.center.Y, target.Z)
-	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng, nil, sk)
+	local shapes = SkillShapes.make(sk.kind, radius, from, to, rng, nil, sk)
 	if sk.kind == "cannon" then
-		shapes = { SkillShapes.make("cannon", 5.5, from, to, self.rng, 60)[1] }
+		shapes = { SkillShapes.make("cannon", 5.5, from, to, rng, 60)[1] }
 	elseif sk.kind == "crescent" then
 		-- у босса одна широкая линия, чтобы красная зона была цельной
-		local s = SkillShapes.make("crescent", 6.5, from, to, self.rng, 60)[1]
+		local s = SkillShapes.make("crescent", 6.5, from, to, rng, 60)[1]
 		s.r = s.w
 		shapes = { s }
 	elseif sk.kind == "cross" then
 		-- босс рывком достаёт дальше героя
-		shapes = SkillShapes.make("cross", 9, from, to, self.rng, 26)
+		shapes = SkillShapes.make("cross", 9, from, to, rng, 26)
 	elseif sk.kind == "lunge" then
-		shapes = SkillShapes.make("lunge", 5, from, to, self.rng, 36)
+		shapes = SkillShapes.make("lunge", 5, from, to, rng, 36)
 	elseif sk.kind == "spikes" then
-		shapes = SkillShapes.make("spikes", 11, from, to, self.rng)
+		shapes = SkillShapes.make("spikes", 11, from, to, rng)
 	elseif sk.kind == "wail" then
 		-- первая волна у ног босса, дальние приходят позже: от них можно отбежать
-		shapes = SkillShapes.make("wail", 20, from, to, self.rng, nil, sk.waves)
+		shapes = SkillShapes.make("wail", 20, from, to, rng, nil, sk.waves)
 	elseif sk.kind == "bubbles" then
 		-- у босса пузыри летят насквозь: красная зона = полоса каждого пузыря
-		shapes = SkillShapes.make("bubbles", 2.2, from, to, self.rng, 44, { n = 12 })
+		shapes = SkillShapes.make("bubbles", 2.2, from, to, rng, 44, { n = 12 })
 		for _, s in shapes do
 			s.a, s.b = s.from, s.a
 		end
 	elseif sk.kind == "cloud" then
-		shapes = SkillShapes.make("cloud", 13, from, to, self.rng, 60, { n = 8, bolt = 3.4, aim = 3 }, { to, to, to })
+		shapes = SkillShapes.make("cloud", 13, from, to, rng, 60, { n = 8, bolt = 3.4, aim = 3 }, { to, to, to })
 	elseif sk.kind == "skyfall" then
-		shapes = SkillShapes.make("skyfall", 20, from, to, self.rng, nil, { n = 12, drop = 0.28 })
+		shapes = SkillShapes.make("skyfall", 20, from, to, rng, nil, { n = 12, drop = 0.28 })
 	elseif sk.kind == "seedling" then
 		-- семя падает у игрока, растение бьёт вокруг, корни расходятся: от каждой красной зоны можно отойти
-		shapes = SkillShapes.make("seedling", 3.2, from, to, self.rng, 60, { n = 6, root = 14, roots = 8 })
+		shapes = SkillShapes.make("seedling", 3.2, from, to, rng, 60, { n = 6, root = 14, roots = 8 })
 	elseif sk.kind == "harbor" then
 		-- ядро шире, чем у героя, взрыв в конце линии
-		shapes = SkillShapes.make("harbor", 4.5, from, to, self.rng, 70, { boom = 11, boomM = 4 })
+		shapes = SkillShapes.make("harbor", 4.5, from, to, rng, 70, { boom = 11, boomM = 4 })
 	elseif sk.kind == "pips" then
 		-- у босса меньше семян, но крупнее: каждую зону видно отдельно
-		shapes = SkillShapes.make("pips", 3, from, to, self.rng, nil, { n = 12, spread = 9, last = 6, lastM = 3 })
+		shapes = SkillShapes.make("pips", 3, from, to, rng, nil, { n = 12, spread = 9, last = 6, lastM = 3 })
 	elseif sk.kind == "bonfire" then
 		-- босс прыгает к игроку, пятка в землю. Пожар намного меньше арены: из него можно выйти
-		shapes = SkillShapes.make("bonfire", 7, from, to, self.rng, 40, { ticks = 8, burn = 1.2, slamM = 4, ringM = 2 })
+		shapes = SkillShapes.make("bonfire", 7, from, to, rng, 40, { ticks = 8, burn = 1.2, slamM = 4, ringM = 2 })
 	elseif sk.kind == "cyclone" then
 		-- торнадо вокруг босса. Игрока не тянет: от края можно отойти
-		shapes = SkillShapes.make("cyclone", 11, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 8, bloom = 1.4, lastM = 3 })
+		shapes = SkillShapes.make("cyclone", 11, from + Vector3.new(0, 2.5, 0), to, rng, nil, { n = 8, bloom = 1.4, lastM = 3 })
 	elseif sk.kind == "suns" then
 		-- три фаербола крупнее, чем у героя. Место падения видно заранее
-		shapes = SkillShapes.make("suns", 6, from, to, self.rng, 60, { big = 9, side = 9, lastM = 2, emberM = 0.6 })
+		shapes = SkillShapes.make("suns", 6, from, to, rng, 60, { big = 9, side = 9, lastM = 2, emberM = 0.6 })
 	elseif sk.kind == "slag" then
 		-- лужи занимают малую часть арены: между ними и вокруг можно пройти
-		shapes = SkillShapes.make("slag", 6.5, from, to, self.rng, 60, { pools = 5, pool = 3.4, ticks = 6, boomM = 4 })
+		shapes = SkillShapes.make("slag", 6.5, from, to, rng, 60, { pools = 5, pool = 3.4, ticks = 6, boomM = 4 })
 	elseif sk.kind == "crawl" then
 		-- босс-лужа ползёт по прямой через место, где стоит игрок: уходить вбок
-		shapes = SkillShapes.make("crawl", 5, from + Vector3.new(0, 2.5, 0), to, self.rng, 46, { n = 10, rise = 1.8, lastM = 4 })
+		shapes = SkillShapes.make("crawl", 5, from + Vector3.new(0, 2.5, 0), to, rng, 46, { n = 10, rise = 1.8, lastM = 4 })
 	elseif sk.kind == "rain" then
-		shapes = SkillShapes.make("rain", 4.5, from, to, self.rng, nil, { n = 12, spread = 15, last = 7.5, lastM = 2.5, ticks = 3, pool = 3 })
+		shapes = SkillShapes.make("rain", 4.5, from, to, rng, nil, { n = 12, spread = 15, last = 7.5, lastM = 2.5, ticks = 3, pool = 3 })
 	elseif sk.kind == "forge" then
 		-- самый долгий красный круг: из него можно успеть выбежать
-		shapes = SkillShapes.make("forge", 14, from, to, self.rng, 60, { slamM = 5, ringM = 2, pools = 6, pool = 4, ticks = 5 })
+		shapes = SkillShapes.make("forge", 14, from, to, rng, 60, { slamM = 5, ringM = 2, pools = 6, pool = 4, ticks = 5 })
 	elseif sk.kind == "needles" then
 		-- иглы крупнее, но их меньше: каждую зону видно отдельно
-		shapes = SkillShapes.make("needles", 7, from, to, self.rng, 60, { n = 10, needle = 3.4, slamM = 4, lastM = 3 })
+		shapes = SkillShapes.make("needles", 7, from, to, rng, 60, { n = 10, needle = 3.4, slamM = 4, lastM = 3 })
 	elseif sk.kind == "shoal" then
 		-- круг у игрока, туда же прилетит глыба. Игрока не тянет
-		shapes = SkillShapes.make("shoal", 7, from, to, self.rng, 60, { boom = 10, boomM = 3 })
+		shapes = SkillShapes.make("shoal", 7, from, to, rng, 60, { boom = 10, boomM = 3 })
 	elseif sk.kind == "leaden" then
 		-- небо трижды давит туда, где стоял игрок. Самого игрока не прижимает: после первого удара можно уйти от сильного
-		shapes = SkillShapes.make("leaden", 11, from, to, self.rng, 60, { lastM = 2 })
+		shapes = SkillShapes.make("leaden", 11, from, to, rng, 60, { lastM = 2 })
 	elseif sk.kind == "moonfall" then
 		-- шаги бьют вокруг босса, луна летит в место, где стоял игрок: время выбежать есть
-		shapes = SkillShapes.make("moonfall", 15, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { step = 7, stepUp = 3, cutM = 3, moonM = 7, ringM = 2, cut = 44 })
+		shapes = SkillShapes.make("moonfall", 15, from + Vector3.new(0, 2.5, 0), to, rng, 60, { step = 7, stepUp = 3, cutM = 3, moonM = 7, ringM = 2, cut = 44 })
 	elseif sk.kind == "airbreak" then
 		-- шар летит через место, где стоял игрок: уходить вбок
-		shapes = SkillShapes.make("airbreak", 7, from + Vector3.new(0, 2.5, 0), to, self.rng, 46, { orb = 4.5, boom = 10, firstM = 4, boomM = 5 })
+		shapes = SkillShapes.make("airbreak", 7, from + Vector3.new(0, 2.5, 0), to, rng, 46, { orb = 4.5, boom = 10, firstM = 4, boomM = 5 })
 	elseif sk.kind == "maelstrom" then
 		-- торнадо стоит вокруг босса. Игрока не тянет: от края можно отойти
-		shapes = SkillShapes.make("maelstrom", 11, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { n = 12, bloom = 1.4, lastM = 3 })
+		shapes = SkillShapes.make("maelstrom", 11, from + Vector3.new(0, 2.5, 0), to, rng, nil, { n = 12, bloom = 1.4, lastM = 3 })
 	elseif sk.kind == "tremor" then
 		-- долго заносит ногу: красные круги видно заранее, успеваешь выбежать до первого удара
-		shapes = SkillShapes.make("tremor", 12, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { wide = 1.5, lastM = 2 })
+		shapes = SkillShapes.make("tremor", 12, from + Vector3.new(0, 2.5, 0), to, rng, nil, { wide = 1.5, lastM = 2 })
 	elseif sk.kind == "tsunami" then
 		-- волны идут по полосе через место, где стоял игрок: уходить вперёд или назад, время есть
-		shapes = SkillShapes.make("tsunami", 13, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { side = 24, n = 4, punchM = 2, crashM = 7 })
+		shapes = SkillShapes.make("tsunami", 13, from + Vector3.new(0, 2.5, 0), to, rng, 60, { side = 24, n = 4, punchM = 2, crashM = 7 })
 	elseif sk.kind == "beam" then
 		-- луч босса бьёт через всю арену
 		local d = flat(to - from)
 		d = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)
 		shapes = { { a = from, b = from + d * 80, r = math.min(radius * 0.5, 7) } }
 	end
-	-- злой босс замахивается быстрее, но не короче самой анимации
-	local delay = math.max(SkillShapes.bossWind(sk.kind) + 0.05, SkillShapes.bossDelay(sk.kind) * (self.o.easy and 1 or rush))
+	return shapes
+end
+
+-- ПРЕДВИДЕНИЕ (Seer's Will): что босс сделает следующим, где ударит и через сколько секунд начнёт
+function Dungeon:foresee(m, target, step)
+	self.seerIn = (self.seerIn or 0) - step
+	local left = math.max(m.cd, (m.busy or 0) - self.time, 0)
+	if self.seerIn > 0 or m.roar or left > Balance.Wills.seer.look or not self.o.seer or not self.o.seer() then
+		return
+	end
+	self.seerIn = 0.2
+	local turn, seed = self:bossNext(m)
+	local sk = self.hero.skills[turn]
+	local delay = self:bossDelay(m, sk)
+	local zones = {}
+	for _, one in SkillShapes.strikes(self:bossShapes(m, sk, target, seed)) do
+		table.insert(zones, { shapes = one.shapes, t = delay + one.t })
+	end
+	self.o.send("foresee", { id = m.id, n = seed, name = sk.name, left = left, zones = zones })
+end
+-- злой босс замахивается быстрее, но не короче самой анимации
+function Dungeon:bossDelay(m, sk)
+	return math.max(SkillShapes.bossWind(sk.kind) + 0.05, SkillShapes.bossDelay(sk.kind) * (self.o.easy and 1 or Foes.Boss.rush[m.phase]))
+end
+
+function Dungeon:bossCast(m, target)
+	local seed
+	m.turn, seed = self:bossNext(m)
+	m.seed = nil
+	local sk = self.hero.skills[m.turn]
+	local shapes = self:bossShapes(m, sk, target, seed)
+	local delay = self:bossDelay(m, sk)
 	local strikes = SkillShapes.strikes(shapes)
 	m.busy = self.time + delay + strikes[#strikes].t + 0.3
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
@@ -673,6 +724,7 @@ function Dungeon:bossCast(m, target)
 	local dmg = m.dmg * ({ 1, 1.35, 1.6, 1.9 })[m.turn]
 	local left = dmg * Foes.Boss.most
 	for _, one in strikes do
+		table.insert(self.zones, { shapes = one.shapes, at = self.time + delay + one.t })
 		self:later(delay + one.t, function()
 			local root = self:root()
 			if left > 0 and able() and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
@@ -882,6 +934,11 @@ function Dungeon:step(dt)
 			end
 		end
 	end
+	for i = #self.zones, 1, -1 do
+		if self.time > self.zones[i].at + 0.3 then
+			table.remove(self.zones, i)
+		end
+	end
 	local root = self:root()
 	if root then
 		-- скорость игрока: по ней мобы и босс целятся с упреждением
@@ -949,6 +1006,9 @@ function Dungeon:step(dt)
 			else
 				self:walk(m, dist, step)
 			end
+		end
+		if isBoss then
+			self:foresee(m, target, step)
 		end
 		-- мобы не слипаются. Вжатого в пол соседи не сдвигают: он лежит, расходятся они
 		for _, n in self.mobs do

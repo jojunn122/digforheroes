@@ -5,6 +5,7 @@ local Layout = require(Shared.Layout)
 local Props = require(Shared.Props)
 local Npcs = require(Shared.Npcs)
 local Tavern = require(script.Parent.Tavern)
+local InkDen = require(script.Parent.InkDen)
 local Signs = require(script.Parent.Signs)
 local Islands = require(script.Parent.Islands)
 
@@ -312,7 +313,7 @@ end
 local npcParts = {}
 local function buildNpcs(parent)
 	local f = folder("Npcs", parent)
-	for _, n in Npcs.List do
+	for _, n in Npcs.All do
 		local feet = Npcs.feet(n)
 		local p = add(nil, V(3.2, 6.8, 3.2), feet * CF(0, 3.4, 0), "FFFFFF", nil, { solid = true, t = 1, name = n.id })
 		p.CastShadow = false
@@ -328,7 +329,7 @@ local function buildNpcs(parent)
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "Tag"
 		bb.Size = UDim2.fromOffset(240, 64)
-		bb.StudsOffsetWorldSpace = feet.LookVector * 9.5 + V(0, 12, 0) -- над вывеской
+		bb.StudsOffsetWorldSpace = if n.r then feet.LookVector * 5 + V(0, 16.4, 0) else feet.LookVector * 9.5 + V(0, 12, 0) -- над вывеской
 		bb.MaxDistance = 320
 		bb.LightInfluence = 0
 		for i, text in { n.name, n.sub } do
@@ -362,6 +363,7 @@ function Map.build()
 	swaps = folder("Swaps", f)
 	buildSquare(folder("Square", f))
 	Tavern.build(f, swaps)
+	InkDen.build(folder("InkDen", f), swaps)
 	buildShip(folder("Ship", f))
 	buildLighthouse(folder("Lighthouse", f))
 	buildDock(folder("Dock", f))
