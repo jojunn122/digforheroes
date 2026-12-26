@@ -31,6 +31,8 @@ local function template()
 		pity = 0,
 		-- какой глубины был мир, когда записан best. Мир растянули: best пересчитает deepen
 		deep = Config.Layers,
+		-- сокровища мировых боссов (Treasures): loot[id] = есть, worn[id] = надето
+		loot = {}, worn = {},
 	}
 end
 

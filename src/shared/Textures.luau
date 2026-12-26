@@ -44,8 +44,9 @@ Textures.size = { bolt_beam = 512, dirt = 512, ghost_wisp = 512, flare = 512, je
 -- ИКОНКИ в меню: по одному листу 1024 на 1024, рисует tools/icons.py, файлы лежат в assets/icons.
 -- Руды: ряд это мир, столбик это порядок в мире. Именные реликвии (relics): по порядку героев в Heroes.List, по 5 в ряд.
 -- Обычные реликвии (gear): ряд это вид, как в Relics.Slots, столбик это мир.
+-- Сокровища мировых боссов (loot): по порядку в Treasures.List, по 5 в ряд.
 -- Пока номер пустой, меню показывает ту же модель живьём (ViewportFrame): вид тот же, но картинка легче для телефона.
-Textures.Icons = { ores = "", relics = "", gear = "" }
+Textures.Icons = { ores = "", relics = "", gear = "", loot = "" }
 Textures.IconCell = 204
 -- картинка и место в листе или nil, если лист ещё не загружен
 function Textures.icon(sheet, col, row)

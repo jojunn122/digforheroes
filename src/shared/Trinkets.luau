@@ -1,4 +1,4 @@
--- МАЛЕНЬКИЕ МОДЕЛИ: 25 руд (здесь) и 29 реликвий (Regalia). Только данные: где какая деталь.
+-- МАЛЕНЬКИЕ МОДЕЛИ: 25 руд (здесь), 29 реликвий (Regalia) и сокровища мировых боссов (Plunder). Только данные: где какая деталь.
 -- Их показывают: блок руды в шахте (client/Ores), иконки в меню (Ui), съёмка (tests/film.luau ores и relics).
 -- Место: +Z смотрит на игрока, Z = 0 это поверхность блока. Руда занимает примерно 5 на 5 студов, реликвия около 4.
 -- Детали идут от главных к мелочам: телефон рисует только первые (Trinkets.Phone).
@@ -7,7 +7,7 @@ local M, PI = Enum.Material, math.pi
 local hex = Color3.fromHex
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
-local Trinkets = { Phone = 12, PhoneRelic = 30 }
+local Trinkets = { Phone = 12, PhoneRelic = 30, PhoneWorn = 16 }
 
 -- набор кистей: каждая добавляет детали в список
 local function brush(base)
@@ -531,6 +531,59 @@ function Trinkets.relic(id)
 		cache[id] = b.out
 	end
 	return cache[id]
+end
+
+-- СОКРОВИЩА (Treasures). worn: { сустав -> детали } прямо по телу героя, их надевает Attire. treasure: то же иконкой, лицом к игроку
+local Worn, Sign = require(script.Parent.Plunder)(spike)
+local REST = { tHead = CF(), tBody = CF(), tCape = CF(0, 0.95, 0.62) * ANG(-0.1, 0, 0), tBack = CF(0, 0, 0.7) }
+-- с какой стороны смотреть: вещи со спины видно сзади
+local SIDE = { coat = PI * 0.86, saber = 0, anchor = 0 }
+function Trinkets.worn(id)
+	local key = "worn" .. id
+	if Worn[id] and not cache[key] then
+		local out = {}
+		for joint, make in Worn[id] do
+			local b = brush(BLACK)
+			make(b)
+			out[joint] = b.out
+		end
+		cache[key] = out
+	end
+	return cache[key]
+end
+function Trinkets.treasure(id)
+	local key = "icon" .. id
+	if cache[key] then
+		return cache[key]
+	end
+	local list = {}
+	if Sign[id] then
+		local b = brush(BLACK)
+		Sign[id](b)
+		list = b.out
+	else
+		-- ремни на груди в иконке не нужны
+		local only = (id == "saber" or id == "anchor") and "tBack" or nil
+		for _, joint in { "tHead", "tBody", "tBack", "tCape" } do
+			for _, q in Trinkets.worn(id) and Trinkets.worn(id)[joint] or {} do
+				if not only or only == joint then
+					local c = table.clone(q)
+					c.cf = ANG(0, SIDE[id] or PI, 0) * REST[joint] * q.cf
+					table.insert(list, c)
+				end
+			end
+		end
+		-- по размеру иконки: мелкая вещь вырастает, большая уменьшается
+		local x0, x1, y0, y1 = Trinkets.bounds(list)
+		local mid, k = V3((x0 + x1) / 2, (y0 + y1) / 2, 0), 5.2 / math.max(x1 - x0, y1 - y0)
+		for _, q in list do
+			q.cf = CF((q.cf.Position - mid) * k) * q.cf.Rotation
+			q.size *= k
+		end
+	end
+	fit(list)
+	cache[key] = list
+	return list
 end
 
 local SHAPE = { ball = Enum.PartType.Ball, cyl = Enum.PartType.Cylinder }

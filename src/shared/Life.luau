@@ -319,15 +319,35 @@ return function(Rig, tools)
 		table.insert(keys, { t, {}, "slow" })
 		return act(self, { legs = false }, keys)
 	end
+	-- выбит из боя с мировым боссом: рухнул на колени, рукой держится за землю, тяжело дышит. t: сколько ждёт помощи
+	local function down(self, t)
+		local low = { y = -0.6, z = 0.15, lean = 0.95, head = 0.3, tw = -0.22, roll = 0.06, lL = 0.5, kL = 2.0, lR = 0.25, kR = 1.85, sL = 0.2, sR = 0.2, aL = 1.15, oL = 0.3, eL = 0.1, iL = 0, aR = 0.7, oR = 0.1, eR = 1.7, iR = 1.0 }
+		local keys = { { 0 }, { 0.12, { lean = -0.4, head = 0.5, y = -0.15, aL = 1.2, oL = 1.0, eL = 0.5, aR = 1.0, oR = 1.0, eR = 0.5, kL = 0.6, kR = 0.6 }, "snap" }, { 0.45, low, "in" }, { 0.6, with(low, { lean = 0.8, head = 0.1 }), "out" } }
+		for i = 1, math.floor(t / 1.1) do
+			local k = i % 2
+			table.insert(keys, { 0.6 + i * 1.1, with(low, { lean = 0.88 + 0.12 * k, head = 0.18 + 0.22 * k, roll = 0.06 - 0.05 * k, y = -0.6 }), "slow" })
+		end
+		table.insert(keys, { math.max(t, 0.6) + 1.2, low, "hold" })
+		return act(self, {}, keys)
+	end
+	-- подняли: рывком встал, кулак в небо
+	local function rise(self)
+		return act(self, { steps = { { 0.3, "R", 1 } } }, { { 0, { y = -0.6, lean = 0.8, lL = 1.2, kL = 1.4, lR = -0.3, kR = 1.5 } }, { 0.22, { y = 0.5, lean = -0.25, head = 0.45, aL = -0.5, oL = 0.7, eL = 1.2, aR = 2.9, oR = 0.15, eR = 0.1, iR = 0, lL = 0.5, kL = 0.8 }, "out" }, { 0.42, { y = -0.1, lean = -0.15, head = 0.3, aL = -0.3, oL = 0.6, eL = 1.5, aR = 3.0, oR = 0.1, eR = 0.1, iR = 0, sL = 0.25, sR = 0.25 }, "snap" }, { 0.8, { lean = -0.12, head = 0.25, aR = 2.95, oR = 0.12, eR = 0.15, iR = 0, sL = 0.25, sR = 0.25 }, "hold" }, { 1.1, {}, "slow" } })
+	end
+	local SAME = { fall = yield, dizzy = dizzy, down = down, rise = rise } -- у всех героев одинаковые, обрывают и начатый танец
 	-- победа и выход. Скилл или шаг прерывают их сразу. dizzy обрывает и начатый замах: оглушённый не бьёт
 	function Rig:show(name, t)
 		local who = self.crewOn or self.titanOn and "titan"
-		local make = name == "fall" and yield or name == "dizzy" and dizzy or (name == "win" and WIN or ENTER)[who]
-		if not who or not make or self.dancing and name ~= "fall" and name ~= "dizzy" or self.swing then
+		local make = SAME[name] or (name == "win" and WIN or ENTER)[who]
+		if name == "down" then
+			self.swing = nil
+		end
+		if not who or not make or self.dancing and not SAME[name] or self.swing then
 			return false
 		end
 		local keys = make(self, t)
-		keys.free = 0.05
+		-- выбитый с места не сходит, пока его не поднимут
+		keys.free = name == "rise" and 0.45 or name ~= "down" and 0.05 or nil
 		Moves.quiet(self)
 		self.jab = nil
 		self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], show = name }

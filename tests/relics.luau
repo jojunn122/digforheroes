@@ -183,7 +183,7 @@ do
 	local ores, heroes = {}, {}
 	for _, w in W.List do for _, o in w.ores do ores[o.id] = 5 end end
 	for _, h in H.List do heroes[h.id] = { l = 5, s = 1, r = { atk = "atk1" }, sig = 1 } end
-	local function state(n) ores.coal = n; Ui.setState({ coins = 5, ores = ores, relics = {}, heroes = heroes, equipped = "Bozzo", rolled = true, world = 1, unlocked = 5, best = { 9, 0, 0, 0, 0 }, cleared = 1, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {} }) end
+	local function state(n) ores.coal = n; Ui.setState({ coins = 5, ores = ores, relics = {}, heroes = heroes, equipped = "Bozzo", rolled = true, world = 1, unlocked = 5, best = { 9, 0, 0, 0, 0 }, cleared = 1, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {}, loot = {}, worn = {} }) end
 	local function count()
 		local all, ready, n = 0, 0, 0
 		for _, v in E.player.PlayerGui:GetDescendants() do

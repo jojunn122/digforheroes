@@ -13,9 +13,11 @@ local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
 local Foes = require(Shared.Foes)
 local Trinkets = require(Shared.Trinkets)
+local Treasures = require(Shared.Treasures)
 local Textures = require(Shared.Textures)
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
+local Bars = require(script.Parent.Bars)
 
 local Ui = { open = nil, busy = false, alerts = {} }
 local player = Players.LocalPlayer
@@ -127,7 +129,12 @@ local function portrait(parent, id, pos, box, opts)
 	end
 	cam.Parent = v
 	v.CurrentCamera = cam
-	local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+	local look = hero.look
+	if opts.loot and opts.loot ~= "" then
+		look = table.clone(look)
+		look.loot = opts.loot:split(",")
+	end
+	local rig = Rig.new(look, Heroes.Elements[hero.element], 1)
 	rig.model.Parent = v
 	local function pose(dt)
 		local cfs = rig:step(dt, CFrame.new(), 0)
@@ -149,7 +156,10 @@ local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnable
 -- ИКОНКА руды ("ores", номер руды), именной реликвии ("relics", герой) или обычной ("gear", номер реликвии). Лист картинок загружен: берём его, иначе показываем саму модель
 local function icon(parent, sheet, id, pos, box, dark)
 	local col, row
-	if sheet == "ores" then
+	if sheet == "loot" then
+		local n = table.find(Treasures.List, Treasures.ById[id]) or 1
+		col, row = (n - 1) % 5 + 1, (n - 1) // 5 + 1
+	elseif sheet == "ores" then
 		col, row = Worlds.Ores[id].tier, Worlds.Ores[id].world
 	elseif sheet == "gear" then
 		col, row = Relics.ById[id].world, table.find(Relics.Slots, Relics.ById[id].slot)
@@ -179,7 +189,7 @@ local function icon(parent, sheet, id, pos, box, dark)
 	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0, 31), Vector3.zero)
 	cam.Parent = v
 	v.CurrentCamera = cam
-	local list = sheet == "ores" and Trinkets.ore(id, Worlds.Ores[id].color) or Trinkets.relic(id)
+	local list = sheet == "loot" and Trinkets.treasure(id) or sheet == "ores" and Trinkets.ore(id, Worlds.Ores[id].color) or Trinkets.relic(id)
 	v:SetAttribute("icon", key)
 	table.insert(waiting, { v = v, build = function()
 		Trinkets.build(v, list, CFrame.Angles(sheet == "ores" and 0.12 or 0.18, sheet == "ores" and -0.2 or -0.35, 0), 1, max)
@@ -234,7 +244,7 @@ local goal = label(root, "", 22, UDim2.new(0.5, 0, 0, 80), off(700, 28), P.text,
 goal.AnchorPoint = Vector2.new(0.5, 0)
 
 -- Слева: монеты и меню
-local left = make("Frame", { Parent = root, Position = UDim2.new(0, 14, 0.5, -20), AnchorPoint = Vector2.new(0, 0.5), Size = off(196, 300), BackgroundTransparency = 1 })
+local left = make("Frame", { Parent = root, Position = UDim2.new(0, 14, 0.5, -40), AnchorPoint = Vector2.new(0, 0.5), Size = off(196, 300), BackgroundTransparency = 1 })
 local coinBox = make("Frame", { Parent = left, Size = off(188, 46), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1 }, { corner(14), stroke(3, nil, true) })
 label(coinBox, "💰", 26, off(10, 0), off(34, 46))
 local coinText = label(coinBox, "0", 26, off(50, 0), off(132, 46), P.yellow)
@@ -254,8 +264,9 @@ local function menuButton(i, icon, text, color, name)
 end
 menuButton(1, "🦸", "Heroes", P.blue, "heroes")
 menuButton(2, "🛒", "Shop", P.purple, "shop")
--- активные зелья под кнопками
-local boostText = label(left, "", 20, off(4, 198), off(190, 56), P.green)
+menuButton(3, "👑", "Loot", hex("C2142E"), "loot")
+-- активные зелья рядом с кнопками
+local boostText = label(left, "", 20, off(102, 198), off(92, 84), P.green)
 local boostAt = 0 -- когда пришло состояние: от него считаем оставшееся время
 
 -- Снизу: скиллы
@@ -369,6 +380,77 @@ local function layoutBar(n)
 	upBtn.Position = touch and off(x, -84) or off(x + 106, 0)
 end
 layoutBar(2)
+-- ВОЛИ мировых боссов: ряд кнопок справа внизу (на телефоне над скиллами). Видны только надетые. Внутри знак, клавиша, перезарядка и сколько ещё действует
+local WILL = touch and 68 or 76
+local willBar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = touch and UDim2.new(1, -296, 1, -120) or UDim2.new(1, -14, 1, -16), Size = off(WILL * 3 + 12, WILL) })
+local willBtns = {}
+for _, t in Treasures.Wills do
+	local b = make("TextButton", { Parent = willBar, Text = "", Size = off(WILL, WILL), BackgroundColor3 = t.color:Lerp(P.bg, 0.72), AutoButtonColor = true, Visible = false }, { corner(16) })
+	local rim = stroke(3, t.color, true)
+	rim.Parent = b
+	b.Activated:Connect(function()
+		Ui.onWill(t.id)
+	end)
+	local cool = make("Frame", { Parent = b, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = P.line, BackgroundTransparency = 0.25, ZIndex = 3 }, { corner(16) })
+	local key = label(b, touch and "" or t.key, 20, off(6, 2), off(24, 22), P.yellow)
+	key.ZIndex = 5
+	local count = label(b, "", 26, off(0, 0), UDim2.fromScale(1, 1), P.text, CENTER)
+	count.ZIndex = 5
+	willBtns[t.id] = { btn = b, rim = rim, cool = cool, count = count, color = t.color, lit = t.lit, ready = 0, cd = 1, till = 0, time = 1 }
+end
+-- какие воли надеты: кнопки встают в ряд справа налево
+local function willShow()
+	local x = 0
+	for i = #Treasures.Wills, 1, -1 do
+		local t = Treasures.Wills[i]
+		local o = willBtns[t.id]
+		local on = state.worn ~= nil and state.worn[t.id] == true and state.loot[t.id] == true
+		o.btn.Visible = on
+		if on then
+			if not o.pic then
+				o.pic = icon(o.btn, "loot", t.id, off(8, 8), off(WILL - 16, WILL - 16))
+			end
+			o.btn.Position = off((WILL + 6) * 2 - x, 0)
+			x += WILL + 6
+		end
+	end
+end
+-- воля включена: cd секунд перезарядки, time секунд действует (0: сразу)
+function Ui.willCd(id, cd, time)
+	local o = willBtns[id]
+	if o then
+		local now = os.clock()
+		o.ready, o.cd, o.till, o.time, o.left = now + cd, cd, now + time, math.max(time, 0.01), nil
+	end
+end
+function Ui.willReady(id)
+	return os.clock() >= willBtns[id].ready
+end
+-- кончилась раньше срока; left: сколько промахов осталось у Seer's Will
+function Ui.willLeft(id, left)
+	local o = willBtns[id]
+	if left then
+		o.left = left
+	else
+		o.till = 0
+	end
+end
+local function willStep()
+	local now = os.clock()
+	for _, o in willBtns do
+		if o.btn.Visible then
+			local on, wait = o.till > now, math.max(0, o.ready - now)
+			o.cool.Size = UDim2.fromScale(1, on and 0 or math.clamp(wait / o.cd, 0, 1))
+			o.rim.Color = on and o.lit or o.color
+			o.rim.Thickness = on and 5 + math.sin(now * 9) or 3
+			local text = on and (o.left and "x" .. o.left or tostring(math.ceil(o.till - now))) or wait > 0 and tostring(math.ceil(wait)) or ""
+			if o.count.Text ~= text then
+				o.count.Text, o.count.TextColor3 = text, on and o.lit or P.text
+			end
+		end
+	end
+end
+
 local hitBtn
 if touch then
 	hitBtn = make("TextButton", { Parent = root, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -186, 1, -206), Size = off(112, 112), BackgroundColor3 = P.red, Text = "👊", TextSize = 54, Font = Enum.Font.FredokaOne }, { corner(56), stroke(4, nil, true) })
@@ -461,6 +543,7 @@ function Ui.toggle(name)
 	end
 	goal.Visible = name == nil
 	bar.Visible = name == nil
+	willBar.Visible = name == nil
 	if hitBtn then
 		hitBtn.Visible = name == nil
 	end
@@ -480,7 +563,10 @@ end
 
 -- ГЕРОИ
 local hBody = panel("heroes", "🦸 HEROES", P.blue)
-local hGrid = scroller(hBody, off(0, 0), off(476, 436), off(106, 128))
+local hGrid = scroller(hBody, off(0, 0), off(476, 376), off(106, 128))
+local hLoot = button(hBody, "👑 TREASURES", hex("C2142E"), off(4, 384), off(464, 48), 20, function()
+	Ui.toggle("loot")
+end)
 local hInfo = make("Frame", { Parent = hBody, Position = off(486, 0), Size = off(342, 436), BackgroundColor3 = P.card }, { corner(16) })
 local picked, hSig, infoSig
 local entered -- чей выход уже показали: окно перерисовывается часто, а герой выходит один раз
@@ -519,14 +605,15 @@ end
 local function drawHeroInfo()
 	local h = Heroes.ById[picked]
 	local e = state.heroes[picked]
-	local sig = picked .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
+	local outfit = Treasures.outfit(state)
+	local sig = picked .. outfit .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
 	if sig == infoSig then
 		return
 	end
 	infoSig = sig
 	clear(hInfo)
 	local rar = Heroes.Rarities[h.rarity]
-	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil, enter = e ~= nil and entered ~= h.id })
+	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil, enter = e ~= nil and entered ~= h.id, loot = outfit })
 	entered = e and h.id or entered
 	label(hInfo, e and h.id or "???", 30, off(144, 10), off(194, 34))
 	label(hInfo, rar.name, 20, off(144, 44), off(194, 24), rar.color)
@@ -536,7 +623,7 @@ local function drawHeroInfo()
 		return
 	end
 	label(hInfo, "💪 " .. fmt(Balance.power(h.id, e)), 22, off(144, 94), off(194, 26), hex("FF9A7A"))
-	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e)), 20, off(144, 120), off(194, 24), P.red)
+	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e) * (1 + Treasures.bonus(state, "hp"))), 20, off(144, 120), off(194, 24), P.red)
 	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
 	for i, sk in h.skills do
 		if #h.skills > 3 then
@@ -595,6 +682,58 @@ local function drawHeroInfo()
 		send("costume", h.id, not worn)
 	end)
 	setBtn(b5, worn and "TAKE OFF\nHERO LOOK" or "WEAR\nHERO LOOK", worn and P.orange or P.purple, true)
+end
+
+-- СОКРОВИЩА мировых боссов: сверху три воли, снизу вещи, по три с каждого босса. Чего нет, видно силуэтом и с шансом
+local tBody = panel("loot", "👑 TREASURES", hex("C2142E"))
+local tSig
+local function drawLoot()
+	local sig = ""
+	for _, t in Treasures.List do
+		sig ..= (state.loot[t.id] and "1" or "0") .. (state.worn[t.id] and "1" or "0")
+	end
+	if sig == tSig then
+		return
+	end
+	tSig = sig
+	clear(tBody)
+	local odds = math.floor(Balance.WB.Drop * 100 + 0.5) .. "%"
+	local function wearButton(c, t, pos, box)
+		local on = state.worn[t.id] == true
+		local b = button(c, "", P.green, pos, box, 17, function()
+			send("treasure", t.id, not on)
+		end)
+		setBtn(b, on and "TAKE OFF" or "PUT ON", on and P.card2 or P.green, true)
+	end
+	for i, t in Treasures.Wills do
+		local have = state.loot[t.id] == true
+		local on = state.worn[t.id] == true
+		local c = make("Frame", { Parent = tBody, Position = off((i - 1) * 278, 0), Size = off(270, 174), BackgroundColor3 = P.card:Lerp(t.color, have and 0.28 or 0.06) }, { corner(16), stroke(on and 5 or 3, on and P.yellow or t.color, true) })
+		icon(c, "loot", t.id, off(6, 8), off(92, 92), not have)
+		label(c, t.name, 23, off(102, 8), off(162, 28), have and t.lit or P.dim)
+		label(c, t.text, 14, off(102, 36), off(162, 70), have and P.text or P.dim).TextYAlignment = Enum.TextYAlignment.Top
+		if have then
+			label(c, touch and "Button above skills" or "Press " .. t.key, 16, off(12, 128), off(130, 34), P.yellow)
+			wearButton(c, t, off(146, 124), off(114, 40))
+		else
+			label(c, "🎲 " .. odds .. " from any World Boss", 16, off(8, 128), off(254, 34), P.dim, CENTER)
+		end
+	end
+	for i, t in Treasures.Gear do
+		local have = state.loot[t.id] == true
+		local on = state.worn[t.id] == true
+		local boss = Balance.WBById[t.boss].short
+		local c = make("Frame", { Parent = tBody, Position = off((i - 1) * 139, 186), Size = off(131, 246), BackgroundColor3 = P.card:Lerp(t.color, have and 0.24 or 0.05) }, { corner(14), stroke(on and 5 or 3, on and P.yellow or t.color, true) })
+		label(c, Treasures.SlotName[t.slot], 13, off(0, 4), off(131, 18), P.dim, CENTER)
+		icon(c, "loot", t.id, off(18, 20), off(95, 95), not have)
+		label(c, t.name, 16, off(4, 116), off(123, 36), have and P.text or P.dim, CENTER)
+		label(c, t.text, 14, off(6, 152), off(119, 38), have and P.green or P.dim, CENTER)
+		if have then
+			wearButton(c, t, off(12, 198), off(107, 38))
+		else
+			label(c, "🎲 " .. odds .. "\n" .. boss, 15, off(4, 196), off(123, 42), P.dim, CENTER)
+		end
+	end
 end
 
 -- КУЗНИЦА
@@ -845,6 +984,10 @@ local draws = {
 		drawHeroGrid()
 		drawHeroInfo()
 	end,
+	loot = function()
+		badges.loot.Visible = false
+		drawLoot()
+	end,
 	forge = drawForge, worlds = drawWorlds, shop = drawShop, merchant = drawMerchant,
 }
 
@@ -881,6 +1024,12 @@ function Ui.render()
 		return
 	end
 	coinText.Text = fmt(state.coins)
+	willShow()
+	local got = 0
+	for _ in state.loot do
+		got += 1
+	end
+	hLoot.Text = "👑 TREASURES  " .. got .. " / " .. #Treasures.List
 	local e = state.heroes[state.equipped]
 	if e then
 		powerText.Text = fmt(Balance.power(state.equipped, e))
@@ -1003,6 +1152,39 @@ function Ui.reveal(id, head, sub, btn, done)
 	end)
 end
 
+-- выпало сокровище: показываем по одному, крупно, на лучах его цвета
+function Ui.treasure(list, done)
+	local t = Treasures.ById[list[1]]
+	if not t then
+		return done and done()
+	end
+	Ui.busy = true
+	Ui.toggle(nil)
+	overlay.Visible = true
+	clear(stage)
+	for _, r in rays:GetChildren() do
+		r.BackgroundColor3 = t.color
+	end
+	Fx.sound("win")
+	icon(stage, "loot", t.id, off(190, 66), off(320, 320))
+	label(stage, "NEW TREASURE!", 34, off(0, 4), off(700, 48), P.text, CENTER)
+	label(stage, t.name:upper(), 56, off(0, 390), off(700, 62), t.lit or t.color:Lerp(P.text, 0.35), CENTER)
+	label(stage, t.text, 22, off(60, 452), off(580, 54), P.text, CENTER)
+	label(stage, t.will and (touch and "Its button is above your skills" or "Press " .. t.key .. " to use it") or "See it on your hero. Change it in Treasures", 18, off(0, 502), off(700, 24), P.dim, CENTER)
+	button(stage, #list > 1 and "NEXT" or "AWESOME", P.green, off(220, 532), off(260, 60), 28, function()
+		overlay.Visible = false
+		Ui.busy = false
+		clear(stage)
+		badges.loot.Visible = true
+		if #list > 1 then
+			Ui.treasure({ table.unpack(list, 2) }, done)
+		elseif done then
+			done()
+		end
+	end)
+	return nil
+end
+
 -- первый призыв
 function Ui.askRoll()
 	if overlay.Visible then
@@ -1114,20 +1296,46 @@ end
 
 -- Полоски в данже
 local dHud = make("Frame", { Parent = root, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
-local function hpBar(anchor, pos, w, h, color)
-	local b = make("Frame", { Parent = dHud, AnchorPoint = anchor, Position = pos, Size = off(w, h), BackgroundColor3 = P.line }, { corner(h / 2), stroke(3, nil, true) })
-	local f = make("Frame", { Parent = b, Size = UDim2.fromScale(1, 1), BackgroundColor3 = color }, { corner(h / 2) })
-	local t = label(b, "", h * 0.72, off(0, 0), UDim2.fromScale(1, 1), nil, CENTER)
-	t.ZIndex = 3
-	return { b = b, f = f, t = t }
+-- полоска с круглым значком слева (портрет героя или знак босса), сама полоска в Bars
+local function hpBar(anchor, pos, w, h, o)
+	local box = make("Frame", { Parent = dHud, AnchorPoint = anchor, Position = pos, Size = off(w, h), BackgroundTransparency = 1 })
+	local bar = Bars.new(box, { w = w, h = h, color = o.color, life = o.life, rim = o.rim })
+	local size = h + 26
+	local badge = make("Frame", { Parent = box, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = off(size, size), BackgroundColor3 = hex("2E2450"), ZIndex = 4 }, { corner(size / 2) })
+	local rim = stroke(4, o.rim or hex("5A4C86"), true)
+	rim.Parent = badge
+	local t = label(box, "", h * 0.66, off(size / 2 + 12, 0), UDim2.new(1, -size / 2 - 28, 1, 0), nil, o.align)
+	t.ZIndex, t.TextWrapped = 5, false
+	return { b = box, bar = bar, badge = badge, rim = rim, t = t, size = size }
 end
-local myHp = hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, touch and -24 or -128), touch and 300 or 440, 30, P.green)
-local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 112), 620, 34, P.red)
+-- на телефоне своя полоска слева вверху: внизу её закрывали кнопки скиллов
+local myHp = touch and hpBar(Vector2.zero, UDim2.new(0, 48, 0, 116), 262, 32, { life = true, align = CENTER }) or hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 16, 1, -126), 440, 32, { life = true, align = CENTER })
+local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 16, 0, 114), 640, 36, { color = P.red, rim = hex("8A2A48") })
+-- у босса справа: сколько осталось
+local bossNum = label(bossHp.b, "", 22, UDim2.new(1, -216, 0, 0), off(200, 36), nil, RIGHT)
+bossNum.ZIndex, bossNum.TextWrapped = 5, false
+bossHp.b.Visible = false
+-- кто в круглом значке: портрет героя id или знак face
+local function badge(o, id, face, color)
+	local key = tostring(id) .. tostring(face)
+	o.rim.Color = color or o.rim.Color
+	if o.key == key then
+		return
+	end
+	o.key = key
+	clear(o.badge)
+	if id then
+		local v = o.size * 0.84
+		portrait(o.badge, id, off((o.size - v) / 2, (o.size - v) / 2 - 1), off(v, v), { bust = true, loot = id == state.equipped and o == myHp and Treasures.outfit(state) or nil })
+	else
+		label(o.badge, face, o.size * 0.56, off(0, 0), UDim2.fromScale(1, 1), nil, CENTER)
+	end
+end
 local waveText = label(dHud, "", 30, UDim2.new(0.5, 0, 0, 72), off(700, 36), P.yellow, CENTER)
 waveText.AnchorPoint = Vector2.new(0.5, 0)
--- ПОРЧА СОЛДАТ: карточки над своим здоровьем. Картинка, слово и полоска: сколько ещё терпеть
+-- ПОРЧА СОЛДАТ: карточки над своим здоровьем, на телефоне под полоской босса. Картинка, слово и полоска: сколько ещё терпеть
 local ILLS = { stun = "💫", poison = "☠️", soot = "🌑", chain = "⛓️", disarm = "🔒" }
-local ills = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -62 or -168), Size = off(760, 44), BackgroundTransparency = 1 }, {
+local ills = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, touch and 0 or 1), Position = touch and UDim2.new(0.5, 0, 0, 164) or UDim2.new(0.5, 0, 1, -172), Size = off(760, 44), BackgroundTransparency = 1 }, {
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local illCards = {}
@@ -1181,6 +1389,32 @@ function Ui.locked(i)
 	l.Rotation = 14
 	game:GetService("TweenService"):Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 end
+-- ТЕБЯ ВЫБИЛИ в бою с мировым боссом: сколько ещё ждать и насколько тебя уже подняли
+local fallen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -210 or -190), Size = off(480, 150), BackgroundColor3 = hex("2A0F18"), BackgroundTransparency = 0.08, Visible = false }, { corner(18), stroke(4, P.red, true) })
+local fallHead = label(fallen, "", 32, off(0, 8), off(480, 38), P.red, CENTER)
+local fallText = label(fallen, "", 18, off(20, 46), off(440, 26), P.text, CENTER)
+local fallBar = Bars.new(fallen, { w = 432, h = 20, pos = off(24, 76), color = P.red })
+button(fallen, "GO HOME", P.card2, off(165, 104), off(150, 38), 18, function()
+	send("leave")
+end)
+local fall
+-- left: сколько секунд ждать помощи (nil: уже встал), k: насколько подняли 0..1, n: сколько помощников рядом
+function Ui.fallen(left, k, n)
+	fall = left and { till = os.clock() + left, max = fall and fall.max or left, k = k or 0, n = n or 0 } or nil
+	fallen.Visible = fall ~= nil
+end
+local function fallStep()
+	if not fall then
+		return
+	end
+	local left = math.max(0, fall.till - os.clock())
+	local up = fall.n > 0
+	fallHead.Text = up and "A TEAMMATE IS HELPING!" or "YOU ARE DOWN  " .. math.ceil(left)
+	fallHead.TextColor3 = up and P.green or P.red
+	fallText.Text = up and "Hold on, almost there" or "A teammate standing close revives you"
+	fallBar.color = up and P.green or P.red
+	fallBar:set(up and fall.k or left / fall.max, true)
+end
 button(dHud, "LEAVE", P.red, UDim2.new(1, -126, 0, 64), off(110, 44), 20, function()
 	send("leave")
 end)
@@ -1193,6 +1427,12 @@ function Ui.dungeon(on)
 	feed.Visible = not on
 	upBtn.Visible = not on
 	bossHp.b.Visible = false
+	bossHp.bar:cover(nil)
+	if on and state and state.equipped then
+		local hero = Heroes.ById[state.equipped]
+		myHp.key = nil -- вещи могли поменяться
+		badge(myHp, hero.id, nil, Heroes.Rarities[hero.rarity].color)
+	end
 	waveText.Text = on and "Get ready!" or ""
 	Ui.toggle(nil)
 	goal.Visible = not on
@@ -1200,24 +1440,38 @@ end
 function Ui.dungeonWave(i)
 	waveText.Text = i.text or (i.boss and "" or "WAVE " .. i.wave .. " / " .. i.waves)
 end
-function Ui.dungeonHp(hp, max)
+-- now: сразу, без следа удара (бой начался)
+function Ui.dungeonHp(hp, max, now)
 	local k = math.clamp(hp / max, 0, 1)
-	myHp.f.Size = UDim2.fromScale(k, 1)
-	myHp.f.BackgroundColor3 = P.red:Lerp(P.green, k)
-	myHp.t.Text = math.ceil(hp) .. " / " .. max
+	myHp.bar:set(k, now)
+	myHp.t.Text = math.ceil(hp) .. " / " .. math.ceil(max)
 end
 function Ui.bossBar(name, hp, max, color)
+	local was = bossHp.b.Visible
 	bossHp.b.Visible = hp > 0
-	bossHp.f.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
-	bossHp.f.BackgroundColor3 = color
-	bossHp.t.Text = name .. "   " .. fmt(hp)
+	bossHp.bar.color = color
+	bossHp.bar:set(hp / max, not was)
+	if hp > 0 and not was then
+		bossHp.bar:rise()
+	end
+	bossHp.t.Text = name
+	bossNum.Text = fmt(math.ceil(hp)) .. "  " .. math.ceil(hp / max * 100) .. "%"
+end
+-- чья это полоска. id: герой (босс данжа), face: знак мирового босса, marks: на каких долях здоровья он злится
+function Ui.bossLook(id, face, color, marks)
+	badge(bossHp, id, face, color)
+	bossHp.bar:mark(marks)
+end
+-- щит держит свита: полоска стальная, пока её не добьют
+function Ui.bossShield(on)
+	bossHp.bar:cover(on and hex("9FB4D8") or nil)
 end
 
 -------------------------------------------------------------------------------
 if RunService:IsStudio() then
 	-- видно только в Studio: быстро проверить игру
-	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST 🐙", "boss", "colossus" }, { "TEST ⚓", "boss", "morrow" } } do
-		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -20 - i * 42), off(100, 36), 16, function()
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST 🐙", "boss", "colossus" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" } } do
+		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -96 - i * 42), off(100, 36), 16, function()
 			send("test", t[2], t[3])
 		end)
 	end
@@ -1229,8 +1483,11 @@ function Ui.hide(on)
 end
 
 function Ui.step(dt)
+	Bars.step(dt)
 	charmStep()
 	illStep()
+	fallStep()
+	willStep()
 	iconStep()
 	for _, pose in spinning do
 		pose(dt)

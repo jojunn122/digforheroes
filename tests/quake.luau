@@ -280,7 +280,9 @@ else
 			n0 = sent - 1; hp = made.hp
 			for _, t in { 0.1, 2.5, 2.6, 2.6, 2.6 } do run(t); made:hurtPlayer(1) end
 			check(string.format("leviathans: no damage until the scene ends (hp %s of %s, sent %d)", made.hp, hp, sent - n0), made.hp >= hp)
-			run(2.5); hp = made.hp; made:hurtPlayer(1)
+			run(2.5)
+			for _ = 1, 200 do if not made:entering() then break end; run(0.1) end -- ульта могла добить последнюю волну: пока босс выходит, никого не ранить
+			hp = made.hp; made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
 		end
 	else

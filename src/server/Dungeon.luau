@@ -258,13 +258,15 @@ function Dungeon:root()
 end
 
 -- вернёт true, если удар и правда прошёл
-function Dungeon:hurtPlayer(dmg)
+-- soft: яд и лужа под ногами, от них не увернуться
+function Dungeon:hurtPlayer(dmg, soft)
 	if self.done or self.hp <= 0 or os.clock() < (self.safeUntil or 0) or self:entering() then
 		return
 	end
-	if self.o.guard and self.o.guard() then
-		return -- именная реликвия Selka: удар прошёл мимо
+	if self.o.guard and self.o.guard(soft) then
+		return -- удар прошёл мимо: именная реликвия Selka или Seer's Will
 	end
+	dmg *= self.o.armor and self.o.armor() or 1
 	if self.o.braced and self.o.braced() then
 		dmg *= Balance.CastGuard
 	end
@@ -321,7 +323,7 @@ function Dungeon:hurtMob(m, dmg)
 		dmg *= 2
 	end
 	local block = self:blocked(m)
-	dmg *= block or 1
+	dmg *= (block or 1) * (m == self.boss and self.o.versus and self.o.versus() or 1)
 	m.hp -= dmg
 	self.o.send("dHit", m.id, dmg, math.max(0, m.hp), crit, nil, block and true or nil)
 	if m.hp <= 0 then
@@ -388,6 +390,26 @@ function Dungeon:skill(shapes, dmg, tally, stun)
 	end
 end
 
+-- все мобы и босс замирают на t секунд (King's Will), начатые удары сорваны. Возвращает, кого задело, или nil, если бить пока некого
+function Dungeon:freeze(t)
+	if self.done or self.wait or self:entering() or next(self.mobs) == nil then
+		return nil
+	end
+	local ids = {}
+	for id, m in self.mobs do
+		m.pinned = math.max(m.pinned or 0, self.time + t)
+		m.busy, m.glide = math.max(m.busy or 0, m.pinned), nil
+		if m == self.boss then
+			-- долгий удар босса мог бы продолжиться после паузы: он отменён целиком
+			m.busy = m.pinned
+			m.cd = math.min(math.max(m.cd or 0, 0.6), 1.5)
+		end
+		m.stuns = (m.stuns or 0) + 1
+		table.insert(ids, id)
+	end
+	return ids
+end
+
 function Dungeon:later(t, fn)
 	table.insert(self.pending, { at = self.time + t, fn = fn })
 end
@@ -396,10 +418,11 @@ end
 function Dungeon:foeCast(m, kind, shapes, delay, dmg, o)
 	o = o or {}
 	self.o.send("dFoe", m.id, kind, shapes, delay, o.n)
+	local stuns = m.stuns
 	for _, one in SkillShapes.strikes(shapes) do
 		self:later(delay + one.t, function()
 			local root = self:root()
-			if (m.alive or o.dead) and self.time >= (m.pinned or 0) and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
+			if (m.alive or o.dead) and m.stuns == stuns and self.time >= (m.pinned or 0) and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
 				local landed = self:hurtPlayer(dmg * one.m)
 				if landed and m.foe then
 					self:curse(m.foe.curse, m)
@@ -621,10 +644,15 @@ function Dungeon:bossCast(m, target)
 	local strikes = SkillShapes.strikes(shapes)
 	m.busy = self.time + delay + strikes[#strikes].t + 0.3
 	self.o.send("dCast", m.id, shapes, self.hero.element, sk.kind, sk.name, delay, m.turn)
+	-- оглушили посреди удара (King's Will): он не доиграет
+	local stuns = m.stuns
+	local function able()
+		return m.alive and m.stuns == stuns
+	end
 	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
 		self:later(delay - 0.1, function()
 			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
-			if m.alive and d.Magnitude > 5 then
+			if able() and d.Magnitude > 5 then
 				m.pos += d.Unit * (d.Magnitude - 5)
 			end
 		end)
@@ -634,7 +662,7 @@ function Dungeon:bossCast(m, target)
 		for _, s in shapes do
 			if s.crawl then
 				self:later(delay + s.t, function()
-					if m.alive then
+					if able() then
 						m.pos = Vector3.new(s.b.X, m.pos.Y, s.b.Z)
 					end
 				end)
@@ -647,7 +675,7 @@ function Dungeon:bossCast(m, target)
 	for _, one in strikes do
 		self:later(delay + one.t, function()
 			local root = self:root()
-			if left > 0 and m.alive and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
+			if left > 0 and able() and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
 				local d = math.min(left, dmg * math.max(one.m, Foes.Boss.least))
 				left -= d
 				self:hurtPlayer(d)
@@ -662,10 +690,11 @@ function Dungeon:flurry(m)
 	local rush = Foes.Boss.rush[m.phase]
 	local n = B.n + (m.phase == 3 and 1 or 0)
 	local gap = B.gap * rush
+	local stuns = m.stuns
 	for i = 1, n do
 		self:later((i - 1) * gap, function()
 			local root = self:root()
-			if not m.alive or not root then
+			if not m.alive or m.stuns ~= stuns or not root then
 				return
 			end
 			local d = flat(self:ahead(root.Position, B.wind * rush * self:lead()) - m.pos)
@@ -807,7 +836,7 @@ function Dungeon:stepPools(root, step)
 			q.tick -= step
 			if q.tick <= 0 then
 				q.tick = q.foe.tick
-				if self:hurtPlayer(q.dmg * 0.5) then
+				if self:hurtPlayer(q.dmg * 0.5, true) then
 					self:curse(q.foe.curse, q.by)
 				end
 			end
@@ -821,7 +850,7 @@ function Dungeon:stepPools(root, step)
 		v.tick -= step
 		if v.tick <= 0 then
 			v.tick = Foes.Curse.poison.tick
-			self:hurtPlayer(v.dmg)
+			self:hurtPlayer(v.dmg, true)
 		end
 	end
 	if self.time < (self.chained or 0) then

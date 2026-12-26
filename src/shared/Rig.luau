@@ -1430,7 +1430,7 @@ end
 
 -- СВОЙ СКИН. bare: тело модели не видно, вместо него обычный персонаж игрока (позу на него переносит client/Avatar).
 -- Видны только вещи, без которых скилл не понять: меч в руке, посох, рогатка, фонарь, кирка и шляпа
-local GEAR = { handR = true, handL = true, staff = true, storm = true, vane = true, sling = true, pouch = true, bandL = true, bandR = true, lantern = true, pick = true, hat = true, bis = true }
+local GEAR = { handR = true, handL = true, staff = true, storm = true, vane = true, sling = true, pouch = true, bandL = true, bandR = true, lantern = true, pick = true, hat = true, bis = true, tHead = true, tBody = true, tCape = true, tBack = true }
 function Rig:setBare()
 	self.bare = true
 	for i, p in self.parts do
@@ -2291,6 +2291,9 @@ function Rig:step(dt, feet, speed)
 			self:wandererStep(dt, root, torso, pose)
 		end
 	end
+	if self.worn then
+		self:attireStep(dt, speed)
+	end
 	local cfs = self.cfs or {}
 	self.cfs = cfs
 	for i, joint in self.joints do
@@ -2331,6 +2334,7 @@ local life = { K = K, Moves = Moves, mix = mix }
 require(script.Parent.Life)(Rig, life)
 require(script.Parent.Entrances)(Rig, life)
 require(script.Parent.Beast)(Rig, { Moves = Moves, bones = bones })
+require(script.Parent.Attire)(Rig, add)
 
 function Rig:destroy()
 	self.dead = true

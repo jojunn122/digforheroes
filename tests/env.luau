@@ -163,7 +163,14 @@ local function fire(i, name, ...)
 	T.delay(0.05, function() sig(i, name):Fire(table.unpack(a, 1, a.n)) end)
 end
 for _, c in { "RemoteEvent", "UnreliableRemoteEvent" } do
-	roblox.implementMethod(c, "FireClient", function(i, player, ...) fire(i, "OnClientEvent", ...) end)
+	-- E.ears: игроков несколько, и каждый слышит только своё ([игрок] = функция, получает имя события сети и аргументы)
+	roblox.implementMethod(c, "FireClient", function(i, player, ...)
+		if E.ears then
+			local k, a = E.ears[player], table.pack(...)
+			return k and T.delay(0.05, function() k(i.Name, table.unpack(a, 1, a.n)) end)
+		end
+		fire(i, "OnClientEvent", ...)
+	end)
 end
 -- загрузка картинок: E.lost = { [номер] = true } не приезжают
 roblox.implementMethod("ContentProvider", "PreloadAsync", function(_, list, fn)
@@ -180,8 +187,11 @@ roblox.implementMethod("Instance", "WaitForChild", function(i, n, t)
 	end
 end)
 roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(i, n) return sig(i, "prop" .. n) end)
-roblox.implementMethod("Players", "GetPlayers", function() return E.player and { E.player } or {} end)
-roblox.implementMethod("Players", "GetPlayerByUserId", function() return E.player end)
+roblox.implementMethod("Players", "GetPlayers", function() return E.everyone and table.clone(E.everyone) or E.player and { E.player } or {} end)
+roblox.implementMethod("Players", "GetPlayerByUserId", function(_, id)
+	for _, p in E.everyone or {} do if p.UserId == id then return p end end
+	return not E.everyone and E.player or nil
+end)
 roblox.implementMethod("Player", "Kick", function(_, m) error("KICK " .. m) end)
 roblox.implementMethod("Player", "LoadCharacter", function(p)
 	if p.Character then p.Character:Destroy() end

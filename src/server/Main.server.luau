@@ -10,6 +10,7 @@ local Heroes = require(Shared.Heroes)
 local Worlds = require(Shared.Worlds)
 local Relics = require(Shared.Relics)
 local Balance = require(Shared.Balance)
+local Treasures = require(Shared.Treasures)
 local SkillShapes = require(Shared.SkillShapes)
 local Npcs = require(Shared.Npcs)
 local Data = require(script.Parent.Data)
@@ -60,6 +61,7 @@ end
 local function applyLooks(player, p)
 	player:SetAttribute("Hat", p.wear.hat == true)
 	player:SetAttribute("Pick", p.wear.pick == true)
+	player:SetAttribute("Loot", Treasures.outfit(p))
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then
 		return
@@ -137,6 +139,7 @@ end
 -- мировой босс: один на сервер
 local WorldBoss = require(script.Parent.WorldBoss)
 local Passives = require(script.Parent.Passives)
+local Wills = require(script.Parent.Wills)
 local boss
 local function rootPos(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -148,7 +151,7 @@ local function sendState(player)
 		S2C:FireClient(player, "state", {
 			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
 			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
-			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume,
+			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn,
 		})
 	end
 end
@@ -245,8 +248,9 @@ local function reward(player, broken)
 		deepest = math.max(deepest, c.y + 1)
 		local n
 		if c.ore then
-			n = math.floor(mult)
-			if rng:NextNumber() < mult - n then
+			local rich = mult * (1 + Treasures.bonus(p, "ore"))
+			n = math.floor(rich)
+			if rng:NextNumber() < rich - n then
 				n += 1
 			end
 			n = Passives.ore(player, s, id, hero, n, b.pos)
@@ -258,7 +262,7 @@ local function reward(player, broken)
 			table.insert(show, { b.pos, b.color, c.ore and c.ore.id, n })
 		end
 	end
-	coins = math.ceil(coins * mult * (s.passes.Coins and 2 or 1))
+	coins = math.ceil(coins * mult * (s.passes.Coins and 2 or 1) * (1 + Treasures.bonus(p, "coins")))
 	p.coins += coins
 	p.blocks += #broken
 	local w = p.world
@@ -326,7 +330,7 @@ local function startDungeon(player, gate)
 	s.gate = gate
 	s.dungeon = Dungeon.new({
 		player = player, slot = s.slot, hero = gate.hero, worldIdx = p.world, easy = p.cleared == 0, ease = Foes.Ramp[p.cleared],
-		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e),
+		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e) * (1 + Treasures.bonus(p, "hp")),
 		send = function(...)
 			S2C:FireClient(player, ...)
 		end,
@@ -336,8 +340,14 @@ local function startDungeon(player, gate)
 		finish = function(win)
 			endDungeon(player, win)
 		end,
-		guard = function()
-			return Passives.guard(player, s, id, e)
+		guard = function(soft)
+			return not soft and Wills.dodge(player, s) or Passives.guard(player, s, id, e)
+		end,
+		armor = function()
+			return Wills.armor(p)
+		end,
+		versus = function()
+			return Wills.versus(s, p)
 		end,
 		mend = function(left)
 			return Passives.mend(player, s, id, e, left)
@@ -373,20 +383,31 @@ local function startDungeon(player, gate)
 		end,
 	})
 	player:SetAttribute("InDungeon", true)
-	S2C:FireClient(player, "dStart", { hero = gate.hero.id, center = s.dungeon.center, hp = s.dungeon.hp })
+	S2C:FireClient(player, "dStart", { hero = gate.hero.id, center = s.dungeon.center, hp = s.dungeon.hp, easy = p.cleared == 0 })
 	teleport(player, s.dungeon:entry())
 end
 
 
 local function leaveBoss(player, s, text)
 	if s and s.wb then
-		s.wb = nil
+		s.wb, s.down = nil, nil
 		player:SetAttribute("InBoss", false)
 		teleport(player, s.mine:spawnCFrame())
 		if text then
 			note(player, text, "bad")
 		end
 	end
+end
+
+-- новое сокровище. Место свободно: сразу надето
+local function give(p, t)
+	p.loot[t.id] = true
+	for _, one in Treasures.Gear do
+		if not t.will and one.slot == t.slot and p.worn[one.id] then
+			return
+		end
+	end
+	p.worn[t.id] = true
 end
 
 boss = WorldBoss.new({
@@ -401,8 +422,35 @@ boss = WorldBoss.new({
 	push = function(player, v)
 		S2C:FireClient(player, "push", v)
 	end,
-	down = function(player)
-		leaveBoss(player, sessions[player], "Knocked out! Heal up and come back")
+	id = function(player)
+		return player.UserId
+	end,
+	-- доля здоровья, шагом в 2%: чаще сеть дёргать незачем
+	vital = function(player, k)
+		player:SetAttribute("Hp", math.ceil(k * 50) / 50)
+	end,
+	-- упал: лежит, не ходит и не бьёт, пока не поднимут. Начатое им больше не держит
+	fall = function(player)
+		local s = sessions[player]
+		if s then
+			s.down, s.pips = true, nil
+			s.crawl = 0
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = 0
+			end
+		end
+	end,
+	rise = function(player)
+		local s = sessions[player]
+		if s then
+			s.down = nil
+			s.still, s.lock = 0, 0
+		end
+	end,
+	-- left: сколько здоровья осталось у босса. Оно не восстановится: можно вернуться и добить
+	down = function(player, left)
+		leaveBoss(player, sessions[player], string.format("Knocked out! The boss stays at %d%%. Come back and finish it", math.ceil(left * 100)))
 	end,
 	out = function(player)
 		leaveBoss(player, sessions[player])
@@ -412,7 +460,15 @@ boss = WorldBoss.new({
 		if not p or not s then
 			return false
 		end
-		return Passives.guard(player, s, current(p))
+		return Wills.dodge(player, s) or Passives.guard(player, s, current(p))
+	end,
+	armor = function(player)
+		local p = Data.get(player)
+		return p and Wills.armor(p) or 1
+	end,
+	versus = function(player)
+		local p, s = Data.get(player), sessions[player]
+		return p and s and Wills.versus(s, p) or 1
 	end,
 	braced = function(player)
 		local s = sessions[player]
@@ -429,14 +485,15 @@ boss = WorldBoss.new({
 	maxHp = function(player)
 		local p = Data.get(player)
 		local id, e = current(p)
-		return id and Balance.maxHp(id, e) or 100
+		return id and Balance.maxHp(id, e) * (1 + Treasures.bonus(p, "hp")) or 100
 	end,
 	power = function(player)
 		local p = Data.get(player)
 		local id, e = current(p)
 		return id and Balance.power(id, e) or 0
 	end,
-	reward = function(player, share, n, survived, def)
+	-- full: дрался, а не ударил раз и ушёл. Только ему может выпасть сокровище
+	reward = function(player, share, n, survived, def, full)
 		local p = Data.get(player)
 		if not p then
 			return
@@ -444,6 +501,23 @@ boss = WorldBoss.new({
 		local coins = Balance.wbReward(p.unlocked, share, n, survived)
 		p.coins += coins
 		S2C:FireClient(player, "wbEnd", coins, math.floor(share * 100 + 0.5), survived, def.id)
+		local got = {}
+		for _, t in full and Treasures.from(def.id) or {} do
+			if not p.loot[t.id] and rng:NextNumber() < Balance.WB.Drop then
+				give(p, t)
+				table.insert(got, t.id)
+			end
+		end
+		if #got > 0 then
+			S2C:FireClient(player, "loot", got)
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					for _, id in got do
+						note(other, player.DisplayName .. " found " .. Treasures.ById[id].name .. "!", "good")
+					end
+				end
+			end
+		end
 		publish(player)
 	end,
 })
@@ -492,6 +566,22 @@ Passives.setup({
 	end,
 })
 
+Wills.setup({
+	all = function(...)
+		for _, other in Players:GetPlayers() do
+			S2C:FireClient(other, ...)
+		end
+	end,
+	own = function(player, ...)
+		S2C:FireClient(player, ...)
+	end,
+	pos = rootPos,
+	reward = reward,
+	boss = function()
+		return boss
+	end,
+})
+
 local function isVec(v)
 	return typeof(v) == "Vector3" and v == v and v.Magnitude < 1e5
 end
@@ -526,13 +616,13 @@ function H.hit(player, s, p, k)
 	local id, e = current(p)
 	-- пока идёт катсцена, герой неуязвим, поэтому и бить не может
 	-- то же, пока идёт любой скилл: анимация должна закончиться
-	if not id or now < (s.hitAt or 0) or now < (s.still or 0) then
+	if not id or s.down or now < (s.hitAt or 0) or now < (s.still or 0) then
 		return
 	end
 	s.hitAt = now + Config.HitCooldown * 0.85
 	local at = rootPos(player)
 	if s.wb or s.dungeon then
-		local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e))
+		local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e) * Wills.power(s, p))
 		act(player, "hit")
 		if s.wb then
 			boss:melee(player, at, dmg)
@@ -554,7 +644,7 @@ function H.hit(player, s, p, k)
 		return
 	end
 	act(player, "hit", pos)
-	local dmg, after = Passives.hit(player, s, id, e, Balance.handDamage(id, e))
+	local dmg, after = Passives.hit(player, s, id, e, Balance.handDamage(id, e) * Wills.power(s, p, true))
 	local out = {}
 	s.mine:damage(c, dmg, out)
 	reward(player, out)
@@ -609,7 +699,7 @@ function H.skill(player, s, p, i, target)
 	end
 	local now = os.clock()
 	-- во время Molten Crawl и долгих ударов (SkillShapes.Finale) другие скиллы ждут
-	if now < (s.cds[i] or 0) or now < (s.lock or 0) or now < (s.mute or 0) then
+	if s.down or now < (s.cds[i] or 0) or now < (s.lock or 0) or now < (s.mute or 0) then
 		return
 	end
 	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
@@ -686,7 +776,7 @@ function H.skill(player, s, p, i, target)
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
 	-- по блокам скиллы редких героев бьют слабее, чем по мобам (Balance.Dig)
 	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i) or Balance.digDamage(id, e, i)
-	dmg *= Passives.skill(player, s, id, e, i, delay)
+	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss)
 	-- cap: сколько урона залпа может получить одна цель
 	local tally = sk.cap and { got = {}, cap = sk.cap * dmg } or nil
 	local lastHit -- куда пришёлся последний удар: там останется трещина Hodrek
@@ -1140,6 +1230,25 @@ function H.wear(player, s, p, id, on)
 	end
 end
 
+-- включить волю: iron, seer или king
+function H.will(player, s, p, id)
+	local why = current(p) and Wills.use(player, s, p, id)
+	if why then
+		note(player, why, "bad")
+	end
+end
+
+-- надеть или снять сокровище
+function H.treasure(player, s, p, id, on)
+	if type(id) ~= "string" or type(on) ~= "boolean" or not Treasures.wear(p, id, on) then
+		return
+	end
+	if not on then
+		Wills.off(player, s, id)
+	end
+	publish(player)
+end
+
 -- кнопка TEST, работает только в Roblox Studio
 -- id: какой герой нужен (только для проверки в Studio), иначе случайный
 function H.test(player, s, p, what, id)
@@ -1163,6 +1272,17 @@ function H.test(player, s, p, what, id)
 		end
 	elseif what == "boss" then
 		boss:spawnNow(id)
+	elseif what == "loot" then
+		local got = {}
+		for _, t in Treasures.List do
+			if not p.loot[t.id] then
+				give(p, t)
+				table.insert(got, t.id)
+			end
+		end
+		if #got > 0 then
+			S2C:FireClient(player, "loot", got)
+		end
 	elseif what == "gate" and not s.dungeon and not s.wb then
 		local h = Heroes.ById[id] or Heroes.roll(rng, 5, nil, p.world)
 		startDungeon(player, { kind = "test", hero = h, y = p.best[p.world], k = -1 })
@@ -1192,7 +1312,7 @@ local function onCharacter(player, ch)
 	if s then
 		if s.wb then
 			boss:leave(player)
-			s.wb = nil
+			s.wb, s.down = nil, nil
 			player:SetAttribute("InBoss", false)
 		end
 		if s.dungeon then
@@ -1364,7 +1484,7 @@ RunService.Heartbeat:Connect(function(dt)
 				end
 				-- лужа ползёт быстрее, а с молотом в небе герой стоит
 				speed *= os.clock() < (s.crawl or 0) and Balance.CrawlSpeed or 1
-				speed *= os.clock() < (s.still or 0) and 0 or 1
+				speed *= (s.down or os.clock() < (s.still or 0)) and 0 or 1
 				if hum and hum.WalkSpeed ~= speed then
 					hum.WalkSpeed = speed
 				end

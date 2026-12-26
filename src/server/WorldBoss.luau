@@ -1,8 +1,11 @@
 -- Мировые боссы на арене Ironclad Fortress: Morrow, the Crimson King и Coral Colossus, приходят по очереди (Balance.WBBosses).
 -- Бьют все игроки сервера вместе. Здесь сам бой и скиллы колосса, скиллы Morrow лежат в Morrow.luau.
 -- Модуль не знает про Players: всё общение через hooks, поэтому бой можно прогнать в тесте ботами.
--- hooks: pos(key) -> Vector3?, send(key, ...), push(key, Vector3), down(key), out(key),
---        reward(key, share, n, survived), maxHp(key), power(key), portal (деталь портала с табличкой)
+-- hooks: pos(key) -> Vector3?, send(key, ...), push(key, Vector3), out(key), id(key) -> UserId,
+--        fall(key), rise(key): упал и встал, down(key, left): выбит с арены, left: сколько здоровья осталось у босса, доля,
+--        reward(key, share, n, survived, def, full), maxHp(key), power(key), portal (деталь портала с табличкой)
+-- УПАВШИЙ (pl.down): здоровье кончилось, но рядом ещё кто-то стоит. Он лежит Balance.WB.Down секунд, и любой, кто постоит
+-- рядом, поднимает его. Упали все: идут домой, а босс остаётся с теми ранами, что успели нанести.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local SkillShapes = require(Shared.SkillShapes)
@@ -27,8 +30,9 @@ function WB.new(hooks)
 	self.center = B.Center
 	self.arena = Fortress.build(self.center)
 	self.rng = Random.new()
-	self.players = {} -- [key] = { hp, max, power, alive }
-	self.dmg = {} -- [key] = урон за этот бой
+	self.players = {} -- [key] = { hp, max, power, alive, down }
+	self.dmg = {} -- [key] = урон за этот бой, в долях здоровья босса: оно меняется, когда кто-то входит или уходит
+	self.stay = {} -- [key] = сколько секунд он в этом бою стоял на ногах
 	self.mobs, self.nextId = {}, 1
 	self.pending, self.time, self.acc = {}, 0, 0
 	self.state, self.timer = "wait", B.First
@@ -70,30 +74,23 @@ function WB:canJoin()
 	return self.state == "fight" or self.timer <= B.Lobby
 end
 
--- сила, от которой считается здоровье: средняя у всех, кто пришёл в этот бой
-function WB:avgPower()
+-- здоровье считается от тех, кто сейчас на арене: их числа и средней силы
+function WB:fullHp()
 	local sum, n = 0, 0
-	for _, v in self.powers or {} do
-		sum += v
+	for _, pl in self.players do
+		sum += pl.power
 		n += 1
 	end
-	return n > 0 and sum / n or 0
+	return Balance.wbHp(math.max(1, n), n > 0 and sum / n or 0) * self.def.hp
 end
 
-function WB:fullHp(n)
-	return Balance.wbHp(math.max(1, n), self:avgPower()) * self.def.hp
-end
-
+-- кто-то вошёл или вышел: здоровья становится больше или меньше, а доля остаётся
 function WB:rescale()
 	local m = self.boss
-	if not m then
+	if not m or next(self.players) == nil then
 		return
 	end
-	local n = 0
-	for _ in self.powers do
-		n += 1
-	end
-	local max = self:fullHp(math.max(n, self.peak or 1))
+	local max = self:fullHp()
 	if max ~= m.max then
 		m.hp = m.hp * max / m.max
 		m.max = max
@@ -106,10 +103,10 @@ function WB:join(key)
 		return false
 	end
 	local max = self.hooks.maxHp(key)
-	self.players[key] = { hp = max, max = max, alive = true, safe = self.time + B.JoinSafe }
-	self.powers = self.powers or {}
-	self.powers[key] = self.hooks.power(key)
-	self.peak = math.max(self.peak or 0, self:count())
+	self.players[key] = { hp = max, max = max, alive = true, power = self.hooks.power(key), safe = self.time + B.JoinSafe }
+	if self.hooks.vital then
+		self.hooks.vital(key, 1)
+	end
 	self.hooks.send(key, "dStart", { wb = true, center = self.center, hp = max, name = self.def.name, boss = self.def.id })
 	-- показать уже живых мобов
 	for _, m in self.mobs do
@@ -121,47 +118,123 @@ function WB:join(key)
 			self.hooks.send(key, "wbShield", true)
 		end
 	end
+	for other, pl in self.players do
+		if pl.down then
+			self.hooks.send(key, "wbDown", self:id(other), true, pl.down.left)
+		end
+	end
 	self:rescale()
 	return true
 end
 
--- вышел сам, умер или ушёл с сервера
+-- здоровье бойца: ему самому точно, остальным долей (полоска над головой)
+function WB:tell(key, pl, dmg)
+	self.hooks.send(key, "dHp", pl.hp, pl.max, dmg)
+	if self.hooks.vital then
+		self.hooks.vital(key, pl.hp / pl.max)
+	end
+end
+
+function WB:id(key)
+	return self.hooks.id and self.hooks.id(key) or key
+end
+
+-- вышел сам или ушёл с сервера
 function WB:leave(key)
 	local pl = self.players[key]
 	if not pl then
 		return
 	end
 	self.players[key] = nil
+	if pl.down then
+		self:sendAll("wbDown", self:id(key), false)
+	end
 	self.hooks.send(key, "dGone")
+	self:rescale()
 	self:checkWipe()
 end
 
--- все бойцы на арене пали: босс восстанавливает здоровье
-function WB:checkWipe()
-	if self.state ~= "fight" or not self.boss then
+-- УПАЛ: лежит и ждёт, пока кто-нибудь постоит рядом
+function WB:fall(key, pl)
+	pl.alive, pl.down = false, { left = B.Down, k = 0, sent = 0 }
+	self:sendAll("wbDown", self:id(key), true, B.Down)
+	if self.hooks.fall then
+		self.hooks.fall(key)
+	end
+end
+function WB:rise(key, hp)
+	local pl = self.players[key]
+	if not pl or not pl.down then
 		return
 	end
-	if self:count(true) == 0 then
-		local m = self.boss
-		self.dmg, self.powers, self.peak = {}, {}, 0
-		for key in self.players do
-			self.powers[key] = self.hooks.power(key)
-		end
-		self.peak = self:count()
-		m.max = self:fullHp(self.peak)
-		m.hp = m.max
-		for id, mob in self.mobs do
-			if mob ~= m then
-				self.mobs[id] = nil
-				self:sendAll("dHit", id, 0, 0, false)
+	pl.alive, pl.down = true, nil
+	pl.hp, pl.hitAt = pl.max * hp, self.time
+	pl.safe = math.max(pl.safe, self.time + B.Aid.safe)
+	self:tell(key, pl)
+	self:sendAll("wbDown", self:id(key), false, 0, true)
+	if self.hooks.rise then
+		self.hooks.rise(key)
+	end
+end
+-- стоят ли рядом с упавшими. Пока кто-то поднимает, время лежащего не идёт
+function WB:aid(step)
+	for key, pl in table.clone(self.players) do
+		local d = pl.down
+		local at = d and self.hooks.pos(key)
+		if d then
+			local n = 0
+			for other, q in self.players do
+				local p = at and q.alive and self.hooks.pos(other)
+				if p and flat(p - at).Magnitude <= B.Aid.r then
+					n += 1
+				end
+			end
+			local was = d.k
+			if n > 0 then
+				d.k += step / B.Aid.time * (1 + (n - 1) * B.Aid.more)
+			else
+				d.k = math.max(0, d.k - step / B.Aid.time * 0.5)
+				d.left -= step
+			end
+			d.sent += step
+			if d.k >= 1 then
+				self:rise(key, B.Aid.hp)
+			elseif d.left <= 0 then
+				self:out(key)
+			elseif d.k ~= was and d.sent >= 0.2 or d.sent >= 1 then
+				d.sent = 0
+				self:sendAll("wbAid", self:id(key), d.k, d.left, n)
 			end
 		end
-		self.pending = {}
-		self.guardTill = nil
-		self:shield()
-		self:setPhase(1, false)
-		self:sendAll("dHit", m.id, 0, m.hp, false, m.max)
 	end
+end
+-- не дождался помощи или упали все: домой
+function WB:out(key)
+	self.players[key] = nil
+	self:sendAll("wbDown", self:id(key), false)
+	self.hooks.send(key, "dGone")
+	self.hooks.down(key, self.boss and self.boss.hp / self.boss.max or 0)
+	self:rescale()
+end
+
+-- на ногах никого: лежащие уходят домой, свита и начатые удары пропадают. Здоровье босса остаётся, сколько снесли
+function WB:checkWipe()
+	local m = self.boss
+	if self.state ~= "fight" or not m or self:count(true) > 0 then
+		return
+	end
+	for key in table.clone(self.players) do
+		self:out(key)
+	end
+	for id, mob in table.clone(self.mobs) do
+		if mob ~= m then
+			mob.alive, self.mobs[id] = false, nil
+		end
+	end
+	self.pending, self.guardTill = {}, nil
+	-- первым ударом против новой команды снова будет главный скилл, а ярость начнётся со своей ульты
+	m.busy, m.cd, self.since, self.ultIn, self.hush = nil, 1.5, 99, 0, nil
+	self:shield()
 end
 
 -- intro: столько секунд идёт сцена выхода. Кто войдёт позже, её не увидит (join её не шлёт)
@@ -175,13 +248,9 @@ end
 
 function WB:spawnBoss()
 	self.state = "fight"
-	self.dmg, self.powers = {}, {}
-	for key in self.players do
-		self.powers[key] = self.hooks.power(key)
-	end
-	self.peak = self:count()
+	self.dmg, self.stay = {}, {}
 	local def = self.def
-	self.boss = self:spawnMob(def.kind, self.center + Vector3.new(0, 0, -B.Plaza * 0.45), self:fullHp(self.peak), def.scale, def.name, def.intro)
+	self.boss = self:spawnMob(def.kind, self.center + Vector3.new(0, 0, -B.Plaza * 0.45), self:fullHp(), def.scale, def.name, def.intro)
 	self.boss.cd = 3
 	if def.intro then
 		-- выход со сценой: пока она идёт, его не ранить, и он никого не трогает
@@ -219,8 +288,8 @@ function WB:wake()
 		if self.fightId ~= fight or not m.alive then
 			return
 		end
-		for key in self.players do
-			local p = self.hooks.pos(key)
+		for key, pl in self.players do
+			local p = pl.alive and self.hooks.pos(key)
 			local d = p and flat(p - m.pos)
 			if d and d.Magnitude < 45 then
 				self.hooks.push(key, (d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)) * def.push * (1 - d.Magnitude / 60) + Vector3.new(0, 30, 0))
@@ -262,32 +331,46 @@ function WB:hurt(key, frac, push)
 		return
 	end
 	if self.hooks.guard and self.hooks.guard(key) then
-		return -- именная реликвия Selka: удар прошёл мимо
+		return -- удар прошёл мимо: именная реликвия Selka или Seer's Will
 	end
-	local dmg = pl.max * frac
+	local dmg = pl.max * frac * (self.hooks.armor and self.hooks.armor(key) or 1)
 	if self.hooks.braced and self.hooks.braced(key) then
 		dmg *= Balance.CastGuard -- посреди скилла герой стоит и увернуться не может
 	end
 	pl.hitAt = self.time
 	pl.hp = math.max(0, pl.hp - dmg)
-	self.hooks.send(key, "dHp", pl.hp, pl.max, dmg)
+	self:tell(key, pl, dmg)
 	if push then
 		self.hooks.push(key, push)
 	end
 	if pl.hp <= 0 then
+		if self:count(true) > 1 then
+			return self:fall(key, pl)
+		end
 		pl.alive = false
-		self.players[key] = nil
-		self.hooks.send(key, "dGone")
-		self.hooks.down(key)
-		self:checkWipe()
-		return
+		return self:checkWipe()
 	end
 	-- именная реликвия Bramble: семечко проросло
 	local heal = self.hooks.mend and self.hooks.mend(key, pl.hp / pl.max) or 0
 	if heal > 0 then
 		pl.hp = math.min(pl.max, pl.hp + pl.max * heal)
-		self.hooks.send(key, "dHp", pl.hp, pl.max)
+		self:tell(key, pl)
 	end
+end
+
+-- King's Will: свита замирает на t секунд, сам мировой босс нет. Возвращает, кого задело, и есть ли на площади босс
+function WB:freeze(t)
+	local ids = {}
+	if self.state ~= "fight" or not self.boss then
+		return ids, nil
+	end
+	for id, m in self.mobs do
+		if m ~= self.boss then
+			m.pinned = self.time + t
+			table.insert(ids, id)
+		end
+	end
+	return ids, self.boss.id
 end
 
 -- урон по боссу и крабам
@@ -303,12 +386,12 @@ function WB:hurtMob(key, m, dmg)
 		if self.guardTill and self.time < self.guardTill then
 			return self:sendAll("dHit", m.id, 0, m.hp, false)
 		end
-		dmg *= self.shielded and self.def.shield or 1
+		dmg *= (self.shielded and self.def.shield or 1) * (self.hooks.versus and self.hooks.versus(key) or 1)
 	end
 	dmg = math.min(dmg, m.hp)
 	m.hp -= dmg
 	if m == self.boss then
-		self.dmg[key] = (self.dmg[key] or 0) + dmg
+		self.dmg[key] = (self.dmg[key] or 0) + dmg / m.max
 	end
 	self:sendAll("dHit", m.id, dmg, math.max(0, m.hp), crit)
 	if m.hp <= 0 then
@@ -323,7 +406,7 @@ function WB:hurtMob(key, m, dmg)
 end
 
 function WB:melee(key, pos, dmg)
-	if not self.players[key] or not pos then
+	if not self.players[key] or not self.players[key].alive or not pos then
 		return
 	end
 	for _, m in table.clone(self.mobs) do
@@ -392,10 +475,11 @@ local function away(from, speed, up)
 	end
 end
 
+-- только те, кто на ногах: лежащих босс не добивает
 function WB:targets()
 	local list = {}
-	for key in self.players do
-		local p = self.hooks.pos(key)
+	for key, pl in self.players do
+		local p = pl.alive and self.hooks.pos(key)
 		if p then
 			table.insert(list, { key = key, pos = Vector3.new(p.X, self.center.Y, p.Z) })
 		end
@@ -457,8 +541,8 @@ function WB:cast(i, target, tele)
 	elseif id == "whirl" then
 		-- водоворот в центре тянет к себе, потом бьёт
 		local c = self.center
-		for key in self.players do
-			local p = self.hooks.pos(key)
+		for key, pl in self.players do
+			local p = pl.alive and self.hooks.pos(key)
 			if p then
 				local d = flat(c - p)
 				if d.Magnitude > s.r then
@@ -598,6 +682,12 @@ function WB:win()
 	for id in table.clone(self.mobs) do
 		self.mobs[id] = nil
 	end
+	-- кто лежал, встаёт вместе с победой
+	for key, pl in table.clone(self.players) do
+		if pl.down then
+			self:rise(key, B.Aid.hp)
+		end
+	end
 	local total = 0
 	for _, d in self.dmg do
 		total += d
@@ -609,10 +699,12 @@ function WB:win()
 	for key, d in self.dmg do
 		if d > 0 then
 			local survived = self.players[key] ~= nil
-			self.hooks.reward(key, d / math.max(total, 1), n, survived, self.def)
+			-- full: дрался по-настоящему, а не ударил раз и ушёл. Только такой получает право на вещь босса
+			local full = (self.stay[key] or 0) >= math.min(B.Stay, (self.fightTime or 0) * 0.4)
+			self.hooks.reward(key, d / math.max(total, 1e-9), n, survived, self.def, full)
 		end
 	end
-	self.dmg, self.powers, self.peak = {}, {}, 0
+	self.dmg, self.stay = {}, {}
 	local keys = {}
 	for key in self.players do
 		table.insert(keys, key)
@@ -703,15 +795,21 @@ function WB:step(dt)
 	if not m then
 		return
 	end
-	self.fightTime += step
+	if next(self.players) ~= nil then
+		self.fightTime += step
+	end
+	self:aid(step)
 	-- кто давно не получал урона, понемногу лечится
 	for key, pl in self.players do
+		if pl.alive then
+			self.stay[key] = (self.stay[key] or 0) + step
+		end
 		if pl.alive and pl.hp < pl.max and self.time - (pl.hitAt or -99) > B.RegenDelay then
 			pl.hp = math.min(pl.max, pl.hp + pl.max * B.Regen * step)
 			pl.regenSent = (pl.regenSent or 0) + step
 			if pl.regenSent >= 1 or pl.hp >= pl.max then
 				pl.regenSent = 0
-				self.hooks.send(key, "dHp", pl.hp, pl.max, 0)
+				self:tell(key, pl, 0)
 			end
 		end
 	end
@@ -768,7 +866,9 @@ function WB:step(dt)
 		else
 			-- краб или матрос бежит к ближайшему и бьёт
 			local near = 4
-			if bd > near then
+			if self.time < (mob.pinned or 0) then
+				mob.cd = math.max(mob.cd, 0.4)
+			elseif bd > near then
 				mob.pos = self:onPlaza(mob.pos + mob.dir * math.min(13 * step, bd - near + 0.1))
 			elseif mob.cd <= 0 then
 				mob.cd = 1.4
@@ -776,7 +876,7 @@ function WB:step(dt)
 				local key = best.key
 				self:later(0.35, function()
 					local p = self.hooks.pos(key)
-					if mob.alive and p and flat(p - mob.pos).Magnitude < near + 4 then
+					if mob.alive and self.time >= (mob.pinned or 0) and p and flat(p - mob.pos).Magnitude < near + 4 then
 						self:hurt(key, B.CrabFrac)
 					end
 				end)

@@ -227,6 +227,7 @@ Fx.Drop = Drop
 Fx.Gates = require(script.Parent.Gates)(Fx, tween) -- входы в данжи под землёй
 Fx.Ores = require(script.Parent.Ores)(Fx) -- находки в стенах шахты
 Fx.Charms = require(script.Parent.Charms)(Fx) -- пассивки именных реликвий
+Fx.Rescue = require(script.Parent.Rescue)(Fx) -- упавший в бою с мировым боссом: круг помощи и маяк
 Fx.Foes = require(script.Parent.FoesFx)(Fx, part, tween) -- мобы данжа, рывки босса
 Fx.Curses = require(script.Parent.Curses)(Fx, part) -- порча солдат на своём герое: стан, яд, сажа, цепь, замок
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
@@ -239,6 +240,7 @@ local Quake = require(script.Parent.Quake)(Fx, part, Tide.lib)
 Fx.Quake = Quake
 Fx.Fort = require(script.Parent.Fort) -- крепость мирового босса: огни, знамёна, море вокруг
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
+Fx.Wills = require(script.Parent.WillFx)(Fx, part) -- три воли: Iron, Seer's, King's
 Fx.Avatar = require(script.Parent.Avatar)()
 local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire

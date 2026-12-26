@@ -95,7 +95,8 @@ def write(im, t):
         m = Image.new("L", (w, h)); ImageDraw.Draw(m).text((20, h * 0.18), s, font=f, fill=255); lay.paste(top, (0, 0), m)
     lay = lay.rotate(-t["a"], expand=True, resample=Image.BICUBIC)
     al = lay.getchannel("A").point(lambda v: int(v * t["t"])); lay.putalpha(al)
-    im.paste(lay, (int(t["x"] - lay.width / 2), int(t["y"] - lay.height / 2)), lay)
+    side = 0 if t["fit"] or t["a"] else {"Left": full - t["w"], "Right": t["w"] - full}.get(t["ax"], 0) / 2
+    im.paste(lay, (int(t["x"] + side - lay.width / 2), int(t["y"] - lay.height / 2)), lay)
 th = a.tw * H // W
 total = next(int(x.split()[1].rstrip(",")) for x in done.splitlines() if x.startswith("frames"))
 cols, rows = map(int, a.tiles.split("x"))
