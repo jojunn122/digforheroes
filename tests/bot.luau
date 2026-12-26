@@ -69,6 +69,8 @@ while E.now < LIMIT do
 	local s = Ui.state
 	local root = E.player.Character:FindFirstChild("HumanoidRootPart")
 	local inD = E.player:GetAttribute("InDungeon")
+	-- в данже игрок наводит курсор на ближайшего моба: скиллы бьют туда, куда он смотрит
+	E.cursor = inD and E.mobPos and E.mobPos(root.CFrame.Position) or nil
 	if not LIVE then
 		for i = 1, 4 do Ui.onSkill(i) end
 	else

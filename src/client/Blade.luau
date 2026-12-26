@@ -155,7 +155,7 @@ return function(Fx, folder, part, tween)
 	local STYLE = {
 		crescent = { c1 = ORANGE, c2 = GOLD, hands = { "R" }, orbs = 3, ghosts = 0 },
 		cross = { c1 = BLUE, c2 = WHITE, hands = { "R", "L" }, orbs = 2, ghosts = 3, gap = 0.055 },
-		lunge = { c1 = ICE, c2 = WHITE, hands = { "R" }, orbs = 0, ghosts = 4, gap = 0.045, life = 0.7 },
+		lunge = { c1 = ICE, c2 = WHITE, hands = { "R" }, orbs = 0, ghosts = 1, gap = 0.045, life = 0.3 },
 		spikes = { c1 = ICE, c2 = WHITE, hands = { "R" }, orbs = 0, ghosts = 0 },
 	}
 	local AFTER = 0.45 -- сколько ещё держать следы после удара

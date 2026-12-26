@@ -120,7 +120,7 @@ for _, hero in Heroes.List do
 		local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -3, -14), E.Random.new(3), sk.len, sk)
 		local wind = Shapes.delay(sk.kind)
 		measure(hero.id .. " " .. sk.name, rig, function()
-			if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true) end
+			Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true)
 			-- поза удара: углы корпуса, рук и ног. Двух одинаковых быть не должно
 			local keys = rig.dancing.keys
 			local P = Rig.Moves.pose(keys, keys.hit or wind)

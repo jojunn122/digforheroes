@@ -137,7 +137,18 @@ elseif MODE == "boss" then
 	Mine.damageShapes = function(self, ...) mine = self; return shapes0(self, ...) end
 	local spot = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
 	root.CFrame = CF.new(spot + V3.new(0, 4, 0))
-	for i = 1, 3 do C2S:FireServer("skill", i, spot); for _ = 1, 80 do E.step(0.1) end end
+	-- копаем, пока не откроются врата: у героев с узким ударом трёх скиллов мало
+	local function gate()
+		for _, c in mine and mine.cells or {} do
+			if c and c.kind == "gate" then return c end
+		end
+		return nil
+	end
+	for try = 0, 7 do
+		local at = spot + V3.new((try % 3 - 1) * 14 * math.min(1, try), -try * 6, (try // 3) * 14)
+		for i = 1, 3 do C2S:FireServer("skill", i, at); for _ = 1, 80 do E.step(0.1) end end
+		if gate() then break end
+	end
 	for _, c in mine.cells do
 		if c and c.kind == "gate" then
 			root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0))

@@ -3,14 +3,16 @@ local Config = require(script.Parent.Config)
 local CELL, GRID = Config.Cell, Config.Grid
 local S = {}
 
--- у этих скиллов своя анимация: stretch рисует Fx.stretch, blade рисует client/Blade, frost рисует client/Frost
-S.Anim = { cannon = "stretch", stomp = "stretch", crescent = "gale", cross = "gale", lunge = "frost", spikes = "frost", wail = "frost",
+-- у этих скиллов своя анимация: rubber рисует client/Rubber, frost рисует client/Frost и так далее
+S.Anim = { cannon = "rubber", stomp = "rubber", crescent = "gale", cross = "gale", lunge = "frost", spikes = "frost", wail = "frost",
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
 	bonfire = "fire", cyclone = "fire", suns = "fire",
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
 	needles = "tide", shoal = "tide", leaden = "tide", moonfall = "tide",
 	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake" }
-local LATE = 0.3 -- lunge: разрезы раскрываются через столько после рывка
+-- бьют вокруг героя, целиться не нужно (на телефоне срабатывают с первого нажатия)
+S.Around = { spikes = true, wail = true, skyfall = true, cyclone = true, maelstrom = true, tremor = true }
+local LATE = 0.3 -- lunge: щелчок трости через столько после рывка
 
 local function flat(v)
 	local f = Vector3.new(v.X, 0, v.Z)
@@ -73,7 +75,12 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 	elseif kind == "lunge" then
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
-		table.insert(out, { a = origin, b = origin + d * (len or radius * 6), r = radius, d = d, t = LATE })
+		local b = origin + d * (len or radius * 6)
+		if o.dive then
+			-- игрок: пике сразу пробивает линию (доля dive) и открывает герою дорогу, щелчок добивает остаток
+			table.insert(out, { a = origin, b = b, r = radius, d = d, m = o.dive, dive = true })
+		end
+		table.insert(out, { a = origin, b = b, r = radius, d = d, t = LATE, m = o.dive and 1 - o.dive or nil })
 	elseif kind == "spikes" then
 		-- круг вокруг себя, на уровне ног
 		table.insert(out, { a = origin - Vector3.new(0, 2.5, 0), r = radius, d = flat(target - origin) })
@@ -476,7 +483,7 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.3 or kind == "spikes" and 0.45 or kind == "wail" and 0.8 or kind == "crescent" and 0.4 or kind == "cross" and 0.3 or kind == "meteor" and 0.55 or kind == "cannon" and 0.35 or kind == "stomp" and 0.45 or 0.12
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.5 or kind == "spikes" and 0.65 or kind == "wail" and 0.9 or kind == "crescent" and 0.55 or kind == "cross" and 0.45 or kind == "meteor" and 0.55 or kind == "cannon" and 0.6 or kind == "stomp" and 0.7 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
@@ -484,7 +491,7 @@ function S.bossDelay(kind)
 	return kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
@@ -612,15 +619,29 @@ end
 -- DEEPQUAKE: три удара ногой. StompAt: когда бьёт каждый, StompRings и RingGap: сколько раз и как часто ещё бьёт кольцо, которое расходится от ноги
 S.StompAt = { 0, 0.62, 1.42 } -- владелец просил быстрее (2026-12-24): от нажатия до последнего удара 2.4 с вместо 3.4
 S.StompRings, S.RingGap = 2, 0.14
--- TWIN LEVIATHANS: одна длинная сцена без склеек, владелец сам попросил длиннее 6 секунд (2026-12-24). Вся сцена 11.5 с
-S.TsuIn, S.TsuOut = 0.3, 1.15 -- тяжёлый вдох, выдох паром из носа
-S.TsuBrace = 2.1 -- свёл кулаки, в них копится сила
-S.TsuPunch = 3.3 -- развёл руки со всей силы: удар влево и вправо
-S.TsuRise = 3.7 -- с двух сторон плавно встают волны
-S.TsuSweep, S.TsuHit = 6.4, 7.6 -- волны дошли до края удара, волны столкнулись
+-- TWIN LEVIATHANS: одна сцена без склеек. Была 11.5 с, владелец попросил короче (2026-12-25). Вся сцена 9 с
+S.TsuIn, S.TsuOut = 0.2, 0.9 -- тяжёлый вдох, выдох паром из носа
+S.TsuBrace = 1.55 -- свёл кулаки, в них копится сила
+S.TsuPunch = 2.4 -- развёл руки со всей силы: удар влево и вправо
+S.TsuRise = 2.5 -- с двух сторон плавно встают волны. Сразу за ударом: пустой паузы нет
+S.TsuSweep, S.TsuHit = 4.65, 5.7 -- волны дошли до края удара, волны столкнулись
 -- какую часть пути прошли волны через t секунд после TsuRise: трогаются еле-еле и плавно разгоняются до самого удара
 function S.tsuGo(t)
 	return math.clamp(t / (S.TsuHit - S.TsuRise), 0, 1) ^ 2.4
+end
+S.TsuTurn, S.TsuStaff = 1, 1.62 -- после столкновения: выдернул бисенто и повернулся спиной к взрыву, ударил пятой древка в камень
+S.TsuTail = 2.4 -- сколько ещё идёт сцена после столкновения
+-- ОСТРОВ КАЧАЕТСЯ: чем ближе волны, тем сильнее, после взрыва успокаивается. T: секунды после замаха. Наклон вбок и вперёд в радианах, его ловят и камни, и тело героя, и камера
+function S.tsuSway(T)
+	local u = T - S.TsuRise
+	if u <= 0 then
+		return 0, 0
+	end
+	local hit = T - S.TsuHit
+	local q = math.clamp(u / (S.TsuHit - S.TsuRise), 0, 1)
+	local k = 0.075 * q * q * (3 - 2 * q) + (hit > 0 and 0.05 * math.exp(-hit * 1.3) * (1 - math.exp(-hit * 9)) or 0)
+	k *= hit > 0 and math.exp(-hit * 0.8) or 1
+	return k * math.sin(u * 2.7), k * 0.6 * math.sin(u * 2.1 + 1)
 end
 -- когда случается последний удар долгого скилла (секунды после замаха): до этого герой стоит и неуязвим
 S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = S.StompAt[3], tsunami = S.TsuHit }

@@ -24,17 +24,8 @@ PAINTS = {"One": ("FFFFFF", "FFFFFF"), "Ice": ("E9FAFF", "0E4FC8"), "Mirror": ("
 num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 else "0" for c in v)
 
 
-# наборы, которые сейчас нужны игре. Остальные формы ждут своих героев: допиши набор сюда и в KITS в client/Forms.luau
-USED = {"FxFormsMesh", "FxVoidMesh", "FxGravityMesh", "FxBallMesh", "FxSkyMesh",
-        "FxTwisterMesh", "FxRollerMesh", "FxGushMesh", "FxSurfMesh", "FxRiftMesh", "FxWebAMesh", "FxWebBMesh"}
-
-
 def flush(file, about, more="", paints=None):
     """всё, что накопилось, в один файл. Файл больше 195 000 знаков Studio не откроет, поэтому формы лежат в нескольких"""
-    if file not in USED:
-        for box in (shells, bones, joints):
-            box.clear()
-        return
     rows = "\n".join(f"\t{k} = {{ {', '.join('{ ' + num(s) + ' }' for s in v)} }}," for k, v in bones.items())
     text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else ""
     text += f"-- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина\nbones = {{\n{rows}\n}},"
@@ -46,16 +37,6 @@ def flush(file, about, more="", paints=None):
         box.clear()
 
 
-SPARE = []
-
-
-def spare(*names):
-    """форма из набора, которого в игре пока нет: кладём её в FxBallMesh"""
-    for n in names:
-        SPARE.append((n, joints.pop(n), bones.pop(n), [q for q in shells if q[0] == n]))
-        shells[:] = [q for q in shells if q[0] != n]
-
-
 def add(name, tris, paint="One", simple=()):
     """tris: [((x, y, z[, тень]), ...)]. Вершины против часовой, если смотреть снаружи"""
     joints[name] = ((0, 0, 0), FLAT, (0, 0, 0))
@@ -63,6 +44,17 @@ def add(name, tris, paint="One", simple=()):
     for t in tris:
         poly = [(-p[0], p[2], p[1], p[3] if len(p) > 3 else 1.0) for p in t]      # Roblox -> оси модели, их разворачивает pack
         shells.append((name, "gem" if paint == "One" else "matte", paint, poly))
+
+
+SPARE = []
+
+
+def spare(*names):
+    """общая для нескольких героев форма: кладём её отдельно, в FxBallMesh"""
+    for n in names:
+        SPARE.append((n, joints.pop(n), bones.pop(n), [q for q in shells if q[0] == n]))
+        shells[:] = [q for q in shells if q[0] != n]
+
 
 
 def skin(rows, close=False, caps=True):
@@ -1115,7 +1107,7 @@ flush("FxFireMesh", "языки огня, колесо, цветок, ленты
 for one in SPARE:
     joints[one[0]], bones[one[0]] = one[1:3]
     shells.extend(one[3])
-flush("FxBallMesh", "гладкий шар и воронки, нужны Selka из наборов, которых в игре пока нет")
+flush("FxBallMesh", "гладкий шар, общий для нескольких героев")
 
 
 # ============================================================= МАГМА BRANNOK: каменная корка плитами, под ней светится лава

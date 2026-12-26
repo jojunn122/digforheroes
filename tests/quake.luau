@@ -132,23 +132,36 @@ if MODE == "fx" then
 	local t0 = E.now
 	local most = 0
 	-- вся сцена одним кадром: между соседними кадрами камера не прыгает ни местом, ни взглядом. Без тряски, она добавляется отдельно
-	local eye0, look0, hop, spin = nil, nil, 0, 0
+	local eye0, look0, hop, spin, hopAt = nil, nil, 0, 0, 0
+	-- живая вода (Ocean): точки каждый кадр ходят, но за коробку детали не выходят, иначе игра обрежет их или сдвинет
+	local Ocean, out, moved, tick0 = Fx.Quake.lev.ocean, 0, {}, 0
+	check("living water is built", Ocean.ready == not E.noMesh)
+	local function water()
+		for i, m in Ocean.nets() do
+			local half = m.size / 2
+			for _, p in m.em.v do out = math.max(out, math.abs(p.X) - half.X, math.abs(p.Y) - half.Y, math.abs(p.Z) - half.Z) end
+			moved[i] = (moved[i] or 0) + (m.em.ver or 0); m.em.ver = 0
+		end
+	end
 	while Fx.Scene.active and E.now - t0 < 14 do
 		tick(1 / 30); most = math.max(most, visible())
+		tick0 += 1
+		if tick0 % 6 == 0 then water() end
 		if Fx.Scene.active then
 			local c = cam.CFrame
-			if eye0 then hop = math.max(hop, (c.Position - eye0).Magnitude); spin = math.max(spin, math.deg(math.acos(math.clamp(c.LookVector:Dot(look0), -1, 1)))) end
+			if eye0 then local d = (c.Position - eye0).Magnitude; if d > hop then hop, hopAt = d, E.now - t0 end; spin = math.max(spin, math.deg(math.acos(math.clamp(c.LookVector:Dot(look0), -1, 1)))) end
 			eye0, look0 = c.Position, c.LookVector
 		end
 	end
 	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (11.2-11.8)", len), len >= 11.2 and len <= 11.8)
-	check(string.format("scene is one shot: camera moves up to %.1f studs and turns up to %.1f degrees per frame", hop, spin), hop < 2.5 and spin < 6)
+	check(string.format("scene lasts %.1f s (8.7-9.3)", len), len >= 8.7 and len <= 9.3)
+	check(string.format("living water stays inside its box (%.4f), wave, burst and sea all move", out), E.noMesh or out <= 1e-4 and (moved[1] or 0) > 0 and (moved[2] or 0) > 0 and (moved[3] or 0) > 0)
+	check(string.format("scene is one shot: camera moves up to %.2f studs (at %.1f s) and turns up to %.1f degrees per frame", hop, hopAt, spin), hop < 2.5 and spin < 6)
 	check(string.format("scene: most visible parts %d of %d", most, STAGE), most <= STAGE)
 	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
 	for _ = 1, 240 do tick(1 / 30) end
 	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
-	for _, at in { 0.6, 2.3, 3.6, 4.5, 6.5, 8.7, 9.6, 11 } do
+	for _, at in { 0.6, 1.8, 2.9, 3.6, 4.9, 6.4, 7.3, 8.6 } do
 		local n = ended
 		play()
 		for _ = 1, at * 30 do tick(1 / 30) end
@@ -156,6 +169,21 @@ if MODE == "fx" then
 		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0)
 		for _ = 1, 270 do tick(1 / 30) end
 		check("after skip: no effects left (" .. visible() .. ")", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
+	end
+	-- после всех прерванных сцен вода свободна: следующая ульта снова получит живую, а не запасную
+	if not E.noMesh then
+		local w, b = Ocean.wave(), Ocean.burst({})
+		check("living water is free again", w ~= nil and b ~= nil and Ocean.wave() == nil)
+		w.give(); b.give()
+		-- рябь идёт по кругу из 64 точек: ровный шаг времени попадал точно на стык, и волна падала с ошибкой (поймал бой с боссом)
+		local ok, err = pcall(function()
+			for _, dt in { 0.28, 0.28 / 3, 0.056, 0.04, 0.02, 0.05, 1 / 30, 1 / 60 } do
+				local q = Ocean.wave()
+				for _ = 1, 160 do q.shape(dt, 1, 3) end
+				q.give()
+			end
+		end)
+		check("wave survives any time step " .. tostring(err or ""):sub(1, 120), ok)
 	end
 else
 	E.saved = {

@@ -20,6 +20,7 @@ local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
 local Scenery = require(script.Parent.Scenery)
+local Aim = require(script.Parent.Aim)
 
 local S2C = ReplicatedStorage:WaitForChild("S2C")
 local C2S = ReplicatedStorage:WaitForChild("C2S")
@@ -232,17 +233,45 @@ local function hit(screen, useMouse)
 	Fx.sound("hit")
 end
 
--- куда бьёт скилл: в данже ближайший моб, в шахте блок под мышью
-local function skillTarget(root)
-	if dungeon then
+-- куда бьёт скилл: точка под курсором (screen: место на экране, на телефоне это тап, без него середина экрана)
+local function skillTarget(root, screen)
+	if dungeon and Aim.gamepad() then
 		local m = nearestMob(root.Position)
 		return m and m.pos or root.Position + root.CFrame.LookVector * 14
 	end
-	local _, p = aim(nil, not Ui.hitButton)
-	return p or root.Position - Vector3.new(0, 3, 0)
+	if Ui.hitButton and not screen then
+		screen = workspace.CurrentCamera.ViewportSize / 2
+	end
+	local from, dir = mouseRay(screen)
+	local on = not dungeon and cast(from, dir) or nil
+	return Aim.point({ root = root.Position, from = from, dir = dir, hit = on and on.Position, mobs = dungeon and dungeon.mobs, touch = Ui.hitButton ~= nil })
 end
 
-local function skill(i)
+-- Molten Crawl: пока игрок не жмёт ходьбу, лужа сама течёт к курсору (на телефоне к выбранной точке)
+local flowTill, flowTo = 0, nil
+local controls
+local function flow(root)
+	if os.clock() > flowTill or not root then
+		return
+	end
+	if controls == nil then
+		local ok, c = pcall(function()
+			return require(player.PlayerScripts.PlayerModule):GetControls()
+		end)
+		controls = ok and c or false
+	end
+	local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if not controls or not hum or controls:GetMoveVector().Magnitude > 0.1 then
+		return
+	end
+	local to = (Ui.hitButton and flowTo or skillTarget(root)) - root.Position
+	to = Vector3.new(to.X, 0, to.Z)
+	if to.Magnitude > 2 then
+		hum:Move(to.Unit, false)
+	end
+end
+
+local function skill(i, screen)
 	if not state or Ui.busy or Fx.Scene.active then
 		return
 	end
@@ -254,7 +283,13 @@ local function skill(i)
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
-	local target = skillTarget(root)
+	-- телефон: первое нажатие только выбирает скилл, которому нужен прицел
+	if Ui.hitButton and Aim.needs(hero.skills[i].kind) and Aim.armed() ~= i then
+		Aim.arm(i, state.equipped, hero.skills[i], Heroes.Elements[hero.element][2], Fx.folder)
+		return
+	end
+	Aim.drop()
+	local target = skillTarget(root, screen)
 	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
@@ -264,6 +299,7 @@ local function skill(i)
 	send("skill", i, target)
 	local sk = hero.skills[i]
 	if sk.kind == "crawl" then
+		flowTill, flowTo = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick, target
 		lockUntil = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick + 0.35
 	elseif Shapes.Finale[sk.kind] then
 		lockUntil = os.clock() + Shapes.delay(sk.kind) + Shapes.Finale[sk.kind] + 0.35
@@ -273,10 +309,17 @@ local function skill(i)
 		local follow = dungeon ~= nil or not Ui.hitButton
 		task.spawn(function()
 			local stop = os.clock() + Shapes.delay(sk.kind) + (sk.kind == "shoal" and Shapes.ShoalHold or 2.6)
+			local spot = target
 			while follow and os.clock() < stop and state do
 				task.wait(0.1)
 				local r = rootOf(player)
-				local to = r and skillTarget(r)
+				local to = r and not Ui.hitButton and skillTarget(r)
+				if r and Ui.hitButton then
+					-- на телефоне очередь сама держит моба, в которого попал прицел
+					local m = Aim.near(dungeon and dungeon.mobs or {}, spot, 14)
+					spot = m and m.pos or spot
+					to = m and spot
+				end
 				if to then
 					send("aim", to)
 					if rigs[player] then
@@ -324,6 +367,10 @@ end)
 UserInputService.TouchTapInWorld:Connect(function(pos, processed)
 	if not processed then
 		local inset = game:GetService("GuiService"):GetGuiInset()
+		local i, id = Aim.armed()
+		if i and state and state.equipped == id then
+			return skill(i, pos + inset)
+		end
 		hit(pos + inset, true)
 	end
 end)
@@ -804,23 +851,32 @@ function on.act(userId, kind, pos)
 	end
 end
 -- рывок своего героя: толкаем скоростью, поэтому сквозь стены не пройти
-local DASH_SPEED, DASH_MAX = 85, { cross = 9, lunge = 15 }
+local DASH_SPEED, DASH_MAX = { cross = 85, lunge = 140 }, { cross = 9, lunge = 22 }
+local DIVE_TIME = 0.4 -- пике ждёт, пока сервер сломает блоки впереди, но не дольше
 local dash
 local function startDash(kind, shape, delay)
 	local root = rootOf(player)
 	local d = root and (shape.b or shape.a) - root.Position
+	if d and kind == "lunge" then
+		-- пике: летит точно по линии удара, хоть прямо вниз. Блок не сломался: упёрся и встал
+		local at = os.clock() + delay
+		dash = { v = d.Unit * DASH_SPEED[kind], from = at, to = at + DIVE_TIME, start = root.Position, far = math.min(d.Magnitude - 3, DASH_MAX[kind]) }
+		return
+	end
 	d = d and Vector3.new(d.X, 0, d.Z)
 	if d and d.Magnitude > 4 then
 		local at = os.clock() + delay - 0.1
-		dash = { v = d.Unit * DASH_SPEED, from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX[kind]) / DASH_SPEED }
+		dash = { v = d.Unit * DASH_SPEED[kind], from = at, to = at + math.min(d.Magnitude - 3, DASH_MAX[kind]) / DASH_SPEED[kind] }
 	end
 end
 local function stepDash(root)
 	if not dash or os.clock() < dash.from then
 		return
 	end
-	local over = os.clock() > dash.to
-	if root then
+	local over = os.clock() > dash.to or dash.far and root and (root.Position - dash.start):Dot(dash.v.Unit) >= dash.far
+	if root and dash.far then
+		root.AssemblyLinearVelocity = over and Vector3.zero or dash.v
+	elseif root then
 		local v = over and Vector3.zero or dash.v
 		root.AssemblyLinearVelocity = Vector3.new(v.X, root.AssemblyLinearVelocity.Y, v.Z)
 	end
@@ -854,9 +910,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		C2S:FireServer("awake") -- сцены не будет (в Roblox включено «меньше движения»)
 	end
 	if p and rigs[p] then
-		if hero and Anim[kind] == "stretch" then
-			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
-		elseif hero and Anim[kind] then
+		if hero and Anim[kind] then
 			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, mine, Fx.Scene.active and mine)
 			if p == player and DASH_MAX[kind] then
 				startDash(kind, shapes[1], delay)
@@ -1003,9 +1057,7 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 	local anim = d.hero and Anim[kind]
 	local wind = Shapes.bossWind(kind)
 	task.delay(delay - wind, function()
-		if dungeon == d and d.mobs[id] and anim == "stretch" then
-			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], wind)
-		elseif dungeon == d and d.mobs[id] and anim then
+		if dungeon == d and d.mobs[id] and anim then
 			Fx.blade(m.rig, kind, shapes, wind, d.hero.id, "w" .. turn)
 		elseif dungeon == d then
 			m.rig:castSkill()
@@ -1151,6 +1203,17 @@ RunService.RenderStepped:Connect(function(dt)
 	if not state then
 		return
 	end
+	local pick, pickHero = Aim.armed()
+	if pick and (pickHero ~= state.equipped or Ui.busy) then
+		Aim.drop()
+		pick = nil
+	end
+	Ui.setArmed(pick)
+	if pick and root then
+		local mine = not dungeon and blocks()
+		Aim.step(dt, root.Position, skillTarget(root), mine and mine.Parent:GetAttribute("Origin"))
+	end
+	flow(root)
 	for i = 1, #cds do
 		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
 	end
