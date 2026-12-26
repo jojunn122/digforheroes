@@ -6,8 +6,8 @@ local Worlds = require(script.Parent.Worlds)
 
 local B = {}
 
--- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp и cross: как далеко от себя),
--- crescent: radius = половина ширины волны,
+-- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp: как далеко от себя),
+-- trio: cuts: доли урона трёх нажатий, gap: сколько секунд ждать следующее. saw: finM: доля креста в конце,
 -- mult: урон в силах героя, cd: перезарядка в секундах
 B.HeroSkills = {
 	Bozzo = {
@@ -16,8 +16,10 @@ B.HeroSkills = {
 	},
 	-- Bozzo бьёт по площади, Tazo сильнее по одной линии и вплотную
 	Tazo = {
-		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
-		{ radius = 4.5, len = 20, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
+		-- Count to Three. presses: сколько раз подряд можно нажать, gap: сколько секунд ждёт следующего нажатия,
+		-- cuts: доля урона каждого удара. Перезарядка идёт с первого нажатия
+		{ radius = 5, len = 34, mult = 4.6, cd = 5.5, presses = 3, gap = 2, cuts = { 0.28, 0.28, 0.44 } },
+		{ radius = 4, len = 20, mult = 6.4, cd = 9.5, finM = 0.4 }, -- Living Saw. finM: доля креста в конце
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {

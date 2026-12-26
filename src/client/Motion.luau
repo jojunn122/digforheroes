@@ -52,20 +52,22 @@ return function(Fx)
 	end
 
 	-- ДУГА ЗА МЕЧОМ. Центр у плеча, край на острие. Плоскость берётся из настоящего пути острия, поэтому дуга сходится с клинком
-	-- у любого удара и на любом скине. s: { когда, сила, рука, сколько секунд едет за клинком, цвет }
+	-- у любого удара и на любом скине. s: { когда, сила, рука "R"|"L" или "M" (меч в зубах, острие влево), сколько секунд едет за клинком, цвет }
 	local function bladeSlash(rig, s)
 		local Forms, cam, size = Fx.Forms, workspace.CurrentCamera, rig.scale
-		local power, hand, ride = s[2], "hand" .. s[3], s[4]
+		local mouth = s[3] == "M"
+		local power, hand, ride = s[2], mouth and "jaw" or "hand" .. s[3], s[4]
 		local J = rig.frames
 		if not J[hand] or cam and (cam.CFrame.Position - J[hand].Position).Magnitude > FAR then
 			return
 		end
 		local glow, core = Forms.take("sweep1", hex(s[5]), NEON, 1), Forms.take("sweep2", WHITE, NEON, 1)
 		local jab, reach = rig.jab, (rig.edgeLen or 2.5) * size
+		local edge = mouth and V(-3.3, 0.07, 0) * size or V(0, 0.1 * size, -reach) -- острие в осях меча. В зубах клинок короткий, ветер от него идёт дальше
 		local function look()
 			local h = rig.frames[hand]
-			local mid = rig.frames.torso.Position:Lerp(rig.frames["arm" .. s[3]].Position, 0.5)
-			return mid, h * V(0, 0.1 * size, -reach) - mid
+			local mid = rig.frames.torso.Position:Lerp(rig.frames[mouth and "head" or "arm" .. s[3]].Position, 0.5)
+			return mid, h * edge - mid
 		end
 		local _, was = look()
 		local sum, cf, r, stop = Vector3.zero, nil, 1, ride

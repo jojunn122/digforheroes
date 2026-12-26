@@ -944,7 +944,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 		cam.CFrame = CF.lookAt(c + (ICON and V3.new(0, 0, -h) or V3.new(h * 0.16, h * 0.14, -h)), c)
 	end)
 elseif WHAT == "forms" then
-	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти
+	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти, TILT=1.4: плоские лицом к камере
 	local F, names = Fx.Forms, {}
 	for k in Fx.Forms.names do if process.env.ONLY and not ("," .. process.env.ONLY .. ","):find("," .. k:gsub("%d", "") .. ",", 1, true) then continue end; if not k:find("mirror") or k == "mirror1" then table.insert(names, k) end end
 	table.sort(names)
@@ -955,14 +955,13 @@ elseif WHAT == "forms" then
 		names.done = true
 		for i, n in ipairs(names) do
 			local h = F.take(n, C3.fromHex(n:find("crystal") and "FFFFFF" or "9FDCFF"), n:find("cloud") and E.env.Enum.Material.SmoothPlastic or E.env.Enum.Material.SmoothPlastic, 0)
-			F.put(h, CF.new(((i - 1) % 7 - 3) * 2.5, 1006.5 - (i - 1) // 7 * 2.6, 0) * CF.Angles(n:find("fern") and 1.2 or n:find("pane") and 0.9 or 0.5, 0.4, 0), V3.new(1, n:find("pane") and 0.1 or n:find("fern") and 0.03 or 1, 1))
+			F.put(h, CF.new(((i - 1) % 7 - 3) * 2.5, 1006.5 - (i - 1) // 7 * 2.6, 0) * CF.Angles(tonumber(process.env.TILT) or n:find("fern") and 1.2 or n:find("pane") and 0.9 or 0.5, 0.4, 0), V3.new(1, n:find("pane") and 0.1 or n:find("fern") and 0.03 or 1, 1))
 		end
 		cam.CFrame = CF.lookAt(V3.new(0, 1003.5, 24), V3.new(0, 1002.8, 0))
 	end)
 elseif WHAT == "jab" then
 	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back|play|near|top (play: издалека со спины, как в игре,
-	-- near: то же ближе, top: сверху, когда копает вниз). STAND=1: не бежит, REST=1.5: сколько секунд в конце не бьёт, STYLE=heavy|twin|leap: стиль Tazo, DOWN=1: бьёт блок под ногами
-	if process.env.STYLE then Rig.TazoStyle = process.env.STYLE end
+	-- near: то же ближе, top: сверху, когда копает вниз). STAND=1: не бежит, REST=1.5: сколько секунд в конце не бьёт, DOWN=1: бьёт блок под ногами
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 40
 	for _ = 1, 40 do tick(1 / 60) end
@@ -1313,12 +1312,34 @@ else
 		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
 		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
 	end
+	-- Tazo раскалывает блоки по линии реза: ищет их там же, где они лежат в игре
+	if Shapes.Anim[sk.kind] == "gale" then
+		local nest = E.env.workspace
+		for _, name in { "Plots", "Plot1" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+		ground.Name = "Blocks"; ground.Parent = nest
+	end
+	-- скилл в несколько нажатий (Count to Three): жмём подряд, каждое нажатие это свой удар. ONE=1: только первое
+	local series, STEP = {}, tonumber(process.env.STEP) or 0.5
+	if sk.presses and not process.env.ROUND then
+		for n = 1, tonumber(process.env.ONE) or sk.presses do
+			local cut = table.clone(sk); cut.cut = n
+			series[n] = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, cut)
+			E.task.delay((n - 1) * STEP, function()
+				Fx.blade(rig, sk.kind, series[n], wind, HERO, "w" .. i, true)
+				E.task.delay(wind, Fx.burst, series[n], Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
+			end)
+			for _, one in Shapes.strikes(series[n]) do E.task.delay((n - 1) * STEP + wind + one.t + 0.03, function() if one.m >= (tonumber(process.env.HARD) or 0) then smash(one.shapes) end end) end
+		end
+		shapes = series[#series]
+	else
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
-	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
+	end
+	for _, one in #series > 0 and {} or Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
+		if list[1].saw then local at = feet.Position + V3.new(0, 2, 0); list = { list[1].fin and { a = at + list[1].d * 3, r = list[1].r } or { a = at, b = at + list[1].d * Shapes.SawAhead, r = list[1].r } } end
 		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
 		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
 	end) end
@@ -1329,12 +1350,12 @@ else
 	local way = sk.kind == "crawl" and { 20, 1.6 }
 	if way and process.env.WAY then local a, b = process.env.WAY:match("([^,]+),([^,]+)"); way = { tonumber(a), tonumber(b) } end
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
-	local last = shapes[#shapes].t or 0
+	local last = (shapes[#shapes].t or 0) + math.max(0, #series - 1) * STEP
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
 		if LEAP and t >= LEAP.from then
 			local q = math.min(1, (t - LEAP.from) / LEAP.time)
-			local e = LEAP.high and q or 1 - (1 - q) ^ 1.6
-			local by = V3.new(LEAP.by.X, sk.kind == "lunge" and LEAP.by.Y or 0, LEAP.by.Z)
+			local e = (LEAP.high or LEAP.lin) and q or 1 - (1 - q) ^ 1.6
+			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "saw") and LEAP.by.Y or 0, LEAP.by.Z)
 			local p = feet0.Position + by * e + V3.new(0, (LEAP.high or 0) * 4 * q * (1 - q), 0)
 			local y = E.floorAt and E.floorAt(p + V3.new(0, 3, 0)) or 1000
 			feet = feet0.Rotation + V3.new(p.X, math.max(p.Y, y), p.Z)

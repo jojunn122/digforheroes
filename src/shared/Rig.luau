@@ -1821,7 +1821,12 @@ function Rig:dance(kind, wind, dir, e)
 	end
 	local keys = make(wind, e, self)
 	Moves.quiet(self)
-	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.05 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
+	-- link: удар подхватывает прошлую позу, где бы она ни была, а не начинается со стойки
+	local from = keys.link and self.lastP and table.clone(self.lastP) or nil
+	for _, f in from and { "flip", "yaw", "roll" } or {} do
+		from[f] = ((from[f] or 0) + PI) % TAU - PI
+	end
+	self.dancing = { keys = keys, from = from, t = 0, stop = keys[#keys][1], dir = dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.05 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
 end
 
 -- поза в момент t
@@ -1968,7 +1973,7 @@ function Rig:dancerStep(dt, feet, speed)
 		local q = sample(d.keys, d.t)
 		self.lastDance = q
 		-- выход начинается сразу со своей первой позы, остальное плавно из стойки
-		P = d.show == "enter" and q or mix(base, q, math.min(1, d.t / 0.12))
+		P = d.show == "enter" and q or mix(d.from or base, q, math.min(1, d.t / 0.12))
 		if d.keys.legs then
 			-- руки заняты, а ноги свободны: герой ходит (Maelstrom Crown)
 			P = table.clone(P)

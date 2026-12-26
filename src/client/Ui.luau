@@ -15,6 +15,7 @@ local Foes = require(Shared.Foes)
 local Trinkets = require(Shared.Trinkets)
 local Treasures = require(Shared.Treasures)
 local Textures = require(Shared.Textures)
+local Shapes = require(Shared.SkillShapes)
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Bars = require(script.Parent.Bars)
@@ -285,7 +286,11 @@ local function skillButton(i, x)
 	name.ZIndex = 4
 	-- замок: пока герой обезоружен или оглушён, кнопка закрыта
 	local lock = make("TextLabel", { Parent = b, Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("141B2E"), BackgroundTransparency = 0.25, Text = "🔒", TextSize = 46, Font = Enum.Font.FredokaOne, TextColor3 = P.text, ZIndex = 6, Visible = false }, { corner(12) })
-	skillBtns[i] = { b = b, cool = cool, name = name, key = key, lock = lock }
+	skillBtns[i] = { b = b, cool = cool, name = name, key = key, lock = lock, pips = {} }
+	-- скилл в несколько нажатий (Count to Three): огоньки над кнопкой, горят удары, которые ещё остались
+	for n, c in Shapes.Count do
+		skillBtns[i].pips[n] = make("Frame", { Parent = b, AnchorPoint = Vector2.new(0.5, 0.5), Position = off(24 + (n - 1) * 28, -10), Size = off(22, 12), BackgroundColor3 = hex(c[2]), Visible = false, ZIndex = 5 }, { corner(6), stroke(2, nil, true) })
+	end
 end
 skillButton(1, 0)
 skillButton(2, 112)
@@ -1107,7 +1112,26 @@ function Ui.setArmed(i)
 	end
 end
 
+-- count: { i, n = сколько раз уже нажали, from, till } или nil. Огонёк следующего удара тает, пока ждёт нажатия
+local counting
+function Ui.setCount(count)
+	counting = count and count.i or nil
+	local hero = state and Heroes.ById[state.equipped]
+	for i, o in skillBtns do
+		local on = hero and hero.skills[i] and hero.skills[i].presses ~= nil or false
+		local done = on and counting == i and count.n or 0
+		local ready = on and (counting == i or o.cool.Size.Y.Scale <= 0)
+		for n, p in o.pips do
+			p.Visible = on
+			local left = ready and n > done
+			p.BackgroundTransparency = left and 0 or 0.75
+			local k = left and counting == i and n == done + 1 and math.clamp((count.till - os.clock()) / (count.till - count.from), 0, 1)
+			p.Size = k and off(8 + 20 * k, 18) or off(22, 12)
+		end
+	end
+end
 function Ui.setCooldown(i, frac)
+	frac = counting == i and 0 or frac
 	skillBtns[i].cool.Size = UDim2.fromScale(1, math.clamp(frac, 0, 1))
 end
 

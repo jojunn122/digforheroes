@@ -266,14 +266,12 @@ for i, sk in hero.skills do
 	if process.args[3] and process.args[3] ~= tostring(i) then continue end
 	fresh()
 	local shapes = Shapes.make(sk.kind, sk.radius, origin, origin + V3.new(0, 0, -12), E.Random.new(3), sk.len, sk)
-	if BOSS and sk.kind == "crescent" then shapes = { Shapes.make("crescent", 6.5, origin, origin + V3.new(0, 0, -12), nil, 60)[1] }; shapes[1].r = 6.5 end
-	if BOSS and sk.kind == "cross" then shapes = Shapes.make("cross", 9, origin, origin + V3.new(0, 0, -16), nil, 26) end
 	local wind = Shapes.delay(sk.kind)
-	-- полумесяц: ряд блоков на пути. Сервер ломает их через t фигуры, здесь это делает таймер (плюс 0.03 с на сеть)
+	-- разрезы Tazo: ряд блоков на пути. Сервер ломает их через t фигуры, здесь это делает таймер (плюс 0.03 с на сеть)
 	local old = game.Workspace:FindFirstChild("Plots")
 	if old then old:Destroy() end
 	E.floorY = 1000
-	if sk.kind == "crescent" and not BOSS then
+	if sk.kind == "trio" and not BOSS then
 		E.floorY = 1004 -- эффекты ищут пол лучом: здесь это верх блоков
 		local plots = E.env.Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = game.Workspace
 		local plot = E.env.Instance.new("Folder"); plot.Name = "Test"; plot.Parent = plots
@@ -304,7 +302,7 @@ for i, sk in hero.skills do
 	if sk.kind == "harbor" then eye, look = V3.new(-17, 1013, -21), V3.new(0, 1003, -6) end
 	if sk.kind == "pips" then eye, look = V3.new(11, 1008, -19), V3.new(0, 1002.5, -5) end
 	if sk.kind == "bonfire" then eye, look = V3.new(17, 1011, 6), V3.new(0, 1003.5, -6) end
-	if sk.kind == "crescent" then eye, look = V3.new(13, 1019, 11), V3.new(0, 1003, -13) end
+	if sk.kind == "trio" then eye, look = V3.new(13, 1019, 11), V3.new(0, 1003, -13) end
 	if sk.kind == "cyclone" then eye, look = V3.new(19, 1012, 15), V3.new(0, 1003.5, 0) end
 	if sk.kind == "suns" then eye, look = V3.new(9, 1014, 24), V3.new(0, 1005, -7) end
 	local hit = Shapes.FlipUp + Shapes.FlipDown
@@ -319,8 +317,8 @@ for i, sk in hero.skills do
 	TIMES.crawl = { wind * 0.8, wind + 0.35, wind + 1.2, wind + 2.6, wind + 3.68, wind + 3.95, wind + 4.4 }
 	TIMES.rain = { wind * 0.9, wind + 0.4, wind + 0.95, wind + 1.6, wind + 2.2, wind + 2.72, wind + 3.4 }
 	TIMES.forge = { wind * 0.35, wind * 0.6, wind * 0.85, wind * 0.96, wind + 0.06, wind + 0.3, wind + 0.8, wind + 2.5 }
-	TIMES.crescent = { wind * 0.45, wind - 0.04, wind + 0.06, wind + 0.13, wind + 0.24, wind + 0.42, wind + 0.95 }
-	TIMES.cross = { wind * 0.5, wind - 0.02, wind + 0.06, wind + 0.18, wind + 0.47, wind + 0.75 }
+	TIMES.trio = { wind * 0.6, wind + 0.05, wind + 0.12, wind + 0.65, wind + 0.72, wind + 1.3, wind + 1.45, wind + 1.54, wind + 1.7 }
+	TIMES.saw = { wind * 0.5, wind, wind + 0.2, wind + 0.5, wind + 0.8, wind + 1.05, wind + 1.21, wind + 1.3 }
 	if sk.kind == "needles" then eye, look = V3.new(15, 1010, 9), V3.new(0, 1004, -7) end
 	if sk.kind == "shoal" then eye, look = V3.new(19, 1011, 8), V3.new(0, 1004.5, -7) end
 	if sk.kind == "leaden" then eye, look = V3.new(22, 1015, 20), V3.new(0, 1006, -14) end
@@ -340,7 +338,7 @@ for i, sk in hero.skills do
 	end
 	for _, at in TIMES[sk.kind] or { wind * 0.9, wind + 0.09, wind + 0.17, wind + 0.32 } do
 		while E.now - t0 < at do
-			if (sk.kind == "cross" or sk.kind == "lunge") and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
+			if sk.kind == "lunge" and E.now - t0 > wind - 0.1 and E.now - t0 < wind + 0.02 then feet += V3.new(0, 0, -0.9) end
 			-- герой-лужа ползёт вперёд
 			if sk.kind == "crawl" and E.now - t0 > wind and E.now - t0 < wind + 3 then feet += V3.new(0, 0, -0.12) end
 			tick(1 / 60)

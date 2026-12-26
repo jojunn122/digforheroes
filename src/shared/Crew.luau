@@ -307,7 +307,7 @@ return function(Rig, tools)
 		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
 			held = held or d.t >= one[1] and d.t < one[2] and one[3] or nil
 		end
-		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and (self.comboHeld or A[2])) or nil)
+		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and A[2]) or nil)
 		self.lastP, J.crew = P, true
 		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
 		legs(self, root, P)
@@ -532,14 +532,14 @@ return function(Rig, tools)
 	end
 
 	---------------------------------------------------------------------------
-	-- TAZO, Three-Blade Swordsman: стоит спокойно и сурово, рука на рукояти. ЛКМ: белая катана наискось вниз и обратно вверх.
-	-- Чёрную достаёт левой рукой накрест от правого бедра (Gale Crescent), в Twin Cross Cut мечи в обеих руках и в зубах
+	-- TAZO, Three-Blade Swordsman: стоит спокойно и сурово, рука на рукояти. Бьёт всегда тремя мечами: белый в правой,
+	-- чёрный в левой, третий в зубах (cross). ЛКМ: серия в Katana.luau
 	ITEMS.tazo = {
-		handR = { one = true, twin = true, cross = true }, handL = { left = true, twin = true, cross = true }, jaw = { cross = true },
-		hilt1 = { rest = true, left = true }, hilt2 = { rest = true, one = true }, hilt3 = { rest = true, one = true, left = true, twin = true },
+		handR = { one = true, cross = true }, handL = { cross = true }, jaw = { cross = true },
+		hilt1 = { rest = true }, hilt2 = { rest = true, one = true }, hilt3 = { rest = true, one = true },
 	}
-	GRIPS.tazo = { one = "R", left = "L", twin = "LR", cross = "LR" }
-	AFTER.tazo = { 1.4, "one" }
+	GRIPS.tazo = { one = "R", cross = "LR" }
+	AFTER.tazo = { 1.4, "cross" }
 	IDLE.tazo = function(self, ph)
 		local b = math.sin(ph * 0.8)
 		local P = {
@@ -550,7 +550,7 @@ return function(Rig, tools)
 			-- только что бил: меч опущен, колени мягкие
 			P.y, P.lean, P.lL, P.lR, P.kL, P.kR = -0.16 + 0.02 * b, 0.1, 0.28, -0.26, 0.1, 0.15
 			P.aR, P.oR, P.eR, P.iR, P.wpR, P.wyR = 0.3, 0.42, 0.5, 0, -0.55, -0.5
-			if self.held == "twin" then
+			if self.held == "cross" then
 				P.aL, P.oL, P.eL, P.wpL, P.wyL, P.wrL = 0.3, 0.42, 0.5, -0.55, 0.5, 0
 			end
 			-- время вышло: рука идёт к бедру, клинок разворачивается назад и уходит в ножны, а не пропадает из руки
@@ -569,13 +569,13 @@ return function(Rig, tools)
 		w.wpR, w.wyR = -0.5, -1.9
 		if self.held then
 			w.aR, w.oR, w.eR = -0.45, 0.5, 0.35
-			if self.held == "twin" then
+			if self.held == "cross" then
 				w.aL, w.oL, w.eL, w.wpL, w.wyL = -0.45, 0.5, 0.35, -0.5, 1.9
 			end
 		end
 		return w
 	end
-	-- ЛКМ: серия ударов в Katana.luau
+	-- ЛКМ
 	JAB.tazo = require(script.Parent.Katana)(Rig, { K = K, Moves = tools.Moves, UPPER = ELBOW, LOWER = WRIST + GRIP })
 	MAKE.tazo = function(self)
 		blades(self, { R = "handR", L = "handL", M = "jaw" })

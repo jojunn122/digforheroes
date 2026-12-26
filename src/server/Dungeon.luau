@@ -555,14 +555,12 @@ function Dungeon:bossCast(m, target)
 	local shapes = SkillShapes.make(sk.kind, radius, from, to, self.rng, nil, sk)
 	if sk.kind == "cannon" then
 		shapes = { SkillShapes.make("cannon", 5.5, from, to, self.rng, 60)[1] }
-	elseif sk.kind == "crescent" then
-		-- у босса одна широкая линия, чтобы красная зона была цельной
-		local s = SkillShapes.make("crescent", 6.5, from, to, self.rng, 60)[1]
-		s.r = s.w
-		shapes = { s }
-	elseif sk.kind == "cross" then
-		-- босс рывком достаёт дальше героя
-		shapes = SkillShapes.make("cross", 9, from, to, self.rng, 26)
+	elseif sk.kind == "trio" then
+		-- босс считает до трёх сам: три полосы веером одна за другой, третья через место, где стоял игрок
+		shapes = SkillShapes.make("trio", 5, from, to, self.rng, 60)
+	elseif sk.kind == "saw" then
+		-- едет колесом через место, где стоял игрок, и рубит крестом за ним: уходить вбок
+		shapes = SkillShapes.make("saw", 4.5, from, to + flat(to - from) * 0.25, self.rng, 34, { n = 6, finM = 0.4, finR = 9 })
 	elseif sk.kind == "lunge" then
 		shapes = SkillShapes.make("lunge", 5, from, to, self.rng, 36)
 	elseif sk.kind == "spikes" then
@@ -649,7 +647,7 @@ function Dungeon:bossCast(m, target)
 	local function able()
 		return m.alive and m.stuns == stuns
 	end
-	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
+	if sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
 		self:later(delay - 0.1, function()
 			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
 			if able() and d.Magnitude > 5 then
@@ -657,13 +655,14 @@ function Dungeon:bossCast(m, target)
 			end
 		end)
 	end
-	if sk.kind == "crawl" then
-		-- босс сам едет вместе с лужей
+	if sk.kind == "crawl" or sk.kind == "saw" then
+		-- босс сам едет вместе с лужей или с колесом
 		for _, s in shapes do
-			if s.crawl then
+			if s.b then
 				self:later(delay + s.t, function()
 					if able() then
-						m.pos = Vector3.new(s.b.X, m.pos.Y, s.b.Z)
+						local at = s.saw and s.a or s.b
+						m.pos = Vector3.new(at.X, m.pos.Y, at.Z)
 					end
 				end)
 			end

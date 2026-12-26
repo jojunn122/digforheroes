@@ -1,52 +1,45 @@
--- ТУШЬ И ВЕТЕР TAZO: Gale Crescent (crescent) и Twin Cross Cut (cross).
--- Crescent: один спокойный взмах, высокий тонкий полумесяц, за ним в воздухе висит тёмный разрез. Меч щёлкнул в ножнах,
--- и разрез раскрылся. Блоки сначала получают светящуюся линию реза, потом раскалываются по ней.
--- Cross: проскочил и встал спиной к цели, миг тишины, вспыхнули два волоска, раскрылись мазками, третий меч режет поперёк,
--- разрезы закручиваются вихрем. Мазки, разрез и вихрь: формы из FxInkMesh. Позы и мечи рисует Rig.
+-- ТРИ МЕЧА TAZO: Count to Three (trio) и Living Saw (saw).
+-- Trio: счёт до трёх. ONE: белый меч, разрез сверху вниз. TWO: чёрный, поперёк. Оба остаются висеть в воздухе тонкими щелями:
+-- пока горят, следующее нажатие продолжит счёт. THREE: меч в зубах бьёт тройным когтем, и все щели раскрываются разом.
+-- Saw: герой свернулся в колесо, три клинка стали зубьями пилы. Она катится за героем, из-под неё бьют искры и крошка,
+-- в конце он раскрывается и рубит крест-накрест.
+-- Волна, зуб пилы и щель: формы из FxInkMesh. Позы в Dances, время ударов в SkillShapes.
 return function(Fx, part, tween, Blade)
 	local Gale = {}
-	local kit, Forms, Cine = Blade.kit, Fx.Forms, Fx.Cine
-	local Shapes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
+	local kit, Forms, Cine, Light = Blade.kit, Fx.Forms, Fx.Cine, Fx.Light
+	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local Shapes, Balance = require(Shared.SkillShapes), require(Shared.Balance)
 	local rng = Random.new()
 	local hex = Color3.fromHex
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
-	local WHITE, JADE, DEEP, INK = hex("FFFFFF"), hex("8DF06A"), hex("1F7A46"), hex("0B1210")
-	local ROSE, WINE, DUST, SAND = hex("FF5A6E"), hex("7A0F24"), hex("D9C6A0"), hex("A88F66")
+	local WHITE, INK, DUST, SAND, HOT = hex("FFFFFF"), hex("0B1210"), hex("D9C6A0"), hex("A88F66"), hex("FFB04A")
+	-- цвет разреза: белый меч, чёрный (светится красным), меч из зубов. Неон светлеет сам, поэтому цвета густые
+	local TONE = { hex("9DB4FF"), hex("FF2B48"), hex("4FD63A") }
+	local DARK = { hex("2A3F8F"), hex("5C0A1C"), hex("12521F") }
 	local LOW = kit.QUALITY < 1
 	local HIDE = CF(0, 1e4, 0)
-	local UP, TAU, ss = Vector3.yAxis, math.pi * 2, Forms.ss
+	local UP, PI, TAU, ss = Vector3.yAxis, math.pi, math.pi * 2, Forms.ss
+	local GAP = Balance.HeroSkills.Tazo[1].gap -- сколько щель ждёт следующего нажатия
 
 	local pools = {}
-	local function take(key, make)
+	local function take(key)
 		local list = pools[key]
-		return list and table.remove(list) or make()
-	end
-	local function give(key, q)
-		q.Transparency, q.CFrame = 1, HIDE
-		pools[key] = pools[key] or {}
-		if #pools[key] < 160 then
-			table.insert(pools[key], q)
-		else
-			q:Destroy()
-		end
-	end
-	local function newSolid()
-		return part(Vector3.one, HIDE, DUST, 1, nil, SMOOTH)
-	end
-	local function seg(color)
-		local q = take("solid", newSolid)
-		q.Color, q.Material, q.Transparency = color, NEON, 0
-		return q
+		return list and table.remove(list) or part(Vector3.one, HIDE, DUST, 1, nil, SMOOTH)
 	end
 	local function melt(key, q, t, props)
 		props = props or {}
 		props.Transparency = 1
 		tween(q, t, props)
-		task.delay(t + 0.03, give, key, q)
-	end
-	local function spot(cf)
-		return cf * Vector3.zero
+		task.delay(t + 0.03, function()
+			q.Transparency, q.CFrame = 1, HIDE
+			pools[key] = pools[key] or {}
+			if #pools[key] < 160 then
+				table.insert(pools[key], q)
+			else
+				q:Destroy()
+			end
+		end)
 	end
 	local function flat(v)
 		local f = V(v.X, 0, v.Z)
@@ -56,140 +49,547 @@ return function(Fx, part, tween, Blade)
 		Forms.put(h, HIDE, Vector3.one)
 		return h
 	end
+	-- событие по часам кадров: в стоп-кадре ждёт вместе со всеми
+	local function when(t, fn)
+		Forms.act(t + 1, {}, function(now)
+			if now >= t then
+				fn()
+				return true
+			end
+		end)
+	end
+	-- середина тела героя: вокруг неё же он крутит сальто
+	local function heart(rig)
+		local root = not rig.dead and rig.frames.root
+		return root and (root * CF(0, 2 * rig.scale, 0)).Position or nil
+	end
 
-	-- линии реза на блоках: блок раскалывается по ней, когда сервер его ломает
+	---------------------------------------------------------------------------
+	-- БЛОКИ РАСКАЛЫВАЮТСЯ ПО ЛИНИИ РЕЗА: сначала светящаяся линия, а когда сервер сломал блок, две половины разъезжаются
 	local cuts = {}
-	local function blocksOn(shapes)
+	local function cutBlocks(group, a, tone, wait, fly)
 		local plots = workspace:FindFirstChild("Plots")
-		local out = {}
-		if not plots then
-			return out
-		end
-		local a = shapes[1].a
-		for _, plot in plots:GetChildren() do
+		local d, out = group[1].d, {}
+		for _, plot in plots and plots:GetChildren() or {} do
 			local folder = plot:FindFirstChild("Blocks")
 			for _, q in folder and folder:GetChildren() or {} do
-				if q:IsA("BasePart") then
-					local at = q.CFrame.Position
-					if Shapes.hits(shapes, at, 1, false) then
-						table.insert(out, { q = q, at = at, along = (at - a).Magnitude })
-					end
+				if q:IsA("BasePart") and Shapes.hits(group, q.CFrame.Position, 1, false) then
+					table.insert(out, { q = q, along = (q.CFrame.Position - a):Dot(d) })
 				end
 			end
 		end
 		table.sort(out, function(x, y)
 			return x.along < y.along
 		end)
-		for i = #out, (LOW and 11 or 32) + 1, -1 do
-			out[i] = nil
+		local len = (group[1].b - group[1].a).Magnitude
+		for i = 1, math.min(#out, LOW and 9 or 26) do
+			local q = out[i].q
+			when(wait + math.clamp(out[i].along / len, 0, 1) * fly, function()
+				if not q.Parent then
+					return
+				end
+				-- ближайший к блоку разрез (у когтя их три) и ось, поперёк которой он делит блок
+				local best, off, e
+				for _, s in group do
+					local n = q.CFrame:VectorToObjectSpace(s.across:Cross(d).Unit)
+					local axis = math.abs(n.X) > math.max(math.abs(n.Y), math.abs(n.Z)) and Vector3.xAxis or math.abs(n.Y) > math.abs(n.Z) and Vector3.yAxis or Vector3.zAxis
+					local y = q.CFrame:PointToObjectSpace(s.a):Dot(n) / n:Dot(axis)
+					if not best or math.abs(y) < best then
+						best, off, e = math.abs(y), y, axis
+					end
+				end
+				local half = q.Size:Dot(e) / 2
+				off = math.clamp(off, 0.35 - half, half - 0.35)
+				local glow = take("solid")
+				glow.Color, glow.Material, glow.Transparency = WHITE, NEON, 0
+				glow.Size, glow.CFrame = q.Size + Vector3.one * 0.08 - e * (q.Size:Dot(e) - 0.02), q.CFrame * CF(e * off)
+				tween(glow, 0.2, { Color = tone })
+				table.insert(cuts, { q = q, cf = q.CFrame, size = q.Size, off = off, e = e, color = q.Color, mat = q.Material, glow = glow, t = 0, d = d })
+			end)
 		end
-		return out
 	end
-	local function cutLine(v, b)
-		local q = b.q
-		if not q.Parent then
-			return
-		end
-		local size, cf = q.Size, q.CFrame
-		local lineY = v.a.Y + v.d.Y * b.along
-		local y = math.clamp(lineY - cf.Position.Y, -size.Y / 2 + 0.25, size.Y / 2 - 0.25)
-		local glow = seg(WHITE)
-		glow.Size, glow.CFrame = V(size.X + 0.08, 0.07, size.Z + 0.08), cf * CF(0, y, 0)
-		tween(glow, 0.2, { Color = JADE })
-		table.insert(cuts, { q = q, cf = cf, size = size, y = y, color = q.Color, mat = q.Material, glow = glow, born = os.clock(), v = v })
-	end
-	-- две половинки блока по линии реза: верх уезжает вперёд по ходу волны, низ оседает
 	local function split(cut)
-		local v = cut.v
-		local size, cf, y = cut.size, cut.cf, cut.y
-		local hTop, hBot = size.Y / 2 - y, size.Y / 2 + y
-		local top, bot = take("solid", newSolid), take("solid", newSolid)
-		for _, h in { { top, hTop, y + hTop / 2 }, { bot, hBot, y - hBot / 2 } } do
-			local q = h[1]
-			q.Color, q.Material, q.Transparency = cut.color, cut.mat, 0
-			q.Size, q.CFrame = V(size.X, math.max(0.1, h[2] - 0.04), size.Z), cf * CF(0, h[3], 0)
+		local half = cut.size:Dot(cut.e) / 2
+		for _, side in { -1, 1 } do
+			local h, tall = take("solid"), half - side * cut.off
+			h.Color, h.Material, h.Transparency = cut.color, cut.mat, 0
+			h.Size, h.CFrame = cut.size - cut.e * (cut.size:Dot(cut.e) - math.max(0.1, tall - 0.05)), cut.cf * CF(cut.e * (cut.off + side * tall / 2))
+			local away = (cut.cf:VectorToWorldSpace(cut.e) * side * 1.5 + cut.d * 1.1) * rng:NextNumber(0.7, 1.2)
+			tween(h, 0.42, { CFrame = (h.CFrame + away) * ANG(rng:NextNumber(-0.25, 0.25), rng:NextNumber(-0.2, 0.2), rng:NextNumber(-0.25, 0.25)) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			task.delay(0.2, melt, "solid", h, 0.26)
 		end
-		local push = flat(v.d) * 1.8 + V(0, 0.6, 0)
-		tween(top, 0.45, { CFrame = (top.CFrame + push) * CFrame.Angles(0.12, rng:NextNumber(-0.2, 0.2), 0.08) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		tween(bot, 0.45, { CFrame = bot.CFrame - flat(v.d) * 0.35 - V(0, 0.5, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		task.delay(0.22, function()
-			melt("solid", top, 0.3)
-			melt("solid", bot, 0.3)
-		end)
-		local at = (cf * CF(0, y, 0)).Position
 		if not LOW or rng:NextNumber() < 0.5 then
-			Fx.chunks(at, cut.color, 2, 22, cut.mat, 0.35)
+			Fx.chunks((cut.cf * CF(cut.e * cut.off)).Position, cut.color, 2, 22, cut.mat, 0.35)
 		end
 	end
-	local function stepCuts()
-		local now = os.clock()
+	local function stepCuts(dt)
 		for i = #cuts, 1, -1 do
 			local cut = cuts[i]
-			local age = now - cut.born
-			if not cut.done and cut.q.Parent == nil and age >= 0.08 then
-				cut.done = true
+			cut.t += dt
+			local broke = cut.q.Parent == nil and cut.t >= 0.06
+			if broke then
 				split(cut)
 			end
-			if cut.done or age > 0.7 then
-				-- линия реза медленно гаснет
-				melt("solid", cut.glow, 0.6, { Color = DEEP, Size = V(cut.size.X + 0.08, 0.03, cut.size.Z + 0.08) })
+			if broke or cut.t > 0.8 then
+				melt("solid", cut.glow, broke and 0.2 or 0.6)
 				table.remove(cuts, i)
 			end
 		end
 	end
 
-	-- мазок кистью: волосок вспыхнул, раскрылся, высох. len: половина длины
-	local function brush(base, turn, len, fat, core, color, o)
+	---------------------------------------------------------------------------
+	-- ПУТЬ РАЗРЕЗА: откуда, куда летит, где повиснет щель. Над самой землёй волна идёт поверх неё, а не внутри
+	local function path(s)
+		local d = s.d
+		local a = s.a - d * (s.near or 0) -- летит от самого героя, хотя блоки режет чуть дальше
+		local len = (s.b - a).Magnitude
+		local steep = d.Y < -0.7
+		local far = math.clamp(s.far or 18, 6, len)
+		local p = a + d * far
+		local g = kit.ground(p + UP * 5, 24)
+		if steep then
+			p = g and V(p.X, math.max(p.Y, g.Y + 1.1), p.Z) or p
+		else
+			p -= d * 1.5
+			g = g or kit.ground(p + UP * 5, 24)
+			local high = math.min(5.4, kit.room(p, 12) * 0.55 + 1) -- в тоннеле ниже
+			p = g and V(p.X, math.max(p.Y, g.Y + high), p.Z) or p
+		end
+		local go = not steep and (p - a).Magnitude > 1 and (p - a).Unit or d
+		return a, go, len, p, steep
+	end
+	-- ось разреза, поправленная под настоящий путь волны. lean: вертикальный чуть наклонён, иначе со спины он виден с ребра
+	local function plane(go, across, lean)
+		local x = (across - go * across:Dot(go)).Unit
+		return CFrame.fromAxisAngle(go, lean or 0):VectorToWorldSpace(x)
+	end
+
+	-- бьёт себе под ноги: щели и крест не лежат на дне ямы, а стоят наклонно, лицом к камере
+	local function facing(d)
+		local cam = workspace.CurrentCamera
+		return cam and (flat(cam.CFrame.LookVector) * 0.8 - UP * 0.6).Unit or d
+	end
+	-- на сколько герой уже провалился в яму. Щели уходят за ним, но держатся на keep выше
+	local function sinker(rig, keep)
+		local y0 = rig and heart(rig)
+		return function()
+			local now = y0 and heart(rig)
+			return now and math.clamp(now.Y - y0.Y + keep, -14, 0) or 0
+		end
+	end
+
+	-- ЩЕЛЬ В ВОЗДУХЕ. cf: середина, -Z вдоль щели, X к герою. half: половина длины, wide: насколько раскрывается, tone: 1|2|3
+	-- wait: ждёт третьего удара столько секунд (nil: раскрывается сразу). Возвращает щель, open(delay) раскрывает её
+	local marks = setmetatable({}, { __mode = "k" }) -- по герою: щели, которые ещё ждут
+	local function mark(cf, half, wide, tone, o)
 		o = o or {}
-		local list = { hold(Forms.take("stroke1", INK, SMOOTH, 0)), hold(Forms.take("stroke1", color, NEON, 0)), hold(Forms.take("stroke1", core, NEON, 0)) }
-		local open, dry = o.open or 0.1, o.dry or 0.62
-		Forms.act(o.life or 0.6, list, function(t, q)
-			if q > dry and list[1].name == "stroke1" then
-				for i, h in ipairs(list) do
-					local color2 = h.color
-					Forms.give(h)
-					list[i] = Forms.take("stroke2", color2, i == 1 and SMOOTH or NEON, 0)
+		local m = { cf = cf, half = half, at = not o.wait and (o.open or 0.05) or nil, t = 0, wide = wide, tone = tone }
+		local rim, core = hold(Forms.take("rift1", TONE[tone], NEON, 0)), hold(Forms.take("rift1", WHITE, NEON, 0))
+		local shine = not LOW and Light.line("glow", { bright = 1.3 }) or nil
+		Forms.act((o.wait or 0) + 1.6, { rim, core, shine }, function(t)
+			m.t = t
+			local sink = o.sink and o.sink() or 0
+			local grow = ss(0, 0.07, t)
+			-- раскрылась за пару кадров и сразу сходится обратно в нитку
+			local gape = m.at and ss(m.at, m.at + 0.05, t) * (1 - ss(m.at + 0.07, m.at + 0.36, t)) or 0
+			-- время вышло или уже закрылась: сошлась к середине и пропала
+			local gone = m.at and ss(m.at + 0.24, m.at + 0.42, t) or ss(o.wait, o.wait + 0.16, t)
+			if gone >= 1 or o.rig and o.rig.dead then
+				m.over = true
+				return true
+			end
+			local L = half * 2 * grow * (1 + 0.4 * (m.at and ss(m.at, m.at + 0.06, t) or 0)) * (1 - gone) + 0.02
+			-- ждёт: дрожит и к концу окна становится тоньше
+			local left = o.wait and 1 - 0.55 * math.min(1, t / o.wait) or 1
+			local thin = (0.2 + 0.05 * math.sin(t * 47 + tone)) * left * (1 + 2.2 * (1 - ss(0, 0.16, t)))
+			local high = thin + wide * Forms.over(gape)
+			local at = cf * CF(0, 0, L / 2) + V(0, sink, 0)
+			Forms.put(rim, at, V(0.3 + 0.25 * gape, high * 1.1 + 0.1, L))
+			Forms.put(core, at * CF(0.14 + 0.1 * gape, 0, -L * 0.04), V(0.3 + 0.25 * gape, high * (0.6 - 0.24 * gape), L * 0.92))
+			if shine then
+				local w = (1.5 + 2.6 * gape) * left
+				Light.put(shine, at.Position, at * V(0, 0, -L), w, w, TONE[tone], 0.45, 0.45)
+			end
+		end)
+		function m.open(delay)
+			m.at = m.at or m.t + delay
+		end
+		return m
+	end
+
+	-- ВОЛНА РАЗРЕЗА: летит от героя вдоль go. x: куда смотрит её плоскость, R: размах, fly: сколько летит путь len
+	local function wave(a, go, x, len, R, tone, fly, wait, fat)
+		local rot = CFrame.fromMatrix(Vector3.zero, x, (-go):Cross(x), -go)
+		local list = { hold(Forms.take("gale1", TONE[tone], NEON, 0)), hold(Forms.take("galeedge1", WHITE, NEON, 0)), not LOW and tone > 1 and hold(Forms.take("gale1", DARK[tone], SMOOTH, 0)) or nil }
+		local stay = fly + 0.13
+		Forms.act(stay, list, function(t)
+			local u = math.min(1, t / fly)
+			local out = ss(fly * 0.9, stay, t)
+			local r = R * (0.55 + 0.45 * ss(0, 0.6, u)) * (1 + 0.12 * out)
+			-- середина круга позади острого края: край идёт точно по пути
+			local at = rot + a + go * (len * u + 5 * out - r * 0.75)
+			local thick = R * (fat or 2.3) * (1 - out) + 0.02
+			Forms.put(list[1], at, V(r * (1 - 0.25 * out), thick, r))
+			Forms.put(list[2], at, V(r * 1.01 * (1 - 0.25 * out), thick * 1.25, r * 1.01))
+			if list[3] then
+				-- тёмный край позади: на светлом песке разрез не теряется
+				Forms.put(list[3], at * CF(0, 0, r * 0.13), V(r * 1.04, thick * 0.3, r))
+			end
+		end, wait)
+		-- тонкие нитки ветра по краям пути: видно, как далеко достал разрез
+		for i = 1, LOW and 2 or 5 do
+			local side = rng:NextNumber(-0.85, 0.85)
+			local h = Light.line("solid", { bright = 1.4 })
+			local from, late = a + x * side * R, rng:NextNumber(0, 0.03)
+			Forms.act(fly + 0.2, { h }, function(t)
+				local head, tail = ss(late, late + fly, t), ss(late + 0.05, fly + 0.18, t)
+				local w = 0.16 * (1 - tail)
+				Light.put(h, from + go * len * tail, from + go * len * head, 0.02, w, i % 2 == 0 and WHITE or TONE[tone], 0.6, 0.1)
+			end, wait)
+		end
+	end
+
+	-- пыль и камешки из-под удара, цвет земли этого места
+	local function debris(p, d, n, speed)
+		local g = kit.ground(p + UP * 2, 16)
+		if not g then
+			return
+		end
+		local color, mat = kit.stuff(g)
+		for i = 1, LOW and math.ceil(n * 0.45) or n do
+			local a = i * 2.4
+			local out = V(math.cos(a), 0, math.sin(a))
+			Forms.fling("cobble" .. i % 3 + 1, g + out * rng:NextNumber(0.4, 2.4) + UP * 0.3, (out * 0.7 + flat(d) * 0.5) * speed * rng:NextNumber(0.4, 1) + UP * speed * rng:NextNumber(0.6, 1.3), rng:NextNumber(0.3, 0.95), color:Lerp(WHITE, rng:NextNumber(0, 0.18)), { mat = mat, floor = g.Y })
+		end
+		for i = 1, LOW and 2 or math.ceil(n / 3) do
+			local a = i * 2.1
+			Forms.puff(g + V(math.cos(a), 0.4, math.sin(a)) * 1.6, V(math.cos(a), 0.35, math.sin(a)) * speed * 0.35, rng:NextNumber(1.6, 2.8), i % 2 == 0 and SAND or DUST, { life = rng:NextNumber(0.45, 0.75), tr = 0.1, up = 1.2 })
+		end
+		return g
+	end
+	-- борозда на земле под разрезом: тёмная щель, на дне остывает свет
+	local function scar(a, go, len, tone, wide)
+		if math.abs(go.Y) > 0.75 then
+			return
+		end
+		local steps = LOW and 3 or 5
+		local f = flat(go)
+		for i = 1, steps do
+			local at = kit.ground(a + go * len * (i - 0.5) / steps + UP * 2, 20)
+			if at then
+				local turn, l = CFrame.lookAt(Vector3.zero, f) * ANG(0, 0, PI / 2), len / steps
+				Forms.stay("rift1", at + UP * 0.07 + f * -l * 0.55, turn, V(0.16, wide, l * 1.15), INK, 1.9, { tr = 0.1 })
+				Forms.stay("rift1", at + UP * 0.12 + f * -l * 0.5, turn, V(0.16, wide * 0.35, l), TONE[tone], 0.7, { mat = NEON })
+			end
+		end
+	end
+
+	---------------------------------------------------------------------------
+	-- COUNT TO THREE. group: фигуры одного удара (одно нажатие), hit: через сколько секунд они бьют
+	local FLY = Shapes.TrioHit[1]
+	local LEAN = { 0.24, -0.08, 0 }
+	local function strike(group, rig, hit, heroId, focus)
+		local s, n = group[1], group[1].cut
+		local a, go, len, p, steep = path(s)
+		local reach = len + (n == 2 and 0 or 2)
+		local r = s.claw and s.r or s.r * 0.45 -- когти: у босса одна широкая полоса, у игрока три тонкие
+		local R = n == 3 and r * 2.6 or s.w * 1.05
+		local x = plane(go, s.across, LEAN[n])
+		local launch = hit - FLY
+		local key = rig or "none"
+		local list = marks[key] or {}
+		marks[key] = list
+		local sink = steep and sinker(rig, 2.5) or function()
+			return 0
+		end
+		-- щель стоит поперёк взгляда: вдоль линии удара клинка
+		local view, vx = go, x
+		if steep then
+			view = facing(go)
+			local side = view:Cross(UP).Unit
+			local up = side:Cross(view).Unit
+			vx = plane(view, n == 1 and up or n == 2 and side or side * 0.84 + up * 0.54, LEAN[n])
+			p += UP * 2.4
+		end
+		local function slit(at, along, half, wide, tone, o)
+			local z = -along
+			local side = z:Cross(-view).Unit
+			return mark(CFrame.fromMatrix(at, -view, side, z), half, wide, tone, o)
+		end
+
+		if n < 3 then
+			if steep then
+				wave(p - view * 9, view, vx, 10, R, n, FLY, launch) -- в яму не видно: разрез падает на землю со стороны камеры
+			else
+				wave(a, go, x, reach, R, n, FLY, launch)
+			end
+			when(launch, function()
+				cutBlocks(group, a, TONE[n], 0, FLY)
+			end)
+			when(launch + FLY * 0.6, function()
+				-- новый счёт: старые щели, которых уже не дождались, не нужны
+				if n == 1 then
+					table.clear(list)
+				end
+				table.insert(list, slit(p, vx, n == 1 and 6 or 7.5, 1.05, n, { wait = GAP, rig = rig, sink = sink }))
+			end)
+			when(hit, function()
+				Light.flare(p, 5.5, TONE[n], 0.16, { turn = n == 1 and PI / 2 or 0 })
+				kit.light(p, TONE[n], 26, 2.6, 0.22)
+				debris(steep and p or a + go * math.min(len, (p - a).Magnitude + 2), go, 7, 15)
+				scar(a, go, len, n, 0.2)
+				Fx.addShake(0.22, p)
+				if focus then
+					Cine.punch(n == 1 and -2.5 or 2.5)
+				end
+				Fx.heroSound(heroId, "h1", p)
+			end)
+			return
+		end
+
+		-- ТРИ: коготь. Плоскость каждого разреза стоит поперёк смещения между ними
+		local slash = go:Cross(x).Unit
+		if slash.Y < 0 then
+			slash = -slash
+		end
+		local vslash = view:Cross(vx).Unit
+		local claws = {}
+		for i = -1, 1 do
+			if steep then
+				wave(p - view * 9 + vx * i * r * 1.9, view, vslash, 10, R, 3, FLY, launch + math.abs(i) * 0.015, 2)
+			else
+				wave(a + x * i * r * 2.1, go, slash, reach, R, 3, FLY, launch + math.abs(i) * 0.015, 2)
+			end
+			claws[i + 2] = vx * i * r * 1.15
+		end
+		when(launch, function()
+			cutBlocks(group, a, TONE[3], 0, FLY)
+		end)
+		when(launch + FLY * 0.6, function()
+			for i, off in claws do
+				table.insert(list, slit(p + off, vslash, i == 2 and 8 or 6, 0.8, 3, { open = FLY * 0.4 + 0.02 * i, sink = sink }))
+			end
+			-- все щели, что ждали, раскрываются разом
+			for _, m in list do
+				m.open(FLY * 0.4)
+			end
+			marks[key] = nil
+		end)
+		when(hit, function()
+			local alive = {}
+			for _, m in list do
+				if not m.over then
+					table.insert(alive, m)
 				end
 			end
-			-- сначала тонкий, как волос, потом кисть надавила
-			local wide = 0.07 + (Forms.over(ss(open, open + 0.07, t)) * 0.93) * (1 - ss(dry - 0.1, 1, q)) + 0.03
-			local grow = ss(0, 0.05, t)
-			local spin = o.spin and o.spin(t) or 0
-			local small = o.small and o.small(t) or 1
-			for i, h in ipairs(list) do
-				local w = ({ 1.5, 1, 0.5 })[i]
-				Forms.put(h, (o.sink and CF(0, o.sink(), 0) * base or base) * ANG(0, 0, turn + spin) * CF(-len * (1 - grow) * 0.9, 0, (i - 1) * 0.12), V(len * small * ({ 1.08, 1, 0.94 })[i] * (0.1 + 0.9 * grow), len * fat * w * wide * small, 1 + i * 0.5))
+			Light.flare(p, 10, WHITE, 0.2)
+			Light.ripple(function()
+				return CFrame.lookAt(p + V(0, sink(), 0), p + view + V(0, sink(), 0)) * ANG(PI / 2, 0, 0)
+			end, 1.5, 11, 0.7, TONE[3], 0.36, { bright = 1.8 })
+			kit.light(p, TONE[3], 40, 6, 0.4)
+			-- из каждой щели рвётся ветер её цвета: в обе стороны поперёк неё
+			for _, m in alive do
+				local along, side = -m.cf.ZVector, m.cf.YVector
+				for k = 1, LOW and 3 or 8 do
+					local q = m.cf.Position + along * rng:NextNumber(-0.8, 0.8) * m.half
+					local v = (side * (k % 2 * 2 - 1) + along * rng:NextNumber(-0.3, 0.3) - view * rng:NextNumber(0, 0.4)).Unit
+					Forms.fling("needle", q, v * rng:NextNumber(34, 70), V(0.2, 0.2, rng:NextNumber(2.4, 5)), k % 3 == 0 and WHITE or TONE[m.tone], { mat = NEON, g = 0, drag = 4.5, cf = kit.look(q, v), spin = 0.001, life = rng:NextNumber(0.22, 0.4) })
+				end
 			end
-		end, o.wait)
+			if steep then
+				-- из ямы бьёт свет: удар видно и над краем
+				for i = 1, LOW and 3 or 6 do
+					local h, at = Light.line("glow", { bright = 1.6 }), a + V(rng:NextNumber(-5, 5), -2, rng:NextNumber(-5, 5))
+					local tall, wide = rng:NextNumber(10, 20), rng:NextNumber(1, 2.2)
+					Forms.act(0.4, { h }, function(_, k)
+						Light.put(h, at + UP * tall * k * 0.5, at + UP * tall * (1 - (1 - k) ^ 3), wide * (1 - k), wide * 0.5 * (1 - k), TONE[i % 3 + 1], 0.2 + 0.5 * k, 0.9)
+					end)
+				end
+			end
+			local g = debris(steep and p or a + go * math.min(len, (p - a).Magnitude + 2), go, 20, 26)
+			if g then
+				Forms.cracks(g, 7, 7, 1.4, INK, TONE[3])
+			end
+			scar(a, go, len, 3, 0.32)
+			Fx.addShake(0.6, p)
+			Fx.heroSound(heroId, "k1", p)
+			if focus then
+				task.delay(0.04, function()
+					Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.08)
+					Cine.punch(7)
+				end)
+			end
+		end)
 	end
-	-- ветер тянется в стороны от удара
-	local function gust(at, dir, size, wait)
-		Forms.puff(at, dir * size * 7, size, rng:NextNumber() < 0.4 and SAND or DUST, { life = rng:NextNumber(0.6, 1), tr = 0.08, up = 1.5, wait = wait })
+
+	---------------------------------------------------------------------------
+	-- LIVING SAW: колесо вокруг свернувшегося героя. Едет за ним, поэтому упёрлось в блок и грызёт его на месте
+	local swings = {}
+	local WHEEL = 5.1 -- радиус пилы в стадах: зона удара и тоннель в один блок
+	local function wheel(c)
+		local rig, w = c.rig, c.windT
+		local R = WHEEL * math.clamp(rig.scale, 1, 1.5)
+		local off = w + Shapes.SawTime -- раскрылся
+		local list = {}
+		for i = 1, 3 do
+			table.insert(list, hold(Forms.take("tooth1", TONE[i], NEON, 0)))
+			table.insert(list, hold(Forms.take("toothedge1", WHITE, NEON, 0)))
+			table.insert(list, hold(Forms.take("sweep1", TONE[i], NEON, 0.45)))
+		end
+		table.insert(list, Light.hoop("solid", { bright = 1.5 }))
+		-- там, где зубья грызут камень, всё время горит
+		table.insert(list, Light.board("star", { bright = 2, z = 1.5 }))
+		table.insert(list, Light.board("glow", { bright = 1.4, z = 1 }))
+		local a, was, spark, groove, mid = 0, heart(rig), 0, 0, nil
+		-- на сколько повернуть диск: прочь от взгляда камеры, пока он не виден хотя бы на три четверти. Сбоку поворот не нужен
+		local tilt
+		local function turned(at)
+			local cam = workspace.CurrentCamera
+			local look = CFrame.lookAt(Vector3.zero, flat(c.d)):VectorToObjectSpace(flat(at - (cam and cam.CFrame.Position or at)))
+			local side = math.atan2(-look.X, math.abs(look.Z))
+			return (side > 0 and -1 or 1) * math.clamp(1 - math.abs(side), 0, 0.85)
+		end
+		local go = c.d
+		Forms.act(off + 0.14, list, function(t, _, dt)
+			local now = heart(rig)
+			if not now or rig.dancing ~= c.dance then
+				return true
+			end
+			mid = now
+			if was and (now - was).Magnitude > 0.05 and t > w then
+				go = go:Lerp((now - was).Unit, math.min(1, dt * 10))
+				go = go.Magnitude > 0.1 and go.Unit or c.d
+			end
+			local moved = was and (now - was).Magnitude or 0
+			was = now
+			local grow = Forms.over(ss(w * 0.5, w, t)) * (1 - ss(off, off + 0.13, t))
+			a += dt * (12 + 20 * ss(w * 0.5, w + 0.1, t))
+			if grow < 0.02 then
+				for i = 1, 9 do
+					Forms.put(list[i], HIDE, Vector3.one)
+				end
+				return
+			end
+			tilt = tilt or turned(mid)
+			-- колесо стоит вдоль хода, но повёрнуто к камере: сзади иначе видно одно ребро
+			local base = CFrame.lookAt(mid, mid + flat(c.d)) * ANG(0, tilt, 0) * ANG(0, 0, -PI / 2)
+			local r = R * grow
+			for i = 1, 3 do
+				local at = base * ANG(0, -a - i * TAU / 3, 0)
+				Forms.put(list[i * 3 - 2], at, V(r * 1.14, r * 3.2, r * 1.14))
+				Forms.put(list[i * 3 - 1], at, V(r * 1.15, r * 3.4, r * 1.15))
+				-- след за остриём: хвост дуги тянется назад по ходу
+				Forms.put(list[i * 3], at * ANG(0, 0.62, 0), V(r, r, r))
+			end
+			Light.putHoop(list[10], base, r, 0.12 * grow, WHITE, 0.3)
+
+			if t < w then
+				return
+			end
+			-- ИСКРЫ И КРОШКА: летят из-под колеса назад фонтаном
+			spark += dt
+			groove += moved
+			local step = LOW and 0.07 or 0.022
+			local steep = go.Y < -0.6
+			local side = flat(c.d):Cross(UP)
+			local bite = mid + go * r * 0.8 - (steep and Vector3.zero or UP * r * 0.5)
+			local hot = t < off and rng:NextNumber(0.7, 1.2) or 0
+			Light.show(list[11], bite, 5.5 * hot, WHITE, hot > 0 and 0 or 1, rng:NextNumber(0, 1))
+			Light.show(list[12], bite, 8 * hot, HOT, hot > 0 and 0.35 or 1)
+			while spark > step do
+				spark -= step
+				local back = steep and (UP * 1.5 + side * rng:NextNumber(-0.7, 0.7) - flat(c.d) * rng:NextNumber(-0.5, 0.6)) or (-flat(go) + UP * rng:NextNumber(0.25, 1.1) + side * rng:NextNumber(-0.6, 0.6))
+				local v = back.Unit * rng:NextNumber(30, 58)
+				local from = steep and bite or mid - UP * r * 0.8 + side * rng:NextNumber(-0.6, 0.6)
+				Forms.fling("needle", from, v, V(0.26, 0.26, rng:NextNumber(2.4, 5)), rng:NextNumber() < 0.3 and TONE[rng:NextInteger(1, 3)] or HOT, { mat = NEON, g = 60, cf = kit.look(from, v), spin = 0.001, life = rng:NextNumber(0.22, 0.42) })
+				local g = kit.ground(bite + UP * 2, 12)
+				if g and rng:NextNumber() < 0.7 then
+					local color, mat = kit.stuff(g)
+					Forms.fling("cobble" .. rng:NextInteger(1, 3), from, v * 0.6 + side * rng:NextNumber(-7, 7), rng:NextNumber(0.3, 0.8), color, { mat = mat, floor = g.Y, life = rng:NextNumber(0.45, 0.8) })
+				end
+			end
+			if groove > 3 then
+				groove = 0
+				local g = kit.ground(mid, 12)
+				if g then
+					if not steep then
+						local turn = CFrame.lookAt(Vector3.zero, flat(go)) * ANG(0, 0, PI / 2)
+						Forms.stay("rift1", g + UP * 0.07 + flat(go) * -2, turn, V(0.16, 0.24, 4.4), INK, 1.8, { tr = 0.1 })
+						Forms.stay("rift1", g + UP * 0.12 + flat(go) * -1.8, turn, V(0.16, 0.16, 4), HOT, 0.6, { mat = NEON })
+					end
+					Forms.puff(g + UP * 0.6, -flat(go) * 5 + side * rng:NextNumber(-5, 5), rng:NextNumber(1.4, 2.2), SAND, { life = 0.5, tr = 0.3, up = 2 })
+				end
+			end
+		end)
+	end
+
+	local function saw(shapes, c, heroId, focus)
+		local rig, d = c and c.rig, shapes[1].d
+		local last = shapes[#shapes]
+		local steep = d.Y < -0.7
+		local function here(k)
+			return rig and heart(rig) or (k and shapes[k] or last).a
+		end
+		for k = 1, #shapes - 1 do
+			when(shapes[k].t, function()
+				if rig and rig.dead then
+					return
+				end
+				Fx.addShake(0.16, here(k))
+				if k % 3 == 1 then
+					Fx.heroSound(heroId, "x2", here(k))
+				end
+			end)
+		end
+		-- раскрылся: крест. Белый и чёрный накрест, меч из зубов поперёк
+		local hit = last.t
+		local function cross()
+			local p = here() + (steep and facing(d) * 1.6 or d * 3.4)
+			local g = kit.ground(p + UP * 4, 14)
+			return g and V(p.X, math.max(p.Y, g.Y + 4), p.Z) or p
+		end
+		when(hit - 0.07, function()
+			if rig and rig.dead then
+				return
+			end
+			local p = cross()
+			local go = steep and facing(d) or flat(d)
+			local side = go:Cross(UP).Unit
+			local up = side:Cross(go).Unit
+			local k = last.r / 6.4
+			local sink = steep and sinker(rig, 1.5) or nil
+			for i, o in { { (up - side).Unit, 9.5, 1.05, 0.05 }, { (up + side).Unit, 9.5, 1.05, 0.07 }, { side, 11, 0.85, 0.15 } } do
+				local along = o[1]
+				mark(CFrame.fromMatrix(p + go * i * 0.2, -go, (-along):Cross(-go).Unit, -along), o[2] * k, o[3] * k, i, { open = o[4], sink = sink })
+				wave(p - go * 2, go, along, 11 * k, 6.5 * k, i, 0.12, (i - 1) * 0.03 + 0.03, 1.8)
+			end
+			when(0.07, function()
+				Light.flare(p, 11 * k, WHITE, 0.2)
+				Light.ripple(CFrame.lookAt(p, p + go) * ANG(PI / 2, 0, 0), 2, 12 * k, 0.4, WHITE, 0.4, { bright = 1.8 })
+				kit.light(p, HOT, 40, 6, 0.4)
+				local at = debris(p, go, 22, 30)
+				if at then
+					Forms.cracks(at, 8, 8 * k, 1.5, INK, TONE[2])
+				end
+				for i = 1, LOW and 6 or 18 do
+					local q = i / (LOW and 6 or 18) * TAU
+					local v = (up * math.sin(q) + side * math.cos(q) - go * 0.25).Unit
+					Forms.fling("needle", p + v * 1.5, v * rng:NextNumber(40, 75), V(0.2, 0.2, rng:NextNumber(2.5, 5)), i % 4 == 0 and WHITE or TONE[i % 3 + 1], { mat = NEON, g = 0, drag = 4.5, cf = kit.look(p, v), spin = 0.001, life = rng:NextNumber(0.24, 0.42) })
+				end
+				Fx.addShake(0.7, p)
+				Fx.heroSound(heroId, "h2", p)
+				if focus then
+					task.delay(0.04, function()
+						Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.09)
+						Cine.punch(8)
+					end)
+				end
+			end)
+		end)
 	end
 
 	---------------------------------------------------------------------------
 	-- ЗАМАХ
-	local swings = {}
-	local function ghost(rig, color, life)
-		for _, q in rig:body() do
-			-- телефону хватает торса, головы, плеч и бёдер
-			if q.Size.X * q.Size.Y * q.Size.Z < (LOW and 0.4 or 0.12) * rig.scale ^ 3 then
-				continue
-			end
-			local g = kit.shade(q, color, 0.15) -- форма самой детали, а не коробка: у скина они гладкие
-			g.Material = SMOOTH
-			tween(g, life, { Transparency = 1, Size = q.Size * 0.6 })
-			game:GetService("Debris"):AddItem(g, life + 0.05)
-		end
-	end
-	local function hipOf(rig)
-		if rig.frames.hilt2 then
-			return spot(rig.frames.hilt2) -- ножны у правого бедра
-		end
-		local tor = rig.frames.torso
-		return tor and spot(tor * CF(-0.78 * rig.scale, -0.62 * rig.scale, -0.78 * rig.scale))
-	end
-
 	function Gale.swing(rig, kind, shapes, wind, heroId, focus)
 		local s = shapes[1]
 		local stand = rig.frames.root
@@ -197,301 +597,68 @@ return function(Fx, part, tween, Blade)
 			return rig:castSkill()
 		end
 		for i = #swings, 1, -1 do
-			if swings[i].rig == rig then
+			if swings[i].rig == rig or swings[i].rig.dead then
 				table.remove(swings, i)
 			end
 		end
-		local d = flat(s.d or ((s.b or s.a) - spot(stand)))
-		rig:slash(kind, wind, d)
-		local c = { rig = rig, kind = kind, t = 0, windT = wind, ghosts = 0, heroId = heroId, focus = focus, from = spot(stand) }
-		local k = rig.scale
-		-- ветер стягивается к рукояти и замирает
-		local lines = {}
-		for i = 1, LOW and 4 or 9 do
-			lines[i] = hold(Forms.take("needle", i % 3 == 0 and JADE or WHITE, NEON, 0))
-			lines[i].a, lines[i].y, lines[i].r = i * 2.4, rng:NextNumber(-0.3, 1.8), rng:NextNumber(4.5, 7.5)
-		end
-		Forms.act(wind * 0.86, lines, function(t, q)
-			if rig.dead or not rig.frames.root then
-				return true
-			end
-			local mid = kind == "crescent" and hipOf(rig) or spot(rig.frames.torso)
-			for _, h in ipairs(lines) do
-				local a = h.a + t * 6 + q * q * 5
-				local r = h.r * (1 - ss(0, 1, q)) * k + 0.3
-				local p = mid + V(math.cos(a) * r, h.y * (1 - q) * k, math.sin(a) * r)
-				local go = V(-math.sin(a), 0, math.cos(a)) - V(math.cos(a), 0, math.sin(a)) * 0.6
-				local thin = 0.16 * k * math.sin(q * math.pi)
-				Forms.put(h, kit.look(p, go.Unit), V(thin, thin, 2.6 * k * (0.4 + 0.6 * (1 - q))))
-			end
-		end)
-		if focus then
-			Cine.dim(0.45, wind + 0.15)
-		end
+		local d = s.d or flat((s.b or s.a) - stand.Position)
+		local tip = math.asin(math.clamp(-d.Y, -1, 1)) -- насколько удар смотрит вниз
+		-- cut: которое это нажатие. У босса его нет: он рубит все три подряд
+		rig:dance(kind, wind, d, { cut = s.claw and s.cut or nil, tip = tip })
+		local c = { rig = rig, kind = kind, windT = wind, heroId = heroId, focus = focus, d = d, dance = rig.dancing }
 		table.insert(swings, c)
-	end
-
-	local function stepSwings(dt)
-		for i = #swings, 1, -1 do
-			local c = swings[i]
-			c.t += dt
-			local rig = c.rig
-			if rig.dead or not rig.frames.root or c.t > c.windT + 0.9 then
-				table.remove(swings, i)
-				continue
-			end
-			local k = rig.scale
-			if not c.glint and c.t > c.windT - 0.13 then
-				c.glint = true
+		local function glint(joint, tone, at, size)
+			when(at, function()
+				if rig.dead or rig.dancing ~= c.dance then
+					return
+				end
 				Forms.glint(function()
-					return rig.frames.root and hipOf(rig) or c.from
-				end, 3.2 * k, WHITE, 0.14)
+					local h = rig.frames[joint]
+					return h and (h * CF(joint == "jaw" and V(-2.2, 0, 0) * rig.scale or V(0, 0, -(rig.edgeLen or 2.5) * rig.scale))).Position or stand.Position
+				end, size * rig.scale, TONE[tone]:Lerp(WHITE, 0.5), 0.16)
+			end)
+		end
+		if kind == "saw" then
+			for i, joint in { "handR", "handL", "jaw" } do
+				glint(joint, i, wind * 0.2 + i * 0.03, 2.2)
 			end
-			-- рывок: чёрные силуэты тушью, за ними мазок по полу
-			if c.kind == "cross" and c.ghosts < 3 and c.t > c.windT - 0.12 + c.ghosts * 0.05 then
-				c.ghosts += 1
-				ghost(rig, c.ghosts == 2 and WINE or INK, 0.34 + c.ghosts * 0.05)
-			end
-			if c.kind == "cross" and not c.ran and c.t > c.windT - 0.01 then
-				c.ran = true
-				local to = spot(rig.frames.root)
-				local go = to - c.from
-				if go.Magnitude > 2 then
-					local mid = CFrame.lookAt((to + c.from) / 2 + V(0, 2.2 * k, 0), to + V(0, 2.2 * k, 0)) * ANG(0, math.pi / 2, 0)
-					brush(mid, 0, go.Magnitude * 0.75, 1.6, WHITE, JADE, { open = 0, life = 0.24, dry = 0.4 })
-				end
-			end
-		end
-	end
-
-	---------------------------------------------------------------------------
-	-- GALE CRESCENT
-	local OPEN = 0.64 -- меч вошёл в ножны: разрез раскрывается
-	local function crescent(shapes, c, heroId, focus)
-		local s = shapes[1]
-		local w, d = s.w or s.r * 2, (s.b - s.a).Unit
-		local a, b = s.a, s.b
-		local rig = c and c.rig
-		-- удар почти вровень с землёй: полумесяц скользит над ней, а не внутри. В тоннеле летит как есть
-		if math.abs(d.Y) < 0.6 and kit.room(a, 12) > 11 then
-			local g = kit.ground(b + V(0, 9, 0), 24)
-			b = g and V(b.X, math.max(b.Y, g.Y + 2.2), b.Z) or b
-		end
-		local go = (b - a).Unit
-		local steep = go.Y < -0.75
-		local len, fly = (b - a).Magnitude, Shapes.CutT
-		local tilt = 0.62 -- наклон: виден и сзади, и сбоку, и сверху
-		local face = kit.look(a, go) * ANG(0, 0, tilt)
-		local v = { a = s.a, d = d, focus = focus, heroId = heroId }
-		for i, o in { { 0, 1.8, 0 }, { 0.045, 1.25, 0.35 } } do
-			if i == 2 and LOW then
-				break
-			end
-			Forms.blow("crescent", { core = WHITE, color = JADE, edge = INK, edgeTr = 0, life = fly + 0.2, wait = o[1], cut = { 0.42, 0.66 }, at = function(q, t)
-				local u = math.min(1, t / fly)
-				local big = w * o[2] * (0.75 + 0.45 * u)
-				return CF(a + go * (len * u + (steep and -4 or 1.5))) * face.Rotation * ANG(0, 0, o[3]), V(big, 2, big * 0.8)
-			end })
-		end
-		for i = 1, LOW and 3 or 8 do
-			-- ветер рвётся следом
-			local o = face * V(rng:NextNumber(-1, 1) * w, rng:NextNumber(-1, 1) * w * 0.4, 0) - a
-			Forms.fling("needle", a + o, go * rng:NextNumber(90, 170), V(0.16, 0.16, rng:NextNumber(4, 8)), i % 3 == 0 and JADE or WHITE, { mat = NEON, g = 0, cf = kit.look(a, go), spin = 0.001, life = rng:NextNumber(0.14, 0.24) })
-		end
-		-- блоки на пути: линия реза появляется, когда до блока долетел полумесяц
-		for _, q in blocksOn(shapes) do
-			q.along = (q.at - s.a):Dot(d)
-			task.delay(math.clamp(q.along / len * fly, 0, fly), cutLine, v, q)
-		end
-
-		-- тёмный разрез: растёт за полумесяцем, висит волоском, дрожит, раскрывается, схлопывается
-		local rim, dark = hold(Forms.take("rift1", JADE, NEON, 0)), hold(Forms.take("rift1", INK, SMOOTH, 0))
-		local list = { rim, dark }
-		local wide = w * (steep and 0.42 or 0.8)
-		if steep then
-			-- вниз: на земле видно, где клинок вошёл
-			local g = kit.ground(a + V(0, 1, 0)) or a
-			brush(CFrame.lookAt(g + V(0, 0.9, 0), g - V(0, 9, 0), Vector3.xAxis), 0.5, w * 1.7, 0.9, WHITE, JADE, { open = 0, life = 0.3, dry = 0.45 })
-		end
-		Forms.act(OPEN + 0.5, list, function(t)
-			local L = len * math.min(1, t / fly) + 0.3
-			local gape = ss(OPEN, OPEN + 0.08, t) * (1 - ss(OPEN + 0.24, OPEN + 0.46, t))
-			if gape > 0.3 and rim.name == "rift1" then
-				Forms.give(rim)
-				Forms.give(dark)
-				rim, dark = Forms.take("rift2", JADE, NEON, 0), Forms.take("rift2", INK, SMOOTH, 0)
-				list[1], list[2] = rim, dark
-			end
-			local high = 0.16 + 0.05 * math.sin(t * 60) + wide * Forms.over(gape)
-			local thick = 0.22 + w * 0.75 * gape -- раскрылся и в ширину: сзади видно пасть
-			local at = face * CF(0, 0, steep and -4.5 or -1.2)
-			Forms.put(rim, at, V(thick * 0.5, high * 1.14 + 0.12, L))
-			Forms.put(dark, at * CF(0, 0, -L * 0.02), V(thick, high, L * 0.96))
-		end)
-		task.delay(fly, function()
-			Forms.glint(b, w * 1.6, WHITE, 0.16)
-			kit.light(b, JADE, 34, 4, 0.3)
-			Fx.addShake(0.4, b)
+			wheel(c)
 			if focus then
-				Fx.stopUntil = os.clock() + 0.07
-				Cine.punch(-4)
+				Cine.dim(0.3, wind + 0.35)
 			end
-			Fx.heroSound(heroId, "h1", b)
-		end)
-		task.delay(OPEN, function()
-			if focus then
-				Cine.punch(6)
-				Cine.impact(0.35)
-			end
-			if rig and not rig.dead and rig.frames.root then
-				local hip = hipOf(rig)
-				Fx.heroSound(heroId, "k1", hip)
-				Forms.glint(hip, 3 * rig.scale, WHITE, 0.16)
-			end
-			Fx.addShake(0.6, a:Lerp(b, 0.5))
-			local out = face.UpVector
-			local n = LOW and 4 or 9
-			for i = 1, n do
-				local p = a:Lerp(b, (i - 0.3) / n)
-				for _, side in { -1, 1 } do
-					local go2 = (out * side + face.RightVector * rng:NextNumber(-0.4, 0.4)).Unit
-					gust(p + go2 * 1.5, go2, rng:NextNumber(1.8, 3.2))
-					if not LOW or i % 2 == 0 then
-						Forms.fling("needle", p, go2 * rng:NextNumber(30, 60), V(0.2, 0.2, rng:NextNumber(3, 6)), i % 3 == 0 and JADE or WHITE, { mat = NEON, g = 0, drag = 4, cf = kit.look(p, go2), spin = 0.001, life = rng:NextNumber(0.25, 0.45) })
-					end
-				end
-			end
-			-- внутри разреза крутится ветер
-			for i = 1, LOW and 1 or 3 do
-				local h = hold(Forms.take("whirl" .. i % 2 + 1, i == 2 and JADE or WHITE, NEON, 0))
-				Forms.act(0.42, { h }, function(t, q)
-					local r = w * (steep and 0.6 or 1) * (0.35 + 0.75 * ss(0, 0.6, q))
-					Forms.put(h, kit.look(a:Lerp(b, (i - 0.3) / (LOW and 1.4 or 3)), go) * ANG(math.pi / 2, 0, 0) * ANG(0, t * 14, 0), V(r, 1.5 * (1 - q), r))
-				end, i * 0.03)
-			end
-		end)
-		-- борозда: у каждого куска своя земля
-		local steps = LOW and 3 or 6
-		task.delay(fly + 0.06, function()
-			for i = 1, steps do
-				local at = kit.ground(s.a + (s.b - s.a) * ((i - 0.5) / steps) + V(0, 2, 0), 20)
-				if at and math.abs(d.Y) < 0.9 then
-					local turn = CFrame.lookAt(Vector3.zero, flat(d))
-					local l = len / steps
-					Forms.stay("rift1", at + V(0, 0.08, 0) - flat(d) * l * 0.55, turn * ANG(0, 0, math.pi / 2), V(0.16, w * 0.13, l * 1.15), INK, 2.2, { tr = 0.1 })
-					Forms.stay("rift1", at + V(0, 0.13, 0) - flat(d) * l * 0.5, turn * ANG(0, 0, math.pi / 2), V(0.16, w * 0.05, l), JADE, 0.9, { mat = NEON })
-				elseif at and i == steps then
-					Forms.cracks(at, 6, w * 1.3, 2, INK, JADE)
-				end
-			end
-		end)
-	end
-
-	---------------------------------------------------------------------------
-	-- TWIN CROSS CUT
-	local function cross(shapes, c, heroId, focus)
-		local s = shapes[1]
-		local r, d = s.r, s.d or Vector3.zAxis
-		local steep = math.abs(d.Y) > 0.7
-		local pos = s.a + (steep and Vector3.zero or V(0, r * 0.45, 0))
-		if steep then
-			-- вниз: крест лежит на земле, а не под ней
-			local g = kit.ground(pos + V(0, 6, 0), 20)
-			pos = g and V(pos.X, math.max(pos.Y, g.Y + 1.2), pos.Z) or pos
+			return
 		end
-		local base = kit.look(pos, d)
-		local len = r * (steep and 1.35 or 1.9)
-		-- герой проваливается в яму, и крест уходит вниз вместе с ним: камера смотрит оттуда же
-		local me = c and c.rig
-		local y0 = me and me.frames.root and spot(me.frames.root).Y
-		local function sink()
-			return steep and y0 and not me.dead and me.frames.root and math.max(-r, math.min(0, spot(me.frames.root).Y - y0) * 0.6) or 0
+		local n = s.cut
+		glint(n == 1 and "handR" or n == 2 and "handL" or "jaw", n, wind * 0.55, n == 3 and 3.4 or 2.4)
+		if n == 3 and focus then
+			Cine.dim(0.42, wind + 0.4)
 		end
-		-- тишина: только два волоска света. Потом кисть надавила
-		brush(base, math.pi / 4, len, 1, WHITE, JADE, { open = 0.13, life = 0.62, dry = 0.72, sink = sink })
-		brush(base * CF(0, 0, 0.3), -math.pi / 4, len, 1, hex("FFE3E0"), ROSE, { open = 0.13, life = 0.62, dry = 0.72, wait = 0.03, sink = sink })
-		Forms.glint(pos, r * 1.5, WHITE, 0.14)
-		if focus then
-			Fx.stopUntil = os.clock() + 0.06
-		end
-		Fx.addShake(0.35, pos)
-		task.delay(0.14, function()
-			Fx.heroSound(heroId, "x2", pos)
-			kit.light(pos, JADE, 40, 5, 0.35)
-			Fx.addShake(0.8, pos)
-			if focus then
-				Cine.impact(0.55)
-				Cine.punch(-7)
-			end
-			local g = kit.ground(pos + V(0, 1, 0)) or pos
-			Forms.cracks(g, 7, r * 1.5, 2.2, INK, ROSE)
-			local color, mat = kit.stuff(g)
-			Fx.chunks(g + V(0, 1, 0), color, LOW and 5 or 12, 40, mat, 1)
-			for i = 1, LOW and 4 or 8 do
-				local dir = (base * ANG(0, 0, i / (LOW and 4 or 8) * TAU + 0.4)).UpVector
-				gust(pos + dir * r * 0.5, dir, rng:NextNumber(1.6, 2.8) * (steep and 0.45 or 1))
-			end
-		end)
-		-- третий меч: поперёк, длиннее всех
-		brush(base * CF(0, 0, -0.4), 0.06, len * 1.35, 1.25, WHITE, WHITE, { open = 0.05, life = 0.5, wait = 0.25, dry = 0.6, sink = sink })
-		task.delay(0.29, function()
-			Forms.glint(pos, r * 2.4, WHITE, 0.16)
-			Fx.addShake(0.7, pos)
-			if focus then
-				Fx.stopUntil = os.clock() + 0.05
-				Cine.punch(-5)
-			end
-			Fx.heroSound(heroId, "h2", pos)
-		end)
-		-- разрезы закрутились: два вихря, тёмный и светлый, раскрываются кольцом серпов
-		local spin = base * ANG(math.pi / 2, 0, 0)
-		for i, o in { { "whirl1", INK, SMOOTH, 1.2, 9 }, { "whirl2", JADE, NEON, 1, 12 }, { "whirl1", ROSE, NEON, 0.72, 15 }, { "whirl2", WHITE, NEON, 0.5, 19 } } do
-			if LOW and i > 2 then
-				break
-			end
-			local h = hold(Forms.take(o[1], o[2], o[3], 0))
-			Forms.act(0.55, { h }, function(t, q)
-				local w = len * o[4] * Forms.over(math.min(1, q * 2)) * (1 + 0.35 * q)
-				Forms.put(h, CF(0, sink(), 0) * spin * CF(0, i * 0.15, 0) * ANG(0, -t * o[5] * (1 - 0.5 * q), 0), V(w, 2.4 * (1 - ss(0.4, 1, q)), w))
-			end, 0.4 + i * 0.015)
-		end
-		task.delay(0.52, function()
-			for i = 1, LOW and 3 or 6 do
-				local turn = i / (LOW and 3 or 6) * TAU
-				Forms.blow("crescent", { core = WHITE, color = i % 2 == 0 and ROSE or JADE, edge = INK, edgeTr = 0, life = 0.36, at = function(q)
-					local far = r * (steep and 0.6 or 1) * (0.9 + 2 * (1 - (1 - q) ^ 2.4))
-					return CF(0, sink(), 0) * spin * ANG(0, turn + q * 0.7, 0) * CF(0, 0, -far), V(r * 0.6, 0.5, r * 0.45)
-				end })
-			end
-			Fx.addShake(0.4, pos)
-		end)
-		local rig = c and c.rig
-		task.delay(0.78, function()
-			if rig and not rig.dead and rig.frames.root then
-				Fx.heroSound(heroId, "k1", spot(rig.frames.root))
-				Forms.glint(hipOf(rig), 2.6 * rig.scale, WHITE, 0.16)
-			end
-		end)
 	end
 
 	-- focus: свой удар или удар босса по нам
 	function Gale.burst(shapes, kind, heroId, focus)
 		local c
 		for _, sw in swings do
-			if sw.kind == kind and sw.t >= sw.windT - 0.15 then
+			if sw.kind == kind and sw.d == (shapes[1].d or sw.d) then
 				c = sw
 			end
 		end
-		if kind == "crescent" then
-			crescent(shapes, c, heroId, focus)
-		else
-			cross(shapes, c, heroId, focus)
+		if kind == "saw" then
+			return saw(shapes, c, heroId, focus)
+		end
+		-- у босса три удара подряд, у игрока один: собираем фигуры по номеру удара
+		local groups = {}
+		for _, s in shapes do
+			groups[s.cut] = groups[s.cut] or {}
+			table.insert(groups[s.cut], s)
+		end
+		for _, group in groups do
+			strike(group, c and c.rig, group[1].t, heroId, focus)
 		end
 	end
 
 	function Gale.step(dt)
-		stepSwings(dt)
-		stepCuts()
+		stepCuts(dt)
 	end
 	return Gale
 end

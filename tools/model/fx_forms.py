@@ -833,31 +833,61 @@ flush("FxRubberMesh", "пружины, батут, отпечатки, плит�
 
 
 # ============================================================= ТУШЬ И ВЕТЕР (Tazo)
-# ------------------------------------------------------------- МАЗОК: разрез кистью в плоскости XY, от -1 до 1 по X. Собран из волосков, хвост сухой
-def stroke(name, seed, k, fat, dry, bow=0.1):
+# ------------------------------------------------------------- ВОЛНА РАЗРЕЗА: лежит в XZ, летит в -Z, радиус 1. Острый клин впереди, за ним рваные ленты ветра
+def ribbon(r, a0, a1, w, thick, n=18, back=0.0, y=0.0):
+    """серп на радиусе r от угла a0 до a1: снаружи острый край, внутрь сходит на нет. back: хвосты отстают"""
+    rows = []
+    for i in range(n + 1):
+        u = i / n
+        a = a0 + (a1 - a0) * u
+        q = max(0.0, sin(PI * u)) ** 0.75
+        def spot(k, h):
+            return (sin(a) * (r - k), y + h, -cos(a) * (r - k) + back * a * a)
+        rows.append([spot(0, 0)] * 4 if q < 0.02 else [spot(0, 0), spot(w * q * 0.35, thick * q), spot(w * q, 0), spot(w * q * 0.35, -thick * q)])
+    return skin(rows, caps=False)
+
+
+def wave(name, seed, spread, fat, streaks):
     rnd = random.Random(seed)
-    tris, seg = [], []
-    for i in range(k):
-        v = (i + 0.5) / k * 2 - 1
-        a, b = -1 + rnd.uniform(0, 0.12) + 0.1 * abs(v), 1 - rnd.uniform(0, dry) - 0.12 * abs(v)
-        y0, w = v * fat * 0.62, fat / k * rnd.uniform(1.0, 1.5)
-        rows = []
-        for j in range(15):
-            u = a + (b - a) * j / 14
-            q = max(0.0, 1 - abs(2 * j / 14 - 1) ** 2.2) ** 0.7
-            swell = 0.45 + 0.55 * math.exp(-((u + 0.35) / 0.6) ** 2)
-            y = bow * (1 - u * u) + y0 * swell * (0.25 + 0.75 * q)
-            h, t = w * q * swell + 0.0008, 0.05 * q * (1 - 0.5 * abs(v)) + 0.0008
-            rows.append([(u, y - h, 0), (u, y, t), (u, y + h, 0), (u, y, -t)])
-        tris += skin(rows)
-    for j in range(6):
-        u, u2 = -0.95 + j * 0.3, -0.95 + (j + 1) * 0.3
-        seg.append((u, bow * (1 - u * u), 0, u2, bow * (1 - u2 * u2), 0, 0.04, fat * 1.5 * (1 - abs(j - 2) * 0.22)))
+    tris, seg = ribbon(1, -spread, spread, fat, 0.045, 26, 0.1), []
+    for i in range(streaks):
+        mid, half = rnd.uniform(-0.5, 0.5) * spread, spread * rnd.uniform(0.25, 0.55)
+        tris += ribbon(0.93 - fat - 0.09 * i - rnd.uniform(0, 0.03), mid - half, mid + half, rnd.uniform(0.02, 0.05), 0.014, 12, 0.1, rnd.uniform(-0.03, 0.03))
+    for i in range(6):
+        a, b = ((i + k) / 6 * 2 * spread - spread for k in (0, 1))
+        w = fat * sin(PI * (i + 0.5) / 6)
+        seg.append((sin(a) * (1 - w / 2), 0, -cos(a) * (1 - w / 2) + 0.1 * a * a, sin(b) * (1 - w / 2), 0, -cos(b) * (1 - w / 2) + 0.1 * b * b, max(0.03, w), 0.05))
     add(name, tris, simple=seg)
 
 
-stroke("stroke1", 2, 5, 0.12, 0.2)
-stroke("stroke2", 7, 6, 0.15, 0.7)
+wave("gale1", 4, 1.25, 0.2, 5)
+add("galeedge1", ribbon(1.012, -1.2, 1.2, 0.045, 0.06, 26, 0.1), simple=[(sin(a) * 1.0, 0, -cos(a) + 0.1 * a * a, sin(a + 0.4) * 1.0, 0, -cos(a + 0.4) + 0.1 * (a + 0.4) ** 2, 0.03, 0.07) for a in (-1.2, -0.8, -0.4, 0, 0.4, 0.8)])
+
+
+# ------------------------------------------------------------- ЗУБ ПИЛЫ: клинок катаны от середины колеса до края, лежит в XZ, радиус 1, изогнут назад по ходу
+def tooth(name, lead, back, r0=0.2, thick=0.024):
+    """lead, back: на сколько клинок выступает вперёд по ходу и назад от своей оси, доли радиуса"""
+    n, rows, seg = 16, [], []
+    def axis(u):
+        r, a = r0 + (1 - r0) * u, -0.62 * u ** 1.5
+        return (sin(a) * r, -cos(a) * r)
+    for i in range(n + 1):
+        u = i / n
+        (x, z), p, q = axis(u), axis(max(0, u - 0.03)), axis(min(1, u + 0.03))
+        tx, tz = q[0] - p[0], q[1] - p[1]
+        m = math.hypot(tx, tz)
+        nx, nz = -tz / m, tx / m                                       # по ходу вращения (в сторону +X у клинка, который смотрит в -Z)
+        tip = min(1.0, (1 - u) / 0.16) ** 0.7 if u < 1 else 0.0
+        a, b, h = lead * (0.85 + 0.15 * u), back, thick * tip + 0.0006
+        rows.append([(x + nx * (a - (1 - tip) * (a + b)), 0, z + nz * (a - (1 - tip) * (a + b))), (x - nx * b * 0.3, h, z - nz * b * 0.3), (x - nx * b, 0, z - nz * b), (x - nx * b * 0.3, -h, z - nz * b * 0.3)])
+    for i in range(5):
+        p, q = axis(i / 5), axis((i + 1) / 5)
+        seg.append((p[0], 0, p[1], q[0], 0, q[1], (lead + back) * (1 if i < 4 else 0.6), 0.04))
+    add(name, skin(rows), simple=seg)
+
+
+tooth("tooth1", 0.075, 0.06)
+tooth("toothedge1", 0.092, -0.055, thick=0.03)
 
 
 # ------------------------------------------------------------- РАЗРЕЗ В ВОЗДУХЕ: длина 1 вдоль -Z, половина высоты 1, края рваные
@@ -876,7 +906,6 @@ def rift(name, seed, rag, n=26):
 
 
 rift("rift1", 1, 0.12)
-rift("rift2", 4, 0.5)
 
 
 # ------------------------------------------------------------- ВИХРЬ РАЗРЕЗОВ: серпы закручены к центру, лежит в XZ, радиус 1
@@ -904,7 +933,7 @@ def whirl(name, k, turns, seed):
 whirl("whirl1", 5, 0.55, 3)
 whirl("whirl2", 4, 0.8, 9)
 
-flush("FxInkMesh", "мазки туши, разрез в воздухе, вихрь")
+flush("FxInkMesh", "волна разреза, зуб пилы, разрез в воздухе, вихрь")
 
 
 # ============================================================= ОГОНЬ RUKKO

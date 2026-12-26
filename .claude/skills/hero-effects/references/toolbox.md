@@ -116,7 +116,7 @@
 | Tilda, старое | `Storm`, `Thunder`, `FxWaterMesh` | `splash bolt halo swirl jet pool orb` |
 | Bramble, старое | `Garden`, `Snapper`, `FxGardenMesh` | `bloom petal heart root cone hoop` |
 | Bozzo, старое | `Rubber`, `HaymakerMesh`, `FxRubberMesh` | `coil ripple pow slab twist sole knuckle` |
-| Tazo, старое | `Gale`, `FxInkMesh` | `stroke rift whirl` |
+| Tazo (ждёт оценки владельца) | `Gale`, `FxInkMesh` | волна разреза `gale1` с краем `galeedge1`, зуб пилы `tooth1` с краем `toothedge1`, щель `rift1`; `whirl1/2` берёт Rukko |
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |

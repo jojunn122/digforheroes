@@ -53,7 +53,7 @@ Heroes.Elements = {
 --   skull (череп, рёбра и костяные руки), sabre (ледяная сабля на поясе), lantern (фонарь на поясе),
 --   band (цвет банданы или повязки), sleeve (две полосы на рукавах), shorts (шорты и сандалии), smile (широкая улыбка)
 -- kind скилла: smash | beam | drill | storm | slash | meteor | cannon (линия) | stomp (круг перед собой)
---   | crescent (широкая летящая линия) | cross (рывок и круг вплотную)
+--   | trio (серия из трёх нажатий, у каждого свой разрез) | saw (герой катится колесом и пилит, в конце крест)
 --   | lunge (рывок по линии) | spikes (круг вокруг себя) | wail (волны вокруг себя, одна за другой)
 --   | bubbles (веер пузырей, каждый лопается там, где упёрся) | cloud (туча бьёт молниями по точкам) | skyfall (пузыри падают кругом)
 --   | seedling (семя вырастает в растение-пушку, потом корни) | harbor (огромная рогатка, ядро по линии и взрыв)
@@ -80,7 +80,7 @@ Heroes.List = {
 	},
 	{ id = "Tazo", title = "Three-Blade Swordsman", world = 1, rarity = 1, element = "Blade",
 		look = { mesh = "TazoMesh", crew = "tazo", hair = "none", hc = "6FC05E", skin = "EDBB8E", top = "3B3B42", bot = "2F4634", acc = "6DB038" },
-		skills = { { name = "Gale Crescent", kind = "crescent" }, { name = "Twin Cross Cut", kind = "cross" } },
+		skills = { { name = "Count to Three", kind = "trio" }, { name = "Living Saw", kind = "saw" } },
 	},
 	{ id = "Skarn", title = "Phantom Musician", world = 1, rarity = 2, element = "Ice",
 		look = { mesh = "SkarnMesh", crew = "skarn", hair = "none", hc = "2C2A2C", skin = "F4F3EE", top = "36363C", bot = "2E2E34", acc = "9A3CC8" },

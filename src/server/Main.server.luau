@@ -698,13 +698,27 @@ function H.skill(player, s, p, i, target)
 		return
 	end
 	local now = os.clock()
+	-- Count to Three: следующее нажатие той же серии перезарядки не ждёт
+	local c = s.count
+	local more = sk.presses and c and c.i == i and c.id == id and c.n < sk.presses and now < c.till
 	-- во время Molten Crawl и долгих ударов (SkillShapes.Finale) другие скиллы ждут
-	if s.down or now < (s.cds[i] or 0) or now < (s.lock or 0) or now < (s.mute or 0) then
+	if s.down or not more and now < (s.cds[i] or 0) or now < (s.lock or 0) or now < (s.mute or 0) then
 		return
 	end
-	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
+	if not more then
+		s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
+	end
+	if sk.presses then
+		local n = more and c.n + 1 or 1
+		s.count = { i = i, id = id, n = n, till = now + sk.gap + 0.3 }
+		sk = table.clone(sk)
+		sk.cut = n
+	end
 	local origin, arenaC
 	origin, target, arenaC = reachOf(s, root, target)
+	if sk.cut and arenaC then
+		sk.near = 0 -- моб вплотную тоже получает
+	end
 	-- мобы рядом с целью: на них наводятся молнии тучи, об них лопаются пузыри
 	local mobs = s.dungeon and s.dungeon.mobs or s.wb and boss.mobs or {}
 	local aims = {}
@@ -918,6 +932,15 @@ function H.skill(player, s, p, i, target)
 					table.insert(list, { a = trail[k + 1] or q, b = q, r = first.r * (k == 1 and 1 or 0.7) })
 				end
 				return strike(list, dmg * one.m, tally)
+			end
+			if first.saw then
+				-- пила: режет перед героем там, где он сейчас. Уткнулся в крепкий блок, и все удары идут в него
+				local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not r or current(p) ~= id then
+					return
+				end
+				local at = arenaC and Vector3.new(r.Position.X, arenaC.Y + 1.5, r.Position.Z) or r.Position
+				return strike({ first.fin and { a = at + first.d * 3, r = first.r } or { a = at, b = at + first.d * SkillShapes.SawAhead, r = first.r } }, dmg * one.m, tally)
 			end
 			if first.aura then
 				-- торнадо идёт за героем: бьём там, где игрок сейчас
