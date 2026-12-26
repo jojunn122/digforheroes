@@ -236,6 +236,7 @@ local Tide = require(script.Parent.Tide)(Fx, part, tween, Blade)
 Fx.Tide = Tide
 local Quake = require(script.Parent.Quake)(Fx, part, Tide.lib)
 Fx.Quake = Quake
+Fx.Fort = require(script.Parent.Fort) -- крепость мирового босса: огни, знамёна, море вокруг
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
 Fx.Avatar = require(script.Parent.Avatar)()
 local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }

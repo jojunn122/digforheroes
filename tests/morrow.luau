@@ -27,7 +27,10 @@ local function fight(center, me, sent)
 	wb.sendAll = function(_, ...) sent(...) end
 	wb.serve = function(dt)
 		wb.time += dt
-		for i = #wb.pending, 1, -1 do local q = wb.pending[i]; if q.at <= wb.time then table.remove(wb.pending, i); q.fn() end end
+		local due, keep = {}, {} -- как на сервере: удар может добавить новые или очистить очередь
+		for _, q in wb.pending do table.insert(q.at <= wb.time and due or keep, q) end
+		wb.pending = keep
+		for _, q in due do q.fn() end
 	end
 	return wb, B
 end
@@ -42,7 +45,7 @@ if MODE == "fx" then
 	if NOMESH then local Kit = E.req(S.MeshKit); Kit.load = function() end; table.clear(Kit.kits) end
 	local cam = game.Workspace.CurrentCamera
 	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
-	if not NOMESH then for _ = 1, 100 do E.step(0.05) end; Rig.loadMesh("MorrowMesh"); Rig.loadMesh("MateMesh") end
+	if not NOMESH then for _ = 1, 100 do E.step(0.05) end; Rig.loadMesh("MorrowMesh"); Rig.loadMesh("MateMesh"); E.req(S.Props).fort() end
 	local Cr = Fx.Crimson
 	local base, me = V3.new(0, 1000, 0), { at = V3.new(0, 1003, 20) }
 	cam.CFrame = CF.lookAt(me.at + V3.new(4, 9, 24), base + V3.new(0, 12, -20))

@@ -93,9 +93,10 @@ function Morrow.cast(wb, s, target, tele)
 		end
 		return tele + (#waves - 1) * step + 0.2
 	elseif id == "broadside" then
-		-- его галеон у края даёт залп: ряды ядер идут по площади, в каждом ряду одна дыра, соседние дыры рядом
-		local a = wb.rng:NextNumber() * math.pi * 2
-		local go = V(math.cos(a), 0, math.sin(a))
+		-- его галеон встал в море за балюстрадой и даёт залп: ряды ядер идут по площади, в каждом ряду одна дыра, соседние дыры рядом.
+		-- Море у крепости только на севере (-Z), с других сторон стены: оттуда корабль и бьёт, чуть наискосок
+		local a = (wb.rng:NextNumber() - 0.5) * 0.4
+		local go = V(math.sin(a), 0, math.cos(a))
 		local side = V(-go.Z, 0, go.X)
 		local gap = wb.rng:NextInteger(2, s.cols - 1)
 		local wide, deep = R * 2 / s.cols, R * 2 / s.rows
@@ -155,11 +156,13 @@ function Morrow.cast(wb, s, target, tele)
 		end
 		return tele + s.n * s.step
 	elseif id == "voyage" then
-		-- галеон идёт через всю площадь по линии, где стоит игрок, и сметает вбок
-		local a = wb.rng:NextNumber() * math.pi * 2
-		local go = V(math.cos(a), 0, math.sin(a))
+		-- галеон входит с моря через балюстраду, идёт по игроку через всю площадь и сметает вбок. Угол не круче 35 градусов: по бокам прохода башни
+		local gate = C + V((wb.rng:NextNumber() - 0.5) * 30, 0, -R - 16)
+		local d = flat(to - gate)
+		local a = math.clamp(math.atan2(d.X, d.Z), -0.6, 0.6)
+		local go = V(math.sin(a), 0, math.cos(a))
 		local side = V(-go.Z, 0, go.X)
-		local mid = C + side * math.clamp((to - C):Dot(side), -R * 0.7, R * 0.7)
+		local mid = C + side * (gate - C):Dot(side)
 		hit({ { a = mid - go * (R + 10), b = mid + go * (R + 10), r = s.r } }, tele, { act = true }, nil, function(p)
 			local x = (p - mid):Dot(side)
 			return side * (x < 0 and -1 or 1) * s.push + go * 20 + V(0, 38, 0)

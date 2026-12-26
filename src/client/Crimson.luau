@@ -3,7 +3,8 @@
 -- Корабль, матросы и сабля настоящие. Фазы меняют край: алый, огненный, фиолетовый, в ярости малиновый с белым.
 -- begin(d) при входе на арену, enter(m, intro, onEnd) босс вышел, cast(m, kind, shapes, tele, o) каждый dCast, phase, shield, fallen(m, onEnd), step каждый кадр, stop в конце. Сцены выхода и смерти и удар ярости лежат в CrimsonShow.
 local Debris = game:GetService("Debris")
-local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Balance)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Balance, Props = require(Shared.Balance), require(Shared.Props)
 
 return function(Fx, part, kit)
 	local Crimson = {}
@@ -82,6 +83,11 @@ return function(Fx, part, kit)
 	local function chest(m)
 		return point(m, "torso", V(0, 0.3, -0.35))
 	end
+	-- место сразу за его спиной, если смотреть отсюда: вспышка там обводит короля светом, а лицо остаётся видно
+	local function behind(m)
+		local c = chest(m)
+		return c + (c - eye()).Unit * 9 + V(0, 2, 0)
+	end
 	-- точка на клинке: 0 у гарды, 1 остриё
 	local function blade(m, t)
 		return point(m, "sword", V(0.04, -0.28 + 1.2 * t ^ 2.4, -0.7 - 4.1 * t))
@@ -90,6 +96,7 @@ return function(Fx, part, kit)
 	local function feel(pos, k)
 		Fx.addShake(0.75 * k, pos)
 		Fx.addGlow(0.5 * k, pos)
+		Fx.Fort.gust(k * 0.7) -- знамёна и огонь крепости относит ударом
 		local n = near(pos)
 		if n > 0.25 then
 			Cine.punch(4 * k * n)
@@ -252,7 +259,7 @@ return function(Fx, part, kit)
 		Light.ripple(CF(pos + V(0, 0.9, 0)), r0, r1, 1.6, P.glow, life, { wait = o.wait })
 	end
 	-- РАЗЛОМ от a до b: рваная чёрная щель, внутри цвет фазы, по краям встают плиты, из щели бьют шипы.
-	-- o: run (за сколько добежит), life, thin (без плит, реже), tall, flat (без шипов), color (чем горит)
+	-- o: run (за сколько добежит), life, thin (без плит, реже), tall, flat (без шипов), open (шипы только по бокам), color (чем горит)
 	local function fissure(a, b, w, o)
 		local d = flat(b - a)
 		local len = d.Magnitude
@@ -281,7 +288,12 @@ return function(Fx, part, kit)
 					end
 				end
 			end
-			if not o.flat then
+			if o.open then
+				-- удар идёт прямо на игрока: шипы встают по бокам и клонятся наружу, а середина чистая, и короля видно
+				local s = i % 2 * 2 - 1
+				local p = p0 + e * rng:NextNumber(0.3, 0.7) + side * s * w * rng:NextNumber(0.95, 1.25)
+				spike(p, w * rng:NextNumber(0.9, 1.4) * (o.tall or 1), rng:NextNumber(0.35, 0.6), { wait = wait + 0.02, lean = -0.6 * side:Dot(toCam(p).RightVector) * s })
+			elseif not o.flat then
 				spike(p0 + e * rng:NextNumber(0.3, 0.7), w * rng:NextNumber(1.2, 2.1) * (o.tall or 1), rng:NextNumber(0.35, 0.6), { wait = wait + 0.02 })
 			end
 			p0 = p1
@@ -344,23 +356,75 @@ return function(Fx, part, kit)
 		end)
 	end
 
-	-- ГАЛЕОН. L: длина, life, at(t) -> место воды под серединой (нос к -Z) и видимость 0..1. Настоящий: дерево, золото, алые паруса
-	local function ship(L, life, at)
-		local hull, trim, sail = form("galleon1", WOOD, SMOOTH), form("galtrim1", GOLD, SMOOTH), form("galsail1", SAIL, SMOOTH)
-		local lamp = Light.board("glow", { bright = 1.4, z = 2 })
-		local own, s = S, V(L, L, L)
-		Forms.act(life, { hull, trim, sail, lamp }, function(t)
+	-- ГАЛЕОН. L: длина, life, at(t) -> место воды под серединой (нос к -Z) и видимость 0..1. o.dry: идёт не по воде, пены нет.
+	-- Настоящий корабль: резной нос, пушки в портах, корма в окнах, ванты и паруса с короной (tools/model/map_king.py). Модели крепости ещё не собраны
+	-- или Mesh API выключен: силуэт попроще из форм
+	local SHIP = 124 -- такой длины сама модель
+	local function ship(L, life, at, o)
+		local own, list, k = S, {}, L / SHIP
+		local big = Props.models.kingship1 ~= nil and Props.models.kingsail1 ~= nil
+		local hull, sail, wake, trim
+		if big then
+			local function take(name)
+				local m = Props.models[name]
+				local p = m.part:Clone()
+				p.Name, p.Size, p.CFrame, p.CastShadow, p.Parent = name, m.size * k, HIDE, name ~= "kingwake1", Fx.folder
+				Debris:AddItem(p, life + 1)
+				local q = { p, CF(m.at * k), m.size * k }
+				table.insert(list, q)
+				return q
+			end
+			hull, sail = take("kingship1"), take("kingsail1")
+			wake = not (o and o.dry) and take("kingwake1") or nil
+		else
+			hull, trim, sail = form("galleon1", WOOD, SMOOTH), form("galtrim1", GOLD, SMOOTH), form("galsail1", SAIL, SMOOTH)
+		end
+		local lamps = {}
+		for i = 1, big and not LOW and 3 or 1 do
+			lamps[i] = Light.board("glow", { bright = 1.4, z = 2 })
+		end
+		local held = big and {} or { hull, trim, sail }
+		for _, h in lamps do
+			table.insert(held, h)
+		end
+		Forms.act(life, held, function(t, q)
 			if S ~= own then
+				for _, p in list do
+					p[1]:Destroy()
+				end
 				return true
 			end
 			local cf, see = at(t)
-			Forms.put(hull, cf, s)
-			Forms.put(trim, cf, s)
-			Forms.put(sail, cf, V(L, L, L * (1 + 0.1 * sin(t * 5))))
-			for _, h in ipairs({ hull, trim, sail }) do
-				Forms.fade(h, 1 - see)
+			local blow = 1 + 0.1 * sin(t * 5)
+			if big then
+				local e = cf:PointToObjectSpace(eye()) / k -- камера внутри корабля: видно сквозь него
+				local inside = max(math.abs(e.X) - 17, math.abs(e.Z) - 62, e.Y - 60)
+				local far = 0.25 + 0.75 * ss(-2, 10, inside)
+				for _, p in list do
+					p[1].CFrame, p[1].Transparency = cf * p[2], 1 - see * far
+				end
+				sail[1].Size = sail[3] * V(1, 1, 1 + 0.02 * sin(t * 5)) -- паруса дышат
+				if wake then
+					wake[1].Size = wake[3] * V(1 + 0.06 * sin(t * 6), 1 + 0.4 * sin(t * 9), 1)
+					wake[1].Transparency = 1 - 0.85 * see
+				end
+			else
+				local s = V(L, L, L)
+				Forms.put(hull, cf, s)
+				Forms.put(trim, cf, s)
+				Forms.put(sail, cf, V(L, L, L * blow))
+				for _, h in ipairs({ hull, trim, sail }) do
+					Forms.fade(h, 1 - see)
+				end
 			end
-			Light.show(lamp, cf * V(0, L * 0.34, L * 0.52), L * 0.2 * see, SUN, 0.3)
+			for i, h in lamps do
+				Light.show(h, cf * (big and V(({ 0, 8.4, -8.4 })[i], i == 1 and 47 or 43, 56) * k or V(0, L * 0.34, L * 0.52)), L * (i == 1 and 0.2 or 0.12) * see, SUN, 0.3)
+			end
+			if q >= 1 then
+				for _, p in list do
+					p[1]:Destroy()
+				end
+			end
 		end)
 	end
 
@@ -583,7 +647,7 @@ return function(Fx, part, kit)
 			local k = S.rage and 4 or S.phase
 			m.rig:perform("aura", tele, nil, last + 0.4)
 			sound("w5", m.pos)
-			Cine.night(k > 2 and 0.32 or 0.54, last + 0.45, P.night) -- гуще нельзя: в темноте не видно ни его, ни красных зон. С третьей фазы небо и так чёрное
+			Cine.night(k > 2 and 0.18 or 0.5, last + 0.45, P.night) -- гуще нельзя: в темноте не видно ни его, ни красных зон. С третьей фазы небо и так чёрное
 			S.press = clock + last
 			-- купол воли: раздувается на каждый толчок
 			local dome, hoop = part(Vector3.one, HIDE, P.glow, 0.5, Enum.PartType.Ball, FIELD), Light.hoop("solid", { bright = 1.8 })
@@ -662,7 +726,7 @@ return function(Fx, part, kit)
 					local top = blade(m, 0.9)
 					zap(top, top + V(rng:NextNumber(-22, 22), 95, rng:NextNumber(-22, 22)), 6 + k, 0.5)
 				end
-				Light.flare(chest(m), 46, P.glow, 0.25)
+				Light.flare(behind(m), 60, P.glow, 0.3) -- за спиной: король на миг чёткий на свету, лицо не закрыто
 			end
 			if o.i == 1 then
 				boom(g, sh.r, 1.1, { rocks = 14, tall = 0.6 })
@@ -703,13 +767,13 @@ return function(Fx, part, kit)
 			ship(L, life, function(t)
 				local see = ss(0, 0.5, t) * (1 - ss(life - 0.6, life, t))
 				local in_ = 1 - (1 - ss(0, 1.1, t)) ^ 2
-				return CF(at - side * 60 * (1 - in_) + V(0, 1 + 1.2 * sin(t * 1.7), 0)) * rot * ANG(0, 0, 0.05 * sin(t * 1.3)), see
+				return CF(at - side * 60 * (1 - in_) + V(0, Balance.WB.Water + 1.2 * sin(t * 1.7), 0)) * rot * ANG(0, 0, 0.05 * sin(t * 1.3)), see
 			end)
 		end
 		-- ядра этого ряда: дульная вспышка с дымом, дуга, взрыв
 		local fly = min(tele - 0.1, 0.62)
 		for i, sh in shapes do
-			local muzzle = at + V(0, 11, 0) + go * 18 + side * clamp((sh.a - C):Dot(side), -L * 0.34, L * 0.34)
+			local muzzle = at + V(0, 11 + Balance.WB.Water, 0) + go * 18 + side * clamp((sh.a - C):Dot(side), -L * 0.34, L * 0.34)
 			local ball, halo, tail = form("cobble1", INK, SMOOTH), Light.board("glow", { bright = 1.5, z = 1 }), Light.line("glow", { bright = 1.6 })
 			local late = tele - fly
 			local function spot(u)
@@ -851,8 +915,9 @@ return function(Fx, part, kit)
 		ship(L, t1 + 0.05, function(t)
 			local see = ss(0.1, 0.6, t) * (1 - ss(t1 - 0.12, t1, t))
 			local rush = ss(t0 - 0.1, t0 + 0.15, t)
-			return CF(where(t) + V(0, 2 + 6 * rush + 1.5 * sin(t * 2) * (1 - rush), 0)) * rot * ANG(0.09 * rush, 0, 0.05 * sin(t * 2.2)), see
-		end)
+			local leap = clamp((t - tele - 0.06) / (t1 - tele - 0.06), 0, 1) ^ 1.6 -- за серединой площади нос задран: перелетает стену и тает в небе
+			return CF(where(t) + V(0, Balance.WB.Water + 11 * rush + 1.5 * sin(t * 2) * (1 - rush) + 62 * leap, 0)) * rot * ANG(0.09 * rush + 0.38 * min(1, leap * 2.4), 0, 0.05 * sin(t * 2.2)), see
+		end, { dry = true })
 		-- носовой бурун: чёрная волна режет палубу перед носом
 		slash(t1 - t0, function(_, k)
 			return CF(where(t0 + (t1 - t0) * k) + go * L * 0.44 + V(0, 3, 0)) * rot, V(sh.r * 1.5, 22, sh.r * 1.7)
@@ -999,6 +1064,7 @@ return function(Fx, part, kit)
 		if S.d then
 			S.d.colors, S.d.bossColor = { P.glow, P.core }, P.glow
 		end
+		Fx.Fort.mood(Fx.Fort.MOODS.morrow[S.clear and 5 or S.rage and 4 or S.phase])
 	end
 	-- рёв: столб света, чёрные молнии вокруг, волна давления
 	local function roar(m, k)
@@ -1076,7 +1142,7 @@ return function(Fx, part, kit)
 	-- Большие сцены (client/CrimsonShow): удар ярости, выход и смерть. onEnd: сцена кончилась, управление снова у игрока. Вернёт true, если камера у сцены
 	local Show = require(script.Parent.CrimsonShow)(Fx, part, kit, {
 		form = form, when = when, zap = zap, strike = strike, spike = spike, boom = boom, wave = wave, pillar = pillar, fissure = fissure, rocks = rocks, slab = slab, feel = feel,
-		sound = sound, blade = blade, chest = chest, embers = embers, charge = charge, ship = ship, roar = roar, dead = dead,
+		sound = sound, blade = blade, chest = chest, behind = behind, embers = embers, charge = charge, ship = ship, roar = roar, dead = dead,
 		hilt = function(m)
 			return point(m, "sword", V(0, -0.3, -0.5))
 		end,
@@ -1339,8 +1405,8 @@ return function(Fx, part, kit)
 	local SKY = {
 		{ clock = 17.6, sun = 1.7, ambient = hex("9A7C80"), haze = hex("D8684A"), density = 0.32, thick = 4 },
 		{ clock = 18.2, sun = 1.4, ambient = hex("8A6468"), haze = hex("A03024"), density = 0.38, thick = 6 },
-		{ clock = 0, sun = 1, ambient = hex("7E5862"), haze = hex("560812"), density = 0.44, thick = 9 },
-		{ clock = 0, sun = 1, ambient = hex("865054"), haze = hex("4C040A"), density = 0.46, thick = 9.5 },
+		{ clock = 0, sun = 1, ambient = hex("A8808A"), haze = hex("6E0C1A"), density = 0.42, thick = 8 },
+		{ clock = 0, sun = 1, ambient = hex("AC7276"), haze = hex("6A0610"), density = 0.44, thick = 8.5 },
 	}
 	local CLEAR = { clock = 16.6, sun = 2, ambient = hex("A89A92"), haze = hex("F0B070"), density = 0.26, thick = 2.5 }
 	function Crimson.sky()

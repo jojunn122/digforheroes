@@ -91,7 +91,7 @@ do
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	EFFECTS.FxVolcano, EFFECTS.FxKing = true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
-	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -99,7 +99,7 @@ local V3, CF, C3 = E.env.Vector3, E.CF, E.env.Color3
 local S = game.ReplicatedStorage.Shared
 local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
 if process.env.NOPIC then for k in E.req(S.Textures).Lib do E.req(S.Textures).Lib[k] = "" end end -- без картинок: видно одни формы
-E.req(S.Balance)
+E.req(S.Balance).WB.Center = roblox.Vector3.new(0, 1000, 0) -- крепость мирового босса стоит прямо в середине съёмки
 local ws = game.Workspace
 local cam = ws.CurrentCamera
 cam.CFrame, cam.FieldOfView = CF.new(0, 1010, 20), 70
@@ -1020,28 +1020,22 @@ elseif WHAT == "aura" then
 	aura.stop()
 elseif WHAT == "boss" then
 	-- мировой босс Morrow на своей площади, удары ставит настоящий сервер (server/Morrow). SKILL=имя из Balance.MorrowSkills | enter | phase2 | phase3 | rage | die,
-	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close, иначе глазами игрока (WALK: куда он идёт). enter и die снимает своя камера сцены. Герой для film.py: morrow
+	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close|fly (облёт), иначе глазами игрока (WALK: куда он идёт). enter и die снимает своя камера сцены. Герой для film.py: morrow
 	local Cr, Bal = Fx.Crimson, E.req(S.Balance)
 	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
 	local skill, at = process.env.SKILL or "cleave", tonumber(process.env.PHASE) or 1
 	local R = Bal.WB.Plaza
 	cells[0] = {}
-	local function slab(size, y, color, mat)
-		local p = E.env.Instance.new("Part")
-		p.Shape = E.env.Enum.PartType.Cylinder
-		p.Size, p.CFrame, p.Color, p.Material = V3.new(2, size * 2, size * 2), CF.new(0, y, 0) * CF.Angles(0, 0, math.pi / 2), C3.fromHex(color), mat
-		p.Parent = ground
-		return p
-	end
-	slab(420, 992, "1E5F88", E.env.Enum.Material.Glass)
-	local floor = slab(R + 10, 999, "8C8F94", E.env.Enum.Material.Slate)
-	slab(R * 0.62, 999.04, "7A7E84", E.env.Enum.Material.Slate)
-	slab(R * 0.3, 999.08, "8C8F94", E.env.Enum.Material.Slate)
-	for i = 1, 40 do
-		local a = i / 40 * math.pi * 2
-		local p = E.env.Instance.new("Part")
-		p.Size, p.CFrame, p.Color = V3.new(9, 7, 3), CF.new(math.sin(a) * (R + 10), 1003, math.cos(a) * (R + 10)) * CF.Angles(0, a, 0), C3.fromHex("5C6066"):Lerp(C3.new(), 0.1 * (i % 2))
-		p.Parent = ground
+	-- настоящая крепость: опору ставит сервер, всё остальное клиент. BARE=1: без неё
+	local fort = E.req(game.ServerScriptService.Server.Fortress).build(base)
+	fort.Parent = ground
+	local floor = fort.Plaza
+	if not process.env.BARE then
+		fort.Parent = ws
+		E.req(S.MeshKit).slice = 1e9
+		E.req(S.Props).load()
+		Fx.Fort.now().Parent = ground
+		fort.Parent = ground
 	end
 	E.groundPart = function() return floor end
 	local me = base + V3.new(0, 0, 20)
@@ -1082,7 +1076,13 @@ elseif WHAT == "boss" then
 		if way.Magnitude > 1 then m.face = way.Unit end -- упал прямо на игрока: смотрит куда смотрел
 		feet = CF.lookAt(m.pos, m.pos + m.face)
 		local e, l = me + V3.new(5, 11, 25), m.pos:Lerp(me, 0.35) + V3.new(0, 15, 0)
-		if EYE == "far" then e, l = base + V3.new(34, 52, 88), base + V3.new(0, 8, -4)
+		local free = EYE and EYE:find(",") and EYE:split(",") -- EYE=x,y,z,x,y,z: откуда и куда смотреть, от середины арены
+		if free then e, l = base + V3.new(tonumber(free[1]), tonumber(free[2]), tonumber(free[3])), base + V3.new(tonumber(free[4]), tonumber(free[5]), tonumber(free[6]))
+		elseif EYE == "far" then e, l = base + V3.new(30, 62, 74), base + V3.new(0, 4, -10)
+		elseif EYE == "fly" then -- облёт крепости за девять секунд: с моря, над башнями и вниз на площадь
+			local k = math.clamp(walked / 9, 0, 1); k = k * k * (3 - 2 * k)
+			local a, r = math.rad(15 + 180 * k), 165 - 112 * k
+			e, l = base + V3.new(math.sin(a) * r, 16 + 84 * math.sin(k * math.pi) ^ 0.9 - 4 * k, -math.cos(a) * r), base + V3.new(0, 9 + 4 * k, -12)
 		elseif EYE == "side" then e, l = m.pos + V3.new(52, 20, 26), m.pos + V3.new(0, 16, 12)
 		elseif EYE == "top" then e, l = base + V3.new(0, 125, 40), base
 		elseif EYE == "close" then e, l = m.pos + V3.new(-16, 20, 42), m.pos + V3.new(0, 19, 0) end
@@ -1097,8 +1097,12 @@ elseif WHAT == "boss" then
 	end
 	local function serve(dt)
 		wb.time += dt
-		for i = #wb.pending, 1, -1 do local q = wb.pending[i]; if q.at <= wb.time then table.remove(wb.pending, i); q.fn() end end
+		local due, keep = {}, {} -- как на сервере: удар может добавить новые или очистить очередь
+		for _, q in wb.pending do table.insert(q.at <= wb.time and due or keep, q) end
+		wb.pending = keep
+		for _, q in due do q.fn() end
 	end
+	local function fortStep(dt) if not process.env.BARE then Fx.Fort.step(dt, cam); Fx.Fort.now().Parent = ground end end
 	Cr.begin(d)
 	Cr.onSky = sky
 	sky()
@@ -1108,10 +1112,10 @@ elseif WHAT == "boss" then
 	Cr.phase(1, false, true)
 	Cr.enter(m, entry and Bal.WBById.morrow.intro or nil, function() end)
 	if not entry then
-		for _ = 1, 240 do place(); tick(1 / 60) end
+		for _ = 1, 240 do place(); fortStep(1 / 60); tick(1 / 60) end
 		local before = tonumber(skill:match("^phase(%d)")) and tonumber(skill:match("%d")) - 1 or skill == "rage" and 3 or math.min(at, 3)
 		Cr.phase(before, at == 4, true)
-		for _ = 1, 120 do place(); tick(1 / 60) end
+		for _ = 1, 120 do place(); fortStep(1 / 60); tick(1 / 60) end
 		if skill:match("^phase") then Cr.phase(before + 1, false)
 		elseif skill == "rage" then Cr.phase(3, true)
 		elseif skill == "die" then rig:die(); Cr.fallen(m, function() end)
@@ -1131,6 +1135,7 @@ elseif WHAT == "boss" then
 		serve(1 / 60)
 		Fx.Day.step(0, nil, Fx.glow or 0)
 		place()
+		fortStep(1 / 60)
 		if EYE then Fx.Intro.active = false else Fx.Intro.step(1 / 60); cam.FieldOfView = 70 + (Fx.fov.scene or 0) end
 	end)
 	print("LEFT", Fx.Forms.busy())

@@ -102,6 +102,11 @@ local HARD = {
 	loot1 = { { V(7, 2.4, 6), CF(0, 0.9, 0) } },
 	fire1 = { { V(3.2, 0.8, 3.2), CF(0, 0.3, 0) } },
 	tent1 = { { V(0.4, 7.8, 9.6), CF(-2.3, 3.2, 0) * A(0, 0, -0.61) }, { V(0.4, 7.8, 9.6), CF(2.3, 3.2, 0) * A(0, 0, 0.61) } },
+	brazier1 = { { V(2.8, 5.4, 2.8), CF(0, 2.7, 0) } },
+	cannon1 = { { V(4.4, 3.4, 8), CF(0, 1.7, -0.6) } },
+	balls1 = { { V(5, 2.4, 5), CF(0, 1.2, 0) } },
+	anchor1 = { { V(9.6, 11, 1.6), CF(0, 5.5, 0) } },
+	rack1 = { { V(5.8, 5.2, 2), CF(0, 2.6, 0) } },
 	tent2 = {},
 	tower1 = { { V(7, 15, 7), CF(0, 7, 0) } },
 	wreck1 = { { V(1.4, 5, 16), CF(-4.4, 2, 0) }, { V(1.4, 5, 16), CF(4.4, 2, 0) } },
@@ -111,13 +116,8 @@ for i = 0, 5 do -- шатёр круглый: стенка кругом, спе�
 	table.insert(HARD.tent2, { V(7.6, 7.2, 0.5), A(0, (i - 2.5) * rad(50) + pi, 0) * CF(0, 3.6, -7.6) })
 end
 
--- собрать модели. Зовёт клиент, один раз. wild: сначала растения миров 2-5. После неё Props.ready = true, даже если Mesh API
--- выключен и моделей нет
-function Props.load(wild)
-	local list = table.clone(FILES)
-	if wild then
-		table.insert(list, 1, table.remove(list))
-	end
+-- собрать модели из этих файлов
+local function fetch(list)
 	for _, name in list do
 		local m = script.Parent:FindFirstChild(name)
 		local data = m and require(m)
@@ -134,7 +134,21 @@ function Props.load(wild)
 			break -- дальше будет то же самое
 		end
 	end
+end
+-- модели карты. Зовёт клиент, один раз. wild: сначала растения миров 2-5. После неё Props.ready = true, даже если Mesh API
+-- выключен и моделей нет
+function Props.load(wild)
+	local list = table.clone(FILES)
+	if wild then
+		table.insert(list, 1, table.remove(list))
+	end
+	fetch(list)
 	Props.ready = true
+end
+-- модели крепости мирового босса: они нужны позже остальных. Вернёт true, если собрались
+function Props.fort()
+	fetch({ "MapFortMesh", "MapGateMesh", "MapArmsMesh", "MapKeepMesh", "MapReefMesh", "MapKingMesh", "MapSailMesh" })
+	return Props.models.fortskull1 ~= nil
 end
 -- можно ли уже строить из моделей этого файла (или ждать больше нечего)
 function Props.have(file)

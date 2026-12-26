@@ -8,6 +8,7 @@ local Balance = require(Shared.Balance)
 local SkillShapes = require(Shared.SkillShapes)
 local Mine = require(script.Parent.Mine)
 local Morrow = require(script.Parent.Morrow)
+local Fortress = require(script.Parent.Fortress)
 
 local B = Balance.WB
 local TICK = 0.1
@@ -20,124 +21,11 @@ local function flat(v)
 end
 
 -------------------------------------------------------------------------------
--- Арена: каменная площадь, стены с бастионами и пушками, флаги, маяк, причалы с кораблями, море
-local function buildArena(c)
-	local f = Instance.new("Folder")
-	f.Name = "Fortress"
-	local block = Mine.block
-	local stone, dark, sand = Color3.fromHex("8C8F94"), Color3.fromHex("5C6066"), Color3.fromHex("C9B48A")
-	local teal, gold = Color3.fromHex("1FC7B6"), Color3.fromHex("FFCF33")
-	local R = B.Plaza
-	local function cyl(size, cf, color, mat)
-		local p = block(f, size, cf * CFrame.Angles(0, 0, math.pi / 2), color, mat)
-		p.Shape = Enum.PartType.Cylinder
-		return p
-	end
-	-- море вокруг
-	local sea = block(f, Vector3.new(900, 1, 900), CFrame.new(c + Vector3.new(0, -7, 0)), Color3.fromHex("1E7FB8"), Enum.Material.Glass)
-	sea.Transparency, sea.CanCollide, sea.CastShadow = 0.15, false, false
-	block(f, Vector3.new(900, 2, 900), CFrame.new(c + Vector3.new(0, -40, 0)), Color3.fromHex("0E3550"), Enum.Material.Sand).CanCollide = false
-	-- основание острова и площадь
-	cyl(Vector3.new(30, (R + 26) * 2, (R + 26) * 2), CFrame.new(c + Vector3.new(0, -16, 0)), dark, Enum.Material.Rock)
-	cyl(Vector3.new(6, R * 2 + 30, R * 2 + 30), CFrame.new(c + Vector3.new(0, -3, 0)), stone, Enum.Material.Cobblestone)
-	-- узор: светлые кольца плит и роза ветров
-	for i, rr in { R - 4, R * 0.62, R * 0.3 } do
-		local ring = cyl(Vector3.new(0.2, rr * 2, rr * 2), CFrame.new(c + Vector3.new(0, 0.02 + i * 0.01, 0)), i % 2 == 1 and Color3.fromHex("A7AAAF") or stone, Enum.Material.Slate)
-		ring.CanCollide = false
-	end
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2
-		local p = block(f, Vector3.new(1.2, 0.2, R * (i % 2 == 0 and 0.55 or 0.35)), CFrame.new(c + Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -R * (i % 2 == 0 and 0.275 or 0.175)), teal, Enum.Material.Neon)
-		p.CanCollide = false
-	end
-	-- стена кругом из сегментов с зубцами
-	local wallR, n = R + 10, 40
-	for i = 1, n do
-		local a = i / n * math.pi * 2
-		local cf = CFrame.new(c) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -wallR)
-		local len = wallR * 2 * math.pi / n + 0.6
-		local gate = i == n / 2 -- проход к причалам на юге
-		if not gate then
-			block(f, Vector3.new(len, 14, 6), cf * CFrame.new(0, 7, 0), stone, Enum.Material.Brick)
-			if i % 2 == 0 then
-				block(f, Vector3.new(len * 0.5, 3, 6), cf * CFrame.new(0, 15.5, 0), stone, Enum.Material.Brick)
-			end
-		else
-			block(f, Vector3.new(len, 4, 6), cf * CFrame.new(0, 18, 0), dark, Enum.Material.Brick)
-		end
-		-- невидимая стена повыше, чтобы не выпрыгнуть в море
-		if not gate then
-			block(f, Vector3.new(len, 70, 2), cf * CFrame.new(0, 45, 0), stone).Transparency = 1
-		end
-	end
-	-- бастионы с пушками и флагами
-	for i = 0, 7 do
-		local a = (i + 0.5) / 8 * math.pi * 2
-		local base = CFrame.new(c) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -(wallR + 4))
-		cyl(Vector3.new(20, 18, 18), base * CFrame.new(0, 10, 0), dark, Enum.Material.Brick)
-		local top = base * CFrame.new(0, 20, 0)
-		block(f, Vector3.new(16, 1, 16), top, stone, Enum.Material.Slate)
-		-- пушка смотрит наружу
-		local gun = top * CFrame.new(0, 2, -2)
-		block(f, Vector3.new(2.6, 1.4, 4), gun * CFrame.new(0, -0.6, 0.8), Color3.fromHex("6B4A2F"), Enum.Material.Wood)
-		for _, x in { -1.5, 1.5 } do
-			cyl(Vector3.new(0.6, 2.2, 2.2), gun * CFrame.new(x, -0.8, 0.8) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromHex("4A3220"), Enum.Material.Wood)
-		end
-		local barrel = block(f, Vector3.new(1.6, 1.6, 5.5), gun * CFrame.new(0, 0.6, -1.2) * CFrame.Angles(math.rad(8), 0, 0), Color3.fromHex("2B2E33"), Enum.Material.Metal)
-		barrel.Shape = Enum.PartType.Cylinder
-		barrel.Size = Vector3.new(5.5, 1.6, 1.6)
-		barrel.CFrame = gun * CFrame.new(0, 0.6, -1.2) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, math.rad(8))
-		-- флаг: бирюзовая волна на тёмно-синем
-		block(f, Vector3.new(0.5, 12, 0.5), top * CFrame.new(5, 6, 5), Color3.fromHex("5A3A1E"), Enum.Material.Wood)
-		block(f, Vector3.new(0.2, 3, 5), top * CFrame.new(5, 10.5, 7.5), Color3.fromHex("1B2B4A"), Enum.Material.Fabric)
-		block(f, Vector3.new(0.25, 0.8, 4), top * CFrame.new(5, 10.3, 7.5), i % 2 == 0 and teal or gold, Enum.Material.Fabric)
-	end
-	-- маяк на севере за стеной
-	local lh = CFrame.new(c + Vector3.new(0, 0, -(wallR + 34)))
-	cyl(Vector3.new(14, 26, 26), lh * CFrame.new(0, -6, 0), dark, Enum.Material.Rock)
-	for k = 0, 5 do
-		local tower = block(f, Vector3.new(8, 9 - k * 0.4, 9 - k * 0.4), lh * CFrame.new(0, 5 + k * 8, 0) * CFrame.Angles(0, 0, math.pi / 2), k % 2 == 0 and Color3.fromHex("F4F1EA") or Color3.fromHex("C8323C"), Enum.Material.Concrete)
-		tower.Shape = Enum.PartType.Cylinder
-	end
-	local lamp = block(f, Vector3.new(5, 5, 5), lh * CFrame.new(0, 53, 0), Color3.fromHex("FFF2B0"), Enum.Material.Neon)
-	lamp.Shape = Enum.PartType.Ball
-	local light = Instance.new("PointLight")
-	light.Range, light.Brightness, light.Color = 60, 3, lamp.Color
-	light.Parent = lamp
-	block(f, Vector3.new(7, 1, 7), lh * CFrame.new(0, 50, 0), Color3.fromHex("2B2E33"), Enum.Material.Metal)
-	block(f, Vector3.new(6, 3, 6), lh * CFrame.new(0, 57, 0), Color3.fromHex("2B2E33"), Enum.Material.Metal)
-	-- причал на юге и корабли
-	local dock = CFrame.new(c + Vector3.new(0, 0, wallR))
-	block(f, Vector3.new(12, 1, 60), dock * CFrame.new(0, -0.5, 30), Color3.fromHex("8B6B4A"), Enum.Material.WoodPlanks)
-	for z = 6, 58, 13 do
-		for _, x in { -6.5, 6.5 } do
-			block(f, Vector3.new(1, 9, 1), dock * CFrame.new(x, -4, z), Color3.fromHex("5A3A1E"), Enum.Material.Wood)
-		end
-	end
-	for _, sx in { -1, 1 } do
-		local ship = dock * CFrame.new(sx * 22, -4, 40) * CFrame.Angles(0, sx * 0.08, 0)
-		block(f, Vector3.new(12, 6, 40), ship, Color3.fromHex("6B3F22"), Enum.Material.WoodPlanks)
-		block(f, Vector3.new(10, 1, 38), ship * CFrame.new(0, 3.2, 0), Color3.fromHex("9C7444"), Enum.Material.WoodPlanks)
-		local bow = block(f, Vector3.new(12, 6, 8), ship * CFrame.new(0, 0, -24) * CFrame.Angles(0, math.pi, 0), Color3.fromHex("6B3F22"), Enum.Material.WoodPlanks, "WedgePart")
-		bow.CanCollide = false
-		for k, z in { -8, 8 } do
-			block(f, Vector3.new(0.9, 26, 0.9), ship * CFrame.new(0, 16, z), Color3.fromHex("4A3220"), Enum.Material.Wood)
-			block(f, Vector3.new(14 - k * 2, 10, 0.3), ship * CFrame.new(0, 17, z + 0.6), Color3.fromHex("EFE6D2"), Enum.Material.Fabric)
-		end
-		block(f, Vector3.new(0.2, 2.4, 3.6), ship * CFrame.new(0, 30, -8), sx > 0 and teal or gold, Enum.Material.Fabric)
-	end
-	-- песчаная отмель у причала
-	cyl(Vector3.new(3, 40, 40), CFrame.new(c + Vector3.new(36, -6.5, wallR + 20)), sand, Enum.Material.Sand)
-	f.Parent = workspace
-	return f
-end
-
--------------------------------------------------------------------------------
 function WB.new(hooks)
 	local self = setmetatable({}, WB)
 	self.hooks = hooks
 	self.center = B.Center
-	self.arena = buildArena(self.center)
+	self.arena = Fortress.build(self.center)
 	self.rng = Random.new()
 	self.players = {} -- [key] = { hp, max, power, alive }
 	self.dmg = {} -- [key] = урон за этот бой
@@ -148,32 +36,7 @@ function WB.new(hooks)
 	self.R = B.Plaza
 	self.turn = 1 -- чья очередь прийти
 	self.def = Balance.WBBosses[1]
-	self:buildReturn()
 	return self
-end
-
--- портал на арене ведёт домой
-function WB:buildReturn()
-	local c = self.center + Vector3.new(0, 0, B.Plaza + 4)
-	local f = self.arena
-	local ring = Color3.fromHex("1FC7B6")
-	for i = 0, 15 do
-		local a = i / 16 * math.pi * 2
-		local p = Mine.block(f, Vector3.new(1.2, 2.4, 1.2), CFrame.new(c + Vector3.new(math.cos(a) * 5, 6 + math.sin(a) * 5, 0)) * CFrame.Angles(0, 0, a), ring, Enum.Material.Neon)
-		p.CanCollide = false
-	end
-	local core = Mine.block(f, Vector3.new(8, 8, 0.4), CFrame.new(c + Vector3.new(0, 6, 0)), Color3.fromHex("8FF7EE"), Enum.Material.Neon)
-	core.Transparency, core.CanCollide = 0.5, false
-	core.Name = "ReturnPortal"
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Go home"
-	prompt.ObjectText = "Portal"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("Send", "leave")
-	prompt.Parent = core
 end
 
 function WB:entry()

@@ -949,6 +949,7 @@ local function clearDungeon()
 		end
 		dungeon = nil
 		Fx.Crimson.stop()
+		Fx.Fort.mood(nil)
 		Ui.dungeon(false)
 	end
 end
@@ -1140,6 +1141,8 @@ function on.dStart(info)
 		Ui.dungeonWave({ text = "WORLD BOSS" })
 		if info.boss == "morrow" then
 			Fx.Crimson.begin(dungeon) -- краски и небо дальше ведёт он
+		else
+			Fx.Fort.mood(Fx.Fort.MOODS.colossus[1])
 		end
 	end
 	showTarget(nil)
@@ -1330,6 +1333,7 @@ function on.wbPhase(phase, rage, silent)
 		return
 	end
 	local red = Color3.fromRGB(255, 50, 40)
+	Fx.Fort.mood(Fx.Fort.MOODS.colossus[rage and 4 or phase])
 	if dungeon.boss then
 		dungeon.boss.rig:setCracks(phase == 3 and red or dungeon.colors[1])
 	end
@@ -1441,6 +1445,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Fx.Gates.step(dt, cam.CFrame.Position)
 	Fx.Ores.step(dt, cam.CFrame.Position)
 	Scenery.step(dt, cam)
+	Fx.Fort.step(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- солнце, тени, дымка и яркость экрана: по глубине и по тому, как ярко сейчас бьют

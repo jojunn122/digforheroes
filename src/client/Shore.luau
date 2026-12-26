@@ -100,6 +100,32 @@ function Shore.beach(f, base, list, box, ground, mat, t, few, breathe)
 	return ok and waves or nil
 end
 
+-- гребень волны: светлая дуга. Возвращает деталь и её середину или nil, если Mesh API выключен
+function Shore.crest(foam)
+	local ok, part, mid = pcall(function()
+		local rows, tones = {}, {}
+		for i = 1, 3 do
+			rows[i], tones[i] = {}, {}
+			for j = 0, 10 do
+				local q = j / 5 - 1
+				rows[i][j + 1] = V(-q * 7, i == 2 and 0.22 * (1 - q * q) or 0, (i - 2) * 0.5 * (1 - q * q) + q * q * 1.6)
+				tones[i][j + 1] = Color3.fromHex(foam)
+			end
+		end
+		return MeshKit.grid(rows, tones)
+	end)
+	return ok and part or nil, mid
+end
+
+-- пена кольцом вокруг острова. rows: как у band: { радиус, высота, цвет, дрожь }
+function Shore.ring(f, base, rows, n, breathe, name)
+	local ok, part, mid = pcall(function()
+		local edge = table.create(n, 0)
+		return band(edge, rows, breathe)
+	end)
+	return ok and place(f, part, mid, base, name or "Foam", nil, { CastShadow = false }) or nil
+end
+
 -- лужайка: неровное пятно травы, к краям сходит на нет. Одна форма на всех, дальше копии
 local lawns = {}
 function Shore.lawn(f, cf, r, i, color)

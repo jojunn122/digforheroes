@@ -46,7 +46,7 @@ return function(Fx, part, kit, T)
 		rig:perform("edge", tele, nil, tele + EDGE.lag + 0.5)
 		Cine.hold(9, tele) -- обзор чуть шире: клинок виден до острия
 		sound("w12", m.pos)
-		Cine.night(0.34, tele + EDGE.lag + 0.7, P.night)
+		Cine.night(0.2, tele + EDGE.lag + 0.7, P.night)
 		T.press(tele)
 		T.charge(m, function()
 			return blade(m, 0.5)
@@ -153,12 +153,13 @@ return function(Fx, part, kit, T)
 			end
 			sound("s12", g)
 			-- пол по всей длине: разлом с плитами, взрывы бегут от короля к стене
-			fissure(a, b, 15, { run = 0.2, life = 0.95, tall = 1.3 })
-			local n = LOW and 3 or 5
+			fissure(a, b, 15, { run = 0.2, life = 0.95, tall = 1.15, open = true })
+			local n, across_ = LOW and 3 or 5, V(-d.Z, 0, d.X)
 			for i = 1, n do
-				local p = g:Lerp(b, (i - 0.4) / n)
+				-- по очереди слева и справа от разреза: между ними видно самого короля
+				local p = g:Lerp(b, (i - 0.2) / n) + across_ * (i % 2 * 2 - 1) * 17
 				when(0.035 * (i - 1), function()
-					boom(p, (13 + i) * (0.4 + 0.6 * ss(16, 44, (eye() - p).Magnitude)), 1.25, { rocks = LOW and 4 or 10, tall = 1.3, spikes = 3 })
+					boom(p, (13 + i) * (0.4 + 0.6 * ss(16, 44, (eye() - p).Magnitude)), 1.25, { rocks = LOW and 4 or 10, tall = 1.3, spikes = 2 })
 				end)
 			end
 			local len = (b - a).Magnitude
@@ -178,7 +179,7 @@ return function(Fx, part, kit, T)
 				Light.put(sky, from, far, 3 * q, 9 * q, P.core, 0.05, 0.1)
 				Light.put(edge, from, far, 34 * q, 70 * q, P.glow, 0.35, 0.45)
 			end)
-			Light.flare(g + d * 18 + UP * 6, 90, P.core, 0.35)
+			Light.flare(T.behind(m), 90, P.core, 0.35)
 			if not LOW then
 				-- ветер от удара уходит в обе стороны
 				local side = V(-d.Z, 0, d.X)
@@ -295,10 +296,10 @@ return function(Fx, part, kit, T)
 	end
 
 	---------------------------------------------------------------------------
-	-- СЦЕНЫ. Место точки сцены: x вправо, если смотреть ему в лицо, y вверх, z вперёд от него
-	local function stage(m)
+	-- СЦЕНЫ. Место точки сцены: x вправо, если смотреть ему в лицо, y вверх, z вперёд от него. face: куда он смотрит, если не туда, куда сейчас
+	local function stage(m, face)
 		local g = V(m.pos.X, T.fight().d.center.Y, m.pos.Z)
-		local f = flat(m.face)
+		local f = flat(face or m.face)
 		f = f.Magnitude > 0.1 and f.Unit or V(0, 0, 1)
 		local right = UP:Cross(f)
 		return g, function(x, y, z)
@@ -317,18 +318,18 @@ return function(Fx, part, kit, T)
 	Show.EnterLen = DEF.intro - 0.2
 	function Show.enter(m, onEnd)
 		local own, P = T.fight(), T.paint()
-		local g, W, right, f = stage(m)
+		local g, W, right, f = stage(m, V(0, 0, 1)) -- корабль приходит с моря, а море на севере: там у крепости нет стены
 		local rig = m.rig
 		m.lock = { till = os.clock() + DEF.intro, face = f } -- на игроков не оборачивается
 		own.late = true -- камни поднимет только воля
 		Cine.night(0.3, 5, Color3.fromHex("3A1016")) -- закат гуще: корабль и король читаются на нём силуэтом
 		rig:perform("enter", LAND, nil, 6.4)
 		sound("w9", W(0, 10, -60))
-		-- корабль идёт справа налево за площадью
+		-- корабль идёт справа налево за балюстрадой
 		local L, far = 124, -(R + 40 - (own.d.center - g):Dot(f))
 		local rot = CFrame.lookAt(Vector3.zero, -right)
 		local function sea(t)
-			return W(105 * (1 - ss(-0.6, 1.7, t)) - 5 * ss(1.5, 5, t), 1 + 1.1 * sin(t * 1.7), far), 0.045 * sin(t * 1.3)
+			return W(105 * (1 - ss(-0.6, 1.7, t)) - 5 * ss(1.5, 5, t), Balance.WB.Water + 1.1 * sin(t * 1.7), far), 0.045 * sin(t * 1.3)
 		end
 		T.ship(L, 5.2, function(t)
 			local at, roll = sea(t)
@@ -376,7 +377,7 @@ return function(Fx, part, kit, T)
 			sound("s10", g)
 			local stone, mat = kit.stuff(g)
 			Forms.stay("crater1", g + UP * 0.1, ANG(0, rng:NextNumber(0, 6), 0), V(17, 11, 17), stone:Lerp(INK, 0.2), 4.4, { mat = mat, grow = 0.1 })
-			boom(g, 22, 1.4, { rocks = 20, tall = 0.9, spikes = 4 })
+			boom(g, 22, 1.4, { rocks = 20, tall = 0.55, spikes = 3 })
 			wave(g, 8, 44, 8, 0.6)
 			for i = 1, LOW and 7 or 14 do
 				local a = i / (LOW and 7 or 14) * TAU
@@ -447,11 +448,17 @@ return function(Fx, part, kit, T)
 	local FADE = 4.35 -- с какой секунды рассыпается
 	function Show.fallen(m, onEnd)
 		local own, P = T.fight(), T.paint()
-		local g, W = stage(m)
+		-- пал у самого края: разворачивается к середине, иначе камера ушла бы в стену
+		local mid = flat(own.d.center - m.pos)
+		local g, W, _, f = stage(m, mid.Magnitude > 16 and mid or nil)
 		local rig = m.rig
+		m.face = f
+		if m.lock then
+			m.lock.face = f
+		end
 		sound("fallen", m.pos)
 		-- последний удар: свет бьёт из груди наружу
-		Light.flare(chest(m), 70, P.core, 0.45)
+		Light.flare(T.behind(m), 80, P.core, 0.45)
 		for i = 1, 3 do
 			Light.ripple(function()
 				return CF(chest(m)) * ANG(PI / 2 - 0.2, 0, 0.3 * i)
@@ -469,6 +476,7 @@ return function(Fx, part, kit, T)
 		when(2.3, function()
 			own.clear = true
 			T.sky()
+			Fx.Fort.mood(Fx.Fort.MOODS.morrow[5])
 			sound("l12", g)
 			local shaft, soft, ring = Light.line("glow", { bright = 1.2 }), Light.line("solid", { bright = 1 }), Light.hoop("solid", { bright = 1 })
 			local lamp = part(Vector3.one * 0.2, CF(W(4, 26, 16)), SUN, 1)
@@ -506,7 +514,7 @@ return function(Fx, part, kit, T)
 				if rig.joints[i] == "sword" then
 					continue
 				end
-				local y = clamp((p.CFrame.Position.Y - g.Y) / tall, 0, 0.7) -- голова тает вместе с плечами, а не висит одна
+				local y = clamp((p.CFrame.Position.Y - g.Y) / tall, 0, 0.44) -- всё выше пояса тает разом: голова не должна висеть одна
 				local wait, size, done = 1.5 * y + rng:NextNumber(0, 0.12), p.Size.Magnitude, false
 				local was = p.Transparency
 				Forms.act(1e9, {}, function(t)
@@ -522,6 +530,20 @@ return function(Fx, part, kit, T)
 						return t > wait + 0.42
 					end
 				end)
+			end
+			-- клочья плаща и золото эполет кружат и уходят вверх по лучу
+			for i = 1, LOW and 7 or 22 do
+				local gold = i % 4 == 0
+				local h = form("shard" .. i % 3 + 1, gold and Color3.fromHex("FFCB3A") or Color3.fromHex(i % 2 == 0 and "FF3040" or "B41A2A"), SMOOTH)
+				local a, high, size, turn = i * 2.4, 4 + 22 * (i % 7) / 7, rng:NextNumber(2.4, 4.4) * (gold and 0.6 or 1), rng:NextNumber(0, 6)
+				Forms.act(2, { h }, function(t, k)
+					if T.fight() ~= own then
+						return true
+					end
+					local w, r = a + t * 1.7, 5 + 5 * k + 7 * k * k
+					local q = size * ss(0, 0.12, k) * (1 - ss(0.55, 1, k))
+					Forms.put(h, CF(g + V(cos(w) * r - 16 * k * k, high + 30 * k ^ 1.4, sin(w) * r - 10 * k * k)) * ANG(turn + t * 3, w, t * 2.2), V(q, q, q * 0.35))
+				end, 1.35 * high / 26)
 			end
 			-- искры уходят вверх по лучу
 			for i = 1, LOW and 5 or 14 do

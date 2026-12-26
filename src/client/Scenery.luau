@@ -111,20 +111,9 @@ local function buildSea(t)
 	end
 	-- гребни волн: светлые дуги появляются, проходят немного и тонут
 	if t.foam then
-		local ok, part, mid = pcall(function()
-			local rows, tones = {}, {}
-			for i = 1, 3 do
-				rows[i], tones[i] = {}, {}
-				for j = 0, 10 do
-					local q = j / 5 - 1
-					rows[i][j + 1] = V(-q * 7, i == 2 and 0.22 * (1 - q * q) or 0, (i - 2) * 0.5 * (1 - q * q) + q * q * 1.6)
-					tones[i][j + 1] = Color3.fromHex(t.foam)
-				end
-			end
-			return MeshKit.grid(rows, tones)
-		end)
+		local part, mid = Shore.crest(t.foam)
 		local rng = Random.new(5)
-		for i = 1, ok and (FEW and 8 or 26) or 0 do
+		for i = 1, part and (FEW and 8 or 26) or 0 do
 			local p = i == 1 and part or part:Clone()
 			local at = polar(i * 137.5, 214 + (i * 61) % 190, Layout.WATER - 0.05) * CF(mid) * A(0, rng:NextNumber(-0.4, 0.4), 0)
 			local k, size, speed = rng:NextNumber(0.8, 1.7), p.Size, rng:NextNumber(0.1, 0.16)

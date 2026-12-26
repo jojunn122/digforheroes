@@ -289,8 +289,8 @@ def emblem():
     return out
 
 
-def stamp(form, fn, u, v, size, nu, nv, lift, both=False, flip=1):
-    """эмблема на ткани fn(u, v): середина в (u, v), size: половина по u и по v. Режем по клеткам ткани, чтобы легла по изгибу"""
+def stamp(form, fn, u, v, size, nu, nv, lift, both=False, flip=1, art=None):
+    """эмблема на ткани fn(u, v): середина в (u, v), size: половина по u и по v. Режем по клеткам ткани, чтобы легла по изгибу. art: свой рисунок вместо знака игры"""
     def side(poly, ax, at, keep):
         out = []
         for a, b in zip(poly, poly[1:] + poly[:1]):
@@ -307,7 +307,7 @@ def stamp(form, fn, u, v, size, nu, nv, lift, both=False, flip=1):
         p = np.asarray(fn(*q), dtype=float)
         n = unit(np.cross(np.asarray(fn(q[0] + e, q[1])) - p, np.asarray(fn(q[0], q[1] + e)) - p))
         return p + n * h
-    for paint, layer, pts in emblem():
+    for paint, layer, pts in art or emblem():
         uv = [(u + x * size[0], v + y * size[1]) for x, y in pts]
         for i in range(int(min(p[0] for p in uv) * nu), int(max(p[0] for p in uv) * nu) + 1):
             for j in range(int(min(p[1] for p in uv) * nv), int(max(p[1] for p in uv) * nv) + 1):
