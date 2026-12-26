@@ -194,6 +194,30 @@ elseif MODE == "look" then
 	check("forecast: blue frame first, red corners at the end", (early or 0) >= 8 and (late or 0) >= 8)
 	check("forecast: I stand in the zone and see myself thrown", ghosted)
 	W.unsee(); run(2)
+	-- 26 кругов порознь: у каждого свой край и на телефоне. Те же круги кучей: один край, линий меньше
+	local function edge(gap)
+		local shapes = {}
+		for i = 0, 25 do table.insert(shapes, { a = V3.new((i % 6 - 2.5) * gap, 1000, (i // 6 - 2) * gap), r = 6 }) end
+		W.foresee({ id = 1, n = 100 + gap, left = 1.5, zones = { { t = 0, shapes = shapes } } }, boss, get, rigOf); run(0.4)
+		local ring, inner = {}, 0
+		for _, b in ws:GetDescendants() do
+			if b:IsA("Beam") and b.Enabled and b.Color.Keypoints[1].Value:ToHex():upper() == BLUE then
+				local p = b.Attachment0.CFrame.Position
+				for i, s in shapes do
+					local d = ((p - s.a) * V3.new(1, 0, 1)).Magnitude
+					if math.abs(d - s.r) < 0.1 then ring[i] = (ring[i] or 0) + 1 elseif d < s.r - 0.3 and math.abs(p.Y - 1000.35) < 0.05 then inner += 1 end
+				end
+			end
+		end
+		local whole, all = 0, 0
+		for _, n in ring do whole += n >= 4 and 1 or 0; all += n end
+		W.unsee(); run(1)
+		return whole, all, inner
+	end
+	local whole, apart = edge(14)
+	check("forecast: every one of 26 zones has its edge (" .. whole .. ")", whole == 26)
+	local _, heap, inner = edge(8)
+	check("forecast: a heap of zones has one edge (" .. apart .. " lines apart, " .. heap .. " in a heap, " .. inner .. " inside)", heap < apart / 2 and inner == 0)
 	done("forecast")
 
 	-- King's Will: молнии и разрыв только с сильным, потом 5 секунд насыщения

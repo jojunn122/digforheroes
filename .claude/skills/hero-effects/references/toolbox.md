@@ -121,6 +121,7 @@
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |
 | Три воли | `WillFx`, `FxWillMesh` | молнии `volt1..4` с каймой `voltrim1..4` (вдоль +Y, длина 1), дуги давления `awe1 awe2` (радиус 1), разрывы воздуха `riptear1..2` с каймой `riprim1..2` (вдоль Y, длина 1) |
+| Общий край зон | `Outline` (`src/shared`) | `trace(группы)` куски края (дуги и отрезки), `split` одиночные круги отдельно, `fill` полоски без наложений, `islands` середины островов. Рисует `solve` в `WillFx` |
 | Hodrek, ульта | `Leviathan`, `Ocean`, сцена `TsunamiScene` | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |
 
 Переделал скилл: убери из набора формы, которые больше никто не берёт (поищи имя в `src/client`).

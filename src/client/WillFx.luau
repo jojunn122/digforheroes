@@ -2,13 +2,13 @@
 -- iron: сначала на руках виден бледный слой, потом они чернеют от кисти к плечу. Твёрдый глянец: резкие блики, без пламени и сияния, по краю тонкая
 -- линия (Highlight), её цвет игрок выбирает у Ink Master (tint). impact: удар не касается цели (дуги давления, перед ней зазор) и рвёт её изнутри.
 -- seer: волны радара по земле, каждый враг откликается своим цветом (answer): красный опасен, бирюзовый далеко, бледный напуган. Красный пунктир это
--- линия атаки. foresee: синий кадр будущего, красным горит только настоящий удар. dodge: героя на миг стёрли, на старом месте остался след.
+-- линия атаки. foresee: синий кадр будущего, все зоны одним пятном, красным горит только настоящий удар. dodge: героя на миг стёрли, на старом месте остался след.
 -- king: никаких жестов рукой. Из головы идут три толчка давления. Слабые падают, а с сильным (босс) воли сталкиваются (clash): только тут рвётся
 -- воздух и бьют чёрно-красные молнии. Потом 5 секунд воля живёт в руках и оружии (soak), удары идут без касания. Урон от этого не меняется.
 return function(Fx, part)
 	local kit, Light, Forms = Fx.kit, Fx.Light, Fx.Forms
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-	local Balance, SkillShapes = require(Shared.Balance), require(Shared.SkillShapes)
+	local Balance, SkillShapes, Outline = require(Shared.Balance), require(Shared.SkillShapes), require(Shared.Outline)
 	local LOW = kit.QUALITY < 1
 	local V3, CF, ANG, PI, TAU = Vector3.new, CFrame.new, CFrame.Angles, math.pi, math.pi * 2
 	local hex, M = Color3.fromHex, Enum.Material
@@ -789,37 +789,25 @@ return function(Fx, part)
 
 	---------------------------------------------------------------------------
 	-- СЛЕДУЮЩИЙ УДАР БОССА: призрачные контуры там, куда он попадёт. Сервер шлёт прогноз раз в 0.2 с (m: босс, info: n номер удара, left сколько до замаха,
-	-- zones = { { shapes, t } }), контуры доезжают плавно. Будущее синее и в уголках кадра, а красным горит только настоящая зона: их не спутать
+	-- zones = { { shapes, t } }), контур доезжает плавно. Удары подряд слиты в одно пятно с общим краем (Outline), вокруг
+	-- него уголки кадра. Будущее синее, а красным горит только настоящая зона: их не спутать
 	local future
-	local LIMIT = LOW and 8 or 14
-	local function ghost(s, first)
-		local q = { list = {} }
+	local LIMIT = 26 -- сколько фигур удара берём. На телефоне столько же: спрятанная зона хуже лишней линии
+	local GAP = 0.55 -- удары, между которыми меньше, сливаются в одно пятно. Кто бьёт позже, тот отдельным бледным краем
+	local FADE = LOW and { 1, 0.5 } or { 1, 0.55, 0.35 }
+	local LINES, TILES = 120, LOW and 20 or 64 -- 26 кругов порознь это 104 дуги: у каждого должен быть край
+	local FROST = BLUE:Lerp(WHITE, 0.55)
+	-- небо гаснет (бьёт везде, кроме кругов света): общего пятна нет, показываем пол и места, куда встать
+	local function ghost(s)
+		local q = { list = {}, spots = {} }
 		local function add(h)
 			table.insert(q.list, h)
 			return h
 		end
-		if s.safe then
-			q.kind = "safe"
-			q.edge = add(Light.hoop("solid", { bright = 1.2, le = 0.35 }))
-			q.floor = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, Enum.PartType.Cylinder, M.SmoothPlastic)
-			q.spots = {}
-			for i = 1, #s.safe do
-				q.spots[i] = { add(Light.hoop("solid", { bright = 1.4, z = 0.2 })), add(Light.line("glow", { bright = 1.1 })) }
-			end
-		elseif s.b and V3(s.b.X - s.a.X, 0, s.b.Z - s.a.Z).Magnitude > 1 then
-			q.kind = "line"
-			q.sides = {}
-			for i = 1, 4 do
-				q.sides[i] = add(Light.line("solid", { bright = 1.2, le = 0.35 }))
-			end
-			q.floor = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, nil, M.SmoothPlastic)
-		else
-			q.kind = s.inner and "ring" or "round"
-			q.edge = add(Light.hoop("solid", { bright = 1.2, le = 0.35 }))
-			q.near = (s.inner or first) and add(Light.hoop("solid", { bright = 1.2, le = 0.35 })) or nil
-			if not s.inner then
-				q.floor = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, Enum.PartType.Cylinder, M.SmoothPlastic)
-			end
+		q.edge = add(Light.hoop("solid", { bright = 1.2, le = 0.35 }))
+		q.floor = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, Enum.PartType.Cylinder, M.SmoothPlastic)
+		for i = 1, #s.safe do
+			q.spots[i] = { add(Light.hoop("solid", { bright = 1.4, z = 0.2 })), add(Light.line("glow", { bright = 1.1 })) }
 		end
 		return q
 	end
@@ -848,20 +836,168 @@ return function(Fx, part)
 			return nil
 		end)
 	end
-	local function drop(f)
+	local function unsafe(f)
+		for _, h in f.safe and f.safe.list or {} do
+			Forms.give(h)
+		end
+		if f.safe then
+			f.safe.floor:Destroy()
+		end
+		f.safe = nil
+	end
+	-- общий край и заливка по тому, где фигуры сейчас
+	local function solve(f)
+		local groups, high = {}, nil
 		for _, q in f.items do
-			for _, h in q.list do
-				Forms.give(h)
+			groups[q.g] = groups[q.g] or {}
+			table.insert(groups[q.g], q.now)
+			high = high or q.now.a.Y
+		end
+		f.high, f.strokes, f.moved, f.solved = high, {}, 0, f.age
+		if not high then
+			f.tiles.n, f.discs.n, f.box = 0, 0, nil
+			return
+		end
+		local y = high + 0.34
+		for _, e in Outline.trace(groups, LOW and 24 or 48) do
+			if #f.strokes >= LINES then
+				break
 			end
-			if q.floor then
-				q.floor:Destroy()
+			if not e.c then
+				table.insert(f.strokes, { g = e.g, V3(e.p.X, y, e.p.Z), V3(e.q.X, y, e.q.Z) })
+				continue
+			end
+			-- дуга кусками не больше четверти круга, иначе луч её не повторит
+			local n = math.ceil((e.b - e.a) / (PI / 2) - 0.01)
+			local step = (e.b - e.a) / n
+			local pull = 4 / 3 * math.tan(step / 4) * e.r
+			for i = 1, n do
+				local a, b = e.a + (i - 1) * step, e.a + i * step
+				local pa, pb = V3(math.cos(a), 0, math.sin(a)), V3(math.cos(b), 0, math.sin(b))
+				local at = V3(e.c.X, y, e.c.Z)
+				table.insert(f.strokes, { g = e.g, at + pa * e.r, at + pb * e.r, at + pa * e.r + V3(-pa.Z, 0, pa.X) * pull, at + pb * e.r - V3(-pb.Z, 0, pb.X) * pull })
 			end
 		end
-		f.items = {}
+		-- заливка только у того, что ударит первым. Круг сам по себе это один диск, слипшиеся фигуры режем на полоски
+		local first = groups[1] or {}
+		local rounds, blob = Outline.split(first)
+		f.discs.n = #rounds
+		for i, s in rounds do
+			local p = f.discs[i]
+			if not p then
+				p = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, Enum.PartType.Cylinder, M.SmoothPlastic)
+				f.discs[i] = p
+			end
+			p.Size, p.CFrame = V3(0.05, s.r * 2, s.r * 2), CF(s.a.X, high + 0.12, s.a.Z) * ANG(0, 0, PI / 2)
+		end
+		local rows = Outline.fill(blob, LOW and 1.6 or 0.8, TILES)
+		f.tiles.n = #rows
+		for i, r in rows do
+			local p = f.tiles[i]
+			if not p then
+				p = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, nil, M.SmoothPlastic)
+				f.tiles[i] = p
+			end
+			p.Size, p.CFrame = V3(r[2] - r[1], 0.05, r[4] - r[3]), CF((r[1] + r[2]) / 2, high + 0.12, (r[3] + r[4]) / 2)
+		end
+		local x0, x1, z0, z1 = 1e9, -1e9, 1e9, -1e9
+		for _, s in first do
+			local r = s.square and s.box or s.r
+			for _, p in { s.a, s.b or s.a } do
+				x0, x1, z0, z1 = math.min(x0, p.X - r), math.max(x1, p.X + r), math.min(z0, p.Z - r), math.max(z1, p.Z + r)
+			end
+		end
+		-- удар на всю арену: уголки ушли бы в стены, хватит краёв
+		f.box = #first > 0 and math.max(x1 - x0, z1 - z0) < 84 and { V3((x0 + x1) / 2, high + 0.36, (z0 + z1) / 2), (x1 - x0) / 2 + 1.5, (z1 - z0) / 2 + 1.5 } or nil
 	end
 	function Will.unsee()
 		if future then
 			future.gone, future = true, nil
+		end
+	end
+	-- один кадр прогноза
+	local function draw(f, dt)
+		local go = 1 - math.exp(-14 * dt)
+		for _, q in f.items do
+			local s, c = q.s, q.now
+			f.moved += math.max((s.a - c.a).Magnitude, s.b and (s.b - c.b).Magnitude or 0, math.abs((s.r or 0) - (c.r or 0))) * go
+			c.a, c.r, c.box = c.a:Lerp(s.a, go), s.r and c.r + (s.r - c.r) * go, s.box
+			c.b = s.b and c.b:Lerp(s.b, go)
+		end
+		if f.moved > 0.05 and f.age - f.solved > (LOW and 0.07 or 0.035) then
+			solve(f)
+		end
+		local blink = 0.1 + 0.08 * math.sin(f.age * 11)
+		-- последние полсекунды до замаха краснеют уголки и светлая нитка по краю: пора уходить
+		local hot = 1 - Forms.ss(0.1, 0.5, f.left)
+		local soon = BLUE:Lerp(RED, hot)
+		local cam = eye().Position
+		local function thick(p)
+			return math.clamp((cam - p).Magnitude / 45, 0.6, 1.8)
+		end
+		-- край пятна: синяя линия и светлая нитка по ней
+		for i = 1, math.max(#f.strokes, #f.pens) do
+			local e, h = f.strokes[i], f.pens[i]
+			if not e or i > LINES then
+				if h then
+					Light.off(h[1])
+					if h[2] then
+						Light.off(h[2])
+					end
+				end
+				continue
+			end
+			if not h then
+				local o = { bright = 1.2, le = 0.35, n = LOW and 5 or 10 }
+				h = { Light.line("solid", o) }
+				if not LOW then
+					h[2] = Light.line("solid", { bright = 1.2, le = 0.5, n = 10, z = 0.2 })
+				end
+				f.pens[i] = h
+			end
+			local on = FADE[e.g] or 0.3
+			local w = 0.42 * (0.6 + 0.4 * on) * thick(e[1])
+			Light.put(h[1], e[1], e[2], w, w, LOW and e.g == 1 and BLUE:Lerp(RED, 0.8 * hot) or BLUE, 1 - f.k * on * (1 - blink), nil, e[3], e[4])
+			if h[2] then
+				if e.g == 1 then
+					Light.put(h[2], e[1], e[2], w * (0.28 + 0.2 * hot), nil, FROST:Lerp(RED, hot), 1 - f.k * (0.9 - blink), nil, e[3], e[4])
+				else
+					Light.off(h[2])
+				end
+			end
+		end
+		for _, list in { f.tiles, f.discs } do
+			for i, p in ipairs(list) do
+				p.Transparency = i <= list.n and 1 - 0.36 * f.k or 1
+			end
+		end
+		-- один кадр вокруг ближнего удара. Уголки снаружи сходятся к нему всё время до замаха: коснулись, и босс бьёт
+		local b = f.box
+		if b then
+			local open = (1.35 - 0.35 * Forms.over(math.min(1, f.age / 0.25))) * (1 + 0.16 * math.clamp(f.left / Balance.Wills.seer.look, 0, 1))
+			corners(f.frame, CF(b[1]), b[2] * open, b[3] * open, math.clamp(math.min(b[2], b[3]) * 0.4, 2, 9), 0.75 * thick(b[1]), soon, 1 - f.k)
+		else
+			for _, h in f.frame do
+				Light.off(h)
+			end
+		end
+		local q = f.safe
+		if q then
+			local s = q.s
+			local w = 0.34 * thick(s.a)
+			Light.putHoop(q.edge, CF(s.a + V3(0, 0.34, 0)), s.r, w, BLUE, 1 - f.k * (1 - blink))
+			q.floor.Transparency = 1 - f.k * 0.24
+			q.floor.Size, q.floor.CFrame = V3(0.1, s.r * 2, s.r * 2), CF(s.a + V3(0, 0.12, 0)) * ANG(0, 0, PI / 2)
+			for i, o in q.spots do
+				-- туда надо встать: светлые круги
+				local z = s.safe[i]
+				if not z or z.b then
+					Light.off(o[2])
+					continue
+				end
+				Light.putHoop(o[1], CF(z.a + V3(0, 0.4, 0)), z.r, w * 1.6, TEAL:Lerp(MINT, 0.3), 1 - 0.95 * f.k)
+				Light.put(o[2], z.a, z.a + V3(0, 26, 0), z.r * 1.7, z.r * 1.7, TEAL, 1 - 0.4 * f.k, 1)
+			end
 		end
 	end
 	-- get, rigOf: мой герой. Стоит на месте будущего удара: видит себя синим, как его отбросит
@@ -882,136 +1018,114 @@ return function(Fx, part)
 			return a.t < b.t
 		end)
 		local f = future
+		local fresh = not f
 		if not f then
-			f = { m = m, n = info.n, items = {}, k = 0, age = 0, frame = eight({ bright = 1.15, z = 0.1, le = 0.3 }) }
+			f = { m = m, n = info.n, items = {}, k = 0, age = 0, pens = {}, tiles = { n = 0 }, discs = { n = 0 }, strokes = {}, moved = 0, solved = 0, frame = eight({ bright = 1.15, z = 0.1, le = 0.3 }) }
 			future = f
-			lens(m)
-			local me, rig = get and get(), rigOf and rigOf()
-			if me and rig then
-				for _, z in info.zones or {} do
-					if SkillShapes.hits(z.shapes, me.CFrame.Position, 0.5, true) then
-						local away = me.CFrame:VectorToObjectSpace(me.CFrame.Position - m.pos) * V3(1, 0, 1)
-						echo(rig, me, away.Magnitude > 0.1 and away.Unit * 4.5 or V3(0, 0, 4.5), BLUE, 0.45, 0.8)
-						break
-					end
-				end
-			end
-			-- красные линии атаки от босса к первым местам удара
-			for i = 1, math.min(#flat, LOW and 2 or 5) do
-				local s = flat[i].s
-				local spot = s.b and (s.a + s.b) / 2 or s.g or s.a
-				omen(m.pos + V3(0, 3.2 * (m.scale or 1), 0), spot + V3(0, 0.6, 0), 0.75, i * 0.05)
-			end
-			Fx.sound("good", 1.7)
-			Forms.act(60, {}, function(_, _, dt)
-				f.age += dt
-				f.fresh += dt
-				f.left = math.max(0, f.left - dt)
-				if f.fresh > 0.7 and future == f then
-					Will.unsee()
-				end
-				f.k = math.clamp(f.k + dt * (f.gone and -5 or 6), 0, 1)
-				if f.k <= 0 and f.gone then
-					drop(f)
-					for _, h in f.frame do
-						Forms.give(h)
-					end
-					return true
-				end
-				local blink = 0.12 + 0.1 * math.sin(f.age * 11)
-				-- последние полсекунды до замаха синее краснеет: пора уходить
-				local soon = BLUE:Lerp(RED, 1 - Forms.ss(0.1, 0.5, f.left))
-				local x0, x1, z0, z1, high = 1e9, -1e9, 1e9, -1e9, nil
-				for _, q in f.items do
-					local s, c = q.s, q.now
-					local go = 1 - math.exp(-14 * dt)
-					c.a, c.r = c.a:Lerp(s.a, go), c.r + (s.r - c.r) * go
-					c.b = c.b and s.b and c.b:Lerp(s.b, go)
-					local late = 0.45 * q.late
-					local tr = 1 - f.k * (1 - blink - late)
-					local w = 0.34 * math.clamp((eye().Position - c.a).Magnitude / 45, 0.6, 1.8)
-					local cf = CF(c.a + V3(0, 0.34, 0))
-					for _, p in { c.a, c.b or c.a } do
-						x0, x1, z0, z1 = math.min(x0, p.X - c.r), math.max(x1, p.X + c.r), math.min(z0, p.Z - c.r), math.max(z1, p.Z + c.r)
-					end
-					high = high or c.a.Y
-					if q.floor then
-						q.floor.Transparency = 1 - f.k * (0.24 - 0.13 * q.late)
-					end
-					if q.kind == "line" then
-						local d = V3(c.b.X - c.a.X, 0, c.b.Z - c.a.Z)
-						local side = d.Magnitude > 0.1 and V3(-d.Z, 0, d.X).Unit * c.r or Vector3.zero
-						local up = V3(0, 0.34, 0)
-						local p = { c.a + side + up, c.b + side + up, c.b - side + up, c.a - side + up }
-						for i, h in q.sides do
-							Light.put(h, p[i], p[i % 4 + 1], w, w, BLUE, tr)
-						end
-						if d.Magnitude > 0.1 then
-							q.floor.Size, q.floor.CFrame = V3(c.r * 2, 0.1, d.Magnitude), CFrame.lookAt((c.a + c.b) / 2 + V3(0, 0.12, 0), V3(c.b.X, (c.a.Y + c.b.Y) / 2 + 0.12, c.b.Z))
-						end
-						continue
-					end
-					Light.putHoop(q.edge, cf, c.r, w, BLUE, tr)
-					if q.floor then
-						q.floor.Size, q.floor.CFrame = V3(0.1, c.r * 2, c.r * 2), CF(c.a + V3(0, 0.12, 0)) * ANG(0, 0, PI / 2)
-					end
-					if q.kind == "ring" then
-						Light.putHoop(q.near, cf, s.inner, w, BLUE, tr)
-					elseif q.near then
-						-- тонкое кольцо сходится к краю: сомкнулось, и босс замахнулся
-						Light.putHoop(q.near, cf, c.r * (1 + 0.55 * math.clamp(f.left / Balance.Wills.seer.look, 0, 1)), w * 0.45, soon, 1 - 0.75 * f.k)
-					end
-					for i, o in q.spots or {} do
-						-- туда надо встать: светлые круги
-						local z = s.safe[i]
-						if not z or z.b then
-							Light.off(o[2])
-							continue
-						end
-						Light.putHoop(o[1], CF(z.a + V3(0, 0.4, 0)), z.r, w * 1.6, TEAL:Lerp(MINT, 0.3), 1 - 0.95 * f.k)
-						Light.put(o[2], z.a, z.a + V3(0, 26, 0), z.r * 1.7, z.r * 1.7, TEAL, 1 - 0.4 * f.k, 1)
-					end
-				end
-				-- один кадр вокруг всего удара: уголки сошлись снаружи и держат его, пока босс не замахнулся
-				if high then
-					local x, z = (x1 - x0) / 2 + 1.5, (z1 - z0) / 2 + 1.5
-					local mid = V3((x0 + x1) / 2, high + 0.36, (z0 + z1) / 2)
-					local open = 1.5 - 0.5 * Forms.over(math.min(1, f.age / 0.25))
-					corners(f.frame, CF(mid), x * open, z * open, math.clamp(math.min(x, z) * 0.4, 2, 9), 0.75 * math.clamp((eye().Position - mid).Magnitude / 45, 0.6, 1.8), soon, 1 - f.k)
-				else
-					for _, h in f.frame do
-						Light.off(h)
-					end
-				end
-				return nil
-			end)
 		end
 		f.fresh, f.left = 0, info.left or 0
-		local count = math.min(#flat, LIMIT)
-		if #f.items ~= count then
-			drop(f)
-		end
-		local t0 = flat[1] and flat[1].t or 0
-		local long = count > 0 and math.max(0.6, flat[count].t - t0) or 1
-		for i = 1, count do
-			local s = table.clone(flat[i].s)
-			s.a = s.g or s.a
-			local q = f.items[i]
-			if not q or (q.kind == "line") ~= (s.b ~= nil and V3(s.b.X - s.a.X, 0, s.b.Z - s.a.Z).Magnitude > 1) or q.kind == "safe" and #s.safe ~= #q.spots then
-				if q then
-					for _, h in q.list do
-						Forms.give(h)
-					end
-					if q.floor then
-						q.floor:Destroy()
-					end
-				end
-				q = ghost(s, i <= 4)
-				q.now = { a = s.a, b = s.b, r = s.r }
-				f.items[i] = q
+		-- кто за кем бьёт: удары подряд в одной группе
+		local g, last, count, dark = 1, flat[1] and flat[1].t or 0, 0, nil
+		for _, q in flat do
+			if q.t - last > GAP then
+				g += 1
 			end
-			q.s, q.late = s, (flat[i].t - t0) / long
+			last = q.t
+			if g > #FADE or count >= LIMIT then
+				break
+			end
+			if q.s.safe then
+				dark = dark or q.s
+				continue
+			end
+			count += 1
+			local s = table.clone(q.s)
+			s.a = s.g or s.a
+			local o = f.items[count]
+			if not o or (o.s.b == nil) ~= (s.b == nil) or o.s.square ~= s.square or (o.s.inner == nil) ~= (s.inner == nil) then
+				o = { now = { a = s.a, b = s.b, r = s.r, inner = s.inner, box = s.box, square = s.square } }
+				f.items[count] = o
+				f.moved = 1
+			end
+			if o.g ~= g then
+				f.moved = 1
+			end
+			o.s, o.g, o.now.inner = s, g, s.inner
 		end
+		for i = #f.items, count + 1, -1 do
+			f.items[i] = nil
+			f.moved = 1
+		end
+		if f.safe and (not dark or #dark.safe ~= #f.safe.spots) then
+			unsafe(f)
+		end
+		if dark then
+			f.safe = f.safe or ghost(dark)
+			f.safe.s = dark
+		end
+		if not fresh then
+			return
+		end
+		solve(f)
+		lens(m)
+		local me, rig = get and get(), rigOf and rigOf()
+		if me and rig then
+			for _, z in info.zones or {} do
+				if SkillShapes.hits(z.shapes, me.CFrame.Position, 0.5, true) then
+					local away = me.CFrame:VectorToObjectSpace(me.CFrame.Position - m.pos) * V3(1, 0, 1)
+					echo(rig, me, away.Magnitude > 0.1 and away.Unit * 4.5 or V3(0, 0, 4.5), BLUE, 0.45, 0.8)
+					break
+				end
+			end
+		end
+		-- красные линии атаки от босса: по одной на каждый остров пятна, ближние к боссу первыми
+		local first = {}
+		for _, q in f.items do
+			if q.g == 1 then
+				table.insert(first, q.now)
+			end
+		end
+		local spots = Outline.islands(first)
+		table.sort(spots, function(a, b)
+			return (a - m.pos).Magnitude < (b - m.pos).Magnitude
+		end)
+		for i = 1, math.min(#spots, LOW and 2 or 3) do
+			omen(m.pos + V3(0, 3.2 * (m.scale or 1), 0), spots[i] + V3(0, 0.6, 0), 0.75, i * 0.05)
+		end
+		Fx.sound("good", 1.7)
+		local bin = tidy(function()
+			for _, h in f.pens do
+				for _, l in h do
+					Forms.give(l)
+				end
+			end
+			for _, h in f.frame do
+				Forms.give(h)
+			end
+			for _, list in { f.tiles, f.discs } do
+				for _, p in ipairs(list) do
+					p:Destroy()
+				end
+			end
+			unsafe(f)
+			if future == f then
+				future = nil
+			end
+		end)
+		Forms.act(60, { bin }, function(_, _, dt)
+			f.age += dt
+			f.fresh += dt
+			f.left = math.max(0, f.left - dt)
+			if f.fresh > 0.7 and future == f then
+				Will.unsee()
+			end
+			f.k = math.clamp(f.k + dt * (f.gone and -5 or 6), 0, 1)
+			if f.k <= 0 and f.gone then
+				return true
+			end
+			draw(f, dt)
+			return nil
+		end)
 	end
 
 	---------------------------------------------------------------------------
@@ -1125,62 +1239,109 @@ return function(Fx, part)
 		Fx.sound("heavy", 0.62)
 		Fx.sound("beam", 0.7)
 	end
-	-- НАСЫЩЕНИЕ: воля осталась в руках и оружии, вокруг них вьются короткие молнии. Удары в это время рисует impact
+	-- НАСЫЩЕНИЕ: воля осталась в руках и оружии. Короткие молнии обвивают руку, а из кулаков и оружия раз за разом бьют длинные разряды наружу: их видно
+	-- и со спины, и из-за шинели. Удары в это время рисует impact
 	local function soak(id, e, time, wait, get, rigOf)
-		local whose, zap = nil, 0
+		local whose, zap, burst, flip = nil, 0, 0, 1
+		local halo = { Light.board("glow", { bright = 1.3, z = 0.6 }), Light.board("glow", { bright = 1.3, z = 0.6 }) }
+		local fists = {}
 		local bin = tidy(function()
 			e.gone = true
 			if Will.live[id].king == e then
 				Will.live[id].king = nil
 			end
 		end)
-		Forms.act(time, { bin }, function(_, k, dt)
+		Forms.act(time, { bin, halo[1], halo[2] }, function(t, k, dt)
 			local now, rig = get(), rigOf()
 			if e.gone or not now or not now.Parent or not rig or rig.dead then
 				return true
 			end
 			if rig ~= whose or e.arms[1] and not e.arms[1].p.Parent then
-				whose, e.arms = rig, limbs(rig)
+				whose, e.arms, fists = rig, limbs(rig), {}
+				for _, o in e.arms do
+					if o.side and o.rank == 0 then
+						fists[o.side == "L" and 1 or 2] = o
+					end
+				end
 			end
 			e.soaked = true
 			zap -= dt
-			if zap > 0 or not rig.model.Parent or rig.gone or #e.arms == 0 then
-				return nil
-			end
-			-- к концу молнии реже
-			zap = (LOW and 0.13 or 0.055) * rng:NextNumber(0.7, 1.3) * (1 + 1.5 * k)
-			local o
-			for _ = 1, 6 do
-				o = e.arms[rng:NextInteger(1, #e.arms)]
-				if not o.cloth and o.p.Transparency < 0.98 then
-					break
+			burst -= dt
+			local s = rig.scale
+			local seen = rig.model.Parent and not rig.gone
+			-- в начале вспыхнули, в последнюю секунду слабеют
+			local power = Forms.ss(0, 0.06, k) * (1 - 0.6 * Forms.ss(0.75, 1, k))
+			for i = 1, 2 do
+				local o = fists[i]
+				if o and seen and o.p.Transparency < 0.98 then
+					Light.show(halo[i], o.p.CFrame.Position, (3.4 + 0.6 * math.sin(t * 23 + i * 2)) * s * power, BLOOD, 0.3)
+				else
+					Light.off(halo[i])
 				end
-				o = nil
 			end
-			if not o then
+			if not seen or #e.arms == 0 then
 				return nil
 			end
-			local q = o.p
-			local cf = q.CFrame
-			local long, axis, wide = bone(o, q.Size, cf)
-			local to = eye().Position - cf.Position
-			to -= axis * to:Dot(axis)
-			if to.Magnitude < 0.05 then
+			local cam = eye()
+			local function pick(want)
+				for _ = 1, 8 do
+					local o = e.arms[rng:NextInteger(1, #e.arms)]
+					if not o.cloth and o.p.Transparency < 0.98 and (not want or want(o)) then
+						return o
+					end
+				end
 				return nil
 			end
-			to = to.Unit
-			-- от одного бока к другому наискосок: обвивает руку, а концы торчат наружу
-			local cross, flip = axis:Cross(to), rng:NextNumber() < 0.5 and 1 or -1
-			local reach = math.max(long / 2, rig.scale)
-			local function pin(u, w, off)
-				return cf:PointToObjectSpace(cf.Position + axis * reach * u + (to * math.cos(w) + cross * math.sin(w)) * (wide / 2 + off * rig.scale))
+			if zap <= 0 then
+				zap = (LOW and 0.12 or 0.05) * rng:NextNumber(0.7, 1.3) * (1 + k)
+				local o = pick()
+				local q = o and o.p
+				local cf = q and q.CFrame
+				if q then
+					local long, axis, wide = bone(o, q.Size, cf)
+					local to = cam.Position - cf.Position
+					to -= axis * to:Dot(axis)
+					if to.Magnitude > 0.05 then
+						to = to.Unit
+						-- от одного бока к другому наискосок: обвивает руку, а концы торчат наружу
+						local cross, turn = axis:Cross(to), rng:NextNumber() < 0.5 and 1 or -1
+						local reach = math.max(long / 2, s)
+						local function pin(u, w, off)
+							return cf:PointToObjectSpace(cf.Position + axis * reach * u + (to * math.cos(w) + cross * math.sin(w)) * (wide / 2 + off * s))
+						end
+						local p0, p1 = pin(rng:NextNumber(-1.1, -0.5), turn * rng:NextNumber(0.9, 1.6), 0.3), pin(rng:NextNumber(0.6, 1.4), -turn * rng:NextNumber(0.8, 1.5), rng:NextNumber(0.5, 1.3))
+						dread(function()
+							return q.Parent and q.CFrame * p0
+						end, function()
+							return q.Parent and q.CFrame * p1
+						end, rng:NextNumber(0.16, 0.26), 2.4)
+					end
+				end
 			end
-			local p0, p1 = pin(rng:NextNumber(-1.1, -0.5), flip * rng:NextNumber(0.9, 1.6), 0.2), pin(rng:NextNumber(0.6, 1.4), -flip * rng:NextNumber(0.8, 1.5), rng:NextNumber(0.35, 1.1))
-			dread(function()
-				return q.Parent and q.CFrame * p0
-			end, function()
-				return q.Parent and q.CFrame * p1
-			end, rng:NextNumber(0.16, 0.26), 2)
+			if burst <= 0 then
+				burst = (LOW and 0.15 or 0.085) * rng:NextNumber(0.7, 1.3) * (1 + k)
+				flip = -flip
+				-- разряд наружу от тела: кулаки по очереди, иногда с оружия. Начало вынесено к камере, чтобы его не закрыла спина
+				local o = rng:NextNumber() < 0.3 and pick(function(q)
+					return q.gun
+				end) or fists[flip > 0 and 1 or 2] or pick()
+				if o and o.p.Transparency < 0.98 then
+					local q = o.p
+					local hand = q.CFrame.Position
+					local out = (hand - now.CFrame.Position):Dot(cam.RightVector)
+					local side = math.abs(out) > 0.35 * s and math.sign(out) or flip
+					local a = rng:NextNumber(-0.75, 1.15)
+					local way = cam.RightVector * side * math.cos(a) + cam.UpVector * math.sin(a)
+					local len = rng:NextNumber(2.4, 4.4) * s * (0.6 + 0.4 * power)
+					local near = (cam.Position - hand).Unit * 1.6 * s + cam.RightVector * side * 0.4 * s
+					local from, to = q.CFrame:PointToObjectSpace(hand + near), way * len + near
+					dread(function()
+						return q.Parent and q.CFrame * from
+					end, function()
+						return q.Parent and q.CFrame.Position + to
+					end, rng:NextNumber(0.18, 0.28), 1.55)
+				end
+			end
 			return nil
 		end, wait)
 	end

@@ -15,7 +15,7 @@ T = [
     "mesh", "crew common", "skin", "motion", "life", "sword", "beast", "light", "aim", "TOUCH=1 aim", "dash",
     "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",
     *(f"intro {h}" for h in HEROES), "TOUCH=1 intro Brannok", "TOUCH=1 intro Hodrek", "NOMESH=1 intro Skarn", "NOMESH=1 intro Rukko", "NOMESH=1 intro Brannok", "NOMESH=1 intro Selka",
-    "wills ink", "TOUCH=1 wills ink", "NOMESH=1 wills ink", "wills seer", "wills look", "TOUCH=1 wills look", "NOMESH=1 wills look", "treasures solo", "treasures raid", "TOUCH=1 treasures raid", "NOMESH=1 treasures raid",
+    "outline", "wills ink", "TOUCH=1 wills ink", "NOMESH=1 wills ink", "wills seer", "wills look", "TOUCH=1 wills look", "NOMESH=1 wills look", "treasures solo", "treasures raid", "TOUCH=1 treasures raid", "NOMESH=1 treasures raid",
     "map", "TOUCH=1 map", "NOMESH=1 map", "NOMESH=1 TOUCH=1 map",
 ]
 T = [f"crew {h}" for h in HEROES if h != "Hodrek"] + T  # самый долгий тест, поэтому по герою на ядро и первым
