@@ -1,4 +1,4 @@
--- МОБЫ: солдаты флота в данже (gunner, rifle, saber, bulwark, surgeon; числа и скиллы в Foes.luau), краб из свиты и Coral Colossus. Модели: assets/models/<имя>, правила те же, что у героев.
+-- МОБЫ: солдаты флота в данже (gunner, rifle, saber, bulwark, surgeon; числа и скиллы в Foes.luau), краб из свиты, матрос из команды Morrow, Coral Colossus и Morrow, the Crimson King. Модели: assets/models/<имя>, правила те же, что у героев.
 -- Каждому своё движение: стойка, шаг, удар, боль и смерть. Размеры, скорость и урон считает сервер, здесь только вид.
 -- look.beast: кто это. Сетка не готова: то же движение у старого тела из деталей (Rig.new).
 -- P в JOINTS-позе: как у героев (a, o, l, lean, tw, head, y, z, roll, flip), плюс свои суставы зверя.
@@ -8,7 +8,11 @@ return function(Rig, tools)
 	local Moves = tools.Moves
 	local MOVE = {}
 	-- сколько длится смерть, секунды
-	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, crab = 0.95, colossus = 2.4 }
+	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, crab = 0.95, mate = 0.9, colossus = 2.4, morrow = 3.4 }
+	-- кто топает: частота его шага
+	local STEP = { bulwark = 0.85, colossus = 0.7, morrow = 0.62 }
+	-- не солдаты: своё тело и свои движения
+	local OWN = { crab = true, mate = true, colossus = true, morrow = true }
 
 	local function ss(a, b, t)
 		local x = clamp((t - a) / (b - a), 0, 1)
@@ -24,14 +28,14 @@ return function(Rig, tools)
 
 	function Rig:beastInit(look, c1, c2)
 		self.beast = look.beast
-		self.soldier = look.beast ~= "crab" and look.beast ~= "colossus"
+		self.soldier = not OWN[look.beast]
 		self.tint = { c1, c2 }
 		if self.lit and self.beast ~= "surgeon" then
 			-- светящееся красит стихия данжа: глаза, фитиль, очки, трещины. У врача зелье своего цвета, как его лужа
 			for _, p in self.lit.gem do
-				p.Color = self.beast == "colossus" and c1 or c2
+				p.Color = (self.beast == "colossus" or self.beast == "morrow" or self.beast == "mate") and c1 or c2
 			end
-			if self.beast == "colossus" then
+			if self.beast == "colossus" or self.beast == "morrow" then
 				self.cracks = self.lit.gem
 			end
 		end
@@ -361,6 +365,24 @@ return function(Rig, tools)
 		end
 	end
 
+	-- МАТРОС из команды Morrow: сгорбленный, подпрыгивает с ноги на ногу. Удар: взмах тесаком сверху. Смерть: опрокинулся и дёрнул ногами. Узел банданы качается сам
+	function MOVE.mate(self, dt, feet, w, ph, hurt, die)
+		local J = self.frames
+		local sw, c = sin(ph), abs(cos(ph))
+		local a, b = strike(self.biteT, 0.14, 0.5)
+		local P = {
+			y = -0.06 + 0.22 * c * w + 0.05 * sin(ph * 2) * (1 - w) - 0.15 * a, z = 0.35 * a - 0.9 * b + 0.5 * hurt, lean = 0.26 + 0.16 * w - 0.35 * a + 0.5 * b - 0.5 * hurt, tw = -0.7 * a + 0.75 * b + 0.12 * sw * w + 0.3 * hurt,
+			head = 0.12 + 0.06 * sin(ph * 1.3) + 0.2 * a - 0.2 * b + 0.4 * hurt, tilt = 0.14 * sin(ph * 0.6) * (1 - w), roll = 0.07 * sw * w,
+			lL = sw * 0.95 * w + 0.14 * (1 - w), lR = -sw * 0.95 * w - 0.14 * (1 - w) + 0.5 * b, sL = 0.14, sR = 0.14,
+			aL = 0.75 + 0.25 * sin(ph * 1.7) * (1 - w) - 0.5 * sw * w - 0.9 * b, oL = 0.45 + 0.2 * hurt, aR = 0.7 + 0.2 * sin(ph * 1.7 + 2) + 2.1 * a + 0.55 * b, oR = 0.4 - 0.5 * b + 0.3 * a,
+		}
+		if die then
+			local u = ss(0, 0.45, die)
+			P = { y = 0.9 * sin(min(1, die / 0.4) * PI) - 1.25 * u, z = 1.5 * u, flip = PI / 2 * u, head = 0.4 * u, aL = 1.4 + u, oL = 1.1 * u, aR = 1.4 + u, oR = 1.1 * u, lL = 0.7 * u + 0.5 * sin(die * 26) * u * (1 - ss(0.5, 0.85, die)), lR = 0.7 * u - 0.5 * sin(die * 26) * u * (1 - ss(0.5, 0.85, die)), sL = 0.25, sR = 0.25 }
+		end
+		body(self, feet, P)
+	end
+
 	-- CANNON CRAB: семенит, клешни щёлкают. Удар: обе клешни вперёд и откат пушки. Смерть: перевернулся на спину
 	function MOVE.crab(self, dt, feet, w, ph, hurt, die)
 		local s, J = self.scale, self.frames
@@ -409,6 +431,198 @@ return function(Rig, tools)
 		self:spot("jaw", J.head, ANG(-(0.05 + 0.05 * sin(ph * 0.8) + 0.5 * up + 0.35 * down + 0.3 * a + (die and 0.5 * (1 - ss(0.6, 1, die)) or 0)), 0, 0))
 	end
 
+	-- MORROW, THE CRIMSON KING: живой человек, стоит как хозяин палубы. Сабля опущена остриём к земле, шинель на плечах дышит сама (followStep).
+	-- Каждому скиллу своя поза: Rig:perform(имя, w), удар ровно через w секунд. Поза = числа body и ещё: eL eR (локоть), kL kR (колено),
+	-- wp wy wr: сабля в кисти (0 поперёк предплечья, минус: к земле; влево; крен).
+	-- Кадр: { доля времени до удара, приход, поза }. После 1 время идёт в секундах: 1.3 это 0.3 с после удара
+	local REST = { lean = 0.03, tw = 0.14, head = 0.02, lL = 0.14, lR = -0.12, sL = 0.14, sR = 0.16, kL = 0.12, kR = 0.06, aL = 0.12, oL = 0.3, eL = 0.55, aR = 0.3, oR = 0.42, eR = 0.45, wp = -1.02, wy = -0.12, wr = 0, y = 0, z = 0, roll = 0, yaw = 0, tilt = 0 }
+	local ACTS = {
+		-- King's Cleave: сабля за голову двумя руками и в землю
+		cleave = {
+			{ 0.55, "slow", { lean = -0.24, tw = -0.3, aR = 2.75, oR = -0.05, eR = 0.75, wp = 0.1, wy = 0, aL = 2.65, oL = -0.35, eL = 0.8, lL = 0.55, lR = -0.35, kL = 0.5, y = 0.06, z = 0.25, head = 0.2 } },
+			{ 0.9, "slow", { lean = -0.36, tw = -0.4, aR = 3.0, oR = -0.08, eR = 0.95, wp = 0.35, wy = 0, aL = 2.9, oL = -0.4, eL = 1.0, lL = 0.62, lR = -0.4, kL = 0.6, y = 0.1, z = 0.32, head = 0.28 } },
+			{ 1, "snap", { lean = 0.74, tw = 0.24, aR = 1.0, oR = -0.2, eR = 0.05, wp = -0.72, wy = 0.1, aL = 1.05, oL = -0.45, eL = 0.1, lL = 0.85, lR = -0.75, kL = 1.05, kR = 0.35, y = -0.46, z = -0.6, head = 0.4 } },
+			{ 1.4, "hold", { lean = 0.78, tw = 0.28, aR = 0.95, oR = -0.2, eR = 0.05, wp = -0.76, wy = 0.1, aL = 1.0, oL = -0.45, eL = 0.1, lL = 0.85, lR = -0.75, kL = 1.05, kR = 0.35, y = -0.48, z = -0.6, head = 0.36 } },
+		},
+		-- Returning Crescent: замах у левого бедра и режущий взмах наружу, лезвие само улетает вперёд
+		crescent = {
+			{ 0.55, "slow", { lean = 0.16, tw = 0.85, aR = 0.95, oR = -0.75, eR = 1.2, wp = -1.2, wy = 1.0, aL = 0.5, oL = 0.7, eL = 0.9, lL = -0.3, lR = 0.5, kR = 0.6, y = -0.24, head = 0.1 } },
+			{ 0.9, "slow", { lean = 0.22, tw = 1.1, aR = 1.0, oR = -0.85, eR = 1.35, wp = -1.3, wy = 1.25, aL = 0.4, oL = 0.9, eL = 1.0, lL = -0.36, lR = 0.6, kR = 0.75, y = -0.34, head = 0.14 } },
+			{ 1, "snap", { lean = 0.1, tw = -0.95, aR = 1.75, oR = 1.05, eR = 0.05, wp = -1.35, wy = -0.35, aL = -0.3, oL = 0.9, eL = 0.5, lL = 0.65, lR = -0.5, kL = 0.6, y = -0.26, z = -0.3, head = 0.05 } },
+			{ 1.8, "hold", { lean = 0.06, tw = -1.1, aR = 1.9, oR = 1.25, eR = 0.1, wp = -1.3, wy = -0.45, aL = -0.3, oL = 0.95, eL = 0.55, lL = 0.62, lR = -0.48, kL = 0.55, y = -0.22, z = -0.25, head = 0.05 } },
+		},
+		-- сабля к небу, оттуда бьют чёрные молнии (Black Thunder, Thunder Spiral)
+		raise = {
+			{ 0.6, "slow", { lean = -0.16, tw = -0.3, aR = 2.95, oR = 0.12, eR = 0.15, wp = -1.25, wy = 0, aL = -0.2, oL = 0.7, eL = 0.5, lL = 0.3, lR = -0.25, head = 0.4, y = 0.05 } },
+			{ 1, "over", { lean = -0.24, tw = -0.36, aR = 3.1, oR = 0.1, eR = 0.02, wp = -1.4, wy = 0, aL = -0.3, oL = 0.9, eL = 0.35, lL = 0.34, lR = -0.3, head = 0.55, y = 0.12 } },
+			{ 2, "slow", { lean = -0.2, tw = -0.32, aR = 3.0, oR = 0.12, eR = 0.06, wp = -1.35, wy = 0, aL = -0.26, oL = 0.85, eL = 0.4, lL = 0.32, lR = -0.28, head = 0.45, y = 0.08 } },
+		},
+		-- Deck Cutter: широкий взмах слева направо у самой земли
+		rows = {
+			{ 0.6, "slow", { lean = 0.2, tw = -0.95, aR = 0.9, oR = 1.3, eR = 0.5, wp = -1.2, wy = -0.9, aL = 1.2, oL = 0.1, eL = 1.1, lL = 0.5, lR = -0.35, kL = 0.5, y = -0.28 } },
+			{ 0.92, "slow", { lean = 0.26, tw = -1.2, aR = 0.8, oR = 1.5, eR = 0.6, wp = -1.2, wy = -1.1, aL = 1.3, oL = 0.1, eL = 1.2, lL = 0.56, lR = -0.4, kL = 0.6, y = -0.38 } },
+			{ 1, "snap", { lean = 0.5, tw = 1.0, aR = 1.15, oR = -0.35, eR = 0.02, wp = -1.3, wy = 0.6, aL = 0.1, oL = 1.0, eL = 0.4, lL = -0.45, lR = 0.75, kR = 0.85, y = -0.46, z = -0.2, head = 0.25 } },
+			{ 1.5, "over", { lean = 0.42, tw = 1.25, aR = 1.05, oR = -0.6, eR = 0.15, wp = -1.3, wy = 0.8, aL = 0.05, oL = 1.0, eL = 0.5, lL = -0.42, lR = 0.7, kR = 0.8, y = -0.42, head = 0.2 } },
+		},
+		-- King's Pressure: сабля остриём в палубу, грудь вперёд, от него идёт давление. Три толчка
+		aura = {
+			{ 0.55, "slow", { lean = 0.34, tw = 0, aR = 1.2, oR = 0.05, eR = 1.1, wp = -2.1, wy = 0.1, aL = 1.2, oL = 0.05, eL = 1.1, lL = 0.3, lR = -0.2, kL = 0.5, kR = 0.3, y = -0.3, head = -0.4 } },
+			{ 0.92, "slow", { lean = 0.42, tw = 0, aR = 1.25, oR = 0, eR = 1.2, wp = -2.1, wy = 0.1, aL = 1.25, oL = 0, eL = 1.2, lL = 0.32, lR = -0.22, kL = 0.6, kR = 0.36, y = -0.38, head = -0.5 } },
+			{ 1, "snap", { lean = -0.34, tw = 0, aR = 0.35, oR = 1.05, eR = 0.25, wp = -0.9, wy = -0.3, aL = 0.35, oL = 1.05, eL = 0.25, lL = 0.14, lR = -0.14, sL = 0.42, sR = 0.42, y = -0.1, head = 0.5 } },
+			{ 2.7, "slow", { lean = -0.26, tw = 0, aR = 0.3, oR = 0.95, eR = 0.3, wp = -0.95, wy = -0.3, aL = 0.3, oL = 0.95, eL = 0.3, lL = 0.14, lR = -0.14, sL = 0.42, sR = 0.42, y = -0.12, head = 0.36 } },
+		},
+		-- сабля указывает вперёд: залп корабля, корабль, команда
+		command = {
+			{ 0.55, "slow", { lean = -0.12, tw = -0.6, aR = 2.7, oR = 0.3, eR = 0.35, wp = -1.1, wy = 0, aL = 0.3, oL = 0.7, eL = 1.3, lL = 0.3, lR = -0.35, y = 0.05, head = 0.15 } },
+			{ 0.88, "slow", { lean = -0.18, tw = -0.75, aR = 2.95, oR = 0.3, eR = 0.35, wp = -1.1, wy = 0, aL = 0.3, oL = 0.8, eL = 1.4, lL = 0.34, lR = -0.4, y = 0.08, head = 0.2 } },
+			{ 1, "snap", { lean = 0.24, tw = 0.75, aR = 1.6, oR = 0.0, eR = 0, wp = -1.5, wy = 0, aL = -0.4, oL = 0.7, eL = 0.8, lL = -0.45, lR = 0.65, kR = 0.6, y = -0.2, z = -0.3, head = 0.1 } },
+			{ 2.2, "slow", { lean = 0.2, tw = 0.7, aR = 1.62, oR = 0.03, eR = 0.03, wp = -1.5, wy = 0, aL = -0.35, oL = 0.7, eL = 0.8, lL = -0.42, lR = 0.6, kR = 0.55, y = -0.18, z = -0.25, head = 0.1 } },
+		},
+		-- Black Sky: поднимает саблю двумя руками, небо чернеет, и рубит вниз
+		sky = {
+			{ 0.25, "slow", { lean = -0.2, tw = 0, aR = 2.85, oR = -0.12, eR = 0.3, wp = -1.15, wy = 0, aL = 2.85, oL = -0.3, eL = 0.3, lL = 0.3, lR = -0.3, sL = 0.25, sR = 0.25, y = 0.05, head = 0.5 } },
+			{ 0.93, "slow", { lean = -0.32, tw = 0, aR = 3.1, oR = -0.14, eR = 0.1, wp = -1.3, wy = 0, aL = 3.1, oL = -0.32, eL = 0.1, lL = 0.34, lR = -0.34, sL = 0.25, sR = 0.25, y = 0.14, head = 0.65 } },
+			{ 1, "snap", { lean = 0.7, tw = 0.1, aR = 1.0, oR = -0.2, eR = 0.05, wp = -0.75, wy = 0.1, aL = 1.05, oL = -0.45, eL = 0.1, lL = 0.85, lR = -0.7, kL = 1.05, kR = 0.4, y = -0.48, z = -0.4, head = 0.4 } },
+			{ 1.7, "hold", { lean = 0.72, tw = 0.12, aR = 0.95, oR = -0.2, eR = 0.05, wp = -0.78, wy = 0.1, aL = 1.0, oL = -0.45, eL = 0.1, lL = 0.85, lR = -0.7, kL = 1.05, kR = 0.4, y = -0.48, z = -0.4, head = 0.35 } },
+		},
+		-- Kingfall: присел, прыгнул (высоту ведёт hop) и рухнул саблей вниз
+		leap = {
+			{ 0.28, "slow", { lean = 0.5, y = -0.55, lL = 0.8, kL = 1.3, lR = 0.3, kR = 0.5, aL = -0.6, oL = 0.6, eL = 0.4, aR = -0.5, oR = 0.6, eR = 0.4, wp = -1.2, head = 0.2 } },
+			{ 0.4, "snap", { lean = -0.1, y = 0.1, lL = -0.2, kL = 0.4, lR = -0.4, kR = 0.2, aL = 2.6, oL = 0.3, eL = 0.2, aR = 2.8, oR = 0.3, eR = 0.3, wp = -0.4, head = 0.6 } },
+			{ 0.92, "slow", { lean = 0.1, y = 0, lL = 0.9, kL = 1.4, lR = 0.6, kR = 0.6, aL = 2.95, oL = -0.35, eL = 0.9, aR = 3.05, oR = -0.08, eR = 0.95, wp = 0.3, head = 0 } },
+			{ 1, "snap", { lean = 0.85, y = -0.62, z = -0.3, lL = 0.95, kL = 1.35, lR = -0.6, kR = 0.4, aL = 1.0, oL = -0.4, eL = 0.1, aR = 1.0, oR = -0.15, eR = 0.05, wp = -0.75, head = 0.3 } },
+			{ 1.7, "hold", { lean = 0.8, y = -0.58, z = -0.3, lL = 0.95, kL = 1.3, lR = -0.6, kR = 0.4, aL = 0.95, oL = -0.4, eL = 0.1, aR = 0.95, oR = -0.15, eR = 0.05, wp = -0.75, head = 0.35 } },
+		},
+		-- Crossed Blades: наискосок сверху и тут же обратно
+		cross = {
+			{ 0.6, "slow", { lean = -0.1, tw = -0.8, aR = 2.6, oR = 0.75, eR = 0.9, wp = -0.3, aL = 1.2, oL = 0.4, eL = 0.8, lL = 0.45, lR = -0.35, y = -0.05 } },
+			{ 0.9, "slow", { lean = -0.16, tw = -1.0, aR = 2.8, oR = 0.8, eR = 1.0, wp = -0.2, aL = 1.3, oL = 0.4, eL = 0.9, lL = 0.5, lR = -0.4, y = -0.08 } },
+			{ 1, "snap", { lean = 0.5, tw = 0.9, aR = 0.95, oR = -0.45, eR = 0.05, wp = -1.0, wy = 0.4, aL = 0.1, oL = 0.9, eL = 0.5, lL = -0.4, lR = 0.75, kR = 0.8, y = -0.4, head = 0.3 } },
+			{ 1.42, "slow", { lean = 0.1, tw = 1.1, aR = 2.0, oR = -0.75, eR = 1.2, wp = -0.7, wy = 0.8, aL = 0.4, oL = 0.9, eL = 0.8, lL = -0.36, lR = 0.6, kR = 0.5, y = -0.16 } },
+			{ 1.6, "snap", { lean = 0.46, tw = -0.9, aR = 0.95, oR = 0.95, eR = 0.05, wp = -1.0, wy = -0.3, aL = 0.3, oL = 0.8, eL = 0.6, lL = 0.8, lR = -0.45, kL = 0.85, y = -0.42, head = 0.3 } },
+			{ 2.0, "hold", { lean = 0.42, tw = -1.0, aR = 0.92, oR = 1.05, eR = 0.06, wp = -1.0, wy = -0.35, aL = 0.3, oL = 0.8, eL = 0.6, lL = 0.78, lR = -0.45, kL = 0.8, y = -0.4, head = 0.3 } },
+		},
+		-- смена фазы: на колено, сабля в палубу, потом встаёт во весь рост, сабля к небу
+		phase = {
+			{ 0.3, "slow", { lean = 0.5, y = -0.75, lL = 1.0, kL = 1.55, lR = -0.35, kR = 1.2, aR = 1.2, oR = 0.0, eR = 0.6, wp = -2.7, aL = 0.9, oL = 0.0, eL = 0.9, head = -0.35 } },
+			{ 0.78, "slow", { lean = 0.54, y = -0.78, lL = 1.0, kL = 1.6, lR = -0.35, kR = 1.25, aR = 1.2, oR = 0.0, eR = 0.6, wp = -2.7, aL = 0.9, oL = 0.0, eL = 0.9, head = -0.1 } },
+			{ 1, "snap", { lean = -0.36, y = 0.16, lL = 0.3, lR = -0.3, sL = 0.3, sR = 0.3, aR = 3.0, oR = 0.35, eR = 0.05, wp = -1.35, aL = 0.4, oL = 1.0, eL = 0.3, head = 0.6 } },
+			{ 2.6, "slow", { lean = -0.28, y = 0.1, lL = 0.28, lR = -0.28, sL = 0.3, sR = 0.3, aR = 2.9, oR = 0.38, eR = 0.1, wp = -1.3, aL = 0.35, oL = 0.95, eL = 0.35, head = 0.5 } },
+		},
+	}
+	local EASE = {
+		slow = function(k) return k * k * (3 - 2 * k) end,
+		snap = function(k) return 1 - (1 - k) ^ 4 end,
+		hold = function(k) return 1 - (1 - k) ^ 2 end,
+		over = function(k) local q = k - 1; return 1 + 2.7 * q ^ 3 + 1.7 * q * q end,
+	}
+	-- поза скилла в момент t (секунды от начала), w: когда удар. Вернёт позу и вес 0..1 (в конце перетекает в стойку)
+	local function actPose(list, t, w, hold)
+		local function when(q)
+			return q <= 1 and q * w or w + q - 1
+		end
+		local P, n = {}, #list
+		local last = max(when(list[n][1]), hold)
+		local prev, from = REST, 0
+		for i, key in list do
+			local at = when(key[1])
+			if t < at or i == n then
+				local k = EASE[key[2]](clamp((t - from) / max(0.01, at - from), 0, 1))
+				for f, v in REST do
+					local a, b = prev[f] or v, key[3][f] or v
+					P[f] = a + (b - a) * k
+				end
+				break
+			end
+			prev, from = key[3], at
+		end
+		return P, 1 - ss(last, last + 0.55, t), t > last + 0.55
+	end
+	-- скилл Morrow: какая поза и когда удар. hop: насколько высоко прыгает (Kingfall), hold: до какой секунды держит последнюю позу
+	Rig.BossActs = ACTS -- имена поз: тест проверяет каждую
+	function Rig:perform(name, w, hop, hold)
+		if ACTS[name] then
+			self.actOn = { name = name, w = max(0.2, w), t = 0, hop = hop or 0, hold = hold or 0 }
+		end
+	end
+	-- где сейчас точка сустава (конец сабли, грудь): по ней рисует client/Crimson
+	function Rig:beastPoint(name, at)
+		local J = self.frames[name]
+		return J and (J * CF((at or Vector3.zero) * self.scale)).Position
+	end
+	function MOVE.morrow(self, dt, feet, w, ph, hurt, die)
+		local s, J = self.scale, self.frames
+		local br, sw = sin(ph * 0.5), sin(ph * 0.62)
+		local P = table.clone(REST)
+		-- стойка дышит, на ходу шаг вразвалку: плечи против бёдер, сабля чертит у земли
+		P.y += 0.025 * br - 0.05 * abs(sw) * w
+		P.lean += 0.02 * br + 0.07 * w
+		P.tw += 0.05 * sin(ph * 0.27) + 0.2 * sw * w
+		P.roll += 0.05 * sw * w
+		P.head += 0.04 * sin(ph * 0.33)
+		P.tilt += 0.05 * sin(ph * 0.21) * (1 - w)
+		P.lL += (sw * 0.6 - 0.14) * w
+		P.lR += (-sw * 0.6 + 0.12) * w
+		P.kL += 0.6 * max(0, cos(ph * 0.62)) * w
+		P.kR += 0.6 * max(0, -cos(ph * 0.62)) * w
+		P.aL += 0.03 * br - 0.35 * sw * w
+		P.aR += 0.03 * br + 0.12 * sw * w
+		P.wp += 0.03 * sin(ph * 0.5 - 0.6)
+		-- короткий удар рукой (скиллы идут через act)
+		local a, b = strike(self.biteT, 0.26, 0.9)
+		P.aR += 2.0 * a + 0.7 * b
+		P.eR += 0.3 * a - 0.4 * b
+		P.wp += 0.9 * a - 0.2 * b
+		P.lean += -0.2 * a + 0.4 * b
+		P.tw += -0.5 * a + 0.4 * b
+		local on, hop = self.actOn, 0
+		if on then
+			on.t += dt
+			local Q, k, over = actPose(ACTS[on.name], on.t, on.w, on.hold)
+			local into = ss(0, 0.12, on.t)
+			for f, v in Q do
+				P[f] += (v - P[f]) * k * into
+			end
+			if on.hop > 0 then
+				local u = clamp((on.t / on.w - 0.34) / 0.66, 0, 1)
+				hop = on.hop * (1 - (2 * u ^ 0.8 - 1) ^ 2) * (u < 1 and 1 or 0)
+			end
+			if over then
+				self.actOn = nil
+			end
+		elseif self.roarT and self.roarT < 1.4 then
+			-- обычный castSkill: сабля вверх
+			local up = ss(0, 0.35, self.roarT) * (1 - ss(0.8, 1.4, self.roarT))
+			P.aR += 2.5 * up
+			P.eR -= 0.3 * up
+			P.head += 0.4 * up
+		end
+		P.lean -= 0.05 * hurt
+		P.head += 0.08 * hurt
+		if die then
+			-- пошатнулся, упал на колено, опёрся на саблю, голова опустилась. Ложиться король не стал: так и растаял на колене
+			local u, v = ss(0, 0.9, die), ss(1.6, 2.6, die)
+			P.y = -0.78 * u
+			P.lean = 0.42 * u + 0.16 * v + 0.05 * sin(die * 34) * (1 - ss(0.5, 1.3, die))
+			P.lL, P.kL, P.lR, P.kR = 1.0 * u, 1.6 * u, -0.3 * u, 1.25 * u
+			P.aR, P.oR, P.eR, P.wp, P.wy = 0.3 + 0.9 * u, 0.42 * (1 - u), 0.45 + 0.15 * u, -1.02 - 1.68 * u, 0
+			P.aL, P.eL, P.oL = 0.12 + 0.78 * u - 0.5 * v, 0.55 + 0.35 * u - 0.5 * v, 0.3 * (1 - u)
+			P.head = 0.3 * u * (1 - v) - 0.55 * v
+		end
+		self.hopY = hop
+		body(self, feet * CF(0, hop, 0), P)
+		self:spot("kneL", J.legL, ANG(-(P.kL or 0), 0, 0))
+		self:spot("kneR", J.legR, ANG(-(P.kR or 0), 0, 0))
+		self:spot("elbL", J.armL, ANG(P.eL or 0, 0, 0))
+		self:spot("elbR", J.armR, ANG(P.eR or 0, 0, 0))
+		-- сабля: кончик отстаёт от руки, оттого удар хлёсткий. Кулак сидит на том же суставе и крутится вместе с рукоятью
+		local tip = self.tipS or { P.wp, P.wy }
+		tip[1] += (P.wp - tip[1]) * min(1, dt * 22)
+		tip[2] += (P.wy - tip[2]) * min(1, dt * 22)
+		self.tipS = tip
+		self:spot("sword", J.elbR, ANG(0, tip[2], 0) * ANG(tip[1], 0, P.wr or 0))
+	end
+
 	function Rig:beastStep(dt, feet, speed)
 		self.walkW = (self.walkW or 0) + ((speed > 0.5 and 1 or 0) - (self.walkW or 0)) * min(1, dt * 8)
 		for _, k in { "biteT", "roarT", "dieT", "actT", "clangT", "kickT", "healT" } do
@@ -429,8 +643,8 @@ return function(Rig, tools)
 		local was = self.stamp or 0
 		MOVE[self.beast](self, dt, feet, self.walkW, self.phase, hurt, self.dieT)
 		-- тяжёлые топают: пыль под ступнёй в нижней точке шага
-		if (self.beast == "bulwark" or self.beast == "colossus") and Rig.onBeat then
-			local now = sin(self.phase * (self.beast == "bulwark" and 0.85 or 0.7))
+		if STEP[self.beast] and Rig.onBeat then
+			local now = sin(self.phase * STEP[self.beast])
 			if self.walkW > 0.5 and was * now < 0 then
 				Rig.onBeat(self, "step", self.beast == "bulwark" and 0.7 or 1.3, now > 0 and "R" or "L")
 			end

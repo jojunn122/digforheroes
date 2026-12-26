@@ -1,5 +1,5 @@
--- Бой с мировым боссом ботами. Аргументы: игроков, сила, герой, реакция (сек), сид
--- Пример: lune run tests/boss.luau 3 120 Bozzo 0.25 1
+-- Бой с мировым боссом ботами. Аргументы: игроков, сила, герой, реакция (сек), сид, босс (morrow | colossus)
+-- Пример: lune run tests/boss.luau 3 120 Bozzo 0.25 1 morrow
 -- Бот видит красные зоны с задержкой реакции и бежит из них со скоростью игрока, остальное время бьёт босса.
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
@@ -24,12 +24,14 @@ local bots, now = {}, 0
 local deaths, hits, rewards = 0, 0, {}
 local maxHp = math.floor(100 + 12 * (hero.rarity - 1)) * 1.4 -- уровень и реликвия на здоровье
 local wb, bossMax
+local casts, hurtBy = {}, {}
 local function flat(v) return V3.new(v.X, 0, v.Z) end
+local function phaseNow() return wb.rage and 4 or wb.phase or 1 end
 wb = WB.new({
 	pos = function(k) return k.alive and k.pos or nil end,
 	send = function(k, kind, a, b, c, d, e, f)
-		if kind == "dCast" then table.insert(k.zones, { shapes = b, seen = now + REACT, at = now + f }) end
-		if kind == "dHp" then k.hp = a; if c > 0 then hits += 1 end end
+		if kind == "dCast" then casts[d] = (casts[d] or 0) + (e ~= "" and 1 or 0); table.insert(k.zones, { shapes = b, seen = math.max(now + REACT, d == "king_aura" and now + f - 1.05 + REACT or 0), at = now + f }) end -- дальние волны воли клиент показывает за 1.05 с
+		if kind == "dHp" then k.hp = a; if c > 0 then hits += 1; hurtBy[phaseNow()] = (hurtBy[phaseNow()] or 0) + 1 end end
 	end,
 	sendPos = function() end,
 	push = function(k, v) k.pos = k.pos + flat(v) * 0.35 end,
@@ -43,6 +45,7 @@ local C = wb.center
 for i = 1, N do
 	table.insert(bots, { name = "bot" .. i, pos = C + V3.new(rng:NextNumber(-20, 20), 3, B.WB.Plaza - 8), alive = true, zones = {}, cd = { 0, 0, 0, 0 }, hitAt = 0 })
 end
+wb:spawnNow(process.args[6] or "morrow")
 wb.timer = 1
 for _, k in bots do assert(wb:join(k), "join") end
 local done, startAt
@@ -76,7 +79,7 @@ while now < LIMIT and not done do
 			local want
 			if danger then
 				local best, bd
-				for a = 0, 15 do for _, r in { 5, 10, 16, 24, 34 } do
+				for a = 0, 15 do for _, r in { 5, 10, 16, 24, 34, 48, 64 } do
 					local q = onPlaza(k.pos + V3.new(math.cos(a / 8 * math.pi) * r, 0, math.sin(a / 8 * math.pi) * r))
 					local safe = true
 					for _, z in k.zones do if z.seen <= now and Sh.hits(z.shapes, q, 2, true) then safe = false break end end
@@ -121,4 +124,9 @@ print(string.format("players %d power %d hero %s react %.2f | %s in %.0fs (%.1f 
 	N, POWER, HERO, REACT, done and "KILLED" or "NOT KILLED", fight, fight / 60, deaths, hits, bossMax or 0))
 for _, r in rewards do print(string.format("  %s share %.0f%% survived %s reward %d (world 1)", r[1], r[2] * 100, tostring(r[3]), r[4])) end
 if wb.boss then print(string.format("  boss hp left %.0f%% phase %d", wb.boss.hp / wb.boss.max * 100, wb.phase)) end
+local list = {}
+for k, n in casts do table.insert(list, k .. " " .. n) end
+table.sort(list)
+print("  casts: " .. table.concat(list, ", "))
+print("  hits by phase 1, 2, 3, rage:", hurtBy[1] or 0, hurtBy[2] or 0, hurtBy[3] or 0, hurtBy[4] or 0)
 for e in E.errors do print("ERR", e) end

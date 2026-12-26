@@ -89,7 +89,8 @@ do
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxBall = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
 	EFFECTS.FxSlag = true
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
-	EFFECTS.FxVolcano = true
+	EFFECTS.FxVolcano, EFFECTS.FxKing = true, true
+	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -186,9 +187,16 @@ end
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
 if Rig.Beasts[HERO] then
-	-- моб: gunner rifle saber bulwark surgeon crab colossus. Своя стихия: EL=имя
+	-- моб: gunner rifle saber bulwark surgeon crab colossus morrow mate. Своя стихия: EL=имя
 	local soldier = Rig.Beasts[HERO] and E.req(S.Foes).List[HERO]
 	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], elite = process.env.ELITE ~= nil, [soldier and "x" or HERO] = true, hair = "none", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
+	if HERO == "morrow" then
+		-- мировой босс: цвет лезвия по фазе, PHASE=1..4 (4: ярость)
+		hero = { look = { beast = HERO, mesh = "MorrowMesh" }, element = "boss", skills = {} }
+		Heroes.Elements.boss = {}
+		for i, c in E.req(S.Balance).WBById.morrow.colors[tonumber(process.env.PHASE) or 1] do Heroes.Elements.boss[i] = C3.fromHex(c) end
+	end
+	if HERO == "mate" then hero.look = { beast = HERO, mesh = "MateMesh" } end
 	Rig.loadMesh(Rig.Beasts[HERO])
 end
 for _, n in E.req(S.Npcs).List do if n.id == HERO then hero = { look = n.look, element = next(Heroes.Elements), skills = {} } end end
@@ -205,7 +213,7 @@ if E.body then
 end
 local base = V3.new(0, 1000, 0)
 local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
-local SIZE = E.body and 1 or tonumber(process.env.SIZE) or hero.size or 1
+local SIZE = E.body and 1 or tonumber(process.env.SIZE) or WHAT == "boss" and 6 or hero.size or 1
 if WHAT ~= "scene" then
 	if process.env.PICK then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.pick = true end
 	if process.env.HAT then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.hat = true end
@@ -221,7 +229,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "mine" and WHAT ~= "ui" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "mine" and WHAT ~= "ui" and WHAT ~= "boss" then buildGround() end
 -- MOBS=1: три солдата и щитоносец там, куда бьёт скилл. Нужно для ударов, которые что-то делают с мобами
 local mobs = {}
 if process.env.MOBS then
@@ -1010,6 +1018,108 @@ elseif WHAT == "aura" then
 		aura.step(t + 5, feet, 1, CF.new(base + V3.new(8.8, 1.95 + 0.12 * math.sin(t * 1.6), -1)) * CF.Angles(0.05, 0.3 * t, -0.03))
 	end)
 	aura.stop()
+elseif WHAT == "boss" then
+	-- мировой босс Morrow на своей площади, удары ставит настоящий сервер (server/Morrow). SKILL=имя из Balance.MorrowSkills | enter | phase2 | phase3 | rage | die,
+	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close, иначе глазами игрока. Герой для film.py: morrow
+	local Cr, Bal = Fx.Crimson, E.req(S.Balance)
+	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
+	local skill, at = process.env.SKILL or "cleave", tonumber(process.env.PHASE) or 1
+	local R = Bal.WB.Plaza
+	cells[0] = {}
+	local function slab(size, y, color, mat)
+		local p = E.env.Instance.new("Part")
+		p.Shape = E.env.Enum.PartType.Cylinder
+		p.Size, p.CFrame, p.Color, p.Material = V3.new(2, size * 2, size * 2), CF.new(0, y, 0) * CF.Angles(0, 0, math.pi / 2), C3.fromHex(color), mat
+		p.Parent = ground
+		return p
+	end
+	slab(420, 992, "1E5F88", E.env.Enum.Material.Glass)
+	local floor = slab(R + 10, 999, "8C8F94", E.env.Enum.Material.Slate)
+	slab(R * 0.62, 999.04, "7A7E84", E.env.Enum.Material.Slate)
+	slab(R * 0.3, 999.08, "8C8F94", E.env.Enum.Material.Slate)
+	for i = 1, 40 do
+		local a = i / 40 * math.pi * 2
+		local p = E.env.Instance.new("Part")
+		p.Size, p.CFrame, p.Color = V3.new(9, 7, 3), CF.new(math.sin(a) * (R + 10), 1003, math.cos(a) * (R + 10)) * CF.Angles(0, a, 0), C3.fromHex("5C6066"):Lerp(C3.new(), 0.1 * (i % 2))
+		p.Parent = ground
+	end
+	E.groundPart = function() return floor end
+	local me = base + V3.new(0, 0, 20)
+	local d = { center = base, mobs = {}, wb = true, phase = 1 }
+	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, -22), kind = "morrow", face = V3.new(0, 0, 1), scale = SIZE, boss = true }
+	d.mobs[1] = m
+	local wb = setmetatable({ boss = { id = 1, pos = m.pos, alive = true, max = 1e5, hp = 1e5, scale = SIZE }, center = base, R = R, phase = math.min(3, at), rage = at == 4, time = 0, fightId = 1, pending = {}, players = { me = { alive = true, hp = 100, max = 100, safe = 1e9 } }, mobs = {}, nextId = 2,
+		rng = E.Random.new(tonumber(process.env.SEED) or 3), def = Bal.WBById.morrow, state = "fight", hooks = { pos = function() return me + V3.new(0, 3, 0) end, send = function() end, push = function() end } }, WB)
+	wb.sendAll = function(_, kind, a, b, c, k, name, tele, _, o)
+		if kind == "dCast" then
+			if not process.env.NOWARN then Cr.warn(k, b, tele, o) end
+			Cr.cast(m, k, b, tele, o)
+		elseif kind == "dSpawn" then
+			local r = Rig.new({ beast = "mate", mesh = "MateMesh", hair = "none", hc = "B4562A", skin = "DDA27A", top = "C2303C", bot = "5A4638", acc = "FFCB3A" }, Heroes.Elements[hero.element], a.scale)
+			r.model.Parent = ws
+			local q = { rig = r, at = CF.lookAt(a.pos, V3.new(me.X, a.pos.Y, me.Z)) }
+			table.insert(mobs, q)
+			d.mobs[a.id] = { id = a.id, rig = r, pos = a.pos, kind = a.kind, scale = a.scale }
+		elseif kind == "wbShield" then
+			Cr.shield(a)
+		end
+	end
+	Rig.loadMesh("MateMesh")
+	cam.FieldOfView = 70
+	-- пол вокруг виден с любой высоты, поэтому камера ставится каждый кадр до рисования
+	local function place()
+		local to = V3.new(wb.boss.pos.X, base.Y, wb.boss.pos.Z)
+		m.pos = m.pos:Lerp(to, 1 - math.exp(-12 / 60))
+		local way = V3.new(me.X - m.pos.X, 0, me.Z - m.pos.Z)
+		if way.Magnitude > 1 then m.face = way.Unit end -- упал прямо на игрока: смотрит куда смотрел
+		feet = CF.lookAt(m.pos, m.pos + m.face)
+		local e, l = me + V3.new(5, 11, 25), m.pos:Lerp(me, 0.35) + V3.new(0, 15, 0)
+		if EYE == "far" then e, l = base + V3.new(34, 52, 88), base + V3.new(0, 8, -4)
+		elseif EYE == "side" then e, l = m.pos + V3.new(52, 20, 26), m.pos + V3.new(0, 16, 12)
+		elseif EYE == "top" then e, l = base + V3.new(0, 125, 40), base
+		elseif EYE == "close" then e, l = m.pos + V3.new(-16, 20, 42), m.pos + V3.new(0, 19, 0) end
+		cam.CFrame = CF.lookAt(e, l)
+	end
+	-- небо фазы, как его ставит Main.client. Светлее или темнее оно считается от мира 1
+	E.day = { 1.9, math.max(0.01, lum(E.req(S.Worlds).List[1].sky.ambient)) }
+	local function sky()
+		Fx.Cine.dawn()
+		Fx.Day.world(Cr.sky())
+		Fx.Day.step(0, nil, 0)
+	end
+	local function serve(dt)
+		wb.time += dt
+		for i = #wb.pending, 1, -1 do local q = wb.pending[i]; if q.at <= wb.time then table.remove(wb.pending, i); q.fn() end end
+	end
+	Cr.begin(d)
+	Cr.onSky = sky
+	sky()
+	place()
+	local entry = skill == "enter"
+	if entry then rig.model.Parent = ws end
+	Cr.phase(1, false, true)
+	Cr.enter(m)
+	if not entry then
+		for _ = 1, 240 do place(); tick(1 / 60) end
+		local before = tonumber(skill:match("^phase(%d)")) and tonumber(skill:match("%d")) - 1 or skill == "rage" and 3 or math.min(at, 3)
+		Cr.phase(before, at == 4, true)
+		for _ = 1, 120 do place(); tick(1 / 60) end
+		if skill:match("^phase") then Cr.phase(before + 1, false)
+		elseif skill == "rage" then Cr.phase(3, true)
+		elseif skill == "die" then rig:die(); Cr.fallen(m)
+		elseif skill ~= "stand" then
+			for i, s in Bal.MorrowSkills do
+				if s.id == skill then
+					local long = wb:cast(i, { pos = me }, math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]))
+					print("HIT " .. math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]), "long", long)
+					T1 = T1 or long + 1
+				end
+			end
+		end
+	end
+	run(T0 or 0, T1 or 4, function() serve(1 / 60); Fx.Day.step(0, nil, Fx.glow or 0); place() end)
+	print("LEFT", Fx.Forms.busy())
+	Cr.stop()
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)

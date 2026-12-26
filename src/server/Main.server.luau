@@ -421,14 +421,14 @@ boss = WorldBoss.new({
 		local id, e = current(p)
 		return id and Balance.power(id, e) or 0
 	end,
-	reward = function(player, share, n, survived)
+	reward = function(player, share, n, survived, def)
 		local p = Data.get(player)
 		if not p then
 			return
 		end
 		local coins = Balance.wbReward(p.unlocked, share, n, survived)
 		p.coins += coins
-		S2C:FireClient(player, "wbEnd", coins, math.floor(share * 100 + 0.5), survived)
+		S2C:FireClient(player, "wbEnd", coins, math.floor(share * 100 + 0.5), survived, def.id)
 		publish(player)
 	end,
 })
@@ -1128,7 +1128,7 @@ end
 -- кнопка TEST, работает только в Roblox Studio
 -- id: какой герой нужен (только для проверки в Studio), иначе случайный
 function H.test(player, s, p, what, id)
-	id = type(id) == "string" and Heroes.ById[id] and id or nil
+	id = type(id) == "string" and (Heroes.ById[id] or Balance.WBById[id]) and id or nil
 	if not RunService:IsStudio() then
 		return
 	end
@@ -1147,7 +1147,7 @@ function H.test(player, s, p, what, id)
 			p.best[i] = Config.Layers
 		end
 	elseif what == "boss" then
-		boss:spawnNow()
+		boss:spawnNow(id)
 	elseif what == "gate" and not s.dungeon and not s.wb then
 		local h = Heroes.ById[id] or Heroes.roll(rng, 5, nil, p.world)
 		startDungeon(player, { kind = "test", hero = h, y = p.best[p.world], k = -1 })

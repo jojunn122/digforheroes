@@ -243,7 +243,7 @@ return function(Rig, tools)
 		MeshKit.load(name, require(Shared[name]))
 	end
 	-- мобы (Beast.luau)
-	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", crab = "CrabMesh", colossus = "ColossusMesh" }
+	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", crab = "CrabMesh", colossus = "ColossusMesh", morrow = "MorrowMesh", mate = "MateMesh" }
 	-- модели всех героев собираем по одной, чтобы игра не замирала
 	task.spawn(function()
 		for _, h in Heroes.List do

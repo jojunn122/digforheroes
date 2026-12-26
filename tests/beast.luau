@@ -11,7 +11,8 @@ for _ = 1, 160 do E.step(0.05) end
 E.floorY = 1000
 local bad, DT = 0, 1 / 60
 local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
-local LIMIT = { colossus = 10000, crab = 1500 }
+-- Morrow на площади один, а матросов свиты не больше трёх сразу
+local LIMIT = { colossus = 10000, crab = 1500, morrow = 12000, mate = 3000 }
 local colors = { C3.fromHex("FF5A1F"), C3.fromHex("FFE08A") }
 local OLD = { crab = "crab", colossus = "colossus" } -- запасное тело, пока сетки нет. У солдат оно лежит в самой модели
 for kind, mesh in Rig.Beasts do
@@ -46,8 +47,19 @@ for kind, mesh in Rig.Beasts do
 		local ok, why = pcall(function()
 			local calm = go(0.6)
 			local walk = go(0.4, 10); go(0.5); calm = go(0.1)
-			if kind == "crab" or kind == "colossus" then
+			if kind == "crab" or kind == "colossus" or kind == "mate" then
 				rig:punch(); local hit = go(kind == "colossus" and 0.3 or 0.17); assert(diff(hit, calm) > 0.8, "no attack"); go(1)
+			elseif kind == "morrow" then
+				-- у каждого скилла своя поза: замах далеко от стойки, удар далеко от замаха
+				local n = 0
+				for name in Rig.BossActs do
+					go(1); local from = go(0.05)
+					rig:perform(name, 0.7, name == "leap" and 74 or nil)
+					local wind = go(0.5); assert(diff(wind, from) > 0.8, "no windup: " .. name)
+					local hit = go(0.3); assert(diff(hit, name == "raise" and from or wind) > 0.8, "no strike: " .. name) -- raise: сабля остаётся поднятой, бьёт гром
+					go(1.6); n += 1
+				end
+				assert(n >= 10, "few poses")
 			else
 				-- моб данжа: замах 0.7 с, потом удар. Поза в замахе и поза удара разные
 				rig:act(0.7); local wind = go(0.68)
@@ -69,7 +81,7 @@ for kind, mesh in Rig.Beasts do
 			local left = rig:die(); assert(left > 0.4, "no death"); assert(rig:die() == 0, "dies twice")
 			local dead = go(left - 0.05); assert(diff(dead, calm) > 0.9, "death does not move")
 		end)
-		check(string.format("%s %s: idle, walk, attack, pain, death (farthest %.1f)%s", kind, form, far, ok and "" or " " .. tostring(why)), ok and far < 14)
+		check(string.format("%s %s: idle, walk, attack, pain, death (farthest %.1f)%s", kind, form, far, ok and "" or " " .. tostring(why)), ok and far < (kind == "morrow" and 130 or 14))
 		rig:destroy()
 	end
 	Kit.kits[mesh] = kit

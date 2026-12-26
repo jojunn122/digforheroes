@@ -84,6 +84,13 @@ python3 tools/model/model.py look Marlow    # собрать и увидеть �
 
 В `model.json` поставь `"free": true` и свои `"joints"`: это не герой, скелет у него свой. Собирай так же: `model.py build`. Посмотреть: `KIT=ИмяMesh python3 tools/film.py Tazo sheet папка/имя --novideo`. Оживляет его `src/client/Creature.luau`. Образцы: `assets/models/wraith`, `thunder`, `snapper`, `haymaker`, `harbor`.
 
+## Мировой босс или его свита (образец: `assets/models/morrow`, `mate`)
+
+- Не герой, поэтому запасное тело без сеток включи сам: `"spare": true` в `model.json`. Поправки к отдельным брускам там же, в `simple`.
+- Пустой кулак у сустава оружия, а не у руки: тогда рукоять не отрывается от кисти ни в одной позе.
+- Босс в 6 раз больше героя, и мелочь видно: пуговицы, цепь, бахрома эполет окупаются. Предел в `tests/beast.luau` (`LIMIT`) свой у каждого.
+- Впиши модель в `Rig.Beasts` (`MeshBody`), движение в `Beast.MOVE`, смерть в `DIE`, и в `OWN`, если это не солдат.
+
 ## Когда что-то не выходит
 
 Прочитай [references/sculta.md](references/sculta.md): команды Sculta, которые нужны, её странности и грабли, на которые уже наступали. Там же, как сделать герою своё оружие, стойку, удар ЛКМ и позы скиллов.

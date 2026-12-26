@@ -1157,9 +1157,9 @@ end
 -------------------------------------------------------------------------------
 if RunService:IsStudio() then
 	-- видно только в Studio: быстро проверить игру
-	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST 🐙", "boss" } } do
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST 🐙", "boss", "colossus" }, { "TEST ⚓", "boss", "morrow" } } do
 		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -20 - i * 42), off(100, 36), 16, function()
-			send("test", t[2])
+			send("test", t[2], t[3])
 		end)
 	end
 end

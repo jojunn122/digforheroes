@@ -81,12 +81,12 @@ return function(Fx)
 		end
 	end
 
-	-- мир: { clock, ambient, haze, density } из Worlds. el: цвета стихии, если это данж
+	-- мир: { clock, ambient, haze, density } из Worlds. Мировой босс даёт своё небо: ещё sun (сила солнца) и thick (насколько густо дымка закрашивает небо)
 	function Day.world(sky)
 		claim()
 		local even = Day.level(sky.ambient, EVEN, 0.35)
 		place = {
-			clock = sky.clock, sun = SUN, ambient = sky.ambient, haze = sky.haze, density = sky.density,
+			clock = sky.clock, sun = sky.sun or SUN, ambient = sky.ambient, haze = sky.haze, density = sky.density, thick = sky.thick,
 			cave = { sun = 0, ambient = even, haze = Day.level(sky.haze, 0.16), density = 0.16 },
 		}
 	end
@@ -111,6 +111,7 @@ return function(Fx)
 		base.ambient = place.ambient:Lerp(q.ambient, k)
 		base.outdoor = base.ambient
 		base.color = place.haze:Lerp(q.haze, k)
+		base.haze = (place.thick or 0) * (1 - k)
 		base.decay = base.color
 		if Lighting.ClockTime ~= place.clock then
 			Lighting.ClockTime = place.clock

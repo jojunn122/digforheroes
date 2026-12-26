@@ -2895,3 +2895,144 @@ shatter("A", 77)
 flush("FxWebAMesh", "воздух, разбитый кулаком Hodrek: сеть трещин и куски стекла между ними")
 shatter("B", 91)
 flush("FxWebBMesh", "воздух, разбитый кулаком Hodrek: второй рисунок")
+
+
+# ============================================================= MORROW, THE CRIMSON KING: чёрные молнии с горящим краем, режущая волна сабли, его галеон
+# thorn1..3: осколок чёрной молнии вдоль +Y от 0 до 1, плоский, лицом к -Z и +Z. thornrim: тот же осколок шире и тоньше, из-под чёрного виден горящий край
+def thorn(k, seed, kinks, spurs):
+    rnd = random.Random(seed)
+    path = [(0.0, 0.0)]
+    for i in range(kinks):
+        u = (i + 1) / (kinks + 1)
+        x = (0.075 if i % 2 else -0.075) * rnd.uniform(0.7, 1.35)
+        path += [(x, u - 0.045), (x - (0.15 if i % 2 else -0.15) * rnd.uniform(0.5, 0.9), u + 0.03)]
+    path.append((0.0, 1.0))
+    fat = lambda u: 0.088 * sin(PI * min(1, max(0, u)) ** 0.72) ** 0.8 * (1 - 0.35 * u)
+    def body(line, grow, z, wide):
+        n = len(line)
+        rows = []
+        for i, (x, y) in enumerate(line):
+            p, q = line[max(0, i - 1)], line[min(n - 1, i + 1)]
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            l = math.hypot(dx, dy)
+            nx, ny = dy / l, -dx / l
+            tip = i in (0, n - 1)
+            w = 0.002 if tip else wide(i / (n - 1), y) + grow
+            y += (-1 if i == 0 else 1) * grow * 1.5 if tip else 0
+            d = 0.002 if tip else z
+            rows.append([(x - nx * w, y - ny * w, -d), (x + nx * w, y + ny * w, -d), (x + nx * w, y + ny * w, d), (x - nx * w, y - ny * w, d)])
+        return skin(rows)
+    lines = [(path, lambda u, y: fat(y))]
+    for at_, side, up in spurs:         # отростки из изломов
+        x, y = path[at_]
+        lines.append(([(x, y - 0.02), (x + side * 0.09, y + up * 0.4), (x + side * 0.07, y + up * 0.55), (x + side * 0.2, y + up)], lambda u, y: 0.026 * (1 - u * 0.7)))
+    core, rim = [], []
+    for line, wide in lines:
+        core += body(line, 0, 0.05, wide)
+        rim += body(line, 0.026, 0.022, wide)
+    seg = lambda w: [(p[0], p[1], 0, q[0], q[1], 0, w * (1.2 if 0.15 < p[1] < 0.6 else 0.7), 0.05) for p, q in zip(path[::2], path[2::2] + [path[-1]]) if q[1] - p[1] > 0.02]
+    add(f"thorn{k}", core, simple=seg(0.13))
+    add(f"thornrim{k}", rim, simple=[(*q[:7], 0.03) for q in seg(0.2)])
+
+
+thorn(1, 3, 3, [(2, 1, 0.2), (5, -1, 0.16)])
+thorn(2, 8, 4, [(3, 1, 0.18), (4, -1, 0.2)])
+thorn(3, 21, 2, [(1, -1, 0.24), (4, 1, 0.2)])
+
+
+# slash1: режущая волна сабли, дуга летит в -Z (как crescent), задний край рваный. slashrim1: её горящий край с зубцами, как у лезвия
+arc = lambda a, r, y: (sin(a) * r, y, 0.45 - cos(a) * r)     # как at у crescent
+
+
+def slashform():
+    n, spread = 34, 1.62
+    rnd = random.Random(9)
+    rag = [rnd.uniform(0.0, 0.16) if i % 2 else rnd.uniform(0.3, 0.75) for i in range(n + 1)]
+    def body(out_, in_, z):
+        rows = []
+        for i in range(n + 1):
+            u = i / n
+            a = (u - 0.5) * 2 * spread
+            b = max(0.0, 1 - abs(2 * u - 1) ** 2.4) ** 0.8
+            w = 0.36 * b * (1 - 0.55 * rag[i])
+            ro, ri = 1 + out_(i) * min(1, b * 3), 1 - w - in_ * min(1, b * 3)
+            if i in (0, n):
+                rows.append([arc(a, 1, 0)] * 4)
+            else:
+                rows.append([arc(a, ro, 0), arc(a, (ro + ri) / 2, z * b ** 0.5), arc(a, ri, 0), arc(a, (ro + ri) / 2, -z * b ** 0.5)])
+        return skin(rows, caps=False)
+    seg = lambda w, h, o: [(*arc((i / 7 - 0.5) * 2 * spread * 0.98, 1 - w * 0.5 + o, 0), *arc(((i + 1) / 7 - 0.5) * 2 * spread * 0.98, 1 - w * 0.5 + o, 0), w * (0.55 if i in (0, 6) else 1), h) for i in range(7)]
+    add("slash1", body(lambda i: 0.0, 0.0, 0.06), simple=seg(0.26, 0.09, 0))
+    add("slashrim1", body(lambda i: 0.085 if i % 2 else 0.025, 0.035, 0.03), simple=seg(0.36, 0.05, 0.05))
+
+
+slashform()
+
+
+# galleon1: корпус и мачты, galtrim1: золото (планширь, окна кормы, рамы портов, фонарь), galsail1: паруса. Нос к -Z, длина корпуса 1, вода на y = 0
+HULL = [(0.5, 0.115, 0.27, 0.0), (0.42, 0.13, 0.25, -0.05), (0.3, 0.14, 0.185, -0.075), (0.1, 0.15, 0.15, -0.085), (-0.12, 0.146, 0.15, -0.085), (-0.3, 0.115, 0.175, -0.07), (-0.42, 0.06, 0.215, -0.03), (-0.52, 0.008, 0.265, 0.1)]
+MASTS = ((0.24, 0.72), (-0.02, 0.86), (-0.27, 0.66))
+
+
+def beam(a, b, r0, r1, sh=0.85, k=6):
+    out = loft(lambda u: tuple(p + (q - p) * u for p, q in zip(a, b)), lambda u: r0 + (r1 - r0) * u, out=lambda u: (1, 0, 0) if abs(a[0] - b[0]) < 0.05 else (0, 0, 1), flat=1.0, n=1, k=k)
+    return [tuple((*p[:3], sh) for p in t) for t in out]
+
+
+def galleon():
+    rows = []
+    for z, w, deck, keel in HULL:
+        mid = deck * 0.45
+        ring_ = [(0, keel), (w * 0.62, keel * 0.55), (w * 1.04, mid), (w, deck), (w * 0.86, deck), (w * 0.8, deck - 0.03), (-w * 0.8, deck - 0.03), (-w * 0.86, deck), (-w, deck), (-w * 1.04, mid), (-w * 0.62, keel * 0.55)]
+        rows.append([(x, y, z, min(1, max(0.1, 0.25 + (y - keel) * 2.6))) for x, y in ring_])
+    tris = skin(rows)
+    for z, h in MASTS:
+        tris += beam((0, 0.1, z), (0.012, h, z + 0.03), 0.013, 0.006)
+        for y, w in ((h * 0.55, 0.2), (h * 0.86, 0.13)):
+            tris += beam((-w, y + 0.01, z), (w, y - 0.012, z), 0.007, 0.005)
+    tris += beam((0, 0.24, -0.46), (0, 0.4, -0.76), 0.013, 0.004)
+    add("galleon1", tris, "Fog", [(0, 0.08, 0.5, 0, 0.08, -0.4, 0.28, 0.2), (0, 0.22, -0.4, 0, 0.36, -0.74, 0.03, 0.03), (0, 0.1, 0.24, 0, 0.72, 0.24, 0.03, 0.03), (0, 0.1, -0.02, 0, 0.86, -0.02, 0.03, 0.03), (0, 0.1, -0.27, 0, 0.66, -0.27, 0.03, 0.03)])
+    gold = []
+    for s in (-1, 1):
+        for (z0, w0, d0, _), (z1, w1, d1, _) in zip(HULL, HULL[1:]):
+            gold += beam((s * w0 * 0.97, d0 + 0.008, z0), (s * w1 * 0.97, d1 + 0.008, z1), 0.012, 0.012, 0.95, 4)
+        for i in range(5):              # рамы пушечных портов
+            z = 0.32 - i * 0.14
+            w = 0.146 if i > 0 else 0.142
+            gold += tris_of([[(s * (w + 0.004) + x * 0.012, 0.075 + y * 0.022, z + q * 0.024, 0.8) for x, y, q in f] for f in box3(-1, 1, -1, 1, -1, 1)])
+    for x in (-0.07, 0, 0.07):          # окна кормы и фонарь
+        gold += tris_of([[(x + a * 0.024, 0.18 + y * 0.03, 0.503 + q * 0.01, 1) for a, y, q in f] for f in box3(-1, 1, -1, 1, -1, 1)])
+    gold += tris_of([[(a * 0.03, 0.3 + y * 0.08, 0.5 + q * 0.03, 1) for a, y, q in f] for f in box3(-1, 1, 0, 1, -1, 1)])
+    add("galtrim1", gold, "Fog", [(s * 0.14, 0.19, 0.5, s * 0.14, 0.19, -0.3, 0.02, 0.03) for s in (-1, 1)] + [(0, 0.3, 0.5, 0, 0.4, 0.5, 0.06, 0.06)])
+
+
+def galsail():
+    rnd = random.Random(12)
+    tris, seg = [], []
+    for z, h in MASTS:
+        for top, low, w0, w1 in ((h * 0.55, h * 0.24, 0.185, 0.21), (h * 0.86, h * 0.6, 0.115, 0.16)):
+            n, m = 8, 4
+            grid = []
+            for i in range(m + 1):
+                v = i / m
+                row = []
+                for j in range(n + 1):
+                    u = j / n
+                    y = top + (low - top) * v - (rnd.uniform(0, 0.03) if i == m else 0) + 0.03 * sin(u * PI) * v
+                    x = (2 * u - 1) * (w0 + (w1 - w0) * v)
+                    row.append((x, y, z - 0.02 - 0.085 * sin(u * PI) * sin(min(1, v * 1.15) * PI * 0.62), 1 - 0.65 * v * (0.6 + 0.4 * (j % 2))))
+                grid.append(row)
+            for i in range(m):
+                for j in range(n):
+                    a, b, c, d = grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j]
+                    back = lambda p: (p[0], p[1], p[2] + 0.005, p[3])
+                    tris += [(a, b, c), (a, c, d), (back(a), back(c), back(b)), (back(a), back(d), back(c))]
+            mid = (w0 + w1) / 2
+            for s in (-0.5, 0.5):
+                seg.append((mid * s, top, z - 0.05, mid * s, low, z - 0.06, mid * 0.9, 0.01))
+    add("galsail1", tris, "Fog", seg)
+
+
+galleon()
+galsail()
+flush("FxKingMesh", "чёрная молния, режущая волна и галеон Morrow, the Crimson King")

@@ -9,6 +9,7 @@ local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.F
 KITS.FxSlag = require(Shared.FxSlagMesh)
 KITS.FxShark = require(Shared.FxSharkMesh)
 KITS.FxVolcano = require(Shared.FxVolcanoMesh)
+KITS.FxKing = require(Shared.FxKingMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do

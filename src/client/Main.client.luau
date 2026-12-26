@@ -77,7 +77,8 @@ local function ambience()
 	if state then
 		Scenery.set(state.world)
 	end
-	local key = dungeon and "d" .. dungeon.bossName or state and "w" .. state.world
+	local sky = dungeon and dungeon.wb and Fx.Crimson.live() and Fx.Crimson.sky() -- у Morrow небо темнеет с каждой фазой
+	local key = dungeon and "d" .. dungeon.bossName .. (sky and dungeon.phase .. tostring(dungeon.rage) or "") or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
 	end
@@ -85,11 +86,15 @@ local function ambience()
 	Fx.Cine.dawn() -- свет ставим от дня, а не от ночи посреди удара
 	if dungeon and not dungeon.wb then
 		Fx.Day.arena(dungeon.colors[1])
+	elseif sky then
+		Fx.Day.world(sky)
 	else
 		-- арена мирового босса: светлое морское небо первого мира
 		Fx.Day.world(Worlds.List[dungeon and 1 or state.world].sky)
 	end
 end
+
+Fx.Crimson.onSky = ambience
 
 local lamp = Instance.new("PointLight")
 lamp.Range, lamp.Brightness, lamp.Color = 38, 0.85, Color3.fromRGB(255, 243, 224)
@@ -709,6 +714,8 @@ end
 
 -------------------------------------------------------------------------------
 -- Данж
+-- матрос из команды Morrow
+local MATE = { beast = "mate", mesh = "MateMesh" }
 local FoeList, Boss = require(Shared.Foes).List, require(Shared.Foes).Boss
 -- запасное тело, пока сетки нет, лежит в самой модели. elite: видны накидка и эполеты
 local function mobLook(kind, elite)
@@ -717,10 +724,14 @@ end
 
 local function addMob(info)
 	local hero = dungeon.hero
-	local boss = info.kind == "boss" or info.kind == "colossus"
+	local boss = info.kind == "boss" or info.kind == "colossus" or info.kind == "morrow"
 	local look
 	if info.kind == "colossus" then
 		look = { beast = "colossus", mesh = "ColossusMesh", colossus = true }
+	elseif info.kind == "morrow" then
+		look = { beast = "morrow", mesh = "MorrowMesh" }
+	elseif info.kind == "mate" then
+		look = MATE
 	elseif info.kind == "crab" then
 		look = { beast = "crab", mesh = "CrabMesh", crab = true }
 	else
@@ -762,6 +773,9 @@ local function addMob(info)
 		else
 			fight()
 			Fx.addShake(1)
+			if info.kind == "morrow" then
+				return Fx.Crimson.enter(m)
+			end
 			if hero then
 				Fx.heroSound(hero.id, "summon")
 			else
@@ -810,6 +824,9 @@ local function dropMob(id, boom)
 			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * math.min(m.scale, 3) } }, dungeon.colors, "smash")
 		end
 		if boom then
+			if m.kind == "morrow" then
+				Fx.Crimson.fallen(m)
+			end
 			-- своя смерть: ещё немного видно, но в бою его уже нет
 			local left = m.rig:die()
 			if m.bar then
@@ -897,6 +914,7 @@ local function clearDungeon()
 			Ui.hide(false)
 		end
 		dungeon = nil
+		Fx.Crimson.stop()
 		Ui.dungeon(false)
 	end
 end
@@ -1076,6 +1094,7 @@ function on.dStart(info)
 			return rig
 		end)
 	else
+		dungeon.def = Balance.WBById[info.boss or "colossus"]
 		dungeon.colors = { Color3.fromHex("1FC7B6"), Color3.fromHex("FF8A7A") }
 		dungeon.bossName = (info.name or "World Boss"):upper()
 		dungeon.bossColor = Color3.fromHex("1FC7B6")
@@ -1085,6 +1104,9 @@ function on.dStart(info)
 	Ui.dungeonHp(info.hp, info.hp)
 	if info.wb then
 		Ui.dungeonWave({ text = "WORLD BOSS" })
+		if info.boss == "morrow" then
+			Fx.Crimson.begin(dungeon) -- краски и небо дальше ведёт он
+		end
 	end
 	showTarget(nil)
 end
@@ -1189,15 +1211,25 @@ function on.dPhase(phase)
 		Fx.Foes.aura(m, phase == 3 and Color3.fromRGB(255, 60, 50) or dungeon.colors[1], 2.2 * m.scale)
 	end
 end
-function on.dCast(id, shapes, element, kind, name, delay, turn)
+function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 	local d = dungeon
 	local m = d and d.mobs[id]
 	if not m then
 		return
 	end
-	Fx.warn(shapes, delay)
+	if m.kind == "morrow" then
+		Fx.Crimson.warn(kind, shapes, delay, o)
+	else
+		Fx.warn(shapes, delay)
+	end
 	if name ~= "" then
 		Fx.text(m.pos + Vector3.new(0, 6.4 * m.scale, 0), name .. "!", Heroes.Elements[element][2], 32)
+	end
+	if m.kind == "morrow" then
+		if name ~= "" then
+			Fx.sound("warn")
+		end
+		return Fx.Crimson.cast(m, kind, shapes, delay, o)
 	end
 	if #shapes == 0 then
 		return m.rig:castSkill()
@@ -1241,12 +1273,28 @@ end
 
 -- мировой босс
 local inkFrame
-function on.wbPhase(phase, rage)
+-- silent: игрок только вошёл в идущий бой, показать без рёва
+function on.wbPhase(phase, rage, silent)
 	if not dungeon or not dungeon.wb then
 		return
 	end
 	local changed = dungeon.phase ~= phase
 	dungeon.phase = phase
+	dungeon.rage = rage
+	local def = dungeon.def
+	if def and def.phases then
+		-- у босса с именами фаз: своё название на экране, рёв и цвета рисует его модуль
+		Fx.Crimson.phase(phase, rage, silent)
+		local text = rage and def.rageText or def.phases[phase]
+		Ui.dungeonWave({ text = text })
+		if dungeon.boss then
+			Ui.bossBar(dungeon.bossName, dungeon.boss.hp, dungeon.boss.max, dungeon.bossColor)
+		end
+		if not silent and (changed or rage) then
+			Ui.toast(text, dungeon.bossColor)
+		end
+		return
+	end
 	local red = Color3.fromRGB(255, 50, 40)
 	if dungeon.boss then
 		dungeon.boss.rig:setCracks(phase == 3 and red or dungeon.colors[1])
@@ -1261,9 +1309,16 @@ function on.wbPhase(phase, rage)
 		Fx.addShake(1)
 	end
 end
-function on.wbEnd(coins, share, survived)
+-- команда жива: король под куполом
+function on.wbShield(on_)
+	Fx.Crimson.shield(on_)
+	if on_ then
+		Ui.toast("Defeat his crew to break the shield!", "bad")
+	end
+end
+function on.wbEnd(coins, share, survived, id)
 	Fx.sound("win")
-	Ui.toast("CORAL COLOSSUS DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
+	Ui.toast((Balance.WBById[id or "colossus"].short:upper()) .. " DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
 end
 -- удар отбросил или подтянул игрока
 function on.push(v)

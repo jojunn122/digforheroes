@@ -236,6 +236,7 @@ local Tide = require(script.Parent.Tide)(Fx, part, tween, Blade)
 Fx.Tide = Tide
 local Quake = require(script.Parent.Quake)(Fx, part, Tide.lib)
 Fx.Quake = Quake
+Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
 Fx.Avatar = require(script.Parent.Avatar)()
 local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale }
 Fx.Bonfire = Bonfire
@@ -294,6 +295,7 @@ function Fx.step(dt)
 	Magma.step(dt)
 	Tide.step(dt)
 	Quake.step(dt)
+	Fx.Crimson.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -443,6 +445,18 @@ function Fx.warn(shapes, delay)
 		end
 		local t = delay + (s.t or 0) -- поздние волны горят дольше
 		local hold = s.till and delay + s.till or t
+		if s.safe then
+			-- опасно везде, кроме светлых кругов (Black Sky): красный пол, круги поверх него
+			local flat_ = CFrame.Angles(0, 0, math.pi / 2)
+			local p = part(Vector3.new(0.2, s.r * 2, s.r * 2), CFrame.new(s.a + Vector3.new(0, 0.15, 0)) * flat_, red, 0.78, Enum.PartType.Cylinder)
+			tween(p, t, { Transparency = 0.5 }, Enum.EasingStyle.Linear)
+			Debris:AddItem(p, t)
+			for _, q in s.safe do
+				local c = part(Vector3.new(0.24, q.r * 2, q.r * 2), CFrame.new(q.a + Vector3.new(0, 0.2, 0)) * flat_, Color3.fromRGB(255, 236, 190), 0.25, Enum.PartType.Cylinder, Enum.Material.SmoothPlastic)
+				Debris:AddItem(c, t)
+			end
+			continue
+		end
 		if s.inner then
 			-- кольцо: красные сегменты между inner и r, в центре безопасно
 			local n = Fx.kit.QUALITY < 1 and 18 or 28

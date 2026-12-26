@@ -362,7 +362,7 @@ function E.load(path)
 		local src = i.Source
 		-- в Roblox игрок всегда один и тот же объект (годится как ключ таблицы), а Lune отдаёт каждый раз новую обёртку
 		src = src:gsub('Players%.LocalPlayer', '__E.player')
-		for _, w in { 'root', 'b', 'p', 'r', 'HumanoidRootPart' } do src = src:gsub('%f[%w]' .. w .. '%.Position', w .. '.CFrame.Position') end
+		for _, w in { 'root', 'b', 'p', 'r', 'portal', 'HumanoidRootPart' } do src = src:gsub('%f[%w]' .. w .. '%.Position', w .. '.CFrame.Position') end
 		src = src:gsub('box%.Adornee = b', 'if b then box.Adornee = b end'):gsub('	tag%.Adornee = b', '	if b then tag.Adornee = b end')
 		if i.Name == 'Main' and src:find('nearestMob') then src = src:gsub('local nextHit = 0', '__E.mobPos = function(p) local m = nearestMob(p); return m and m.pos end\nlocal nextHit = 0') end
 		local f = luau.load(src, { debugName = i.Name, environment = e, injectGlobals = true })

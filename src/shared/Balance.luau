@@ -270,7 +270,7 @@ function B.maxRarity(world)
 end
 
 
--- МИРОВОЙ БОСС Coral Colossus. Урон босса считается долей от здоровья игрока, поэтому одинаково честен в любом мире.
+-- МИРОВЫЕ БОССЫ: Morrow, the Crimson King и Coral Colossus, приходят по очереди. Урон босса считается долей от здоровья игрока, поэтому одинаково честен в любом мире.
 B.WB = {
 	Center = Vector3.new(0, 1000, 2600), -- где стоит арена Ironclad Fortress
 	Plaza = 64, -- радиус площади, по которой ходит босс
@@ -324,6 +324,87 @@ B.WBSkills = {
 	{ id = "roar", name = "Colossus Roar", tele = 1.6, frac = 0.2, r = 28, push = 70 },
 }
 B.WBPhaseSkills = { 5, 10, 12 } -- фаза 1: скиллы 1-5, фаза 2: 1-10, фаза 3: все
+
+-- MORROW, THE CRIMSON KING: капитан пиратов с саблей в чёрных молниях. from: с какой фазы скилл в ходу. Рисует их client/Crimson
+B.MorrowSkills = {
+	{ id = "cleave", name = "King's Cleave", tele = 1.5, frac = 0.28, r = 7, len = 112, fan = { 1, 2, 3 }, from = 1 }, -- по линии на каждую фазу, веером
+	{ id = "crescent", name = "Returning Crescent", tele = 1.4, frac = 0.22, r = 7, len = 100, back = 0.95, turn = 0.42, from = 1 }, -- лезвие летит туда и возвращается по другой линии
+	{ id = "thunder", name = "Black Thunder", tele = 1.3, frac = 0.16, r = 7, n = 7, step = 0.22, from = 1 },
+	{ id = "rows", name = "Deck Cutter", tele = 1.8, frac = 0.24, r = 6, n = 5, gap = 24, again = 1.1, from = 1 }, -- полосы, со второй фазы следом бьют и промежутки
+	-- воля короля, его главная сила: с неё начинается каждая фаза. Волны по фазам: 3 кольца, потом 4 на всю площадь, потом туда и обратно
+	{ id = "aura", name = "King's Will", tele = 1.5, frac = 0.22, rings = { 20, 38, 56, 74 }, step = 0.85, stepMin = 0.7, from = 1 },
+	{ id = "broadside", name = "Crimson Broadside", tele = 1.5, frac = 0.2, r = 8.5, rows = 6, cols = 6, step = 0.42, from = 2 }, -- ряды ядер идут по площади, в каждом ряду дыра
+	{ id = "sky", name = "Black Sky", tele = 3.6, frac = 0.45, r = 11, n = 3, ring = 32, from = 2 }, -- опасно везде, кроме трёх лучей света
+	{ id = "crew", name = "All Hands", tele = 1.2, n = 3, life = 14, from = 2 }, -- пока команда жива, босс почти неуязвим
+	{ id = "spiral", name = "Thunder Spiral", tele = 1.2, frac = 0.16, r = 6.5, n = 9, arms = 2, step = 0.13, from = 2 },
+	{ id = "voyage", name = "Last Voyage", tele = 2.0, frac = 0.36, r = 15, push = 80, from = 3 }, -- галеон идёт через всю площадь
+	{ id = "fall", name = "Kingfall", tele = 1.9, frac = 0.34, r = 17, wave = 40, lag = 0.6, waveFrac = 0.18, from = 3 }, -- прыжок на игрока, потом кольцо
+	{ id = "cross", name = "Crossed Blades", tele = 1.5, frac = 0.24, r = 6, lag = 0.6, from = 3 },
+}
+-- какие боссы приходят через портал, по очереди. scale: рост в ростах героя, phases: названия фаз на экране, guard: сколько секунд
+-- он неуязвим, пока меняет фазу, shield: какая доля урона проходит, пока жива его команда
+B.WBBosses = {
+	{
+		id = "morrow", kind = "morrow", name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
+		phases = { "I  THE CAPTAIN'S DUEL", "II  THE BLACK BLADE", "III  THE KING'S STORM" }, rageText = "NO QUARTER",
+		colors = { { "FF2A3C", "FFE0D2" }, { "FF4A16", "FFE6B8" }, { "DE0A38", "FFC8D2" }, { "FF0A1E", "FFFFFF" } }, -- по фазам, последние для ярости
+		guard = 2.8, push = 75, shield = 0.35, crewHp = 0.007, first = "aura", every = 5, -- first: с этого скилла начинается фаза, и не реже чем раз в every ударов
+	},
+	{ id = "colossus", kind = "colossus", name = "Coral Colossus", short = "Coral Colossus", scale = B.WB.Scale, speed = B.WB.Speed, skills = B.WBSkills, hp = 1, element = "Water", count = B.WBPhaseSkills },
+}
+B.WBById = {}
+for _, b in B.WBBosses do
+	B.WBById[b.id] = b
+	-- сколько первых скиллов списка в ходу в каждой фазе
+	if not b.count then
+		b.count = { 0, 0, 0 }
+		for _, s in b.skills do
+			for phase = s.from, 3 do
+				b.count[phase] += 1
+			end
+		end
+	end
+end
+
+-- волны King's Will: { внутренний край или nil, внешний }. Второе число: пауза между волнами
+function B.willWaves(phase)
+	local s
+	for _, q in B.MorrowSkills do
+		s = q.id == "aura" and q or s
+	end
+	local list, n = {}, phase == 1 and 3 or #s.rings
+	for i = 1, n do
+		list[i] = { s.rings[i - 1], s.rings[i] }
+	end
+	if phase == 3 then
+		for i = n - 1, 1, -1 do
+			table.insert(list, { s.rings[i - 1], s.rings[i] })
+		end
+	end
+	return list, phase == 3 and s.stepMin or s.step
+end
+-- сколько секунд скилл занимает босса: следующий в связке начнётся после него, а не поверх
+function B.wbLong(s, tele, phase)
+	if s.id == "mines" then
+		return math.max(1.2, tele)
+	elseif s.id == "crescent" then
+		return tele + s.back
+	elseif s.id == "rows" then
+		return tele + (phase > 1 and s.again or 0)
+	elseif s.id == "aura" then
+		local list, step = B.willWaves(phase)
+		return tele + (#list - 1) * step
+	elseif s.id == "broadside" then
+		return tele + s.rows * s.step
+	elseif s.id == "sky" then
+		return s.tele + 0.2
+	elseif s.id == "spiral" or s.id == "thunder" then
+		return tele + s.n * s.step
+	elseif s.id == "fall" or s.id == "cross" then
+		return tele + s.lag + 0.2
+	end
+	return tele
+end
 
 function B.wbHp(players, power)
 	return B.WB.HpPerPower * math.max(B.WB.RefPower, power) * (math.max(1, players) + 1) ^ B.WB.HpScale

@@ -902,6 +902,20 @@ function S.hits(shapes, p, pad, is2d)
 			end
 			continue
 		end
+		-- safe: круги света, внутри которых не бьёт (Black Sky). Край отдан игроку: стоишь в свете, значит цел
+		if sh.safe then
+			local lit = false
+			for _, q in sh.safe do
+				local e = p - q.a
+				if Vector3.new(e.X, 0, e.Z).Magnitude <= q.r + 0.5 - pad then
+					lit = true
+					break
+				end
+			end
+			if lit then
+				continue
+			end
+		end
 		local d = dist(p, sh, is2d)
 		if d <= sh.r + pad and (not sh.inner or d >= sh.inner - pad) then
 			return true

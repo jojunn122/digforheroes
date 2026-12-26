@@ -325,7 +325,7 @@ def build(a):
                 print(f"simple: нет оболочки {name}")
     head = f"-- МОДЕЛЬ {a.name}. Файл пишет tools/model/model.py из {d.relative_to(ROOT).as_posix()}, руками не править.\n-- {{pieces}} кусков, {{tris}} треугольников. Собирает их MeshKit, надевает MeshBody."
     count, tris, size = write(dest, head, out, {j: (at, FLAT, (0, 0, 0)) for j, at in joints.items()}, {k: (p[0], p[1] if len(p) > 1 and p[1] else dark(p[0])) for k, p in paints.items()}, text)
-    print(f"{dest.name}: {count} кусков, {tris} треугольников, {size // 1000} КБ, рост {high - low:.2f}" + (f", запасных деталей {spare}" if whole else ""))
+    print(f"{dest.name}: {count} кусков, {tris} треугольников, {size // 1000} КБ, рост {high - low:.2f}" + (f", запасных деталей {spare}" if spare else ""))
 
     if getattr(a, "fat", False):
         fat = {}

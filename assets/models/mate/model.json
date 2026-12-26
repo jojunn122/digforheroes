@@ -1,0 +1,23 @@
+{
+  "spare": true,
+  "paints": {
+    "Skin":   ["DDA27A", "8C5638"],
+    "Shirt":  ["F6EFE2", "A89E92"],
+    "Stripe": ["C2303C", "5E1420"],
+    "Vest":   ["34303C", "121016"],
+    "Sash":   ["DC2230", "720C18"],
+    "SashD":  ["B01624", "5A0812"],
+    "Gold":   ["FFCB3A", "96640E", "metal"],
+    "Beard":  ["B4562A", "5C2410"],
+    "White":  ["FFFFFF", "B4B8C4"],
+    "Ink":    ["1E1618", "0C0809"],
+    "Pants":  ["5A4638", "2A1E16"],
+    "Boot":   ["3E2C24", "1A100C"],
+    "Steel":  ["C8CEDA", "6A7080", "metal"],
+    "Glow":   ["FF2A3C", "A8101E", "gem"]
+  },
+  "follow": {
+    "knot": { "of": "head", "at": [0, 0.72, 4.76], "sway": [40, 26, 0.7] },
+    "cut": { "of": "armR", "at": [-1.28, 0, 1.87] }
+  }
+}
