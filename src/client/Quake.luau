@@ -1,5 +1,5 @@
 -- СКИЛЛЫ HODREK: раздача по своим файлам.
--- airbreak: Sky.luau (удар кулаком и огромный шар), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой),
+-- airbreak: Sky.luau (удар бисенто и огромный шар), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой),
 -- tsunami: Leviathan.luau (ульта, две волны с двух сторон), её катсцена в TsunamiScene. Землю всем двигает Swell.luau, трещины в Rift.luau.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)

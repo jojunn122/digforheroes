@@ -36,12 +36,13 @@ local function dig(half, lucky, cleared, rounds)
 	return all, count / rounds
 end
 local ROUNDS = 40
-local wide, nWide = dig(4, false, 5, ROUNDS)
+local wide, nWide = dig(4, false, 5, 10) -- вся шахта большая: 48 тысяч блоков за раз
 local thin, nThin = dig(2, false, 5, ROUNDS)
 local _, nLucky = dig(2, true, 5, ROUNDS)
 local _, nHole = dig(1, false, 5, ROUNDS)
 print(string.format("gates per world: whole mine %.1f, shaft %.1f, shaft with luck %.1f, one-block hole %.1f", nWide, nThin, nLucky, nHole))
-check(nWide <= 20, "too many in the whole mine"); check(nThin >= 9 and nThin <= 14, "shaft count out of range"); check(nHole >= 5, "too few in a narrow hole")
+-- 600 слоёв (2026-12-26): данж в среднем раз в 30 м колодца
+check(nWide <= 31, "too many in the whole mine"); check(nThin >= 16 and nThin <= 23, "shaft count out of range"); check(nHole >= 9, "too few in a narrow hole")
 check(nLucky > nThin * 1.15, "luck must give more gates")
 -- редкость: средняя по третям глубины растёт
 local part = { {}, {}, {} }
@@ -56,7 +57,7 @@ for i, list in part do
 	check(high / #list > prev * 1.2, "deeper must be rarer", high / #list, prev)
 	prev = high / #list
 end
-for w = 1, 5 do for y = 1, 99 do check(B.luck(w, y) > B.luck(w, y - 1), "luck must grow with depth", w, y) end end
+for w = 1, 5 do for y = 1, Config.Layers - 1 do check(B.luck(w, y) > B.luck(w, y - 1), "luck must grow with depth", w, y) end end
 -- новичок: первый данж в середине делянки, рядом с поверхностью и Common
 local m0 = Mine.new(E.player, 8, { gateInfo = function() return 0, false end })
 local first
@@ -80,7 +81,7 @@ for rank = 1, #H.Rarities do
 	check(#shown:GetChildren() == 0, "model stayed after the world changed", rank)
 	-- вход посреди породы, вокруг никаких других
 	mine.gateYs = {}
-	for y = -6, 110, 4 do table.insert(mine.gateYs, y) end
+	for y = -6, Config.Layers + 10, 4 do table.insert(mine.gateYs, y) end
 	mine.cells[Mine.key(4, 6, 4)] = nil
 	local hero = table.clone(H.List[1]); hero.rarity = rank
 	mine.cells[Mine.key(4, 6, 4)] = { x = 4, y = 6, z = 4, k = Mine.key(4, 6, 4), hp = 1, max = 1, kind = "gate", hero = hero }

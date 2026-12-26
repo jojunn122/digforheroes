@@ -228,12 +228,17 @@ return function(Rig)
 					a, b = V(0, 0, z * 0.3), V(0, 0, -z)
 				end
 			else
+				local at
 				for i, j in self.joints do
 					if j == joint and (not part or self.parts[i].Size.Magnitude > part.Size.Magnitude) then
-						part = self.parts[i]
+						part, at = self.parts[i], self.offsets[i]
 					end
 				end
 				a, b = V(0, 0.34 * s, 0), V(0, -0.34 * s, 0)
+				if joint == "bis" and part then
+					-- весь клинок бисенто: от середины лезвия до кончика
+					a, b = self:bisEdge(at)
+				end
 				if joint:sub(1, 4) == "foot" then
 					a, b = V(0, 0, 0.55 * s), V(0, 0, -0.62 * s)
 				end

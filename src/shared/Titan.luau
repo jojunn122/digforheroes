@@ -2,7 +2,7 @@
 -- Модель «Морской император»: белый капитанский плащ, бандана с якорем, белые усы и борода, кушак, шрамы. Настоящая сетка лежит в HodrekMesh
 -- (исходник в assets/models/sea_emperor), собирает и надевает её MeshBody. Пока она не готова или выключена, тело складывается из обычных деталей (simple).
 -- Чем отличается от других моделей: у него гнутся локти и колени (суставы fore, shin, foot), а ступни сами стоят на земле.
--- Бисенто живёт отдельно от рук (сустав bis): её держат, втыкают в землю или крутят над головой.
+-- Бисенто живёт отдельно от рук (сустав bis): её держат, бьют ей, втыкают в землю или крутят над головой. Её сетка в BisentoMesh.
 -- Плащ (суставы coat*) снимается: в катсцене герой его рвёт. Низ плаща и пустые рукава качаются сами.
 return function(Rig, tools)
 	local add, S = tools.add, tools.Shapes
@@ -13,7 +13,10 @@ return function(Rig, tools)
 	local BALL, CYL = Enum.PartType.Ball, Enum.PartType.Cylinder
 	-- скелет модели: где плечи, локти, колени, пята и кончик бисенто (в единицах модели)
 	local B = require(script.Parent.HodrekMesh).build
-	local BUTT, TIP = B.butt, B.tip
+	-- бисенто отдельной сеткой (tools/model/bisento.py), прежнее из HodrekMesh не надеваем
+	local MeshKit = require(script.Parent.MeshKit)
+	local Arm = require(script.Parent.BisentoMesh).build
+	local BUTT, TIP = Arm.butt, Arm.tip
 	local GRIP = 1.12 -- от локтя до середины кулака
 	local HOLD = -0.9 -- в покое клинок развёрнут плашмя к зрителю
 	local UP = V(0, 1, 0)
@@ -214,42 +217,40 @@ return function(Rig, tools)
 			end
 			egg(self, j, V(0.1, 0.15, 0.15), CF(x * 0.95, -2.1, 0.03), GOLD, METAL)
 		end
-		-- БИСЕНТО: деревянное древко с обмоткой, золотая гарда с камнями, бирюзовый дол, светлая кромка
-		local j = "bis"
+	end
+	-- БИСЕНТО из обычных деталей: лакированное древко, шнур, золотая оправа, широкий изогнутый клинок. Профиль клинка тот же, что у сетки
+	local function simpleBis(self)
+		local j, edge = "bis", self.steelEdge
 		for k = 0, 1 do
-			add(self, j, V(0.15, 4.2, 0.15), CF(0, -0.05, 0) * ANG(0, rad(45 * k), 0), "6E3E26", { mat = M.Wood, shadow = k == 0 })
+			add(self, j, V(0.17, 4.1, 0.17), CF(0, -0.05, 0) * ANG(0, rad(45 * k), 0), "2B1A20", { mat = M.Wood, shadow = k == 0 })
 		end
-		for _, y in { -1.6, -1.15, -0.7, 0.75, 1.2, 1.65 } do
-			add(self, j, V(0.23, 0.22, 0.23), CF(0, y, 0), "96603C", LEATHER)
-		end
-		for _, y in { -BUTT + 0.12, -BUTT + 0.32, 0.2, 1.98 } do
-			egg(self, j, V(0.32, 0.26, 0.32), CF(0, y, 0), GOLD, METAL)
-		end
-		add(self, j, V(0.26, 0.42, 0.4), CF(0, 2.22, 0), GOLD, { mat = M.Metal, shadow = true })
-		add(self, j, V(0.34, 0.16, 1.1), CF(0, 2.5, 0), GOLD, METAL)
-		add(self, j, V(0.26, 0.34, 0.14), CF(0, 2.62, 0.6) * ANG(rad(24), 0, 0), GOLD, METAL)
-		add(self, j, V(0.26, 0.28, 0.14), CF(0, 2.4, -0.58) * ANG(rad(24), 0, 0), GOLD, METAL)
-		for _, x in { -0.15, 0.15 } do
-			table.insert(lit.gem, egg(self, j, V(0.12, 0.26, 0.2), CF(x, 2.24, 0), "6CF6FF", { mat = NEON }))
-		end
-		-- клинок: прямая спинка, живот впереди, кончик уходит назад
-		local N, y0, H = 8, 2.56, TIP - 2.6
-		for i = 1, N do
-			local f0, f1 = (i - 1) / N, i / N
-			local function face(f)
-				return -0.3 - 0.2 * math.sin(f * PI * 0.9) + 0.95 * math.max(0, f - 0.55) ^ 1.5
+		for _, q in { { -1.52, -0.52 }, { 0.42, 1.34 } } do
+			for k = 0, 1 do
+				add(self, j, V(0.225, q[2] - q[1], 0.225), CF(0, (q[1] + q[2]) / 2, 0) * ANG(0, rad(45 * k), 0), k == 0 and "7A2338" or "8F3046", CLOTH)
 			end
-			local function spine(f)
-				return 0.28 - 0.1 * math.sin(f * PI) + 0.42 * f ^ 3
+			for _, y in q do
+				add(self, j, V(0.08, 0.36, 0.36), CF(0, y, 0) * ANG(0, 0, rad(90)), GOLD, { shape = CYL, mat = M.Metal })
 			end
-			local f = (f0 + f1) / 2
-			local a, b = face(f), math.max(face(f) + 0.06, spine(f))
-			add(self, j, V(0.08, H / N * 1.1, b - a), CF(0, y0 + H * f, (a + b) / 2), "AFBCC8", { mat = M.Metal, shadow = true })
-			if i < N - 1 then
-				add(self, j, V(0.11, H / N * 1.1, 0.26), CF(0, y0 + H * f, (a + b) / 2 + 0.05), "3D9AA0", METAL)
-				add(self, j, V(0.13, H / N * 1.15, 0.035), CF(0, y0 + H * f, (a + b) / 2 + 0.05) * ANG(rad(i % 2 == 0 and 24 or -24), 0, 0), GOLD, METAL)
+		end
+		egg(self, j, V(0.4, 0.36, 0.4), CF(0, -BUTT + 0.16, 0), GOLD, METAL)
+		add(self, j, V(0.4, 0.34, 0.34), CF(0, 1.98, 0) * ANG(0, 0, rad(90)), GOLD, { shape = CYL, mat = M.Metal })
+		add(self, j, V(0.5, 0.1, 0.9), CF(0, 2.2, 0), GOLD, { mat = M.Metal, shadow = true })
+		add(self, j, V(0.25, 0.3, 0.5), CF(0, 2.38, 0), "C98F2C", METAL)
+		local rows = Arm.blade
+		for i = 1, #rows - 1 do
+			local a, b = rows[i], rows[i + 1]
+			-- сталь и дол тоже наклонены вдоль клинка: прямые бруски давали лесенку
+			local steel = math.max(0.05, ((a[4] - a[3]) + (b[4] - b[3])) / 2)
+			bar(self, j, V(0, a[1], (a[3] + a[4]) / 2), V(0, b[1], (b[3] + b[4]) / 2), 0.13, steel, "93A3B3", { mat = M.Metal, shadow = true })
+			if i > 1 and i < #rows - 2 then
+				local function groove(r)
+					return V(0, r[1], r[4] - (r[4] - r[2]) * 0.22)
+				end
+				bar(self, j, groove(a), groove(b), 0.14, 0.1, "4A5868", METAL)
 			end
-			table.insert(edge, bar(self, j, V(0, y0 + H * f0, face(f0)), V(0, y0 + H * f1, face(f1)), 0.06, 0.13, "EDF3F7", METAL))
+			-- закалённая кромка: полоса от границы закалки до лезвия, наклонена вместе с ним
+			local p, q = V(0, a[1], (a[2] + a[3]) / 2), V(0, b[1], (b[2] + b[3]) / 2)
+			table.insert(edge, bar(self, j, p, q, 0.07, math.max(0.05, ((a[3] - a[2]) + (b[3] - b[2])) / 2), "EDF3F7", METAL))
 		end
 	end
 
@@ -258,9 +259,14 @@ return function(Rig, tools)
 		self.lit, self.steelEdge, self.chains = { scar = {}, eye = {}, gem = {} }, {}, {}
 		self.wide, self.high = B.shoulderX - 1.4, B.shoulderY - 0.6
 		if Rig.meshReady(look) then
-			self:wear(look.mesh)
+			self:wear(look.mesh, "bis")
 		else
 			simple(self, look)
+		end
+		if Rig.meshReady(look) and MeshKit.kits.BisentoMesh then
+			self:wear("BisentoMesh")
+		else
+			simpleBis(self)
 		end
 		self.dancerOn, self.titanOn, self.heat = true, true, 0
 	end
@@ -308,8 +314,26 @@ return function(Rig, tools)
 		J.armL *= ANG(0, -(P.iL or 0), 0)
 		J.armR *= ANG(0, P.iR or 0, 0)
 		local upper = self.bare and 0.82 or B.upper
+		self.lastP = P
 		J.foreL = J.armL * CF(0, -upper * s, 0) * ANG(math.max(0, P.eL or 0), 0, 0)
 		J.foreR = J.armR * CF(0, -upper * s, 0) * ANG(math.max(0, P.eR or 0), 0, 0)
+		-- двуручный хват: левая рука сама ложится на древко (bl), на bd выше или ниже правой
+		if (P.bl or 0) > 0.01 then
+			local palm = self.bare and 0.75 or GRIP
+			local pole = self:bisAim((J.foreR * CF(0, -palm * s, 0)).Position, P)
+			local goal = (J.foreL * CF(0, -palm * s, 0)).Position:Lerp((pole * CF(0, (self.bisGrip + (P.bd or 0)) * s, 0)).Position, math.min(1, P.bl))
+			local sh, l1, l2 = J.armL.Position, upper * s, palm * s
+			local elbow, hand = reach(sh, goal, l1, l2, root.UpVector * -0.8 - root.RightVector * 0.7 + root.LookVector * -0.2)
+			local y, f = (sh - elbow).Unit, (hand - elbow).Unit
+			local z = y * f:Dot(y) - f
+			if z.Magnitude > 0.03 then
+				-- локоть гнётся вокруг оси X плеча: так его повторит и настоящая рука скина
+				z = z.Unit
+				P.eL = math.acos(math.clamp(-f:Dot(y), -1, 1))
+				J.armL = CFrame.fromMatrix(sh, y:Cross(z), y, z)
+				J.foreL = J.armL * CF(0, -upper * s, 0) * ANG(P.eL, 0, 0)
+			end
+		end
 		-- ступни не уходят под землю: колени гнутся сами
 		local ground = self.feetAt.Y
 		local knees = {}
@@ -447,6 +471,24 @@ return function(Rig, tools)
 		edge = edge.Magnitude > 0.05 and edge.Unit or V(axis.Z, 0, -axis.X).Unit
 		return CFrame.fromMatrix(hands + axis * slide * s, axis:Cross(-edge), axis, -edge)
 	end
+	-- КАК ЛЕЖИТ БИСЕНТО В РУКЕ. hand: где правый кулак. bk = 0: стоит пятой на земле, на ходу лежит наискось. bk = 1: удар, клинок смотрит
+	-- туда, куда велит поза: bp вверх (0 вперёд, PI/2 в небо), by влево, br вокруг древка (0 лезвием вниз, PI/2 лезвием влево), bs место хвата на древке
+	function Rig:bisAim(hand, P)
+		local s, walk = self.scale, self.walkW or 0
+		local flat = self.frames.root.LookVector
+		flat = V(flat.X, 0, flat.Z)
+		flat = flat.Magnitude > 0.05 and flat.Unit or V(0, 0, -1)
+		local face = CFrame.lookAt(Vector3.zero, flat)
+		local low = math.clamp(BUTT * s - (hand.Y - self.feetAt.Y), -0.4 * s, 1.9 * s) * (1 - walk)
+		local turn, grip = face * ANG(-0.05 - 0.95 * walk, 0, -0.06 - 0.12 * walk) * ANG(0, HOLD * (1 - walk), 0), -low / s
+		local k = math.clamp(P.bk or 0, 0, 1)
+		if k > 0 then
+			local blow = face * ANG(0, P.by or 0, 0) * ANG((P.bp or 0) - PI / 2, 0, 0) * ANG(0, P.br or 0, 0)
+			turn, grip = turn:Lerp(blow, k), grip + ((P.bs or 0) - grip) * k
+		end
+		self.bisGrip = grip
+		return CF(hand) * turn * CF(0, -grip * s, 0)
+	end
 	function Rig:bisStep(dt)
 		local s, J = self.scale, self.frames
 		local d = self.dancing
@@ -468,12 +510,19 @@ return function(Rig, tools)
 			J.gripR = (J.foreR * CF(0, -(self.bare and 0.75 or GRIP) * s, 0)).Position
 			J.gripL = (J.foreL * CF(0, -(self.bare and 0.75 or GRIP) * s, 0)).Position
 		end
-		-- в руке: стоит пятой на земле, на ходу лежит наискось
-		local walk = self.walkW or 0
-		local hand = J.gripR
-		local low = math.clamp(BUTT * s - (hand.Y - ground), -0.4 * s, 1.9 * s) * (1 - walk)
-		local hold = CF(hand) * face * ANG(-0.05 - 0.95 * walk, 0, -0.06 - 0.12 * walk) * CF(0, low, 0) * ANG(0, HOLD * (1 - walk), 0)
-		local goal, mode = hold, "hold"
+		local P = J.bend or {}
+		local goal, mode = self:bisAim(J.gripR, P), "hold"
+		local two = math.clamp(P.bl or 0, 0, 1)
+		if two > 0.5 and math.abs(P.bd or 0) > 0.4 then
+			-- у скина руки другой длины: доворачиваем древко так, чтобы оно прошло через обе настоящие кисти
+			local axis = (J.gripL - J.gripR) * math.sign(P.bd)
+			if axis.Magnitude > 0.3 * s and axis.Unit:Dot(goal.UpVector) > 0.8 then
+				local up = goal.UpVector:Lerp(axis.Unit, two * 0.7).Unit
+				local z = goal.LookVector * -1
+				z = (z - up * z:Dot(up)).Unit
+				goal = CFrame.fromMatrix(J.gripR - up * self.bisGrip * s, up:Cross(z), up, z)
+			end
+		end
 		if d then
 			local keys, t = d.keys, d.t
 			local pl, orb = keys.plant, keys.orbit
@@ -508,6 +557,40 @@ return function(Rig, tools)
 		return self.frames.bis and self.frames.bis * CF(0, (TIP - 2.4 + 2.4 * (f or 1)) * self.scale, -0.2 * self.scale)
 	end
 
+	-- точка на бисенто: f 0 = у гарды, 1 = кончик, середина ширины клинка
+	function Rig:bisMid(f)
+		local rows = Arm.blade
+		local x = 1 + math.clamp(f, 0, 1) * (#rows - 1)
+		local i = math.min(math.floor(x), #rows - 1)
+		local a, b, u = rows[i], rows[i + 1], x - i
+		return self.frames.bis * CF(0, (a[1] + (b[1] - a[1]) * u) * self.scale, ((a[2] + a[4]) * (1 - u) + (b[2] + b[4]) * u) / 2 * self.scale)
+	end
+	-- древко от рук до гарды и клинок двумя кусками, верхом к пяте: по их граням бегут трещины силы (Sky)
+	function Rig:bisParts()
+		local rows, s, bis = Arm.blade, self.scale, self.frames.bis
+		if not bis then
+			return {}
+		end
+		local base = Arm.base
+		local out = { { cf = bis * CF(0, (base + 0.2) / 2 * s, 0) * ANG(PI, 0, 0), s = V(0.1, (base - 0.2) / 2, 0.1) * s } }
+		local mid = math.ceil(#rows * 0.55)
+		for _, q in { { 1, mid }, { mid, #rows - 1 } } do
+			local a, b = rows[q[1]], rows[q[2]]
+			local p1, p2 = V(0, a[1], (a[2] + a[4]) / 2), V(0, b[1], (b[2] + b[4]) / 2)
+			local d = p1 - p2
+			local cf = CFrame.fromMatrix((p1 + p2) / 2, V(1, 0, 0), d.Unit)
+			table.insert(out, { cf = bis * CF(cf.Position * s) * cf.Rotation, s = V(0.09, d.Magnitude / 2, ((a[4] - a[2]) + (b[4] - b[2])) / 4) * s })
+		end
+		return out
+	end
+	-- лезвие от основания до кончика, в осях детали, которая стоит на суставе с отступом at: по нему идёт след удара
+	function Rig:bisEdge(at)
+		local rows, s = Arm.blade, self.scale
+		local p, q = rows[3], rows[#rows]
+		local inv = at:Inverse()
+		return inv * V(0, p[1] * s, p[2] * s), inv * V(0, q[1] * s, q[2] * s)
+	end
+
 	-- плащ: порвать (вернёт куски, чтобы они разлетелись), показать на скине игрока, надеть обратно
 	function Rig:coatParts()
 		local out = {}
@@ -522,6 +605,43 @@ return function(Rig, tools)
 		for _, p in self:coatParts() do
 			p.Transparency = on and 0 or 1
 		end
+	end
+
+	---------------------------------------------------------------------------
+	-- ЛКМ: рубит блоки бисенто, двумя руками. Три удара по очереди: справа налево, обратно с разворота, сверху вниз
+	function Rig:titanJab()
+		local K = tools.K
+		self.combo = (self.combo or 0) % 3 + 1
+		local n = self.combo
+		local function pose(t, ease, o)
+			o.bk, o.bl, o.heat = 1, o.bl or 1, o.heat or 0.5
+			o.bs, o.bd = o.bs or self.bare and -0.35 or 0.15, o.bd or self.bare and -1.1 or -1.4
+			return K(t, o, ease)
+		end
+		if n == 1 then
+			return {
+				anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.07, 0.7 } }, steps = { { 0.06, "L", 0.9 } }, smear = { { 0.02, 0.17, "bis", "FFFFFF", "B4DAFF", 1 } },
+				pose(0, nil, { y = -0.12, lean = 0.02, tw = -0.85, head = -0.05, aR = 0.75, oR = 0.95, eR = 0.9, sL = 0.26, sR = 0.28, lL = 0.3, lR = -0.3, bp = 0.5, by = -1.95, br = 1.1 }),
+				pose(0.07, "snap", { y = -0.36, z = -0.35, lean = 0.42, tw = 0.35, head = -0.1, aR = 1.2, oR = 0.1, eR = 0.2, sL = 0.26, sR = 0.3, lL = 0.62, lR = -0.6, bp = -0.3, by = 0, br = 1.2 }),
+				pose(0.15, "out", { y = -0.36, z = -0.35, lean = 0.46, tw = 0.95, head = -0.1, aR = 1.0, oR = -0.45, eR = 0.35, sL = 0.26, sR = 0.3, lL = 0.62, lR = -0.6, bp = -0.24, by = 1.0, br = 1.4 }),
+				pose(0.27, "slow", { y = -0.2, z = -0.15, lean = 0.22, tw = 0.8, aR = 0.95, oR = -0.35, eR = 0.75, sL = 0.26, sR = 0.28, lL = 0.4, lR = -0.4, bp = 0, by = 1.2, br = 1.5, heat = 0.3 }),
+			}
+		elseif n == 2 then
+			return {
+				anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.07, 0.7 } }, steps = { { 0.06, "R", 0.9 } }, smear = { { 0.02, 0.17, "bis", "FFFFFF", "B4DAFF", 1 } },
+				pose(0, nil, { y = -0.16, lean = 0.1, tw = 0.9, head = -0.05, aR = 1.0, oR = -0.45, eR = 0.7, sL = 0.28, sR = 0.26, lL = -0.3, lR = 0.3, bp = 0.25, by = 1.3, br = -1.3 }),
+				pose(0.07, "snap", { y = -0.34, z = -0.35, lean = 0.36, tw = -0.1, head = -0.1, aR = 1.2, oR = 0.2, eR = 0.15, sL = 0.3, sR = 0.26, lL = -0.6, lR = 0.62, bp = -0.3, by = -0.1, br = -1.4 }),
+				pose(0.15, "out", { y = -0.34, z = -0.35, lean = 0.34, tw = -0.8, head = -0.1, aR = 0.95, oR = 0.95, eR = 0.2, aL = -0.35, oL = 0.7, eL = 0.5, bl = 0, sL = 0.3, sR = 0.26, lL = -0.6, lR = 0.62, bp = -0.05, by = -1.75, br = -1.5 }),
+				pose(0.27, "slow", { y = -0.2, z = -0.15, lean = 0.16, tw = -0.7, aR = 0.8, oR = 0.85, eR = 0.6, aL = 0.1, oL = 0.6, eL = 0.8, bl = 0, sL = 0.28, sR = 0.26, lL = -0.4, lR = 0.4, bp = 0.25, by = -1.95, br = -1.5, heat = 0.3 }),
+			}
+		end
+		return {
+			anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.09, 1.1 } }, steps = { { 0.06, "R", 1.4 } }, smear = { { 0.02, 0.15, "bis", "FFFFFF", "B4DAFF", 1 } },
+			pose(0, nil, { y = 0.12, lean = -0.28, tw = -0.45, head = 0.12, aR = 2.5, oR = 0.2, eR = 0.7, sL = 0.24, sR = 0.26, lL = 0.3, lR = -0.25, kL = 0.3, bp = 1.95, by = -0.15, br = 0 }),
+			pose(0.07, "snap", { y = -0.5, z = -0.5, lean = 0.72, tw = 0.25, head = -0.05, aR = 1.05, oR = -0.1, eR = 0.1, sL = 0.28, sR = 0.3, lL = 0.8, lR = -0.75, bp = -0.36, by = 0.05, br = 0 }),
+			pose(0.16, "hold", { y = -0.54, z = -0.52, lean = 0.78, tw = 0.28, head = -0.05, aR = 1.0, oR = -0.1, eR = 0.1, sL = 0.28, sR = 0.3, lL = 0.82, lR = -0.77, bp = -0.38, by = 0.05, br = 0 }),
+			pose(0.3, "slow", { y = -0.24, z = -0.2, lean = 0.3, tw = 0.1, aR = 0.95, oR = 0.1, eR = 0.6, sL = 0.26, sR = 0.28, lL = 0.45, lR = -0.45, bp = 0.1, by = 0, br = 0, heat = 0.3 }),
+		}
 	end
 
 	---------------------------------------------------------------------------

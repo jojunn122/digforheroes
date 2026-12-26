@@ -16,7 +16,7 @@ return function(E, game, hero, keep, spot)
 		if at and (not org or V3.new(at.X - root.CFrame.X, 0, at.Z - root.CFrame.Z).Magnitude < V3.new(org.X - root.CFrame.X, 0, org.Z - root.CFrame.Z).Magnitude) then org = at end
 	end
 	root.CFrame = CF.new(org + V3.new(spot and spot[1] or 0, 4, spot and spot[2] or 0))
-	for n = 0, 60 do
+	for n = 0, 200 do -- шахта 600 м, данж в среднем раз в 30 м, а колодец узкий
 		for _, c in mine and mine.cells or {} do
 			if not made and c and c.kind == "gate" then
 				c.hero = hero

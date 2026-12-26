@@ -4,6 +4,7 @@ local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 local M, PI = Enum.Material, math.pi
 local hex = Color3.fromHex
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
+local Bisento = require(script.Parent.BisentoMesh).build
 
 return function(spike, heart)
 	local Relic, Gear = {}, {}
@@ -281,39 +282,38 @@ return function(spike, heart)
 		end
 	end
 
-	-- Hodrek: клинок бисенто, бирюза в золотой оковке
+	-- Hodrek: верх его бисенто, профиль тот же, что у самого оружия (BisentoMesh)
 	function Relic.Hodrek(b)
-		local steel, sea, gold, wood = hex("C9D6DE"), hex("0F6F76"), hex("EDB545"), hex("5B3420")
-		local at = CF(-0.35, -0.55, 0) * ANG(0, 0, -0.32)
-		-- клинок изгибается: отрезки по дуге
-		local function arc(i, out)
-			return at * CF(-3.3, 0.1, 0) * ANG(0, 0, i * 0.17) * CF(3.3 + out, 0, 0)
+		local steel, edge, gold, cord, wood = hex("93A3B3"), hex("EDF3F7"), hex("E9B24A"), hex("8F3046"), hex("2B1A20")
+		local rows, base, k = Bisento.blade, Bisento.base, 1.12
+		local at = CF(-0.62, -0.72, 0) * ANG(0, 0, -0.42)
+		-- точка клинка: высота от гарды и место поперёк (лезвие слева)
+		local function spot(y, z)
+			return V3(z * 1.25, (y - base) * k, 0)
 		end
-		for i = 0, 4 do
-			local w = 1.15 + 0.35 * math.sin((i + 0.6) / 5 * PI)
-			b.put("box", V3(w, 0.8, 0.26), arc(i, 0.12), sea, M.Metal)
-			b.put("box", V3(0.42, 0.84, 0.2), arc(i, 0.12 + w / 2 + 0.12), steel, M.Metal)
+		local function strip(p1, p2, wide, thick, color, mat)
+			local d = p2 - p1
+			b.put("box", V3(wide, d.Magnitude * 1.08, thick), at * CF((p1 + p2) / 2) * ANG(0, 0, math.atan2(-d.X, d.Y)), color, mat)
 		end
-		spike(b, arc(4.62, 0.3), 0.72, 1.35, 0.24, steel, M.Metal)
-		-- золото: обух и узор
-		for i = 0, 4 do
-			b.put("box", V3(0.17, 0.72, 0.34), arc(i, -0.44 - 0.1 * math.sin((i + 0.6) / 5 * PI)), gold, M.Metal)
-			if i > 0 then
-				b.put("box", V3(0.09, 0.62, 0.32), arc(i, 0.12) * ANG(0, 0, i % 2 == 0 and 0.55 or -0.55), gold:Lerp(WHITE, 0.25), M.Neon)
-			end
+		for i = 1, #rows - 1 do
+			local p, q = rows[i], rows[i + 1]
+			local w = ((p[4] - p[3]) + (q[4] - q[3])) / 2 * 1.25
+			strip(spot(p[1], (p[3] + p[4]) / 2), spot(q[1], (q[3] + q[4]) / 2), math.max(0.1, w), 0.24, steel, M.Metal)
+			strip(spot(p[1], (p[2] + p[3]) / 2), spot(q[1], (q[2] + q[3]) / 2), math.max(0.1, ((p[3] - p[2]) + (q[3] - q[2])) / 2 * 1.35), 0.14, edge, M.Neon)
 		end
-		-- оковка с камнем, рога, древко с кольцами
-		b.put("box", V3(1.75, 0.55, 0.62), at * CF(0, -0.55, 0), gold, M.Metal)
-		spike(b, at * CF(0.8, -0.5, 0) * ANG(0, 0, -1.15), 0.24, 0.9, 0.4, gold, M.Metal)
-		spike(b, at * CF(-0.8, -0.5, 0) * ANG(0, 0, 1.15), 0.24, 0.9, 0.4, gold, M.Metal)
-		b.put("ball", V3(0.72, 0.72, 0.72), at * CF(0, -0.6, 0.25), hex("3DF5EC"), M.Neon)
-		b.put("cyl", V3(1.7, 0.46, 0.46), at * CF(0, -1.6, 0) * ANG(0, 0, PI / 2), wood, M.Wood)
-		for k = 0, 2 do
-			flat(b, at, -1.15 - k * 0.45, 0.6, 0.14, k == 1 and gold or wood:Lerp(BLACK, 0.45), M.Metal)
+		-- гарда, муфта, древко со шнуром
+		b.put("box", V3(1.5, 0.22, 0.75), at * CF(0, -0.08, 0), gold, M.Metal)
+		b.put("cyl", V3(0.5, 0.5, 0.5), at * CF(0, -0.42, 0) * ANG(0, 0, PI / 2), gold, M.Metal)
+		b.put("cyl", V3(1.5, 0.36, 0.36), at * CF(0, -1.3, 0) * ANG(0, 0, PI / 2), wood, M.Wood)
+		b.put("cyl", V3(0.75, 0.44, 0.44), at * CF(0, -1.45, 0) * ANG(0, 0, PI / 2), cord, M.Fabric)
+		for _, y in { -1.04, -1.86 } do
+			b.put("cyl", V3(0.13, 0.52, 0.52), at * CF(0, y, 0) * ANG(0, 0, PI / 2), gold, M.Metal)
 		end
-		-- бордовая кисть
-		b.put("box", V3(0.3, 1.15, 0.2), at * CF(0.62, -1.3, 0.2) * ANG(0, 0, 0.35), hex("8E1C2C"), M.Fabric)
-		b.put("box", V3(0.24, 0.95, 0.2), at * CF(0.42, -1.35, 0.25) * ANG(0, 0, 0.12), hex("B02A3A"), M.Fabric)
+		-- дол и блик на стали
+		for i = 3, 7 do
+			local p, q = rows[i], rows[i + 1]
+			strip(spot(p[1], p[4] - 0.2), spot(q[1], q[4] - 0.2), 0.12, 0.27, hex("4A5868"), M.Metal)
+		end
 	end
 
 	-- ОБЫЧНЫЕ --------------------------------------------------------------------

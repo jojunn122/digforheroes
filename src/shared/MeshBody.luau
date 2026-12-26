@@ -18,12 +18,15 @@ return function(Rig, tools)
 
 	local FINISH = { matte = M.SmoothPlastic, metal = M.Metal, edge = M.Metal, scar = M.SmoothPlastic, eye = M.SmoothPlastic, gem = M.Neon }
 
-	-- надеть сетку. Детали, которые потом красит сама игра, попадают в self.steelEdge и self.lit
-	function Rig:wear(name)
+	-- надеть сетку. Детали, которые потом красит сама игра, попадают в self.steelEdge и self.lit. skip: сустав, который не нужен
+	function Rig:wear(name, skip)
 		local s = self.scale
 		self.lit = self.lit or { scar = {}, eye = {}, gem = {} }
 		self.steelEdge = self.steelEdge or {}
 		for _, k in MeshKit.kits[name] do
+			if k.joint == skip then
+				continue
+			end
 			local p = k.part:Clone()
 			p.Size, p.Material = k.size * s, FINISH[k.finish]
 			-- тень только у крупного: она дорогая
@@ -239,7 +242,13 @@ return function(Rig, tools)
 	function Rig.meshReady(look)
 		return look.mesh ~= nil and MeshKit.kits[look.mesh] ~= nil
 	end
+	-- оружие отдельной сеткой: без него модель не считается готовой, поэтому собираем его первым
+	local ARMS = { HodrekMesh = "BisentoMesh" }
 	function Rig.loadMesh(name)
+		local arms = ARMS[name]
+		if arms and not MeshKit.failed[arms] then
+			MeshKit.load(arms, require(Shared[arms]))
+		end
 		MeshKit.load(name, require(Shared[name]))
 	end
 	-- мобы (Beast.luau)

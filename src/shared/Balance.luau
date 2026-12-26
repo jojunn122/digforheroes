@@ -120,25 +120,32 @@ for id, list in B.HeroSkills do
 	end
 end
 
+-- общая глубина в метрах: её видно в таблице игроков
 function B.absDepth(world, y)
 	return (world - 1) * Config.Layers + y
 end
+-- ГЛУБИНА В ПРОЦЕНТАХ: 0 у поверхности, 100 у ядра. Все формулы ниже считают от неё, поэтому мир можно растянуть одним числом Config.Layers:
+-- у ядра порода такая же прочная, данжи такие же сильные и монет за весь мир столько же, просто путь длиннее
+function B.part(y)
+	return y / Config.Layers * 100
+end
 
 B.BaseHp = 40
--- Прочность растёт на 3.2% с метром, к ядру в 23 раза. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
+-- Прочность растёт на 3.2% с каждым процентом глубины, к ядру в 23 раза. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
 -- в новом мире первые метры снова идут легко, дно снова тяжёлое. WorldStep подобран под рост героя за мир (уровни, реликвии: примерно в 10 раз),
 -- поэтому поздние миры длиннее, но проходимы любым героем
 B.Growth = 1.032
 B.WorldStep = 13
 
 function B.rawHp(world, y)
-	return B.BaseHp * B.WorldStep ^ (world - 1) * B.Growth ^ y
+	return B.BaseHp * B.WorldStep ^ (world - 1) * B.Growth ^ B.part(y)
 end
 
--- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет, поэтому это чистая длина мира:
--- хочешь мир длиннее, увеличь его число. 2026-12-25 уменьшены в 1.35 раза: герой стоит весь скилл и рукой в это время не копает,
--- время копки осталось прежним. Первые ToughFrom метров первого мира обычные, к ToughFull метрам множитель полный.
-B.Tough = { 2.5, 4.4, 4.8, 7.4, 5.9 }
+-- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет: меньше число, и порода мягче, копать быстрее.
+-- 2026-12-26 мир стал в 6 раз глубже, а порода намного мягче: владелец просил копать быстро, но долго. Длину мира крути в Config.Layers.
+-- Первые ToughFrom процентов первого мира совсем мягкие (ToughTop), к ToughFull множитель полный
+B.Tough = { 0.8, 0.95, 0.75, 1.05, 1 }
+B.ToughTop = 0.5
 B.ToughFrom = 5
 B.ToughFull = 40
 
@@ -147,7 +154,7 @@ function B.tough(world, y)
 	if world > 1 then
 		return k
 	end
-	return 1 + (k - 1) * math.clamp((y - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
+	return B.ToughTop + (k - B.ToughTop) * math.clamp((B.part(y) - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
 end
 
 -- прочность блока
@@ -159,17 +166,19 @@ function B.blockHp(world, y)
 	return hp * Worlds.layerAt(world, y).hp
 end
 
--- монеты за блок: hp - его полная прочность
+-- монеты за блок: hp - его полная прочность. Блоков теперь в разы больше, поэтому за каждый платим меньше: за весь мир выходит столько же
+B.Pay = 0.5 * 100 / Config.Layers
 function B.blockCoins(hp, world, y)
-	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * 0.5))
+	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * B.Pay))
 end
 
 -- РУДА РЕДКАЯ: её надо искать. OreChance: доля блоков с рудой, OreHp: во сколько раз она прочнее породы (обычная ... самая редкая)
-B.OreChance = 0.045
+B.OreChance = 0.009
 B.OreHp = { 2, 2.4, 2.8, 3.4, 4 }
 
+-- кто собирает руду со стен, куёт за мир 2-4 реликвии, как и на 100 м (WALLS=1 у бота), поэтому и цена прежняя (B.Pay тут ни при чём)
 function B.orePrice(ore)
-	return math.ceil(B.blockCoins(B.blockHp(ore.world, ore.from), ore.world, ore.from) * ore.val)
+	return math.ceil((B.blockHp(ore.world, ore.from) / B.tough(ore.world, ore.from)) ^ 0.9 * 0.5 * ore.val)
 end
 
 -- entry = { l = уровень, s = звёзды, r = { atk = "atk1", ... } }
@@ -189,11 +198,15 @@ function B.skillDamage(id, entry, i)
 	return B.power(id, entry) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill"))
 end
 
--- СКИЛЛЫ ПРОТИВ БЛОКОВ. У редких героев скиллы огромные и ломают десятки блоков за раз, поэтому по породе они бьют слабее (доля урона по редкости).
--- По мобам и боссам урон полный, удар рукой тоже полный
-B.Dig = { 1, 1, 1, 1, 0.64, 0.29, 0.27, 0.25, 0.24 }
+-- УДАРЫ ПО БЛОКАМ. У редких героев скиллы огромные и ломают десятки блоков за раз, а порода мягкая, поэтому по породе они бьют слабее (доля урона по редкости).
+-- Dig: скиллы, Hand: удар рукой. По мобам и боссам урон полный. Без Hand редкий герой ломал бы любой блок с одного удара и пролетал мир
+B.Dig = { 1, 0.8, 0.75, 0.55, 0.4, 0.2, 0.18, 0.16, 0.15 }
+B.Hand = { 1, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.4, 0.35 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Selka = 0.52, Hodrek = 0.29 }
+B.DigHero = { Skarn = 0.6, Selka = 0.33, Hodrek = 0.12 }
+function B.handDamage(id, entry)
+	return B.power(id, entry) * B.Hand[Heroes.ById[id].rarity]
+end
 function B.digDamage(id, entry, i)
 	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity])
 end
@@ -236,7 +249,7 @@ end
 
 -- сколько силы советуем для данжа: в 10 раз больше с каждым миром
 function B.recommended(world, y)
-	return 8 * 1.0233 ^ B.absDepth(world, y)
+	return 8 * 1.0233 ^ ((world - 1) * 100 + B.part(y))
 end
 
 -- то же, но с учётом редкости босса: это число видит игрок

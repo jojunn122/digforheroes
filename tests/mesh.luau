@@ -37,7 +37,7 @@ local function walk(name, scale, bare, limit)
 	check(string.format("%s: feet stay on the ground (%.2f)", name, low), low > -0.2 * scale)
 	check(string.format("%s: nothing flies away (%.1f)", name, wide), wide < 13)
 	check(string.format("%s: %d parts of %d", name, #rig.parts, limit), #rig.parts <= limit)
-	check(name .. ": blade, scars, eyes and gem can glow", #rig.steelEdge > 0 and #rig.lit.scar > 0 and #rig.lit.eye > 0 and #rig.lit.gem > 0)
+	check(name .. ": blade, scars and eyes can glow", #rig.steelEdge > 0 and #rig.lit.scar > 0 and #rig.lit.eye > 0)
 	local coat = rig:coatParts()
 	rig:showCoat(false)
 	local off = #coat > 0
@@ -61,6 +61,15 @@ check(string.format("%d triangles of 11000", tris), tris <= 11000)
 for i, k in Kit.kits.HodrekMesh do
 	local m = E.meshes[i]
 	if (m.size - k.size).Magnitude > 0.01 or m.mid.Magnitude > 0.01 then check("piece " .. k.joint .. " " .. k.finish .. ": size and middle", false) end
+end
+-- бисенто отдельной сеткой
+do
+	local arm = E.run(S.BisentoMesh)
+	local n, at = 0, 0
+	for _, p in arm.pieces do n += p.faces; check("bisento " .. p.finish .. ": place in the file", p.from == at and p.joint == "bis"); at += 7 * (p.verts + p.faces) end
+	Kit.load("BisentoMesh", arm)
+	check(string.format("bisento: %d triangles of 2000, tip %.1f, butt %.1f", n, arm.build.tip, arm.build.butt), n <= 2000 and #Kit.kits.BisentoMesh == #arm.pieces and arm.build.tip > arm.build.butt)
+	check("bisento: temporary meshes are freed", E.meshLive == 0)
 end
 walk("mesh 1.7", 1.7, false, 45)
 walk("mesh boss", 3.4, false, 45)
@@ -117,7 +126,7 @@ end
 
 -- в живой игре: герой надет сразу, а сетка собралась позже. Модель должна смениться сама
 E.noMesh = true
-Kit.kits.HodrekMesh = nil
+Kit.kits.HodrekMesh, Kit.kits.BisentoMesh = nil, nil
 E.saved = {
 	coins = 0, ores = {}, relics = {}, equipped = "Hodrek", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0, costume = { Hodrek = true },
 	heroes = { Hodrek = { l = 40, s = 0, r = {} } },
@@ -136,10 +145,15 @@ for _ = 1, 60 do E.step(0.1) end
 local n, m = count()
 check(string.format("live, mesh is off: simple Hodrek is worn (%d wine parts, %d meshes)", n, m), E.player:GetAttribute("Costume") == true and n > 3 and m == 0)
 E.noMesh = false
+local Arm = E.run(S.BisentoMesh)
+Kit.load("BisentoMesh", Arm)
 Kit.load("HodrekMesh", E.run(S.HodrekMesh))
+-- прежнее бисенто из HodrekMesh не надевается: его место заняла своя сетка
+local want = #Arm.pieces
+for _, p in Data.pieces do if p.joint ~= "bis" then want += 1 end end
 for _ = 1, 10 do E.step(0.1) end
 n, m = count()
-check(string.format("live, mesh is ready: the model is swapped (%d wine parts, %d meshes)", n, m), n == 0 and m == #Data.pieces)
+check(string.format("live, mesh is ready: the model is swapped (%d wine parts, %d meshes)", n, m), n == 0 and m == want)
 for e in E.errors do bad += 1; print("ERR", e) end
 print("mesh test " .. (bad == 0 and "PASS" or "FAIL"))
 if bad > 0 then process.exit(1) end

@@ -742,7 +742,7 @@ local function drawWorlds()
 	local w = Worlds.List[state.world]
 	for i, l in w.layers do
 		local got = state.best[state.world] >= l.from
-		local b = button(wBody, "", l.color:Lerp(Color3.new(1, 1, 1), 0.1), off(((i - 1) % 3) * 278, 258 + math.floor((i - 1) / 3) * 88), off(270, 78), 20, function()
+		local b = button(wBody, "", l.color:Lerp(Color3.new(1, 1, 1), 0.1), off(((i - 1) % 5) * 167, 258 + math.floor((i - 1) / 5) * 88), off(159, 78), 18, function()
 			if got then
 				send("lift", i == 1 and 0 or i)
 				Ui.toggle(nil)

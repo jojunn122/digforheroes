@@ -1686,7 +1686,7 @@ function Rig:punch()
 	self.attack = 0
 	self.side = -self.side
 	self.biteT = 0
-	if self.crewOn then
+	if self.crewOn or self.titanOn then
 		self:jabStart()
 	end
 end
@@ -1703,7 +1703,7 @@ end
 -- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
 -- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
 local PI, TAU = math.pi, math.pi * 2
-local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out", "ahead", "ix", "iy", "ih" }
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out", "ahead", "ix", "iy", "ih", "bk", "bp", "by", "br", "bs", "bl", "bd" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
 local Moves = require(script.Parent.Moves)(Rig)
 -- ease: как прийти в этот кадр, смотри Moves
@@ -1936,22 +1936,17 @@ function Rig:dancerStep(dt, feet, speed)
 		base = self.staged(self, ph) -- босс ждёт на помосте (Entrances)
 	end
 	-- удар по блоку: рука вперёд, поворот плеч
-	local hit = self.crewOn and 0 or math.sin(self.attack * math.pi)
+	local own = self.crewOn or self.titanOn -- у этих ЛКМ своя (JAB в Crew и Titan)
+	local hit = own and 0 or math.sin(self.attack * math.pi)
 	local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
-	if self.crewOn then
+	if own then
 		base = self:crewJab(dt, base)
 	end
 	if hit > 0 or cast > 0 then
 		base = table.clone(base)
 		base.tw += self.side * hit * 0.45
 		base.lean += hit * 0.22
-		if self.titanOn then
-			-- правая занята бисенто: блоки бьёт левым кулаком
-			base.tw -= (1 + self.side) * hit * 0.45
-			base.aL += hit * 1.6
-			base.eL *= 1 - hit
-			base.oL *= 1 - hit
-		elseif self.side > 0 then
+		if self.side > 0 then
 			base.aR += hit * 1.9
 		else
 			base.aL += hit * 1.9

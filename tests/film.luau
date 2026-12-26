@@ -88,10 +88,11 @@ do
 	do local q = List.ById[PLAYER]; if q and q.look.mesh then FOES[q.look.mesh] = true end end
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxBall = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
 	EFFECTS.FxSlag = true
+	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	EFFECTS.FxVolcano, EFFECTS.FxKing = true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
-	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -830,7 +831,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" then
 		local x, y = ((i - 1) % cols - (cols - 1) / 2) * STEP, ((rows - 1) / 2 - (i - 1) // cols) * STEP
 		local at = CF.new(-x, 1003 + y, 0) * FACE
 		if WHAT == "ores" then
-			local layer = W.layerAt(o.world, math.min(99, o.from + 4))
+			local layer = W.layerAt(o.world, math.min(E.req(S.Config).Layers - 1, o.from + 4))
 			if not ICON then
 				local b = E.env.Instance.new("Part"); b.Size, b.CFrame, b.Color, b.Material = V3.new(6, 6, 6), at * CF.new(0, 0, -3), layer.color, layer.mat; b.Parent = shelf
 			end

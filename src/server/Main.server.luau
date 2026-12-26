@@ -554,7 +554,7 @@ function H.hit(player, s, p, k)
 		return
 	end
 	act(player, "hit", pos)
-	local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e))
+	local dmg, after = Passives.hit(player, s, id, e, Balance.handDamage(id, e))
 	local out = {}
 	s.mine:damage(c, dmg, out)
 	reward(player, out)
@@ -1326,6 +1326,10 @@ RunService.Heartbeat:Connect(function(dt)
 			if root and prof then
 				local id, e = current(prof)
 				Passives.tick(player, s, id, e, root.Position)
+			end
+			if root and not s.wb and not s.dungeon then
+				-- блоки есть только вокруг игрока
+				s.mine:look((Config.SurfaceY - root.Position.Y) / Config.Cell)
 			end
 			if root and s.wb then
 				-- упал с арены в море: обратно на площадь

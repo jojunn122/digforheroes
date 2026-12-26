@@ -781,8 +781,8 @@ return function(Rig, tools)
 	---------------------------------------------------------------------------
 	-- HODREK (Mythic): великан. Вес переходит через всё тело, свободная рука хватает воздух, огромная медленная дуга вдруг разгоняется.
 	-- Бисенто двигает bisStep в Titan: plant = воткнуто в землю, spin = крутится над головой
-	-- airbreak: отвёл левый кулак далеко назад, на нём надувается шар, и прямой удар всем телом. Пока шар катится (e), давит рукой вперёд и дрожит от усилия, взрыв толкает его назад.
-	-- self.strikeY: наклон прицела (-1: ровно вниз), тогда бьёт сверху вниз
+	-- airbreak: топнул, занёс бисенто двумя руками далеко назад, шар надувается прямо на клинке. Удар всем телом с разворота: клинок останавливается в воздухе, и воздух трескается.
+	-- Пока шар катится (e), он давит клинком вперёд и дрожит от усилия, взрыв толкает его назад. self.strikeY: наклон прицела (-1: ровно вниз), тогда рубит из-за головы вниз
 	function DANCES.airbreak(w, e, self)
 		local p = S.PlantAt
 		local e0 = w + (e or S.orbAt(26, 1))
@@ -790,39 +790,49 @@ return function(Rig, tools)
 		local function mix(a, b)
 			return a + (b - a) * dn
 		end
-		local blow = { y = mix(-0.55, -0.68), z = mix(-1.95, -0.8), lean = mix(0.56, 0.86), tw = -1.05, head = mix(0.1, -0.05), aR = -0.75, oR = 0.85, eR = 0.8, aL = mix(1.7, 1.1), oL = -0.15, eL = 0, lL = 1.1, lR = -0.95, sL = 0.22, sR = 0.3, heat = 1 }
-		local press = with(blow, { z = blow.z - 0.18, lean = blow.lean + 0.08, tw = -1.06, y = blow.y - 0.05 })
+		local far = self.bare and -1.1 or -1.4 -- где на древке левая рука, считая от правой
+		local function pose(o)
+			o.bk, o.bl, o.bs, o.bd = o.bk or 1, o.bl or 1, self.bare and -0.2 or o.bs or 0.75, far
+			return o
+		end
+		local coil = pose({ y = mix(-0.58, -0.3), z = 0.55, lean = mix(-0.16, -0.42), tw = mix(-1.32, -0.75), head = 0.04, aR = mix(0.55, 2.75), oR = mix(1.15, 0.15), eR = mix(0.85, 0.75), aL = 1.0, oL = -0.3, eL = 0.6, lL = 0.72, lR = -0.6, kR = 0.4, sL = 0.3, sR = 0.36, bp = mix(0.42, 2.25), by = mix(-2.45, -0.35), br = mix(1.2, 0), heat = 1 })
+		local blow = pose({ y = mix(-0.55, -0.66), z = mix(-1.0, -0.7), lean = mix(0.5, 0.88), tw = mix(0.72, 0.3), head = mix(0.08, -0.08), aR = mix(1.42, 1.0), oR = -0.12, eR = 0.05, aL = 1.2, oL = 0, eL = 0.3, lL = 1.1, lR = -0.95, sL = 0.24, sR = 0.3, bp = mix(0.02, -0.85), by = 0.04, br = mix(1.3, 0), heat = 1 })
+		local press = with(blow, { z = blow.z - 0.2, lean = blow.lean + 0.08, tw = blow.tw + 0.08, y = blow.y - 0.05, by = 0.12 })
 		return dance({
-			chain = "arm", hit = w, tool = "fistL", free = w + 0.55, plant = { p, e0 + 0.7 }, hits = { { p, 0.06, 0.6 }, { w, 0.12, 2 }, { e0, 0.1, 1.2 } }, steps = { { p, "R", 1.2 }, { w - 0.02, "L", 2.2 } },
-			smear = { { w - 0.05, w + 0.05, "fistL", "FFFFFF", "D6FFFA", 1.4 } },
+			chain = "arm", hit = w, tool = "bis", free = w + 0.55, hits = { { p, 0.06, 0.6 }, { w, 0.12, 2 }, { e0, 0.1, 1.2 } }, steps = { { p, "R", 1.6 }, { w - 0.02, "L", 2.2 } },
+			smear = { { w - 0.1, w + 0.05, "bis", "FFFFFF", "C9D2FF", 1 } },
 			flow = function(P, t)
-				-- дрожит от силы: на замахе всё сильнее, пока шар катится, держит его рукой
-				local on = 0.5 * math.clamp((t - p - 0.1) / (w - p - 0.15), 0, 1) * (t < w - 0.03 and 1 or 0)
+				-- дрожит от силы: на замахе всё сильнее, пока шар катится, держит его клинком
+				local on = 0.5 * math.clamp((t - p - 0.1) / (w - p - 0.15), 0, 1) * (t < w - 0.08 and 1 or 0)
 				if t > w + 0.05 and t < e0 then
 					on = 0.8 * math.min(1, (t - w - 0.05) / 0.08)
 				end
 				if on > 0 then
-					P.aL += 0.035 * on * math.sin(t * 83)
-					P.oL += 0.03 * on * math.sin(t * 97 + 1)
+					P.aR += 0.03 * on * math.sin(t * 83)
+					P.oR += 0.025 * on * math.sin(t * 97 + 1)
 					P.tw += 0.014 * on * math.sin(t * 71 + 2)
 					P.head += 0.02 * on * math.sin(t * 89)
+					P.bp += 0.02 * on * math.sin(t * 101 + 2)
+					P.by += 0.02 * on * math.sin(t * 79)
 				end
 			end,
 		}, {
 			K(0, stand(self)),
-			K(p - 0.1, { y = 0.12, lean = -0.2, tw = 0.35, head = 0.1, aR = 2.2, oR = 0.35, eR = 0.7, aL = 0.5, oL = 0.4, eL = 0.8, lL = 0.25, lR = -0.2, sL = 0.25, sR = 0.3, heat = 0.6 }),
-			K(p, { y = -0.45, lean = 0.38, tw = 0.1, head = -0.1, aR = 1.0, oR = 0.45, eR = 0.25, aL = 0.5, oL = 0.6, eL = 1.1, lL = 0.45, lR = -0.4, sL = 0.3, sR = 0.34, heat = 0.8 }, "snap"),
-			-- кулак уходит далеко назад и вниз, корпус скручивается за ним
-			K(w - 0.28, { y = -0.5, z = 0.6, lean = -0.12, tw = 0.95, head = -0.06, aR = 1.2, oR = 0.35, eR = 0.45, aL = -0.75, oL = 0.72, eL = 1.85, lL = 0.7, lR = -0.6, kR = 0.4, sL = 0.3, sR = 0.34, heat = 1 }),
-			K(w - 0.08, { y = -0.58, z = 0.82, lean = -0.22, tw = 1.22, head = 0.02, aR = 1.2, oR = 0.35, eR = 0.45, aL = -1.0, oL = 0.76, eL = 2.05, lL = 0.75, lR = -0.63, kR = 0.46, sL = 0.3, sR = 0.34, heat = 1 }),
+			-- поднял ногу и подхватил древко второй рукой
+			K(p - 0.1, pose({ y = 0.1, lean = -0.16, tw = -0.15, head = 0.06, aR = 1.25, oR = 0.35, eR = 0.85, aL = 1.0, oL = 0.1, eL = 0.8, lL = 0.05, lR = 0.95, kR = 1.3, sL = 0.22, sR = 0.3, bp = 1.35, by = -0.5, br = 0.4, heat = 0.6 })),
+			-- топнул так, что лопнула земля
+			K(p, pose({ y = -0.46, lean = 0.3, tw = -0.45, head = -0.1, aR = 1.0, oR = 0.65, eR = 0.8, aL = 1.0, oL = 0, eL = 0.8, lL = 0.4, lR = -0.3, sL = 0.3, sR = 0.42, bp = 1.0, by = -1.1, br = 0.8, heat = 0.8 }), "snap"),
+			-- клинок уходит далеко назад, корпус скручивается за ним
+			K(w - 0.3, with(coil, { y = coil.y + 0.08, lean = coil.lean + 0.1, tw = coil.tw + 0.26, by = coil.by + mix(0.35, 0), bp = coil.bp - mix(0, 0.35) })),
+			K(w - 0.1, coil),
 			K(w, blow, "snap"),
-			K(w + 0.14, with(blow, { tw = -1.0, lean = blow.lean + 0.04 })),
+			K(w + 0.14, with(blow, { tw = blow.tw + 0.05, lean = blow.lean + 0.04, by = 0.08 })),
 			K(e0 - 0.04, press),
 			-- взрыв: его толкнуло, но он устоял
-			K(e0 + 0.1, with(blow, { y = blow.y + 0.1, z = blow.z + mix(0.85, 0.28), lean = mix(0.02, 0.55), tw = mix(-0.55, -0.78), head = 0.24, aL = blow.aL + mix(0.5, 0.22), eL = 0.3 }), "out"),
-			K(e0 + 0.4, with(blow, { y = blow.y + 0.1, z = blow.z + mix(0.95, 0.3), lean = mix(0.18, 0.5), tw = mix(-0.6, -0.7), head = 0.12, aL = blow.aL + 0.06, eL = 0.22, heat = 0.9 })),
-			-- опускает руку и встаёт
-			K(e0 + 0.85, { y = -0.2, z = -0.25, lean = 0.04, tw = -0.25, head = 0, aR = 1.0, oR = 0.5, eR = 0.5, aL = 0.6, oL = 0.4, eL = 0.7, lL = 0.35, lR = -0.3, sL = 0.26, sR = 0.26, heat = 0.6 }),
+			K(e0 + 0.1, with(blow, { y = blow.y + 0.1, z = blow.z + mix(0.8, 0.28), lean = mix(0.04, 0.55), tw = mix(0.25, 0.1), head = 0.24, aR = blow.aR + mix(0.4, 0.25), eR = 0.3, bp = blow.bp + mix(0.55, 0.3) }), "out"),
+			K(e0 + 0.4, with(blow, { y = blow.y + 0.1, z = blow.z + mix(0.88, 0.3), lean = mix(0.18, 0.5), tw = mix(0.35, 0.15), head = 0.12, eR = 0.25, bp = blow.bp + mix(0.2, 0.12), heat = 0.9 })),
+			-- опускает клинок и встаёт
+			K(e0 + 0.85, pose({ y = -0.2, z = -0.1, lean = 0.06, tw = 0.05, aR = 0.95, oR = 0.35, eR = 0.75, aL = 0.7, oL = 0.3, eL = 0.8, lL = 0.35, lR = -0.3, sL = 0.26, sR = 0.26, bp = 0.75, by = -0.3, br = 0.5, bk = 0.8, bl = 0.4, bs = 0.4, heat = 0.6 })),
 			K(e0 + 1.4, stand(self, { heat = 0.3 }), "slow"),
 		})
 	end

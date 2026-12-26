@@ -30,6 +30,19 @@ E.sig(PL, "PlayerRemoving"):Fire(old); old.Parent = nil; E.player = nil; run(1)
 print("plots left", #game.Workspace.Plots:GetChildren(), "saved", E.saved ~= nil)
 E.join(); run(2)
 local q = Data.get(E.player); print("after", q.coins, q.rolled, q.equipped, q.heroes[id] and q.heroes[id].l, "hat", q.shop.hat, "speed", q.boosts.speed ~= nil)
+-- сохранение со старой глубиной (мир был 100 м, поля deep нет): метры пересчитываются в доли нового мира, и только один раз
+if E.saved then
+	local function again() local o = E.player; E.sig(PL, "PlayerRemoving"):Fire(o); o.Parent = nil; E.player = nil; run(1); E.join(); run(2); return Data.get(E.player) end
+	local Layers = E.req(S.Shared.Config).Layers
+	local o = E.player; E.sig(PL, "PlayerRemoving"):Fire(o); o.Parent = nil; E.player = nil; run(1)
+	E.saved.deep, E.saved.best = nil, { 50, 100, 0, 0, 0 }
+	E.join(); run(2)
+	local m = Data.get(E.player)
+	if m.best[1] ~= Layers / 2 or m.best[2] ~= Layers or m.deep ~= Layers then print("ERR old depth", m.best[1], m.best[2], m.deep) end
+	m = again()
+	if m.best[1] ~= Layers / 2 or m.best[2] ~= Layers then print("ERR depth is counted twice", m.best[1], m.best[2]) end
+	print("old save", m.best[1], m.best[2])
+end
 E.studio = false; if E.onClose then E.onClose() end
 -- падение с острова
 E.freeze = true; local r = E.player.Character:FindFirstChild("HumanoidRootPart"); r.CFrame = E.CF.new(900, 100, 0); run(0.5); print("rescued to", r.CFrame.Position)

@@ -27,7 +27,7 @@ for slot = 1, 5 do take(slot) end
 check(ws.Street:FindFirstChild("Vacant3") == nil, "vacant island stays under a player")
 
 -- столбики: что стоит над каждой точкой сетки
-local STEP, R = 2, 116 -- шаг сетки и половина числа клеток
+local STEP, R = 2, 150 -- шаг сетки и половина числа клеток
 local TOP = Layout.TOP
 local function each(roots, f)
 	for _, root in roots do
@@ -153,7 +153,7 @@ for slot = 1, 8 do
 end
 local seen, fell, far = walk(mines[1]:spawnCFrame().Position, 7.5)
 print("jumping: holes", fell, "farthest from the center", math.floor(far))
-check(fell == 0, "can jump off the map"); check(far < 225, "can get too far")
+check(fell == 0, "can jump off the map"); check(far < 285, "can get too far")
 
 -- в шахте не должно торчать ничего лишнего. Окружение всех миров, и на свободных островах тоже
 local Scenery = E.req(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Scenery)
@@ -164,7 +164,7 @@ local function inShaft(root, what)
 	local n = 0
 	each({ root }, function(p)
 		local far2 = V3.new(p.CFrame.Position.X, 0, p.CFrame.Position.Z).Magnitude
-		if far2 - p.Size.Magnitude / 2 > 220 then return end
+		if far2 - p.Size.Magnitude / 2 > 280 then return end
 		local hit
 		if p.ClassName == "MeshPart" then -- у сетки смотрим сами точки: коробка вокруг берега накрывает и шахту
 			local e = E.meshes[p:GetAttribute("Mesh")]
@@ -204,7 +204,7 @@ local function blocks(root)
 			for slot = 1, 8 do
 				local _, d = Layout.origin(slot)
 				local along = q:Dot(d)
-				if along > 30 and along < 132 and (q - d * along).Magnitude < 4 then hit = true end
+				if along > 30 and along < 164 and (q - d * along).Magnitude < 4 then hit = true end
 			end
 		end)
 		if hit then n += 1; if n < 4 then print("blocks the way:", p:GetFullName(), p.CFrame.Position) end end

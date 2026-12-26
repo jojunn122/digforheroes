@@ -4,6 +4,6 @@
 "ServerScriptService":{"$className":"ServerScriptService","Server":{"$path":"src/server"}},
 "StarterPlayer":{"$className":"StarterPlayer","$properties":{"CharacterWalkSpeed":22,"CameraMaxZoomDistance":45,"CameraMinZoomDistance":4},"StarterPlayerScripts":{"$className":"StarterPlayerScripts","Client":{"$path":"src/client"}}},
 "Lighting":{"$className":"Lighting","$properties":{"Technology":"ShadowMap","ClockTime":14,"Brightness":1.4,"Ambient":[0.5,0.5,0.55],"OutdoorAmbient":[0.5,0.5,0.55],"GlobalShadows":true}},
-"Workspace":{"$className":"Workspace","$properties":{"StreamingEnabled":false,"FallenPartsDestroyHeight":-200},
+"Workspace":{"$className":"Workspace","$properties":{"StreamingEnabled":false,"FallenPartsDestroyHeight":-3500},
  "Spawn":{"$className":"SpawnLocation","$properties":{"Position":[0,1001,0],"Size":[12,1,12],"Anchored":true,"Transparency":1,"CanCollide":false,"Neutral":true,"Duration":0}}}
 }}

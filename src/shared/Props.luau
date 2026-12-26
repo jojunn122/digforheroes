@@ -4,6 +4,7 @@
 -- Пальмы, палатки, корабль, облака и прочее сложное есть ещё и гладкими моделями из треугольников (Map*Mesh, их пишет
 -- tools/model/map_forms.py). Модели умеет ставить только клиент: Props.load, потом Props.put. Нет модели: та же вещь из деталей.
 local MeshKit = require(script.Parent.MeshKit)
+local Layout = require(script.Parent.Layout)
 local Props = { models = {}, tops = {}, ready = false }
 
 local M = Enum.Material
@@ -409,12 +410,13 @@ function Props.fire(f, cf, k)
 	return glow, core
 end
 
-function Props.camp(f, cf, k, rng)
+-- fine: куда положить сундук и бочку, если их видно только вблизи
+function Props.camp(f, cf, k, rng, fine)
 	if Props.models.tent1 then
 		Props.put(f, "tent1", cf * CF(0.6 * k, 0.2, 2.4 * k), 0.92 * k)
 		Props.fire(f, cf * CF(-3.4 * k, 0, -6.4 * k), 0.8 * k)
-		Props.chest(f, cf * CF(4.4 * k, 0, -5 * k) * A(0, -0.5, 0), 0.8 * k, true)
-		Props.barrel(f, cf * CF(-6.6 * k, 0, 0.4 * k), 0.8 * k)
+		Props.chest(fine or f, cf * CF(4.4 * k, 0, -5 * k) * A(0, -0.5, 0), 0.8 * k, true)
+		Props.barrel(fine or f, cf * CF(-6.6 * k, 0, 0.4 * k), 0.8 * k)
 		return
 	end
 	local tent = cf * CF(2 * k, 0, 1.6 * k)
@@ -740,29 +742,63 @@ function Props.obelisk(f, cf, k)
 end
 
 -------------------------------------------------------------------------------
--- ОСТРОВ ИГРОКА. spots: места по кругу { cf, big }, big: тут хватит места на что-то крупное (Layout.spots).
--- fine: папка для мелочей, на телефоне клиент её убирает
+-- причал с лодкой на берегу острова: настил уходит в воду, вокруг столбики и факелы. cf смотрит в море
+function Props.pier(f, fine, cf, k)
+	for i = 0, 3 do
+		add(f, V(6.4 - i % 2 * 0.5, 0.5, 2.9) * k, cf * CF(0, 0.16 * k, (2.6 - i * 3) * k) * A(0, (i % 2 - 0.5) * 0.04, 0), i % 2 == 0 and "A97448" or "93683B", M.WoodPlanks, SOLID)
+	end
+	for _, s in { -1, 1 } do
+		for i = 0, 2 do
+			add(i == 1 and fine or f, V(0.8, 4.6, 0.8) * k, cf * CF(s * 3.4 * k, -0.5 * k, (3.4 - i * 4.8) * k), "5A3A1E", M.Wood, SHADOW)
+		end
+		Props.torch(fine, cf * CF(s * 3.4 * k, 1.4 * k, -6.2 * k), 0.8 * k)
+	end
+	Props.rowboat(f, cf * CF(-6.4 * k, Layout.WATER + 0.2, -7 * k) * A(0, 0.35, 0), 1.1 * k)
+	Props.barrel(fine, cf * CF(2 * k, 0.4 * k, 1.6 * k), 0.8 * k)
+	Props.crate(fine, cf * CF(-2 * k, 0.4 * k, 2.2 * k) * A(0, 0.4, 0), 0.75 * k)
+end
+
+-- ОСТРОВ ИГРОКА. spots: места { cf, big | mid | pier } из Layout.spots. big: углы, туда встаёт крупное, mid: середина земли,
+-- pier: причал на дальнем берегу. fine: папка для мелочей, на телефоне и на дальних островах её не видно
 local KITS = {
 	palms = function(f, fine, s, i, rng, slot, few)
-		if s.big then
+		if s.pier then
+			Props.pier(f, fine, s.cf, 1)
+		elseif s.big then
+			-- на острове есть всё четыре: вышка, разбитый корабль, лагерь и шатёр. Углы у каждого острова свои
 			local what = ({ "tower", "wreck", "camp", "hut" })[(slot + s.big) % 4 + 1]
 			if what == "hut" then -- шатёр капитана и его золото. Без моделей: утёс
 				if Props.models.tent2 then
-					Props.put(f, "tent2", s.cf * CF(0, 0.2, 1.5), 0.62)
+					Props.put(f, "tent2", s.cf * CF(0, 0.2, 1), 0.78)
 					if few then
-						Props.chest(f, s.cf * CF(4.6, 0, -4.6), 0.8, true)
+						Props.chest(fine, s.cf * CF(5.6, 0, -5.4), 0.9, true)
 					else
-						Props.put(f, "loot1", s.cf * CF(5.6, 0, -4.6), 0.5)
+						Props.put(f, "loot1", s.cf * CF(7, 0, -5.2), 0.6)
 					end
+					Props.barrel(fine, s.cf * CF(-6.6, 0, -5), 0.9)
 				else
-					Props.cliff(f, s.cf, 0.92, rng, "A0937E", "5DAE4B")
+					Props.cliff(f, s.cf, 1.05, rng, "A0937E", "5DAE4B")
 				end
 			elseif what == "wreck" then
-				Props.wreck(f, s.cf * A(0, rad(90), 0), 0.86)
+				Props.wreck(f, s.cf * A(0, rad(90), 0), 1.05)
+				Props.crate(fine, s.cf * CF(6.4, 0, -6) * A(0, 0.6, 0), 0.9)
+				Props.barrel(fine, s.cf * CF(8.8, 0, -4.4), 0.8)
+			elseif what == "camp" then
+				Props.camp(f, s.cf, 1.1, rng, fine)
 			else
-				Props[what](f, s.cf, what == "camp" and 1 or 0.8, rng)
+				Props.tower(f, s.cf, 0.95, rng)
+				Props.crate(fine, s.cf * CF(6, 0, -4) * A(0, 0.3, 0), 0.9)
 			end
-			Props.grass(fine, s.cf, 9, few and 3 or 6, rng)
+			Props.grass(fine, s.cf, 11, few and 4 or 9, rng, 1.1)
+		elseif s.mid then -- рощица: пальма, кусты и камень
+			local crown, top = Props.palm(f, s.cf * CF(rng:NextNumber(-3, 3), 0, rng:NextNumber(0, 3)), rng:NextNumber(1.1, 1.5), rng, few)
+			Props.bush(f, s.cf * CF(3.6, 0, -2), 1.1, rng)
+			Props.bush(fine, s.cf * CF(-3.8, 0, 1.6), 0.85, rng)
+			if i % 2 == 0 then
+				Props.rocks(fine, s.cf * CF(-5.6, 0, -2.6), 0.7, rng, "9C9384")
+			end
+			Props.grass(fine, s.cf, 6.5, few and 2 or 6, rng)
+			return crown, top
 		elseif i % 3 == 0 then
 			if Props.models.bush1 then
 				Props.bush(f, s.cf, 1.25, rng)
@@ -786,12 +822,21 @@ local KITS = {
 		end
 	end,
 	kelp = function(f, fine, s, i, rng, slot)
-		if s.big then
+		if s.pier then
+			Props.pier(f, fine, s.cf, 1)
+		elseif s.big then
 			if (slot + s.big) % 2 == 0 then
-				Props.clam(f, s.cf, 1.7)
+				Props.clam(f, s.cf, 2.1)
+				Props.coral(fine, s.cf * CF(6.5, 0, 2), 1, rng, "FF6F91")
+				Props.kelp(fine, s.cf * CF(-6.5, 0, 3), 1, rng)
 			else
-				Props.cliff(f, s.cf, 0.85, rng, "B5648A", "3FB68B", M.Limestone)
+				Props.cliff(f, s.cf, 1.05, rng, "B5648A", "3FB68B", M.Limestone)
+				Props.coral(fine, s.cf * CF(-7, 0, -4), 0.9, rng, "FFA24D")
 			end
+		elseif s.mid then
+			Props.kelp(f, s.cf, rng:NextNumber(1, 1.5), rng)
+			Props.coral(f, s.cf * CF(3.4, 0, -1.6), rng:NextNumber(0.8, 1.1), rng, i % 2 == 0 and "FF8AD0" or "FFA24D")
+			Props.kelp(fine, s.cf * CF(-3.6, 0, 1.4), rng:NextNumber(0.6, 0.9), rng)
 		elseif i % 3 == 0 then
 			Props.coral(f, s.cf, rng:NextNumber(0.9, 1.3), rng, i % 2 == 0 and "FF6F91" or "FFA24D")
 		elseif i % 3 == 1 then
@@ -802,12 +847,18 @@ local KITS = {
 		end
 	end,
 	rocks = function(f, fine, s, i, rng, slot)
-		if s.big then
-			if (slot + s.big) % 3 == 0 then
-				Props.probe(f, s.cf, 1.2)
+		if s.pier then
+			Props.probe(f, s.cf * CF(0, 0, 3) * A(0, 0.6, 0), 1.3)
+		elseif s.big then
+			Props.mesa(f, s.cf, ({ 1.6, 1.25, 1.45, 1.1 })[(slot + s.big) % 4 + 1], rng)
+			Props.rocks(fine, s.cf * CF(8, 0, -5), 0.9, rng, "9C4526", M.Rock)
+		elseif s.mid then
+			if i % 2 == 0 then
+				Props.crater(f, s.cf, 4.6, "B24E2A", M.Sandstone, i % 4 == 0 and "FF7A2E" or nil)
 			else
-				Props.mesa(f, s.cf, 1.25, rng)
+				Props.rocks(f, s.cf, rng:NextNumber(1.2, 1.6), rng, "A64A28", M.Rock)
 			end
+			Props.rocks(fine, s.cf * CF(6, 0, 1), 0.6, rng, "8F3B20", M.Rock)
 		elseif i % 3 == 0 then
 			Props.crater(f, s.cf, 3.6, "B24E2A", M.Sandstone, i % 2 == 0 and "FF7A2E" or nil)
 		else
@@ -815,9 +866,18 @@ local KITS = {
 		end
 	end,
 	crystals = function(f, fine, s, i, rng, slot)
-		if s.big then
-			Props.crystal(f, s.cf, 1.7, rng, (slot + s.big) % 2 == 0 and "FF9BFF" or "8FB8FF")
-			Props.rocks(fine, s.cf * CF(-3, 0, -2), 0.7, rng, "8A90AE", M.Rock)
+		if s.big or s.pier then
+			local n = s.big or 5
+			Props.crystal(f, s.cf, s.big and 2.1 or 1.5, rng, (slot + n) % 2 == 0 and "FF9BFF" or "8FB8FF")
+			Props.crystal(fine, s.cf * CF(6.5, 0, -3), 0.8, rng, (slot + n) % 2 == 0 and "8FB8FF" or "FF9BFF")
+			Props.rocks(fine, s.cf * CF(-5, 0, -4), 0.9, rng, "8A90AE", M.Rock)
+		elseif s.mid then
+			if i % 2 == 0 then
+				Props.crater(f, s.cf, 4.8, "A6ACC8", M.Rock)
+			else
+				Props.rocks(f, s.cf, rng:NextNumber(1.1, 1.5), rng, "9AA0BE", M.Rock)
+			end
+			Props.crystal(fine, s.cf * CF(-6, 0, 1), 0.55, rng)
 		elseif i % 3 == 0 then
 			Props.crystal(f, s.cf, rng:NextNumber(0.6, 0.9), rng)
 		elseif i % 3 == 1 then
@@ -827,8 +887,14 @@ local KITS = {
 		end
 	end,
 	void = function(f, fine, s, i, rng, slot)
-		if s.big or i % 5 == 0 then
-			Props.obelisk(f, s.cf, s.big and 1.25 or 0.7)
+		if s.big or s.pier then
+			Props.obelisk(f, s.cf, s.big and 1.5 or 1.1)
+			for q = -1, 1, 2 do
+				Props.crystal(fine, s.cf * CF(q * 6, 0, -3.5), 0.7, rng, "9B6BFF", "FF5CC8")
+			end
+		elseif s.mid then
+			Props.shards(f, s.cf, rng:NextNumber(1, 1.3), rng)
+			Props.crystal(fine, s.cf * CF(4.4, 0, -1), 0.6, rng, "9B6BFF", "FF5CC8")
 		elseif i % 2 == 0 then
 			Props.shards(f, s.cf, rng:NextNumber(0.7, 1), rng)
 		else
@@ -837,14 +903,15 @@ local KITS = {
 	end,
 }
 
--- few: телефон, мелких мест втрое меньше. low: пальмы попроще (чужие острова). Возвращает список того, что качается { деталь, вокруг чего }
+-- few: телефон, мест у воды втрое меньше. low: пальмы попроще (чужие острова). Возвращает список того, что качается { деталь, вокруг чего }
 function Props.scatter(f, fine, kit, spots, slot, few, low)
 	local rng = Random.new(slot * 100 + #kit)
 	local sway = {}
 	for i, s in spots do
-		if not few or s.big or i % 3 == 2 then
-			-- места через одно целиком уходят в мелочи: без них остров не пустой
-			local crown, top = KITS[kit]((s.big or i % 2 == 0) and f or fine, fine, s, i, rng, slot, few or low)
+		local main = s.big or s.pier or s.mid
+		if not few or s.big or s.pier or s.mid and i % 2 == 1 or not main and i % 3 == 2 then
+			-- места через одно целиком уходят в мелочи, а на телефоне почти все: издалека остров и без них не пустой
+			local crown, top = KITS[kit]((s.big or s.pier or not few and i % 2 == 0) and f or fine, fine, s, i, rng, slot, few or low)
 			if crown then
 				table.insert(sway, { crown, top })
 			end

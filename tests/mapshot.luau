@@ -32,10 +32,10 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 	local o, d = Layout.origin(1)
 	local up = V3.yAxis
 	local T = {
-		top = { V3.new(0, 1610, 0.5), V3.new(0, 1000, 0), 44 },
+		top = { V3.new(0, 1780, 0.5), V3.new(0, 1000, 0), 44 },
 		wide = { V3.new(-330, 1190, 330), V3.new(0, 985, 0), 55 },
 		far = { V3.new(-120, 1060, 250), V3.new(30, 1010, -60), 70 },
-		bridge = { d * 124 + up * 1011 + V3.new(4, 0, 0), V3.new(0, 1010, 0), 70 }, -- идём с острова на площадь
+		bridge = { d * 148 + up * 1011 + V3.new(4, 0, 0), V3.new(0, 1010, 0), 70 }, -- идём с острова на площадь
 		square = { Layout.at(200, 52, 12), Layout.at(20, 40, 9), 72 },
 		inn = { Layout.at(66, 50, 11), Layout.at(0, 0, 15.5), 66 }, -- таверна целиком
 		smith = { Layout.at(212, 29.5, 7), Layout.at(209, 12, 6), 62 }, -- места NPC глазами покупателя
@@ -49,7 +49,9 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 		gate = { Layout.at(70, 34, 7), Layout.at(90, 66, 14), 80 },
 		dock = { Layout.at(170, 56, 9), Layout.at(181, 88, 6), 80 },
 		spawn = { o - d * 50 + up * 13, o + d * 6, 72 }, -- свой остров, как видит игрок
-		isle = { o + V3.new(-70, 62, 62), o + V3.new(0, -4, 0), 55 },
+		isle = { o + V3.new(-88, 74, 78), o + V3.new(0, -4, 0), 55 },
+		yard = { o + V3.new(-36, 12, -36), o + V3.new(40, 3, 34), 76 }, -- по своему острову наискосок
+		pier = { o + V3.new(34, 9, -12), o + V3.new(60, 1, 4), 76 },
 		sea = { o + d * 30 + up * 10, o + d * 300 + up * 24, 74 }, -- с острова в море
 		deck = { V3.new(3, 1012, -99), V3.new(0, 1008, 0), 80 }, -- с палубы
 		tavern = { Layout.at(39, 55, 7), Layout.at(46, 73, 5.5), 76 }, -- уголки порта
@@ -69,6 +71,10 @@ E.req(Shared.MeshKit).slice = 1e9 -- модели собираем сразу, �
 cam.CFrame = E.CF.new(0, 1030, 30)
 Scenery.set(WORLD)
 for _ = 1, 60 do E.step(0.1); Scenery.step(0.1, cam) end
+-- мелочи на островах видны только вблизи: ставим камеру туда, откуда первый вид
+local eye = eyes(WANT[1])[1]
+cam.CFrame = E.CF.new(eye.X, math.min(eye.Y, 1040), eye.Z)
+for _ = 1, 10 do E.step(0.1); Scenery.step(0.1, cam) end
 
 -- NPC за прилавками
 local Rig, Npcs = E.req(Shared.Rig), E.req(Shared.Npcs)

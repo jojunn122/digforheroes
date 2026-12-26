@@ -1,5 +1,5 @@
--- SKYBREAKER (Hodrek): бьёт кулаком по воздуху, воздух трескается, и из кулака вылетает огромный дрожащий шар. Он пашет землю, вырывает блоки и лопается там, куда смотрел курсор.
--- ready: замах, burst: удар и всё после него. Время общее с сервером, из SkillShapes: S.OrbStart шар сорвался с кулака, S.orbAt(far, доля пути) полёт, S.SkyAgain второй толчок.
+-- SKYBREAKER (Hodrek): рубит бисенто по воздуху, воздух трескается, и с клинка срывается огромный дрожащий шар. Он пашет землю, вырывает блоки и лопается там, куда смотрел курсор.
+-- ready: замах, burst: удар и всё после него. Время общее с сервером, из SkillShapes: S.OrbStart шар сорвался с клинка, S.orbAt(far, доля пути) полёт, S.SkyAgain второй толчок.
 -- Место и размер шара в любой миг считает одна функция pose: по ней живут сам шар, борозда в земле (Swell), камни, кольца и свет.
 -- Шар собирает orb: прозрачная оболочка, белый туман, свет внутри, ровный край, два дрожащих края и бегущие по нему кольца и трещинки. Всё трясётся: это сгусток землетрясения, а не мыльный пузырь.
 -- Движение: в замахе камера наезжает и шар сжимается, с ударом всё отлетает. Шар не катится ровно, а скачет: бьётся о землю на SLAM пути и в конце. Перед взрывом его стягивает внутрь.
@@ -34,9 +34,14 @@ return function(Fx, kit, lib, Swell, Rift)
 		local cam = workspace.CurrentCamera
 		return cam and cam.CFrame.Position or V(0, 20, 20)
 	end
-	local function fist(rig)
-		local p, arm = rig.frames.gripL, rig.frames.foreL or rig.frames.armL
-		return (p or (arm * CF(0, -1.5 * rig.scale, 0)).Position) - arm.UpVector * 0.25 * rig.scale
+	-- середина клинка бисенто: здесь надувается шар
+	local function core(rig)
+		return rig.frames.bis and rig:bisMid(0.45).Position or (rig.frames.foreR or rig.frames.armR) * V(0, -1.5 * rig.scale, 0)
+	end
+	-- где клинок остановится в миг удара. Считается, а не берётся с позы: событие удара приходит на кадр раньше, чем рука
+	local function edge(rig, P)
+		local s = rig.scale
+		return rig.frames.root * Vector3.zero + P.f * (P.drop and 3.2 or 4.6) * s + UP * (P.drop and -0.9 or 0.7) * s
 	end
 	-- плоскость XZ лицом к камере: для края шара и трещин
 	local function facing(p)
@@ -44,38 +49,15 @@ return function(Fx, kit, lib, Swell, Rift)
 	end
 
 	---------------------------------------------------------------------------
-	-- ТРЕЩИНЫ НА РУКЕ: белые нити зигзагом бегут от плеча к кулаку по настоящей руке скина (R15 и R6) или по руке модели
-	local ARM = { ["Left Arm"] = 1, LeftUpperArm = 1, LeftLowerArm = 2, LeftHand = 3 }
-	local function arm(rig)
-		local out = {}
-		if rig.bare and rig.realBody then
-			for _, p in rig.realBody() do
-				if ARM[p.Name] then
-					table.insert(out, { cf = p.CFrame, s = p.Size / 2, n = ARM[p.Name] })
-				end
-			end
-			table.sort(out, function(a, b)
-				return a.n < b.n
-			end)
-		end
-		if #out == 0 then
-			local s = rig.scale
-			local a, b, c = rig.frames.armL.Position, rig.frames.foreL and rig.frames.foreL.Position, fist(rig)
-			for _, q in b and { { a, b }, { b, c } } or { { a, c } } do
-				local d = q[1] - q[2]
-				if d.Magnitude > 0.05 then
-					local cf = CFrame.lookAt((q[1] + q[2]) / 2, q[1], math.abs(d.Unit.Y) > 0.95 and Vector3.xAxis or UP) * ANG(-PI / 2, 0, 0)
-					table.insert(out, { cf = cf, s = V(0.44 * s, d.Magnitude / 2, 0.44 * s) })
-				end
-			end
-		end
-		return out
-	end
+	-- ТРЕЩИНЫ НА БИСЕНТО: белые нити зигзагом бегут от рук по древку и клинку до самого кончика
 	local function veins(c, wind)
 		local rig = c.rig
 		local k = rig.scale
-		local first = arm(rig)
-		local steps = #first == 1 and 6 or 2 -- у R6 рука одна и длинная
+		local first = rig:bisParts()
+		if #first == 0 then
+			return
+		end
+		local steps = 2
 		local threads, list = {}, {}
 		for j = 1, many(4, 2) do
 			-- нить идёт по своей грани и не режет угол
@@ -97,7 +79,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			if not alive(rig) then
 				return true
 			end
-			local parts = arm(rig)
+			local parts = rig:bisParts()
 			local bye = ss(wind + 0.12 - start, wind + 0.42 - start, t)
 			local run = t / span
 			-- в миг удара вспыхнули толще
@@ -252,7 +234,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			end
 		end
 		P.goal = P.wall or ground(V(to.X, feet.Y + 2, to.Z))
-		-- радиусы: на кулаке, сорвался, долетел. Не шире настоящей зоны. В шахте тесно: меньше
+		-- радиусы: на клинке, сорвался, долетел. Не шире настоящей зоны. В шахте тесно: меньше
 		local room = kit.room(feet + V(0, 3, 0), 30)
 		local fit = math.clamp(room / 16, 0.6, 1)
 		P.r0, P.r1, P.r2 = 1.5 * k, (drop and 3.6 or 5.4) * fit, math.min((drop and 5.4 or 8.6) * fit * k ^ 0.25, (boom.r or 10) * 0.88)
@@ -270,7 +252,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			task.delay(0.1, function()
 				Cine.night(0.6, wind + 1.4, TINT)
 			end)
-			Cine.hold(P.drop and -3 or -7, wind - 0.03) -- камера наезжает на кулак, а с ударом отлетает
+			Cine.hold(P.drop and -3 or -7, wind - 0.03) -- камера наезжает на клинок, а с ударом отлетает
 			-- дрожь нарастает вместе с шаром
 			for i, q in { 0.12, 0.2, 0.32 } do
 				when(start + span * (i - 1) / 3, function()
@@ -284,8 +266,9 @@ return function(Fx, kit, lib, Swell, Rift)
 			if not alive(rig) then
 				return
 			end
-			-- бисенто в земле
-			local at = rig.bisCf and ground(V(rig.bisCf.Position.X, c.feet.Y + 1, rig.bisCf.Position.Z)) or c.feet
+			-- топнул
+			local foot = rig.frames.footR or rig.frames.legR
+			local at = foot and ground(V(foot.Position.X, c.feet.Y + 1, foot.Position.Z)) or c.feet
 			local color, mat = kit.stuff(at)
 			Light.flare(at + V(0, 0.6, 0), 4 * k, ICE, 0.2)
 			Swell.dust(at, many(7, 4), 0.8 * k, 11, 1.8 * k, color)
@@ -299,21 +282,21 @@ return function(Fx, kit, lib, Swell, Rift)
 			end
 		end)
 		veins(c, wind)
-		-- ШАР НАДУВАЕТСЯ НА КУЛАКЕ
+		-- ШАР НАДУВАЕТСЯ НА КЛИНКЕ
 		local list, draw = orb()
 		Forms.act(span, list, function(t, q)
 			if not alive(rig) then
 				return true
 			end
-			-- перед самым ударом его сжимает в кулаке, поэтому с ударом он вырывается
-			draw(t, fist(rig), P.r0 * (0.12 + 0.98 * Forms.over(math.min(1, q * 1.2))) * (1 - 0.5 * ss(0.8, 0.96, q)), P.f, q, 0)
+			-- перед самым ударом он сжимается на клинке, поэтому с ударом вырывается
+			draw(t, core(rig), P.r0 * (0.12 + 0.98 * Forms.over(math.min(1, q * 1.2))) * (1 - 0.5 * ss(0.8, 0.96, q)), P.f, q, 0)
 		end, start)
 		Swell.lamp(wind, 30 * math.sqrt(k), hex("A9B2FF"), function(t)
 			if alive(rig) then
-				return fist(rig) + UP * 2 * k, 3.4 * ss(start, wind, t)
+				return core(rig) + UP * 2 * k, 3.4 * ss(start, wind, t)
 			end
 		end)
-		-- воздух затягивает в кулак: нити летят со всех сторон и сходятся
+		-- воздух затягивает к клинку: нити летят со всех сторон и сходятся
 		local threads, info = {}, {}
 		for i = 1, many(14, 5) do
 			threads[i] = Light.line("solid", { bright = 1.5, n = LOW and 4 or 8 })
@@ -323,7 +306,7 @@ return function(Fx, kit, lib, Swell, Rift)
 			if not alive(rig) then
 				return true
 			end
-			local tip = fist(rig)
+			local tip = core(rig)
 			for i, h in threads do
 				local e = info[i]
 				local u = (t - e.at) / 0.3
@@ -389,14 +372,14 @@ return function(Fx, kit, lib, Swell, Rift)
 		local HIT = P.drop and S.orbAt(far, 0.2) or T1
 		local AGAIN = P.drop and T1 or T1 + S.SkyAgain
 		local over = T1 + 0.5
-		local from = alive(rig) and fist(rig) or P.feet + V(0, 3 * k, 0) + f * 2
+		local from = alive(rig) and edge(rig, P) or P.feet + V(0, 3 * k, 0) + f * 2
 		local aim = P.drop and (f * 0.75 - UP * 0.65).Unit or f
 		local lens = flatDir(eye() - P.goal)
 		local H = P.r2
 		local SLAM = 0.4 -- на какой доле пути шар бьётся о землю (второй удар сервера)
 
 		-------------------------------------------------------------------------
-		-- ГДЕ ШАР: надулся перед кулаком, сорвался, долетел
+		-- ГДЕ ШАР: надулся перед клинком, сорвался, долетел
 		local spot, drift = P.goal, 0 -- куда он упирается: пол или стена. Блоки ломаются, и он идёт следом
 		local sink = 0 -- вниз: земля под героем сломана, он падает, и шар проваливается рядом с ним, иначе уйдёт за верх экрана
 		local function size(t)
@@ -452,7 +435,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		end
 
 		-------------------------------------------------------------------------
-		-- КУЛАК БЬЁТ ПО ВОЗДУХУ
+		-- КЛИНОК БЬЁТ ПО ВОЗДУХУ
 		if focus then
 			Cine.night(0.6, over + 1, TINT) -- с запасом: стоп-кадр держит рассвет, а ночь считает по обычным часам
 			when(over - 0.1, function()
@@ -477,7 +460,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		Light.flare(from + f * 0.6, 7 * k, ICE, 0.2, { long = 0.7 })
 		kit.light(from + f * 2, hex("C2C8FF"), 34, 2.4, 0.25)
 		do
-			-- трещины стоят в воздухе там, куда пришёлся кулак. Развёрнуты больше к камере, чем поперёк удара: с ребра их не видно
+			-- трещины стоят в воздухе там, куда пришёлся клинок. Развёрнуты больше к камере, чем поперёк удара: с ребра их не видно
 			local to = (eye() - from).Unit:Lerp(f, 0.25)
 			local at = from + f * (P.drop and 3.5 or 0.8) + UP * (P.drop and 0 or 1.2)
 			local plane = CFrame.lookAt(at, at + to) * ANG(-PI / 2, 0, 0)

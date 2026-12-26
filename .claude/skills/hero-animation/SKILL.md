@@ -58,6 +58,7 @@ end
 | Раскрутить оружие в кисти | `spin = { с, до, обороты, ось }` |
 | Что в руках и когда | `hold = { с, до, состояние }` или список окон |
 | Оружие в земле (Hodrek) | `plant = { с, до }` |
+| Удар бисенто (Hodrek) | `tool = "bis"`, поля позы `bk bp by br bs bl bd` (что значат, в `AGENTS.md`), образцы `DANCES.airbreak` и `Rig:titanJab` в `Titan.luau` |
 | Ходит и бьёт | `legs = true` |
 | Прыжок, приземление, боль, победа, выход | таблицы `JUMP FALL LAND HURT WIN ENTER` в `Life.luau`, `rig:hurt(k)`, `rig:show("win")`, `rig:show("enter")` |
 

@@ -258,8 +258,12 @@ local function hit(screen, useMouse)
 	send("hit", b:GetAttribute("k"))
 	local root = rootOf(player)
 	local dir = root and (root.Position - b.Position).Unit or Vector3.yAxis
-	Fx.chunks(b.Position + dir * 3, b.Color, 3, 18, b.Material, 0.7)
+	local heavy = mine and mine.rig.titanOn -- Hodrek рубит бисенто: свист клинка и вдвое больше крошки
+	Fx.chunks(b.Position + dir * 3, b.Color, heavy and 6 or 3, heavy and 24 or 18, b.Material, 0.7)
 	Fx.sound("hit")
+	if heavy then
+		Fx.sound("slash", 0.75)
+	end
 end
 
 -- куда бьёт скилл sk: точка под курсором. screen: место на экране (тап). На телефоне и геймпаде курсора нет, целит середина экрана
@@ -465,8 +469,11 @@ local function feetOf(root, hum)
 	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
 end
 local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateType.Climbing] = true, [Enum.HumanoidStateType.Seated] = true, [Enum.HumanoidStateType.Dead] = true, [Enum.HumanoidStateType.Ragdoll] = true, [Enum.HumanoidStateType.Physics] = true }
+local frame = 0
+local AFAR = 110 -- чужих героев дальше этого двигаем раз в три кадра: на таком расстоянии разницы не видно, а кадр легче
 local function stepPlayers(dt, cam)
-	for _, p in Players:GetPlayers() do
+	frame += 1
+	for i, p in Players:GetPlayers() do
 		local root, hum = rootOf(p)
 		local id = p:GetAttribute("Hero")
 		local hero = id and Heroes.ById[id]
@@ -521,7 +528,10 @@ local function stepPlayers(dt, cam)
 			local far = (root.Position - cam.CFrame.Position).Magnitude
 			local show = far < 350 and (p ~= player or far > 2.5) or p == player and Fx.Scene.active
 			r.rig.model.Parent = show and rigFolder or nil
-			if show then
+			r.wait = (r.wait or 0) + dt
+			if show and (p == player or far < AFAR or r.rig.dancing or (frame + i) % 3 == 0) then
+				local past = r.wait
+				r.wait = 0
 				local feet = feetOf(root, hum)
 				r.feet = feet
 				local v = root.AssemblyLinearVelocity
@@ -529,7 +539,7 @@ local function stepPlayers(dt, cam)
 				local st = hum:GetState()
 				r.rig.own = r.skin ~= nil and not ROBLOX[st]
 				r.rig.inAir = st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.Jumping
-				local cfs = r.rig:step(dt, feet, Vector3.new(v.X, 0, v.Z).Magnitude)
+				local cfs = r.rig:step(math.min(past, 0.1), feet, Vector3.new(v.X, 0, v.Z).Magnitude)
 				workspace:BulkMoveTo(r.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 		end
@@ -1467,10 +1477,18 @@ local function checkGate(root)
 end
 
 local slow = 0
+local FALL = 190 -- быстрее не падаем, студов в секунду
 RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
 	local root, hum = rootOf(player)
 	Dash.step(root, hum, dt)
+	if root and not dungeon then
+		-- шахта глубокая: без предела он разгоняется в ней так, что пролетает дно насквозь
+		local v = root.AssemblyLinearVelocity
+		if v.Y < -FALL then
+			root.AssemblyLinearVelocity = Vector3.new(v.X, -FALL, v.Z)
+		end
+	end
 	local move = Fx.pace(dt) -- пауза на попадании
 	stepPlayers(move, cam)
 	stepMobs(move)

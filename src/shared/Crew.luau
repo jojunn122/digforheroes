@@ -172,7 +172,7 @@ return function(Rig, tools)
 
 	-- ЛКМ: удар приходится на 0.07 с, дальше рука возвращается. Следующий удар начинается из любой точки прошлого
 	function Rig:jabStart()
-		self.jab = { t = 0, side = self.side, keys = JAB[self.crewOn](self, self.side), from = self.lastP }
+		self.jab = { t = 0, side = self.side, keys = (JAB[self.crewOn] or self.titanJab)(self, self.side), from = self.lastP }
 		self.after = AFTER[self.crewOn] and AFTER[self.crewOn][1] or 0
 	end
 	local BACK = 0.22

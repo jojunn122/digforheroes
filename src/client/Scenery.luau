@@ -42,6 +42,7 @@ local THEME = {
 
 local folder, live, token = nil, {}, 0
 local isles = {} -- [остров] = { папка, ключ, что в нём движется }
+local groups = {} -- папки окружения: глубоко в шахте и в данже их снимаем с карты, см. curtain
 local busy = false -- украшаем острова по одному
 local loading = false -- модели уже грузятся
 
@@ -49,9 +50,14 @@ local function sub(name)
 	local f = Instance.new("Folder")
 	f.Name = name
 	f.Parent = folder
+	table.insert(groups, f)
 	return f
 end
+-- всё, что дальше 170, это горизонт: острова выросли, и он отодвинут вместе с ними
 local function polar(deg, r, y)
+	if r > 170 then
+		r += Layout.SPREAD
+	end
 	return CF(Layout.at(deg, r, y)) * A(0, rad(-deg) + math.pi / 2, 0)
 end
 
@@ -132,7 +138,7 @@ local function buildShore(f, slot, w, t, moves, breathe)
 	local hub = slot == 0
 	local coast = hub and Layout.hubCoast() or Layout.coast(slot)
 	local o = hub and V(0, TOP, 0) or Layout.origin(slot)
-	local waves = next(Props.models) and Shore.beach(f, CF(o), coast, not hub and 34 or nil, w.ground, w.groundMat, t, FEW, breathe)
+	local waves = next(Props.models) and Shore.beach(f, CF(o), coast, not hub and Layout.LAND or nil, w.ground, w.groundMat, t, FEW, breathe)
 	-- e: насколько полоса шире берега. Сдвигаем её в море на половину, чтобы она не заходила в шахту
 	local function band(e, y, h, color, mat, step)
 		for i = 1, #coast, step or 1 do
@@ -388,7 +394,7 @@ function HORIZON.rocks(f, rng, breathe)
 		end
 		table.insert(live, function(now)
 			local a = i * 2.1 + now * 0.02
-			local at = V(cos(a) * (270 + i * 40), TOP - 1, sin(a) * (270 + i * 40))
+			local at = V(cos(a) * (326 + i * 40), TOP - 1, sin(a) * (326 + i * 40))
 			for j, p in list do
 				p.CFrame = CF(at + V(sin(now * 1.7 + j * 0.7) * j * 0.7, j * 5, cos(now * 1.5 + j * 0.7) * j * 0.7)) * A(0.12, now * 3, math.pi / 2)
 			end
@@ -455,9 +461,9 @@ function HORIZON.void(f, rng, breathe)
 	-- трещины светятся сквозь тёмную гладь
 	for i = 0, FEW and 11 or 23 do
 		local a, r = i * 15 + rng:NextNumber(-5, 5), 100
-		local last = Layout.at(a, 205, -5)
+		local last = Layout.at(a, 261, -5)
 		for j = 1, 4 do
-			r = 205 + j * rng:NextNumber(38, 60)
+			r = 261 + j * rng:NextNumber(38, 60)
 			local b = Layout.at(a + rng:NextNumber(-7, 7), r, -5)
 			rod(f, last, b, 2.6 - j * 0.5, i % 3 == 0 and "FF5CC8" or "8A4DFF", M.Neon)
 			last = b
@@ -679,14 +685,18 @@ local function dressIsle()
 			continue
 		end
 		if old then
+			table.remove(groups, table.find(groups, old.f))
 			old.f:Destroy()
+			old.fine:Destroy()
 			isles[slot] = nil
 		end
 		if key then
 			busy = true
 			local mine, f = token, sub("Isle" .. slot)
 			local moves = {}
-			isles[slot] = { f = f, key = key, live = moves, at = (Layout.origin(slot)) }
+			local fine = Instance.new("Folder") -- трава, кусты и мелочи: ставим на карту, когда игрок рядом (Scenery.step)
+			fine.Name = "Fine"
+			isles[slot] = { f = f, fine = fine, key = key, live = moves, at = (Layout.origin(slot)) }
 			if free and not plot then
 				paint(free)
 			end
@@ -697,13 +707,13 @@ local function dressIsle()
 					buildShore(f, slot, w, THEME[Worlds.List[Scenery.world].props], moves, breathe)
 					if GREEN[w.props] and next(Props.models) then
 						for i, s in Layout.spots(slot) do
-							if s.big or i % 3 == 0 then
-								Shore.lawn(f, s.cf * CF(0, -0.02, 0), s.big and 8.6 or 5, i % 3 + 1, GREEN[w.props])
+							if s.big or s.mid or not s.pier and i % 3 == 0 then
+								Shore.lawn(s.big and f or fine, s.cf * CF(0, -0.02, 0), s.big and 12.5 or s.mid and 8.5 or 5, i % 3 + 1, GREEN[w.props])
 							end
 						end
 					end
 					breathe()
-					local sway = Props.scatter(f, f, w.props, Layout.spots(slot), slot, FEW, not own)
+					local sway = Props.scatter(f, fine, w.props, Layout.spots(slot), slot, FEW, not own)
 					if own and not FEW then
 						for _, q in sway do
 							wind(moves, q[1], q[2], 1)
@@ -776,10 +786,16 @@ function Scenery.set(world)
 	Scenery.world = world
 	token += 1
 	local mine = token
+	for _, q in isles do
+		q.fine:Destroy()
+	end
+	for _, f in groups do -- снятые с карты вместе с folder не удалятся
+		f:Destroy()
+	end
 	if folder then
 		folder:Destroy()
 	end
-	folder, live, isles, busy = Instance.new("Folder"), {}, {}, false
+	folder, live, isles, groups, busy = Instance.new("Folder"), {}, {}, {}, false
 	folder.Name = "Scenery"
 	folder.Parent = workspace
 	local w = Worlds.List[world]
@@ -838,15 +854,47 @@ function Scenery.roof(dt, cam)
 	end
 end
 
+-- ЗАНАВЕС. Глубоко в шахте, в данже и у мирового босса карту не видно, а игра всё равно считает её тени и детали.
+-- Снимаем окружение с карты по папке за кадр, на обратном пути ставим по три, ближний остров первым
+local shut = false
+local function curtain(p)
+	local away = p.X * p.X + p.Z * p.Z > 900 ^ 2 or p.Y > TOP + 300
+	shut = away or p.Y < TOP - (shut and 120 or 160)
+	local want, left = nil, 1
+	if not shut then
+		want, left = folder, 3
+	end
+	local best, far
+	while left > 0 do
+		best, far = nil, math.huge
+		for i, f in groups do
+			if f.Parent ~= want then
+				local slot = tonumber(f.Name:match("^Isle(%d+)"))
+				local d = slot and (isles[slot].at - p).Magnitude or 90 + i
+				if d < far then
+					best, far = f, d
+				end
+			end
+		end
+		if not best then
+			break
+		end
+		best.Parent = want
+		left -= 1
+	end
+	return away
+end
+
 local slow = 0
+local FINE = FEW and 105 or 150 -- с какого расстояния на острове видна мелочь
+local turn = 0
 function Scenery.step(dt, cam)
 	if not folder then
 		return
 	end
-	-- в данже и у мирового босса карта далеко: ничего не двигаем
 	local p = cam.CFrame.Position
-	if p.X * p.X + p.Z * p.Z > 900 ^ 2 or p.Y > TOP + 300 then
-		return
+	if curtain(p) then
+		return -- в данже и у мирового босса карта далеко: ничего не двигаем
 	end
 	slow -= dt
 	if slow <= 0 then
@@ -856,20 +904,33 @@ function Scenery.step(dt, cam)
 		if FEW then
 			dropDetail()
 		end
+		for _, q in isles do
+			local d = (q.at - p).Magnitude
+			local on = d < (q.fine.Parent and FINE + 15 or FINE)
+			if on ~= (q.fine.Parent ~= nil) then
+				q.fine.Parent = on and q.f or nil
+			end
+		end
 	end
 	if p.Y < TOP - 30 then
 		return -- глубоко в шахте моря не видно
 	end
 	Scenery.roof(dt, cam)
 	local now = os.clock()
-	for _, f in live do
-		f(now)
+	-- за кадр двигается половина карты, в следующий кадр вторая: всё тут медленное, глазу хватает 30 раз в секунду
+	turn += 1
+	for i, f in live do
+		if (i + turn) % 2 == 0 then
+			f(now)
+		end
 	end
 	-- на чужих островах качается только то, что рядом
 	for _, q in isles do
 		if (q.at - p).Magnitude < 150 then
-			for _, f in q.live do
-				f(now)
+			for i, f in q.live do
+				if (i + turn) % 2 == 0 then
+					f(now)
+				end
 			end
 		end
 	end

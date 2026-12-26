@@ -12,6 +12,7 @@ local Signs = require(script.Parent.Signs)
 
 local CELL, N, DEEP, TOP = Config.Cell, Config.Grid, Config.Layers, Config.SurfaceY
 local HALF = CELL * N / 2
+local NEAR = Config.Near
 local NEIGHBORS = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }
 
 local Mine = {}
@@ -133,7 +134,8 @@ end
 function Mine:setWorld(world)
 	self.world = world
 	self.folder:SetAttribute("World", world) -- по нему клиент украшает остров
-	self.cells, self.parts = {}, {}
+	self.cells, self.rows = {}, {} -- rows[слой][номер]: блоки, которые уже открыты и целы
+	self.lo, self.hi = -NEAR, NEAR -- у этих слоёв есть детали, см. look
 	self.gateYs = {} -- на каких слоях уже были данжи, и пройденные тоже
 	self.chambers, self.gotFirst = {}, false
 	if self.blocks then
@@ -233,9 +235,54 @@ end
 
 function Mine:reveal(x, y, z)
 	local c = self:get(x, y, z)
-	if not c or c.part then
+	if not c or c.open then
 		return
 	end
+	c.open = true
+	local row = self.rows[y]
+	if not row then
+		row = {}
+		self.rows[y] = row
+	end
+	row[c.k] = c
+	if y >= self.lo and y <= self.hi then
+		self:show(c)
+	end
+end
+
+-- ДЕТАЛИ ТОЛЬКО РЯДОМ С ИГРОКОМ. Шахта глубокая, и открытых блоков в ней тысячи: дальние слои держим одними данными, а детали ставим,
+-- когда игрок подходит. y: слой, где он сейчас. Перед телепортом зови заранее, иначе под ногами не будет пола
+function Mine:look(y)
+	y = math.clamp(math.floor(y), 0, DEEP)
+	local lo, hi = y - NEAR, y + NEAR
+	-- двигаем окно не каждый слой, а по несколько сразу
+	if math.abs(lo - self.lo) < 4 then
+		return
+	end
+	local lo0, hi0 = self.lo, self.hi
+	self.lo, self.hi = lo, hi
+	for i = math.max(0, lo0), math.min(DEEP, hi0) do
+		if i < lo or i > hi then
+			for _, c in self.rows[i] or {} do
+				if c.part then
+					c.part:Destroy()
+					c.part = nil
+				end
+			end
+		end
+	end
+	for i = math.max(0, lo), math.min(DEEP, hi) do
+		if i < lo0 or i > hi0 then
+			for _, c in self.rows[i] or {} do
+				self:show(c)
+			end
+		end
+	end
+end
+
+-- поставить деталь открытому блоку
+function Mine:show(c)
+	local x, y, z = c.x, c.y, c.z
 	local w = Worlds.List[self.world]
 	local layer = Worlds.layerAt(self.world, y)
 	local cf = CFrame.new(self:pos(x, y, z))
@@ -270,7 +317,9 @@ function Mine:reveal(x, y, z)
 		p:SetAttribute("open", self:openSides(c))
 		p:AddTag("Gate")
 	else
-		p = block(nil, Vector3.one * CELL, cf, shade(layer.color, self.rng:NextNumber(0.9, 1.08)), layer.mat)
+		-- оттенок у каждого блока свой и всегда один и тот же: блок может исчезнуть и появиться снова
+		c.tone = c.tone or self.rng:NextNumber(0.9, 1.08)
+		p = block(nil, Vector3.one * CELL, cf, shade(layer.color, c.tone), layer.mat)
 		if c.ore then
 			-- саму находку рисует клиент (client/Ores), сервер говорит только, какая руда и какие стороны открыты.
 			-- Блок чуть окрашен в цвет руды: вдали, где находку не рисуем, она всё равно заметна
@@ -282,6 +331,9 @@ function Mine:reveal(x, y, z)
 	end
 	p.Name = "B"
 	p:SetAttribute("k", c.k)
+	if c.hp < c.max then
+		p:SetAttribute("h", c.hp / c.max)
+	end
 	p.Parent = self.blocks
 	c.part = p
 end
@@ -300,6 +352,9 @@ end
 
 function Mine:remove(c)
 	self.cells[c.k] = false
+	if self.rows[c.y] then
+		self.rows[c.y][c.k] = nil
+	end
 	if c.part then
 		c.part:Destroy()
 		c.part = nil
@@ -384,6 +439,7 @@ function Mine:chamber(y0)
 		return self:spawnCFrame()
 	end
 	y0 = math.min(y0, DEEP - 3)
+	self:look(y0)
 	if not self.chambers[y0] then
 		self.chambers[y0] = true
 		for y = y0, y0 + 1 do
@@ -403,7 +459,8 @@ end
 
 -- у мостика, лицом к шахте
 function Mine:spawnCFrame()
-	local p = self.org - self.dir * 37 + Vector3.new(0, 4, 0)
+	self:look(0)
+	local p = self.org - self.dir * 40 + Vector3.new(0, 4, 0)
 	return CFrame.lookAt(p, self.org + Vector3.new(0, 4, 0))
 end
 

@@ -20,7 +20,7 @@ function Islands.build(parent, slot, world)
 	local coast = Layout.coast(slot)
 
 	-- земля: полосы вокруг шахты и круги по берегу. Высота у соседних чуть разная, чтобы не мерцали
-	local S = 34
+	local S = Layout.LAND
 	for _, s in { -1, 1 } do
 		add(parent, V(S * 2, 6, S - HALF), base * CF(0, -3, s * (S + HALF) / 2), w.ground, w.groundMat, GROUND)
 		add(parent, V(S - HALF, 6, HALF * 2), base * CF(s * (S + HALF) / 2, -3, 0), w.ground, w.groundMat, GROUND)
@@ -40,8 +40,8 @@ function Islands.build(parent, slot, world)
 	end
 	-- дорожка от мостика к шахте
 	local way = CFrame.lookAt(o, o - d)
-	for i = 0, 2 do
-		add(parent, V(7 - i % 2 * 0.7, 0.3, 2.5), way * CF(0, 0.02, -45 + i * 3) * A(0, (i - 1) * 0.05, 0), wood, M.WoodPlanks)
+	for i = 0, 7 do
+		add(parent, V(7 - i % 2 * 0.7, 0.3, 2.5), way * CF(0, 0.02, -38 - i * 3.1) * A(0, (i % 3 - 1) * 0.05, 0), wood, M.WoodPlanks)
 	end
 end
 

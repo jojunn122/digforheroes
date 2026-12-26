@@ -28,13 +28,13 @@ if "--hero" in args:
     del args[i:i + 2]
 if "--bot" in args:
     args.remove("--bot")
-    T.insert(0, "bot 2700 dodge x 1") # мир 1 идёт 20-30 минут игры
+    T.insert(0, "bot 5400 dodge x 1") # мир 1 идёт 30-60 минут игры
 if args and args[0] in HEROES:
     T = [f"crew {h}" for h in args if h in HEROES] + [t for t in T if any(a in t for a in args) and not t.startswith("crew ")]
 elif args:
     T = [t for t in T if any(a in t for a in args)]
 if hero:
-    T = [f"bot 2700 dodge x {k} x {hero}" for k in (1, 2, 3)] + [t for t in T if t != f"magma boss {hero}"] + [f"magma boss {hero}"]
+    T = [f"bot 5400 dodge x {k} x {hero}" for k in (1, 2, 3)] + [t for t in T if t != f"magma boss {hero}"] + [f"magma boss {hero}"]
 env0 = dict(os.environ, PATH=os.path.expanduser("~/.cache/dig-tools/bin") + os.pathsep + os.environ["PATH"])
 
 def run(t):

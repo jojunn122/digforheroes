@@ -29,7 +29,21 @@ local function template()
 		costume = {},
 		-- pity: сколько данжей подряд выиграно без своего героя (Balance.PityWins)
 		pity = 0,
+		-- какой глубины был мир, когда записан best. Мир растянули: best пересчитает deepen
+		deep = Config.Layers,
 	}
+end
+
+-- Мир стал глубже (Config.Layers), а в сохранении метры старые: сохраняем долю пути. Раньше поля deep не было, и мир был 100 м
+local function deepen(p)
+	local was = tonumber(p.deep) or 100
+	if type(p.best) == "table" and was ~= Config.Layers and was > 0 then
+		for w, d in p.best do
+			p.best[w] = math.clamp(math.floor((tonumber(d) or 0) / was * Config.Layers), 0, Config.Layers)
+		end
+	end
+	p.deep = Config.Layers
+	return p
 end
 
 local function fill(t, def)
@@ -83,7 +97,7 @@ function Data.load(player)
 				return store:GetAsync("u" .. player.UserId)
 			end)
 			if ok then
-				profile = fill(type(res) == "table" and res or {}, template())
+				profile = fill(deepen(type(res) == "table" and res or {}), template())
 				profile._save = true
 				break
 			end

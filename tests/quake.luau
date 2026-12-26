@@ -307,15 +307,15 @@ else
 			return best, seen
 		end
 		run(0.5)
-		-- сколько деталей ждать: сетка (4 куска бисенто из 38) или запасное тело (NOMESH=1)
-		local Mesh = E.req(game.ReplicatedStorage.Shared.HodrekMesh)
+		-- сколько деталей ждать: сетка (тело из HodrekMesh без старого бисенто и новое из BisentoMesh) или запасное тело (NOMESH=1)
+		local Mesh, Arm = E.req(game.ReplicatedStorage.Shared.HodrekMesh), E.req(game.ReplicatedStorage.Shared.BisentoMesh)
 		local solid = E.req(game.ReplicatedStorage.Shared.Rig).meshReady({ mesh = "HodrekMesh" })
 		check("the body is the one we test: " .. (solid and "mesh" or "simple parts"), solid == not E.noMesh)
 		local bisLow, bisHigh, all = 40, 200, 250
 		if solid then
-			bisLow, all = 0, #Mesh.pieces
-			for _, p in Mesh.pieces do if p.joint == "bis" then bisLow += 1 end end
-			bisHigh = bisLow
+			bisLow = #Arm.pieces
+			bisHigh, all = bisLow, bisLow
+			for _, p in Mesh.pieces do if p.joint ~= "bis" then all += 1 end end
 		end
 		-- бисенто у настоящей руки скина, и рука в стойке не крутится (раньше набегало 7735 градусов за 3 с)
 		local function turns(sec)
@@ -331,7 +331,7 @@ else
 		local stance = shoulder.Transform
 		local function toStance() local _, a = (stance:Inverse() * shoulder.Transform):ToAxisAngle(); return math.abs(a) end
 		local top, seen = size(arm.CFrame.Position)
-		check(string.format("own skin: the bisento is there (%d parts, top %.1f)", seen, top), seen >= bisLow and seen <= bisHigh and top > Mesh.build.tip - 2) -- кисть ниже плеча примерно на 1.5, остальное наклон
+		check(string.format("own skin: the bisento is there (%d parts, top %.1f)", seen, top), seen >= bisLow and seen <= bisHigh and top > Arm.build.tip - 2) -- кисть ниже плеча примерно на 1.5, остальное наклон
 		C2S:FireServer("costume", "Hodrek", true); run(0.6)
 		local top2, seen2 = size(root.CFrame.Position)
 		check(string.format("hero look: the whole giant (%d parts, top %.1f)", seen2, top2), seen2 >= all and top2 > top * 1.4)

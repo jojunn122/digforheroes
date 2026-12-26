@@ -280,9 +280,9 @@ end
 local function buildBridge(f, fine, slot)
 	local _, d = Layout.origin(slot)
 	local way = CFrame.lookAt(CENTER.Position, CENTER.Position + d)
-	local r0, r1, n = Layout.BRIDGE0, Layout.BRIDGE1, 15
+	local r0, r1, n = Layout.BRIDGE0, Layout.BRIDGE1, 20
 	local function y(t)
-		return 0.42 * (1 - t) + 1.7 * math.sin(math.pi * t)
+		return 0.42 * (1 - t) + 2.6 * math.sin(math.pi * t)
 	end
 	local function point(t, x, up)
 		return way * V(x, y(t) + (up or 0), -(r0 + (r1 - r0) * t))
@@ -292,15 +292,15 @@ local function buildBridge(f, fine, slot)
 		add(f, V(8.4 - i % 2 * 0.4, 0.8, (b - a).Magnitude + 0.12), CFrame.lookAt((a + b) / 2, b), i % 2 == 0 and "A97B48" or "93683B", M.WoodPlanks, SOLID)
 	end
 	for _, s in { -1, 1 } do
-		for i = 0, 4 do
-			local t = 0.02 + i * 0.24
+		for i = 0, 6 do
+			local t = 0.02 + i * 0.16
 			local p = point(t, s * 4.3)
 			add(f, V(0.8, 6.4, 0.8), CFrame.lookAt(p, p + d) * CF(0, 0.4, 0), "5A3A1E", M.Wood, SHADOW)
 			add(fine, V(1.05, 0.4, 1.05), CFrame.lookAt(p, p + d) * CF(0, 3.7, 0), i % 2 == 0 and "FFCF33" or "8B5E3C", i % 2 == 0 and M.Metal or M.Wood)
-			if i < 4 then
-				local q = point(t + 0.12, s * 4.3, 2.1)
+			if i < 6 then
+				local q = point(t + 0.08, s * 4.3, 2.1)
 				rod(fine, p + V(0, 3.1, 0), q, 0.28, "D9C29A", M.Fabric)
-				rod(fine, q, point(t + 0.24, s * 4.3, 3.1), 0.28, "D9C29A", M.Fabric)
+				rod(fine, q, point(t + 0.16, s * 4.3, 3.1), 0.28, "D9C29A", M.Fabric)
 			end
 		end
 	end
