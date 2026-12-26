@@ -849,19 +849,28 @@ elseif WHAT == "charm" then
 		cam.CFrame = CF.lookAt(V3.new(-15, 1010, 6), V3.new(2, 1002, -4))
 	end)
 elseif WHAT == "will" then
-	-- воля: EV=iron|seer|king|dodge|help. KING=mine: ломает блоки, иначе держит мобов. EYE=far|side|front|near
+	-- воля: EV=iron|seer|king|both|dodge|help. KING=mine: ломает блоки, KING=boss: среди врагов сильный, иначе только солдаты. EYE=far|side|front|near
+	-- both: Iron Will и сразу King's Will, потом удары
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0); root.Parent = ws
 	local ev, done = process.env.EV or "iron", {}
 	if process.env.COLOR then Fx.Wills.tint(1, C3.fromHex(process.env.COLOR)) end -- COLOR=FF3A4C: обводка Iron Will
 	local function get() return root end
 	local function rigOf() return rig end
 	local foes = {}
-	if ev == "king" and process.env.KING ~= "mine" then
+	if (ev == "king" or ev == "both" or ev == "seer") and process.env.KING ~= "mine" then
 		for i, q in { { "rifle", -7, -9 }, { "saber", 3, -12 }, { "gunner", 10, -5 } } do
 			local r = Rig.new({ beast = q[1], mesh = E.req(S.Foes).List[q[1]].mesh }, Heroes.Elements[hero.element], 1.1)
 			r.model.Parent = ws
 			mobs[i] = { rig = r, at = CF.lookAt(base + V3.new(q[2], 0, q[3]), base) }
-			foes[i] = { pos = base + V3.new(q[2], 0, q[3]), scale = 1.1 }
+			foes[i] = { rig = r, pos = base + V3.new(q[2], 0, q[3]), scale = 1.1 }
+		end
+		if process.env.KING == "boss" then
+			local h = Heroes.ById.Hodrek
+			local r = Rig.new(h.look, Heroes.Elements[h.element], 1.6)
+			r.model.Parent = ws
+			local at = base + V3.new(1, 0, -24)
+			mobs[4] = { rig = r, at = CF.lookAt(at, base) }
+			foes[4] = { rig = r, pos = at, scale = 1.6, boss = true }
 		end
 	end
 	local function once(k, t, at, f) if t >= at and not done[k] then done[k] = true; f() end end
@@ -872,12 +881,13 @@ elseif WHAT == "will" then
 		once("go", t, 0.05, function()
 			if ev == "help" then rig:show("down", 25); Fx.Rescue.down(1, "Diver_77", get, 25, false)
 			elseif ev == "dodge" then Fx.Wills.play(1, "seer", 20, get, rigOf, nil, true)
-			elseif ev == "king" then
-				Fx.Wills.play(1, "king", process.env.KING == "mine" and { blocks = { V3.new(6, 1003, 0), V3.new(-6, 1003, 0), V3.new(0, 1003, -6), V3.new(6, 1003, -6), V3.new(-6, 1003, -6), V3.new(6, 1009, 0), V3.new(-6, 1009, 0) } } or { stun = 5, ids = { 1, 2, 3 } }, get, rigOf, foes, true)
-			else Fx.Wills.play(1, ev, ev == "iron" and 12 or 20, get, rigOf, nil, true) end
+			elseif ev == "king" or ev == "both" then
+				if ev == "both" then Fx.Wills.play(1, "iron", 12, get, rigOf, nil, true) end
+				Fx.Wills.play(1, "king", process.env.KING == "mine" and { blocks = { V3.new(6, 1003, 0), V3.new(-6, 1003, 0), V3.new(0, 1003, -6), V3.new(6, 1003, -6), V3.new(-6, 1003, -6), V3.new(6, 1009, 0), V3.new(-6, 1009, 0) } } or { stun = 5, ids = process.env.KING == "boss" and { 1, 2, 3, 4 } or { 1, 2, 3 } }, get, rigOf, foes, true)
+			else Fx.Wills.play(1, ev, ev == "iron" and 12 or 20, get, rigOf, foes, true) end
 		end)
-		if ev == "king" then for _, m in mobs do m.rig.felled = t > 0.2 and t < 5.05 and 1 or 0 end end
-		if ev == "iron" and t > 1.6 then for i = 0, 5 do once("hit" .. i, t, 1.7 + i * 0.3, function() rig:punch(); Fx.Wills.impact(1, base + V3.new(1.5, 3, -5)) end) end end
+		if ev == "king" or ev == "both" then for i, m in mobs do m.rig.felled = i < 4 and t > 0.2 and t < 5.05 and 1 or 0 end end
+		if (ev == "iron" or ev == "both" or ev == "king") and t > 1.6 then for i = 0, 5 do once("hit" .. i, t, 1.7 + i * 0.3, function() rig:punch(); Fx.Wills.impact(1, base + V3.new(1.5, 3, -5)) end) end end
 		if ev == "dodge" then for i = 1, 3 do once("d" .. i, t, 0.9 + i * 0.6, function()
 			local from = root.CFrame.Position
 			local to = from + (i == 1 and V3.new(11, 0, -3) or i == 2 and V3.new(-14, 0, -8) or V3.new(3, 0, 11))
@@ -1295,6 +1305,14 @@ elseif WHAT == "boss" then
 	if entry then rig.model.Parent = ws end
 	Cr.phase(1, false, true)
 	Cr.enter(m, entry and Bal.WBById.morrow.intro or nil, function() end)
+	-- прогноз видит и удар срывает герой: он стоит на месте игрока, лицом к боссу
+	local seerRig, seerAt
+	if process.env.FORE or process.env.HALT then
+		local h = Heroes.ById[HERO] or Heroes.ById.Selka
+		seerRig, seerAt = Rig.new(h.look, Heroes.Elements[h.element], 1), CF.lookAt(me + V3.new(0, 3, 0), V3.new(m.pos.X, me.Y + 3, m.pos.Z))
+		seerRig.model.Parent = ws
+		mobs[99] = { rig = seerRig, at = seerAt * CF.new(0, -3, 0) }
+	end
 	if not entry then
 		for _ = 1, 240 do place(); fortStep(1 / 60); tick(1 / 60) end
 		local before = tonumber(skill:match("^phase(%d)")) and tonumber(skill:match("%d")) - 1 or skill == "rage" and 3 or math.min(at, 3)
@@ -1305,7 +1323,11 @@ elseif WHAT == "boss" then
 		elseif skill == "die" then rig:die(); Cr.fallen(m, function() end)
 		elseif skill ~= "stand" then
 			-- HALT=секунда: King's Will сорвала удар
-			if process.env.HALT then E.task.delay(tonumber(process.env.HALT), function() wb.pending = {}; Cr.halt(m, 5) end) end
+			if process.env.HALT then E.task.delay(tonumber(process.env.HALT), function()
+				wb.pending = {}; Cr.halt(m, 5)
+				local root = { CFrame = seerAt, Parent = ws }
+				Fx.Wills.play(1, "king", { stun = 5, ids = { 1 } }, function() return root end, function() return seerRig end, { m }, true)
+			end) end
 			for i, s in Bal.MorrowSkills do
 				if s.id == skill and process.env.FORE then
 					-- FORE=1.6: столько секунд до замаха Seer's Will показывает этот удар
@@ -1325,7 +1347,7 @@ elseif WHAT == "boss" then
 		if fore then
 			local left = fore.left - t
 			if left > 0 then
-				if (fore.at or 0) <= t then fore.at = t + 0.2; Fx.Wills.foresee({ id = 1, n = 3, name = fore.name, left = left, zones = wb:dream(fore.q) }, m) end
+				if (fore.at or 0) <= t then fore.at = t + 0.2; Fx.Wills.foresee({ id = 1, n = 3, name = fore.name, left = left, zones = wb:dream(fore.q) }, m, function() return { CFrame = seerAt } end, function() return seerRig end) end
 			else
 				Fx.Wills.unsee(); wb.rng = E.Random.new(3); wb:cast(fore.q.i, { pos = me }, fore.q.tele); fore = nil
 			end

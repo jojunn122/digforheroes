@@ -3085,7 +3085,7 @@ galsail()
 flush("FxKingMesh", "чёрная молния, режущая волна, клинок до неба и галеон Morrow, the Crimson King")
 
 
-# ============================================================= ТРИ ВОЛИ: ветвистые молнии, дуги давления, языки ауры
+# ============================================================= ТРИ ВОЛИ: ветвистые молнии, дуги давления, разрывы воздуха
 # volt1..4: молния вдоль +Y от 0 до 1, у корня толстая, к концу сходит в иглу, с ветками. Плоская, лицом к -Z и +Z. voltrim: тот же рисунок шире и тоньше, горящий край
 def ribbon2(line, wide, grow, z):
     """плавная полоса по ломаной (x, y): углы срезаны под скос, поэтому на изломах нет щелей. wide(u): половина ширины"""
@@ -3177,17 +3177,36 @@ awe(1, math.radians(150), 0.032, 0.02)
 awe(2, math.radians(70), 0.045, 0.025)
 
 
-# tongue1..3: язык ауры, гладкая полоса вдоль +Y от 0 до 1, изогнута буквой S, низ круглый, верх игла
-def tongue(k, sway, turn, fat):
-    n, line = 22, []
-    for i in range(n + 1):
-        u = i / n
-        line.append((sway * sin(u * PI * turn) * (0.25 + 0.75 * u), u))
-    wide = lambda u: fat * sin(PI * min(1, u * 0.92 + 0.08) ** 0.62) ** 0.9
-    add(f"tongue{k}", ribbon2(line, wide, 0, 0.04), simple=[(*line[i], 0, *line[i + 4], 0, 2 * wide((i + 2) / n), 0.05) for i in range(0, n - 2, 4) if i + 4 <= n])
+# riptear1, 2: разрыв воздуха. Рваная линза в плоскости XY вдоль Y от -0.5 до 0.5, оба конца сходят в иглу. riprim: горящая кайма по обоим краям.
+# Игра растягивает её по X из нитки: воздух раскрылся и снова сомкнулся
+def riptear(k, seed, n):
+    rnd = random.Random(seed)
+    sides = []
+    for sg in (-1, 1):
+        line, out = [(0.0, -0.5)], rnd.random() < 0.5
+        for i in range(1, n):
+            u = (i + rnd.uniform(-0.28, 0.28)) / n
+            w = 0.15 * sin(PI * u) ** 0.75
+            line.append((sg * w * (rnd.uniform(1.02, 1.2) if out else rnd.uniform(0.62, 0.78)), u - 0.5))     # зубец наружу, зубец внутрь
+            out = not out
+        line.append((0.0, 0.5))
+        sides.append(line)
+    at = lambda line, y: next(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) for p, q in zip(line, line[1:]) if y <= q[1] + 1e-9)
+    ys = sorted({round(p[1], 5) for line in sides for p in line})
+    rows = []
+    for y in ys:
+        l, r = at(sides[0], y), at(sides[1], y)
+        z = 0.012 * sin(PI * (y + 0.5)) + 0.0008
+        m = (l + r) / 2
+        rows.append([(l - 0.0008, y, 0), (m, y, -z), (r + 0.0008, y, 0), (m, y, z)])
+    add(f"riptear{k}", skin(rows), simple=[(0, ys[i], 0, 0, ys[i + 2], 0, max(0.03, at(sides[1], ys[i + 1]) - at(sides[0], ys[i + 1])), 0.02) for i in range(0, len(ys) - 2, 2)])
+    rim, seg = [], []
+    for line in sides:
+        rim += ribbon2(line, lambda u: 0.004 + 0.011 * sin(PI * u) ** 0.6, 0, 0.018)
+        seg += [(*p, 0, *q, 0, 0.022, 0.03) for p, q in zip(line, line[1:])]
+    add(f"riprim{k}", rim, simple=seg)
 
 
-tongue(1, 0.13, 1.5, 0.11)
-tongue(2, -0.17, 1.9, 0.085)
-tongue(3, 0.1, 2.3, 0.07)
-flush("FxWillMesh", "ветвистые молнии, дуги давления и языки ауры трёх воль")
+riptear(1, 5, 9)
+riptear(2, 16, 11)
+flush("FxWillMesh", "ветвистые молнии, дуги давления и разрывы воздуха трёх воль")

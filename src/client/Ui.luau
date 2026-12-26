@@ -1510,11 +1510,11 @@ local function badge(o, id, face, color)
 	end
 end
 -- СЛЕДУЮЩИЙ УДАР БОССА (Seer's Will): плашка под его полоской. Имя удара и полоска: сколько осталось до замаха
-local seen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, touch and 236 or 112 + BOSS_H + 14), Size = off(touch and 360 or 420, 42), BackgroundColor3 = hex("06231F"), BackgroundTransparency = 0.1, Visible = false, ClipsDescendants = true }, { corner(14), stroke(3, hex("12C9A8"), true) })
+local seen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, touch and 236 or 112 + BOSS_H + 14), Size = off(touch and 360 or 420, 42), BackgroundColor3 = hex("0B1330"), BackgroundTransparency = 0.1, Visible = false, ClipsDescendants = true }, { corner(14), stroke(3, hex("3E63DD"), true) })
 label(seen, "👁️", 24, off(8, 1), off(36, 36), nil, CENTER)
-local seenName = label(seen, "", touch and 20 or 22, off(48, 0), UDim2.new(1, -58, 0, 36), hex("FFD9DC"))
+local seenName = label(seen, "", touch and 20 or 22, off(48, 0), UDim2.new(1, -58, 0, 36), hex("E4EAFF"))
 seenName.TextWrapped = false
-local seenFill = make("Frame", { Parent = seen, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = hex("FF3A4C") })
+local seenFill = make("Frame", { Parent = seen, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = hex("5B7DF0") })
 local seenAt = 0
 -- name = nil: удар начался или сорван. left: секунд до замаха
 function Ui.foresee(name, left)
@@ -1523,6 +1523,8 @@ function Ui.foresee(name, left)
 		seenAt = os.clock()
 		seenName.Text = "NEXT: " .. name:upper()
 		seenFill.Size = UDim2.new(math.clamp(left / Balance.Wills.seer.look, 0, 1), 0, 0, 6)
+		-- как и кадр на земле: будущее синее, под самый замах краснеет
+		seenFill.BackgroundColor3 = left < 0.5 and hex("E5484D") or hex("5B7DF0")
 		task.delay(0.6, function()
 			-- прогноз больше не приходит: воля кончилась или бой прервался
 			if os.clock() - seenAt > 0.55 then

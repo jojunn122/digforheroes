@@ -2,6 +2,8 @@
 -- lune run tests/wills.luau ink     мастер чернил на настоящем сервере: цвет обводки Iron Will, проверка запроса, сохранение, окно
 -- lune run tests/wills.luau seer    предвидение: показанные зоны те же, что ударят, рывок уносит в безопасное место на арене.
 --                                   И King's Will: удар Morrow сорван, рисунок убран, потом 20 секунд он не поддаётся
+-- lune run tests/wills.luau look    вид воль: цвета по гайду (враг красный, свой след бирюзовый, прогноз синий), столкновение только с сильным,
+--                                   насыщение 5 секунд, после воли на экране ничего не остаётся, и сколько деталей на пике
 -- TOUCH=1: телефон, NOMESH=1: без сеток
 local process = require("@lune/process")
 local E = require("./env"); E.seed = 7
@@ -85,6 +87,158 @@ if MODE == "ink" then
 	E.sig(game:GetService("Players"), "PlayerRemoving"):Fire(me); run(0.5)
 	check("the colour is in the save", E.saved.ink == "5CFF7A")
 	E.saved.ink = "<b>"; check("broken save falls back", B.ink(E.saved.ink) == base)
+elseif MODE == "look" then
+	E.join()
+	E.camFixed, E.floorY = true, 1000
+	local Rig, Heroes, Foes = E.req(S.Rig), E.req(S.Heroes), E.req(S.Foes)
+	local ws, cam = game.Workspace, game.Workspace.CurrentCamera
+	cam.CFrame = CF.lookAt(V3.new(-7, 1008, 17), V3.new(0, 1003.4, 0))
+	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+	local W = Fx.Wills
+	local RED, TEAL, MINT, BLUE = "E5484D", "12A594", "8ADCD0", "3E63DD"
+	local hero = Heroes.ById.Selka
+	local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+	rig.model.Parent = ws
+	local root = E.env.Instance.new("Part"); root.CFrame = CF.new(0, 1003, 0); root.Parent = ws
+	local function get() return root end
+	local function rigOf() return rig end
+	local function foe(x, z, o)
+		local r = Rig.new({ beast = "saber", mesh = Foes.List.saber.mesh }, Heroes.Elements[hero.element], 1)
+		r.model.Parent = ws
+		o.rig, o.pos, o.scale = r, V3.new(x, 1000, z), o.scale or 1
+		r:place(CF.new(o.pos))
+		return o
+	end
+	if not Rig.place then Rig.place = function() end end
+	local function tick(dt)
+		E.now += dt
+		local due = {}
+		for i = #E.q, 1, -1 do if E.q[i].t <= E.now then table.insert(due, table.remove(E.q, i)) end end
+		for _, q in due do
+			local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n))
+			if not ok then bad += 1; print("ERR", err) end
+		end
+		local cfs = rig:step(dt, root.CFrame * CF.new(0, -3, 0), 0)
+		for i, q in rig.parts do q.CFrame = cfs[i] end
+		Fx.step(dt)
+		E.stepTweens()
+	end
+	-- что видно: линии и детали по цветам. Сетку формы красят вершины, её цвет спрашиваем у самой детали
+	local function seen()
+		local n, by = 0, {}
+		for _, q in ws:GetDescendants() do
+			if q:IsA("Beam") and q.Enabled then
+				n += 1
+				local c = q.Color.Keypoints[1].Value:ToHex():upper()
+				by[c] = (by[c] or 0) + 1
+			elseif q:IsA("BasePart") and q.Transparency < 0.98 and q:IsDescendantOf(Fx.folder) then
+				n += 1
+			end
+		end
+		return n, by
+	end
+	local function marks()
+		local t = {}
+		for _, h in Fx.folder:GetChildren() do if h:IsA("Highlight") then table.insert(t, h) end end
+		return t
+	end
+	local peak
+	local function run(sec, f)
+		for _ = 1, math.ceil(sec * 60) do
+			tick(1 / 60)
+			peak = math.max(peak, (seen()))
+			if f then f() end
+		end
+	end
+	for _ = 1, 30 do tick(1 / 60) end
+	local base = seen()
+	local limit = E.touch and 380 or 1100
+	local function done(name)
+		local left = seen()
+		print("   ", name, "peak", peak)
+		check(name .. ": peak " .. peak .. " fits " .. limit, peak <= limit)
+		check(name .. ": nothing stays on the screen (" .. base .. " -> " .. left .. ")", left <= base and #marks() == 0)
+		peak = 0
+	end
+	peak = 0
+
+	-- Seer's Will: ближний враг красный, дальний бирюзовый, напуганный бледный
+	local near, far, scared = foe(-6, -8, {}), foe(4, -45, {}), foe(8, -6, { held = E.now + 60 })
+	local tags = {}
+	W.play(1, "seer", 20, get, rigOf, { near, far, scared }, true)
+	run(2.5, function() for _, h in marks() do if h.Adornee then tags[E.idOf(h.Adornee)] = h.FillColor:ToHex():upper() end end end)
+	check("seer: near foe red, far one teal, scared one pale", tags[E.idOf(near.rig.model)] == RED and tags[E.idOf(far.rig.model)] == TEAL and tags[E.idOf(scared.rig.model)] == MINT)
+	W.off(1, "seer"); run(1.5)
+	done("seer")
+	local red, tagged
+	W.play(1, "seer", 20, get, rigOf, {}, true); run(2.5, function() red = select(2, seen())[RED] or red end); W.off(1, "seer"); run(1.5)
+	check("seer: my own eyes, ring and waves have no red", red == nil)
+	W.play(2, "seer", 20, get, rigOf, { near }, false); run(1.5, function() tagged = tagged or #marks() > 0 end); W.off(2, "seer"); run(1.5)
+	check("seer: another player's senses do not mark foes for me", not tagged)
+	peak = 0
+
+	-- прогноз синий, краснеет только в последние полсекунды, потом исчезает
+	local boss = foe(0, -24, { boss = true, scale = 2 })
+	local zones = { { t = 0, shapes = { { a = V3.new(0, 1000, 0), r = 7 } } }, { t = 0.4, shapes = { { a = V3.new(-20, 1000, 4), b = V3.new(20, 1000, 4), r = 3 } } } }
+	local early, late, ghosted = nil, nil, false
+	for i = 0, 7 do
+		local left = 1.6 - i * 0.2
+		W.foresee({ id = 1, n = 5, left = left, zones = zones }, boss, get, rigOf)
+		run(0.2, function()
+			local _, by = seen()
+			if left < 1.5 and left > 0.8 and by[BLUE] then early = by[BLUE] end
+			if left <= 0.21 then late = by[RED] or late end
+			for _, h in marks() do ghosted = ghosted or h.FillColor:ToHex():upper() == BLUE end
+		end)
+	end
+	check("forecast: blue frame first, red corners at the end", (early or 0) >= 8 and (late or 0) >= 8)
+	check("forecast: I stand in the zone and see myself thrown", ghosted)
+	W.unsee(); run(2)
+	done("forecast")
+
+	-- King's Will: молнии и разрыв только с сильным, потом 5 секунд насыщения
+	local function volts() local n = 0; for _, q in Fx.folder:GetChildren() do if q:IsA("BasePart") and q.Transparency < 0.98 and q.Color:ToHex():upper() == "14080C" then n += 1 end end return n end
+	local function king(list, ids)
+		local most = 0
+		W.play(1, "king", { stun = 5, ids = ids }, get, rigOf, list, true)
+		run(0.8, function() most = math.max(most, volts()) end)
+		return most
+	end
+	local weak = king({ near, scared }, { 1, 2 })
+	run(6); done("king, weak foes")
+	local strong = king({ near, boss }, { 1, 2 })
+	if not process.env.NOMESH then check("king: lightning only against a strong one (" .. weak .. " / " .. strong .. ")", strong >= weak + 6) end
+	run(0.3)
+	local e = W.live[1].king
+	check("king: the will stays in the hands", e and e.soaked and #e.arms > 0)
+	run(1.5)
+	local calm = seen()
+	W.impact(1, root.CFrame.Position + V3.new(1.5, 0, -5)); run(0.08)
+	check("king: strikes tear the target", (seen()) > calm + 5)
+	run(5)
+	check("king: over after 5 seconds", W.live[1].king == nil)
+	local quiet = seen()
+	W.impact(1, root.CFrame.Position + V3.new(1.5, 0, -5)); run(0.08)
+	check("king: then strikes are plain again", (seen()) == quiet)
+	run(2); done("king, strong foe")
+
+	-- Iron Will: чёрный глянец, цвет игрока только линией
+	W.tint(1, C3.fromHex("FF4FA8"))
+	W.play(1, "iron", 6, get, rigOf, nil, true); run(1.2)
+	local ink, coat = 0, nil
+	for _, q in Fx.folder:GetDescendants() do if q:IsA("BasePart") and q.Color:ToHex():upper() == "11131A" and q.Transparency < 0.1 then ink += 1 end end
+	for _, h in marks() do coat = h end
+	check("iron: black gloss on " .. ink .. " pieces, thin line of my colour, no glow inside", ink >= 4 and coat and coat.OutlineColor:ToHex():upper() == "FF4FA8" and coat.FillTransparency == 1)
+	W.impact(1, root.CFrame.Position + V3.new(1.5, 0, -5)); run(6.5)
+	done("iron, nobody turned it off")
+
+	-- игра подвисла на полсекунды посреди всего сразу: лишнего не остаётся
+	W.play(1, "iron", 2, get, rigOf, nil, true); W.play(1, "seer", 2, get, rigOf, { near }, true); W.play(1, "king", { stun = 5, ids = { 1 } }, get, rigOf, { boss }, true)
+	W.foresee({ id = 1, n = 6, left = 1, zones = zones }, boss, get, rigOf)
+	run(0.3)
+	for _ = 1, 20 do tick(0.5) end
+	run(0.2); peak = 0; done("after a freeze")
+	check("after a freeze: the king's will is over", W.live[1].king == nil)
 else
 	E.join()
 	local WB, Sh = E.req(Srv.WorldBoss), E.req(S.SkillShapes)

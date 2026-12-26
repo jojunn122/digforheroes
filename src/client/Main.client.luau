@@ -1157,7 +1157,7 @@ function on.broke(userId, list, coins)
 	for _, b in list do
 		if (b[1] - cam.CFrame.Position).Magnitude < 140 then
 			Fx.chunks(b[1], b[2], per, 22)
-			Fx.Wills.impact(userId, b[1]) -- в броне Iron Will удар бьёт разрядом
+			Fx.Wills.impact(userId, b[1]) -- под Iron Will и после King's Will удар бьёт волной и рвёт изнутри
 			if b[3] then
 				Fx.chunks(b[1], Worlds.Ores[b[3]].color, 3, 26, Enum.Material.Neon, 0.6)
 			end
@@ -1497,7 +1497,8 @@ end
 function on.foresee(info)
 	local m = dungeon and dungeon.mobs[info.id]
 	if m then
-		Fx.Wills.foresee(info, m)
+		local get, rigOf = getters(player.UserId)
+		Fx.Wills.foresee(info, m, get, rigOf)
 		Ui.foresee(info.name, info.left)
 	end
 end

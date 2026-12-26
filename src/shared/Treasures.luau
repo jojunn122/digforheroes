@@ -9,7 +9,7 @@ local T = { Slots = { "head", "body", "back" }, SlotName = { head = "HEAD", body
 
 -- key: клавиша, pad: кнопка геймпада, color: краска, lit: её свет
 T.Wills = {
-	{ id = "iron", name = "Iron Will", key = "Z", pad = "DPadLeft", color = hex("7A35E8"), lit = hex("DCC2FF"),
+	{ id = "iron", name = "Iron Will", key = "Z", pad = "DPadLeft", color = hex("4C5F8A"), lit = hex("DDE6F4"),
 		text = "+" .. math.floor((W.iron.all - 1) * 100 + 0.5) .. "% damage to blocks and foes, x" .. W.iron.boss .. " to bosses for " .. W.iron.time .. " s" },
 	{ id = "seer", name = "Seer's Will", key = "X", pad = "DPadUp", color = hex("12A88F"), lit = hex("A8FFE9"),
 		text = "See where the boss strikes next. The next " .. W.seer.n .. " hits miss: you blink to a safe spot (" .. W.seer.time .. " s)" },
