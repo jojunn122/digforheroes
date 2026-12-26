@@ -1403,12 +1403,13 @@ return function(Fx, part, kit)
 	end
 	-- небо арены: с каждой фазой темнее и краснее. Ставит его Daylight, как у миров
 	local SKY = {
-		{ clock = 17.6, sun = 1.7, ambient = hex("9A7C80"), haze = hex("D8684A"), density = 0.32, thick = 4 },
+		{ clock = 17.6, sun = 1.4, ambient = hex("9A7C80"), haze = hex("D8684A"), density = 0.32, thick = 4 },
 		{ clock = 18.2, sun = 1.4, ambient = hex("8A6468"), haze = hex("A03024"), density = 0.38, thick = 6 },
 		{ clock = 0, sun = 1, ambient = hex("A8808A"), haze = hex("6E0C1A"), density = 0.42, thick = 8 },
 		{ clock = 0, sun = 1, ambient = hex("AC7276"), haze = hex("6A0610"), density = 0.44, thick = 8.5 },
 	}
-	local CLEAR = { clock = 16.6, sun = 2, ambient = hex("A89A92"), haze = hex("F0B070"), density = 0.26, thick = 2.5 }
+	local CLEAR = { clock = 16.6, sun = 1.5, ambient = hex("A89A92"), haze = hex("F0B070"), density = 0.26, thick = 2.5 }
+	Crimson.SKIES = { SKY[1], SKY[2], SKY[3], SKY[4], CLEAR } -- для tests/light.luau
 	function Crimson.sky()
 		if S and S.clear then
 			return CLEAR -- король пал: гроза разошлась

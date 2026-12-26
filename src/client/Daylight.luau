@@ -7,10 +7,13 @@ local Lighting = game:GetService("Lighting")
 return function(Fx)
 	local Day = { dark = 0, cave = 0 }
 	local WHITE = Color3.new(1, 1, 1)
-	local EVEN = 0.56 -- яркость ровного света под землёй и в данже: видно всё, но не слепит
-	local SUN = 1.9
+	local EVEN = 0.64 -- яркость ровного света под землёй: видно всё, но не слепит
+	local HALL = 0.6 -- то же в зале данжа: там светлые стены
+	-- Наверху тени и солнце складываются. Вместе они не должны давать больше единицы: иначе песок, пена и белые стены выгорают прямо при входе в игру
+	local TOP, SUN = 0.5, 1.4
 	local FROM, FULL = 3, 20 -- с какой глубины свет начинает меняться и где он уже пещерный (в стадах)
-	Day.BLOOM = { 0.28, 18, 1.9 } -- Intensity, Size, Threshold. Порог около 2: светится только неон, а не всё белое
+	Day.SQUINT = -0.45 -- насколько прикрываем яркость экрана, когда рядом бьют в полную силу
+	Day.BLOOM = { 0.22, 16, 2 } -- Intensity, Size, Threshold. Порог около 2: светится только неон, а не всё белое
 	local place -- { clock, sun, ambient, haze, density, cave = { sun, ambient, haze, density } }
 	local base -- что сейчас без ночи: { sun, ambient, outdoor, color, decay, haze, density }
 	local tint
@@ -39,6 +42,9 @@ return function(Fx)
 			end
 		end
 		Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale, Lighting.ExposureCompensation = 0, 0, 0
+		-- солнце на небе по умолчанию огромное и бьёт в глаза, когда камера смотрит вверх
+		local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+		sky.SunAngularSize, sky.Parent = 8, Lighting
 		air = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 		air.Glare, air.Haze, air.Offset, air.Parent = 0, 0, 0, Lighting
 		bloom = Instance.new("BloomEffect")
@@ -85,14 +91,17 @@ return function(Fx)
 	function Day.world(sky)
 		claim()
 		local even = Day.level(sky.ambient, EVEN, 0.35)
+		local sun = sky.sun or SUN
+		-- чем слабее солнце, тем светлее могут быть тени: вместе они не больше того же предела (0.38: сколько даёт солнце на 1 яркости)
+		local top = Day.level(sky.ambient, math.min(TOP + 0.38 * (SUN - sun), lum(sky.ambient)))
 		place = {
-			clock = sky.clock, sun = sky.sun or SUN, ambient = sky.ambient, haze = sky.haze, density = sky.density, thick = sky.thick,
+			clock = sky.clock, sun = sun, ambient = top, haze = sky.haze, density = sky.density, thick = sky.thick,
 			cave = { sun = 0, ambient = even, haze = Day.level(sky.haze, 0.16), density = 0.16 },
 		}
 	end
 	function Day.arena(color)
 		claim()
-		place = { clock = 0, sun = 0.7, ambient = Day.level(color, EVEN, 0.72), haze = Day.level(color, 0.1), density = 0.14 }
+		place = { clock = 0, sun = 0.7, ambient = Day.level(color, HALL, 0.72), haze = Day.level(color, 0.1), density = 0.14 }
 	end
 
 	-- lamp: фонарь игрока. glow: насколько сейчас ярко от ударов (Fx.glow)
@@ -123,11 +132,11 @@ return function(Fx)
 		end
 		if lamp then
 			-- наверху фонарь почти не нужен, под землёй он только подчёркивает форму: основной свет ровный
-			lamp.Brightness = 0.25 + 0.6 * Day.cave
+			lamp.Brightness = 0.15 + 0.85 * Day.cave
 		end
 		-- чем ярче удар, тем сильнее прикрываем «зрачок»: вспышка видна, а экран не выгорает
-		bloom.Intensity, bloom.Size, bloom.Threshold = Day.BLOOM[1] + 0.12 * glow, Day.BLOOM[2] + 6 * glow, Day.BLOOM[3]
-		Lighting.ExposureCompensation = -0.35 * glow
+		bloom.Intensity, bloom.Size, bloom.Threshold = Day.BLOOM[1] + 0.08 * glow, Day.BLOOM[2] + 4 * glow, Day.BLOOM[3]
+		Lighting.ExposureCompensation = Day.SQUINT * glow
 		-- катсцена ставит свою яркость сама
 		if not scene then
 			apply()

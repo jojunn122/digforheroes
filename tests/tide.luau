@@ -404,7 +404,7 @@ else
 		check("moonfall: no word from the client, the server lets go by itself", hum.WalkSpeed == B.WalkSpeed)
 		run(56)
 		local made; local new0 = Dungeon.new
-		Dungeon.new = function(o) made = new0(o); return made end
+		Dungeon.new = function(o) made = new0(o); made.curse = function() end; return made end -- порча солдата не должна запереть скилл: её проверяет tests/den.luau
 		for _, c in mine.cells do
 			if c and c.kind == "gate" then
 				root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0)); run(0.2)

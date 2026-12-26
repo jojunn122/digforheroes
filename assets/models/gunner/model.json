@@ -1,6 +1,6 @@
 {
   "paints": {
-    "White": ["F6F8FC", "9FAEC6"], "Navy": ["2F58A8", "122250"], "Skin": ["EDB48A", "9A5E3E"], "Leather": ["7E5232", "36200F"], "LeatherD": ["573620", "24140A"],
+    "Boot": ["3A3742", "131118"], "White": ["F6F8FC", "9FAEC6"], "Navy": ["2F58A8", "122250"], "Skin": ["EDB48A", "9A5E3E"], "Leather": ["7E5232", "36200F"], "LeatherD": ["573620", "24140A"],
     "Gold": ["F0B848", "7C4A16", "metal"], "Iron": ["5A6270", "181C24", "metal"], "Wood": ["B0743E", "50301A"], "Rope": ["D8C08E", "7E6440"], "Glow": ["FFD06A", "FF8A2B", "gem"],
     "Beard": ["C8582A", "6A260E"], "BeardL": ["E0743A", "8A3A16"], "Red": ["E88E6E", "A84E3A"], "Ink": ["1C1A24", "08070C"]
   },

@@ -264,7 +264,7 @@ else
 	run(44)
 	local made
 	local new0 = Dungeon.new
-	Dungeon.new = function(o) made = new0(o); return made end
+	Dungeon.new = function(o) made = new0(o); made.curse = function() end; return made end -- порча солдата не должна запереть скилл: её проверяет tests/den.luau
 	local gate
 	for k, c in mine.cells do if c and c.kind == "gate" then gate = c; break end end
 	if gate then

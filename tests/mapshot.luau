@@ -140,6 +140,11 @@ print("parts", "port", count.Street, "plots", count.Plots, "scenery", count.Scen
 
 local sky = Worlds.List[WORLD].sky
 local night = sky.clock < 5 and 0.55 or 1
+-- солнце и тени берём из Daylight: на снимке та же яркость, что в игре. 1.9: солнце, под которое настроен tools/film.c
+local Day = E.req(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Daylight)({})
+Day.world(sky); Day.step(0, nil, 0)
+local Lt = game:GetService("Lighting")
+local sun = night * Lt.Brightness / 1.9
 local out = {}
 for _, name in WANT do
 	local s = eyes(name)
@@ -149,8 +154,8 @@ for _, name in WANT do
 	local U = R:Cross(look)
 	local near = {}
 	for _, l in lamps do if (l[1] - eye).Magnitude < 170 and name ~= "top" and name ~= "wide" then table.insert(near, l) end end
-	local a = sky.ambient
-	local h = { 0, #parts, 0, 0, #near, 0, eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, look.X, look.Y, look.Z, fov, 0, 0, 0.02, 0.05, 1, 1, 1, a.R * 1.45, a.G * 1.45, a.B * 1.45, night, sky.haze.R, sky.haze.G, sky.haze.B, night < 1 and 0.85 or 0.5 }
+	local a = Lt.OutdoorAmbient
+	local h = { 0, #parts, 0, 0, #near, 0, eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, look.X, look.Y, look.Z, fov, 0, 0, 0.02, 0.05, 1, 1, 1, a.R * 1.45, a.G * 1.45, a.B * 1.45, sun, sky.haze.R, sky.haze.G, sky.haze.B, night < 1 and 0.85 or 0.5 }
 	local b = buffer.create((#h + #parts * 21 + #near * 8) * 4)
 	local i = 0
 	local function put(v) buffer.writef32(b, i, v); i += 4 end

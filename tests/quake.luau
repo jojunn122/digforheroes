@@ -267,6 +267,7 @@ else
 		end
 		check("dungeon opened", made ~= nil)
 		if made then
+			made.curse = function() end -- порча солдата не должна запереть скилл: её проверяет tests/den.luau
 			local hp = made.hp
 			C2S:FireServer("skill", 3, made.center); run(1.9); made:hurtPlayer(1)
 			check("deepquake: safe while charging", made.hp == hp)

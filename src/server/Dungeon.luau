@@ -165,6 +165,7 @@ function Dungeon.new(opts)
 	self.pending = {}
 	self.nextCast, self.vel, self.raw, self.spin = 0, Vector3.zero, Vector3.zero, 0
 	self.pools = {}
+	self.free = {} -- порча -> до какого времени её нельзя повесить снова
 	return self
 end
 
@@ -256,6 +257,7 @@ function Dungeon:root()
 	return ch and ch:FindFirstChild("HumanoidRootPart")
 end
 
+-- вернёт true, если удар и правда прошёл
 function Dungeon:hurtPlayer(dmg)
 	if self.done or self.hp <= 0 or os.clock() < (self.safeUntil or 0) or self:entering() then
 		return
@@ -277,6 +279,29 @@ function Dungeon:hurtPlayer(dmg)
 		self.hp = math.min(self.maxHp, self.hp + self.maxHp * heal)
 		self.o.send("dHp", self.hp, self.maxHp)
 	end
+	return true
+end
+
+-- порча солдата m на игрока: числа в Foes.Curse
+function Dungeon:curse(kind, m)
+	local c = Foes.Curse[kind]
+	if not c or self.done or self.time < (self.free[kind] or 0) or kind == "stun" and self.o.braced and self.o.braced() then
+		return
+	end
+	if c.rest then
+		self.free[kind] = self.time + c.time + c.rest
+	end
+	if kind == "poison" then
+		-- яд не складывается: остаётся самый сильный, время отсчитывается заново
+		local q = self.venom
+		self.venom = { till = self.time + c.time, tick = q and q.tick or c.tick, dmg = math.max(q and q.dmg or 0, m.dmg * c.dmg) }
+	elseif kind == "chain" then
+		self.chained = self.time + c.time
+	end
+	if self.o.curse then
+		self.o.curse(kind, c.time)
+	end
+	self.o.send("dCurse", kind, c.time)
 end
 
 -- щит щитоносца: удар спереди почти не проходит, пока он не замахнулся
@@ -367,7 +392,7 @@ function Dungeon:later(t, fn)
 	table.insert(self.pending, { at = self.time + t, fn = fn })
 end
 
--- удар моба или босса: красные зоны, потом урон. o: dead (бьёт, даже если хозяин уже мёртв), hit (что ещё сделать)
+-- удар моба или босса: красные зоны, потом урон. o: dead (бьёт, даже если хозяин уже мёртв), hit (что ещё сделать). Попал солдат: на игроке его порча
 function Dungeon:foeCast(m, kind, shapes, delay, dmg, o)
 	o = o or {}
 	self.o.send("dFoe", m.id, kind, shapes, delay, o.n)
@@ -375,7 +400,10 @@ function Dungeon:foeCast(m, kind, shapes, delay, dmg, o)
 		self:later(delay + one.t, function()
 			local root = self:root()
 			if (m.alive or o.dead) and self.time >= (m.pinned or 0) and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
-				self:hurtPlayer(dmg * one.m)
+				local landed = self:hurtPlayer(dmg * one.m)
+				if landed and m.foe then
+					self:curse(m.foe.curse, m)
+				end
 				if o.hit then
 					o.hit()
 				end
@@ -453,7 +481,7 @@ function SKILL.bulwark(self, m, f)
 	self:foeCast(m, "bulwark", { { a = m.pos, r = f.r, t = 0 }, { a = m.pos, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg)
 	return f.wind + f.ringT + 0.5
 end
--- лужа зелья: тормозит и жжёт, пока стоишь в ней
+-- лужа зелья: тормозит и жжёт, пока стоишь в ней, и травит: яд жжёт и после
 function SKILL.surgeon(self, m, f, target)
 	local n = m.elite and Foes.Elite.n.surgeon or 1
 	local shapes = {}
@@ -466,7 +494,7 @@ function SKILL.surgeon(self, m, f, target)
 	self:later(f.wind, function()
 		if m.alive then
 			for _, s in shapes do
-				table.insert(self.pools, { a = s.a, r = s.r, till = self.time + f.life, tick = 0, dmg = m.dmg, foe = f })
+				table.insert(self.pools, { a = s.a, r = s.r, till = self.time + f.life, tick = 0, dmg = m.dmg, foe = f, by = m })
 			end
 		end
 	end)
@@ -779,9 +807,25 @@ function Dungeon:stepPools(root, step)
 			q.tick -= step
 			if q.tick <= 0 then
 				q.tick = q.foe.tick
-				self:hurtPlayer(q.dmg * 0.5)
+				if self:hurtPlayer(q.dmg * 0.5) then
+					self:curse(q.foe.curse, q.by)
+				end
 			end
 		end
+	end
+	local v = self.venom
+	if v and self.time >= v.till then
+		self.venom = nil
+	elseif v and not slow then
+		-- в самой луже жжёт она, яд ждёт снаружи
+		v.tick -= step
+		if v.tick <= 0 then
+			v.tick = Foes.Curse.poison.tick
+			self:hurtPlayer(v.dmg)
+		end
+	end
+	if self.time < (self.chained or 0) then
+		slow = math.min(slow or 1, Foes.Curse.chain.k)
 	end
 	if slow ~= self.slow then
 		self.slow = slow

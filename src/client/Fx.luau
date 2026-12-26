@@ -50,11 +50,11 @@ function Fx.hard(p)
 	end
 end
 -- СИЛА ТОЧЕЧНОГО СВЕТА: слабый почти не меняется, а сильный упирается в потолок. Иначе в тесной шахте стены от вспышки белые
-local LUX = 1.7
+local LUX = 1.35
 function Fx.lux(b)
 	return LUX * (1 - math.exp(-math.max(0, b) / LUX))
 end
-Fx.LAMP_FAR = 34 -- и светит не дальше этого
+Fx.LAMP_FAR = 30 -- и светит не дальше этого
 
 local function tween(o, t, props, style, dir)
 	local tw = TweenService:Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
@@ -228,6 +228,7 @@ Fx.Gates = require(script.Parent.Gates)(Fx, tween) -- входы в данжи �
 Fx.Ores = require(script.Parent.Ores)(Fx) -- находки в стенах шахты
 Fx.Charms = require(script.Parent.Charms)(Fx) -- пассивки именных реликвий
 Fx.Foes = require(script.Parent.FoesFx)(Fx, part, tween) -- мобы данжа, рывки босса
+Fx.Curses = require(script.Parent.Curses)(Fx, part) -- порча солдат на своём герое: стан, яд, сажа, цепь, замок
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
 local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
 local Rubber = require(script.Parent.Rubber)(Fx, Blade)

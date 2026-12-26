@@ -5,7 +5,7 @@
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев. Обе сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
 -- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes, иначе обычный экран, SIG=2: уровень именной реликвии).
 -- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=rifle,saber+ (кто выйдет, + элита),
--- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), HP=0.5 (сколько здоровья у босса), EYE=intro|stage|cell (появление босса его камерой, оно же сбоку, босс ждёт на помосте), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
+-- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), CURSE=stun|poison|soot|chain|disarm (порча на герое, EYE=near: вблизи), HP=0.5 (сколько здоровья у босса), EYE=intro|stage|cell (появление босса его камерой, оно же сбоку, босс ждёт на помосте), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -518,9 +518,16 @@ local function record()
 			local a0, a1, ax = 1 - o.BackgroundTransparency, 1 - o.BackgroundTransparency, 0
 			if g then local k = g.Transparency.Keypoints; ax = AX[g.Rotation % 360] or 0; a0 *= 1 - k[1].Value; a1 *= 1 - k[#k].Value end
 			local c = o.BackgroundColor3
-			for _, v in { { 0, 0 }, { sw, 0 }, { sw, sh }, { 0, sh } } do local x, y = map(v[1], v[2]); w(x, y) end
-			w(c.R, c.G, c.B, a0, a1, ax)
-			n[5] += 1
+			local round = o:FindFirstChildOfClass("UICorner")
+			-- круг (клякса сажи) режем на полоски, остальное рисуем прямоугольником
+			local cuts = round and round.CornerRadius.Scale >= 0.5 and 12 or 1
+			for i = 1, cuts do
+				local y0, y1 = (i - 1) / cuts, i / cuts
+				local half = cuts > 1 and math.sqrt(math.max(0, 0.25 - ((y0 + y1) / 2 - 0.5) ^ 2)) or 0.5
+				for _, v in { { 0.5 - half, y0 }, { 0.5 + half, y0 }, { 0.5 + half, y1 }, { 0.5 - half, y1 } } do local x, y = map(v[1] * sw, v[2] * sh); w(x, y) end
+				w(c.R, c.G, c.B, a0, a1, ax)
+				n[5] += 1
+			end
 		end
 		if (o.ClassName == "TextLabel" or o.ClassName == "TextButton") and o.Text ~= "" and o.TextTransparency < 0.98 then
 			local x, y = map(sw / 2, sh / 2)
@@ -542,6 +549,15 @@ local function record()
 		table.sort(kids, function(p, q) return p[2] < q[2] or p[2] == q[2] and p[3] < q[3] end)
 		-- сетка и список: Lune их не раскладывает, считаем сами. Что не влезло в прокрутку, не рисуем
 		local grid, line, pad = o:FindFirstChildOfClass("UIGridLayout"), o:FindFirstChildOfClass("UIListLayout"), o:FindFirstChildOfClass("UIPadding")
+		if line and line.FillDirection.Name == "Horizontal" then
+			-- ряд по середине: карточки порчи над здоровьем
+			local U2, wide, list = E.env.UDim2, -line.Padding.Offset, {}
+			for _, k in kids do if k[1].Visible then table.insert(list, k[1]); wide += k[1].Size.X.Offset + line.Padding.Offset end end
+			table.sort(list, function(p, q) return p.LayoutOrder < q.LayoutOrder end)
+			local x = (sw / sc - wide) / 2
+			for _, k in list do k.Position = U2.fromOffset(x, sh / sc - k.Size.Y.Offset); x += k.Size.X.Offset + line.Padding.Offset; gui(k, map, sw, sh, sc) end
+			return
+		end
 		if grid or line and line.VerticalAlignment.Name == "Bottom" then
 			table.sort(kids, function(p, q) return p[1].LayoutOrder < q[1].LayoutOrder or p[1].LayoutOrder == q[1].LayoutOrder and p[3] < q[3] end)
 			local ox, oy = pad and pad.PaddingLeft.Offset or 0, pad and pad.PaddingTop.Offset or 0
@@ -582,7 +598,7 @@ local function record()
 	at = 0
 	local R, U, L = view.RightVector, view.UpVector, view.LookVector
 	-- первое число: во сколько раз прикрыта яркость экрана (Daylight). 70: старая сборка без него
-	w(Fx.Day and 2 ^ (-0.35 * Fx.glow) or 70, n[1], n[2], n[3], n[4], n[5], eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Fx.glow, b, c, s, tint.R, tint.G, tint.B)
+	w(Fx.Day and 2 ^ ((Fx.Day.SQUINT or -0.35) * Fx.glow) or 70, n[1], n[2], n[3], n[4], n[5], eye.X, eye.Y, eye.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Fx.glow, b, c, s, tint.R, tint.G, tint.B)
 	-- ночь: насколько слабее солнце и тени и во что красит небо дымка
 	local Lt = game:GetService("Lighting")
 	local air = Lt:FindFirstChildOfClass("Atmosphere")
@@ -903,8 +919,17 @@ elseif WHAT == "fight" then
 	elseif EYE == "cell" then
 		for _ = 1, 60 do tick(1 / 60) end
 	end
+	-- CURSE=stun|poison|soot|chain|disarm: солдат стоит без дела, порча уже на герое. EYE=near: камера ближе к герою, спереди
+	local ill = process.env.CURSE
 	run(T0 or 0, T1 or 10, function(t)
 		local p = root.CFrame.Position
+		if ill and next(made.mobs) then
+			local _, m = next(made.mobs)
+			for _, o in made.mobs do o.cd = 99; o.pos = c + V3.new(-4, 0, -6) end
+			made.ill = made.ill or t
+			if t > made.ill + 0.3 and made.ill >= 0 then made.ill = -1; made:curse(ill, m) end
+			if made.ill >= 0 then walk = nil else walk = process.env.WALK end
+		end
 		if walk then
 			local a = t * 0.75
 			p = c + V3.new(math.sin(a) * 15, 3, math.cos(a) * 15)
@@ -943,6 +968,9 @@ elseif WHAT == "fight" then
 			local d = V3.new(at.X - p.X, 0, at.Z - p.Z); d = d.Magnitude > 1 and d.Unit or V3.new(0, 0, -1)
 			camAim = camAim and camAim:Lerp(d, 0.05) or d
 			cam.CFrame = CF.lookAt(q + V3.new(-camAim.Z, 0, camAim.X).Unit * 21 + V3.new(0, 10, 0), q + V3.new(0, 2.5, 0))
+		elseif EYE == "near" then
+			local d = root.CFrame.LookVector
+			cam.CFrame = CF.lookAt(p + (walk and V3.new(-d.Z, 0, d.X) * 12 - d * 5 or d * 11 + V3.new(5, 0, 0)) + V3.new(0, 4.5, 0), p + V3.new(0, 0.8, 0)); cam.FieldOfView = 60
 		elseif EYE == "boss" then local at = made.boss and made.boss.pos or c + V3.new(0, 0, -36); cam.CFrame = CF.lookAt(at + V3.new(10, 9, 22), at + V3.new(0, 5, 0))
 		else
 			local d = V3.new(mid.X - p.X, 0, mid.Z - p.Z)

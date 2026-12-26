@@ -308,14 +308,25 @@ return function(Rig, tools)
 		local knee = { y = -0.6, z = 0.2, lean = 0.75, head = -0.45, tw = 0.2, lL = 1.25, kL = 1.35, lR = -0.35, kR = 1.5, sL = 0.12, sR = 0.12, aL = 0.75, oL = 0.15, eL = 0.5 }
 		return act(self, { steps = { { 0.42, "R", 1.2 } } }, { { 0 }, { 0.14, { lean = -0.4, head = 0.4, z = 0.25, oL = 0.9 }, "out" }, { 0.42, knee, "snap" }, { 1.2, with(knee, { lean = 0.85 }), "hold" } })
 	end
-	-- победа и выход. Скилл или шаг прерывают их сразу
-	function Rig:show(name)
+	-- оглушён: колени подогнулись, руки висят, голова ходит по кругу. t: сколько секунд. Одинаково у всех
+	local function dizzy(self, t)
+		local keys = { { 0 }, { 0.08, { lean = -0.35, head = 0.5, y = -0.1, aL = 0.5, oL = 0.7, eL = 0.4, tw = 0.25 }, "snap" } }
+		local n = math.max(2, math.floor((t - 0.35) / 0.28))
+		for i = 1, n do
+			local k = i % 2 == 0 and 1 or -1
+			table.insert(keys, { 0.2 + (t - 0.4) * i / n, { lean = 0.42 + 0.08 * k, head = -0.35 - 0.12 * k, roll = 0.16 * k, tw = 0.22 * k, y = -0.3, lL = 0.45, kL = 0.75, lR = 0.1, kR = 0.7, sL = 0.16, sR = 0.16, aL = 0.35 - 0.2 * k, oL = 0.25, eL = 0.25 }, "slow" })
+		end
+		table.insert(keys, { t, {}, "slow" })
+		return act(self, { legs = false }, keys)
+	end
+	-- победа и выход. Скилл или шаг прерывают их сразу. dizzy обрывает и начатый замах: оглушённый не бьёт
+	function Rig:show(name, t)
 		local who = self.crewOn or self.titanOn and "titan"
-		local make = name == "fall" and yield or (name == "win" and WIN or ENTER)[who]
-		if not who or not make or self.dancing and name ~= "fall" or self.swing then
+		local make = name == "fall" and yield or name == "dizzy" and dizzy or (name == "win" and WIN or ENTER)[who]
+		if not who or not make or self.dancing and name ~= "fall" and name ~= "dizzy" or self.swing then
 			return false
 		end
-		local keys = make(self)
+		local keys = make(self, t)
 		keys.free = 0.05
 		Moves.quiet(self)
 		self.jab = nil

@@ -1,25 +1,36 @@
 -- МОБЫ ДАНЖА, солдаты флота: кто выходит, чем бьёт и насколько силён. Модели: assets/models/<ключ>, движение: Beast.luau,
 -- поведение: server/Dungeon, эффекты: client/FoesFx. Каждый скилл слабый, но мешает: вместе они не дают стоять на месте.
+-- curse: чем ещё плох удар этого солдата, если попал (Foes.Curse ниже).
 -- hp: доля от здоровья мобов данжа (Balance.dungeonHp), dmg: урон при силе мира 1, speed: стадов в секунду.
 -- near..far: на таком расстоянии держится, reach: с такого начинает скилл, wind: сколько горит красная зона, cd: пауза между скиллами.
 local Foes = {}
 
 Foes.List = {
-	-- мортирщик: бомба навесом туда, куда ты бежишь. Упал: бочонок за его спиной взрывается через секунду
-	gunner = { name = "Powder Gunner", mesh = "GunnerMesh", skill = "Mortar Shot", hp = 1.0, dmg = 9, speed = 12, near = 14, far = 23, reach = 32, wind = 1.05, cd = 3.2,
+	-- мортирщик: бомба навесом туда, куда ты бежишь, сажа залепляет глаза. Упал: бочонок за его спиной взрывается через секунду
+	gunner = { name = "Powder Gunner", mesh = "GunnerMesh", curse = "soot", skill = "Mortar Shot", hp = 1.0, dmg = 7.5, speed = 12, near = 14, far = 23, reach = 32, wind = 1.05, cd = 3.2,
 		r = 5.5, fly = 0.45, last = 0.95, lastR = 6, scale = 1.25 },
-	-- стрелок: залп из трёх стволов веером, между пулями можно встать
-	rifle = { name = "Volley Rifleman", mesh = "RifleMesh", skill = "Triple Volley", hp = 1.0, dmg = 7, speed = 9, near = 15, far = 27, reach = 34, wind = 0.8, cd = 2.8,
+	-- стрелок: залп из трёх стволов веером, между пулями можно встать. Попал: на ноге цепь с ядром, бежишь медленнее
+	rifle = { name = "Volley Rifleman", mesh = "RifleMesh", curse = "chain", skill = "Triple Volley", hp = 1.0, dmg = 5, speed = 9, near = 15, far = 27, reach = 34, wind = 0.8, cd = 2.8,
 		r = 1.5, len = 40, n = 3, gap = 0.3, scale = 1.3 },
-	-- офицер с саблей: пролетает насквозь. Промахнулся: секунду переводит дух, это время его бить
-	saber = { name = "Saber Lieutenant", mesh = "SaberMesh", skill = "Piercing Dash", hp = 1.2, dmg = 10, speed = 17, near = 9, far = 17, reach = 24, wind = 0.65, cd = 2.9,
+	-- офицер с саблей: пролетает насквозь и выбивает оружие: скиллы заперты. Промахнулся: секунду переводит дух, это время его бить
+	saber = { name = "Saber Lieutenant", mesh = "SaberMesh", curse = "disarm", skill = "Piercing Dash", hp = 1.2, dmg = 8, speed = 17, near = 9, far = 17, reach = 24, wind = 0.65, cd = 2.9,
 		r = 2.2, over = 9, go = 0.24, tired = 1.1, scale = 1.2 },
-	-- щитоносец: щит держит удары спереди, обойди или дождись замаха. Бьёт кругом, потом волной вокруг
-	bulwark = { name = "Bulwark Guard", mesh = "BulwarkMesh", skill = "Anchor Slam", hp = 2.4, dmg = 12, speed = 9, near = 5, far = 8, reach = 11, wind = 0.95, cd = 3.4,
+	-- щитоносец: щит держит удары спереди, обойди или дождись замаха. Бьёт кругом, потом волной вокруг: кто попался, оглушён
+	bulwark = { name = "Bulwark Guard", mesh = "BulwarkMesh", curse = "stun", skill = "Anchor Slam", hp = 2.4, dmg = 9, speed = 9, near = 5, far = 8, reach = 11, wind = 0.95, cd = 3.4,
 		r = 8, ring = 14, ringT = 0.45, block = 0.25, arc = 65, turn = 1.5, scale = 1.5 },
-	-- врач: лужа зелья тормозит и жжёт, раз в несколько секунд лечит остальных. Его бить первым
-	surgeon = { name = "Fleet Surgeon", mesh = "SurgeonMesh", skill = "Toxic Flask", hp = 1.1, dmg = 3, speed = 11, near = 17, far = 27, reach = 34, wind = 0.85, cd = 4.2,
+	-- врач: лужа зелья тормозит, а яд жжёт ещё несколько секунд после неё. Раз в несколько секунд лечит остальных. Его бить первым
+	surgeon = { name = "Fleet Surgeon", mesh = "SurgeonMesh", curse = "poison", skill = "Toxic Flask", hp = 1.1, dmg = 3, speed = 11, near = 17, far = 27, reach = 34, wind = 0.85, cd = 4.2,
 		r = 6, life = 4.5, tick = 0.5, slow = 0.5, heal = 0.12, healR = 30, healCd = 5, scale = 1.3 },
+}
+
+-- ПОРЧА: у каждого солдата своя, вешается, когда его удар попал. time: сколько секунд, rest: столько потом такую же повесить нельзя
+-- (иначе несколько солдат держали бы игрока без конца). Без rest порча продлевается каждым попаданием. Вид на экране: client/Curses
+Foes.Curse = {
+	stun = { name = "STUNNED", time = 1.5, rest = 4 }, -- стоит, не бьёт и не колдует. Посреди своего скилла героя не оглушить
+	poison = { name = "POISONED", time = 4, tick = 0.5, dmg = 0.6 }, -- dmg: доля урона врача за каждый tick
+	soot = { name = "BLINDED", time = 2.6, rest = 2 }, -- экран в саже, красные зоны сквозь неё видно
+	chain = { name = "CHAINED", time = 1.8, k = 0.6 }, -- k: во сколько раз медленнее бежит
+	disarm = { name = "DISARMED", time = 2, rest = 4 }, -- скиллы заперты, кулаком бить можно
 }
 
 -- элита: крупнее, крепче и бьёт чаще. n: сколько снарядов вместо одного (gunner, surgeon), пуль (rifle), выпадов подряд (saber)

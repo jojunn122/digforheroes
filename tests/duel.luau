@@ -60,7 +60,7 @@ Dungeon.bossCast = function(self, m, target)
 	self.later = nil
 end
 local lost = 0
-Dungeon.hurtPlayer = function(self, dmg) local was = self.hp; hurt0(self, dmg); lost += was - self.hp; now = was - self.hp; hits += 1; if src then tally[src:upper()] = (tally[src:upper()] or 0) + now end end
+Dungeon.hurtPlayer = function(self, dmg) local was = self.hp; local landed = hurt0(self, dmg); lost += was - self.hp; now = was - self.hp; hits += 1; if src then tally[src:upper()] = (tally[src:upper()] or 0) + now end; return landed end
 
 local wins, spent, left, waves = 0, {}, 0, {}
 for fight = 1, N do

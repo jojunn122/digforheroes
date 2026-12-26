@@ -11,6 +11,7 @@ local Relics = require(Shared.Relics)
 local Balance = require(Shared.Balance)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
+local Foes = require(Shared.Foes)
 local Trinkets = require(Shared.Trinkets)
 local Textures = require(Shared.Textures)
 local fmt = require(Shared.Fmt)
@@ -271,7 +272,9 @@ local function skillButton(i, x)
 	key.ZIndex = 4
 	local name = label(b, "", 16, off(4, 46), off(96, 44), nil, CENTER)
 	name.ZIndex = 4
-	skillBtns[i] = { b = b, cool = cool, name = name, key = key }
+	-- замок: пока герой обезоружен или оглушён, кнопка закрыта
+	local lock = make("TextLabel", { Parent = b, Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("141B2E"), BackgroundTransparency = 0.25, Text = "🔒", TextSize = 46, Font = Enum.Font.FredokaOne, TextColor3 = P.text, ZIndex = 6, Visible = false }, { corner(12) })
+	skillBtns[i] = { b = b, cool = cool, name = name, key = key, lock = lock }
 end
 skillButton(1, 0)
 skillButton(2, 112)
@@ -1122,6 +1125,62 @@ local myHp = hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, touch and -24 or -1
 local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 112), 620, 34, P.red)
 local waveText = label(dHud, "", 30, UDim2.new(0.5, 0, 0, 72), off(700, 36), P.yellow, CENTER)
 waveText.AnchorPoint = Vector2.new(0.5, 0)
+-- ПОРЧА СОЛДАТ: карточки над своим здоровьем. Картинка, слово и полоска: сколько ещё терпеть
+local ILLS = { stun = "💫", poison = "☠️", soot = "🌑", chain = "⛓️", disarm = "🔒" }
+local ills = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -62 or -168), Size = off(760, 44), BackgroundTransparency = 1 }, {
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local illCards = {}
+for kind, icon in ILLS do
+	local color = Fx.Curses.COLOR[kind]
+	local w = touch and 124 or 144
+	local b = make("Frame", { Parent = ills, Size = off(w, 40), BackgroundColor3 = P.bg, BackgroundTransparency = 0.08, Visible = false, ClipsDescendants = true }, { corner(12), stroke(3, color:Lerp(P.text, 0.15), true) })
+	label(b, icon, 24, off(4, 2), off(32, 32), nil, CENTER)
+	label(b, Foes.Curse[kind].name, touch and 14 or 17, off(36, 2), off(w - 40, 28), color:Lerp(P.text, 0.45))
+	local f = make("Frame", { Parent = b, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = color:Lerp(P.text, 0.15) })
+	illCards[kind] = { b = b, f = f, till = 0, time = 1 }
+end
+local locks = false
+-- kind: какая порча, t: сколько секунд. nil: снять всё
+function Ui.curse(kind, t)
+	if not kind then
+		for _, c in illCards do
+			c.till = 0
+		end
+		return
+	end
+	local c = illCards[kind]
+	if c then
+		c.till, c.time = os.clock() + t, t
+		c.b.LayoutOrder = math.floor(os.clock() * 10) % 1e6
+	end
+end
+local function illStep()
+	local now = os.clock()
+	for _, c in illCards do
+		local on = c.till > now
+		if c.b.Visible ~= on then
+			c.b.Visible = on
+		end
+		if on then
+			c.f.Size = UDim2.new((c.till - now) / c.time, 0, 0, 7)
+		end
+	end
+	local shut = math.max(illCards.disarm.till, illCards.stun.till) > now
+	if shut ~= locks then
+		locks = shut
+		for _, o in skillBtns do
+			o.lock.Visible = shut
+		end
+	end
+end
+-- нажали на запертый скилл: замок дёрнулся и сказал почему
+function Ui.locked(i)
+	local l = skillBtns[i].lock
+	Ui.toast("DISARMED! Skills are locked, use your fists", "bad")
+	l.Rotation = 14
+	game:GetService("TweenService"):Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+end
 button(dHud, "LEAVE", P.red, UDim2.new(1, -126, 0, 64), off(110, 44), 20, function()
 	send("leave")
 end)
@@ -1171,6 +1230,7 @@ end
 
 function Ui.step(dt)
 	charmStep()
+	illStep()
 	iconStep()
 	for _, pose in spinning do
 		pose(dt)

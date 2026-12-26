@@ -121,7 +121,7 @@ each({ base, f }, function(p)
 end)
 local lamps, wild = 0, 0
 for _, l in f:GetDescendants() do
-	if l:IsA("PointLight") then lamps += 1; if l.Range > Fx.LAMP_FAR or l.Brightness > 1.7 or l.Shadows then wild += 1 end end
+	if l:IsA("PointLight") then lamps += 1; if l.Range > Fx.LAMP_FAR or l.Brightness > 1.36 or l.Shadows then wild += 1 end end
 end
 print("parts", parts, "triangles", tris, "biggest", heavy, "lamps", lamps)
 check("parts are within the limit", parts < (NOMESH and 2200 or E.touch and 700 or 1100))
