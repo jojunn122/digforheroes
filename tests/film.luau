@@ -687,7 +687,7 @@ local function run(from, till, each)
 	E.day = E.day or { math.max(0.01, Lt.Brightness), math.max(0.01, lum(Lt.OutdoorAmbient)) }
 	local t0, nextAt = E.now, from
 	while E.now - t0 < till do
-		tick(1 / 60)
+		tick(1 / math.max(60, FPS)) -- FPS=240: плавно для замедленного показа
 		if each then each(E.now - t0) end
 		if E.now - t0 >= nextAt - 1e-6 then
 			nextAt += 1 / FPS
@@ -960,17 +960,19 @@ elseif WHAT == "forms" then
 		cam.CFrame = CF.lookAt(V3.new(0, 1003.5, 24), V3.new(0, 1002.8, 0))
 	end)
 elseif WHAT == "jab" then
-	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back|play (play: издалека со спины, как в игре)
+	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back|play|near|top (play: издалека со спины, как в игре,
+	-- near: то же ближе, top: сверху, когда копает вниз). STAND=1: не бежит, REST=1.5: сколько секунд в конце не бьёт, STYLE=heavy|twin|leap: стиль Tazo, DOWN=1: бьёт блок под ногами
+	if process.env.STYLE then Rig.TazoStyle = process.env.STYLE end
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 40
 	for _ = 1, 40 do tick(1 / 60) end
 	local next, t1 = 0, T1 or 1.7
 	run(T0 or 0, t1, function(t)
-		if t >= next and t < t1 - 0.6 then next += 0.28; rig:punch() end
-		speed = t > 0.84 and t < 5 and 20 or 0
+		if t >= next and t < t1 - (tonumber(process.env.REST) or 0.6) then next += 0.28; rig:punch(process.env.DOWN and feet.Position + V3.new(0, -4, -1.5) or nil) end
+		speed = t > 0.84 and t < 5 and not process.env.STAND and 20 or 0
 		feet += V3.new(0, 0, -speed / 60)
 		local f = feet.Position
-		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or EYE == "play" and V3.new(5, 11, 21) or V3.new(-7, 4.4, -9)
+		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or EYE == "play" and V3.new(5, 11, 21) or EYE == "near" and V3.new(1.5, 6.5, 12) or EYE == "top" and V3.new(0.5, 13, 6) or V3.new(-7, 4.4, -9)
 		cam.CFrame = CF.lookAt(f + e * SIZE, f + V3.new(0, 3, -0.8) * SIZE)
 	end)
 elseif WHAT == "fight" then

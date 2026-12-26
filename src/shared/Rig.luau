@@ -1682,8 +1682,14 @@ function Rig:swingPose(dt)
 	return out
 end
 
-function Rig:punch()
+-- at: куда бьёт (блок). jabLow: 1 прямо под ноги, 0 перед собой, меньше нуля: выше головы
+function Rig:punch(at)
 	self.attack = 0
+	self.jabLow = 0
+	if at and self.feetAt then
+		local d = at - self.feetAt - V(0, 2.5 * self.scale, 0)
+		self.jabLow = math.clamp(-math.atan2(d.Y, V(d.X, 0, d.Z).Magnitude) / 1.1, -0.6, 1)
+	end
 	self.side = -self.side
 	self.biteT = 0
 	if self.crewOn or self.titanOn then

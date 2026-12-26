@@ -255,7 +255,7 @@ local function hit(screen, useMouse)
 	end
 	nextHit = os.clock() + Config.HitCooldown
 	if mine then
-		mine.rig:punch()
+		mine.rig:punch(b.Position)
 	end
 	send("hit", b:GetAttribute("k"))
 	local root = rootOf(player)
@@ -265,6 +265,10 @@ local function hit(screen, useMouse)
 	Fx.sound("hit")
 	if heavy then
 		Fx.sound("slash", 0.75)
+	elseif mine and mine.rig.crewOn == "tazo" then
+		-- свист меча: в серии каждый удар чуть выше, последний ниже и тяжелее
+		local n, all = mine.rig.combo or 1, mine.rig.comboN or 1
+		Fx.sound("slash", n == all and 1.1 or 1.35 + 0.12 * n)
 	end
 end
 
@@ -1067,7 +1071,7 @@ end
 function on.act(userId, kind, pos)
 	local p = Players:GetPlayerByUserId(userId)
 	if p and rigs[p] then
-		rigs[p].rig:punch()
+		rigs[p].rig:punch(typeof(pos) == "Vector3" and pos or nil)
 	end
 end
 -- другой игрок ведёт очередь семян

@@ -170,15 +170,28 @@ return function(Rig, tools)
 		return WALK[self.crewOn] and WALK[self.crewOn](self, w, ph, sw) or w
 	end
 
+	-- прошлый удар был с оборотом: полный круг это ноль, иначе тело раскручивалось бы обратно
+	local function turned(P)
+		P = table.clone(P)
+		for _, f in { "yaw", "roll", "flip" } do
+			P[f] = ((P[f] or 0) + PI) % TAU - PI
+		end
+		return P
+	end
 	-- ЛКМ: удар приходится на 0.07 с, дальше рука возвращается. Следующий удар начинается из любой точки прошлого
 	function Rig:jabStart()
-		self.jab = { t = 0, side = self.side, keys = (JAB[self.crewOn] or self.titanJab)(self, self.side), from = self.lastP }
+		local from = self.lastP
+		if from and self.jab and self.jab.keys.yaw then
+			from = turned(from)
+		end
+		self.jab = { t = 0, side = self.side, keys = (JAB[self.crewOn] or self.titanJab)(self, self.side), from = from }
 		self.after = AFTER[self.crewOn] and AFTER[self.crewOn][1] or 0
 	end
 	local BACK = 0.22
 	function Rig:crewJab(dt, base)
 		local j = self.jab
 		self.after = math.max(0, (self.after or 0) - dt)
+		self.comboT = (self.comboT or 99) + dt
 		if not j then
 			return base
 		end
@@ -195,6 +208,9 @@ return function(Rig, tools)
 			return base
 		end
 		local k = math.clamp((j.t - stop) / BACK, 0, 1)
+		if k > 0 and j.keys.yaw then
+			q = turned(q)
+		end
 		q = tools.mix(q, base, k * k * (3 - 2 * k))
 		-- ноги бегут дальше, если удар не ногой
 		if not j.keys.kick then
@@ -291,7 +307,7 @@ return function(Rig, tools)
 		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
 			held = held or d.t >= one[1] and d.t < one[2] and one[3] or nil
 		end
-		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and A[2]) or nil)
+		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and (self.comboHeld or A[2])) or nil)
 		self.lastP, J.crew = P, true
 		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
 		legs(self, root, P)
@@ -519,19 +535,30 @@ return function(Rig, tools)
 	-- TAZO, Three-Blade Swordsman: стоит спокойно и сурово, рука на рукояти. ЛКМ: белая катана наискось вниз и обратно вверх.
 	-- Чёрную достаёт левой рукой накрест от правого бедра (Gale Crescent), в Twin Cross Cut мечи в обеих руках и в зубах
 	ITEMS.tazo = {
-		handR = { one = true, cross = true }, handL = { left = true, cross = true }, jaw = { cross = true },
-		hilt1 = { rest = true, left = true }, hilt2 = { rest = true, one = true }, hilt3 = { rest = true, one = true, left = true },
+		handR = { one = true, twin = true, cross = true }, handL = { left = true, twin = true, cross = true }, jaw = { cross = true },
+		hilt1 = { rest = true, left = true }, hilt2 = { rest = true, one = true }, hilt3 = { rest = true, one = true, left = true, twin = true },
 	}
-	GRIPS.tazo = { one = "R", left = "L", cross = "LR" }
-	AFTER.tazo = { 1.1, "one" }
+	GRIPS.tazo = { one = "R", left = "L", twin = "LR", cross = "LR" }
+	AFTER.tazo = { 1.4, "one" }
 	IDLE.tazo = function(self, ph)
 		local b = math.sin(ph * 0.8)
 		local P = {
 			y = -0.04 + 0.02 * b, lean = 0.02 - 0.02 * b, head = -0.04 + 0.02 * b, tw = -0.1, sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, kR = 0.05,
 			aL = 0.06 + 0.02 * b, oL = 0.2, eL = 0.3, aR = 0.12, oR = 0.16, eR = 1.32 + 0.02 * b, iR = 0.5, wpR = -0.35, wyR = -0.25, wrR = 0,
 		}
-		if self.held == "one" then
-			P.aR, P.oR, P.eR, P.iR = 0.35, 0.35, 0.6, 0
+		if self.held then
+			-- только что бил: меч опущен, колени мягкие
+			P.y, P.lean, P.lL, P.lR, P.kL, P.kR = -0.16 + 0.02 * b, 0.1, 0.28, -0.26, 0.1, 0.15
+			P.aR, P.oR, P.eR, P.iR, P.wpR, P.wyR = 0.3, 0.42, 0.5, 0, -0.55, -0.5
+			if self.held == "twin" then
+				P.aL, P.oL, P.eL, P.wpL, P.wyL, P.wrL = 0.3, 0.42, 0.5, -0.55, 0.5, 0
+			end
+			-- время вышло: рука идёт к бедру, клинок разворачивается назад и уходит в ножны, а не пропадает из руки
+			local k = math.clamp(1 - (self.after or 1) / 0.3, 0, 1)
+			if k > 0 and not self.jab then
+				k = k * k * (3 - 2 * k)
+				P = tools.mix(P, { y = -0.04, lean = 0.02, head = -0.12, tw = -0.1, sL = 0.17, sR = 0.17, lL = 0.14, lR = -0.12, kR = 0.05, aL = 0.06, oL = 0.2, eL = 0.3, aR = 0.12, oR = 0.16, eR = 1.32, iR = 0.5, wpR = -0.35, wyR = -2.8, wpL = -0.4, wyL = -2.6 }, k)
+			end
 		elseif self.at.pick then
 			P.aR, P.oR, P.eR, P.iR = 0.1, 0.22, 0.4, 0
 		end
@@ -540,33 +567,20 @@ return function(Rig, tools)
 	WALK.tazo = function(self, w)
 		-- бежит с мечом: рука отведена, клинок сзади-сбоку
 		w.wpR, w.wyR = -0.5, -1.9
-		if self.held == "one" then
+		if self.held then
 			w.aR, w.oR, w.eR = -0.45, 0.5, 0.35
+			if self.held == "twin" then
+				w.aL, w.oL, w.eL, w.wpL, w.wyL = -0.45, 0.5, 0.35, -0.5, 1.9
+			end
 		end
 		return w
 	end
-	JAB.tazo = function(_, side)
-		if side > 0 then
-			-- наискось сверху справа вниз влево
-			return {
-				K(0, { y = -0.08, lean = -0.05, tw = -0.55, head = 0.02, aR = 2.35, oR = 0.45, eR = 1.1, wpR = 1.3, wyR = -0.7, wrR = -0.7, aL = 0.5, oL = 0.3, eL = 1.1, lL = 0.35, lR = -0.3, sL = 0.15, sR = 0.18 }),
-				K(0.07, { y = -0.2, lean = 0.26, tw = 0.25, head = -0.08, aR = 1.35, oR = 0.05, eR = 0.1, wpR = -0.05, wyR = 0.35, wrR = -0.8, aL = -0.1, oL = 0.45, eL = 0.8, lL = 0.5, lR = -0.42, sL = 0.15, sR = 0.18 }),
-				K(0.13, { y = -0.22, lean = 0.32, tw = 0.6, head = -0.08, aR = 0.85, oR = -0.35, eR = 0.25, wpR = -0.6, wyR = 1.5, wrR = -0.9, aL = -0.4, oL = 0.5, eL = 0.8, lL = 0.5, lR = -0.45, sL = 0.15, sR = 0.18 }),
-				K(0.24, { y = -0.16, lean = 0.22, tw = 0.55, head = -0.05, aR = 0.75, oR = -0.35, eR = 0.45, wpR = -0.55, wyR = 1.65, wrR = -0.9, aL = -0.3, oL = 0.45, eL = 0.8, lL = 0.42, lR = -0.38, sL = 0.15, sR = 0.18 }),
-			}
-		end
-		-- обратно: снизу слева вверх направо
-		return {
-			K(0, { y = -0.2, lean = 0.28, tw = 0.62, head = -0.08, aR = 0.7, oR = -0.4, eR = 0.5, wpR = -0.65, wyR = 1.7, wrR = 1.6, aL = -0.3, oL = 0.45, eL = 0.8, lL = 0.45, lR = -0.4, sL = 0.15, sR = 0.18 }),
-			K(0.07, { y = -0.14, lean = 0.12, tw = 0.0, head = 0, aR = 1.4, oR = 0.2, eR = 0.1, wpR = 0.05, wyR = -0.05, wrR = 1.8, aL = 0.1, oL = 0.4, eL = 0.9, lL = 0.42, lR = -0.36, sL = 0.15, sR = 0.18 }),
-			K(0.13, { y = -0.06, lean = -0.06, tw = -0.5, head = 0.04, aR = 2.0, oR = 0.75, eR = 0.15, wpR = 0.6, wyR = -1.2, wrR = 2.0, aL = 0.4, oL = 0.35, eL = 1.1, lL = 0.35, lR = -0.3, sL = 0.15, sR = 0.18 }),
-			K(0.24, { y = -0.06, lean = -0.05, tw = -0.52, head = 0.04, aR = 2.15, oR = 0.65, eR = 0.6, wpR = 0.95, wyR = -1.1, wrR = 1.0, aL = 0.4, oL = 0.35, eL = 1.1, lL = 0.35, lR = -0.3, sL = 0.15, sR = 0.18 }),
-		}
-	end
+	-- ЛКМ: серия ударов в Katana.luau
+	JAB.tazo = require(script.Parent.Katana)(Rig, { K = K, Moves = tools.Moves, UPPER = ELBOW, LOWER = WRIST + GRIP })
 	MAKE.tazo = function(self)
 		blades(self, { R = "handR", L = "handL", M = "jaw" })
-		local z = self.blades.R[1].Size.Z / 2
-		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.6), V(0, 0, -z), "F4FFF0", "7FCF5A")
+		local size = self.blades.R[1].Size -- в сетке клинок вдоль Z, в простой модели вдоль Y
+		self.edgeLen = 1.47 + math.max(size.X, size.Y, size.Z) / 2 / self.scale -- от ладони до острия, единицы модели
 	end
 	---------------------------------------------------------------------------
 	-- TILDA, Storm Navigator: рука на поясе, посох погоды стоит рядом. ЛКМ: посох наотмашь и обратно

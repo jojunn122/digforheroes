@@ -131,6 +131,36 @@ for _, hero in Heroes.List do
 		rig:destroy()
 	end
 end
+-- СЕРИЯ ЛКМ: держит кнопку, удар каждые 0.28 с, потом отпустил. Каждый удар начинается из середины прошлого: ни рывка, ни раскрутки обратно
+for _, hero in Heroes.List do
+	if hero.look.crew ~= "tazo" or ONLY and hero.id ~= ONLY then continue end
+	local own = Rig.TazoStyle
+	for _, style in { "heavy", "twin", "leap" } do
+		Rig.TazoStyle = style
+		for _, low in { false, true } do
+			local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+			local pos = CF.new(0, 1000, 0)
+			for _ = 1, 40 do rig:step(DT, pos, 0) end
+			local last, worst, at, next, hits, seen, spin = {}, 0, "", 0, 0, {}, 0
+			for i = 0, math.ceil(3.6 / DT) do
+				local t = i * DT
+				if t >= next and t < 2.3 then next += 0.28; hits += 1; rig:punch(low and V3.new(0, 996, -1) or nil); seen[rig.combo] = true end
+				rig:step(DT, pos, 0)
+				for _, j in JOINTS do
+					local a = last[j] and angle(last[j], rig.frames[j]) or 0
+					if a > worst then worst, at = a, string.format("%s at %.2f, hit %d", j, t, rig.combo) end
+					last[j] = rig.frames[j]
+				end
+				if t > 3 then spin = math.max(spin, math.abs(rig.lastP.yaw or 0) + math.abs(rig.lastP.roll or 0)) end
+			end
+			local ok = worst <= 88 and #seen == rig.comboN and spin < 0.05 and not rig.jab
+			if not ok then bad += 1 end
+			print(string.format("%s %s LMB chain %-6s%s %d hits, %d kinds  most turn %3.0f (%s)", ok and "ok " or "BAD", hero.id, style, low and " down" or "", hits, #seen, worst, at))
+			rig:destroy()
+		end
+	end
+	Rig.TazoStyle = own
+end
 for i, a in poses do
 	for j = i + 1, #poses do
 		local d = 0

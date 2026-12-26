@@ -51,6 +51,58 @@ return function(Fx)
 		end)
 	end
 
+	-- ДУГА ЗА МЕЧОМ. Центр у плеча, край на острие. Плоскость берётся из настоящего пути острия, поэтому дуга сходится с клинком
+	-- у любого удара и на любом скине. s: { когда, сила, рука, сколько секунд едет за клинком, цвет }
+	local function bladeSlash(rig, s)
+		local Forms, cam, size = Fx.Forms, workspace.CurrentCamera, rig.scale
+		local power, hand, ride = s[2], "hand" .. s[3], s[4]
+		local J = rig.frames
+		if not J[hand] or cam and (cam.CFrame.Position - J[hand].Position).Magnitude > FAR then
+			return
+		end
+		local glow, core = Forms.take("sweep1", hex(s[5]), NEON, 1), Forms.take("sweep2", WHITE, NEON, 1)
+		local jab, reach = rig.jab, (rig.edgeLen or 2.5) * size
+		local function look()
+			local h = rig.frames[hand]
+			local mid = rig.frames.torso.Position:Lerp(rig.frames["arm" .. s[3]].Position, 0.5)
+			return mid, h * V(0, 0.1 * size, -reach) - mid
+		end
+		local _, was = look()
+		local sum, cf, r, stop = Vector3.zero, nil, 1, ride
+		Forms.act(ride + 0.6, { glow, core }, function(t, _, dt)
+			if t < stop then
+				if rig.dead or rig.jab ~= jab then
+					stop = t -- начался новый удар: эта дуга остаётся на месте и гаснет
+				else
+					local mid, now = look()
+					-- ось взмаха: чем быстрее шёл клинок, тем больше этот кадр значит. Старое забывается, если меч крутится долго
+					sum = sum * math.exp(-dt * 14) + was:Cross(now)
+					was = now
+					if sum.Magnitude > 0.4 * size * size then
+						local n = sum.Unit
+						local u = now - n * now:Dot(n)
+						if u.Magnitude > 0.3 * reach then
+							u, r = u.Unit, now.Magnitude
+							cf = CFrame.fromMatrix(mid + n * now:Dot(n), n:Cross(u), n, -u) -- голова дуги у острия, хвост позади
+						end
+					end
+				end
+			end
+			if not cf then
+				return
+			end
+			local out = Forms.ss(stop, stop + 0.15, t)
+			if out >= 1 then
+				return true
+			end
+			local big = r * (1 + 0.05 * out)
+			Forms.put(glow, cf, V(big, 2.6 * size * power * (1 - 0.8 * out), big))
+			Forms.put(core, cf, V(big * 1.004, 3 * size * power * (1 - 0.8 * out), big * 1.004))
+			Forms.fade(glow, 0.4 + 0.6 * out)
+			Forms.fade(core, 0.05 + 0.95 * Forms.ss(0, 0.8, out))
+		end)
+	end
+
 	Rig.onBeat = function(rig, what, power, side)
 		if rig.dead or not rig.model or not rig.model:IsDescendantOf(workspace) then
 			return
@@ -65,6 +117,8 @@ return function(Fx)
 			end
 		elseif what == "hit" and rig.mine then
 			Fx.addShake(0.16 * power * soft)
+		elseif what == "slash" and side and side[3] then
+			bladeSlash(rig, side)
 		elseif what == "slash" then
 			slash(rig, power)
 		elseif what == "cam" and rig.mine then
