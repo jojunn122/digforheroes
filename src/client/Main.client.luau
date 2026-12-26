@@ -688,11 +688,9 @@ end
 -------------------------------------------------------------------------------
 -- Данж
 local FoeList = require(Shared.Foes).List
-local function mobLook(kind, hero)
-	-- запасное тело, пока сетки нет: круглые из деталей слизня, остальные человечком
-	local el = Heroes.Elements[hero.element]
-	local dark = el[1]:Lerp(Color3.fromHex("1A1622"), 0.55)
-	return { beast = kind, mesh = FoeList[kind].mesh, slime = (kind == "quill" or kind == "inky") or nil, hair = "horns", hc = dark, skin = el[1]:Lerp(Color3.new(1, 1, 1), 0.15), top = dark, bot = dark, acc = el[2], evil = true }
+-- запасное тело, пока сетки нет, лежит в самой модели. elite: видны накидка и эполеты
+local function mobLook(kind, elite)
+	return { beast = kind, mesh = FoeList[kind].mesh, elite = elite }
 end
 
 local function addMob(info)
@@ -704,7 +702,7 @@ local function addMob(info)
 	elseif info.kind == "crab" then
 		look = { beast = "crab", mesh = "CrabMesh", crab = true }
 	else
-		look = boss and hero.look or mobLook(info.kind, hero)
+		look = boss and hero.look or mobLook(info.kind, info.elite)
 	end
 	-- великан и боссом выше остальных
 	local scale = info.scale * (boss and hero and hero.size and 1.3 or 1)
@@ -728,7 +726,7 @@ local function addMob(info)
 	else
 		local g = Instance.new("BillboardGui")
 		-- полоска здоровья и имя: у элиты золотые
-		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(info.elite and 96 or 76, 24), true, Vector3.new(0, (info.kind == "quill" and 3.2 or 4.6) * info.scale, 0)
+		g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace = UDim2.fromOffset(info.elite and 96 or 76, 24), true, Vector3.new(0, 4.7 * info.scale, 0)
 		local foe = FoeList[info.kind]
 		if foe then
 			local name = Instance.new("TextLabel")
@@ -822,7 +820,7 @@ local function stepMobs(dt)
 			if m.lock and os.clock() < m.lock.till then
 				m.face = m.face:Lerp(m.lock.face, 1 - math.exp(-dt * 16)) -- уже прицелился: за игроком не поворачивается
 			elseif foe and foe.turn then
-				-- черепаха разворачивается медленно, как на сервере: её щит можно обойти
+				-- щитоносец разворачивается медленно, как на сервере: его щит можно обойти
 				local u = m.face.Unit
 				local turn = os.clock() < (m.still or 0) and 0 or foe.turn * dt
 				if d.Magnitude > 0.5 then
@@ -1113,7 +1111,7 @@ end
 function on.dFoe(id, kind, shapes, delay, n)
 	local m = dungeon and dungeon.mobs[id]
 	if kind == "last" then
-		-- крыса уже убита: взрывается её бочонок
+		-- мортирщик уже убит: взрывается его бочонок
 		Fx.warn(shapes, delay)
 		return Fx.Foes.cast(m or { pos = shapes[1].a, scale = 1 }, kind, shapes, delay, { colors = dungeon and dungeon.colors })
 	end

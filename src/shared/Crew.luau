@@ -245,21 +245,9 @@ return function(Rig, tools)
 		return root.Rotation * ANG(0, y or 0, 0) * ANG(p or 0, 0, 0) * ANG(0, 0, r or 0)
 	end
 
-	function Rig:crewStep(dt, P)
+	-- НОГИ: сгибаются в колене, ступня не уходит под землю и лежит на ней ровно
+	local function legs(self, root, P)
 		local s, J = self.scale, self.frames
-		local root = J.root
-		-- что сейчас в руках: в позе скилла решает она (keys.hold = { с, до, что }), после ЛКМ оружие ещё немного в руке
-		local d, A = self.dancing, AFTER[self.crewOn]
-		-- окно может быть одно или список окон подряд
-		local held
-		local h = d and d.keys.hold
-		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
-			held = held or d.t >= one[1] and d.t < one[2] and one[3] or nil
-		end
-		self:equip(held or not d and A and self.after > 0 and A[2] or nil)
-		self.lastP, J.crew = P, true
-		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
-		-- НОГИ: сгибаются в колене, ступня не уходит под землю и лежит на ней ровно
 		local ground = self.feetAt.Y
 		for _, side in { "L", "R" } do
 			local x = side == "L" and -1 or 1
@@ -284,6 +272,27 @@ return function(Rig, tools)
 			J["leg" .. side], J["shin" .. side] = leg, shin
 			J["foot" .. side] = boneAt(ankle, ankle - up, (shin.LookVector * (1 - flat) + root.LookVector * flat + root.RightVector * x * 0.1)) * ANG(-(P["f" .. side] or 0), 0, 0)
 		end
+	end
+	-- тот же скелет у солдат данжа (Beast.luau)
+	for k, v in { legs = legs, reach = reach, boneAt = boneAt, simple = simple, ELBOW = ELBOW, WRIST = WRIST, GRIP = GRIP } do
+		tools.bones[k] = v
+	end
+
+	function Rig:crewStep(dt, P)
+		local s, J = self.scale, self.frames
+		local root = J.root
+		-- что сейчас в руках: в позе скилла решает она (keys.hold = { с, до, что }), после ЛКМ оружие ещё немного в руке
+		local d, A = self.dancing, AFTER[self.crewOn]
+		-- окно может быть одно или список окон подряд
+		local held
+		local h = d and d.keys.hold
+		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
+			held = held or d.t >= one[1] and d.t < one[2] and one[3] or nil
+		end
+		self:equip(held or not d and A and self.after > 0 and A[2] or nil)
+		self.lastP, J.crew = P, true
+		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
+		legs(self, root, P)
 		-- РУКИ: локоть, кисть и то, что в ней
 		J.armL *= ANG(0, -(P.iL or 0), 0)
 		J.armR *= ANG(0, P.iR or 0, 0)

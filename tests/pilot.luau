@@ -10,7 +10,7 @@ return function(E, S, react, inside)
 		if k == "dCast" then
 			shapes, delay = b, f
 		elseif k == "dFoe" and b ~= "dash" then
-			-- лужа чернил остаётся лежать: из неё тоже надо выйти
+			-- лужа зелья остаётся лежать: из неё тоже надо выйти
 			shapes, delay, pool = c, d, List[b] and List[b].life or 0
 		else
 			return

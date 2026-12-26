@@ -4,7 +4,7 @@
 -- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев. Обе сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
 -- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes, иначе обычный экран, SIG=2: уровень именной реликвии).
--- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=quill,skewer+ (кто выйдет, + элита),
+-- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=rifle,saber+ (кто выйдет, + элита),
 -- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), HP=0.5 (сколько здоровья у босса), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
@@ -174,8 +174,9 @@ end
 local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
 local hero = Heroes.ById[HERO]
 if Rig.Beasts[HERO] then
-	-- моб: fuse quill skewer shellback inky crab colossus. Своя стихия: EL=имя
-	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], [(HERO == "quill" or HERO == "inky") and "slime" or HERO] = HERO ~= "fuse" and HERO ~= "skewer" and HERO ~= "shellback" or nil, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
+	-- моб: gunner rifle saber bulwark surgeon crab colossus. Своя стихия: EL=имя
+	local soldier = Rig.Beasts[HERO] and E.req(S.Foes).List[HERO]
+	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], elite = process.env.ELITE ~= nil, [soldier and "x" or HERO] = true, hair = "none", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
 	Rig.loadMesh(Rig.Beasts[HERO])
 end
 for _, n in E.req(S.Npcs).List do if n.id == HERO then hero = { look = n.look, element = next(Heroes.Elements), skills = {} } end end
@@ -889,6 +890,7 @@ elseif WHAT == "beast" then
 		once("bite", t, 2.2, function() rig:punch() end)
 		once("hurt", t, 3.0, function() rig:hurt(1) end)
 		once("cast", t, 3.4, function() if HERO == "crab" or HERO == "colossus" then rig:castSkill() else rig:act(0.7) end end)
+		once("shot", t, 4.1, function() rig:kick() end)
 		once("die", t, 5, function() rig:die() end)
 		local f = feet.Position
 		cam.CFrame = CF.lookAt(f + V3.new(-6.5, 5, -10) * SIZE, f + V3.new(0, 2.4, 0) * SIZE)

@@ -59,7 +59,7 @@ if MODE == "foes" then
 			local _, q = seen("dFoe", kind)
 			run(3)
 			local want = elite and Foes.Elite.n[kind] or nil
-			local ok = casts > 0 and (not want or kind == "skewer" and seen("dFoe", kind) >= 2 or #q.d >= want)
+			local ok = casts > 0 and (not want or kind == "saber" and seen("dFoe", kind) >= 2 or #q.d >= want)
 			check(string.format("%s%s: %s x%d, hits a standing hero (%.0f hp)", elite and "elite " or "", kind, f.skill, casts, lost), ok and lost > 0)
 			check("  stays inside the hall", (m.pos - c).Magnitude < Dungeon.ARENA / 2)
 		end
@@ -67,41 +67,41 @@ if MODE == "foes" then
 	-- замах отменили: зоны гаснут, удар не приходит
 	clear(); table.clear(log); run(6); stand(0, 8); lost = 0
 	local calm = visible()
-	local m = made:spawnFoe("quill", c + V3.new(0, 0, -8)); m.cd = 0
-	run(6, function() return seen("dFoe", "quill") > 0 end)
+	local m = made:spawnFoe("rifle", c + V3.new(0, 0, -8)); m.cd = 0
+	run(6, function() return seen("dFoe", "rifle") > 0 end)
 	run(0.1); local hot = visible()
 	made:hurtMob(m, 1e9); run(1.4)
 	check(string.format("killed in the windup: no hit, zones are gone (%d -> %d, calm %d)", hot, visible(), calm), lost == 0 and hot > calm and visible() <= calm + 12)
-	-- бочонок крысы
+	-- бочонок мортирщика
 	clear(); table.clear(log); lost = 0
-	m = made:spawnFoe("fuse", c + V3.new(0, 0, 6)); m.cd = 9; made:hurtMob(m, 1e9)
-	run(Foes.List.fuse.last - 0.3); local before = lost
-	run(0.6); check(string.format("dead rat leaves a keg: %.0f hp at %.2f s", lost, Foes.List.fuse.last), before == 0 and lost > 0)
+	m = made:spawnFoe("gunner", c + V3.new(0, 0, 6)); m.cd = 9; made:hurtMob(m, 1e9)
+	run(Foes.List.gunner.last - 0.3); local before = lost
+	run(0.6); check(string.format("dead rat leaves a keg: %.0f hp at %.2f s", lost, Foes.List.gunner.last), before == 0 and lost > 0)
 	-- щит
 	clear()
-	m = made:spawnFoe("shellback", c + V3.new(0, 0, 0)); m.cd = 9; stand(0, 9); run(2.5); m.pos = c
+	m = made:spawnFoe("bulwark", c + V3.new(0, 0, 0)); m.cd = 9; stand(0, 9); run(2.5); m.pos = c
 	local function hit() local was = m.hp; local crit = made.rng; made.rng = { NextNumber = function() return 0.5 end }; made:hurtMob(m, 10); made.rng = crit; return was - m.hp end
 	m.look = V3.new(0, 0, 1)
 	local front = hit(); m.look = V3.new(0, 0, -1); local back = hit()
 	m.look = V3.new(0, 0, 1); m.busy = made.time + 1; local open = hit(); m.busy = nil
-	check(string.format("shield: front %.1f, back %.1f, in the windup %.1f", front, back, open), math.abs(front - 10 * Foes.List.shellback.block) < 0.01 and back == 10 and open == 10)
+	check(string.format("shield: front %.1f, back %.1f, in the windup %.1f", front, back, open), math.abs(front - 10 * Foes.List.bulwark.block) < 0.01 and back == 10 and open == 10)
 	local _, blocked = seen("dHit")
 	check("client hears the block", blocked ~= nil)
 	run(1)
 	-- поворачивается не быстрее, чем написано
 	m.look = V3.new(0, 0, -1); m.cd = 9; stand(0, 9)
 	run(0.5); local turned = math.deg(math.acos(math.clamp(m.look:Dot(V3.new(0, 0, -1)), -1, 1)))
-	check(string.format("shellback turns slowly: %.0f deg in half a second", turned), turned < 75 and turned > 15)
+	check(string.format("bulwark turns slowly: %.0f deg in half a second", turned), turned < 75 and turned > 15)
 	-- лужа тормозит, вышел: снова быстрый
 	clear(); stand(0, 8); run(0.5)
 	local full = hum.WalkSpeed
-	m = made:spawnFoe("inky", c + V3.new(0, 0, -10)); m.cd = 0; made.vel = V3.zero; table.clear(log)
-	run(6, function() return seen("dFoe", "inky") > 0 end); run(Foes.List.inky.wind + 0.6); m.cd = 99
+	m = made:spawnFoe("surgeon", c + V3.new(0, 0, -10)); m.cd = 0; made.vel = V3.zero; table.clear(log)
+	run(6, function() return seen("dFoe", "surgeon") > 0 end); run(Foes.List.surgeon.wind + 0.6); m.cd = 99
 	local slow = hum.WalkSpeed
 	stand(26, 20); run(0.6)
-	check(string.format("ink pool slows: %.0f -> %.0f -> %.0f", full, slow, hum.WalkSpeed), math.abs(slow - full * Foes.List.inky.slow) < 0.1 and hum.WalkSpeed == full)
+	check(string.format("ink pool slows: %.0f -> %.0f -> %.0f", full, slow, hum.WalkSpeed), math.abs(slow - full * Foes.List.surgeon.slow) < 0.1 and hum.WalkSpeed == full)
 	-- лечит других
-	local n = made:spawnFoe("skewer", m.pos + V3.new(6, 0, 0)); n.cd, n.hp = 99, n.max * 0.3; m.healCd = 0.2; table.clear(log)
+	local n = made:spawnFoe("saber", m.pos + V3.new(6, 0, 0)); n.cd, n.hp = 99, n.max * 0.3; m.healCd = 0.2; table.clear(log)
 	run(0.6)
 	check("jelly heals the others", n.hp > n.max * 0.3 and seen("dMend") > 0); run(1)
 	-- волны целиком: каждую убираем, растёт число мобов, кристалл цел

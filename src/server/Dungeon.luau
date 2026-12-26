@@ -266,7 +266,7 @@ function Dungeon:hurtPlayer(dmg)
 	end
 end
 
--- щит черепахи: удар спереди почти не проходит, пока она не замахнулась
+-- щит щитоносца: удар спереди почти не проходит, пока он не замахнулся
 function Dungeon:blocked(m)
 	local f = m.foe
 	local root = f and f.block and not (m.busy and self.time < m.busy) and self:root()
@@ -292,8 +292,8 @@ function Dungeon:hurtMob(m, dmg)
 		if m == self.boss then
 			return self:finish(true)
 		end
-		if m.kind == "fuse" then
-			-- бочонок за спиной: взрывается там, где крыса упала
+		if m.kind == "gunner" then
+			-- бочонок за спиной: взрывается там, где мортирщик упал
 			local f = m.foe
 			self:foeCast(m, "last", { { a = m.pos, r = f.lastR } }, f.last, m.dmg, { dead = true })
 		end
@@ -376,20 +376,20 @@ end
 
 local SKILL = {}
 -- бомба летит туда, где игрок будет. У элиты три, по очереди
-function SKILL.fuse(self, m, f, target)
-	local n = m.elite and Foes.Elite.n.fuse or 1
+function SKILL.gunner(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.gunner or 1
 	local side = Vector3.new(-m.dir.Z, 0, m.dir.X)
 	local shapes = {}
 	for i = 1, n do
 		local k = i == 1 and 0 or i % 2 == 0 and 1 or -1
 		shapes[i] = { a = self:clampTo(target + side * k * 9), r = f.r, t = (i - 1) * 0.22 }
 	end
-	self:foeCast(m, "fuse", shapes, f.wind, m.dmg)
+	self:foeCast(m, "gunner", shapes, f.wind, m.dmg)
 	return f.wind + (n - 1) * 0.22 + 0.3
 end
--- веер игл. У элиты шире, и через полсекунды второй залп в промежутки
-function SKILL.quill(self, m, f, target)
-	local n = m.elite and Foes.Elite.n.quill or f.n
+-- веер пуль. У элиты шире, и через полсекунды второй залп в промежутки
+function SKILL.rifle(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.rifle or f.n
 	local d = flat(target - m.pos)
 	d = d.Magnitude > 0.1 and d.Unit or m.dir
 	local shapes = {}
@@ -403,11 +403,11 @@ function SKILL.quill(self, m, f, target)
 	if m.elite then
 		fan(n - 1, 0.5)
 	end
-	self:foeCast(m, "quill", shapes, f.wind, m.dmg)
+	self:foeCast(m, "rifle", shapes, f.wind, m.dmg)
 	return f.wind + (m.elite and 0.8 or 0.35)
 end
 -- пролетает насквозь и дальше, потом секунду качается. Элита сразу разворачивается и летит ещё раз
-function SKILL.skewer(self, m, f, target, again)
+function SKILL.saber(self, m, f, target, again)
 	local from = m.pos
 	local d = flat(target - from)
 	local dir = d.Magnitude > 0.1 and d.Unit or m.dir
@@ -417,33 +417,33 @@ function SKILL.skewer(self, m, f, target, again)
 		shapes[i] = { a = from:Lerp(to, (i - 1) / 3), b = from:Lerp(to, i / 3), r = f.r, t = (i - 1) * f.go / 3 }
 	end
 	local wind = again and f.wind * 0.8 or f.wind
-	self:foeCast(m, "skewer", shapes, wind, m.dmg, { low = true })
+	self:foeCast(m, "saber", shapes, wind, m.dmg, { low = true })
 	self:glide(m, to, wind, f.go)
 	if m.elite and not again then
 		self:later(wind + f.go + 0.15, function()
 			local root = self:root()
 			if m.alive and root then
-				m.busy = self.time + SKILL.skewer(self, m, f, self:ahead(root.Position, 0.3), true)
+				m.busy = self.time + SKILL.saber(self, m, f, self:ahead(root.Position, 0.3), true)
 			end
 		end)
 	end
 	return wind + f.go + f.tired
 end
 -- удар якорем: круг, потом кольцо вокруг него. Можно выбежать наружу или шагнуть внутрь после первого
-function SKILL.shellback(self, m, f)
-	self:foeCast(m, "shellback", { { a = m.pos, r = f.r, t = 0 }, { a = m.pos, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg, { low = true })
+function SKILL.bulwark(self, m, f)
+	self:foeCast(m, "bulwark", { { a = m.pos, r = f.r, t = 0 }, { a = m.pos, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg, { low = true })
 	return f.wind + f.ringT + 0.5
 end
--- лужа чернил: тормозит и жжёт, пока стоишь в ней
-function SKILL.inky(self, m, f, target)
-	local n = m.elite and Foes.Elite.n.inky or 1
+-- лужа зелья: тормозит и жжёт, пока стоишь в ней
+function SKILL.surgeon(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.surgeon or 1
 	local shapes = {}
 	for i = 1, n do
 		local a = i / n * math.pi * 2 + self.rng:NextNumber()
 		-- первая лужа под ногами, остальные рядом
 		shapes[i] = { a = self:clampTo(target + (i > 1 and Vector3.new(math.cos(a), 0, math.sin(a)) * 9 or Vector3.zero)), r = f.r, t = 0 }
 	end
-	self:foeCast(m, "inky", shapes, f.wind, m.dmg)
+	self:foeCast(m, "surgeon", shapes, f.wind, m.dmg)
 	self:later(f.wind, function()
 		if m.alive then
 			for _, s in shapes do
@@ -838,7 +838,7 @@ function Dungeon:step(dt)
 		end
 		local isBoss = m == self.boss
 		if m.look and not m.busy then
-			-- черепаха поворачивается медленно: её можно обойти
+			-- щитоносец поворачивается медленно: его можно обойти
 			local turn = m.foe.turn and m.foe.turn * step or 9
 			local a = math.atan2(m.look:Cross(m.dir).Y, m.look:Dot(m.dir))
 			m.look = CFrame.Angles(0, math.clamp(a, -turn, turn), 0) * m.look

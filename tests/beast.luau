@@ -13,12 +13,12 @@ local bad, DT = 0, 1 / 60
 local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
 local LIMIT = { colossus = 10000, crab = 1500 }
 local colors = { C3.fromHex("FF5A1F"), C3.fromHex("FFE08A") }
-local OLD = { quill = "slime", inky = "slime", crab = "crab", colossus = "colossus" } -- запасное тело, пока сетки нет
+local OLD = { crab = "crab", colossus = "colossus" } -- запасное тело, пока сетки нет. У солдат оно лежит в самой модели
 for kind, mesh in Rig.Beasts do
 	local kit = Kit.kits[mesh]
 	local tris = 0
 	for _, p in E.run(S[mesh]).pieces do tris += p.faces end
-	check(string.format("%s: mesh is ready, %d triangles", kind, tris), kit ~= nil and tris < (LIMIT[kind] or 2400))
+	check(string.format("%s: mesh is ready, %d triangles", kind, tris), kit ~= nil and tris < (LIMIT[kind] or 4600))
 	for _, form in { "mesh", "simple" } do
 		Kit.kits[mesh] = form == "mesh" and kit or nil
 		local look = { beast = kind, mesh = mesh, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }
@@ -50,7 +50,9 @@ for kind, mesh in Rig.Beasts do
 				rig:punch(); local hit = go(kind == "colossus" and 0.3 or 0.17); assert(diff(hit, calm) > 0.8, "no attack"); go(1)
 			else
 				-- моб данжа: замах 0.7 с, потом удар. Поза в замахе и поза удара разные
-				rig:act(0.7); local wind = go(0.6); local hit = go(0.16)
+				rig:act(0.7); local wind = go(0.68)
+				rig:kick() -- выстрел: в игре его зовёт эффект скилла
+				local hit = go(0.07)
 				assert(diff(wind, calm) > 0.4, "no windup"); assert(diff(hit, wind) > 0.5, "no attack"); go(1.2)
 				rig:clang(); go(0.3)
 			end

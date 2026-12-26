@@ -150,9 +150,13 @@ return function(Rig, tools)
 		end
 	end
 
-	-- обычный герой целиком из сетки. Зовётся из Rig.new
-	function Rig:meshBody(look)
-		self:wear(look.mesh)
+	-- обычный герой целиком из сетки. Зовётся из Rig.new. plain: сетки нет, те же формы брусками собирает эта функция
+	function Rig:meshBody(look, plain)
+		if plain then
+			plain(self, require(Shared[look.mesh]))
+		else
+			self:wear(look.mesh)
+		end
 		self.follows, self.gear = require(Shared[look.mesh]).build.follow, {}
 		self.chains = self.chains or {}
 		for _, f in self.follows do
@@ -237,8 +241,8 @@ return function(Rig, tools)
 	function Rig.loadMesh(name)
 		MeshKit.load(name, require(Shared[name]))
 	end
-	-- звери (Beast.luau)
-	Rig.Beasts = { fuse = "FuseMesh", quill = "QuillMesh", skewer = "SkewerMesh", shellback = "ShellbackMesh", inky = "InkyMesh", crab = "CrabMesh", colossus = "ColossusMesh" }
+	-- мобы (Beast.luau)
+	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", crab = "CrabMesh", colossus = "ColossusMesh" }
 	-- модели всех героев собираем по одной, чтобы игра не замирала
 	task.spawn(function()
 		for _, h in Heroes.List do

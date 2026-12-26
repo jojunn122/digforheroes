@@ -7,6 +7,7 @@ local function hex(h)
 end
 
 local rad = math.rad
+local bones = {} -- скелет с локтями и коленями: его считает Crew, а солдаты данжа берут готовым
 local CF, V = CFrame.new, Vector3.new
 
 local function add(self, joint, size, offset, color, opts)
@@ -263,6 +264,8 @@ function Rig.new(look, colors, scale)
 		plain.beast, plain.mesh = nil, nil
 		if Rig.meshReady(look) then
 			self:meshBody(look)
+		elseif require(script.Parent[look.mesh]).simple then
+			self:meshBody(look, bones.simple) -- у солдат запасное тело лежит рядом с сеткой
 		else
 			self = Rig.new(plain, colors, scale)
 		end
@@ -2332,10 +2335,10 @@ end
 
 require(script.Parent.MeshBody)(Rig, { chainStep = chainStep })
 require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
-require(script.Parent.Crew)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix, Moves = Moves })
+require(script.Parent.Crew)(Rig, { bones = bones, add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix, Moves = Moves })
 require(script.Parent.Dances)(Rig, { K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
 require(script.Parent.Life)(Rig, { K = K, Moves = Moves, mix = mix })
-require(script.Parent.Beast)(Rig, { Moves = Moves })
+require(script.Parent.Beast)(Rig, { Moves = Moves, bones = bones })
 
 function Rig:destroy()
 	self.dead = true

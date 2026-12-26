@@ -299,7 +299,7 @@ def build(a):
         rows.append(f'\t{{ name = "{name}", of = "{f["of"]}", at = {vec(at)}{more} }},')
     text = "-- свои суставы: за каким ходит, где стоит, видна ли вещь на скине (gear), качается ли (sway)\nbuild = { follow = {\n" + "\n".join(rows) + ("\n" if rows else "") + "} },"
     spare = 0
-    if whole:
+    if whole or conf.get("spare"):   # spare: запасные детали нужны и не человеку (декорации)
         # запасное тело: каждая оболочка становится бруском, шаром или клином. Поправки в model.json, поле simple
         fix, kinds = conf.get("simple", {}), sorted(paints)
         lines = []

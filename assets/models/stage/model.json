@@ -1,0 +1,18 @@
+{
+  "spare": true,
+  "paints": {
+    "Rock": ["7C7F96", "2C2C42"], "RockL": ["9EA2B8", "46485E"], "RockD": ["5A5C74", "201F32"], "Glow": ["C48CFF", "7A3FE0", "gem"],
+    "Wood": ["B4763C", "4E2C14"], "WoodD": ["7A4C28", "331C0C"], "Iron": ["5E6674", "1C2028", "metal"], "IronD": ["444A58", "14161E", "metal"], "IronL": ["98A2B2", "3A4250", "metal"], "Paint": ["E8493C", "8A1A1E"],
+    "Slate": ["7E8A86", "2A3634"], "SlateL": ["A3B0AA", "485654"], "CloudL": ["8E9CC0", "3E4A72"], "CloudD": ["566088", "20264A"],
+    "Petal": ["FF8AB4", "C22E74"], "PetalD": ["FFC4D6", "E0588E"], "Rim": ["FFF0D0", "F2A070"], "Leaf": ["6CC24A", "22622C"], "LeafD": ["3F8A3A", "16401E"], "LeafL": ["B4E070", "4C8A34"], "Pollen": ["FFD84A", "E08A1A"],
+    "Brick": ["B4573C", "4A1C18"], "BrickD": ["8A3E30", "341412"], "BrickL": ["CC7050", "642820"], "Stone": ["A49A94", "4A4240"], "Ink": ["1A1014", "080406"],
+    "Basalt": ["4A4048", "161016"], "BasaltL": ["625660", "221A22"]
+  },
+  "follow": {
+    "isle": { "of": "root", "at": [0, 0, 0], "own": true }, "chip": { "of": "root", "at": [0, 0, 0], "own": true }, "stave": { "of": "root", "at": [0, 0, 0], "own": true }, "hoops": { "of": "root", "at": [0, 0, 0], "own": true },
+    "slab1": { "of": "root", "at": [0, 0, 0], "own": true }, "slab2": { "of": "root", "at": [0, 0, 2.6], "own": true }, "slab3": { "of": "root", "at": [0, 0, 4.4], "own": true }, "slab4": { "of": "root", "at": [0, 0, 6.4], "own": true },
+    "storm": { "of": "root", "at": [0, 0, 0], "own": true }, "petal": { "of": "root", "at": [0, 0, 0], "own": true }, "sepal": { "of": "root", "at": [0, 0, 0], "own": true }, "calyx": { "of": "root", "at": [0, 0, 0], "own": true },
+    "oven": { "of": "root", "at": [0, 0, 0], "own": true }, "door": { "of": "root", "at": [0, 0, 0], "own": true }, "vent": { "of": "root", "at": [0, 0, 0], "own": true },
+    "seat": { "of": "root", "at": [0, 0, 0], "own": true }, "backL": { "of": "root", "at": [1.4, 2, 4], "own": true }, "backR": { "of": "root", "at": [-1.4, 2, 4], "own": true }
+  }
+}

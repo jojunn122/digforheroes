@@ -1,29 +1,29 @@
--- МОБЫ ДАНЖА: кто выходит, чем бьёт и насколько силён. Модели: assets/models/<ключ>, движение: Beast.luau,
+-- МОБЫ ДАНЖА, солдаты флота: кто выходит, чем бьёт и насколько силён. Модели: assets/models/<ключ>, движение: Beast.luau,
 -- поведение: server/Dungeon, эффекты: client/FoesFx. Каждый скилл слабый, но мешает: вместе они не дают стоять на месте.
 -- hp: доля от здоровья мобов данжа (Balance.dungeonHp), dmg: урон при силе мира 1, speed: стадов в секунду.
 -- near..far: на таком расстоянии держится, reach: с такого начинает скилл, wind: сколько горит красная зона, cd: пауза между скиллами.
 local Foes = {}
 
 Foes.List = {
-	-- крыса-подрывник: бомба туда, куда ты бежишь. Умерла: бочонок под ней взрывается через секунду
-	fuse = { name = "Fuse Rat", mesh = "FuseMesh", skill = "Keg Toss", hp = 1.0, dmg = 9, speed = 12, near = 14, far = 23, reach = 32, wind = 1.05, cd = 3.2,
+	-- мортирщик: бомба навесом туда, куда ты бежишь. Упал: бочонок за его спиной взрывается через секунду
+	gunner = { name = "Powder Gunner", mesh = "GunnerMesh", skill = "Mortar Shot", hp = 1.0, dmg = 9, speed = 12, near = 14, far = 23, reach = 32, wind = 1.05, cd = 3.2,
 		r = 5.5, fly = 0.45, last = 0.95, lastR = 6, scale = 1.25 },
-	-- ёж-стрелок: веер игл, между ними можно встать
-	quill = { name = "Quill Urchin", mesh = "QuillMesh", skill = "Quill Fan", hp = 1.0, dmg = 7, speed = 9, near = 15, far = 27, reach = 34, wind = 0.8, cd = 2.8,
+	-- стрелок: залп из трёх стволов веером, между пулями можно встать
+	rifle = { name = "Volley Rifleman", mesh = "RifleMesh", skill = "Triple Volley", hp = 1.0, dmg = 7, speed = 9, near = 15, far = 27, reach = 34, wind = 0.8, cd = 2.8,
 		r = 1.5, len = 40, n = 3, gap = 0.3, scale = 1.3 },
-	-- рыба-меч: пролетает насквозь. Промахнулась: секунду стоит, это время её бить
-	skewer = { name = "Skewer Marlin", mesh = "SkewerMesh", skill = "Skewer", hp = 1.2, dmg = 10, speed = 17, near = 9, far = 17, reach = 24, wind = 0.65, cd = 2.9,
+	-- офицер с саблей: пролетает насквозь. Промахнулся: секунду переводит дух, это время его бить
+	saber = { name = "Saber Lieutenant", mesh = "SaberMesh", skill = "Piercing Dash", hp = 1.2, dmg = 10, speed = 17, near = 9, far = 17, reach = 24, wind = 0.65, cd = 2.9,
 		r = 2.2, over = 9, go = 0.24, tired = 1.1, scale = 1.2 },
-	-- черепаха-страж: щит держит удары спереди, обойди или дождись замаха. Бьёт кругом, потом волной вокруг
-	shellback = { name = "Shellback", mesh = "ShellbackMesh", skill = "Anchor Slam", hp = 2.4, dmg = 12, speed = 9, near = 5, far = 8, reach = 11, wind = 0.95, cd = 3.4,
+	-- щитоносец: щит держит удары спереди, обойди или дождись замаха. Бьёт кругом, потом волной вокруг
+	bulwark = { name = "Bulwark Guard", mesh = "BulwarkMesh", skill = "Anchor Slam", hp = 2.4, dmg = 12, speed = 9, near = 5, far = 8, reach = 11, wind = 0.95, cd = 3.4,
 		r = 8, ring = 14, ringT = 0.45, block = 0.25, arc = 65, turn = 1.5, scale = 1.5 },
-	-- медуза-колдунья: лужа чернил тормозит и жжёт, раз в несколько секунд лечит остальных. Её бить первой
-	inky = { name = "Ink Jelly", mesh = "InkyMesh", skill = "Ink Pool", hp = 1.1, dmg = 3, speed = 11, near = 17, far = 27, reach = 34, wind = 0.85, cd = 4.2,
+	-- врач: лужа зелья тормозит и жжёт, раз в несколько секунд лечит остальных. Его бить первым
+	surgeon = { name = "Fleet Surgeon", mesh = "SurgeonMesh", skill = "Toxic Flask", hp = 1.1, dmg = 3, speed = 11, near = 17, far = 27, reach = 34, wind = 0.85, cd = 4.2,
 		r = 6, life = 4.5, tick = 0.5, slow = 0.5, heal = 0.12, healR = 30, healCd = 5, scale = 1.3 },
 }
 
--- элита: крупнее, крепче и бьёт чаще. n: сколько снарядов вместо одного (fuse, inky), игл (quill), выпадов подряд (skewer)
-Foes.Elite = { hp = 1.8, dmg = 1.2, cd = 0.75, scale = 1.25, n = { fuse = 3, quill = 5, skewer = 2, inky = 3 } }
+-- элита: крупнее, крепче и бьёт чаще. n: сколько снарядов вместо одного (gunner, surgeon), пуль (rifle), выпадов подряд (saber)
+Foes.Elite = { hp = 1.8, dmg = 1.2, cd = 0.75, scale = 1.25, n = { gunner = 3, rifle = 5, saber = 2, surgeon = 3 } }
 -- сколько мобов могут замахиваться одновременно и пауза между замахами: иначе красным залит весь пол
 Foes.Crowd = { max = 3, gap = 0.45, easy = 1 }
 -- после первого, лёгкого данжа сложность растёт за три следующих: столько от обычных урона и здоровья врагов. Ключ: сколько данжей уже пройдено
@@ -33,11 +33,11 @@ Foes.Lead = { 0.35, 1.05 }
 Foes.Rest = 0.25 -- столько здоровья возвращается между волнами
 
 -- волны: по три набора на выбор. Первый данж игрока короче и мягче
-local EASY = { { { "skewer", "quill" } }, { { "fuse", "skewer", "quill" } } }
+local EASY = { { { "saber", "rifle" } }, { { "gunner", "saber", "rifle" } } }
 local WAVES = {
-	{ { "skewer", "quill", "fuse", "skewer" }, { "quill", "fuse", "quill", "skewer" }, { "skewer", "skewer", "inky", "quill" } },
-	{ { "shellback", "quill", "inky", "fuse" }, { "shellback", "skewer", "fuse", "quill" }, { "shellback", "skewer", "inky", "skewer" } },
-	{ { "shellback", "inky", "skewer", "fuse", "quill" }, { "shellback", "shellback", "inky", "quill", "fuse" }, { "skewer", "skewer", "fuse", "inky", "quill", "shellback" } },
+	{ { "saber", "rifle", "gunner", "saber" }, { "rifle", "gunner", "rifle", "saber" }, { "saber", "saber", "surgeon", "rifle" } },
+	{ { "bulwark", "rifle", "surgeon", "gunner" }, { "bulwark", "saber", "gunner", "rifle" }, { "bulwark", "saber", "surgeon", "saber" } },
+	{ { "bulwark", "surgeon", "saber", "gunner", "rifle" }, { "bulwark", "bulwark", "surgeon", "rifle", "gunner" }, { "saber", "saber", "gunner", "surgeon", "rifle", "bulwark" } },
 }
 -- кто выходит. Чем реже босс и дальше мир, тем больше мобов и элиты
 function Foes.wave(i, rarity, world, easy, rng)
@@ -48,7 +48,7 @@ function Foes.wave(i, rarity, world, easy, rng)
 	end
 	if not easy then
 		if world >= 3 then
-			table.insert(out, { kind = ({ "skewer", "quill", "fuse" })[i] })
+			table.insert(out, { kind = ({ "saber", "rifle", "gunner" })[i] })
 		end
 		local elite = i == 3 and math.min(2, rarity // 2) or i == 2 and rarity >= 4 and 1 or 0
 		for k = 1, elite do
@@ -73,7 +73,7 @@ Foes.Boss = {
 	flurry = { n = 3, reach = 11, r = 5.2, at = 4.5, far = 9, wind = 0.72, gap = 0.45, step = 3.5, dmg = 0.42, cd = 5.5 },
 	-- крик на смене фазы: круг вокруг босса и подмога
 	roar = { r = 13, wind = 1.0, dmg = 0.7 },
-	adds = { { "quill", "skewer" }, { "fuse", "skewer" } }, addHp = 0.6,
+	adds = { { "rifle", "saber" }, { "gunner", "saber" } }, addHp = 0.6,
 }
 
 return Foes

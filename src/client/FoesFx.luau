@@ -60,7 +60,7 @@ return function(Fx, part, tween)
 	end
 
 	local FIRE = { hex("FFC54A"), hex("FF6A1C"), hex("C22A12") }
-	-- огненный хлопок с дымом: бомба и бочонок крысы
+	-- огненный хлопок с дымом: бомба и бочонок мортирщика
 	local function blast(at, r, big)
 		kit.light(at + V(0, 2, 0), FIRE[2], 30, 3, 0.35)
 		Light.flare(at + V(0, 1.6, 0), r * 1.9, FIRE[2], 0.24)
@@ -100,17 +100,39 @@ return function(Fx, part, tween)
 	end
 
 	local DO = {}
-	-- Fuse Rat: бомба летит по дуге, фитиль сыплет искрами, круглый взрыв
-	function DO.fuse(m, shapes, delay)
-		local f = List.fuse
+	-- вспышка у ствола: язык огня вперёд, дым, искры. at: конец ствола, dir: куда смотрит, k: размер
+	local function muzzle(m, at, dir, k, c1, c2)
+		m.rig:kick()
+		Light.flare(at + dir * k, 6 * k, c1, 0.16)
+		kit.light(at, c1, 16 * k, 2, 0.14)
+		local h, core = Forms.take("cone1", c1, NEON, 0.05), Forms.take("cone2", c2, NEON, 0)
+		local cf = CFrame.lookAt(at, at + dir, math.abs(dir.Y) > 0.95 and Vector3.xAxis or UP)
+		Forms.act(0.12, { h, core }, function(_, q)
+			local s = k * (0.6 + 0.6 * q)
+			Forms.put(h, cf, V(1.6 * s, 1.6 * s, 3.4 * s * (1 - q * 0.5)))
+			Forms.put(core, cf, V(0.8 * s, 0.8 * s, 2.4 * s * (1 - q * 0.6)))
+		end)
+		for i = 1, LOW and 1 or 3 do
+			Forms.puff(at + dir * k * (0.4 + i * 0.5), dir * 7 * k + V(0, 2, 0), k * rng:NextNumber(0.9, 1.4), hex(i % 2 == 0 and "D7DCE6" or "9AA2B2"), { life = rng:NextNumber(0.4, 0.7), up = 3, tr = 0.12 })
+		end
+		kit.puff(at + dir * k, LOW and 4 or 9, { color = c2, color2 = c1, size = 0.5, life = 0.3, speed = 26 * k })
+	end
+
+	-- Powder Gunner: мортира выплёвывает бомбу навесом, фитиль сыплет искрами, круглый взрыв
+	function DO.gunner(m, shapes, delay)
+		local f = List.gunner
 		m.rig:act(math.max(0.2, delay - f.fly))
 		for _, s in shapes do
 			local far = delay + (s.t or 0)
-			local shell, spark, cap = round(hex("343A46")), Light.board("star", { bright = 1.6, z = 1 }), round(hex("E0443C"))
+			local shell, spark, cap = round(hex("343A46")), Light.board("star", { bright = 1.6, z = 1 }), round(hex("F0B848"))
 			local out = 0
 			local from
 			lob(function()
-				from = from or (m.rig.frames.armR and (m.rig.frames.armR * CF(0, -1.6 * m.scale, 0)).Position or m.pos + V(0, 4, 0))
+				if not from then
+					from = m.rig:muzzle(1.3, 0.3) or m.pos + V(0, 4, 0)
+					muzzle(m, from, (m.face.Unit + UP * 1.1).Unit, 1.5, FIRE[2], FIRE[1])
+					Fx.sound("heavy", 1.6)
+				end
 				return from
 			end, s.a + V(0, 0.8, 0), 8, f.fly, far - f.fly, { shell, spark, cap }, function(p, k, dt)
 				if m.gone then
@@ -134,7 +156,7 @@ return function(Fx, part, tween)
 			end)
 		end
 	end
-	-- бочонок убитой крысы: стоит, шипит, краснеет, взрывается
+	-- бочонок убитого мортирщика: стоит, шипит, краснеет, взрывается
 	function DO.last(m, shapes, delay)
 		local s = shapes[1]
 		local h, hoop1, hoop2 = round(hex("B0703E"), 0, true), round(hex("4C5462"), 0, true), round(hex("4C5462"), 0, true)
@@ -164,62 +186,73 @@ return function(Fx, part, tween)
 		end)
 	end
 
-	-- Quill Urchin: иглы вылетают веером, за каждой тонкая нить
-	local QUILL = { hex("8E7AE6"), hex("FFD36B"), hex("3A2478") }
-	function DO.quill(m, shapes, delay)
+	-- Volley Rifleman: пока целится, по полу бегут тонкие лучи прицела. Залп: вспышка у стволов и трассеры веером
+	local SHOT = { hex("FF9A3C"), hex("FFE08A"), hex("8A4A1C") }
+	function DO.rifle(m, shapes, delay)
 		m.rig:act(delay)
-		local fly = 0.22
+		local fly = 0.2
 		local waves = {}
 		for _, s in shapes do
 			local t = s.t or 0
-			waves[t] = true
-			for j = 1, LOW and 1 or 2 do
-				local quill, thread = Forms.take("needle", j == 1 and QUILL[1] or QUILL[3], SMOOTH), Light.line("solid", { bright = 1.4, le = 0.4 })
-				local side = (s.b - s.a).Unit:Cross(UP) * (j == 1 and 0 or rng:NextNumber(-0.7, 0.7))
-				local a, b = s.a + V(0, 2.1, 0) + side, s.b + V(0, 1.6, 0) + side
-				local look = CFrame.lookAt(Vector3.zero, b - a)
-				Forms.act(fly + 0.12, { quill, thread }, function(time)
-					if m.gone and time < 0.05 then
-						return true
-					end
-					local k = math.min(1, time / fly)
-					local p = a:Lerp(b, k)
-					Forms.put(quill, look + p, V(0.55, 0.55, 3.6 * (1 - 0.5 * Forms.ss(fly, fly + 0.12, time))))
-					Light.put(thread, a:Lerp(b, math.max(0, k - 0.35)), p, 0.02, 0.3, j == 1 and QUILL[2] or QUILL[1], 1, 0.25 + 0.75 * Forms.ss(fly, fly + 0.12, time))
-				end, delay + t + (j - 1) * 0.04)
-			end
+			waves[t] = waves[t] or (s.b - s.a).Unit
+			-- нить прицела: разгорается к выстрелу
+			local aim = Light.line("solid", { bright = 1, le = 0.2 })
+			Forms.act(delay + t, { aim }, function(_, k)
+				if m.gone then
+					return true
+				end
+				local from = m.rig:muzzle(2.9, 0.25) or s.a + V(0, 3, 0)
+				Light.put(aim, from, s.b + V(0, 0.5, 0), 0.05, 0.05 + 0.1 * k, SHOT[1], 0.75 - 0.4 * k, 0.9 - 0.4 * k)
+			end)
+			local core, glow = Light.line("solid", { bright = 1.6, le = 0.5, z = 0.4 }), Light.line("glow", { bright = 1.2, le = 0.6 })
+			local ball = round(SHOT[2])
+			local from
+			Forms.act(fly + 0.14, { core, glow, ball }, function(time)
+				if m.gone and time < 0.05 then
+					return true
+				end
+				from = from or m.rig:muzzle(2.9, 0.25) or s.a + V(0, 3, 0)
+				local k = math.min(1, time / fly)
+				local gone = Forms.ss(fly, fly + 0.14, time)
+				local b = s.b + V(0, 0.9, 0)
+				local tail, head = from:Lerp(b, math.max(0, k - 0.45) + 0.45 * gone), from:Lerp(b, k)
+				setBall(ball, CF(head), 0.7 * (1 - gone) + 0.05)
+				Light.put(core, tail, head, 0.03, 0.34, SHOT[2], 1, 0.05 + 0.95 * gone)
+				Light.put(glow, tail, head, 0.3, 1.5, SHOT[1], 1, 0.35 + 0.65 * gone)
+			end, delay + t)
 			task.delay(delay + t + fly, function()
 				if not m.gone then
-					kit.puff(s.b + V(0, 1.6, 0), 5, { color = QUILL[2], color2 = QUILL[1], size = 0.6, life = 0.3, speed = 14 })
+					kit.puff(s.b + V(0, 0.9, 0), LOW and 3 or 7, { color = SHOT[2], color2 = SHOT[1], size = 0.6, life = 0.3, speed = 18 })
+					Forms.puff(s.b + V(0, 0.6, 0), V(0, 2, 0), 1.4, hex("8C8A96"), { life = 0.45 })
 				end
 			end)
 		end
-		for t in waves do
+		for t, dir in waves do
 			task.delay(delay + t, function()
 				if not m.gone then
-					local p = m.pos + V(0, 1.7 * m.scale, 0)
-					Light.flare(p + m.face.Unit * 1.4, 6, QUILL[2], 0.2)
-					ring(m.pos, 1, 4.5 * m.scale, 0.9, QUILL[1], 0.26)
-					kit.puff(p, 12, { color = WHITE, color2 = QUILL[1], size = 0.9, life = 0.35, speed = 22 })
-					Fx.sound("slash", 1.35)
+					muzzle(m, m.rig:muzzle(3, 0.25) or m.pos + V(0, 4, 0), dir, 1.1, SHOT[1], SHOT[2])
+					Fx.addShake(0.25, m.pos)
+					Fx.sound("heavy", 1.8)
 				end
 			end)
 		end
 	end
 
-	-- Skewer Marlin: летит насквозь. Две дуги воды по бокам, брызги, на конце всплеск
-	local SEA = { hex("DFF6FF"), hex("3FA9F0"), hex("134A8C") }
-	function DO.skewer(m, shapes, delay)
+	-- Saber Lieutenant: блик бежит по клинку, потом летит насквозь. Две стальные дуги по бокам, искры, на конце косой разрез
+	local STEEL = { hex("F2F7FF"), hex("7FB4FF"), hex("1C3A86") }
+	function DO.saber(m, shapes, delay)
 		m.rig:act(delay)
-		local go = List.skewer.go
+		local go = List.saber.go
 		local a, b = shapes[1].a, shapes[#shapes].b
 		local dir = toward(a, b)
 		m.lock = { face = dir, till = os.clock() + delay + go + 0.5 }
-		-- пыль из-под ног, пока отводит шпагу
+		-- пыль из-под ног, пока отводит саблю
 		task.delay(delay * 0.55, function()
 			if not m.gone then
 				Forms.puff(m.pos + V(0, 0.5, 0) - dir * 1.5, -dir * 8, 1.6, hex("A9C4D8"), { life = 0.5 })
-				Light.flare(m.pos + V(0, 4.4 * m.scale, 0) + dir * 3 * m.scale, 5, SEA[2], 0.22)
+				Light.flare(function()
+					return m.rig:muzzle(2.6, 0.4)
+				end, 5.5, STEEL[2], delay * 0.42)
 			end
 		end)
 		task.delay(delay, function()
@@ -236,33 +269,36 @@ return function(Fx, part, tween)
 					local head = math.min(1, t / go)
 					local p, r = a:Lerp(b, math.max(0, head - 0.75 + 0) * (1 - 0) + 0.6 * q * q) + V(0, 2.4, 0), a:Lerp(b, head) + V(0, 2.4, 0)
 					local c = (p + r) / 2 + side * k * 2.6 * (1 - q)
-					Light.put(edge, p, r, 0.6, 2.4 * (1 - q), SEA[2], 0.35 + 0.65 * q, 0.3 + 0.7 * q, c, c)
-					Light.put(core, p, r, 0.03, 0.4 * (1 - q), SEA[1], 0.1 + 0.9 * q * q, nil, c, c)
+					Light.put(edge, p, r, 0.6, 2.4 * (1 - q), STEEL[2], 0.35 + 0.65 * q, 0.3 + 0.7 * q, c, c)
+					Light.put(core, p, r, 0.03, 0.4 * (1 - q), STEEL[1], 0.1 + 0.9 * q * q, nil, c, c)
 				end)
 			end
-			local n = LOW and 4 or 9
+			-- искры из-под ног и силуэты следом
+			local n = LOW and 3 or 7
 			for i = 0, n do
 				task.delay(i / n * go, function()
 					local p = a + dir * len * i / n
-					for _, k in { -1, 1 } do
-						Forms.fling("drip", p + V(0, 0.8, 0), side * k * rng:NextNumber(6, 13) + V(0, rng:NextNumber(9, 20), 0) + dir * 9, rng:NextNumber(0.5, 1), SEA[rng:NextInteger(1, 2)], { floor = a.Y + 0.1, life = 0.6, mat = SMOOTH })
+					kit.puff(p + V(0, 0.5, 0), LOW and 2 or 5, { color = STEEL[1], color2 = SHOT[1], size = 0.45, life = 0.35, speed = 20, up = 6 })
+					if i % 2 == 0 and not m.gone then
+						Foes.ghost(m.rig, STEEL[2], 0.22)
 					end
 				end)
 			end
 			task.delay(go, function()
-				Forms.blow("crown", { life = 0.42, core = SEA[1], color = SEA[2], edge = SEA[3], at = function(k)
-					local s = 5.2 * Forms.over(math.min(1, k * 2.4))
-					return CF(b + V(0, 0.1, 0)), V(s, 4 * (1 - k * 0.6), s)
+				local at = CFrame.lookAt(b, b + dir) + V(0, 2.6, 0) - dir * 2
+				Forms.blow("crescent", { life = 0.28, core = STEEL[1], color = STEEL[2], edge = STEEL[3], at = function(k)
+					local r = 5.4 * (0.75 + 0.45 * Forms.over(math.min(1, k * 2)))
+					return at * ANG(0, 0, 0.75) * ANG(0, 0.8 - 1.6 * math.min(1, k * 2.2), 0), V(r, 0.8, r)
 				end })
-				ring(b, 1, 5.5, 1.1, SEA[2], 0.34)
+				ring(b, 1, 5.5, 1.1, STEEL[2], 0.34)
 				Fx.addShake(0.4, b)
 			end)
 		end)
 	end
 
-	-- Shellback: якорь в пол. Кратер и камни кругом, потом волна камня бежит наружу
-	local TIDE = { hex("BFF3EA"), hex("2FB8A6"), hex("5F6470") }
-	function DO.shellback(m, shapes, delay)
+	-- Bulwark Guard: якорь в пол. Кратер и камни кругом, потом волна камня бежит наружу
+	local TIDE = { hex("DCE9FF"), hex("4F8BF0"), hex("5F6470") }
+	function DO.bulwark(m, shapes, delay)
 		m.rig:act(delay)
 		local s, w = shapes[1], shapes[2]
 		task.delay(delay, function()
@@ -302,52 +338,64 @@ return function(Fx, part, tween)
 		end)
 	end
 
-	-- Ink Jelly: капля чернил по дуге, лужа с пузырями
-	local INK = { hex("C77BFF"), hex("5A2A8C"), hex("1C1030") }
-	function DO.inky(m, shapes, delay)
+	-- Fleet Surgeon: шприц-ружьё стреляет колбой с зельем, стекло вдребезги, на полу лужа с пузырями
+	local BREW = { hex("C77BFF"), hex("5A2A8C"), hex("1C1030") }
+	function DO.surgeon(m, shapes, delay)
 		local fly = 0.42
 		m.rig:act(math.max(0.2, delay - fly))
 		for _, s in shapes do
-			local ball, rim = round(INK[2]), round(INK[3])
+			local ball, rim = round(BREW[1]), round(hex("E4D2B0"))
 			local out = 0
-			lob(m.pos + V(0, 3.4 * m.scale, 0), s.a, 9, fly, delay - fly, { ball, rim }, function(p, k, dt)
+			local from
+			lob(function()
+				if not from then
+					from = m.rig:muzzle(2.4, 0.28) or m.pos + V(0, 3.4 * m.scale, 0)
+					muzzle(m, from, (m.face.Unit + UP * 1.1).Unit, 1, BREW[1], hex("F0D8FF"))
+				end
+				return from
+			end, s.a, 9, fly, delay - fly, { ball, rim }, function(p, k, dt)
 				if m.gone then
 					return true
 				end
-				local wob = 1 + 0.14 * math.sin(k * 26)
-				setBall(ball, CF(p), 2.4 * wob)
-				setBall(rim, CF(p - V(0, 0.5, 0)), 2.05 / wob)
+				-- колба кувыркается: круглое зелье и пробка
+				local q = CF(p) * ANG(k * 11, k * 4, 0)
+				setBall(ball, q, 1.9)
+				setBall(rim, q * CF(0, 1.15, 0), 0.75)
 				out += dt
 				if out > 0.06 then
 					out = 0
-					Forms.fling("drip", p, V(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)), 0.6, INK[2], { floor = s.a.Y, life = 0.5 })
+					Forms.fling("drip", p, V(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)), 0.6, BREW[2], { floor = s.a.Y, life = 0.5 })
 				end
 			end)
 			task.delay(delay, function()
 				if m.gone then
 					return
 				end
-				Forms.blow("crown", { life = 0.5, core = INK[1], color = INK[2], edge = INK[3], at = function(k)
+				Forms.blow("crown", { life = 0.5, core = BREW[1], color = BREW[2], edge = BREW[3], at = function(k)
 					local q = s.r * 1.05 * Forms.over(math.min(1, k * 2.4))
 					return CF(s.a + V(0, 0.1, 0)), V(q, 3.6 * (1 - k * 0.6), q)
 				end })
-				ring(s.a, 1, s.r, 1.2, INK[1], 0.34)
+				ring(s.a, 1, s.r, 1.2, BREW[1], 0.34)
+				for _ = 1, LOW and 3 or 7 do
+					local d = rng:NextUnitVector()
+					Forms.fling("shard" .. rng:NextInteger(1, 3), s.a + V(0, 0.8, 0), V(d.X * 14, rng:NextNumber(8, 18), d.Z * 14), rng:NextNumber(0.3, 0.7), hex("E9DCFF"), { mat = GLASS, tr = 0.2, floor = s.a.Y + 0.1, life = 0.7 })
+				end
 				Fx.sound("heavy", 1.5)
 				-- сама лужа: тёмная середина, край дышит, пузыри лопаются
-				local life = List.inky.life
-				local pool, edge, shine = round(INK[3], 0, true), round(INK[2], 0, true), Light.hoop("solid", { le = 0.3, bright = 1.1 })
+				local life = List.surgeon.life
+				local pool, edge, shine = round(BREW[3], 0, true), round(BREW[2], 0, true), Light.hoop("solid", { le = 0.3, bright = 1.1 })
 				local bubble = 0
 				Forms.act(life, { pool, edge, shine }, function(t, k, dt)
 					local g = Forms.over(math.min(1, t / 0.25)) * (1 - Forms.ss(0.88, 1, k))
 					local r = s.r * g
 					setDisc(edge, s.a + V(0, 0.08, 0), math.max(0.05, r * 1.02), 0.16)
 					setDisc(pool, s.a + V(0, 0.12, 0), math.max(0.05, r * (0.9 + 0.03 * math.sin(t * 3))), 0.18)
-					Light.putHoop(shine, CF(s.a + V(0, 0.32, 0)), r * 0.98, 0.22, INK[1], 0.25 + 0.2 * math.sin(t * 4))
+					Light.putHoop(shine, CF(s.a + V(0, 0.32, 0)), r * 0.98, 0.22, BREW[1], 0.25 + 0.2 * math.sin(t * 4))
 					bubble -= dt
 					if bubble <= 0 and k < 0.85 then
 						bubble = LOW and 0.4 or 0.16
 						local a, q = rng:NextNumber(0, 6.28), s.r * math.sqrt(rng:NextNumber()) * 0.8
-						local h = round(INK[rng:NextInteger(1, 2)], 0.15)
+						local h = round(BREW[rng:NextInteger(1, 2)], 0.15)
 						local at, size = s.a + V(math.cos(a) * q, 0.2, math.sin(a) * q), rng:NextNumber(0.5, 1.1)
 						Forms.act(0.45, { h }, function(_, u)
 							local z = size * math.sin(math.min(1, u * 1.15) * math.pi * 0.5) * (u > 0.88 and 0.01 or 1)
@@ -475,9 +523,12 @@ return function(Fx, part, tween)
 		end
 	end
 
-	-- медуза лечит остальных: зелёная нить к каждому и плюсики
+	-- врач лечит остальных: зелёная нить от шприца к каждому и плюсики
 	local HEAL = hex("4FE08A")
 	function Foes.mend(m, list)
+		if m.rig.heal then
+			m.rig:heal()
+		end
 		ring(m.pos, 1, 6, 1.2, HEAL, 0.45)
 		for _, n in list do
 			local h, soft = Light.line("solid", { bright = 1.4, le = 0.4, n = 10 }), Light.line("glow", { bright = 1, le = 0.5, n = 10 })
@@ -485,7 +536,7 @@ return function(Fx, part, tween)
 				if n.gone or m.gone then
 					return true
 				end
-				local a, b = m.pos + V(0, 3 * m.scale, 0), n.pos + V(0, 2 * n.scale, 0)
+				local a, b = m.rig:muzzle(2.6, 0.28) or m.pos + V(0, 3 * m.scale, 0), n.pos + V(0, 2 * n.scale, 0)
 				local c = (a + b) / 2 + V(0, 5 * (1 - k), 0)
 				Light.put(h, a, b, 0.3 * (1 - k), 0.14, HEAL:Lerp(WHITE, 0.4), k * k, nil, c, c)
 				Light.put(soft, a, b, 1.3 * (1 - k), 0.8, HEAL, 0.45 + 0.55 * k, nil, c, c)

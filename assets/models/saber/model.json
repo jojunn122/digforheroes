@@ -1,0 +1,13 @@
+{
+  "paints": {
+    "White": ["F8FAFF", "A6B2C8"], "Navy": ["26407E", "0E1A3C"], "Coat": ["2C4C9A", "101E4C"], "CoatL": ["3F66BE", "1A2E68"], "Lining": ["C83A44", "5E1220"], "Skin": ["F2C096", "A46C48"], "SkinD": ["DA9E74", "925A3A"], "SkinL": ["FFDCC4", "D89478"],
+    "Gold": ["FFCB52", "8A541A", "metal"], "Red": ["D8343C", "6A101C"], "Hair": ["2C2A36", "0C0A12"], "Boot": ["33303A", "100E14"], "Ink": ["17151E", "060509"], "Steel": ["EEF4FA", "93A2B4", "metal"], "Glow": ["FFD06A", "FF8A2B", "gem"]
+  },
+  "follow": {
+    "cap": { "of": "head", "at": [0, 0, 4.82], "own": true },
+    "pony": { "of": "head", "at": [0, 0.6, 4.5], "sway": [60, 26, 1.2] },
+    "tail": { "of": "pelvis", "at": [0, 0.3, 2.34], "sway": [62, 12, 1.7] },
+    "gun": { "of": "torso", "at": [-1.4, -0.1, 1.87], "own": true },
+    "rank": { "of": "torso", "at": [0, 0.1, 3.9], "sway": [40, 8, 2.6] }
+  }
+}
