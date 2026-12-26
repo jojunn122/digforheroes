@@ -1428,8 +1428,9 @@ function Ui.dungeon(on)
 	upBtn.Visible = not on
 	bossHp.b.Visible = false
 	bossHp.bar:cover(nil)
-	if on and state and state.equipped then
-		local hero = Heroes.ById[state.equipped]
+	-- героя может ещё не быть (equipped = ""): тогда значок пустой, но бой начинается
+	local hero = on and state and Heroes.ById[state.equipped]
+	if hero then
 		myHp.key = nil -- вещи могли поменяться
 		badge(myHp, hero.id, nil, Heroes.Rarities[hero.rarity].color)
 	end

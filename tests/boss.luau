@@ -74,7 +74,8 @@ for i = 1, N do
 		elseif kind == "wbDown" and a == p.UserId then
 			if b then falls += 1; firstFall = firstFall or E.now; lying[a] = k
 			else lying[a] = nil; saves += d and 1 or 0 end
-		elseif kind == "dGone" then if k.inside and boss.boss then outs += 1; k.back = E.now + BACK end; k.inside = false
+		elseif kind == "dGone" then lying[p.UserId] = nil -- выбили домой: больше не лежит, иначе не вернётся
+			if k.inside and boss.boss then outs += 1; k.back = E.now + BACK end; k.inside = false
 		elseif kind == "push" then
 			local r = p.Character.HumanoidRootPart; r.CFrame = r.CFrame + V3.new(a.X, 0, a.Z) * 0.35
 		elseif kind == "wbEnd" then k.reward, k.share, k.lived = a, b, c end
