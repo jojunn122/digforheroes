@@ -1,7 +1,7 @@
 {
   "paints": {
-    "White": ["F8FAFF", "A2B2CC"], "Navy": ["3264BC", "142A60"], "Skin": ["FBD0A8", "B07850"], "SkinD": ["E4A880", "9C6040"], "Leather": ["8E5E38", "3E2412"], "LeatherD": ["5E3C24", "28160A"],
-    "Roll": ["7E8CA6", "38445E"], "Red": ["E8463C", "7E1620"], "Gold": ["F6C452", "80501A", "metal"], "Iron": ["6A7482", "20262E", "metal"], "Steel": ["E6EEF6", "8A98AA", "metal"],
+    "Boot": ["3A3742", "131118"], "Blue": ["4C8CF0", "1C3F92"], "White": ["F8FAFF", "A2B2CC"], "Navy": ["3264BC", "142A60"], "Skin": ["FBD0A8", "B07850"], "SkinD": ["E4A880", "9C6040"], "Leather": ["8E5E38", "3E2412"], "LeatherD": ["5E3C24", "28160A"],
+    "Roll": ["7E8CA6", "38445E"], "Gold": ["F6C452", "80501A", "metal"], "Iron": ["6A7482", "20262E", "metal"], "Steel": ["E6EEF6", "8A98AA", "metal"],
     "Wood": ["A4623A", "4A2614"], "Hair": ["F4CE62", "A8741E"], "Ink": ["1C1A24", "08070C"], "Glow": ["FFD06A", "FF8A2B", "gem"]
   },
   "follow": {

@@ -288,6 +288,7 @@ local function endDungeon(player, win)
 		return
 	end
 	local gate, hero = s.gate, d.hero
+	s.mute = nil
 	if win and p then
 		p.cleared += 1
 		local kind, n = grant(player, hero.id)
@@ -343,7 +344,21 @@ local function startDungeon(player, gate)
 		end,
 		-- герой посреди скилла стоит и увернуться не может
 		braced = function()
-			return os.clock() < (s.still or 0)
+			return os.clock() < (s.still or 0) and os.clock() >= (s.stun or 0)
+		end,
+		-- порча солдата: оглушён (стоит и ничего не может) или обезоружен (скиллы заперты). Остальное считает сам данж
+		curse = function(kind, t)
+			local till = os.clock() + t
+			if kind == "stun" then
+				s.stun = till
+				s.still, s.lock = math.max(s.still or 0, till), math.max(s.lock or 0, till)
+				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if hum then
+					hum.WalkSpeed = 0
+				end
+			elseif kind == "disarm" then
+				s.mute = till
+			end
 		end,
 		-- лужа чернил: сразу, не дожидаясь общей проверки скорости
 		slow = function(k)
@@ -594,7 +609,7 @@ function H.skill(player, s, p, i, target)
 	end
 	local now = os.clock()
 	-- во время Molten Crawl и долгих ударов (SkillShapes.Finale) другие скиллы ждут
-	if now < (s.cds[i] or 0) or now < (s.lock or 0) then
+	if now < (s.cds[i] or 0) or now < (s.lock or 0) or now < (s.mute or 0) then
 		return
 	end
 	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15

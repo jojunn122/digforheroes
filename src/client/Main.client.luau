@@ -73,6 +73,9 @@ end
 -------------------------------------------------------------------------------
 -- Атмосфера
 local ambienceKey
+-- пока сервер не прислал профиль, горел бы свет места по умолчанию, он ярче нашего. Поэтому берём свет в руки с первого кадра
+Fx.Day.world(Worlds.List[1].sky)
+Fx.Day.step(0, nil, 0)
 local function ambience()
 	if state then
 		Scenery.set(state.world)
@@ -222,6 +225,7 @@ end
 Fx.Intro.root = function()
 	return rootOf(player)
 end
+Fx.Curses.root = Fx.Intro.root
 
 local nextHit = 0
 local function hit(screen, useMouse)
@@ -309,6 +313,10 @@ local function skill(i, screen)
 	end
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
+	end
+	if Fx.Curses.on("disarm") then
+		-- офицер выбил оружие: скиллы заперты, перезарядка не тратится
+		return Ui.locked(i)
 	end
 	local sk = hero.skills[i]
 	-- телефон: первое нажатие только выбирает скилл, которому нужен прицел
@@ -898,6 +906,8 @@ local function clearDungeon()
 		end
 		dungeon = nil
 		Ui.dungeon(false)
+		Fx.Curses.clear()
+		Ui.curse(nil)
 	end
 end
 
@@ -1115,6 +1125,30 @@ function on.dHp(hp, max, dmg)
 	local root = rootOf(player)
 	if root then
 		Fx.text(root.Position + Vector3.new(0, 4, 0), "-" .. math.ceil(dmg), Color3.fromRGB(255, 70, 70), 26)
+	end
+end
+-- порча солдата: kind из Foes.Curse, t: сколько секунд
+function on.dCurse(kind, t)
+	if not dungeon then
+		return
+	end
+	Fx.Curses.show(kind, t)
+	Ui.curse(kind, t)
+	if kind == "stun" then
+		-- герой стоит, шатается и ничего не может
+		Dash.stop()
+		Dash.hold(t)
+		lockUntil = math.max(lockUntil, os.clock() + t)
+		Aim.drop()
+		if rigs[player] then
+			rigs[player].rig:show("dizzy", t)
+		end
+		Fx.sound("heavy", 1.4)
+	elseif kind == "disarm" then
+		Aim.drop()
+		Fx.sound("slash", 0.7)
+	elseif kind == "chain" then
+		Fx.sound("heavy", 2)
 	end
 end
 function on.dHit(id, dmg, hp, crit, max, blocked)

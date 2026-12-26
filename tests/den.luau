@@ -39,7 +39,7 @@ local function run(sec, each)
 	return false
 end
 local function stand(x, z) root.CFrame = CF.new(c + V3.new(x, 3, z)) end
-local function clear() for _, m in made.mobs do made.mobs[m.id] = nil; m.alive = false end; table.clear(made.pending); table.clear(made.pools) end
+local function clear() for _, m in made.mobs do made.mobs[m.id] = nil; m.alive = false end; table.clear(made.pending); table.clear(made.pools); table.clear(made.free); made.venom, made.chained = nil, nil end
 local function visible() local n = 0; for _, p in ws.Fx:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 0.98 and p.CFrame.Position.Y < 5000 then n += 1 end end; return n end
 local quiet = made.time
 made.wait = 1e9 -- волны потом, сначала мобы по одному
@@ -48,6 +48,7 @@ check("prison is built", made.arena:FindFirstChild("Prison") ~= nil)
 
 if MODE == "foes" then
 	made.wait = nil
+	made.nextWave = function() end -- убили моба: новая волна не выходит, пока проверяем их по одному
 	for kind, f in Foes.List do
 		for _, elite in { false, true } do
 			clear(); table.clear(log); lost = 0
@@ -112,7 +113,58 @@ if MODE == "foes" then
 	local n = made:spawnFoe("saber", m.pos + V3.new(6, 0, 0)); n.cd, n.hp = 99, n.max * 0.3; m.healCd = 0.2; table.clear(log)
 	run(0.6)
 	check("surgeon heals the others", n.hp > n.max * 0.3 and seen("dMend") > 0); run(1)
+	-- ПОРЧА: у каждого солдата своя. Сервер её вешает и держит, клиент показывает
+	clear(); stand(0, 8); run(2)
+	local Main = E.player.PlayerGui
+	local function chip(word) for _, t in Main:GetDescendants() do if t:IsA("TextLabel") and t.Text == word then return t.Parent.Visible end end; return false end
+	local function hitBy(kind)
+		clear(); table.clear(log); stand(0, 8); made.vel = V3.zero
+		local q = made:spawnFoe(kind, c + V3.new(0, 0, kind == "bulwark" and 0 or -8)); q.cd = 0; q.hp, q.max = 1e6, 1e6; made.nextCast = 0
+		run(8, function() return seen("dCurse") > 0 end); q.cd = 99
+		local _, got = seen("dCurse")
+		return q, got and got.a or "nothing"
+	end
+	local C2S, C = game.ReplicatedStorage.C2S, Foes.Curse
+	local calm2 = visible()
+	-- щитоносец: 1.5 секунды стоишь, не бьёшь и не колдуешь, потом свободен
+	local q, got = hitBy("bulwark")
+	local at, hp0 = E.now, q.hp
+	run(0.1); local walk, on, dizzy = hum.WalkSpeed, chip("STUNNED"), visible() > calm2
+	q.pos = root.CFrame.Position - V3.new(0, 3, 4); q.look = V3.new(0, 0, -1)
+	local casts = E.casts or 0
+	run(1.2, function() C2S:FireServer("hit"); C2S:FireServer("skill", 1, q.pos) end)
+	local still = q.hp == hp0 and hum.WalkSpeed == 0
+	run(0.5); local free = hum.WalkSpeed == full
+	run(1, function() q.look = V3.new(0, 0, -1); C2S:FireServer("hit") end)
+	check(string.format("bulwark: %s %.1f s, speed %.0f, no hits, then free", got, C.stun.time, walk), got == "stun" and C.stun.time == 1.5 and walk == 0 and on and dizzy and still and free and q.hp < hp0)
+	run(1.5) -- кулак тоже замах: дождёмся, пока герой свободен
+	table.clear(log); made:curse("stun", q); local again = seen("dCurse")
+	run(C.stun.rest); made:curse("stun", q); run(0.1)
+	check("no stun twice in a row, later again", again == 0 and seen("dCurse") == 1); run(1.6)
+	-- посреди своего скилла не оглушить
+	made.free = {}; table.clear(log); C2S:FireServer("skill", 1, q.pos); made:curse("stun", q)
+	check("a hero in his own skill can't be stunned", seen("dCurse") == 0); run(3)
+	-- врач: яд жжёт и после лужи, потом проходит
+	q, got = hitBy("surgeon"); stand(26, 20); run(0.1); lost = 0; run(C.poison.time - 0.6); local burnt, tag = lost, chip("POISONED"); run(1.2); lost = 0; run(2)
+	check(string.format("surgeon: %s, %.1f hp after leaving the pool, then it ends", got, burnt), got == "poison" and burnt > 3 and burnt < 20 and tag and lost == 0 and not chip("POISONED"))
+	-- стрелок: цепь с ядром
+	q, got = hitBy("rifle"); run(0.1); walk = hum.WalkSpeed; on = chip("CHAINED"); run(C.chain.time + 0.2)
+	check(string.format("rifle: %s, speed %.0f -> %.0f", got, full, walk), got == "chain" and math.abs(walk - full * C.chain.k) < 0.1 and on and hum.WalkSpeed == full)
+	-- мортирщик: сажа на экране
+	q, got = hitBy("gunner"); run(0.1)
+	local soot = Main:FindFirstChild("Curses")
+	check("gunner: " .. got .. " on the screen", got == "soot" and chip("BLINDED") and soot ~= nil and #soot:GetChildren() > 10); run(3)
+	-- офицер: скиллы заперты, кулаком бить можно
+	q, got = hitBy("saber"); run(0.1); q.pos = root.CFrame.Position - V3.new(0, 3, 4); q.cd = 99
+	local fx = 0
+	local tap = E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, _, _, _, kind) if k == "fx" then fx += 1 end end)
+	hp0 = q.hp; run(1.2, function() C2S:FireServer("skill", 1, q.pos); C2S:FireServer("skill", 2, q.pos) end); local shut = fx; C2S:FireServer("hit"); run(0.1); local fist = q.hp < hp0
+	run(C.disarm.time + 3); C2S:FireServer("skill", 1, q.pos); C2S:FireServer("skill", 2, q.pos); run(0.4)
+	check(string.format("saber: %s, skills shut (%d), fists work, then skills are back (%d)", got, shut, fx), got == "disarm" and shut == 0 and fist and fx > 0)
+	tap:Disconnect(); clear(); run(5)
+	check(string.format("all curses are gone: %d parts, calm %d", visible(), calm2), visible() <= calm2 + 12)
 	-- волны целиком: каждую убираем, растёт число мобов
+	made.nextWave = nil
 	clear(); made.wave, made.wait = 0, 0.1; table.clear(log)
 	for w = 1, 3 do
 		run(3, function() return next(made.mobs) ~= nil end)

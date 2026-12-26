@@ -1,6 +1,6 @@
 {
   "paints": {
-    "White": ["F6F8FC", "9FAEC6"], "Navy": ["2A4A92", "101E48"], "Blue": ["3468CC", "142C6C"], "Skin": ["E2AC82", "94603E"], "Stubble": ["B08A72", "6E5040"], "Leather": ["6E482C", "2E1A0E"], "Ink": ["14131A", "060509"],
+    "NavyL": ["3C62B4", "18306A"], "SkinD": ["C98E66", "7C4E30"], "Hair": ["3A3440", "121018"], "Boot": ["3A3742", "131118"], "White": ["F6F8FC", "9FAEC6"], "Navy": ["2A4A92", "101E48"], "Blue": ["3468CC", "142C6C"], "Skin": ["E2AC82", "94603E"], "Stubble": ["B08A72", "6E5040"], "Leather": ["6E482C", "2E1A0E"], "Ink": ["14131A", "060509"],
     "Steel": ["C2CDDC", "56627A", "metal"], "SteelD": ["7A8698", "2C3444", "metal"], "Gold": ["F6C452", "80501A", "metal"], "Glow": ["FFD06A", "FF8A2B", "gem"]
   },
   "follow": {

@@ -6,6 +6,9 @@ E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Rukko", rolled = true
 	heroes = { Rukko = { l = 1, s = 0, r = {} } } }
 E.run(game.ServerScriptService.Server.Main); E.join()
 E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
+-- первый кадр: профиля ещё нет, а свет уже наш, без вспышки при входе
+E.step(1 / 60)
+local early = { sun = game.Lighting.Brightness, amb = game.Lighting.OutdoorAmbient, glow = game.Lighting:FindFirstChild("Glow") ~= nil }
 for _ = 1, 30 do E.step(0.1) end
 local S = game.ReplicatedStorage.Shared
 local C = game.StarterPlayer.StarterPlayerScripts.Client
@@ -22,6 +25,8 @@ local function look(depth, glow)
 	return { sun = L.Brightness, amb = lum(L.Ambient), out = lum(L.OutdoorAmbient), fog = a.Density, haze = lum(a.Color), lamp = lamp.Brightness, ev = L.ExposureCompensation }
 end
 
+check(string.format("the light is ours from the first frame (sun %.2f, shade %.2f)", early.sun, lum(early.amb)), early.glow and early.sun <= 1.5 and lum(early.amb) <= 0.51)
+check("the sun in the sky is small", L:FindFirstChildOfClass("Sky") and L:FindFirstChildOfClass("Sky").SunAngularSize <= 10)
 local lo, hi = 9, 0
 for i, w in Worlds.List do
 	Fx.Day.world(w.sky)
@@ -33,17 +38,19 @@ for i, w in Worlds.List do
 	end
 	check(string.format("world %d: cave light is the same at any depth (ambient %.2f, sun %.2f)", i, first.amb, first.sun), same)
 	check(string.format("world %d: no sun below, sun above %.2f", i, top.sun), first.sun == 0 and top.sun > 1)
+	-- солнце и тени вместе: 0.38 = сколько даёт солнце на 1 яркости (по нему настроен и tools/film.c). Больше 1: светлый песок белый
+	check(string.format("world %d: nothing burns out on the surface (%.2f)", i, top.out + 0.38 * top.sun), top.out + 0.38 * top.sun <= 1.05)
 	-- на пути вниз свет меняется плавно
 	local jump, last = 0, look(0).amb
 	for d = 0, 30, 0.5 do local v = look(d).amb; jump = math.max(jump, math.abs(v - last)); last = v end
 	check(string.format("world %d: no jump on the way down (%.3f)", i, jump), jump < 0.03)
 	lo, hi = math.min(lo, first.amb), math.max(hi, first.amb)
 end
-check(string.format("caves of all worlds are equally bright: %.2f..%.2f", lo, hi), lo > 0.5 and hi - lo < 0.06)
+check(string.format("caves of all worlds are equally bright: %.2f..%.2f", lo, hi), lo > 0.58 and hi < 0.68 and hi - lo < 0.06)
 for name, el in Heroes.Elements do
 	Fx.Day.arena(el[1])
 	local v = look(0)
-	check(string.format("dungeon %s: ambient %.2f, sun %.2f", name, v.amb, v.sun), v.amb > 0.5 and v.amb < 0.62 and v.sun <= 1)
+	check(string.format("dungeon %s: ambient %.2f, sun %.2f", name, v.amb, v.sun), v.amb > 0.54 and v.amb < 0.66 and v.sun <= 1)
 end
 
 -- удар: свечение не растёт до выгоревшего экрана, яркость экрана только вниз
@@ -60,7 +67,7 @@ local dark = lum(L.Ambient)
 Fx.Day.night(0)
 local back = look(200)
 check(string.format("night: %.2f -> %.2f -> %.2f", calm.amb, dark, back.amb), dark < calm.amb * 0.5 and math.abs(back.amb - calm.amb) < 1e-6)
-check("one lamp never blinds: 1 -> " .. string.format("%.2f, 6 -> %.2f", Fx.lux(1), Fx.lux(6)), Fx.lux(6) <= 1.71 and Fx.lux(0.5) > 0.4)
+check("one lamp never blinds: 1 -> " .. string.format("%.2f, 6 -> %.2f", Fx.lux(1), Fx.lux(6)), Fx.lux(6) <= 1.36 and Fx.lux(0.5) > 0.4)
 
 -- картинки: пока не загрузилась, эффект её не показывает
 local all = true

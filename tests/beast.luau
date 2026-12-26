@@ -11,6 +11,7 @@ for _ = 1, 160 do E.step(0.05) end
 E.floorY = 1000
 local bad, DT = 0, 1 / 60
 local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
+-- солдат до 6500: надписи MARINE и накидки элиты. Больше шести сразу не выходит
 local LIMIT = { colossus = 10000, crab = 1500 }
 local colors = { C3.fromHex("FF5A1F"), C3.fromHex("FFE08A") }
 local OLD = { crab = "crab", colossus = "colossus" } -- запасное тело, пока сетки нет. У солдат оно лежит в самой модели
@@ -18,7 +19,7 @@ for kind, mesh in Rig.Beasts do
 	local kit = Kit.kits[mesh]
 	local tris = 0
 	for _, p in E.run(S[mesh]).pieces do tris += p.faces end
-	check(string.format("%s: mesh is ready, %d triangles", kind, tris), kit ~= nil and tris < (LIMIT[kind] or 4600))
+	check(string.format("%s: mesh is ready, %d triangles", kind, tris), kit ~= nil and tris < (LIMIT[kind] or 6500))
 	for _, form in { "mesh", "simple" } do
 		Kit.kits[mesh] = form == "mesh" and kit or nil
 		local look = { beast = kind, mesh = mesh, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }

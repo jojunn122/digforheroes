@@ -186,7 +186,7 @@ roblox.implementMethod("Player", "Kick", function(_, m) error("KICK " .. m) end)
 roblox.implementMethod("Player", "LoadCharacter", function(p)
 	if p.Character then p.Character:Destroy() end
 	local m = Inst.new("Model"); m.Name = "Char"
-	local r = Inst.new("Part"); r.Name = "HumanoidRootPart"; r.Size = V3.new(2, 2, 1); r.CFrame = CF.new(0, 1010, 0); r.Parent = m
+	local r = Inst.new("Part"); r.Name = "HumanoidRootPart"; r.Size = V3.new(2, 2, 1); r.CFrame = CF.new(0, 1010, 0); r.AssemblyLinearVelocity = V3.zero; r.Parent = m
 	local h = Inst.new("Humanoid"); h.HipHeight = 2; h.CameraOffset = V3.new(0, 0, 0); h.RigType = roblox.Enum.HumanoidRigType.R15; h.Parent = m
 	if E.body then E.body(m, r) end
 	m.Parent = E.game:GetService("Workspace"); p.Character = m

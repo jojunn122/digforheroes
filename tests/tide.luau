@@ -433,6 +433,7 @@ else
 				local seen, old = {}, made.skill
 				made.skill = function(self, shapes, ...) table.insert(seen, shapes); return old(self, shapes, ...) end
 				made.hp = 1e9 -- мобы не должны убить нас, пока ждём
+				made.curse = function() end -- и не должны запереть скилл порчей: её проверяет tests/den.luau
 				run(12); seen = {}
 				root.CFrame = CF.new(made.center + V3.new(0, 3, 0)); run(0.1)
 				C2S:FireServer("skill", 2, made.center); run(3)
