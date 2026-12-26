@@ -284,8 +284,8 @@ return function(spike, heart)
 
 	-- Hodrek: верх его бисенто, профиль тот же, что у самого оружия (BisentoMesh)
 	function Relic.Hodrek(b)
-		local steel, edge, gold, cord, wood = hex("93A3B3"), hex("EDF3F7"), hex("E9B24A"), hex("8F3046"), hex("2B1A20")
-		local rows, base, k = Bisento.blade, Bisento.base, 1.12
+		local steel, edge, gold, cord, wood = hex("8FA3BA"), hex("FFFFFF"), hex("E9B24A"), hex("4A3A5C"), hex("2A2033")
+		local rows, base, k = Bisento.blade, Bisento.base, 3.35 / (Bisento.tip - Bisento.base) -- длина под размер иконки
 		local at = CF(-0.62, -0.72, 0) * ANG(0, 0, -0.42)
 		-- точка клинка: высота от гарды и место поперёк (лезвие слева)
 		local function spot(y, z)
@@ -295,13 +295,22 @@ return function(spike, heart)
 			local d = p2 - p1
 			b.put("box", V3(wide, d.Magnitude * 1.08, thick), at * CF((p1 + p2) / 2) * ANG(0, 0, math.atan2(-d.X, d.Y)), color, mat)
 		end
-		for i = 1, #rows - 1 do
+		for i = 1, #rows - 2 do
 			local p, q = rows[i], rows[i + 1]
 			local w = ((p[4] - p[3]) + (q[4] - q[3])) / 2 * 1.25
 			strip(spot(p[1], (p[3] + p[4]) / 2), spot(q[1], (q[3] + q[4]) / 2), math.max(0.1, w), 0.24, steel, M.Metal)
 			strip(spot(p[1], (p[2] + p[3]) / 2), spot(q[1], (q[2] + q[3]) / 2), math.max(0.1, ((p[3] - p[2]) + (q[3] - q[2])) / 2 * 1.35), 0.14, edge, M.Neon)
 		end
-		-- гарда, муфта, древко со шнуром
+		-- острый кончик: сталь и светлая кромка из клиньев
+		local r, tip = rows[#rows - 1], rows[#rows]
+		for _, e in { { 3, 4, 0.24, steel, M.Metal, 0 }, { 2, 3, 0.14, edge, M.Neon, 0.04 } } do
+			local p, q = spot(r[1], (r[e[1]] + r[e[2]]) / 2), spot(tip[1], tip[4])
+			local d, half = q - p, (r[e[2]] - r[e[1]]) * 0.72
+			for side = -1, 1, 2 do
+				b.put("wedge", V3(e[3] - 0.01 * side, d.Magnitude + 0.1 + e[6], half), at * CF(p) * ANG(0, 0, math.atan2(-d.X, d.Y)) * CF(side * half / 2, d.Magnitude / 2, 0) * ANG(0, -side * PI / 2, 0), e[4], e[5])
+			end
+		end
+		-- гарда, муфта, древко с кольцами
 		b.put("box", V3(1.5, 0.22, 0.75), at * CF(0, -0.08, 0), gold, M.Metal)
 		b.put("cyl", V3(0.5, 0.5, 0.5), at * CF(0, -0.42, 0) * ANG(0, 0, PI / 2), gold, M.Metal)
 		b.put("cyl", V3(1.5, 0.36, 0.36), at * CF(0, -1.3, 0) * ANG(0, 0, PI / 2), wood, M.Wood)

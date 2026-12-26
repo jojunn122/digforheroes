@@ -258,8 +258,8 @@ local function hit(screen, useMouse)
 	send("hit", b:GetAttribute("k"))
 	local root = rootOf(player)
 	local dir = root and (root.Position - b.Position).Unit or Vector3.yAxis
-	local heavy = mine and mine.rig.titanOn -- Hodrek рубит бисенто: свист клинка и вдвое больше крошки
-	Fx.chunks(b.Position + dir * 3, b.Color, heavy and 6 or 3, heavy and 24 or 18, b.Material, 0.7)
+	local heavy = mine and mine.rig.titanOn -- Hodrek рубит бисенто: свист клинка и втрое больше крошки
+	Fx.chunks(b.Position + dir * 3, b.Color, heavy and 9 or 3, heavy and 27 or 18, b.Material, 0.7)
 	Fx.sound("hit")
 	if heavy then
 		Fx.sound("slash", 0.75)

@@ -799,8 +799,7 @@ return function(Rig, tools)
 		local blow = pose({ y = mix(-0.55, -0.66), z = mix(-1.0, -0.7), lean = mix(0.5, 0.88), tw = mix(0.72, 0.3), head = mix(0.08, -0.08), aR = mix(1.42, 1.0), oR = -0.12, eR = 0.05, aL = 1.2, oL = 0, eL = 0.3, lL = 1.1, lR = -0.95, sL = 0.24, sR = 0.3, bp = mix(0.02, -0.85), by = 0.04, br = mix(1.3, 0), heat = 1 })
 		local press = with(blow, { z = blow.z - 0.2, lean = blow.lean + 0.08, tw = blow.tw + 0.08, y = blow.y - 0.05, by = 0.12 })
 		return dance({
-			chain = "arm", hit = w, tool = "bis", free = w + 0.55, hits = { { p, 0.06, 0.6 }, { w, 0.12, 2 }, { e0, 0.1, 1.2 } }, steps = { { p, "R", 1.6 }, { w - 0.02, "L", 2.2 } },
-			smear = { { w - 0.1, w + 0.05, "bis", "FFFFFF", "C9D2FF", 1 } },
+			chain = "arm", hit = w, tool = "bis", free = w + 0.55, hits = { { p, 0.06, 0.6 }, { w, 0.12, 2 }, { e0, 0.1, 1.2 } }, slash = { { w - 0.01, 1.35 } }, steps = { { p, "R", 1.6 }, { w - 0.02, "L", 2.2 } },
 			flow = function(P, t)
 				-- дрожит от силы: на замахе всё сильнее, пока шар катится, держит его клинком
 				local on = 0.5 * math.clamp((t - p - 0.1) / (w - p - 0.15), 0, 1) * (t < w - 0.08 and 1 or 0)

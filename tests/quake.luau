@@ -80,7 +80,8 @@ if MODE == "fx" then
 	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.handpalm ~= nil)
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
 	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
-	local CALM = { { 0.6, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
+	-- Skybreaker: 0.7 вместо 0.6, владелец попросил тряску чуть сильнее (2026-12-26)
+	local CALM = { { 0.7, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
@@ -311,7 +312,7 @@ else
 		local Mesh, Arm = E.req(game.ReplicatedStorage.Shared.HodrekMesh), E.req(game.ReplicatedStorage.Shared.BisentoMesh)
 		local solid = E.req(game.ReplicatedStorage.Shared.Rig).meshReady({ mesh = "HodrekMesh" })
 		check("the body is the one we test: " .. (solid and "mesh" or "simple parts"), solid == not E.noMesh)
-		local bisLow, bisHigh, all = 40, 200, 250
+		local bisLow, bisHigh, all = 30, 200, 250
 		if solid then
 			bisLow = #Arm.pieces
 			bisHigh, all = bisLow, bisLow

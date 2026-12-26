@@ -26,6 +26,31 @@ return function(Fx)
 		end
 	end
 
+	-- ДУГА ЗА КЛИНКОМ бисенто: широкая у клинка, к хвосту сходит на нет. Пока клинок летит, она едет вместе с ним, потом тает на месте
+	local WHITE, BLUE, NEON = hex("FFFFFF"), hex("8CC4FF"), Enum.Material.Neon
+	local function slash(rig, power)
+		local Forms, cam, s = Fx.Forms, workspace.CurrentCamera, rig.scale
+		local bis = rig.frames.bis
+		if not bis or cam and (cam.CFrame.Position - bis.Position).Magnitude > FAR then
+			return
+		end
+		local glow, core = Forms.take("sweep1", BLUE, NEON, 0.5), Forms.take("sweep2", WHITE, NEON, 0)
+		local cf
+		Forms.act(0.2 + 0.05 * power, { glow, core }, function(t, k)
+			bis = rig.frames.bis
+			if not cf or bis and t < 0.075 and not rig.dead then
+				local u, d = bis.UpVector, bis.LookVector -- куда смотрит клинок и куда идёт лезвие
+				cf = CFrame.fromMatrix(bis.Position, d, d:Cross(u), -u)
+			end
+			local out = Forms.ss(0.3, 1, k)
+			local r, thick = 6.05 * s * (1 + 0.05 * power * k), 5 * s * power * (1 - 0.8 * out)
+			Forms.put(glow, cf, V(r, thick, r))
+			Forms.put(core, cf, V(r * 1.004, thick * 1.2, r * 1.004))
+			Forms.fade(glow, 0.5 + 0.5 * out)
+			Forms.fade(core, 0.05 + 0.95 * Forms.ss(0.2, 0.9, k))
+		end)
+	end
+
 	Rig.onBeat = function(rig, what, power, side)
 		if rig.dead or not rig.model or not rig.model:IsDescendantOf(workspace) then
 			return
@@ -40,6 +65,8 @@ return function(Fx)
 			end
 		elseif what == "hit" and rig.mine then
 			Fx.addShake(0.16 * power * soft)
+		elseif what == "slash" then
+			slash(rig, power)
 		elseif what == "cam" and rig.mine then
 			Cine.punch(power * soft)
 		end

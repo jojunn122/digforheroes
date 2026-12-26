@@ -221,36 +221,32 @@ return function(Rig, tools)
 	-- БИСЕНТО из обычных деталей: лакированное древко, шнур, золотая оправа, широкий изогнутый клинок. Профиль клинка тот же, что у сетки
 	local function simpleBis(self)
 		local j, edge = "bis", self.steelEdge
+		local top = Arm.base - 0.6 -- гладкое древко до оправы клинка
 		for k = 0, 1 do
-			add(self, j, V(0.17, 4.1, 0.17), CF(0, -0.05, 0) * ANG(0, rad(45 * k), 0), "2B1A20", { mat = M.Wood, shadow = k == 0 })
+			add(self, j, V(0.2, top + 2, 0.2), CF(0, top / 2 - 1, 0) * ANG(0, rad(45 * k), 0), "2A2033", { mat = M.Wood, shadow = k == 0 })
 		end
-		for _, q in { { -1.52, -0.52 }, { 0.42, 1.34 } } do
-			for k = 0, 1 do
-				add(self, j, V(0.225, q[2] - q[1], 0.225), CF(0, (q[1] + q[2]) / 2, 0) * ANG(0, rad(45 * k), 0), k == 0 and "7A2338" or "8F3046", CLOTH)
-			end
-			for _, y in q do
-				add(self, j, V(0.08, 0.36, 0.36), CF(0, y, 0) * ANG(0, 0, rad(90)), GOLD, { shape = CYL, mat = M.Metal })
-			end
+		for _, y in { -1.62, -1.46, -0.56, 0.56, top - 0.54, top - 0.38 } do
+			add(self, j, V(0.08, 0.38, 0.38), CF(0, y, 0) * ANG(0, 0, rad(90)), GOLD, { shape = CYL, mat = M.Metal })
 		end
-		egg(self, j, V(0.4, 0.36, 0.4), CF(0, -BUTT + 0.16, 0), GOLD, METAL)
-		add(self, j, V(0.4, 0.34, 0.34), CF(0, 1.98, 0) * ANG(0, 0, rad(90)), GOLD, { shape = CYL, mat = M.Metal })
-		add(self, j, V(0.5, 0.1, 0.9), CF(0, 2.2, 0), GOLD, { mat = M.Metal, shadow = true })
-		add(self, j, V(0.25, 0.3, 0.5), CF(0, 2.38, 0), "C98F2C", METAL)
+		egg(self, j, V(0.44, 0.38, 0.44), CF(0, -BUTT + 0.17, 0), GOLD, METAL)
+		add(self, j, V(0.4, 0.38, 0.38), CF(0, Arm.base - 0.44, 0) * ANG(0, 0, rad(90)), GOLD, { shape = CYL, mat = M.Metal })
+		add(self, j, V(0.56, 0.1, 1), CF(0, Arm.base - 0.22, 0), GOLD, { mat = M.Metal, shadow = true })
+		add(self, j, V(0.27, 0.3, 0.58), CF(0, Arm.base - 0.04, 0), "C98F2C", METAL)
 		local rows = Arm.blade
 		for i = 1, #rows - 1 do
 			local a, b = rows[i], rows[i + 1]
 			-- сталь и дол тоже наклонены вдоль клинка: прямые бруски давали лесенку
 			local steel = math.max(0.05, ((a[4] - a[3]) + (b[4] - b[3])) / 2)
-			bar(self, j, V(0, a[1], (a[3] + a[4]) / 2), V(0, b[1], (b[3] + b[4]) / 2), 0.13, steel, "93A3B3", { mat = M.Metal, shadow = true })
+			bar(self, j, V(0, a[1], (a[3] + a[4]) / 2), V(0, b[1], (b[3] + b[4]) / 2), 0.13, steel, "8FA3BA", { mat = M.Metal, shadow = true })
 			if i > 1 and i < #rows - 2 then
 				local function groove(r)
 					return V(0, r[1], r[4] - (r[4] - r[2]) * 0.22)
 				end
-				bar(self, j, groove(a), groove(b), 0.14, 0.1, "4A5868", METAL)
+				bar(self, j, groove(a), groove(b), 0.14, 0.1, "3C4B5E", METAL)
 			end
 			-- закалённая кромка: полоса от границы закалки до лезвия, наклонена вместе с ним
 			local p, q = V(0, a[1], (a[2] + a[3]) / 2), V(0, b[1], (b[2] + b[3]) / 2)
-			table.insert(edge, bar(self, j, p, q, 0.07, math.max(0.05, ((a[3] - a[2]) + (b[3] - b[2])) / 2), "EDF3F7", METAL))
+			table.insert(edge, bar(self, j, p, q, 0.07, math.max(0.05, ((a[3] - a[2]) + (b[3] - b[2])) / 2), "FFFFFF", METAL))
 		end
 	end
 
@@ -583,14 +579,6 @@ return function(Rig, tools)
 		end
 		return out
 	end
-	-- лезвие от основания до кончика, в осях детали, которая стоит на суставе с отступом at: по нему идёт след удара
-	function Rig:bisEdge(at)
-		local rows, s = Arm.blade, self.scale
-		local p, q = rows[3], rows[#rows]
-		local inv = at:Inverse()
-		return inv * V(0, p[1] * s, p[2] * s), inv * V(0, q[1] * s, q[2] * s)
-	end
-
 	-- плащ: порвать (вернёт куски, чтобы они разлетелись), показать на скине игрока, надеть обратно
 	function Rig:coatParts()
 		local out = {}
@@ -620,7 +608,7 @@ return function(Rig, tools)
 		end
 		if n == 1 then
 			return {
-				anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.07, 0.7 } }, steps = { { 0.06, "L", 0.9 } }, smear = { { 0.02, 0.17, "bis", "FFFFFF", "B4DAFF", 1 } },
+				anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.07, 1 } }, slash = { { 0.07, 1 } }, steps = { { 0.06, "L", 0.9 } },
 				pose(0, nil, { y = -0.12, lean = 0.02, tw = -0.85, head = -0.05, aR = 0.75, oR = 0.95, eR = 0.9, sL = 0.26, sR = 0.28, lL = 0.3, lR = -0.3, bp = 0.5, by = -1.95, br = 1.1 }),
 				pose(0.07, "snap", { y = -0.36, z = -0.35, lean = 0.42, tw = 0.35, head = -0.1, aR = 1.2, oR = 0.1, eR = 0.2, sL = 0.26, sR = 0.3, lL = 0.62, lR = -0.6, bp = -0.3, by = 0, br = 1.2 }),
 				pose(0.15, "out", { y = -0.36, z = -0.35, lean = 0.46, tw = 0.95, head = -0.1, aR = 1.0, oR = -0.45, eR = 0.35, sL = 0.26, sR = 0.3, lL = 0.62, lR = -0.6, bp = -0.24, by = 1.0, br = 1.4 }),
@@ -628,7 +616,7 @@ return function(Rig, tools)
 			}
 		elseif n == 2 then
 			return {
-				anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.07, 0.7 } }, steps = { { 0.06, "R", 0.9 } }, smear = { { 0.02, 0.17, "bis", "FFFFFF", "B4DAFF", 1 } },
+				anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.07, 1 } }, slash = { { 0.07, 1 } }, steps = { { 0.06, "R", 0.9 } },
 				pose(0, nil, { y = -0.16, lean = 0.1, tw = 0.9, head = -0.05, aR = 1.0, oR = -0.45, eR = 0.7, sL = 0.28, sR = 0.26, lL = -0.3, lR = 0.3, bp = 0.25, by = 1.3, br = -1.3 }),
 				pose(0.07, "snap", { y = -0.34, z = -0.35, lean = 0.36, tw = -0.1, head = -0.1, aR = 1.2, oR = 0.2, eR = 0.15, sL = 0.3, sR = 0.26, lL = -0.6, lR = 0.62, bp = -0.3, by = -0.1, br = -1.4 }),
 				pose(0.15, "out", { y = -0.34, z = -0.35, lean = 0.34, tw = -0.8, head = -0.1, aR = 0.95, oR = 0.95, eR = 0.2, aL = -0.35, oL = 0.7, eL = 0.5, bl = 0, sL = 0.3, sR = 0.26, lL = -0.6, lR = 0.62, bp = -0.05, by = -1.75, br = -1.5 }),
@@ -636,7 +624,7 @@ return function(Rig, tools)
 			}
 		end
 		return {
-			anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.09, 1.1 } }, steps = { { 0.06, "R", 1.4 } }, smear = { { 0.02, 0.15, "bis", "FFFFFF", "B4DAFF", 1 } },
+			anime = true, chain = "arm", tool = "bis", hit = 0.07, hits = { { 0.07, 0.09, 1.7 } }, slash = { { 0.07, 1.25 } }, cam = { { 0.07, 1.6 } }, steps = { { 0.06, "R", 1.8 } },
 			pose(0, nil, { y = 0.12, lean = -0.28, tw = -0.45, head = 0.12, aR = 2.5, oR = 0.2, eR = 0.7, sL = 0.24, sR = 0.26, lL = 0.3, lR = -0.25, kL = 0.3, bp = 1.95, by = -0.15, br = 0 }),
 			pose(0.07, "snap", { y = -0.5, z = -0.5, lean = 0.72, tw = 0.25, head = -0.05, aR = 1.05, oR = -0.1, eR = 0.1, sL = 0.28, sR = 0.3, lL = 0.8, lR = -0.75, bp = -0.36, by = 0.05, br = 0 }),
 			pose(0.16, "hold", { y = -0.54, z = -0.52, lean = 0.78, tw = 0.28, head = -0.05, aR = 1.0, oR = -0.1, eR = 0.1, sL = 0.28, sR = 0.3, lL = 0.82, lR = -0.77, bp = -0.38, by = 0.05, br = 0 }),

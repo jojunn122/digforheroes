@@ -2796,6 +2796,28 @@ def panes():
 
 
 panes()
+# ------------------------------------------------------------- дуга за бисенто Hodrek: у клинка широкая, к хвосту сходит на нет. Центр круга в нуле
+def sweep(name, spread, fat, n=34, thick=0.02):
+    """хвост на угле -spread, голова (у клинка) на нуле, смотрит в -Z"""
+    def spot(a, r, y):
+        return (sin(a) * r, y, -cos(a) * r)
+    def body(u):
+        return u ** 1.25 * min(1.0, (1 - u) / 0.07) ** 0.5
+    rows, seg = [], []
+    for i in range(n + 1):
+        u = i / n
+        a, w = (u - 1) * spread, fat * body(u)
+        h = thick * body(u) ** 0.5
+        rows.append([spot(a, 1, 0)] * 4 if w < 0.002 else [spot(a, 1, 0), spot(a, 1 - w * 0.3, h), spot(a, 1 - w, 0), spot(a, 1 - w * 0.3, -h)])
+    for i in range(6):
+        u0, u1 = i / 6, (i + 1) / 6
+        w = max(0.015, fat * body((u0 + u1) / 2))
+        seg.append((*spot((u0 - 1) * spread, 1 - w / 2, 0), *spot((u1 - 1) * spread, 1 - w / 2, 0), w, thick * 1.4))
+    add(name, skin(rows, caps=False), simple=seg)
+
+
+sweep("sweep1", 2.1, 0.34)
+sweep("sweep2", 1.9, 0.1, thick=0.03)
 flush("FxRiftMesh", "трещины Hodrek в воздухе и в камне, осколки битого воздуха")
 
 

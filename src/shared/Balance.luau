@@ -144,7 +144,7 @@ end
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет: меньше число, и порода мягче, копать быстрее.
 -- 2026-12-26 мир стал в 6 раз глубже, а порода намного мягче: владелец просил копать быстро, но долго. Длину мира крути в Config.Layers.
 -- Первые ToughFrom процентов первого мира совсем мягкие (ToughTop), к ToughFull множитель полный
-B.Tough = { 0.8, 0.95, 0.75, 1.05, 1 }
+B.Tough = { 0.8, 0.66, 0.52, 0.58, 0.48 }
 B.ToughTop = 0.5
 B.ToughFrom = 5
 B.ToughFull = 40
@@ -203,12 +203,18 @@ end
 B.Dig = { 1, 0.8, 0.75, 0.55, 0.4, 0.2, 0.18, 0.16, 0.15 }
 B.Hand = { 1, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.4, 0.35 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Skarn = 0.6, Selka = 0.33, Hodrek = 0.12 }
+B.DigHero = { Bozzo = 0.85, Tazo = 0.75, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
+B.HandHero = { Bozzo = 0.85, Tazo = 0.8, Skarn = 0.6, Hodrek = 0.42 }
+-- звёзды помогают копать на четверть своей силы, а бить мобов и боссов полностью: иначе с пятью звёздами герой проходил бы мир 1 быстрее, чем за 40 минут
+B.StarDig = 0.25
+local function digStars(entry)
+	return (1 + B.StarPower * B.StarDig * entry.s) / (1 + B.StarPower * entry.s)
+end
 function B.handDamage(id, entry)
-	return B.power(id, entry) * B.Hand[Heroes.ById[id].rarity]
+	return B.power(id, entry) * (B.HandHero[id] or B.Hand[Heroes.ById[id].rarity]) * digStars(entry)
 end
 function B.digDamage(id, entry, i)
-	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity])
+	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity]) * digStars(entry)
 end
 
 function B.maxHp(id, entry)

@@ -864,7 +864,7 @@ elseif WHAT == "forms" then
 		cam.CFrame = CF.lookAt(V3.new(0, 1003.5, 24), V3.new(0, 1002.8, 0))
 	end)
 elseif WHAT == "jab" then
-	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back
+	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back|play (play: издалека со спины, как в игре)
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 40
 	for _ = 1, 40 do tick(1 / 60) end
@@ -874,7 +874,7 @@ elseif WHAT == "jab" then
 		speed = t > 0.84 and t < 5 and 20 or 0
 		feet += V3.new(0, 0, -speed / 60)
 		local f = feet.Position
-		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or V3.new(-7, 4.4, -9)
+		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or EYE == "play" and V3.new(5, 11, 21) or V3.new(-7, 4.4, -9)
 		cam.CFrame = CF.lookAt(f + e * SIZE, f + V3.new(0, 3, -0.8) * SIZE)
 	end)
 elseif WHAT == "fight" then

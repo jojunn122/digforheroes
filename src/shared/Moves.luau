@@ -10,6 +10,7 @@
 --   steps = {{ t, "L"|"R", сила }}   ступня ударила в землю: пыль (рисует client/Motion)
 --   smear = {{ с, до, сустав, цвет1, цвет2, ширина }}   смазанный след за кулаком, ступнёй или клинком
 --   cam = {{ t, градусы }}  толчок камеры, только у своего игрока
+--   slash = {{ t, сила }}  гладкая дуга за клинком бисенто
 --   flow(P, t)           правка позы после выборки: для движения, которое идёт одной формулой без кадров (вращение Hodrek)
 --   tool, hit            чем и когда бьёт: по ним проверяет tests/motion.luau. quiet = true: герой нарочно почти не шевелится
 return function(Rig)
@@ -195,6 +196,11 @@ return function(Rig)
 					Rig.onBeat(rig, "cam", s[2])
 				end
 			end
+			for _, s in keys.slash or {} do
+				if a < s[1] and b >= s[1] then
+					Rig.onBeat(rig, "slash", s[2])
+				end
+			end
 		end
 		for _, s in keys.smear or {} do
 			local on = b >= s[1] and b < s[2]
@@ -228,17 +234,12 @@ return function(Rig)
 					a, b = V(0, 0, z * 0.3), V(0, 0, -z)
 				end
 			else
-				local at
 				for i, j in self.joints do
 					if j == joint and (not part or self.parts[i].Size.Magnitude > part.Size.Magnitude) then
-						part, at = self.parts[i], self.offsets[i]
+						part = self.parts[i]
 					end
 				end
 				a, b = V(0, 0.34 * s, 0), V(0, -0.34 * s, 0)
-				if joint == "bis" and part then
-					-- весь клинок бисенто: от середины лезвия до кончика
-					a, b = self:bisEdge(at)
-				end
 				if joint:sub(1, 4) == "foot" then
 					a, b = V(0, 0, 0.55 * s), V(0, 0, -0.62 * s)
 				end

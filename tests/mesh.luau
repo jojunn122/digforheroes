@@ -35,7 +35,8 @@ local function walk(name, scale, bare, limit)
 	end
 	check(name .. ": every part has a place", fine)
 	check(string.format("%s: feet stay on the ground (%.2f)", name, low), low > -0.2 * scale)
-	check(string.format("%s: nothing flies away (%.1f)", name, wide), wide < 13)
+	-- клинок бисенто достаёт дальше всего: на 2026-12-26 он вырос на 0.9
+	check(string.format("%s: nothing flies away (%.1f)", name, wide), wide < 14)
 	check(string.format("%s: %d parts of %d", name, #rig.parts, limit), #rig.parts <= limit)
 	check(name .. ": blade, scars and eyes can glow", #rig.steelEdge > 0 and #rig.lit.scar > 0 and #rig.lit.eye > 0)
 	local coat = rig:coatParts()
