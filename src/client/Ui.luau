@@ -1304,15 +1304,16 @@ local function hpBar(anchor, pos, w, h, o)
 	local badge = make("Frame", { Parent = box, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = off(size, size), BackgroundColor3 = hex("2E2450"), ZIndex = 4 }, { corner(size / 2) })
 	local rim = stroke(4, o.rim or hex("5A4C86"), true)
 	rim.Parent = badge
-	local t = label(box, "", h * 0.66, off(size / 2 + 12, 0), UDim2.new(1, -size / 2 - 28, 1, 0), nil, o.align)
+	local t = label(box, "", o.text or h * 0.66, off(size / 2 + 12, 0), UDim2.new(1, -size / 2 - 28, 1, 0), nil, o.align)
 	t.ZIndex, t.TextWrapped = 5, false
 	return { b = box, bar = bar, badge = badge, rim = rim, t = t, size = size }
 end
--- на телефоне своя полоска слева вверху: внизу её закрывали кнопки скиллов
-local myHp = touch and hpBar(Vector2.zero, UDim2.new(0, 48, 0, 116), 262, 32, { life = true, align = CENTER }) or hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 16, 1, -126), 440, 32, { life = true, align = CENTER })
-local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 16, 0, 114), 640, 36, { color = P.red, rim = hex("8A2A48") })
+-- полоски крупные: так попросил владелец (2026-12-26). На телефоне своя слева вверху, под полоской босса: внизу её закрывали кнопки скиллов, а рядом с боссом на планшете ей нет места
+local myHp = touch and hpBar(Vector2.zero, UDim2.new(0, 52, 0, 180), 340, 44, { life = true, align = CENTER }) or hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 16, 1, -126), 580, 46, { life = true, align = CENTER })
+local BOSS_H = touch and 44 or 48
+local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 16, 0, 112), touch and 700 or 780, BOSS_H, { color = P.red, rim = hex("8A2A48"), text = touch and 23 or 26 })
 -- у босса справа: сколько осталось
-local bossNum = label(bossHp.b, "", 22, UDim2.new(1, -216, 0, 0), off(200, 36), nil, RIGHT)
+local bossNum = label(bossHp.b, "", touch and 23 or 26, UDim2.new(1, -262, 0, 0), off(242, BOSS_H), nil, RIGHT)
 bossNum.ZIndex, bossNum.TextWrapped = 5, false
 bossHp.b.Visible = false
 -- кто в круглом значке: портрет героя id или знак face
@@ -1333,10 +1334,10 @@ local function badge(o, id, face, color)
 end
 local waveText = label(dHud, "", 30, UDim2.new(0.5, 0, 0, 72), off(700, 36), P.yellow, CENTER)
 waveText.AnchorPoint = Vector2.new(0.5, 0)
--- ПОРЧА СОЛДАТ: карточки над своим здоровьем, на телефоне под полоской босса. Картинка, слово и полоска: сколько ещё терпеть
+-- ПОРЧА СОЛДАТ: карточки над своим здоровьем, на телефоне справа от него. Картинка, слово и полоска: сколько ещё терпеть
 local ILLS = { stun = "💫", poison = "☠️", soot = "🌑", chain = "⛓️", disarm = "🔒" }
-local ills = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, touch and 0 or 1), Position = touch and UDim2.new(0.5, 0, 0, 164) or UDim2.new(0.5, 0, 1, -172), Size = off(760, 44), BackgroundTransparency = 1 }, {
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+local ills = make("Frame", { Parent = dHud, AnchorPoint = touch and Vector2.zero or Vector2.new(0.5, 1), Position = touch and UDim2.new(0, 406, 0, 180) or UDim2.new(0.5, 0, 1, -194), Size = off(760, 44), BackgroundTransparency = 1 }, {
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = touch and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Center, VerticalAlignment = touch and Enum.VerticalAlignment.Center or Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local illCards = {}
 for kind, icon in ILLS do
@@ -1390,10 +1391,10 @@ function Ui.locked(i)
 	game:GetService("TweenService"):Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 end
 -- ТЕБЯ ВЫБИЛИ в бою с мировым боссом: сколько ещё ждать и насколько тебя уже подняли
-local fallen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -210 or -190), Size = off(480, 150), BackgroundColor3 = hex("2A0F18"), BackgroundTransparency = 0.08, Visible = false }, { corner(18), stroke(4, P.red, true) })
+local fallen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -210 or -196), Size = off(480, 150), BackgroundColor3 = hex("2A0F18"), BackgroundTransparency = 0.08, Visible = false }, { corner(18), stroke(4, P.red, true) })
 local fallHead = label(fallen, "", 32, off(0, 8), off(480, 38), P.red, CENTER)
 local fallText = label(fallen, "", 18, off(20, 46), off(440, 26), P.text, CENTER)
-local fallBar = Bars.new(fallen, { w = 432, h = 20, pos = off(24, 76), color = P.red })
+local fallBar = Bars.new(fallen, { w = 432, h = 24, pos = off(24, 75), color = P.red })
 button(fallen, "GO HOME", P.card2, off(165, 104), off(150, 38), 18, function()
 	send("leave")
 end)

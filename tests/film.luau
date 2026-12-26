@@ -91,7 +91,7 @@ do
 	EFFECTS.FxSlag = true
 	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
-	EFFECTS.FxVolcano, EFFECTS.FxKing = true, true
+	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill = true, true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
@@ -319,6 +319,11 @@ local function record()
 	if not BLACK then for _, m in mobs do table.insert(roots, m.rig.model) end end
 	if cells[0] and not BLACK then table.insert(roots, ground) end
 	local marks = {}
+	-- копия детали унаследовала номер оригинала: даём ей свой, иначе подсветится и сам герой
+	for _, m in ws.Fx:GetChildren() do if m.ClassName == "Highlight" and m.Adornee and m.Adornee.Parent == ws.Fx and not m:GetAttribute("own") then
+		m:SetAttribute("own", true)
+		for _, q in m.Adornee:GetDescendants() do q:SetAttribute("__id", nil) end
+	end end
 	for _, r in roots do
 		for _, p in r:GetDescendants() do
 			local c = p.ClassName
@@ -332,7 +337,8 @@ local function record()
 			elseif c == "Highlight" and p.Enabled and p.Adornee then for _, q in p.Adornee:GetDescendants() do if q:IsA("BasePart") then marks[E.idOf(q)] = p end end end
 		end
 	end
-	for _, m in ws.Fx:GetChildren() do if m.ClassName == "Highlight" and m.Enabled and m.Adornee then for _, q in m.Adornee:GetDescendants() do if q:IsA("BasePart") then marks[E.idOf(q)] = m end end end end
+	for _, m in ws.Fx:GetChildren() do if m.ClassName == "Highlight" and m.Enabled and m.Adornee then
+		for _, q in m.Adornee:GetDescendants() do if q:IsA("BasePart") then marks[E.idOf(q)] = m end end end end
 	local function hidden(p) return p.LocalTransparencyModifier end -- спрятано только на этом экране; пока не трогали, имитация отдаёт ошибку
 	for _, p in all do
 		local tr = p.Transparency
@@ -360,7 +366,7 @@ local function record()
 			end
 			local k = mesh and 9 + mesh or cl == "WedgePart" and 3 or cl == "CornerWedgePart" and 4 or egg and 1 or KIND[p.Shape.Name] or 0
 			local cf, sz, col, mat = p.CFrame, p.Size, p.Color, MAT[p.Material.Name] or 0
-			if next(marks) then local h = marks[E.idOf(p)]; if h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 6 or mat end end
+			if next(marks) then local h = marks[E.idOf(p)]; if h and tr > 0.3 then col, mat, tr = h.FillColor, 6, math.min(tr, h.FillTransparency) elseif h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 6 or mat end end -- прозрачная деталь под подсветкой: видно ровную заливку
 			if BLACK then col, mat = C3.new(), 0 end
 			if mat == 5.5 then mat = 0; if col.R + col.G + col.B > 1 then mat = 1 end end
 			local x, y, z, a, b, c, d, e, f, g, h, i = cf:GetComponents()
@@ -825,7 +831,7 @@ elseif WHAT == "charm" then
 		cam.CFrame = CF.lookAt(V3.new(-15, 1010, 6), V3.new(2, 1002, -4))
 	end)
 elseif WHAT == "will" then
-	-- воля: EV=iron|seer|king|dodge|help. KING=mine: ломает блоки, иначе держит мобов. EYE=far|side
+	-- воля: EV=iron|seer|king|dodge|help. KING=mine: ломает блоки, иначе держит мобов. EYE=far|side|front|near
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0); root.Parent = ws
 	local ev, done = process.env.EV or "iron", {}
 	local function get() return root end
@@ -851,13 +857,15 @@ elseif WHAT == "will" then
 				Fx.Wills.play(1, "king", process.env.KING == "mine" and { blocks = { V3.new(6, 1003, 0), V3.new(-6, 1003, 0), V3.new(0, 1003, -6), V3.new(6, 1003, -6), V3.new(-6, 1003, -6), V3.new(6, 1009, 0), V3.new(-6, 1009, 0) } } or { stun = 5, ids = { 1, 2, 3 } }, get, rigOf, foes, true)
 			else Fx.Wills.play(1, ev, ev == "iron" and 12 or 20, get, rigOf, nil, true) end
 		end)
+		if ev == "king" then for _, m in mobs do m.rig.felled = t > 0.2 and t < 5.05 and 1 or 0 end end
+		if ev == "iron" and t > 1.6 then for i = 0, 5 do once("hit" .. i, t, 1.7 + i * 0.3, function() rig:punch(); Fx.Wills.impact(1, base + V3.new(1.5, 3, -5)) end) end end
 		if ev == "dodge" then for i = 1, 3 do once("d" .. i, t, 0.9 + i * 0.5, function() Fx.Wills.dodge(1, 10 - i, get, rigOf) end) end end
 		if ev == "help" then
 			if t > 1 then Fx.Rescue.aid(1, math.min(1, (t - 1) / 2), 24 - t, 1) end
 			once("up", t, 3.05, function() Fx.Rescue.up(1, true); rig:show("rise") end)
 		end
 		local far = EYE == "far" and 2 or 1
-		cam.CFrame = EYE == "side" and CF.lookAt(base + V3.new(17, 6, 0), base + V3.new(0, 3.4, 0)) or CF.lookAt(base + V3.new(-7, 8, 17) * far, base + V3.new(0, 3.4, 0))
+		cam.CFrame = EYE == "side" and CF.lookAt(base + V3.new(17, 6, 0), base + V3.new(0, 3.4, 0)) or EYE == "front" and CF.lookAt(base + V3.new(6, 4.6, -13), base + V3.new(0, 3.2, 0)) or EYE == "near" and CF.lookAt(base + V3.new(3.2, 3.8, -6), base + V3.new(0, 3.2, 0)) or CF.lookAt(base + V3.new(-7, 8, 17) * far, base + V3.new(0, 3.4, 0))
 	end)
 elseif WHAT == "ui" then
 	-- меню игры с придуманным сохранением: EYE=forge|heroes|dig. Это макет: шрифты, скругления и прокрутка не как в Roblox
@@ -884,7 +892,8 @@ elseif WHAT == "ui" then
 		Ui.charm("count", 4); Ui.charm("verse", 3)
 	end
 	if EYE == "bars" then
-		-- полоски в бою: босс вышел, удары, лечение, мало здоровья
+		-- полоски в бою: босс вышел, удары, лечение, мало здоровья. CURSE=stun,poison: карточки порчи
+		for k in (process.env.CURSE or ""):gmatch("%a+") do Ui.curse(k, 9) end
 		local boss, my, i = 1, 1, 0
 		Ui.dungeon(true); Ui.dungeonHp(480, 480, true)
 		Ui.dungeonWave({ text = process.env.FACE and "PHASE 1 / 3" or "" })
@@ -979,6 +988,7 @@ elseif WHAT == "fight" then
 	E.saved = {
 		coins = 0, ores = {}, relics = {}, equipped = PLAYER, rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = tonumber(process.env.CLEARED or 5), blocks = 0,
 		heroes = { [PLAYER] = { l = 40, s = 0, r = {} } }, costume = { [PLAYER] = true },
+		loot = { iron = true, seer = true, king = true }, worn = { iron = true, seer = true, king = true },
 	}
 	local Srv = game.ServerScriptService.Server
 	E.run(Srv.Main)
@@ -1007,7 +1017,7 @@ elseif WHAT == "fight" then
 	end
 	local walk, castAt, k = process.env.WALK, 2.5, 0
 	local lone
-	local cut
+	local cut, lit
 	-- WAVE=4 EYE=intro: появление босса его же камерой, ноль времени: начало появления. EYE=stage: то же сбоку, чтобы судить позы. EYE=cell: босс ждёт на помосте
 	local INTRO = EYE == "intro" or EYE == "stage"
 	if INTRO then
@@ -1033,6 +1043,8 @@ elseif WHAT == "fight" then
 			local ahead = V3.new(math.cos(a), 0, -math.sin(a))
 			root.CFrame = CF.lookAt(p, p + ahead)
 		end
+		-- WILL=king WILLAT=3: игрок включает волю на этой секунде
+		if process.env.WILL and not lit and t >= (tonumber(process.env.WILLAT) or 3) then lit = true; C2S:FireServer("will", process.env.WILL) end
 		if made.boss and process.env.HP and not cut then cut = true; made.boss.hp = made.boss.max * tonumber(process.env.HP) + 1; made:hurtMob(made.boss, 1) end
 		-- ACT=flurry|dash|roar: босс повторяет только это
 		local b, act = made.boss, process.env.ACT

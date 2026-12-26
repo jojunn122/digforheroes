@@ -3083,3 +3083,111 @@ kingblade()
 galleon()
 galsail()
 flush("FxKingMesh", "чёрная молния, режущая волна, клинок до неба и галеон Morrow, the Crimson King")
+
+
+# ============================================================= ТРИ ВОЛИ: ветвистые молнии, дуги давления, языки ауры
+# volt1..4: молния вдоль +Y от 0 до 1, у корня толстая, к концу сходит в иглу, с ветками. Плоская, лицом к -Z и +Z. voltrim: тот же рисунок шире и тоньше, горящий край
+def ribbon2(line, wide, grow, z):
+    """плавная полоса по ломаной (x, y): углы срезаны под скос, поэтому на изломах нет щелей. wide(u): половина ширины"""
+    n, rows = len(line), []
+    long = [0.0]
+    for p, q in zip(line, line[1:]):
+        long.append(long[-1] + math.dist(p, q))
+    for i, (x, y) in enumerate(line):
+        a, b = line[max(0, i - 1)], line[min(n - 1, i + 1)]
+        d0 = (x - a[0], y - a[1]) if i else (b[0] - x, b[1] - y)
+        d1 = (b[0] - x, b[1] - y) if i < n - 1 else d0
+        l0, l1 = math.hypot(*d0) or 1, math.hypot(*d1) or 1
+        tx, ty = d0[0] / l0 + d1[0] / l1, d0[1] / l0 + d1[1] / l1
+        l = math.hypot(tx, ty) or 1
+        nx, ny = ty / l, -tx / l
+        miter = min(1.7, 1 / max(0.3, abs(nx * d1[1] / l1 - ny * d1[0] / l1)))
+        u = long[i] / long[-1]
+        end = i == n - 1
+        w = (wide(u) + grow) * miter if not end else 0.0015
+        d = max(0.0015, z * (1 - 0.75 * u)) if not end else 0.0015
+        if end and grow:
+            x, y = x + tx / l * grow * 1.8, y + ty / l * grow * 1.8
+        rows.append([(x - nx * w, y - ny * w, 0), (x, y, -d), (x + nx * w, y + ny * w, 0), (x, y, d)])
+    return skin(rows)
+
+
+def voltpath(rnd, a, b, jumps, wild):
+    """длинный почти прямой кусок и короткий резкий скачок вбок: так молния не похожа на ветку"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l = math.hypot(dx, dy)
+    nx, ny = -dy / l, dx / l
+    out, side, off = [a], rnd.choice((-1, 1)), 0.0
+    for i in range(jumps):
+        u = (i + 1 + rnd.uniform(-0.22, 0.22)) / (jumps + 1)
+        lean = off + side * wild * rnd.uniform(0.35, 0.8)
+        fall = side * -wild * rnd.uniform(0.5, 1.15)
+        env = 1 - 0.35 * u
+        for v, o in ((u - 0.022, lean * env), (u + 0.03, fall * env)):
+            out.append((a[0] + dx * v + nx * o * l, a[1] + dy * v + ny * o * l))
+        off, side = fall, -side
+    out.append(b)
+    return out
+
+
+def volt(k, seed, jumps, twigs):
+    rnd = random.Random(seed)
+    path = voltpath(rnd, (0, 0), (0, 1), jumps, 0.042)
+    fat = lambda u: 0.0165 * (1 - u) ** 0.8 + 0.0022
+    lines = [(path, fat)]
+    for i, reach in twigs:
+        x, y = path[i]
+        side = 1 if 2 * x > path[i - 1][0] + path[i + 1][0] else -1      # из внешнего угла, чтобы не пересечь ствол
+        tip = (x + side * reach * rnd.uniform(0.6, 0.85), min(1.02, y + reach * rnd.uniform(0.75, 1.0)))
+        w0 = fat(y) * 0.62
+        twig = voltpath(rnd, (x, y), tip, 2, 0.085)
+        lines.append((twig, lambda u, w0=w0: w0 * (1 - u) ** 0.9 + 0.002))
+        if reach > 0.22:
+            p = twig[2]
+            lines.append((voltpath(rnd, p, (p[0] + side * 0.02, p[1] + reach * 0.55), 1, 0.12), lambda u, w0=w0: w0 * 0.55 * (1 - u) + 0.0015))
+    core, rim, seg = [], [], []
+    for line, wide in lines:
+        core += ribbon2(line, wide, 0, 0.016)
+        rim += ribbon2(line, wide, 0.0075, 0.007)
+        seg += [(p[0], p[1], 0, q[0], q[1], 0, 2 * wide((p[1] + q[1]) / 2 if line is path else 0.4), 0.05) for p, q in zip(line, line[1:])]
+    add(f"volt{k}", core, simple=seg)
+    add(f"voltrim{k}", rim, simple=[(*s[:6], s[6] + 0.02, 0.02) for s in seg])
+
+
+volt(1, 4, 6, [(3, 0.34), (6, 0.27), (9, 0.18)])
+volt(2, 11, 7, [(2, 0.3), (5, 0.36), (10, 0.18)])
+volt(3, 27, 5, [(3, 0.38), (6, 0.25)])
+volt(4, 40, 6, [(1, 0.4), (6, 0.3), (9, 0.15)])
+
+
+# awe1, awe2: дуга давления в плоскости XY, радиус 1, оба конца сходят в иглу. awe1 на 150 градусов, awe2 на 70
+def awe(k, spread, fat, z):
+    n, rows = 40, []
+    for i in range(n + 1):
+        u = i / n
+        a = (u - 0.5) * spread
+        w = max(0.0008, fat * sin(PI * u) ** 1.3)
+        d = max(0.0008, z * sin(PI * u))
+        rows.append([(sin(a) * (1 + w), cos(a) * (1 + w), 0), (sin(a), cos(a), -d), (sin(a) * (1 - w), cos(a) * (1 - w), 0), (sin(a), cos(a), d)])
+    at = lambda i: ((i / 8 - 0.5) * spread)
+    add(f"awe{k}", skin(rows), simple=[(sin(at(i)), cos(at(i)), 0, sin(at(i + 1)), cos(at(i + 1)), 0, 2 * fat * sin(PI * (i + 0.5) / 8), z) for i in range(8)])
+
+
+awe(1, math.radians(150), 0.032, 0.02)
+awe(2, math.radians(70), 0.045, 0.025)
+
+
+# tongue1..3: язык ауры, гладкая полоса вдоль +Y от 0 до 1, изогнута буквой S, низ круглый, верх игла
+def tongue(k, sway, turn, fat):
+    n, line = 22, []
+    for i in range(n + 1):
+        u = i / n
+        line.append((sway * sin(u * PI * turn) * (0.25 + 0.75 * u), u))
+    wide = lambda u: fat * sin(PI * min(1, u * 0.92 + 0.08) ** 0.62) ** 0.9
+    add(f"tongue{k}", ribbon2(line, wide, 0, 0.04), simple=[(*line[i], 0, *line[i + 4], 0, 2 * wide((i + 2) / n), 0.05) for i in range(0, n - 2, 4) if i + 4 <= n])
+
+
+tongue(1, 0.13, 1.5, 0.11)
+tongue(2, -0.17, 1.9, 0.085)
+tongue(3, 0.1, 2.3, 0.07)
+flush("FxWillMesh", "ветвистые молнии, дуги давления и языки ауры трёх воль")

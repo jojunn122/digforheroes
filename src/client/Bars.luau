@@ -177,13 +177,13 @@ end
 -- ПОЛОСКА НАД ГОЛОВОЙ. o: w, h, color, life, name, nameColor, up (на сколько стадов выше), far (откуда видно), marks
 function Bars.over(part, o)
 	local g = Instance.new("BillboardGui")
-	local top = o.name and 17 or 0
-	g.Name, g.Size, g.AlwaysOnTop = "Health", UDim2.fromOffset(math.max(o.w + 10, 130), top + o.h + 8), true
+	local top = o.name and 21 or 0
+	g.Name, g.Size, g.AlwaysOnTop = "Health", UDim2.fromOffset(math.max(o.w + 12, 170), top + o.h + 8), true
 	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- иначе слои полоски перемешаются
 	g.StudsOffsetWorldSpace, g.MaxDistance = Vector3.new(0, o.up, 0), o.far or 200
 	if o.name then
 		local t = Instance.new("TextLabel")
-		t.BackgroundTransparency, t.Size, t.Font, t.TextSize = 1, UDim2.new(1, 0, 0, 16), Enum.Font.FredokaOne, 15
+		t.BackgroundTransparency, t.Size, t.Font, t.TextSize = 1, UDim2.new(1, 0, 0, 20), Enum.Font.FredokaOne, 18
 		t.Text, t.TextColor3 = o.name, o.nameColor or WHITE
 		local s = Instance.new("UIStroke")
 		s.Thickness, s.Color = 2, INK

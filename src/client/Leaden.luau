@@ -55,7 +55,7 @@ return function(Fx, kit, lib)
 	function Leaden.stepMob(rig, dt, at, speed, boss)
 		local pos, w = at.Position, Leaden.weight(at.Position)
 		w *= (boss or rig.scale >= 1.6) and 0.25 + (boss and 0.15 or 0.65) * math.clamp(w * 4 - 3, 0, 1) or 1 -- под самой ладонью и великана вжало
-		rig.flat = w -- солдата кладёт лицом в пол его собственная поза, см. pressed в Beast
+		rig.flat = math.max(w, rig.felled or 0) -- солдата кладёт лицом в пол его собственная поза, см. pressed в Beast. felled: его уложила King's Will
 		local cfs = rig:step(dt, at, speed)
 		if w > 0.01 and not rig.soldier then
 			for i, c in cfs do

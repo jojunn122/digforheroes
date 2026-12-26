@@ -335,10 +335,28 @@ return function(Rig, tools)
 		return act(self, { steps = { { 0.3, "R", 1 } } }, { { 0, { y = -0.6, lean = 0.8, lL = 1.2, kL = 1.4, lR = -0.3, kR = 1.5 } }, { 0.22, { y = 0.5, lean = -0.25, head = 0.45, aL = -0.5, oL = 0.7, eL = 1.2, aR = 2.9, oR = 0.15, eR = 0.1, iR = 0, lL = 0.5, kL = 0.8 }, "out" }, { 0.42, { y = -0.1, lean = -0.15, head = 0.3, aL = -0.3, oL = 0.6, eL = 1.5, aR = 3.0, oR = 0.1, eR = 0.1, iR = 0, sL = 0.25, sR = 0.25 }, "snap" }, { 0.8, { lean = -0.12, head = 0.25, aR = 2.95, oR = 0.12, eR = 0.15, iR = 0, sL = 0.25, sR = 0.25 }, "hold" }, { 1.1, {}, "slow" } })
 	end
 	local SAME = { fall = yield, dizzy = dizzy, down = down, rise = rise } -- у всех героев одинаковые, обрывают и начатый танец
+	-- ЖЕСТЫ ТРЁХ ВОЛЬ (эффекты в client/WillFx). Начатый скилл не обрывают, на ходу работают только руки и корпус
+	local WILL = {
+		-- сжался, рванул правый кулак перед собой: рука стоит на виду, пока её заливает броня
+		iron = function(self)
+			local show = { y = -0.12, lean = -0.06, tw = 0.35, head = 0.05, aR = 1.45, oR = 0.45, eR = 1.45, iR = 0, aL = -0.25, oL = 0.6, eL = 1.1, iL = 0, lL = 0.35, kL = 0.3, lR = -0.35, kR = 0.25, sL = 0.22, sR = 0.22 }
+			return act(self, { legs = true, free = 0.7, hits = { { 0.26, 0.06, 0.9 } }, steps = { { 0.24, "L", 1.2 } } }, { { 0 }, { 0.2, { y = -0.3, lean = 0.4, tw = -0.45, head = -0.1, aR = 0.5, oR = 0.35, eR = 1.7, aL = 0.7, oL = 0.3, eL = 1.6, lL = 0.5, kL = 0.7, lR = -0.1, kR = 0.6 }, "slow" }, { 0.26, show, "snap" }, { 0.36, with(show, { lean = -0.1 }), "hold" }, { 0.85, with(show, { lean = -0.08, aR = 1.4 }), "slow" }, { 1.2, {}, "slow" } })
+		end,
+		-- присел боком, одна рука впереди, другая за спиной: ждёт удара
+		seer = function(self)
+			local low = { y = -0.4, lean = 0.3, tw = -0.5, head = 0.12, aL = 1.15, oL = 0.35, eL = 0.55, aR = -0.55, oR = 0.65, eR = 0.9, iL = 0, iR = 0, lL = 0.75, kL = 0.85, lR = -0.6, kR = 0.65, sL = 0.12, sR = 0.2 }
+			return act(self, { legs = true, free = 0.6 }, { { 0 }, { 0.14, { y = 0.05, lean = -0.12, head = 0.3, aL = 0.5, oL = 0.7, eL = 0.3, aR = 0.5, oR = 0.7, eR = 0.3 }, "slow" }, { 0.24, low, "out" }, { 0.8, with(low, { y = -0.44, tw = -0.56 }), "slow" }, { 1.15, {}, "slow" } })
+		end,
+		-- ладонь от бедра вперёд: шар в ней висит чуть сбоку, чтобы его было видно и со спины
+		king = function(self)
+			local push = { y = -0.15, lean = 0.05, tw = 0.4, head = 0.05, aR = 1.95, oR = 0.75, eR = 0.05, iR = 0, aL = -0.35, oL = 0.7, eL = 0.5, iL = 0, lL = 0.5, kL = 0.45, lR = -0.45, kR = 0.2, sL = 0.25, sR = 0.25 }
+			return act(self, { legs = true, free = 0.95, hits = { { 0.17, 0.08, 1.3 } }, steps = { { 0.15, "L", 1.4 } } }, { { 0 }, { 0.12, { y = -0.2, lean = -0.12, tw = -0.6, head = 0.1, aR = -0.45, oR = 0.45, eR = 1.7, aL = 0.9, oL = 0.4, eL = 0.4, lL = 0.2, kL = 0.4, lR = -0.2, kR = 0.5 }, "slow" }, { 0.17, push, "snap" }, { 0.27, with(push, { lean = 0.0 }), "hold" }, { 0.95, with(push, { aR = 1.88, lean = 0.02 }), "slow" }, { 1.35, {}, "slow" } })
+		end,
+	}
 	-- победа и выход. Скилл или шаг прерывают их сразу. dizzy обрывает и начатый замах: оглушённый не бьёт
 	function Rig:show(name, t)
 		local who = self.crewOn or self.titanOn and "titan"
-		local make = SAME[name] or (name == "win" and WIN or ENTER)[who]
+		local make = SAME[name] or WILL[name] or (name == "win" and WIN or ENTER)[who]
 		if name == "down" then
 			self.swing = nil
 		end
@@ -347,7 +365,7 @@ return function(Rig, tools)
 		end
 		local keys = make(self, t)
 		-- выбитый с места не сходит, пока его не поднимут
-		keys.free = name == "rise" and 0.45 or name ~= "down" and 0.05 or nil
+		keys.free = WILL[name] and keys.free or name == "rise" and 0.45 or name ~= "down" and 0.05 or nil
 		Moves.quiet(self)
 		self.jab = nil
 		self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], show = name }

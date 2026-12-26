@@ -9,12 +9,12 @@ local T = { Slots = { "head", "body", "back" }, SlotName = { head = "HEAD", body
 
 -- key: клавиша, pad: кнопка геймпада, color: краска, lit: её свет
 T.Wills = {
-	{ id = "iron", name = "Iron Will", key = "Z", pad = "DPadLeft", color = hex("E8551E"), lit = hex("FFC27A"),
+	{ id = "iron", name = "Iron Will", key = "Z", pad = "DPadLeft", color = hex("7A35E8"), lit = hex("DCC2FF"),
 		text = "+" .. math.floor((W.iron.all - 1) * 100 + 0.5) .. "% damage to blocks and foes, x" .. W.iron.boss .. " to bosses for " .. W.iron.time .. " s" },
-	{ id = "seer", name = "Seer's Will", key = "X", pad = "DPadUp", color = hex("16A9A0"), lit = hex("A8FFE9"),
+	{ id = "seer", name = "Seer's Will", key = "X", pad = "DPadUp", color = hex("12A88F"), lit = hex("A8FFE9"),
 		text = "See every blow coming: the next " .. W.seer.n .. " hits miss you (" .. W.seer.time .. " s)" },
-	{ id = "king", name = "King's Will", key = "C", pad = "DPadRight", color = hex("C2142E"), lit = hex("FFD46B"),
-		text = "Shatter up to " .. W.king.blocks .. " blocks around you. Dungeon foes and bosses freeze for " .. W.king.stun .. " s" },
+	{ id = "king", name = "King's Will", key = "C", pad = "DPadRight", color = hex("C2142E"), lit = hex("FF9AA0"),
+		text = "Shatter up to " .. W.king.blocks .. " blocks around you. Knock down dungeon foes and stun their boss for " .. W.king.stun .. " s" },
 }
 -- stat: coins монеты с блоков, ore руда, dig урон по блокам, boss урон по боссам, hp здоровье, guard меньше урона от врагов
 T.Gear = {

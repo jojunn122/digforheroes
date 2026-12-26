@@ -320,8 +320,8 @@ B.WB = {
 	DebrisFrac = 0.1,
 	CrabHp = 0.006, -- краб: доля здоровья босса
 	CrabFrac = 0.04, -- удар краба: доля здоровья игрока
-	Reward = 5000, -- монеты за победу в 1 мире, дальше в 20 раз больше за каждый открытый мир (как растёт доход)
-	RewardGrowth = 20,
+	-- монеты за победу по числу открытых миров. Это 56 и 85% цены всех уровней мира в мирах 1-2 и по 60% в мирах 3-5 (выбор владельца, 2026-12-26)
+	Reward = { 5000, 100000, 960000, 13000000, 177000000 },
 	SurviveBonus = 0.3, -- доля награды за то, что дожил до конца
 	Out = 6, -- через столько секунд после победы всех возвращает домой
 	RegenDelay = 5, -- кто столько секунд не получал урона, лечится
@@ -453,7 +453,7 @@ end
 
 -- share: доля урона игрока, n: сколько бойцов, survived: дожил до конца
 function B.wbReward(unlocked, share, n, survived)
-	local base = B.WB.Reward * B.WB.RewardGrowth ^ (unlocked - 1)
+	local base = B.WB.Reward[math.clamp(unlocked, 1, #B.WB.Reward)]
 	local part = math.min(2, share * math.max(1, n)) * (1 - B.WB.SurviveBonus)
 	return math.ceil(base * (part + (survived and B.WB.SurviveBonus or 0)))
 end

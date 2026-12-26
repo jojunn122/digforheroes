@@ -137,14 +137,28 @@ if MODE == "solo" then
 		return last
 	end
 	local plain = strike()
+	-- гладкая чёрная броня: копии рук и оружия, цвет INK в WillFx
+	local function armor() local n = 0; for _, o in game.Workspace.Fx:GetDescendants() do if o:IsA("BasePart") and o.Transparency < 0.5 and o.Reflectance > 0.1 and o.Color.R < 0.4 and o.Color.G < 0.15 then n += 1 end end; return n end
+	local before = armor()
 	C2S:FireServer("will", "iron"); run(0.3)
 	local iron = strike()
+	run(0.5)
+	local worn = armor()
+	check("iron: both arms are black (" .. before .. " -> " .. worn .. ")", before == 0 and worn >= 2)
 	check("iron: hits blocks x" .. B.Wills.iron.all .. " (" .. tostring(plain) .. " -> " .. tostring(iron) .. ")", plain and iron and near(iron / plain, B.Wills.iron.all))
 	run(B.Wills.iron.time)
 	check("iron: ends by itself", saw("willOff", me.UserId) ~= nil and near(strike() or 0, plain or 1))
 	Mine.damage = dmg0
 	run(1.5)
+	check("iron: armor is gone", armor() == 0)
 	check("no effect parts are left: " .. visible(), visible() < 12)
+	-- монеты за мирового босса: миры 1-2 как были, в мирах 3-5 около 60% цены всех уровней мира (выбор владельца)
+	for w = 1, 5 do
+		local cost = 0
+		for l = w == 1 and 1 or B.levelCap(w - 1), B.levelCap(w) - 1 do cost += B.levelCost("Bozzo", l) end
+		local part = B.wbReward(w, 1, 1, true) / cost * Heroes.ById.Bozzo.rarity ^ 0.8
+		check(("boss coins, world %d: %d%% of its levels"):format(w, part * 100 + 0.5), w == 1 and part > 0.5 and part < 0.65 or w == 2 and part > 0.75 and part < 0.95 or w > 2 and part > 0.55 and part < 0.65)
+	end
 
 	-- ДАНЖ
 	run(B.Wills.king.cd - 10)

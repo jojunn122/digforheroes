@@ -175,13 +175,13 @@ local box = Instance.new("SelectionBox")
 box.LineThickness, box.Color3, box.SurfaceTransparency = 0.08, Color3.new(1, 1, 1), 1
 box.Parent = workspace
 local tag = Instance.new("BillboardGui")
-tag.Size, tag.AlwaysOnTop, tag.StudsOffsetWorldSpace = UDim2.fromOffset(130, 40), true, Vector3.new(0, 4.4, 0)
+tag.Size, tag.AlwaysOnTop, tag.StudsOffsetWorldSpace = UDim2.fromOffset(170, 48), true, Vector3.new(0, 4.4, 0)
 tag.ResetOnSpawn, tag.ZIndexBehavior = false, Enum.ZIndexBehavior.Sibling
 local tagText = Instance.new("TextLabel")
-tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 22), 1, Enum.Font.FredokaOne, 18
+tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 24), 1, Enum.Font.FredokaOne, 20
 tagText.TextColor3, tagText.TextStrokeTransparency = Color3.new(1, 1, 1), 0.2
 tagText.Parent = tag
-local tagBar = Bars.new(tag, { w = 112, h = 13, pos = UDim2.fromOffset(9, 25), life = true })
+local tagBar = Bars.new(tag, { w = 150, h = 17, pos = UDim2.fromOffset(10, 27), life = true })
 local tagOf -- блок, чья сейчас полоска
 tag.Parent = player:WaitForChild("PlayerGui")
 
@@ -557,7 +557,7 @@ local function stepPlayers(dt, cam)
 			local hp = p ~= player and dungeon and dungeon.wb and p:GetAttribute("InBoss") and p:GetAttribute("Hp") or nil
 			if hp and not downs[p.UserId] then
 				if not r.bar or r.bar.gui.Parent ~= root then
-					r.bar = Bars.over(root, { w = 74, h = 11, up = 5.4, life = true, far = 220 })
+					r.bar = Bars.over(root, { w = 104, h = 16, up = 5.4, life = true, far = 220 })
 					r.bar:set(hp, true)
 				end
 				r.bar.gui.Enabled = true
@@ -884,7 +884,7 @@ local function addMob(info)
 		local foe = FoeList[info.kind]
 		local elite = info.elite
 		m.bar = Bars.over(rig.parts[5] or rig.parts[1], {
-			w = elite and 108 or 82, h = elite and 15 or 12, up = 4.7 * info.scale, color = elite and Bars.GOLD or Bars.RED, rim = elite and Color3.fromHex("A8741A") or nil,
+			w = elite and 150 or 114, h = elite and 21 or 17, up = 4.7 * info.scale, color = elite and Bars.GOLD or Bars.RED, rim = elite and Color3.fromHex("A8741A") or nil,
 			name = foe and (elite and "⭐ " or "") .. foe.name:upper() or nil, nameColor = elite and Color3.fromRGB(255, 214, 100) or Color3.fromRGB(235, 238, 250),
 		})
 		m.bar:set(info.hp / info.max, true)
@@ -984,8 +984,10 @@ local function stepMobs(dt)
 				m.face = f.Magnitude > 0.01 and f or d.Unit
 			end
 		end
-		-- Leaden Sky вжимает моба в пол
-		local cfs = Fx.Tide.stepMob(m.rig, held and not m.boss and 0 or dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0, m.boss)
+		-- Leaden Sky вжимает моба в пол. King's Will: солдат падает и дрожит, пока она держит, остальные просто замерли
+		local lies = held and not m.boss and m.rig.soldier
+		m.rig.felled = lies and 1 or 0
+		local cfs = Fx.Tide.stepMob(m.rig, held and not m.boss and not lies and 0 or dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0, m.boss)
 		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
@@ -1127,6 +1129,7 @@ function on.broke(userId, list, coins)
 	for _, b in list do
 		if (b[1] - cam.CFrame.Position).Magnitude < 140 then
 			Fx.chunks(b[1], b[2], per, 22)
+			Fx.Wills.impact(userId, b[1]) -- в броне Iron Will удар бьёт разрядом
 			if b[3] then
 				Fx.chunks(b[1], Worlds.Ores[b[3]].color, 3, 26, Enum.Material.Neon, 0.6)
 			end
@@ -1288,6 +1291,10 @@ function on.dHit(id, dmg, hp, crit, max, blocked)
 		m.bar:set(hp / m.max)
 	end
 	if dmg > 0 then
+		local root = rootOf(player)
+		if root and (root.Position - m.pos).Magnitude < 34 then
+			Fx.Wills.impact(player.UserId, m.pos + Vector3.new(0, 2.6 * m.scale, 0))
+		end
 		m.rig:hurt(m.boss and 0.4 or 1)
 	end
 	if hp <= 0 then
