@@ -1,4 +1,4 @@
--- МОБЫ: солдаты флота в данже (gunner, rifle, saber, bulwark, surgeon; числа и скиллы в Foes.luau), краб из свиты, матрос из команды Morrow, Coral Colossus и Morrow, the Crimson King. Модели: assets/models/<имя>, правила те же, что у героев.
+-- МОБЫ: солдаты флота в данже (gunner, rifle, saber, bulwark, surgeon; числа и скиллы в Foes.luau), матрос из команды Morrow и он сам, Morrow, the Crimson King. Модели: assets/models/<имя>, правила те же, что у героев.
 -- Каждому своё движение: стойка, шаг, удар, боль и смерть. Размеры, скорость и урон считает сервер, здесь только вид.
 -- look.beast: кто это. Сетка не готова: то же движение у старого тела из деталей (Rig.new).
 -- P в JOINTS-позе: как у героев (a, o, l, lean, tw, head, y, z, roll, flip), плюс свои суставы зверя.
@@ -8,11 +8,11 @@ return function(Rig, tools)
 	local Moves = tools.Moves
 	local MOVE = {}
 	-- сколько длится смерть, секунды
-	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, crab = 0.95, mate = 0.9, colossus = 2.4, morrow = 9.8 }
+	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, mate = 0.9, morrow = 9.8 }
 	-- кто топает: частота его шага
-	local STEP = { bulwark = 0.85, colossus = 0.7, morrow = 0.62 }
+	local STEP = { bulwark = 0.85, morrow = 0.62 }
 	-- не солдаты: своё тело и свои движения
-	local OWN = { crab = true, mate = true, colossus = true, morrow = true }
+	local OWN = { mate = true, morrow = true }
 
 	local function ss(a, b, t)
 		local x = clamp((t - a) / (b - a), 0, 1)
@@ -33,9 +33,9 @@ return function(Rig, tools)
 		if self.lit and self.beast ~= "surgeon" then
 			-- светящееся красит стихия данжа: глаза, фитиль, очки, трещины. У врача зелье своего цвета, как его лужа
 			for _, p in self.lit.gem do
-				p.Color = (self.beast == "colossus" or self.beast == "morrow" or self.beast == "mate") and c1 or c2
+				p.Color = (self.beast == "morrow" or self.beast == "mate") and c1 or c2
 			end
-			if self.beast == "colossus" or self.beast == "morrow" then
+			if self.beast == "morrow" then
 				self.cracks = self.lit.gem
 			end
 		end
@@ -82,18 +82,6 @@ return function(Rig, tools)
 		J.armL = torso * CF(-1.4 * s, 0.6 * s, 0) * ANG(P.aL or 0, 0, -(P.oL or 0))
 		J.armR = torso * CF(1.4 * s, 0.6 * s, 0) * ANG(P.aR or 0, 0, P.oR or 0)
 		J.cape, J.pick, J.hat = torso, J.armR, J.head
-	end
-	-- развалился: каждый сустав летит и падает сам. u 0..1, pow: как далеко
-	local LOOSE = { head = V(0.3, 1.6, -1), armL = V(-2.2, 1, -0.6), armR = V(2.2, 0.8, -0.3), legL = V(-0.8, 0.1, 0.6), legR = V(0.9, 0.1, -0.5), torso = V(0, 0.4, 0.4) }
-	local LIE = { head = 0.6, armL = 0.9, armR = 0.9, legL = 0.6, legR = 0.6, torso = 1.0 } -- на какой высоте лежит середина детали
-	local function crumble(self, feet, t, pow)
-		local s, J = self.scale, self.frames
-		for j, d in LOOSE do
-			local cf = J[j]
-			local x = feet.RightVector * d.X * t * pow * s - feet.LookVector * d.Z * t * pow * s
-			local y = max(feet.Position.Y + LIE[j] * s, cf.Position.Y + (d.Y * 5 * t - 16 * t * t) * s)
-			J[j] = CF(cf.Position.X + x.X, min(y, cf.Position.Y + d.Y * s), cf.Position.Z + x.Z) * ANG(d.Z * t * 2.4, 0, -d.X * t * 1.3) * cf.Rotation
-		end
 	end
 
 	---------------------------------------------------------------------------
@@ -383,54 +371,6 @@ return function(Rig, tools)
 		body(self, feet, P)
 	end
 
-	-- CANNON CRAB: семенит, клешни щёлкают. Удар: обе клешни вперёд и откат пушки. Смерть: перевернулся на спину
-	function MOVE.crab(self, dt, feet, w, ph, hurt, die)
-		local s, J = self.scale, self.frames
-		local a, b = strike(self.biteT, 0.14, 0.5)
-		local fast = ph * (1 + 1.4 * w)
-		local root = feet * CF(V(0.12 * sin(fast) * w, 0.05 * sin(ph * 1.5) + 0.12 * abs(sin(fast)) * w - 0.12 * a, 0.35 * a - 1.1 * b + 0.5 * hurt) * s) * ANG(0.14 * a - 0.2 * b + 0.15 * hurt, 0.06 * sin(fast) * w, 0.07 * sin(fast) * w)
-		local kick = b
-		if die then
-			local u = ss(0, 0.4, die)
-			root = feet * CF(0, (2.2 * sin(min(1, die / 0.4) * PI) + 2.3 * u) * s, 0) * ANG(0, 0, PI * u)
-			fast, w, kick = die * 24, 1 - ss(0.45, 0.8, die), 0
-		end
-		J.root = root
-		for _, side in { -1, 1 } do
-			local n = side < 0 and "L" or "R"
-			local snap = 0.12 * sin(ph * 1.8 + side) * (1 - w)
-			self:spot("claw" .. n, root, ANG(0.25 + snap + 0.55 * a - 0.35 * b, side * (0.2 * sin(ph * 0.9) * (1 - w) - 0.35 * a + 0.5 * b), 0), V(0, 0, 0.2 * a - 0.5 * b))
-			self:spot("legs" .. n, root, ANG(0, 0.3 * sin(fast + (side > 0 and PI or 0)) * w, side * (0.04 + 0.12 * max(0, sin(fast * 1 + (side > 0 and 0 or PI))) * w)))
-		end
-		self:spot("gun", root, ANG(0.05 * sin(ph) - 0.2 * a + 0.25 * kick, 0, 0), V(0, -0.1 * kick, 0.35 * kick))
-	end
-
-	-- CORAL COLOSSUS: дышит всей грудью, челюсть ворчит, от шага качается весь. Удар: якорь сверху. Скилл: рёв и оба кулака вниз. Смерть: риф осыпается
-	function MOVE.colossus(self, dt, feet, w, ph, hurt, die)
-		local J = self.frames
-		local br, sw, c = sin(ph * 0.55), sin(ph * 0.7), abs(cos(ph * 0.7))
-		local a, b = strike(self.biteT, 0.26, 0.95)
-		-- скилл: 0.6 с поднимается и ревёт, потом бьёт вниз
-		local k = self.roarT
-		local up = k and ss(0, 0.4, k) * (1 - ss(0.5, 0.62, k)) or 0
-		local down = k and ss(0.52, 0.64, k) * (1 - ss(0.9, 1.5, k)) or 0
-		local P = {
-			y = 0.03 * br + 0.1 * c * w - 0.3 * down - 0.1 * b, z = 0.15 * up - 0.35 * down - 0.3 * b, lean = 0.1 + 0.03 * br + 0.05 * w - 0.34 * up + 0.5 * down - 0.16 * a + 0.32 * b - 0.05 * hurt, tw = 0.16 * sw * w - 0.6 * a + 0.5 * b + 0.05 * sin(ph * 0.3), roll = 0.07 * sw * w,
-			head = 0.05 * sin(ph * 0.4) + 0.5 * up - 0.1 * down, lL = sw * 0.5 * w + 0.08, lR = -sw * 0.5 * w - 0.08, sL = 0.12 + 0.08 * down, sR = 0.12 + 0.08 * down,
-			aL = 0.12 - sw * 0.35 * w + 0.05 * br + 2.5 * up + 0.9 * down - 0.4 * b, oL = 0.24 + 0.05 * br + 0.35 * up - 0.2 * down, aR = 0.2 + sw * 0.3 * w + 0.05 * br + 2.5 * up + 0.9 * down + 2.5 * a + 0.95 * b, oR = 0.22 + 0.05 * br + 0.35 * up - 0.2 * down + 0.2 * a - 0.2 * b,
-		}
-		if die then
-			-- сначала рёв и колени, потом осыпается
-			local u = ss(0, 0.8, die)
-			P.lean, P.head, P.y, P.aL, P.aR = -0.2 + 0.7 * u, 0.6 * (1 - u), -0.5 * u + 0.05 * sin(die * 60) * (1 - u), 0.9 * (1 - u), 0.9 * (1 - u)
-		end
-		body(self, feet, P)
-		if die and die > 0.8 then
-			crumble(self, feet, (die - 0.8) * 0.75, 0.7)
-		end
-		self:spot("jaw", J.head, ANG(-(0.05 + 0.05 * sin(ph * 0.8) + 0.5 * up + 0.35 * down + 0.3 * a + (die and 0.5 * (1 - ss(0.6, 1, die)) or 0)), 0, 0))
-	end
-
 	-- MORROW, THE CRIMSON KING: живой человек, стоит как хозяин палубы. Сабля опущена остриём к земле, шинель на плечах дышит сама (followStep).
 	-- Каждому скиллу своя поза: Rig:perform(имя, w), удар ровно через w секунд. Поза = числа body и ещё: eL eR (локоть), kL kR (колено),
 	-- wp wy wr: сабля в кисти (0 поперёк предплечья, минус: к земле; влево; крен).
@@ -580,6 +520,12 @@ return function(Rig, tools)
 			self.actOn = { name = name, w = max(0.2, w), t = 0, hop = hop or 0, hold = hold or 0 }
 		end
 	end
+	-- оглушён (King's Will): упал на колено, опёрся на саблю, голова ходит. Начатый удар обрывается
+	function Rig:daze(time)
+		self.actOn, self.bladeTo, self.roarT = nil, nil, nil
+		self.dazeT, self.dazeW = 0, time
+	end
+	local DAZE = { lean = 0.62, y = -0.72, z = 0.1, tw = 0.24, lL = 1.0, kL = 1.35, lR = -0.35, kR = 1.55, sL = 0.16, sR = 0.14, aR = 1.05, oR = 0.05, eR = 0.75, wp = -2.75, wy = 0, aL = 0.95, oL = 0.2, eL = 1.5, head = 0.5 }
 	-- где сейчас точка сустава (конец сабли, грудь): по ней рисует client/Crimson
 	function Rig:beastPoint(name, at)
 		local J = self.frames[name]
@@ -631,6 +577,23 @@ return function(Rig, tools)
 			P.aR += 2.5 * up
 			P.eR -= 0.3 * up
 			P.head += 0.4 * up
+		end
+		if self.dazeT then
+			self.dazeT += dt
+			local t, long = self.dazeT, self.dazeW
+			-- качнулся назад, рухнул на колено, под конец встаёт
+			local back, k = ss(0, 0.1, t) * (1 - ss(0.12, 0.3, t)), ss(0.1, 0.34, t) * (1 - ss(long - 0.6, long, t))
+			for f, v in DAZE do
+				P[f] += (v - P[f]) * k
+			end
+			P.lean += -0.4 * back + k * 0.05 * sin(t * 2.3)
+			P.head += 0.45 * back + k * 0.14 * sin(t * 3.4)
+			P.tilt += k * 0.3 * sin(t * 1.7)
+			P.roll += k * 0.05 * sin(t * 1.7 + 0.6)
+			P.y -= 0.03 * k * sin(t * 3.4)
+			if t > long then
+				self.dazeT = nil
+			end
 		end
 		P.lean -= 0.05 * hurt
 		P.head += 0.08 * hurt

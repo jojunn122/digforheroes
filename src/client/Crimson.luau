@@ -1,14 +1,33 @@
 -- MORROW, THE CRIMSON KING: рисунок его скиллов, фаз, щита, выхода и смерти. Скиллы и урон считает server/Morrow, поза в shared/Beast (Rig:act).
 -- Правило силы: чёрная молния с горящим краем (thorn) и режущая волна сабли (slash). Чёрная середина, край цвета фазы, никакого призрачного огня.
 -- Корабль, матросы и сабля настоящие. Фазы меняют край: алый, огненный, фиолетовый, в ярости малиновый с белым.
--- begin(d) при входе на арену, enter(m, intro, onEnd) босс вышел, cast(m, kind, shapes, tele, o) каждый dCast, phase, shield, fallen(m, onEnd), step каждый кадр, stop в конце. Сцены выхода и смерти и удар ярости лежат в CrimsonShow.
+-- begin(d) при входе на арену, enter(m, intro, onEnd) босс вышел, cast(m, kind, shapes, tele, o) каждый dCast, halt(m, time) удар сорвала King's Will, phase, shield, fallen(m, onEnd), step каждый кадр, stop в конце. Сцены выхода и смерти и удар ярости лежат в CrimsonShow.
 local Debris = game:GetService("Debris")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Balance, Props = require(Shared.Balance), require(Shared.Props)
 
 return function(Fx, part, kit)
 	local Crimson = {}
-	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
+	local Light, Cine = Fx.Light, Fx.Cine
+	-- СОРВАННЫЙ УДАР (King's Will, Crimson.halt). Всё, что рисует скилл, помнит, чьё оно: удар сорван, и рисунок гаснет сразу.
+	-- casting: удар, который рисуют прямо сейчас = { dead, parts, zones, born }
+	local casting
+	local Forms = setmetatable({
+		act = function(life, list, fn, wait)
+			local own = casting
+			return Fx.Forms.act(life, list, own and function(t, k, dt)
+				return own.dead or fn(t, k, dt)
+			end or fn, wait)
+		end,
+	}, { __index = Fx.Forms })
+	local bare = part
+	function part(...)
+		local p = bare(...)
+		if casting then
+			table.insert(casting.parts, p)
+		end
+		return p
+	end
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local rng = Random.new()
@@ -44,13 +63,15 @@ return function(Fx, part, kit)
 		Forms.put(h, HIDE, Vector3.one)
 		return h
 	end
-	-- событие по часам кадров. Бой кончился: не случится
+	-- событие по часам кадров. Бой кончился или удар сорван: не случится
 	local function when(t, fn)
-		local s = S
+		local s, own = S, casting
 		Forms.act(1e9, {}, function(now) -- сработает и после долгого подвисания, сам убирается, как только сработал
 			if now >= t then
 				if S == s then
+					casting = own
 					fn()
+					casting = nil
 				end
 				return true
 			end
@@ -369,6 +390,9 @@ return function(Fx, part, kit)
 				local m = Props.models[name]
 				local p = m.part:Clone()
 				p.Name, p.Size, p.CFrame, p.CastShadow, p.Parent = name, m.size * k, HIDE, name ~= "kingwake1", Fx.folder
+				if casting then
+					table.insert(casting.parts, p)
+				end
 				Debris:AddItem(p, life + 1)
 				local q = { p, CF(m.at * k), m.size * k }
 				table.insert(list, q)
@@ -1026,17 +1050,30 @@ return function(Fx, part, kit)
 
 	-- красные зоны. У волн воли горит только ближайшая, у дальних пока тонкий край: иначе весь пол красный и не видно, куда шагать
 	function Crimson.warn(kind, shapes, tele, o)
+		local own = { parts = {}, zones = {}, born = clock }
+		if S then
+			-- давно отыгранные удары забываем
+			for i = #S.casts, 1, -1 do
+				if clock - S.casts[i].born > 12 then
+					table.remove(S.casts, i)
+				end
+			end
+			table.insert(S.casts, own)
+		end
 		local lead = 1.05
 		if kind ~= "king_aura" or not o or o.i == 1 or tele <= lead then
-			return Fx.warn(shapes, tele)
+			table.insert(own.zones, Fx.warn(shapes, tele))
+			return
 		end
+		casting = own
 		local h = Light.hoop("solid", { bright = 1.2 })
 		Forms.act(tele, { h }, function(t)
 			Light.putHoop(h, CF(shapes[1].a + V(0, 0.5, 0)), shapes[1].r, 0.35, P.glow, 0.35 + 0.1 * sin(t * 6))
 		end)
 		when(tele - lead, function()
-			Fx.warn(shapes, lead)
+			table.insert(own.zones, Fx.warn(shapes, lead))
 		end)
+		casting = nil
 	end
 	function Crimson.cast(m, kind, shapes, tele, o)
 		if not S then
@@ -1044,10 +1081,31 @@ return function(Fx, part, kit)
 		end
 		local id = kind == "meteor" and "thunder" or string.sub(kind, 6)
 		if CAST[id] then
+			-- warn зовут прямо перед cast: его запись и есть этот удар
+			casting = S.casts[#S.casts]
 			CAST[id](m, shapes, tele, o or {})
+			casting = nil
 		end
 	end
 	Crimson.skills = CAST
+	-- King's Will заморозила короля: всё, что он готовил, гаснет, он упал на колено и опирается на саблю. time: сколько секунд
+	function Crimson.halt(m, time)
+		if not S then
+			return
+		end
+		for _, q in S.casts do
+			q.dead = true
+			for _, z in q.zones do
+				Fx.unwarn(z)
+			end
+			for _, p in q.parts do
+				p:Destroy()
+			end
+		end
+		S.casts, S.press = {}, nil
+		Cine.night(0, 0)
+		m.rig:daze(time)
+	end
 
 	---------------------------------------------------------------------------
 	-- ФАЗЫ
@@ -1141,7 +1199,7 @@ return function(Fx, part, kit)
 
 	-- Большие сцены (client/CrimsonShow): удар ярости, выход и смерть. onEnd: сцена кончилась, управление снова у игрока. Вернёт true, если камера у сцены
 	local Show = require(script.Parent.CrimsonShow)(Fx, part, kit, {
-		form = form, when = when, zap = zap, strike = strike, spike = spike, boom = boom, wave = wave, pillar = pillar, fissure = fissure, rocks = rocks, slab = slab, feel = feel,
+		Forms = Forms, form = form, when = when, zap = zap, strike = strike, spike = spike, boom = boom, wave = wave, pillar = pillar, fissure = fissure, rocks = rocks, slab = slab, feel = feel,
 		sound = sound, blade = blade, chest = chest, behind = behind, embers = embers, charge = charge, ship = ship, roar = roar, dead = dead,
 		hilt = function(m)
 			return point(m, "sword", V(0, -0.3, -0.5))
@@ -1372,7 +1430,7 @@ return function(Fx, part, kit)
 	function Crimson.begin(d)
 		Crimson.stop()
 		P = PALS[1]
-		S = { d = d, phase = 1, rage = false }
+		S = { d = d, phase = 1, rage = false, casts = {} }
 		paint(nil)
 	end
 	function Crimson.stop()

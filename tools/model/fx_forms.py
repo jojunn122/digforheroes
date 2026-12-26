@@ -3112,3 +3112,130 @@ kingblade()
 galleon()
 galsail()
 flush("FxKingMesh", "чёрная молния, режущая волна, клинок до неба и галеон Morrow, the Crimson King")
+
+
+# ============================================================= ТРИ ВОЛИ: ветвистые молнии, дуги давления, разрывы воздуха
+# volt1..4: молния вдоль +Y от 0 до 1, у корня толстая, к концу сходит в иглу, с ветками. Плоская, лицом к -Z и +Z. voltrim: тот же рисунок шире и тоньше, горящий край
+def ribbon2(line, wide, grow, z):
+    """плавная полоса по ломаной (x, y): углы срезаны под скос, поэтому на изломах нет щелей. wide(u): половина ширины"""
+    n, rows = len(line), []
+    long = [0.0]
+    for p, q in zip(line, line[1:]):
+        long.append(long[-1] + math.dist(p, q))
+    for i, (x, y) in enumerate(line):
+        a, b = line[max(0, i - 1)], line[min(n - 1, i + 1)]
+        d0 = (x - a[0], y - a[1]) if i else (b[0] - x, b[1] - y)
+        d1 = (b[0] - x, b[1] - y) if i < n - 1 else d0
+        l0, l1 = math.hypot(*d0) or 1, math.hypot(*d1) or 1
+        tx, ty = d0[0] / l0 + d1[0] / l1, d0[1] / l0 + d1[1] / l1
+        l = math.hypot(tx, ty) or 1
+        nx, ny = ty / l, -tx / l
+        miter = min(1.7, 1 / max(0.3, abs(nx * d1[1] / l1 - ny * d1[0] / l1)))
+        u = long[i] / long[-1]
+        end = i == n - 1
+        w = (wide(u) + grow) * miter if not end else 0.0015
+        d = max(0.0015, z * (1 - 0.75 * u)) if not end else 0.0015
+        if end and grow:
+            x, y = x + tx / l * grow * 1.8, y + ty / l * grow * 1.8
+        rows.append([(x - nx * w, y - ny * w, 0), (x, y, -d), (x + nx * w, y + ny * w, 0), (x, y, d)])
+    return skin(rows)
+
+
+def voltpath(rnd, a, b, jumps, wild):
+    """длинный почти прямой кусок и короткий резкий скачок вбок: так молния не похожа на ветку"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l = math.hypot(dx, dy)
+    nx, ny = -dy / l, dx / l
+    out, side, off = [a], rnd.choice((-1, 1)), 0.0
+    for i in range(jumps):
+        u = (i + 1 + rnd.uniform(-0.22, 0.22)) / (jumps + 1)
+        lean = off + side * wild * rnd.uniform(0.35, 0.8)
+        fall = side * -wild * rnd.uniform(0.5, 1.15)
+        env = 1 - 0.35 * u
+        for v, o in ((u - 0.022, lean * env), (u + 0.03, fall * env)):
+            out.append((a[0] + dx * v + nx * o * l, a[1] + dy * v + ny * o * l))
+        off, side = fall, -side
+    out.append(b)
+    return out
+
+
+def volt(k, seed, jumps, twigs):
+    rnd = random.Random(seed)
+    path = voltpath(rnd, (0, 0), (0, 1), jumps, 0.042)
+    fat = lambda u: 0.0165 * (1 - u) ** 0.8 + 0.0022
+    lines = [(path, fat)]
+    for i, reach in twigs:
+        x, y = path[i]
+        side = 1 if 2 * x > path[i - 1][0] + path[i + 1][0] else -1      # из внешнего угла, чтобы не пересечь ствол
+        tip = (x + side * reach * rnd.uniform(0.6, 0.85), min(1.02, y + reach * rnd.uniform(0.75, 1.0)))
+        w0 = fat(y) * 0.62
+        twig = voltpath(rnd, (x, y), tip, 2, 0.085)
+        lines.append((twig, lambda u, w0=w0: w0 * (1 - u) ** 0.9 + 0.002))
+        if reach > 0.22:
+            p = twig[2]
+            lines.append((voltpath(rnd, p, (p[0] + side * 0.02, p[1] + reach * 0.55), 1, 0.12), lambda u, w0=w0: w0 * 0.55 * (1 - u) + 0.0015))
+    core, rim, seg = [], [], []
+    for line, wide in lines:
+        core += ribbon2(line, wide, 0, 0.016)
+        rim += ribbon2(line, wide, 0.0075, 0.007)
+        seg += [(p[0], p[1], 0, q[0], q[1], 0, 2 * wide((p[1] + q[1]) / 2 if line is path else 0.4), 0.05) for p, q in zip(line, line[1:])]
+    add(f"volt{k}", core, simple=seg)
+    add(f"voltrim{k}", rim, simple=[(*s[:6], s[6] + 0.02, 0.02) for s in seg])
+
+
+volt(1, 4, 6, [(3, 0.34), (6, 0.27), (9, 0.18)])
+volt(2, 11, 7, [(2, 0.3), (5, 0.36), (10, 0.18)])
+volt(3, 27, 5, [(3, 0.38), (6, 0.25)])
+volt(4, 40, 6, [(1, 0.4), (6, 0.3), (9, 0.15)])
+
+
+# awe1, awe2: дуга давления в плоскости XY, радиус 1, оба конца сходят в иглу. awe1 на 150 градусов, awe2 на 70
+def awe(k, spread, fat, z):
+    n, rows = 40, []
+    for i in range(n + 1):
+        u = i / n
+        a = (u - 0.5) * spread
+        w = max(0.0008, fat * sin(PI * u) ** 1.3)
+        d = max(0.0008, z * sin(PI * u))
+        rows.append([(sin(a) * (1 + w), cos(a) * (1 + w), 0), (sin(a), cos(a), -d), (sin(a) * (1 - w), cos(a) * (1 - w), 0), (sin(a), cos(a), d)])
+    at = lambda i: ((i / 8 - 0.5) * spread)
+    add(f"awe{k}", skin(rows), simple=[(sin(at(i)), cos(at(i)), 0, sin(at(i + 1)), cos(at(i + 1)), 0, 2 * fat * sin(PI * (i + 0.5) / 8), z) for i in range(8)])
+
+
+awe(1, math.radians(150), 0.032, 0.02)
+awe(2, math.radians(70), 0.045, 0.025)
+
+
+# riptear1, 2: разрыв воздуха. Рваная линза в плоскости XY вдоль Y от -0.5 до 0.5, оба конца сходят в иглу. riprim: горящая кайма по обоим краям.
+# Игра растягивает её по X из нитки: воздух раскрылся и снова сомкнулся
+def riptear(k, seed, n):
+    rnd = random.Random(seed)
+    sides = []
+    for sg in (-1, 1):
+        line, out = [(0.0, -0.5)], rnd.random() < 0.5
+        for i in range(1, n):
+            u = (i + rnd.uniform(-0.28, 0.28)) / n
+            w = 0.15 * sin(PI * u) ** 0.75
+            line.append((sg * w * (rnd.uniform(1.02, 1.2) if out else rnd.uniform(0.62, 0.78)), u - 0.5))     # зубец наружу, зубец внутрь
+            out = not out
+        line.append((0.0, 0.5))
+        sides.append(line)
+    at = lambda line, y: next(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) for p, q in zip(line, line[1:]) if y <= q[1] + 1e-9)
+    ys = sorted({round(p[1], 5) for line in sides for p in line})
+    rows = []
+    for y in ys:
+        l, r = at(sides[0], y), at(sides[1], y)
+        z = 0.012 * sin(PI * (y + 0.5)) + 0.0008
+        m = (l + r) / 2
+        rows.append([(l - 0.0008, y, 0), (m, y, -z), (r + 0.0008, y, 0), (m, y, z)])
+    add(f"riptear{k}", skin(rows), simple=[(0, ys[i], 0, 0, ys[i + 2], 0, max(0.03, at(sides[1], ys[i + 1]) - at(sides[0], ys[i + 1])), 0.02) for i in range(0, len(ys) - 2, 2)])
+    rim, seg = [], []
+    for line in sides:
+        rim += ribbon2(line, lambda u: 0.004 + 0.011 * sin(PI * u) ** 0.6, 0, 0.018)
+        seg += [(*p, 0, *q, 0, 0.022, 0.03) for p, q in zip(line, line[1:])]
+    add(f"riprim{k}", rim, simple=seg)
+
+
+riptear(1, 5, 9)
+riptear(2, 16, 11)
+flush("FxWillMesh", "ветвистые молнии, дуги давления и разрывы воздуха трёх воль")

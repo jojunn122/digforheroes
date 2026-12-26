@@ -563,7 +563,7 @@ function Trinkets.treasure(id)
 		list = b.out
 	else
 		-- ремни на груди в иконке не нужны
-		local only = (id == "saber" or id == "anchor") and "tBack" or nil
+		local only = id == "saber" and "tBack" or nil
 		for _, joint in { "tHead", "tBody", "tBack", "tCape" } do
 			for _, q in Trinkets.worn(id) and Trinkets.worn(id)[joint] or {} do
 				if not only or only == joint then

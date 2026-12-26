@@ -221,10 +221,10 @@ else
 		run(9, function() return seen("dPhase") >= phase - 1 end)
 		local adds = 0; for _, m in made.mobs do if m ~= b then adds += 1 end end
 		check(string.format("phase %d: roar and %d helpers", b.phase, adds), b.phase == phase and seen("dFoe", "roar") == phase - 1 and adds >= 2)
-		local from = seen("dCast"); run(14, function() b.hp = math.max(b.hp, b.max * 0.29); return false end)
+		local from = seen("dCast"); run(28, function() b.hp = math.max(b.hp, b.max * 0.29); return false end)
 		gap[phase] = seen("dCast") - from
 	end
-	check(string.format("angrier is faster: %d and %d skills in 14 s", gap[2], gap[3]), gap[3] >= gap[2] and gap[2] >= 2)
+	check(string.format("angrier is faster: %d and %d skills in 28 s", gap[2], gap[3]), gap[3] >= gap[2] and gap[2] >= 4) -- за 14 с их 2-3, и решал случай
 	-- победа: герой свободен, зал убран, эффекты не висят
 	made:hurtMob(b, 1e12); run(9)
 	check("win", made.done and E.player:GetAttribute("InDungeon") ~= true)

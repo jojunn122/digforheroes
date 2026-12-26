@@ -1,4 +1,4 @@
--- Мобы данжа, краб, Coral Colossus и NPC: модели на месте и лёгкие, стойка, шаг, удар, скилл, боль и смерть, у сетки и у запасного тела.
+-- Мобы данжа, Morrow с матросами и NPC: модели на месте и лёгкие, стойка, шаг, удар, скилл, боль и смерть, у сетки и у запасного тела.
 -- lune run tests/beast.luau
 local process = require("@lune/process")
 local E = require("./env")
@@ -13,9 +13,8 @@ local bad, DT = 0, 1 / 60
 local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
 -- солдат до 6500: надписи MARINE и накидки элиты. Больше шести сразу не выходит
 -- Morrow на площади один, а матросов свиты не больше трёх сразу
-local LIMIT = { colossus = 10000, crab = 1500, morrow = 12000, mate = 3000 }
+local LIMIT = { morrow = 12000, mate = 3000 }
 local colors = { C3.fromHex("FF5A1F"), C3.fromHex("FFE08A") }
-local OLD = { crab = "crab", colossus = "colossus" } -- запасное тело, пока сетки нет. У солдат оно лежит в самой модели
 for kind, mesh in Rig.Beasts do
 	local kit = Kit.kits[mesh]
 	local tris = 0
@@ -24,7 +23,6 @@ for kind, mesh in Rig.Beasts do
 	for _, form in { "mesh", "simple" } do
 		Kit.kits[mesh] = form == "mesh" and kit or nil
 		local look = { beast = kind, mesh = mesh, hair = "horns", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }
-		if OLD[kind] then look[OLD[kind]] = true end
 		local rig = Rig.new(look, colors, 1.5)
 		local far, moved, low = 0, 0, 9
 		local at = V3.new(0, 1000, 0)
@@ -48,8 +46,8 @@ for kind, mesh in Rig.Beasts do
 		local ok, why = pcall(function()
 			local calm = go(0.6)
 			local walk = go(0.4, 10); go(0.5); calm = go(0.1)
-			if kind == "crab" or kind == "colossus" or kind == "mate" then
-				rig:punch(); local hit = go(kind == "colossus" and 0.3 or 0.17); assert(diff(hit, calm) > 0.8, "no attack"); go(1)
+			if kind == "mate" then
+				rig:punch(); local hit = go(0.17); assert(diff(hit, calm) > 0.8, "no attack"); go(1)
 			elseif kind == "morrow" then
 				-- у каждого скилла своя поза: замах далеко от стойки, удар далеко от замаха
 				local n = 0
@@ -78,7 +76,7 @@ for kind, mesh in Rig.Beasts do
 				assert(flat < was * 0.55, string.format("not flat: %.2f of %.2f", flat, was))
 				assert(math.abs(back - was) < was * 0.1 and not rig.flatS, "stays flat")
 			end
-			if kind == "colossus" then assert(#rig.cracks > 2, "no cracks"); rig:setCracks(C3.new(1, 0, 0)); assert(rig.cracks[1].Color == C3.new(1, 0, 0), "rage colour") end
+			if kind == "morrow" and form == "mesh" then assert(#rig.cracks > 0, "no cracks"); rig:setCracks(C3.new(1, 0, 0)); assert(rig.cracks[1].Color == C3.new(1, 0, 0), "rage colour") end
 			local left = rig:die(); assert(left > 0.4, "no death"); assert(rig:die() == 0, "dies twice")
 			local dead = go(left - 0.05); assert(diff(dead, calm) > 0.9, "death does not move")
 		end)
@@ -87,7 +85,7 @@ for kind, mesh in Rig.Beasts do
 	end
 	Kit.kits[mesh] = kit
 end
-for _, n in Npcs.List do
+for _, n in Npcs.All do
 	local kit = Kit.kits[n.look.mesh]
 	for _, form in { "mesh", "simple" } do
 		Kit.kits[n.look.mesh] = form == "mesh" and kit or nil

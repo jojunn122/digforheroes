@@ -5,7 +5,7 @@ local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 
 return function(Fx, part, kit, T)
 	local Show = {}
-	local Forms, Light, Cine = Fx.Forms, Fx.Light, Fx.Cine
+	local Forms, Light, Cine = T.Forms, Fx.Light, Fx.Cine
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local rng = Random.new()
 	local LOW = kit.QUALITY < 1

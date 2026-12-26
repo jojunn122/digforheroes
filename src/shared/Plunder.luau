@@ -1,4 +1,4 @@
--- МОДЕЛИ СОКРОВИЩ мировых боссов (Treasures): шесть вещей, которые видно на игроке, и знаки трёх воль для меню.
+-- МОДЕЛИ СОКРОВИЩ мировых боссов (Treasures): три вещи, которые видно на игроке, и знаки трёх воль для меню.
 -- Только данные, кисти приходят из Trinkets. Вещи нарисованы сразу по телу героя: перёд это -Z, место у каждого сустава своё:
 -- tHead середина головы, tBody середина груди, tCape верх плаща за плечами, tBack вещь за спиной. Одевает и качает их Attire.
 -- Главные детали первыми: телефон показывает только первые (Trinkets.PhoneWorn).
@@ -126,161 +126,85 @@ return function(spike)
 	}
 
 	---------------------------------------------------------------------------
-	-- CORAL COLOSSUS
-	-- венец: тёмный камень, из него растут коралловые ветки, между ними жемчуг
-	Worn.coral = { tHead = function(b)
-		local rock, coral, lit, pearl = hex("3B4452"), hex("E8483F"), hex("FF9A86"), hex("FFF1E6")
-		band(b, 0.74, 0.84, 9, 0.38, 0.24, rock, M.Slate, -0.05)
-		local function branch(a, h, k)
-			local cf = ANG(0, a, 0) * CF(0, 0.86, -0.84) * ANG(-0.2, 0, 0)
-			local function at(x, y)
-				return (cf * CF(x, y, 0)).Position
-			end
-			limb(b, at(0, -0.1), at(0.03, h * 0.55), 0.24 * k, coral, M.SmoothPlastic)
-			limb(b, at(0.03, h * 0.5), at(0.24 * k, h), 0.17 * k, coral, M.SmoothPlastic)
-			limb(b, at(0.03, h * 0.42), at(-0.27 * k, h * 0.82), 0.16 * k, coral, M.SmoothPlastic)
-			b.put("ball", V3(0.2, 0.2, 0.2) * k, CF(at(0.24 * k, h)), lit, M.Neon)
-			b.put("ball", V3(0.17, 0.17, 0.17) * k, CF(at(-0.27 * k, h * 0.82)), lit, M.Neon)
-		end
-		branch(0, 1.35, 1.2)
-		branch(0.95, 1.0, 1)
-		branch(-0.95, 1.0, 1)
-		branch(2.1, 0.9, 1)
-		branch(-2.1, 0.9, 1)
-		branch(PI, 1.05, 1.05)
-		for i = 0, 5 do
-			b.put("ball", V3(0.26, 0.26, 0.26), ANG(0, 0.48 + i * PI / 3, 0) * CF(0, 0.74, -0.95), i % 2 == 0 and pearl or hex("7FE3D6"), i % 2 == 0 and M.SmoothPlastic or M.Neon)
-		end
-	end }
-
-	-- сердце-штурвал на груди, витые раковины на плечах, сзади водоросли
-	Worn.shells = {
-		tBody = function(b)
-			local wood, dark, shell, tip, hot = hex("9A6234"), hex("5F3A1E"), hex("EBC3A6"), hex("C98B73"), hex("FF5A4A")
-			-- раковины: витки один за другим уходят вверх и наружу
-			for _, s in { -1, 1 } do
-				local cf = CF(s * 1.12, 0.98, 0) * ANG(0, 0, s * -0.75)
-				for i = 0, 4 do
-					local d = 1.08 - i * 0.2
-					b.put("cyl", V3(0.32, d, d), cf * ANG(0, 0, PI / 2), i % 2 == 0 and shell or tip, M.SmoothPlastic)
-					cf *= CF(0, 0.25, 0) * ANG(0, 0, s * 0.1)
-				end
-				spike(b, cf, 0.13, 0.42, 0.24, shell, M.SmoothPlastic)
-			end
-			b.put("ball", V3(0.56, 0.56, 0.56), CF(0, 0.12, -0.62), hot, M.Neon)
-			for i = 0, 7 do
-				b.put("box", V3(0.13, 0.46, 0.14), CF(0, 0.12, -0.63) * ANG(0, 0, i * PI / 4 + PI / 8) * CF(0.55, 0, 0), wood, M.Wood)
-			end
-			for i = 0, 7 do
-				b.put("box", V3(0.09, 0.95, 0.09), CF(0, 0.12, -0.6) * ANG(0, 0, i * PI / 4) * CF(0, 0.42, 0), i % 2 == 0 and dark or wood, M.Wood)
-			end
-			for _, s in { -1, 1 } do
-				b.put("box", V3(0.2, 1.7, 0.08), CF(s * 0.62, 0.2, -0.54) * ANG(0, 0, s * -0.42), hex("8C8A6A"), M.Fabric)
-				b.put("ball", V3(0.24, 0.24, 0.24), CF(s * 0.72, -0.5, -0.56), hex("FFF1E6"))
-			end
-		end,
-		tCape = function(b)
-			local weed, lit = hex("2F6B3C"), hex("4E9A4F")
-			b.put("box", V3(2.0, 0.24, 0.2), CF(0, -0.1, 0.04), hex("8C8A6A"), M.Fabric)
-			for i, q in { { -0.8, 2.3, 0.05 }, { -0.4, 2.9, -0.04 }, { 0.02, 2.5, 0.03 }, { 0.42, 3.0, -0.05 }, { 0.82, 2.2, 0.04 } } do
-				b.put("box", V3(0.36, q[2], 0.08), CF(q[1], -0.1 - q[2] / 2, 0.05 + (i % 2) * 0.07) * ANG(0, 0, q[3]), i % 2 == 0 and lit or weed, M.Fabric)
-				b.put("ball", V3(0.22, 0.22, 0.22), CF(q[1] + q[3] * 2, -0.1 - q[2] * 0.7, 0.14), i % 2 == 0 and hex("FF9A86") or hex("FFF1E6"))
-			end
-		end,
-	}
-
-	-- якорь за спиной: ржавый, с цепью и ракушками
-	Worn.anchor = {
-		tBack = function(b)
-			local iron, rust, teal = hex("4A5561"), hex("8A5234"), hex("57B8AE")
-			local at = CF(0, 0.12, 0.16) * ANG(0, 0, 0.3)
-			b.put("box", V3(0.36, 3.1, 0.3), at, iron, M.CorrodedMetal)
-			b.put("box", V3(1.6, 0.28, 0.28), at * CF(0, 1.0, 0), rust, M.CorrodedMetal)
-			for _, s in { -1, 1 } do
-				b.put("box", V3(0.98, 0.36, 0.3), at * CF(s * 0.42, -1.44, 0) * ANG(0, 0, s * 0.34), iron, M.CorrodedMetal)
-				b.put("box", V3(0.84, 0.32, 0.28), at * CF(s * 1.08, -1.0, 0) * ANG(0, 0, s * 0.95), iron, M.CorrodedMetal)
-				spike(b, at * CF(s * 1.24, -0.78, 0) * ANG(0, 0, s * 0.35), 0.34, 0.72, 0.3, rust, M.CorrodedMetal)
-			end
-			for i = 0, 7 do
-				b.put("box", V3(0.12, 0.3, 0.14), at * CF(0, 1.82, 0) * ANG(0, 0, i * PI / 4) * CF(0.32, 0, 0), rust, M.CorrodedMetal)
-			end
-			for i, q in { { 0.12, -0.6, 0.24 }, { -0.1, 0.3, 0.2 }, { 0.62, -1.4, 0.26 } } do
-				b.put("ball", V3(q[3], q[3], q[3]), at * CF(q[1], q[2], 0.16), i == 2 and teal or hex("EBC3A6"), i == 2 and M.Neon or M.SmoothPlastic)
-			end
-			-- цепь обвивает древко
-			for i = 0, 5 do
-				b.put("box", V3(0.62, 0.15, 0.12), at * CF(0, 0.72 - i * 0.36, 0.15) * ANG(0, 0, i % 2 == 0 and 0.42 or -0.42), i % 2 == 0 and hex("9AA6B2") or hex("77828E"), M.Metal)
-			end
-		end,
-		tBody = function(b)
-			b.put("box", V3(0.24, 2.5, 0.08), CF(0, 0, -0.55) * ANG(0, 0, 0.7), hex("77828E"), M.Metal)
-			b.put("ball", V3(0.34, 0.34, 0.34), CF(0, 0, -0.58), hex("57B8AE"), M.Neon)
-		end,
-	}
-
-	---------------------------------------------------------------------------
 	-- ЗНАКИ ВОЛЬ, только для меню. Лицом к +Z, как все иконки
-	-- железный кулак в раскалённых трещинах
+	-- молния знака: ломаная из брусков в плоскости экрана. pts: { x, y }, w: толщина у корня. Сзади горящий край, спереди тело
+	local function zig(b, pts, z, w, body, rim)
+		for i = 1, #pts - 1 do
+			local a, c = V3(pts[i][1], pts[i][2], z), V3(pts[i + 1][1], pts[i + 1][2], z)
+			local d, k = c - a, 1 - (i - 1) / (#pts - 1) * 0.72
+			local cf = CF((a + c) / 2) * ANG(0, 0, math.atan2(d.Y, d.X))
+			b.put("box", V3(d.Magnitude + w * k * 0.7, w * k * 1.9, 0.14), cf * CF(0, 0, -0.1), rim, M.Neon)
+			b.put("box", V3(d.Magnitude + w * k * 0.3, w * k, 0.2), cf, body, body == WHITE and M.Neon or M.SmoothPlastic)
+		end
+	end
+	-- железная воля: чёрный лаковый кулак с резкими бликами, перед ним холодная волна силы. Свечения нет: слой плотный, а не горящий
 	function Sign.iron(b)
-		local steel, dark, hot = hex("4B4F5C"), hex("2A2C36"), hex("FF7A2A")
-		b.box(0, -1.35, 0, 1.75, 1.3, 1.4, dark, M.Metal, 0, 0.3, 0)
-		b.box(0, -0.75, 0.05, 2.15, 0.4, 1.7, hot, M.Neon, 0, 0.3, 0)
-		b.box(0, 0.45, 0.1, 2.7, 1.9, 1.7, steel, M.Metal, 0, 0.3, 0)
-		-- пальцы: три сустава, костяшки круглые, между ними светится жар
+		local ink, soft, haze, glint = hex("11131A"), hex("262B3D"), hex("8FA6C8"), hex("DDE6F4")
+		b.disc(0, 0, -0.9, 4.6, 0.1, hex("39405A"), M.SmoothPlastic)
+		b.disc(0, 0, -0.8, 4.2, 0.12, hex("1B2030"), M.SmoothPlastic)
+		b.ring(0, 0, -0.6, 1.92, 24, 0.1, 0.2, haze, M.Neon)
+		for _, q in { { { -1.0, 1.0 }, { -1.5, 1.35 }, { -1.35, 1.75 }, { -2.1, 2.2 } }, { { 1.0, 0.9 }, { 1.6, 1.0 }, { 1.55, 1.5 }, { 2.25, 1.75 } }, { { 1.1, -0.7 }, { 1.7, -0.75 }, { 1.65, -1.25 }, { 2.3, -1.5 } }, { { -1.1, -0.6 }, { -1.65, -0.55 }, { -1.75, -1.1 }, { -2.35, -1.2 } } } do
+			zig(b, q, 0.1, 0.17, glint, haze)
+		end
+		-- кулак лицом к нам: запястье, ладонь, четыре пальца столбиками, поверх них большой палец
+		local at = ANG(0, 0.22, 0)
+		b.put("cyl", V3(1.5, 1.5, 1.4), at * CF(0, -1.45, 0) * ANG(0, 0, PI / 2), ink)
+		b.put("box", V3(2.75, 2.3, 1.2), at * CF(0, 0.2, 0.1), ink)
 		for i = 0, 3 do
-			local x, c = -1.02 + i * 0.68, i % 2 == 0 and steel:Lerp(WHITE, 0.16) or steel:Lerp(WHITE, 0.04)
-			local at = ANG(0, 0.3, 0) * CF(x, 0, 0)
-			b.put("ball", V3(0.8, 0.8, 0.8), at * CF(0, 1.32, 0.78), c:Lerp(WHITE, 0.12), M.Metal)
-			b.put("cyl", V3(0.95, 0.66, 0.66), at * CF(0, 0.95, 1.12) * ANG(0, 0, PI / 2), c, M.Metal)
-			b.put("ball", V3(0.66, 0.66, 0.66), at * CF(0, 0.45, 1.18), c, M.Metal)
-			b.put("box", V3(0.62, 0.5, 0.6), at * CF(0, 0.18, 0.98), dark, M.Metal)
-			if i > 0 then
-				b.put("box", V3(0.09, 0.9, 0.3), at * CF(-0.34, 0.95, 1.1), hot, M.Neon)
-			end
+			local x = -1.02 + i * 0.68
+			b.put("cyl", V3(1.35, 0.7, 0.8), at * CF(x, 0.55, 0.85) * ANG(0, 0, PI / 2), soft)
+			b.put("ball", V3(0.7, 0.75, 0.8), at * CF(x, 1.2, 0.85), soft)
+			b.put("ball", V3(0.7, 0.6, 0.8), at * CF(x, -0.1, 0.85), soft)
+			b.put("ball", V3(0.36, 0.2, 0.1), at * CF(x - 0.06, 1.36, 1.17), WHITE, M.Neon)
+			b.put("box", V3(0.1, 0.8, 0.08), at * CF(x - 0.16, 0.6, 1.23), glint, M.Neon)
 		end
-		b.put("cyl", V3(1.35, 0.62, 0.62), ANG(0, 0.3, 0) * CF(-0.45, 0.02, 1.36) * ANG(0, 0, 0.2), steel:Lerp(WHITE, 0.24), M.Metal)
-		b.put("ball", V3(0.64, 0.64, 0.64), ANG(0, 0.3, 0) * CF(0.22, 0.16, 1.36), steel:Lerp(WHITE, 0.3), M.Metal)
-		b.put("ball", V3(0.72, 0.72, 0.72), ANG(0, 0.3, 0) * CF(-1.1, -0.14, 1.2), steel:Lerp(WHITE, 0.14), M.Metal)
-		for i, q in { { -0.7, -0.45, 0.7, 0.5 }, { 0.75, -0.3, 0.8, -0.45 }, { 0.2, -0.5, 0.5, 0.9 } } do
-			b.put("box", V3(0.12, q[3], 0.1), ANG(0, 0.3, 0) * CF(q[1], q[2], 0.96) * ANG(0, 0, q[4]), hot, M.Neon)
-		end
-		for _, q in { { -1.95, 1.9, 0.3 }, { 1.95, 1.5, 0.24 }, { 1.75, -1.5, 0.28 } } do
-			b.box(q[1], q[2], 0.3, q[3], q[3], q[3], hot, M.Neon, 0, 0, PI / 4)
-		end
+		b.put("cyl", V3(1.7, 0.72, 0.6), at * CF(-0.35, -0.42, 1.25) * ANG(0, 0, 0.16), hex("39405A"))
+		b.put("ball", V3(0.75, 0.74, 0.62), at * CF(0.5, -0.28, 1.25), hex("39405A"))
+		b.put("box", V3(1.2, 0.1, 0.08), at * CF(-0.35, -0.22, 1.53) * ANG(0, 0, 0.16), WHITE, M.Neon)
+		b.put("box", V3(0.12, 1.0, 0.08), at * CF(-0.4, -1.5, 0.72), glint, M.Neon)
 	end
-	-- глаз провидца: веки-полумесяцы, радужка, лучи
+	-- воля провидца: бирюзовый глаз в волнах чутья и в уголках синего кадра. Красного нет: красным горит только угроза
 	function Sign.seer(b)
-		local teal, lit, dark = hex("16A9A0"), hex("A8FFE9"), hex("0B3A42")
-		b.disc(0, 0, 0.1, 2.7, 0.4, hex("EFFFFB"), M.SmoothPlastic)
-		b.disc(0, 0, 0.32, 1.75, 0.3, teal, M.Neon)
-		b.disc(0, 0, 0.5, 0.85, 0.3, dark)
-		b.ball(0.24, 0.28, 0.68, 0.3, WHITE, M.Neon)
-		for _, s in { -1, 1 } do
-			for i = 0, 6 do
-				local k = (i / 6) * 2 - 1
-				b.put("box", V3(0.86, 0.46 - math.abs(k) * 0.16, 0.7), CF(k * 2.05, s * (1.42 * (1 - k * k * 0.92)), 0.3) * ANG(0, 0, -s * k * 0.92), dark:Lerp(teal, 0.25), M.Metal)
-			end
+		local teal, lit, dark, blue = hex("12A594"), hex("8ADCD0"), hex("05302C"), hex("3E63DD")
+		b.disc(0, 0, -0.5, 4.6, 0.14, dark)
+		b.ring(0, 0, -0.35, 2.22, 26, 0.2, 0.2, teal, M.Neon)
+		b.ring(0, 0, -0.3, 1.84, 22, 0.09, 0.2, lit, M.Neon)
+		for i = 0, 3 do
+			local at = ANG(0, 0, i * PI / 2) * CF(1.95, 1.95, 0.1)
+			b.put("box", V3(1.05, 0.24, 0.2), at * CF(-0.4, 0, 0), blue, M.Neon)
+			b.put("box", V3(0.24, 1.05, 0.2), at * CF(0, -0.4, 0), blue, M.Neon)
 		end
-		for i = -2, 2 do
-			spike(b, CF(i * 0.95, 1.95 - math.abs(i) * 0.4, 0.1) * ANG(0, 0, -i * 0.3), 0.17, i % 2 == 0 and 0.85 or 0.6, 0.24, lit, M.Neon)
-		end
-		b.box(0, -2.1, 0.1, 0.45, 0.45, 0.3, lit, M.Neon, 0, 0, PI / 4)
+		-- глаз: гладкий овал, у углов сходит в остриё
+		b.put("ball", V3(3.5, 2.15, 0.5), CF(0, 0, 0.1), hex("0A0508"))
+		b.put("ball", V3(3.1, 1.75, 0.5), CF(0, 0, 0.24), hex("E9FFFB"))
+		b.disc(0, 0, 0.42, 1.52, 0.2, hex("06463F"))
+		b.disc(0, 0, 0.54, 1.3, 0.16, teal, M.Neon)
+		b.disc(0, 0, 0.66, 0.6, 0.16, hex("0A0508"))
+		b.ball(0.24, 0.26, 0.78, 0.26, WHITE, M.Neon)
+		-- шлейф: свет глаза уходит вбок
+		spike(b, CF(1.45, 0.05, 0.3) * ANG(0, 0, -1.25), 0.3, 1.35, 0.16, lit, M.Neon)
+		spike(b, CF(-1.45, 0.05, 0.3) * ANG(0, 0, 1.25), 0.3, 1.35, 0.16, lit, M.Neon)
 	end
-	-- воля короля: чёрное сердце бури, вокруг алые клыки и золотое кольцо
+	-- воля короля: белая звезда в алом шаре, во все стороны чёрные молнии с горящим краем
 	function Sign.king(b)
-		local red, gold, black = hex("E01C38"), hex("FFC94A"), hex("190D16")
-		b.ball(0, 0, 0.5, 2.0, black)
-		b.ball(0, 0, 0.62, 1.86, red, M.Neon, 0.72)
-		for i = 0, 7 do
-			local long = i % 2 == 0
-			spike(b, CF(0, 0, 0.35) * ANG(0, 0, i * PI / 4) * CF(0, 1.05, 0), long and 0.42 or 0.34, long and 1.85 or 1.15, 0.36, long and black:Lerp(red, 0.25) or red, long and M.Metal or M.Neon)
+		local red, black, deep = hex("FF1A34"), hex("12060A"), hex("3A0410")
+		b.disc(0, 0, -0.6, 4.6, 0.12, deep)
+		for i = 0, 6 do
+			local a = i / 7 * PI * 2 + 0.25
+			local x, y = math.cos(a), math.sin(a)
+			local s = i % 2 == 0 and 1 or -1
+			local at = function(r, o)
+				return { x * r - y * o * s, y * r + x * o * s }
+			end
+			zig(b, { at(0.8, 0), at(1.25, 0.2), at(1.5, -0.16), at(1.95, 0.12), at(2.5, 0) }, 0.05, 0.36, black, red)
 		end
-		b.ring(0, 0, 0.45, 1.42, 14, 0.16, 0.4, gold, M.Metal)
-		-- маленькая корона в середине
-		b.box(0, -0.34, 1.5, 1.0, 0.24, 0.16, gold, M.Metal)
-		for i = -1, 1 do
-			spike(b, CF(i * 0.36, -0.24, 1.5), 0.2, i == 0 and 0.72 or 0.5, 0.14, gold, M.Metal)
+		b.disc(0, 0, 0.3, 2.15, 0.2, red, M.Neon)
+		b.disc(0, 0, 0.42, 1.86, 0.2, black)
+		b.disc(0, 0, 0.52, 1.35, 0.16, red, M.Neon)
+		for i = 0, 3 do
+			spike(b, CF(0, 0, 0.72) * ANG(0, 0, i * PI / 2 + 0.2) * CF(0, 0.1, 0), 0.3, 0.98, 0.18, WHITE, M.Neon)
 		end
+		b.ball(0, 0, 0.78, 0.56, WHITE, M.Neon)
 	end
 
 	return Worn, Sign

@@ -2,7 +2,7 @@
 -- lune run tests/boss.luau игроков сила герой реакция сид босс
 -- игроков: 1-8. сила: у каждого (или список через запятую: 50,50,900). герой: имя, список через запятую или mix (по кругу все девять).
 -- реакция: через сколько секунд бот замечает зону, или профиль игрока: good (0.25 с), mid (0.4 с, каждую седьмую зону замечает поздно), poor (0.6 с, каждую четвёртую).
--- Профили это предположение: на живых людях их не мерили. босс: morrow | colossus.
+-- Профили это предположение: на живых людях их не мерили. босс: morrow.
 -- RING=20: кольцо, плюс столько процентов к скиллам. SIG=1: именная реликвия. WORLD=2: сколько миров открыто (для награды). BACK=25: через сколько секунд выбитый вернулся.
 -- LOOT=1: у всех три воли и вещи Morrow, волю бот включает, как только она готова.
 -- AID=0: упавших никто не поднимает. ONE=1: одна попытка, выбитые не возвращаются (видно, сколько снесли за раз). LIMIT=1200: сколько секунд ждать, PAY=1: награды, WHY=1: каждое попадание.
@@ -44,7 +44,7 @@ WB.hurt = function(self, key, frac, push)
 	local still = key.Character.Humanoid.WalkSpeed == 0
 	hurt0(self, key, frac, push)
 	if pl and pl.hp < was then
-		local name = src or (frac == B.WB.CrabFrac and "minion" or "debris")
+		local name = src or (frac == B.WB.MateFrac and "minion" or "debris")
 		hurtBy[name] = (hurtBy[name] or 0) + (was - pl.hp) / pl.max
 		if process.env.WHY then print("WHY", name, still and "in skill" or "free", self.rage and 4 or self.phase) end
 		local ph = self.rage and 4 or self.phase; phaseHits[ph] = (phaseHits[ph] or 0) + 1
@@ -192,7 +192,7 @@ while E.now < LIMIT and not bots[1].reward do
 		for _, z in k.zones do free = free and not (z.hint <= E.now and z.at - E.now < 1.6 and #z.shapes > 0 and Sh.hits(z.shapes, pos, 1.5, true)) end
 		if free and E.now >= (k.press or 0) then
 			k.press = E.now + 0.4
-			if process.env.LOOT then C2S:FireServer("will", "iron"); C2S:FireServer("will", "seer") end
+			if process.env.LOOT then C2S:FireServer("will", "iron"); C2S:FireServer("will", "seer"); C2S:FireServer("will", "king") end
 			for i in k.hero.skills do C2S:FireServer("skill", i, V3.new(goal.pos.X, C.Y + 1.5, goal.pos.Z)) end
 		elseif E.now >= (k.aimAt or 0) then
 			k.aimAt = E.now + 0.2; C2S:FireServer("aim", V3.new(goal.pos.X, C.Y + 1.5, goal.pos.Z))

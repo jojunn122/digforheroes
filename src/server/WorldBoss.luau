@@ -1,8 +1,9 @@
--- Мировые боссы на арене Ironclad Fortress: Morrow, the Crimson King и Coral Colossus, приходят по очереди (Balance.WBBosses).
--- Бьют все игроки сервера вместе. Здесь сам бой и скиллы колосса, скиллы Morrow лежат в Morrow.luau.
+-- Мировой босс на арене Ironclad Fortress: Morrow, the Crimson King (Balance.WBBosses; будет несколько, придут по очереди).
+-- Бьют все игроки сервера вместе. Здесь сам бой, скиллы Morrow лежат в Morrow.luau.
 -- Модуль не знает про Players: всё общение через hooks, поэтому бой можно прогнать в тесте ботами.
 -- hooks: pos(key) -> Vector3?, send(key, ...), push(key, Vector3), out(key), id(key) -> UserId,
 --        fall(key), rise(key): упал и встал, down(key, left): выбит с арены, left: сколько здоровья осталось у босса, доля,
+--        seer(key) -> видит ли будущее (Seer's Will),
 --        reward(key, share, n, survived, def, full), maxHp(key), power(key), portal (деталь портала с табличкой)
 -- УПАВШИЙ (pl.down): здоровье кончилось, но рядом ещё кто-то стоит. Он лежит Balance.WB.Down секунд, и любой, кто постоит
 -- рядом, поднимает его. Упали все: идут домой, а босс остаётся с теми ранами, что успели нанести.
@@ -12,6 +13,7 @@ local SkillShapes = require(Shared.SkillShapes)
 local Mine = require(script.Parent.Mine)
 local Morrow = require(script.Parent.Morrow)
 local Fortress = require(script.Parent.Fortress)
+local Refuge = require(script.Parent.Refuge)
 
 local B = Balance.WB
 local TICK = 0.1
@@ -35,6 +37,8 @@ function WB.new(hooks)
 	self.stay = {} -- [key] = сколько секунд он в этом бою стоял на ногах
 	self.mobs, self.nextId = {}, 1
 	self.pending, self.time, self.acc = {}, 0, 0
+	self.zones = {} -- где и когда ударит: { shapes, at }. Нужны рывку Seer's Will
+	self.coming = {} -- скиллы, которые босс уже выбрал, но ещё не начал: их показывает Seer's Will
 	self.state, self.timer = "wait", B.First
 	self.statusAt = 0
 	self.R = B.Plaza
@@ -232,6 +236,7 @@ function WB:checkWipe()
 		end
 	end
 	self.pending, self.guardTill = {}, nil
+	self:forget()
 	-- первым ударом против новой команды снова будет главный скилл, а ярость начнётся со своей ульты
 	m.busy, m.cd, self.since, self.ultIn, self.hush = nil, 1.5, 99, 0, nil
 	self:shield()
@@ -262,6 +267,8 @@ function WB:spawnBoss()
 	self.guardTill, self.shielded, self.last, self.since = def.intro and self.time + def.intro or nil, false, nil, 99
 	self.fightTime = 0
 	self.phase, self.rage = 1, false
+	self.zones = {}
+	self:forget()
 	self:sendAll("wbPhase", 1, false)
 end
 
@@ -270,6 +277,7 @@ function WB:setPhase(phase, rage)
 		local up = phase > self.phase
 		self.phase, self.rage = phase, rage
 		self:sendAll("wbPhase", phase, rage)
+		self:forget() -- в новой фазе он выберет заново
 		if up and self.def.guard and self.boss then
 			self:wake()
 		elseif rage then
@@ -358,7 +366,8 @@ function WB:hurt(key, frac, push)
 	end
 end
 
--- King's Will: свита замирает на t секунд, сам мировой босс нет. Возвращает, кого задело, и есть ли на площади босс
+-- King's Will: на t секунд замирают и свита, и сам босс, начатые удары сорваны. После этого босс rest секунд не поддаётся.
+-- Возвращает, кого задело, и второе, если босс сейчас не поддался: через сколько секунд снова можно
 function WB:freeze(t)
 	local ids = {}
 	if self.state ~= "fight" or not self.boss then
@@ -370,10 +379,28 @@ function WB:freeze(t)
 			table.insert(ids, id)
 		end
 	end
-	return ids, self.boss.id
+	local m = self.boss
+	local left = math.max(self.guardTill or 0, m.free or 0) - self.time
+	if left > 0 then
+		return ids, left
+	end
+	m.free = self.time + t + Balance.Wills.king.rest
+	m.busy, m.cd = self.time + t, t + 0.8
+	m.stuns = (m.stuns or 0) + 1
+	self.pending, self.zones = {}, {}
+	self:forget()
+	table.insert(ids, m.id)
+	return ids, nil
 end
 
--- урон по боссу и крабам
+-- Seer's Will: куда уйти рывком. cf: где игрок и куда смотрит
+function WB:refuge(cf)
+	return Refuge.find(self.zones, self.time, cf, function(p)
+		return self:onPlaza(p)
+	end, self.mobs, self.rng:NextNumber() < 0.5)
+end
+
+-- урон по боссу и его команде
 function WB:hurtMob(key, m, dmg)
 	if not m.alive or self.state ~= "fight" then
 		return
@@ -450,6 +477,7 @@ function WB:strike(shapes, tele, frac, name, kind, push, group, o)
 		return
 	end
 	self:sendAll("dCast", m.id, shapes, self.def.element, kind or "smash", name or "", tele, 1, o)
+	table.insert(self.zones, { shapes = shapes, at = self.time + tele })
 	local fight = self.fightId
 	self:later(tele, function()
 		if self.fightId ~= fight or not m.alive then
@@ -465,14 +493,6 @@ function WB:strike(shapes, tele, frac, name, kind, push, group, o)
 			end
 		end
 	end)
-end
-
-local function away(from, speed, up)
-	return function(p)
-		local d = flat(p - from)
-		d = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)
-		return d * speed + Vector3.new(0, up or 25, 0)
-	end
 end
 
 -- только те, кто на ногах: лежащих босс не добивает
@@ -503,116 +523,12 @@ end
 
 -- сам скилл: собирает фигуры и ставит удары. Возвращает, сколько секунд он длится
 function WB:cast(i, target, tele)
-	local s, m = self.def.skills[i], self.boss
-	if self.def.id == "morrow" then
-		return Morrow.cast(self, s, target, tele)
-	end
-	local from = Vector3.new(m.pos.X, self.center.Y, m.pos.Z)
-	local to = target and target.pos or self.center
-	local dir = flat(to - from)
-	dir = dir.Magnitude > 0.1 and dir.Unit or Vector3.new(0, 0, 1)
-	local id = s.id
-	local group = {}
-	if id == "anchor" then
-		self:strike({ { a = to, r = s.r } }, tele, s.frac, s.name)
-	elseif id == "sweep" then
-		self:strike({ { a = from, r = s.r, inner = s.inner } }, tele, s.frac, s.name, "storm")
-	elseif id == "wave" then
-		self:strike({ { a = from, b = from + dir * s.len, r = s.r } }, tele, s.frac, s.name, "beam", away(from, s.push))
-	elseif id == "cannon" then
-		-- залп с пушек на стенах: ядра падают у игроков по очереди
-		local list = self:targets()
-		for k = 1, s.n do
-			local t = list[(k - 1) % math.max(1, #list) + 1]
-			local spot = self:randomSpot(t and t.pos or to, 10)
-			self:later((k - 1) * s.step, function()
-				self:strike({ { a = spot, r = s.r } }, tele, s.frac, k == 1 and s.name or "", "meteor", nil, group)
-			end)
-		end
-		return tele + s.n * s.step
-	elseif id == "spikes" then
-		for k = 1, s.n do
-			local spot = self:onPlaza(from + dir * (8 + k * s.r * 1.5))
-			self:later((k - 1) * s.step, function()
-				self:strike({ { a = spot, r = s.r } }, tele, s.frac, k == 1 and s.name or "", "drill", nil, group)
-			end)
-		end
-		return tele + s.n * s.step
-	elseif id == "whirl" then
-		-- водоворот в центре тянет к себе, потом бьёт
-		local c = self.center
-		for key, pl in self.players do
-			local p = pl.alive and self.hooks.pos(key)
-			if p then
-				local d = flat(c - p)
-				if d.Magnitude > s.r then
-					self.hooks.push(key, d.Unit * s.pull + Vector3.new(0, 12, 0))
-				end
-			end
-		end
-		self:strike({ { a = c, r = s.r } }, tele, s.frac, s.name, "storm")
-	elseif id == "hook" then
-		self:strike({ { a = from, b = from + dir * s.len, r = s.r } }, tele, s.frac, s.name, "beam", function(p)
-			local d = flat(from - p)
-			return (d.Magnitude > 0.1 and d.Unit or dir) * s.pull + Vector3.new(0, 20, 0)
-		end)
-	elseif id == "wreck" then
-		local shapes = {}
-		for _ = 1, s.n do
-			table.insert(shapes, { a = self:randomSpot(nil, B.Plaza), r = s.r })
-		end
-		self:strike(shapes, tele, s.frac, s.name, "meteor")
-	elseif id == "mines" then
-		local shapes = {}
-		for k, t in self:targets() do
-			if k > s.n then
-				break
-			end
-			table.insert(shapes, { a = self:randomSpot(t.pos, 6), r = s.r })
-		end
-		while #shapes < s.n do
-			table.insert(shapes, { a = self:randomSpot(nil, B.Plaza), r = s.r })
-		end
-		-- мины горят долго, но не становятся короче с фазой
-		self:strike(shapes, s.tele, s.frac, s.name)
-		return 1.2
-	elseif id == "crabs" then
-		self:sendAll("dCast", m.id, {}, self.def.element, "smash", s.name, tele, 1)
-		local fight = self.fightId
-		self:later(tele, function()
-			if self.fightId ~= fight then
-				return
-			end
-			local alive = 0
-			for _, mob in self.mobs do
-				if mob.kind == "crab" then
-					alive += 1
-				end
-			end
-			for k = 1, math.max(0, s.n - alive) do
-				local a = k / s.n * math.pi * 2
-				local crab = self:spawnMob("crab", self:onPlaza(from + Vector3.new(math.cos(a), 0, math.sin(a)) * 18), m.max * B.CrabHp, 1.4, "Crab")
-				crab.cd = 1.5
-			end
-		end)
-	elseif id == "ink" then
-		self:sendAll("ink", s.dur)
-		local shapes = {}
-		for _, t in self:targets() do
-			table.insert(shapes, { a = t.pos, r = s.r })
-		end
-		if #shapes > 0 then
-			self:strike(shapes, tele, s.frac, s.name)
-		end
-	elseif id == "roar" then
-		self:strike({ { a = from, r = s.r } }, tele, s.frac, s.name, "storm", away(from, s.push, 35))
-	end
-	return tele
+	return Morrow.cast(self, self.def.skills[i], target, tele)
 end
 
--- выбрать следующую атаку по фазе
-function WB:think()
-	local m = self.boss
+-- выбрать следующую атаку по фазе: какие скиллы, в кого и когда. Выбирает заранее (Balance.Wills.seer.look), чтобы Seer's Will
+-- успела её показать. Кости (seed) у каждого скилла свои: прогноз и сам удар выходят одинаковыми
+function WB:choose()
 	local phase = self.phase
 	local count = 1
 	if self.rng:NextNumber() < B.ComboChance[phase] then
@@ -620,8 +536,7 @@ function WB:think()
 	end
 	local list = self:targets()
 	local SK, many = self.def.skills, self.def.count[phase]
-	local fight = self.fightId
-	local t = 0
+	local t, plan = 0, {}
 	-- удар ярости: первым в ней и потом раз в ultEvery ударов, всегда один, без связки
 	local ult
 	if self.rage and self.def.ult then
@@ -651,23 +566,96 @@ function WB:think()
 			self.since = 0
 		end
 		self.last = i
-		local target = list[self.rng:NextInteger(1, math.max(1, #list))]
 		local tele = math.max(B.MinTele, SK[i].tele * B.TeleMult[phase])
-		self:later(t, function()
-			-- пока меняет фазу, связку бросает
-			if m.alive and self.fightId == fight and not (self.guardTill and self.time < self.guardTill) then
-				-- цель могла убежать: целимся туда, где она сейчас
-				local p = target and self.hooks.pos(target.key)
-				self:cast(i, p and { pos = Vector3.new(p.X, self.center.Y, p.Z) } or target, tele)
-			end
-		end)
+		table.insert(plan, { i = i, target = list[self.rng:NextInteger(1, math.max(1, #list))], tele = tele, t = t, seed = self.rng:NextInteger(1, 1e6) })
 		t += Balance.wbLong(SK[i], tele, phase) + 0.35
 	end
-	m.busy = self.time + t
-	m.cd = t + (self.rage and B.RageGap or B.Gap[phase])
-	if ult then
-		self.hush = self.time + t -- гром сверху в это время молчит: уворачиваться и так есть от чего
+	plan.long, plan.ult = t, ult ~= nil
+	self.plan, self.coming = plan, table.clone(plan)
+	return plan
+end
+-- выбранное больше не годится: новая фаза, оглушение, на площади никого
+function WB:forget()
+	self.plan, self.coming = nil, {}
+end
+
+-- куда целится скилл q: цель могла убежать, упасть или уйти
+function WB:aimAt(q)
+	local key = q.target and q.target.key
+	local pl = key and self.players[key]
+	local p = pl and pl.alive and self.hooks.pos(key)
+	if p then
+		return { pos = Vector3.new(p.X, self.center.Y, p.Z) }
 	end
+	return self:targets()[1] or q.target
+end
+
+function WB:think()
+	local m, fight = self.boss, self.fightId
+	local plan = self.plan or self:choose()
+	self.plan = nil
+	for _, q in ipairs(plan) do
+		q.at = self.time + q.t
+		self:later(q.t, function()
+			local k = table.find(self.coming, q)
+			if k then
+				table.remove(self.coming, k)
+			end
+			-- пока меняет фазу, связку бросает
+			if m.alive and self.fightId == fight and not (self.guardTill and self.time < self.guardTill) then
+				self.cast(setmetatable({ rng = Random.new(q.seed) }, { __index = self, __newindex = self }), q.i, self:aimAt(q), q.tele)
+			end
+		end)
+	end
+	m.busy = self.time + plan.long
+	m.cd = plan.long + (self.rage and B.RageGap or B.Gap[self.phase])
+	if plan.ult then
+		self.hush = self.time + plan.long -- гром сверху в это время молчит: уворачиваться и так есть от чего
+	end
+end
+
+-- ПРЕДВИДЕНИЕ: тот же скилл понарошку. Вместо ударов список { shapes, t }: какие зоны и через сколько секунд от начала скилла
+local function none()
+	return {}
+end
+function WB:dream(q)
+	local out, wait = {}, 0
+	local look = setmetatable({
+		rng = Random.new(q.seed),
+		boss = setmetatable({}, { __index = self.boss }),
+		hooks = setmetatable({ push = none, send = none }, { __index = self.hooks }),
+		sendAll = none, spawnMob = none, shield = none,
+		later = function(_, t, fn)
+			wait += t
+			fn()
+			wait -= t
+		end,
+		strike = function(_, shapes, tele)
+			table.insert(out, { shapes = shapes, t = wait + tele })
+		end,
+	}, { __index = self })
+	self.cast(look, q.i, self:aimAt(q), q.tele)
+	return out
+end
+-- шлёт прогноз тем, у кого включена Seer's Will. Место уточняется, пока босс и цель ходят
+function WB:foresee(step)
+	local m, q = self.boss, self.coming[1]
+	self.seerIn = (self.seerIn or 0) - step
+	if not q or not self.hooks.seer or self.seerIn > 0 then
+		return
+	end
+	local left = (q.at or self.time + math.max(m.cd, (m.busy or 0) - self.time, 0) + q.t) - self.time
+	if left > Balance.Wills.seer.look then
+		return
+	end
+	local info
+	for key, pl in self.players do
+		if pl.alive and self.hooks.seer(key) then
+			info = info or { id = m.id, n = q.seed, name = self.def.skills[q.i].name, left = math.max(0, left), zones = self:dream(q) }
+			self.hooks.send(key, "foresee", info)
+		end
+	end
+	self.seerIn = info and 0.2 or 0
 end
 
 -------------------------------------------------------------------------------
@@ -678,7 +666,8 @@ function WB:win()
 	self.guardTill, self.shielded = nil, false
 	self.boss = nil
 	self.fightId = (self.fightId or 0) + 1
-	self.pending = {}
+	self.pending, self.zones = {}, {}
+	self:forget()
 	for id in table.clone(self.mobs) do
 		self.mobs[id] = nil
 	end
@@ -724,7 +713,7 @@ function WB:win()
 	return fight
 end
 
--- кнопка TEST в Studio: босс прямо сейчас. id: какой именно ("morrow" | "colossus"), без него по очереди
+-- кнопка TEST в Studio: босс прямо сейчас. id: какой именно ("morrow"), без него по очереди
 function WB:spawnNow(id)
 	if self.state == "wait" then
 		for i, b in Balance.WBBosses do
@@ -778,6 +767,11 @@ function WB:step(dt)
 	self.pending = keep
 	for _, p in due do
 		p.fn()
+	end
+	for i = #self.zones, 1, -1 do
+		if self.time > self.zones[i].at + 0.3 then
+			table.remove(self.zones, i)
+		end
 	end
 	if self.state == "wait" then
 		-- победители ещё стоят на площади: имя следующего меняем, когда портал откроется снова
@@ -863,8 +857,12 @@ function WB:step(dt)
 					self:think()
 				end
 			end
+			if math.max(m.cd, (self.guardTill or 0) - self.time) <= Balance.Wills.seer.look and not self.plan and #self.coming == 0 then
+				self:choose()
+			end
+			self:foresee(step)
 		else
-			-- краб или матрос бежит к ближайшему и бьёт
+			-- матрос бежит к ближайшему и бьёт
 			local near = 4
 			if self.time < (mob.pinned or 0) then
 				mob.cd = math.max(mob.cd, 0.4)
@@ -877,7 +875,7 @@ function WB:step(dt)
 				self:later(0.35, function()
 					local p = self.hooks.pos(key)
 					if mob.alive and self.time >= (mob.pinned or 0) and p and flat(p - mob.pos).Magnitude < near + 4 then
-						self:hurt(key, B.CrabFrac)
+						self:hurt(key, B.MateFrac)
 					end
 				end)
 			end

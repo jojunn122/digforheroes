@@ -60,7 +60,7 @@ E.sig = sig
 local function implSig(class, name) roblox.implementProperty(class, name, function(i) return sig(i, name) end) end
 for class, names in {
 	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped", "Stepped" },
-	UserInputService = { "InputBegan", "InputEnded", "TouchTapInWorld" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" },
+	UserInputService = { "InputBegan", "InputChanged", "InputEnded", "TouchTapInWorld" }, TextBox = { "FocusLost" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
 	ProximityPrompt = { "Triggered", "PromptShown", "PromptHidden" }, ProximityPromptService = { "PromptShown", "PromptHidden", "PromptTriggered" },

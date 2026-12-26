@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Heroes = require(Shared.Heroes)
+local Balance = require(Shared.Balance)
 
 local Data = { profiles = {}, dirty = {} }
 
@@ -33,6 +34,8 @@ local function template()
 		deep = Config.Layers,
 		-- сокровища мировых боссов (Treasures): loot[id] = есть, worn[id] = надето
 		loot = {}, worn = {},
+		-- ink: цвет обводки Iron Will, шесть hex-знаков. Меняет мастер чернил
+		ink = Balance.Wills.iron.color,
 	}
 end
 

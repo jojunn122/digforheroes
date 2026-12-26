@@ -20,7 +20,7 @@ local function flat(v) return V3.new(v.X, 0, v.Z) end
 local function fight(center, me, sent)
 	local B = E.req(S.Balance)
 	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
-	local wb = setmetatable({ boss = { id = 1, pos = center + V3.new(0, 0, -22), alive = true, max = 1e6, hp = 1e6, scale = 6 }, center = center, R = B.WB.Plaza, phase = 1, rage = false, time = 0, fightId = 1, state = "fight", pending = {},
+	local wb = setmetatable({ boss = { id = 1, pos = center + V3.new(0, 0, -22), alive = true, max = 1e6, hp = 1e6, scale = 6 }, center = center, R = B.WB.Plaza, phase = 1, rage = false, time = 0, fightId = 1, state = "fight", pending = {}, zones = {}, coming = {},
 		players = { me = { alive = true, hp = 100, max = 100, safe = 0 } }, mobs = {}, nextId = 2, dmg = {}, rng = E.Random.new(4), def = B.WBById.morrow,
 		hooks = { pos = function() return me.at end, send = function(_, k, a, b, c) if k == "dHp" then me.hits = (me.hits or 0) + (c > 0 and 1 or 0) end end, push = function(_, v) me.push = v end, down = function() end } }, WB)
 	wb.mobs[1] = wb.boss
@@ -385,7 +385,7 @@ else
 	check("death scene is over before the arena lets go", not Fx.Intro.active and E.player:GetAttribute("InBoss") == true)
 	run(4)
 	check("left the arena, effects stopped", not Fx.Crimson.live() and E.player:GetAttribute("InBoss") ~= true)
-	check("next boss is Coral Colossus", B.WBBosses[boss.turn].id == "colossus")
+	check("next boss is Morrow again", #B.WBBosses == 1 and B.WBBosses[boss.turn].id == "morrow")
 end
 for e in E.errors do bad += 1; print("ERR", e) end
 print(bad == 0 and "ALL OK" or bad .. " BAD")

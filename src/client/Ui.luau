@@ -14,6 +14,7 @@ local Npcs = require(Shared.Npcs)
 local Foes = require(Shared.Foes)
 local Trinkets = require(Shared.Trinkets)
 local Treasures = require(Shared.Treasures)
+local Props = require(Shared.Props)
 local Textures = require(Shared.Textures)
 local Shapes = require(Shared.SkillShapes)
 local fmt = require(Shared.Fmt)
@@ -689,7 +690,7 @@ local function drawHeroInfo()
 	setBtn(b5, worn and "TAKE OFF\nHERO LOOK" or "WEAR\nHERO LOOK", worn and P.orange or P.purple, true)
 end
 
--- СОКРОВИЩА мировых боссов: сверху три воли, снизу вещи, по три с каждого босса. Чего нет, видно силуэтом и с шансом
+-- СОКРОВИЩА мировых боссов: сверху три воли, снизу вещи. Чего нет, видно силуэтом и с шансом
 local tBody = panel("loot", "👑 TREASURES", hex("C2142E"))
 local tSig
 local function drawLoot()
@@ -717,6 +718,9 @@ local function drawLoot()
 		icon(c, "loot", t.id, off(6, 8), off(92, 92), not have)
 		label(c, t.name, 23, off(102, 8), off(162, 28), have and t.lit or P.dim)
 		label(c, t.text, 14, off(102, 36), off(162, 70), have and P.text or P.dim).TextYAlignment = Enum.TextYAlignment.Top
+		if t.id == "iron" then
+			label(c, "🎨 Color: Ink Master", 14, off(12, 104), off(180, 22), t.lit)
+		end
 		if have then
 			label(c, touch and "Button above skills" or "Press " .. t.key, 16, off(12, 128), off(130, 34), P.yellow)
 			wearButton(c, t, off(146, 124), off(114, 40))
@@ -724,19 +728,20 @@ local function drawLoot()
 			label(c, "🎲 " .. odds .. " from any World Boss", 16, off(8, 128), off(254, 34), P.dim, CENTER)
 		end
 	end
+	local wide = math.floor(836 / #Treasures.Gear) - 8 -- карточки вещей на всю ширину окна, сколько бы их ни было
 	for i, t in Treasures.Gear do
 		local have = state.loot[t.id] == true
 		local on = state.worn[t.id] == true
 		local boss = Balance.WBById[t.boss].short
-		local c = make("Frame", { Parent = tBody, Position = off((i - 1) * 139, 186), Size = off(131, 246), BackgroundColor3 = P.card:Lerp(t.color, have and 0.24 or 0.05) }, { corner(14), stroke(on and 5 or 3, on and P.yellow or t.color, true) })
-		label(c, Treasures.SlotName[t.slot], 13, off(0, 4), off(131, 18), P.dim, CENTER)
-		icon(c, "loot", t.id, off(18, 20), off(95, 95), not have)
-		label(c, t.name, 16, off(4, 116), off(123, 36), have and P.text or P.dim, CENTER)
-		label(c, t.text, 14, off(6, 152), off(119, 38), have and P.green or P.dim, CENTER)
+		local c = make("Frame", { Parent = tBody, Position = off((i - 1) * (wide + 8), 186), Size = off(wide, 246), BackgroundColor3 = P.card:Lerp(t.color, have and 0.24 or 0.05) }, { corner(14), stroke(on and 5 or 3, on and P.yellow or t.color, true) })
+		label(c, Treasures.SlotName[t.slot], 13, off(0, 4), off(wide, 18), P.dim, CENTER)
+		icon(c, "loot", t.id, off(wide / 2 - 52, 18), off(104, 104), not have)
+		label(c, t.name, 18, off(4, 122), off(wide - 8, 30), have and P.text or P.dim, CENTER)
+		label(c, t.text, 15, off(6, 152), off(wide - 12, 38), have and P.green or P.dim, CENTER)
 		if have then
-			wearButton(c, t, off(12, 198), off(107, 38))
+			wearButton(c, t, off(wide / 2 - 70, 198), off(140, 38))
 		else
-			label(c, "🎲 " .. odds .. "\n" .. boss, 15, off(4, 196), off(123, 42), P.dim, CENTER)
+			label(c, "🎲 " .. odds .. "\n" .. boss, 15, off(4, 196), off(wide - 8, 42), P.dim, CENTER)
 		end
 	end
 end
@@ -980,6 +985,178 @@ local function drawMerchant()
 	end
 end
 
+-- МАСТЕР ЧЕРНИЛ: палитра обводки Iron Will. Слева чёрный кулак с выбранной обводкой, в середине квадрат (вправо сочнее,
+-- вниз темнее) и полоса оттенков, справа готовые краски. Цвет хранит и проверяет сервер (willColor)
+local kBody = panel("ink", "🎨 INK MASTER", hex("8A4BE0"))
+local iBody = make("Frame", { Parent = kBody, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+local ink = { h = 0, s = 1, v = 1 }
+local inkSig
+do
+	local card = make("Frame", { Parent = iBody, Size = off(256, 436), BackgroundColor3 = P.card, ClipsDescendants = true }, { corner(16) })
+	ink.glow = {}
+	for i = 1, 4 do -- сияние за кулаком
+		ink.glow[i] = make("Frame", { Parent = card, AnchorPoint = Vector2.new(0.5, 0.5), Position = off(128, 140), Size = off(290 - i * 48, 290 - i * 48), BackgroundTransparency = 0.88 }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	end
+	ink.view = make("ViewportFrame", { Parent = card, Name = "InkFist", Position = off(0, 8), Size = off(256, 264), BackgroundTransparency = 1, Ambient = Color3.fromRGB(150, 150, 165), LightColor = Color3.fromRGB(255, 250, 235), LightDirection = Vector3.new(-0.6, -1, 0.9) })
+	local cam = Instance.new("Camera")
+	cam.FieldOfView = 24
+	cam.CFrame = CFrame.lookAt(Vector3.new(0, 0.6, -14), Vector3.new(0, -0.35, 0))
+	cam.Parent = ink.view
+	ink.view.CurrentCamera = cam
+	ink.eye = cam.CFrame.Position
+	ink.code = make("TextBox", { Parent = card, Position = off(48, 282), Size = off(160, 40), BackgroundColor3 = P.line, Font = Enum.Font.FredokaOne, TextSize = 24, TextColor3 = P.text, ClearTextOnFocus = false, Text = "", PlaceholderText = "8A35FF" }, { corner(10) })
+	ink.note = label(card, "", 15, off(10, 328), off(236, 42), P.dim, CENTER)
+	ink.paint = button(card, "PAINT", P.green, off(16, 376), off(224, 48), 24, function()
+		if state and ink.hexNow ~= state.ink then
+			send("willColor", ink.hexNow)
+		end
+	end)
+
+	-- квадрат: чистый оттенок, поверх белое слева и чёрное снизу
+	ink.field = make("Frame", { Parent = iBody, Position = off(272, 0), Size = off(332, 330), Active = true }, { corner(12), stroke(3, nil, true) })
+	local fade = NumberSequence.new(0, 1)
+	make("Frame", { Parent = ink.field, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, { corner(12), make("UIGradient", { Transparency = fade }) })
+	make("Frame", { Parent = ink.field, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(), ZIndex = 2 }, { corner(12), make("UIGradient", { Transparency = NumberSequence.new(1, 0), Rotation = 90 }) })
+	-- полоса оттенков
+	ink.band = make("Frame", { Parent = iBody, Position = off(272, 348), Size = off(332, 40), BackgroundColor3 = Color3.new(1, 1, 1), Active = true }, { corner(12), stroke(3, nil, true) })
+	local keys = {}
+	for i = 0, 6 do
+		keys[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6 % 1, 1, 1))
+	end
+	make("UIGradient", { Parent = ink.band, Color = ColorSequence.new(keys) })
+	local function knob(parent, w, h)
+		return make("Frame", { Parent = parent, AnchorPoint = Vector2.new(0.5, 0.5), Size = off(w, h), ZIndex = 5 }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), stroke(4, Color3.new(1, 1, 1), true) })
+	end
+	ink.dot, ink.tick = knob(ink.field, 26, 26), knob(ink.band, 20, 48)
+	label(iBody, "Drag to mix any color", 17, off(272, 398), off(332, 30), P.dim, CENTER)
+
+	label(iBody, "READY INKS", 18, off(620, 0), off(208, 26), P.dim, CENTER)
+	for i, code in Balance.Inks do
+		local b = button(iBody, "", hex(code), off(624 + (i - 1) % 3 * 70, 32 + (i - 1) // 3 * 74), off(60, 62), 20, function()
+			ink.set(hex(code))
+		end)
+		b.Name = "Ink" .. code
+	end
+	button(iBody, "🎲 RANDOM", P.purple, off(624, 340), off(200, 48), 20, function()
+		ink.h, ink.s, ink.v = math.random(), 0.55 + math.random() * 0.45, 1
+		ink.show()
+	end)
+end
+
+-- кулак из сетки, пока её нет: из брусков. За каждой деталью такая же светлая, чуть больше и дальше от камеры: выходит обводка
+local function inkFist()
+	local mesh = Props.models.inkrim1 ~= nil
+	if ink.parts and ink.mesh == mesh then
+		return
+	end
+	for _, o in ink.parts or {} do
+		o.p:Destroy()
+		o.back:Destroy()
+	end
+	ink.parts, ink.mesh = {}, mesh
+	local list = {}
+	if mesh then
+		list[1] = Props.put(ink.view, "inkfist1", CFrame.new(), 1, { soft = true })
+	else
+		for _, q in { { 2.3, 2, 1.8, 0, 0.3, 0 }, { 1.7, 2, 1.6, 0, -1.6, 0.1 }, { 1.9, 0.6, 0.6, 0.2, 0, -1.1 }, { 0.5, 1.1, 0.5, -0.84, 0.5, -1 }, { 0.5, 1.2, 0.5, -0.28, 0.55, -1 }, { 0.5, 1.2, 0.5, 0.28, 0.55, -1 }, { 0.5, 1.1, 0.5, 0.84, 0.5, -1 } } do
+			table.insert(list, Props.add(ink.view, Vector3.new(q[1], q[2], q[3]), CFrame.new(q[4], q[5], q[6]), "24222E", Enum.Material.SmoothPlastic))
+		end
+	end
+	for _, p in list do
+		-- у чёрной сетки цвет внутри, перекрасить её нельзя, поэтому обводкой служит белый кулак чуть толще
+		local back = mesh and Props.put(ink.view, "inkrim1", CFrame.new(), 1, { soft = true }) or p:Clone()
+		back.Material, back.Parent = Enum.Material.Neon, ink.view
+		table.insert(ink.parts, { p = p, back = back, at = p.CFrame, size = mesh and back.Size or p.Size + Vector3.one * 0.22, off = mesh and back.CFrame.Position - p.CFrame.Position or Vector3.zero })
+	end
+end
+local FAR = 1.7 -- во сколько раз дальше стоит светлая копия
+local function inkPose(now)
+	local turn = CFrame.Angles(0.06 + 0.05 * math.sin(now * 1.3), 0.45 + 0.4 * math.sin(now * 0.8), 0)
+	for _, o in ink.parts or {} do
+		o.p.CFrame = turn * o.at
+		o.back.CFrame = CFrame.new(ink.eye + (o.p.CFrame * o.off - ink.eye) * FAR) * o.p.CFrame.Rotation
+		o.back.Size = o.size * FAR
+	end
+end
+
+-- exact: готовый цвет. Перевод в оттенок и обратно сдвигает его на единицу, и кнопка думала бы, что цвет новый
+function ink.show(exact)
+	local c = exact or Color3.fromHSV(ink.h, ink.s, ink.v)
+	ink.color, ink.hexNow = c, c:ToHex():upper()
+	ink.field.BackgroundColor3 = Color3.fromHSV(ink.h, 1, 1)
+	ink.dot.Position, ink.dot.BackgroundColor3 = UDim2.fromScale(ink.s, 1 - ink.v), c
+	ink.tick.Position, ink.tick.BackgroundColor3 = UDim2.fromScale(ink.h, 0.5), Color3.fromHSV(ink.h, 1, 1)
+	ink.code.Text = "#" .. ink.hexNow
+	for _, g in ink.glow do
+		g.BackgroundColor3 = c
+	end
+	for _, o in ink.parts or {} do
+		o.back.Color = c
+	end
+	local same = state ~= nil and ink.hexNow == state.ink
+	setBtn(ink.paint, same and "PAINTED" or "PAINT", P.green, not same)
+end
+function ink.set(c)
+	local h, s, v = c:ToHSV()
+	-- у серого оттенка нет: полоса остаётся, где была
+	ink.h, ink.s, ink.v = s > 0.01 and h or ink.h, s, v
+	ink.show(c)
+end
+ink.code.FocusLost:Connect(function()
+	local code = Balance.ink((ink.code.Text:gsub("[#%s]", "")), true)
+	if code then
+		ink.set(hex(code))
+	else
+		ink.show(ink.color)
+	end
+end)
+-- палец или мышь ведёт по квадрату или полосе
+function ink.drag(what, x, y)
+	local f = what == "field" and ink.field or ink.band
+	local a, b = f.AbsolutePosition, f.AbsoluteSize
+	local u, w = math.clamp((x - a.X) / math.max(b.X, 1), 0, 1), math.clamp((y - a.Y) / math.max(b.Y, 1), 0, 1)
+	if what == "field" then
+		ink.s, ink.v = u, 1 - w
+	else
+		ink.h = math.min(u, 0.999)
+	end
+	ink.show()
+end
+do
+	local held, finger
+	for _, what in { "field", "band" } do
+		ink[what].InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				held, finger = what, input
+				ink.drag(what, input.Position.X, input.Position.Y)
+			end
+		end)
+	end
+	UserInputService.InputChanged:Connect(function(input)
+		if held and Ui.open == "ink" and (input.UserInputType == Enum.UserInputType.MouseMovement or input == finger) then
+			ink.drag(held, input.Position.X, input.Position.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input == finger then
+			held, finger = nil, nil
+		end
+	end)
+end
+local function drawInk()
+	inkFist()
+	inkPose(os.clock())
+	local have = state.loot.iron == true
+	ink.note.Text = have and "Only the look. Your Iron Will power stays the same" or "Iron Will drops from any World Boss. Your ink will wait for it"
+	ink.note.TextColor3 = have and P.dim or P.yellow
+	if inkSig ~= state.ink then
+		inkSig = state.ink
+		ink.set(hex(state.ink or Balance.Wills.iron.color))
+	else
+		ink.show(ink.color)
+	end
+end
+
 local draws = {
 	heroes = function()
 		picked = picked or state.equipped
@@ -993,7 +1170,7 @@ local draws = {
 		badges.loot.Visible = false
 		drawLoot()
 	end,
-	forge = drawForge, worlds = drawWorlds, shop = drawShop, merchant = drawMerchant,
+	forge = drawForge, worlds = drawWorlds, shop = drawShop, merchant = drawMerchant, ink = drawInk,
 }
 
 -------------------------------------------------------------------------------
@@ -1031,8 +1208,8 @@ function Ui.render()
 	coinText.Text = fmt(state.coins)
 	willShow()
 	local got = 0
-	for _ in state.loot do
-		got += 1
+	for _, t in Treasures.List do
+		got += state.loot[t.id] and 1 or 0
 	end
 	hLoot.Text = "👑 TREASURES  " .. got .. " / " .. #Treasures.List
 	local e = state.heroes[state.equipped]
@@ -1328,15 +1505,16 @@ local function hpBar(anchor, pos, w, h, o)
 	local badge = make("Frame", { Parent = box, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = off(size, size), BackgroundColor3 = hex("2E2450"), ZIndex = 4 }, { corner(size / 2) })
 	local rim = stroke(4, o.rim or hex("5A4C86"), true)
 	rim.Parent = badge
-	local t = label(box, "", h * 0.66, off(size / 2 + 12, 0), UDim2.new(1, -size / 2 - 28, 1, 0), nil, o.align)
+	local t = label(box, "", o.text or h * 0.66, off(size / 2 + 12, 0), UDim2.new(1, -size / 2 - 28, 1, 0), nil, o.align)
 	t.ZIndex, t.TextWrapped = 5, false
 	return { b = box, bar = bar, badge = badge, rim = rim, t = t, size = size }
 end
--- на телефоне своя полоска слева вверху: внизу её закрывали кнопки скиллов
-local myHp = touch and hpBar(Vector2.zero, UDim2.new(0, 48, 0, 116), 262, 32, { life = true, align = CENTER }) or hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 16, 1, -126), 440, 32, { life = true, align = CENTER })
-local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 16, 0, 114), 640, 36, { color = P.red, rim = hex("8A2A48") })
+-- полоски крупные: так попросил владелец (2026-12-26). На телефоне своя слева вверху, под полоской босса: внизу её закрывали кнопки скиллов, а рядом с боссом на планшете ей нет места
+local myHp = touch and hpBar(Vector2.zero, UDim2.new(0, 52, 0, 180), 340, 44, { life = true, align = CENTER }) or hpBar(Vector2.new(0.5, 1), UDim2.new(0.5, 16, 1, -126), 580, 46, { life = true, align = CENTER })
+local BOSS_H = touch and 44 or 48
+local bossHp = hpBar(Vector2.new(0.5, 0), UDim2.new(0.5, 16, 0, 112), touch and 700 or 780, BOSS_H, { color = P.red, rim = hex("8A2A48"), text = touch and 23 or 26 })
 -- у босса справа: сколько осталось
-local bossNum = label(bossHp.b, "", 22, UDim2.new(1, -216, 0, 0), off(200, 36), nil, RIGHT)
+local bossNum = label(bossHp.b, "", touch and 23 or 26, UDim2.new(1, -262, 0, 0), off(242, BOSS_H), nil, RIGHT)
 bossNum.ZIndex, bossNum.TextWrapped = 5, false
 bossHp.b.Visible = false
 -- кто в круглом значке: портрет героя id или знак face
@@ -1355,12 +1533,36 @@ local function badge(o, id, face, color)
 		label(o.badge, face, o.size * 0.56, off(0, 0), UDim2.fromScale(1, 1), nil, CENTER)
 	end
 end
+-- СЛЕДУЮЩИЙ УДАР БОССА (Seer's Will): плашка под его полоской. Имя удара и полоска: сколько осталось до замаха
+local seen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, touch and 236 or 112 + BOSS_H + 14), Size = off(touch and 360 or 420, 42), BackgroundColor3 = hex("0B1330"), BackgroundTransparency = 0.1, Visible = false, ClipsDescendants = true }, { corner(14), stroke(3, hex("3E63DD"), true) })
+label(seen, "👁️", 24, off(8, 1), off(36, 36), nil, CENTER)
+local seenName = label(seen, "", touch and 20 or 22, off(48, 0), UDim2.new(1, -58, 0, 36), hex("E4EAFF"))
+seenName.TextWrapped = false
+local seenFill = make("Frame", { Parent = seen, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = hex("5B7DF0") })
+local seenAt = 0
+-- name = nil: удар начался или сорван. left: секунд до замаха
+function Ui.foresee(name, left)
+	seen.Visible = name ~= nil
+	if name then
+		seenAt = os.clock()
+		seenName.Text = "NEXT: " .. name:upper()
+		seenFill.Size = UDim2.new(math.clamp(left / Balance.Wills.seer.look, 0, 1), 0, 0, 6)
+		-- как и кадр на земле: будущее синее, под самый замах краснеет
+		seenFill.BackgroundColor3 = left < 0.5 and hex("E5484D") or hex("5B7DF0")
+		task.delay(0.6, function()
+			-- прогноз больше не приходит: воля кончилась или бой прервался
+			if os.clock() - seenAt > 0.55 then
+				seen.Visible = false
+			end
+		end)
+	end
+end
 local waveText = label(dHud, "", 30, UDim2.new(0.5, 0, 0, 72), off(700, 36), P.yellow, CENTER)
 waveText.AnchorPoint = Vector2.new(0.5, 0)
--- ПОРЧА СОЛДАТ: карточки над своим здоровьем, на телефоне под полоской босса. Картинка, слово и полоска: сколько ещё терпеть
+-- ПОРЧА СОЛДАТ: карточки над своим здоровьем, на телефоне справа от него. Картинка, слово и полоска: сколько ещё терпеть
 local ILLS = { stun = "💫", poison = "☠️", soot = "🌑", chain = "⛓️", disarm = "🔒" }
-local ills = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, touch and 0 or 1), Position = touch and UDim2.new(0.5, 0, 0, 164) or UDim2.new(0.5, 0, 1, -172), Size = off(760, 44), BackgroundTransparency = 1 }, {
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+local ills = make("Frame", { Parent = dHud, AnchorPoint = touch and Vector2.zero or Vector2.new(0.5, 1), Position = touch and UDim2.new(0, 406, 0, 180) or UDim2.new(0.5, 0, 1, -194), Size = off(760, 44), BackgroundTransparency = 1 }, {
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = touch and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Center, VerticalAlignment = touch and Enum.VerticalAlignment.Center or Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local illCards = {}
 for kind, icon in ILLS do
@@ -1414,10 +1616,10 @@ function Ui.locked(i)
 	game:GetService("TweenService"):Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 end
 -- ТЕБЯ ВЫБИЛИ в бою с мировым боссом: сколько ещё ждать и насколько тебя уже подняли
-local fallen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -210 or -190), Size = off(480, 150), BackgroundColor3 = hex("2A0F18"), BackgroundTransparency = 0.08, Visible = false }, { corner(18), stroke(4, P.red, true) })
+local fallen = make("Frame", { Parent = dHud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, touch and -210 or -196), Size = off(480, 150), BackgroundColor3 = hex("2A0F18"), BackgroundTransparency = 0.08, Visible = false }, { corner(18), stroke(4, P.red, true) })
 local fallHead = label(fallen, "", 32, off(0, 8), off(480, 38), P.red, CENTER)
 local fallText = label(fallen, "", 18, off(20, 46), off(440, 26), P.text, CENTER)
-local fallBar = Bars.new(fallen, { w = 432, h = 20, pos = off(24, 76), color = P.red })
+local fallBar = Bars.new(fallen, { w = 432, h = 24, pos = off(24, 75), color = P.red })
 button(fallen, "GO HOME", P.card2, off(165, 104), off(150, 38), 18, function()
 	send("leave")
 end)
@@ -1495,7 +1697,7 @@ end
 -------------------------------------------------------------------------------
 if RunService:IsStudio() then
 	-- видно только в Studio: быстро проверить игру
-	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST 🐙", "boss", "colossus" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" } } do
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" } } do
 		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -96 - i * 42), off(100, 36), 16, function()
 			send("test", t[2], t[3])
 		end)
@@ -1516,6 +1718,9 @@ function Ui.step(dt)
 	iconStep()
 	for _, pose in spinning do
 		pose(dt)
+	end
+	if Ui.open == "ink" then
+		inkPose(os.clock())
 	end
 	if overlay.Visible then
 		rays.Rotation += dt * 14
