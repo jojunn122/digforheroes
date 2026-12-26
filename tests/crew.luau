@@ -66,6 +66,8 @@ for _, hero in Heroes.List do
 			local function step(speed)
 				pos += V3.new(0, 0, -speed / 60)
 				local feet = CF.new(pos)
+				-- в Molten Crawl он уходит под землю: ступни меряем оттуда, где он стоит
+				local sunk = rig.sunk or 0
 				local cfs = rig:step(1 / 60, feet, speed)
 				assert(#cfs == #rig.parts, "a part has no place")
 				for i, c in cfs do
@@ -77,7 +79,7 @@ for _, hero in Heroes.List do
 				end
 				if skin then Fx.Avatar.place(skin, rig.frames, feet) end
 				local J = rig.frames
-				low = math.min(low, J.footL.Position.Y - pos.Y, J.footR.Position.Y - pos.Y)
+				low = math.min(low, J.footL.Position.Y - pos.Y + sunk, J.footR.Position.Y - pos.Y + sunk)
 				bend = math.max(bend, math.acos(math.clamp(J.armR.UpVector:Dot(J.foreR.UpVector), -1, 1)))
 				-- рукоять лежит в настоящей кисти
 				for _, side in { "L", "R" } do
@@ -126,6 +128,7 @@ for _, hero in Heroes.List do
 					-- фонарь Skarn виден только в Lantern Wail
 					assert(lit == (sk.kind == "wail"), "wrong lantern in " .. sk.kind)
 					assert(rig:acting() == 0 and not rig.dancing, sk.kind .. " never ends")
+					assert(not rig.sunk, sk.kind .. ": the hero stayed under the ground")
 				end
 			end)
 			if not ok then print("  ", why) end

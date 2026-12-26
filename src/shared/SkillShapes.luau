@@ -508,8 +508,9 @@ S.PoolStart = 0.45 -- капли долетели и растеклись, лу�
 S.CrawlIn, S.CrawlTick = 0.15, 0.25 -- растёкся в лужу, шаг ударов
 S.LobGap, S.LobUp, S.LobFall = 0.11, 0.85, 0.5 -- пауза между кусками, полёт вверх, падение
 S.ForgeWind = 2.75 -- от нажатия до удара молота (столько идёт начало катсцены)
-function S.slagFly(dist)
-	return 0.08 + dist / 62
+S.SlagSwell = 0.25 -- ядро Slag Shot ушло в землю, она вздувается, потом взрыв и урон
+function S.slagFly(dist) -- от выстрела до взрыва: полёт ядра и пузырь
+	return 0.08 + dist / 62 + S.SlagSwell
 end
 -- ВРЕМЯ СКИЛЛОВ SELKA (секунды после замаха)
 S.Cell = CELL

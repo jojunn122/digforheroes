@@ -79,6 +79,9 @@ do
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxBall = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
+	EFFECTS.FxSlag = true
+	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
+	EFFECTS.FxVolcano = true
 	Kit.load = function(name, ...) if EFFECTS[name] or name == want or name == "GolemMesh" and WHAT == "scene" or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -748,8 +751,8 @@ else
 	local sk = hero.skills[i]
 	tick(1 / 60)
 	local o = base + V3.new(0, 3, 0)
-	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз
-	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -14)
+	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз. FAR=стадов: вперёд на столько
+	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -(tonumber(process.env.FAR) or 14))
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
 	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
 	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square, sk.disc = nil, nil, nil; shapes = Shapes.make(sk.kind, sk.kind == "leaden" and 11 or 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
@@ -766,19 +769,38 @@ else
 		end
 	end
 	local wind = Shapes.delay(sk.kind)
+	-- глыбы вулкана: прицел приходит всё время, пока удар идёт. AIM=x,z: игрок постепенно уводит его на столько стадов
+	local rainAt = {}
+	if sk.kind == "rain" then
+		local x, z = (process.env.AIM or "0,0"):match("([^,]+),([^,]+)")
+		local a0 = shapes[1].a - shapes[1].off
+		local function aimAt(q) return a0 + V3.new(tonumber(x), 0, tonumber(z)) * math.clamp(q / 1.6, 0, 1) end
+		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
+		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
+	end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
+		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
+		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
 		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
 	end) end
 	-- рывок: в игре героя толкает Main.client (DASH), тут двигаем сами
-	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or sk.kind == "crawl" and { 26, 8 } or nil
+	local DASH = sk.kind == "lunge" and { 22, 140 } or sk.kind == "cross" and { 9, 85 } or nil
+	-- Molten Crawl: плывёт к цели волной, доплыл и стоит (в игре его ведёт курсор). WAY=скорость,секунд
+	local way = sk.kind == "crawl" and { 20, 1.6 }
+	if way and process.env.WAY then local a, b = process.env.WAY:match("([^,]+),([^,]+)"); way = { tonumber(a), tonumber(b) } end
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
 	local gone = 0
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
+		if way and t > wind and t < wind + way[2] then
+			local q = t - wind
+			local a = 0.75 * math.sin(q * 3.6)
+			feet += V3.new(math.sin(a), 0, -math.cos(a)) * way[1] / 60 * math.min(1, q * 5) * math.min(1, (way[2] - q) * 5)
+		end
 		if DASH and t > wind - (sk.kind == "lunge" and 0 or 0.1) and gone < DASH[1] then local d = math.min(DASH[2] / 60, DASH[1] - gone); gone += d; feet += (shapes[1].d or V3.new(0, 0, -1)) * (sk.kind == "lunge" and V3.one or V3.new(1, 0, 1)) * d
 			local y = E.floorAt and E.floorAt(feet.Position + V3.new(0, 3, 0)); if y and feet.Position.Y < y then feet += V3.new(0, y - feet.Position.Y, 0) end end
 		-- FOLLOW=1: камера едет за героем вниз, как в игре (с небольшим отставанием)

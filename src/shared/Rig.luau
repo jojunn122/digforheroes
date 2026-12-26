@@ -2139,6 +2139,9 @@ end
 -- feet: CFrame точки между ступнями, лицо смотрит в LookVector
 function Rig:step(dt, feet, speed)
 	local s = self.scale
+	-- sunk: на сколько герой ушёл под землю (Molten Crawl). Поза та же, скин опускается вместе с ней
+	local sunk = self.sunk or 0
+	feet -= V(0, sunk, 0)
 	self.feetAt, self.feetNow = feet.Position, feet
 	self.attack = math.min(1, self.attack + dt / 0.24)
 	self.cast = math.min(1, self.cast + dt / 0.6)
@@ -2301,7 +2304,8 @@ function Rig:step(dt, feet, speed)
 			cfs[i] = CF(at.X, y0 + (at.Y - y0) * (1 - m) - 0.3 * m, at.Z) * c.Rotation
 		end
 	end
-	local gone = m > 0.8
+	J.sunk = sunk
+	local gone = m > 0.8 or sunk > 6.2 * self.scale
 	if gone ~= (self.gone or false) then
 		self.gone = gone
 		self.solid = self.solid or {}
