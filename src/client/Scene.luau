@@ -88,11 +88,18 @@ return function(Fx, part)
 		st.Parent = skip
 		skip.Parent = g
 		skip.Activated:Connect(function()
-			Scene.skip()
+			(gui.onSkip or Scene.skip)()
 		end)
 		gui.skip = skip
 		g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	end
+
+	-- тот же экран (полосы, название, SKIP) для появления босса (Intro). onSkip: что делает кнопка
+	function Scene.screen()
+		screen()
+		return gui
+	end
+	Scene.calm = calm
 
 	-- o: hero, look, i (номер скилла), size (во сколько раз модель больше обычной), wind (от нажатия до первого удара), onEnd, ch (персонаж, если играет свой скин)
 	function Scene.play(o)
@@ -114,6 +121,7 @@ return function(Fx, part)
 		end
 		local stage = D.stage
 		screen()
+		gui.onSkip = nil
 		gui.grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hex(D.title[1])), ColorSequenceKeypoint.new(0.45, hex(D.title[2])), ColorSequenceKeypoint.new(1, hex(D.title[3])) })
 		gui.white.ZIndex = D.under and 1 or 6 -- under: вспышка под чёрными полосами
 		-- шрифт и вид названия у режиссёра могут быть свои

@@ -74,6 +74,20 @@ Foes.Boss = {
 	-- крик на смене фазы: круг вокруг босса и подмога
 	roar = { r = 13, wind = 1.0, dmg = 0.7 },
 	adds = { { "rifle", "saber" }, { "gunner", "saber" } }, addHp = 0.6,
+	-- рост: обычный герой в 2.2-2.5 раза крупнее игрока, великан (Heroes.size) ещё крупнее
+	tall = 2.1, tallRank = 0.08, giant = 1.3,
 }
+
+-- ПОЯВЛЕНИЕ БОССА: у каждого героя своё (сцены: client/Intro и IntroActs, позы: Entrances). Здесь только длина в секундах.
+-- Пока оно идёт, босс не бьёт и урона не получает, игрок тоже цел. SKIP обрывает его раньше
+Foes.Intro = { Bozzo = 4.6, Tazo = 4.6, Skarn = 4.7, Tilda = 4.8, Bramble = 4.8, Rukko = 4.6, Brannok = 5.2, Selka = 5.4, Hodrek = 5.6 }
+Foes.IntroAny = 1.2 -- у героя без своей сцены
+Foes.Cell = Vector3.new(0, 0, -39) -- помост, где босс ждёт, от середины зала
+Foes.IntroAt = Vector3.new(0, 0, -22) -- сюда босс выходит: пол перед помостом, от середины зала
+Foes.IntroFar = 30 -- игрок стоит не ближе: босс приземляется не на голову, и камера снимает из-за спины игрока
+
+function Foes.bossScale(rarity)
+	return Foes.Boss.tall + rarity * Foes.Boss.tallRank
+end
 
 return Foes

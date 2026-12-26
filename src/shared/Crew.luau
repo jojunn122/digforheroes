@@ -273,6 +273,7 @@ return function(Rig, tools)
 			J["foot" .. side] = boneAt(ankle, ankle - up, (shin.LookVector * (1 - flat) + root.LookVector * flat + root.RightVector * x * 0.1)) * ANG(-(P["f" .. side] or 0), 0, 0)
 		end
 	end
+	Rig.plainBody = simple -- запасные детали модели, если сеток нет: берёт и client/Intro для декораций
 	-- тот же скелет у солдат данжа (Beast.luau)
 	for k, v in { legs = legs, reach = reach, boneAt = boneAt, simple = simple, ELBOW = ELBOW, WRIST = WRIST, GRIP = GRIP } do
 		tools.bones[k] = v
@@ -289,7 +290,7 @@ return function(Rig, tools)
 		for _, one in h and (type(h[1]) == "number" and { h } or h) or {} do
 			held = held or d.t >= one[1] and d.t < one[2] and one[3] or nil
 		end
-		self:equip(held or not d and A and self.after > 0 and A[2] or nil)
+		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and A[2]) or nil)
 		self.lastP, J.crew = P, true
 		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
 		legs(self, root, P)

@@ -296,37 +296,6 @@ return function(Fx, part, kit)
 		end, o.wait)
 	end
 
-	-- МОЛНИЯ из a в b: белая жила, цветной ореол. Дважды за жизнь меняет путь. o: w (размах), core, color, life, flick
-	function Forms.bolt(a, b, o)
-		local d = b - a
-		local len = d.Magnitude
-		if len < 0.1 then
-			return
-		end
-		local cf = CFrame.lookAt(a, b, math.abs(d.Y / len) > 0.95 and Vector3.xAxis or Vector3.yAxis)
-		local w, list, last, turn = o.w or len * 0.14, {}, 0, cf
-		local function roll()
-			for _, h in ipairs(list) do
-				Forms.give(h)
-			end
-			local n = rng:NextInteger(1, 3)
-			list[1] = Forms.take("bolt" .. n, o.core or Color3.new(1, 1, 1), NEON, 0)
-			list[2] = Forms.take("halo" .. n, o.color, NEON, o.tr or 0.35)
-			turn = cf * ANG(0, 0, rng:NextNumber(0, 6.28))
-		end
-		roll()
-		Forms.act(o.life or 0.16, list, function(t, k)
-			if k > (last + 1) / (o.flick or 2) then
-				last += 1
-				roll()
-			end
-			local fat = w * (1.15 - 0.75 * k)
-			for _, h in ipairs(list) do
-				Forms.put(h, turn, V(fat, fat, len))
-			end
-		end, o.wait)
-	end
-
 	-- БЛИК: звезда к камере, вспыхнула и схлопнулась. at: место или функция
 	function Forms.glint(at, size, color, life, wait)
 		local h, g = Forms.take("star", color, NEON, 0), nil

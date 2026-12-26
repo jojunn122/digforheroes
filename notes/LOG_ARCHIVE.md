@@ -2,6 +2,11 @@
 
 Старые записи из [[LOG]], слово в слово, новые сверху. Целиком не читай: ищи нужное по слову.
 
+## 2026-12-23, Claude: ещё 10 картинок, CC0
+
+- Владелец принёс Brackeys VFX Bundle, лицензия внутри CC0. Взял 10, каких у нас не было: `jet`, `dirt`, `ghost_wisp`, `smoke_ring`, `spark_web`, `bolt_beam`, `speed_lines`, `swirl_arc` (белые, 512x512) и листы 4x4 `energy_sheet`, `hit_sheet`. Авторы в `assets/fx/CREDITS.txt`. Реалистичный огонь и дым не брал: у нас мультяшный стиль.
+- Номера Roblox вписаны, всего картинок 28. `Sprites` сам узнаёт листы кадров по `_sheet` в имени. К скиллам 22 новых ещё не подключены, подсказка по каждому скиллу в [[SKILLS_WOW]]. В Studio не смотрел. `tests/all.py --bot` ALL PASS.
+
 ## 2026-12-23, Claude: картинки эффектов для всех героев
 
 - Ветка `claude/elegant-hawking-xnnf7n`, стоит поверх `claude/night-heroes-animations`. К 6 огненным картинкам добавил 12 новых в `assets/fx`: белые `soft_glow`, `star_white`, `shock_white`, `slash`, `vortex`, `bolt_sheet` (цвет даёт код) и цветные `frost`, `ice_sheet`, `splash_sheet`, `bloom_sheet`, `void`, `sky_glass`. Рисует `tools/fx_textures.py`, можно по имени: `python3 tools/fx_textures.py slash bolt`. Старые 6 не изменились ни на байт.

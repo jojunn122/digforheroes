@@ -933,6 +933,13 @@ function H.skip(player, s, p, k)
 	end
 end
 
+-- пропустил появление босса: бой начинается раньше
+function H.bossSkip(_, s)
+	if s.dungeon then
+		s.dungeon:skipIntro()
+	end
+end
+
 -- катсцена у игрока кончилась или он её пропустил. Клиент этим может только укоротить себе защиту
 function H.awake(player, s)
 	local sc = s.scene

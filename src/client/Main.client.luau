@@ -212,9 +212,17 @@ local Dash = require(script.Parent.Dash)(function()
 	return list
 end)
 
+-- идёт катсцена или появление босса: игрок только смотрит
+local function watching()
+	return Fx.Scene.active or Fx.Intro.active
+end
+Fx.Intro.root = function()
+	return rootOf(player)
+end
+
 local nextHit = 0
 local function hit(screen, useMouse)
-	if not state or Ui.busy or Fx.Scene.active or os.clock() < math.max(nextHit, lockUntil) or Dash.busy() then
+	if not state or Ui.busy or watching() or os.clock() < math.max(nextHit, lockUntil) or Dash.busy() then
 		return
 	end
 	local mine = rigs[player]
@@ -265,7 +273,7 @@ local function skillTarget(root, sk)
 end
 
 local function skill(i)
-	if not state or Ui.busy or Fx.Scene.active then
+	if not state or Ui.busy or watching() then
 		return
 	end
 	local root = rootOf(player)
@@ -342,7 +350,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		skill(3)
 	elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY then
 		-- во время катсцены та же кнопка её пропускает
-		if Fx.Scene.active then
+		if Fx.Intro.active then
+			Fx.Intro.skip()
+		elseif Fx.Scene.active then
 			Fx.Scene.skip()
 		else
 			skill(4)
@@ -687,7 +697,7 @@ end
 
 -------------------------------------------------------------------------------
 -- Данж
-local FoeList = require(Shared.Foes).List
+local FoeList, Boss = require(Shared.Foes).List, require(Shared.Foes).Boss
 -- запасное тело, пока сетки нет, лежит в самой модели. elite: видны накидка и эполеты
 local function mobLook(kind, elite)
 	return { beast = kind, mesh = FoeList[kind].mesh, elite = elite }
@@ -705,20 +715,46 @@ local function addMob(info)
 		look = boss and hero.look or mobLook(info.kind, info.elite)
 	end
 	-- великан и боссом выше остальных
-	local scale = info.scale * (boss and hero and hero.size and 1.3 or 1)
-	local rig = Rig.new(look, dungeon.colors, scale)
+	local scale = info.scale * (boss and hero and hero.size and Boss.giant or 1)
+	-- босс это та самая фигура, что ждала на помосте (Intro). Зал ещё не пришёл: собираем новую
+	local stage = boss and dungeon.stage
+	local waited = stage and stage.take()
+	local rig = waited or Rig.new(look, dungeon.colors, scale)
 	rig.model.Parent = rigFolder
 	local m = { id = info.id, rig = rig, pos = info.pos, to = info.pos, hp = info.hp, max = info.max, scale = scale, boss = boss, kind = info.kind, elite = info.elite, face = Vector3.new(0, 0, 1) }
 	dungeon.mobs[info.id] = m
 	if boss then
 		dungeon.boss = m
-		Ui.bossBar(dungeon.bossName, m.hp, m.max, dungeon.bossColor)
-		Ui.toast("BOSS: " .. dungeon.bossName, dungeon.bossColor)
-		Fx.addShake(1)
-		if hero then
-			Fx.heroSound(hero.id, "summon")
+		local here = dungeon
+		local function fight()
+			if dungeon == here and here.boss == m then
+				Ui.bossBar(here.bossName, m.hp, m.max, here.bossColor)
+				Ui.toast("BOSS: " .. here.bossName, here.bossColor)
+			end
+		end
+		if waited then
+			-- появление: камера, имя, SKIP. Герой игрока в это время стоит, полоса босса придёт в конце
+			stage.play(m, info.intro or 1, { hero.id:upper(), hero.title:upper() }, function(skipped)
+				Ui.hide(false)
+				Dash.free()
+				if skipped then
+					C2S:FireServer("bossSkip")
+				end
+				fight()
+			end)
+			if Fx.Intro.active then
+				Ui.hide(true)
+				Dash.stop()
+				Dash.hold(info.intro or 1)
+			end
 		else
-			Fx.sound("roar")
+			fight()
+			Fx.addShake(1)
+			if hero then
+				Fx.heroSound(hero.id, "summon")
+			else
+				Fx.sound("roar")
+			end
 		end
 		if dungeon.wb then
 			rig:setCracks(dungeon.phase == 3 and Color3.fromRGB(255, 50, 40) or dungeon.colors[1])
@@ -746,9 +782,7 @@ local function addMob(info)
 	end
 	if FoeList[info.kind] then
 		Fx.Foes.arrive(m, dungeon.colors)
-	elseif boss and dungeon.prison then
-		dungeon.prison.free()
-	else
+	elseif not waited then
 		Fx.burst({ { a = info.pos + Vector3.new(0, 2, 0), r = 3 * math.min(info.scale, 3) } }, dungeon.colors, "smash")
 	end
 end
@@ -795,11 +829,15 @@ local function stepMobs(dt)
 	if not dungeon then
 		return
 	end
-	if dungeon.prison then
-		dungeon.prison.step(dt)
+	if dungeon.stage then
+		dungeon.stage.step(dt)
 	end
+	Fx.Intro.step(dt)
 	local root = rootOf(player)
 	for _, m in dungeon.mobs do
+		if m.stage then
+			continue -- появляется: его ведёт Intro
+		end
 		local old = m.pos
 		if m.fly then
 			-- рывок рисуем сами, плавно: сервер присылает место только 10 раз в секунду
@@ -841,8 +879,9 @@ local function clearDungeon()
 		for id in table.clone(dungeon.mobs) do
 			dropMob(id, false)
 		end
-		if dungeon.prison then
-			dungeon.prison.stop()
+		if dungeon.stage then
+			dungeon.stage.stop()
+			Ui.hide(false)
 		end
 		dungeon = nil
 		Ui.dungeon(false)
@@ -1020,9 +1059,9 @@ function on.dStart(info)
 		dungeon.colors = Heroes.Elements[hero.element]
 		dungeon.bossName = hero.id:upper() .. ", " .. hero.title
 		dungeon.bossColor = Heroes.Rarities[hero.rarity].color
-		-- в дальнем конце зала кристалл, в нём сам герой: сначала видно, за кем пришёл, потом с ним же и дерёшься
+		-- в дальнем конце зала помост, на нём ждёт сам герой: сначала видно, за кем пришёл, потом с ним же и дерёшься
 		local colors, center = dungeon.colors, info.center
-		dungeon.prison = Fx.Foes.prison(function()
+		dungeon.stage = Fx.Intro.hall(hero, colors, function()
 			for _, a in workspace.Arenas:GetChildren() do
 				local core = a:FindFirstChild("Prison") and a.Prison:FindFirstChild("Core")
 				if core and (core.CFrame.Position - center).Magnitude < 80 then
@@ -1030,11 +1069,11 @@ function on.dStart(info)
 				end
 			end
 			return nil
-		end, function()
-			local rig = Rig.new(hero.look, colors, (hero.size and 1.2 or 1) * 1.9)
+		end, function(scale)
+			local rig = Rig.new(hero.look, colors, scale)
 			rig.model.Parent = rigFolder
 			return rig
-		end, colors)
+		end)
 	else
 		dungeon.colors = { Color3.fromHex("1FC7B6"), Color3.fromHex("FF8A7A") }
 		dungeon.bossName = (info.name or "World Boss"):upper()
@@ -1055,8 +1094,8 @@ function on.dSpawn(info)
 end
 function on.dWave(i)
 	if dungeon then
-		if dungeon.prison and i.wave > 1 and not i.boss then
-			dungeon.prison.crack(i.wave)
+		if dungeon.stage and i.wave > 1 and not i.boss then
+			dungeon.stage.crack(i.wave)
 		end
 		Ui.dungeonWave(i)
 		Ui.dungeonHp(i.hp, i.max)
@@ -1329,7 +1368,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	Ui.setDrop(air)
 	-- кружок на земле: сюда придёт удар
-	local aimAt = root and not Ui.busy and not Fx.Scene.active and state.equipped and (dungeon or root.Position.Y < Config.SurfaceY + 30) and skillTarget(root) or nil
+	local aimAt = root and not Ui.busy and not watching() and state.equipped and (dungeon or root.Position.Y < Config.SurfaceY + 30) and skillTarget(root) or nil
 	Aim.show(aimAt, dungeon and dungeon.colors[2] or Color3.new(1, 1, 1), rigFolder)
 	for i = 1, #cds do
 		Ui.setCooldown(i, i == air and 0 or (cds[i] - os.clock()) / cdLen[i])

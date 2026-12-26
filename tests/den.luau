@@ -1,4 +1,4 @@
--- ДАНЖ ГЕРОЯ: сервер и клиент вместе. Каждый моб и его скилл, щит, лужа, лечение, бочонок, элита, волны; у босса рывок, серия, крик, упреждение; кристалл с героем.
+-- ДАНЖ ГЕРОЯ: сервер и клиент вместе. Каждый моб и его скилл, щит, лужа, лечение, бочонок, элита, волны; у босса рывок, серия, крик, упреждение; пока босс появляется, никто никого не бьёт (сами появления в tests/intro.luau).
 -- lune run tests/den.luau foes | boss [Герой]      TOUCH=1: телефон, NOMESH=1: без сеток
 local process = require("@lune/process")
 local E = require("./env"); E.seed = 5
@@ -76,7 +76,7 @@ if MODE == "foes" then
 	clear(); table.clear(log); lost = 0
 	m = made:spawnFoe("gunner", c + V3.new(0, 0, 6)); m.cd = 9; made:hurtMob(m, 1e9)
 	run(Foes.List.gunner.last - 0.3); local before = lost
-	run(0.6); check(string.format("dead rat leaves a keg: %.0f hp at %.2f s", lost, Foes.List.gunner.last), before == 0 and lost > 0)
+	run(0.6); check(string.format("dead gunner leaves a keg: %.0f hp at %.2f s", lost, Foes.List.gunner.last), before == 0 and lost > 0)
 	-- щит
 	clear()
 	m = made:spawnFoe("bulwark", c + V3.new(0, 0, 0)); m.cd = 9; stand(0, 9); run(2.5); m.pos = c
@@ -99,12 +99,12 @@ if MODE == "foes" then
 	run(6, function() return seen("dFoe", "surgeon") > 0 end); run(Foes.List.surgeon.wind + 0.6); m.cd = 99
 	local slow = hum.WalkSpeed
 	stand(26, 20); run(0.6)
-	check(string.format("ink pool slows: %.0f -> %.0f -> %.0f", full, slow, hum.WalkSpeed), math.abs(slow - full * Foes.List.surgeon.slow) < 0.1 and hum.WalkSpeed == full)
+	check(string.format("toxic pool slows: %.0f -> %.0f -> %.0f", full, slow, hum.WalkSpeed), math.abs(slow - full * Foes.List.surgeon.slow) < 0.1 and hum.WalkSpeed == full)
 	-- лечит других
 	local n = made:spawnFoe("saber", m.pos + V3.new(6, 0, 0)); n.cd, n.hp = 99, n.max * 0.3; m.healCd = 0.2; table.clear(log)
 	run(0.6)
-	check("jelly heals the others", n.hp > n.max * 0.3 and seen("dMend") > 0); run(1)
-	-- волны целиком: каждую убираем, растёт число мобов, кристалл цел
+	check("surgeon heals the others", n.hp > n.max * 0.3 and seen("dMend") > 0); run(1)
+	-- волны целиком: каждую убираем, растёт число мобов
 	clear(); made.wave, made.wait = 0, 0.1; table.clear(log)
 	for w = 1, 3 do
 		run(3, function() return next(made.mobs) ~= nil end)
@@ -118,8 +118,19 @@ else
 	made.wait = nil
 	made.wave = 3; made:nextWave(); stand(0, 8); run(0.5)
 	local b = made.boss
-	check("boss is out, the crystal is broken", b ~= nil and #made.arena.Prison:GetChildren() > 0 and made.arena.Prison.Core.Transparency == 1)
-	local hero = E.req(S.Heroes).ById[BOSS]
+	local len = Foes.Intro[BOSS]
+	check("boss comes out", b ~= nil and made:entering() and (b.pos - c - Foes.IntroAt).Magnitude < 1)
+	-- появление: босс неуязвим, не ходит и не бьёт, игрок отошёл
+	check("hero stands back", (root.CFrame.Position - b.pos).Magnitude > Foes.IntroFar - 1)
+	made:hurtMob(b, 100); made.hp = made.maxHp; made:hurtPlayer(50)
+	check("nobody is hurt in the entrance", b.hp == b.max and made.hp == made.maxHp)
+	local at = b.pos
+	run(len - 1); check("boss waits for the end of it", b.pos == at and seen("dCast") == 0 and seen("dFoe") == 0 and made:entering())
+	run(1); check(string.format("then the fight, %.1f s", len), not made:entering())
+	-- SKIP только укорачивает, и полсекунды защиты остаётся
+	made.intro = made.time + 3; made:skipIntro(); local left = made.intro - made.time
+	made:skipIntro(); check(string.format("skip leaves %.1f s", left), left <= 0.5 and made.intro - made.time <= 0.5)
+	made.intro = made.time + 0.2; made:skipIntro(); check("skip never makes it longer", made.intro - made.time <= 0.21); made.intro = nil
 	-- бежим по кругу: босс рвётся вперёд, бьёт сериями, крутит все скиллы
 	local kinds, a, aim, aimed = {}, 0, 0, 0
 	local n0 = 0

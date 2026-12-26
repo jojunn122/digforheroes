@@ -12,15 +12,15 @@ Dungeon.__index = Dungeon
 
 local ARENA = 104
 Dungeon.ARENA = ARENA -- поперечник круглого зала, нужен боту в tests/bot.luau
-Dungeon.CELL = Vector3.new(0, 0, -39) -- где стоит кристалл с героем (клиент ищет его по папке Prison)
 local TICK = 0.1
 
+local V3 = Vector3.new
 local function flat(v)
-	return Vector3.new(v.X, 0, v.Z)
+	return V3(v.X, 0, v.Z)
 end
 
--- ТЮРЬМА ГЕРОЯ: круглый затонувший зал. Пол кругами, вокруг колонны и рёбра свода, в дальнем конце на ступенях кристалл,
--- внутри него тот, кого ты освобождаешь (саму фигуру в кристалл ставит клиент). На боссе кристалл лопается
+-- ТЮРЬМА ГЕРОЯ: круглый затонувший зал. Пол кругами, вокруг колонны и рёбра свода, в дальнем конце помост на ступенях,
+-- на нём ждёт тот, кого ты освобождаешь (его самого и сцену вокруг ставит клиент: Intro). После волн он выходит биться
 local function buildArena(center, hero)
 	local el = Heroes.Elements[hero.element]
 	local rng = Random.new(hero.rarity * 31 + #hero.id)
@@ -135,31 +135,16 @@ local function buildArena(center, hero)
 		local p = detail(V(0.12, r * 2, r * 1.6), CF(center + V(math.cos(a) * q, 0.02, math.sin(a) * q)) * ANG(0, a, 0) * ANG(0, 0, math.pi / 2), dark:Lerp(Color3.fromHex("4F7FA8"), 0.4), Enum.Material.Glass, Enum.PartType.Cylinder)
 		p.Transparency, p.Reflectance = 0.35, 0.12
 	end
-	-- ступени и кристалл с героем: у дальней стены
-	local cell = center + Dungeon.CELL
+	-- ступени и помост: у дальней стены
+	local cell = center + Foes.Cell
 	for i, r in { 13, 10.5, 8 } do
 		detail(V(0.5, r * 2, r * 2), CF(cell + V(0, 0.25 * i - 0.1, 0)) * ANG(0, 0, math.pi / 2), i % 2 == 1 and pale or stone, Enum.Material.Marble, Enum.PartType.Cylinder)
 	end
+	-- место, где ждёт герой: метка для клиента. Сцену вокруг него (лёд, трон, печь...) строит client/Intro
 	local g = Instance.new("Folder")
 	g.Name = "Prison"
-	for i = 0, 6 do
-		-- один большой кристалл в середине и шесть вокруг
-		local a = i / 6 * math.pi * 2
-		local h = i == 0 and 16 or rng:NextNumber(5, 9)
-		local w = i == 0 and 7.6 or rng:NextNumber(2, 3.2)
-		local cf = i == 0 and CF(cell + V(0, h / 2 + 1.1, 0)) or CF(cell + V(math.cos(a) * 6, h / 2 - 0.4, math.sin(a) * 6)) * ANG(math.sin(a) * 0.35, a, -math.cos(a) * 0.35)
-		local p = detail(V(w, h, w), cf, i == 0 and el[1]:Lerp(el[2], 0.4) or el[1], Enum.Material.Glass)
-		p.Transparency, p.Name = i == 0 and 0.55 or 0.25, i == 0 and "Core" or "Shard"
-		p.Parent = g
-	end
-	-- цепи от кристалла к колоннам
-	for _, s in { -1, 1 } do
-		for k = 0, 1 do
-			local a, b = cell + V(s * 2.6, 9 - k * 4, 0), cell + V(s * 19, 17 - k * 7, 3)
-			local p = detail(V(0.35, 0.35, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), Color3.fromHex("5B5F70"), Enum.Material.Metal)
-			p.Name, p.Parent = "Chain", g
-		end
-	end
+	local core = detail(V(1, 1, 1), CF(cell + V(0, 0.9, 0)), el[1])
+	core.Name, core.Transparency, core.Parent = "Core", 1, g
 	g.Parent = f
 	f.Parent = workspace.Arenas
 	return f
@@ -187,14 +172,15 @@ function Dungeon:entry()
 	return CFrame.lookAt(self.center + Vector3.new(0, 4, 40), self.center + Vector3.new(0, 4, 0))
 end
 
-function Dungeon:spawnMob(kind, pos, hp, dmg, speed, scale, elite)
+-- intro: столько секунд босс появляется (клиент играет сцену)
+function Dungeon:spawnMob(kind, pos, hp, dmg, speed, scale, elite, intro)
 	local m = {
 		id = self.nextId, kind = kind, pos = pos, hp = hp, max = hp, dmg = dmg, speed = speed, scale = scale, elite = elite,
 		cd = 1 + self.rng:NextNumber(), dir = Vector3.new(0, 0, 1), alive = true, turn = 1,
 	}
 	self.nextId += 1
 	self.mobs[m.id] = m
-	self.o.send("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale, elite = elite })
+	self.o.send("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale, elite = elite, intro = intro })
 	return m
 end
 
@@ -226,7 +212,10 @@ function Dungeon:nextWave()
 	if boss then
 		local B = Foes.Boss
 		local hp = b * (easy and B.easyHp or B.hp) * (1 + B.hpRank * (rank - 1))
-		self.boss = self:spawnMob("boss", self.center + Vector3.new(0, 0, -36), hp, (easy and B.easyDmg or B.dmg + rank * B.dmgRank) * tough, (easy and B.easySpeed or B.speed + rank * B.perRank), 2.1 + rank * 0.08)
+		local at, len = self.center + Foes.IntroAt, Foes.Intro[self.hero.id] or Foes.IntroAny
+		self.intro = self.time + len
+		self:stepBack(at)
+		self.boss = self:spawnMob("boss", at, hp, (easy and B.easyDmg or B.dmg + rank * B.dmgRank) * tough, (easy and B.easySpeed or B.speed + rank * B.perRank), Foes.bossScale(rank), nil, len)
 		self.boss.cd, self.boss.dashCd, self.boss.flurryCd = 1.8, 2.5, 3
 		self.boss.phase, self.boss.orbit = 1, 1
 	else
@@ -238,13 +227,37 @@ function Dungeon:nextWave()
 	end
 end
 
+-- ПОЯВЛЕНИЕ БОССА: идёт ли оно ещё
+function Dungeon:entering()
+	return self.intro ~= nil and self.time < self.intro
+end
+-- клиент нажал SKIP. Этим можно только раньше начать бой, а полсекунды защиты остаются
+function Dungeon:skipIntro()
+	if self:entering() then
+		self.intro = math.min(self.intro, self.time + 0.5)
+	end
+end
+-- игрок стоит там, куда выйдет босс: отступает к середине зала, лицом к нему
+function Dungeon:stepBack(at)
+	local root = self:root()
+	if not root then
+		return
+	end
+	local d = flat(root.Position - at)
+	if d.Magnitude < Foes.IntroFar then
+		local p = at + V3(math.clamp(d.X, -8, 8), 0, Foes.IntroFar)
+		root.CFrame = CFrame.lookAt(V3(p.X, root.Position.Y, p.Z), V3(at.X, root.Position.Y, at.Z))
+		self.was = nil
+	end
+end
+
 function Dungeon:root()
 	local ch = self.o.player.Character
 	return ch and ch:FindFirstChild("HumanoidRootPart")
 end
 
 function Dungeon:hurtPlayer(dmg)
-	if self.done or self.hp <= 0 or os.clock() < (self.safeUntil or 0) then
+	if self.done or self.hp <= 0 or os.clock() < (self.safeUntil or 0) or self:entering() then
 		return
 	end
 	if self.o.guard and self.o.guard() then
@@ -275,7 +288,7 @@ function Dungeon:blocked(m)
 end
 
 function Dungeon:hurtMob(m, dmg)
-	if not m.alive or self.done then
+	if not m.alive or self.done or m == self.boss and self:entering() then
 		return
 	end
 	local crit = self.rng:NextNumber() < 0.1
@@ -816,13 +829,17 @@ function Dungeon:step(dt)
 	end
 	if self.wait then
 		self.wait -= step
+		-- у игрока ещё идёт его катсцена: босс ждёт, чтобы его выход было видно
+		if self.wait <= 0 and self.wave == self.waves and os.clock() < (self.safeUntil or 0) then
+			self.wait = TICK
+		end
 		if self.wait <= 0 then
 			self.wait = nil
 			self:nextWave()
 		end
 		return
 	end
-	if not root then
+	if not root or self:entering() then
 		return
 	end
 	local target = root.Position

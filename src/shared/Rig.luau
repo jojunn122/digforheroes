@@ -1940,6 +1940,9 @@ function Rig:dancerStep(dt, feet, speed)
 	local base = mix(idle, walk, self.riding and 0 or self.walkW)
 	-- прыжок, падение, приземление (Life.luau)
 	base = self:life(dt, feet, base)
+	if self.staged then
+		base = self.staged(self, ph) -- босс ждёт на помосте (Entrances)
+	end
 	-- удар по блоку: рука вперёд, поворот плеч
 	local hit = self.crewOn and 0 or math.sin(self.attack * math.pi)
 	local cast = self.cast < 1 and math.sin(self.cast * math.pi) or 0
@@ -2337,7 +2340,9 @@ require(script.Parent.MeshBody)(Rig, { chainStep = chainStep })
 require(script.Parent.Titan)(Rig, { add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
 require(script.Parent.Crew)(Rig, { bones = bones, add = add, chainStep = chainStep, K = K, DANCES = DANCES, Shapes = Shapes, sample = sample, mix = mix, Moves = Moves })
 require(script.Parent.Dances)(Rig, { K = K, DANCES = DANCES, Shapes = Shapes, Moves = Moves })
-require(script.Parent.Life)(Rig, { K = K, Moves = Moves, mix = mix })
+local life = { K = K, Moves = Moves, mix = mix }
+require(script.Parent.Life)(Rig, life)
+require(script.Parent.Entrances)(Rig, life)
 require(script.Parent.Beast)(Rig, { Moves = Moves, bones = bones })
 
 function Rig:destroy()

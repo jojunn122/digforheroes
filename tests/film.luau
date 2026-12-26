@@ -5,7 +5,7 @@
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев. Обе сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
 -- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes, иначе обычный экран, SIG=2: уровень именной реликвии).
 -- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=rifle,saber+ (кто выйдет, + элита),
--- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), HP=0.5 (сколько здоровья у босса), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
+-- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), HP=0.5 (сколько здоровья у босса), EYE=intro|stage|cell (появление босса его камерой, оно же сбоку, босс ждёт на помосте), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
 -- Рисует и собирает видео tools/film.py. Настройки через окружение: SKIN=1 (скин игрока R15), SKIN=6 (R6), NOMESH=1 (запасное тело), PICK=1 (с киркой), TOUCH=1 (телефон), FPS, EYE=side|show|front|close|tight|far (камера),
 -- VIEW=1280x720. В отличие от shot.luau тут видны частицы, ленты, свечение, цвет экрана и интерфейс.
 local fs, process, serde, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/serde"), require("@lune/roblox")
@@ -86,7 +86,7 @@ do
 	local FOES = { [PLAYER .. "Mesh"] = true }
 	for _, f in WHAT == "fight" and E.req(Sh.Foes).List or {} do FOES[f.mesh] = true end
 	do local q = List.ById[PLAYER]; if q and q.look.mesh then FOES[q.look.mesh] = true end end
-	Kit.load = function(name, ...) if name:sub(1, 2) == "Fx" or name == want or WHAT == "fight" and FOES[name] or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	Kit.load = function(name, ...) if name:sub(1, 2) == "Fx" or name == want or WHAT == "fight" and (FOES[name] or name == "StageMesh") or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -832,6 +832,14 @@ elseif WHAT == "fight" then
 	local walk, castAt, k = process.env.WALK, 2.5, 0
 	local lone
 	local cut
+	-- WAVE=4 EYE=intro: появление босса его же камерой, ноль времени: начало появления. EYE=stage: то же сбоку, чтобы судить позы. EYE=cell: босс ждёт на помосте
+	local INTRO = EYE == "intro" or EYE == "stage"
+	if INTRO then
+		for _ = 1, 1200 do if not Fx.Intro.playing() then tick(1 / 60) end end
+		assert(Fx.Intro.playing(), "no intro")
+	elseif EYE == "cell" then
+		for _ = 1, 60 do tick(1 / 60) end
+	end
 	run(T0 or 0, T1 or 10, function(t)
 		local p = root.CFrame.Position
 		if walk then
@@ -859,7 +867,10 @@ elseif WHAT == "fight" then
 		local mid, n = V3.new(0, 0, 0), 0
 		for _, m in made.mobs do mid += m.pos; n += 1 end
 		mid = n > 0 and mid / n or c
-		if EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 17, 46), c + V3.new(0, 6, -20)); cam.FieldOfView = 78
+		if INTRO and Fx.Intro.playing() then
+			if EYE == "stage" then local at = c + V3.new(0, 0, -30); cam.CFrame = CF.lookAt(at + V3.new(40, 13, 14), at + V3.new(0, 9, 0)); cam.FieldOfView = 50 end
+		elseif EYE == "cell" then local at = c + V3.new(0, 0, -39); cam.CFrame = CF.lookAt(at + V3.new(-9, 9, 30), at + V3.new(0, 9, 0)); cam.FieldOfView = 55
+		elseif EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 17, 46), c + V3.new(0, 6, -20)); cam.FieldOfView = 78
 		elseif EYE == "top" then cam.CFrame = CF.lookAt(c + V3.new(0, 44, 30), c + V3.new(0, 0, 2))
 		elseif EYE == "foe" then
 			-- сбоку: и моб, и игрок

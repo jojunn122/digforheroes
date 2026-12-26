@@ -1,6 +1,7 @@
 -- Быстро попасть в настоящий данж: прокопаться до первого входа и войти. Общее для film.luau, duel.luau и den.luau
 -- hero: кто в данже босс (таблица героя), opts.keep(o): поправить настройки данжа до его создания. Вернёт данж и его настройки
-return function(E, game, hero, keep)
+-- spot: копать не с середины, а в стороне (второй раз в той же шахте), сдвиг по x и z
+return function(E, game, hero, keep, spot)
 	local V3, CF = E.env.Vector3, E.CF
 	local Srv = game.ServerScriptService.Server
 	local Dungeon, Mine = E.req(Srv.Dungeon), E.req(Srv.Mine)
@@ -9,7 +10,7 @@ return function(E, game, hero, keep)
 	local new0, shapes0 = Dungeon.new, Mine.damageShapes
 	Dungeon.new = function(o) opts = o; if keep then keep(o) end; made = new0(o); return made end
 	Mine.damageShapes = function(self, ...) mine = self; return shapes0(self, ...) end
-	root.CFrame = CF.new(-150, 1004, -75) -- над делянкой
+	root.CFrame = CF.new(-150 + (spot and spot[1] or 0), 1004, -75 + (spot and spot[2] or 0)) -- над делянкой
 	for n = 0, 60 do
 		for _, c in mine and mine.cells or {} do
 			if not made and c and c.kind == "gate" then

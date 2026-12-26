@@ -12,6 +12,7 @@ T = [
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "mesh", "crew", "skin", "motion", "life", "sword", "beast", "light", "aim",
     "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",
+    *(f"intro {h}" for h in HEROES), "TOUCH=1 intro Brannok", "TOUCH=1 intro Hodrek", "NOMESH=1 intro Skarn", "NOMESH=1 intro Rukko", "NOMESH=1 intro Brannok", "NOMESH=1 intro Selka",
 ]
 args = sys.argv[1:]
 if "--bot" in args:

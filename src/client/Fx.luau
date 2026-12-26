@@ -384,7 +384,7 @@ Fx.Drop = Drop
 Fx.Gates = require(script.Parent.Gates)(Fx, tween) -- входы в данжи под землёй
 Fx.Ores = require(script.Parent.Ores)(Fx) -- находки в стенах шахты
 Fx.Charms = require(script.Parent.Charms)(Fx) -- пассивки именных реликвий
-Fx.Foes = require(script.Parent.FoesFx)(Fx, part, tween) -- мобы данжа, рывки босса, кристалл с героем
+Fx.Foes = require(script.Parent.FoesFx)(Fx, part, tween) -- мобы данжа, рывки босса
 local Bonfire = require(script.Parent.Bonfire)(Fx, part, tween, Blade)
 local Gale = require(script.Parent.Gale)(Fx, part, tween, Blade)
 local Magma = require(script.Parent.Magma)(Fx, part, tween, Blade)
@@ -397,6 +397,7 @@ local Mods = { quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm =
 Fx.Bonfire = Bonfire
 Fx.Magma = Magma
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
+Fx.Intro = require(script.Parent.Intro)(Fx, part) -- босс ждёт на помосте и выходит биться, у каждого своё появление
 require(script.Parent.Motion)(Fx) -- пыль из-под ног и толчки камеры в такт движению
 
 -- новый прицел игрока во время очереди (Thousand Pip Storm)

@@ -15,6 +15,7 @@ return function(Fx, part, lib)
 	end
 	local Swell = require(script.Parent.Swell)(Fx, kit, lib, part) -- земля ходит волнами
 	local Rift = require(script.Parent.Rift)(Fx, kit, lib, Swell) -- трещины в воздухе и в камне
+	Fx.Rift = Rift -- разбитый воздух нужен и появлению Hodrek (IntroActs)
 	local MODS = {
 		airbreak = require(script.Parent.Sky)(Fx, kit, lib, Swell, Rift),
 		maelstrom = require(script.Parent.Twister)(Fx, kit, lib, Swell, Rift),
