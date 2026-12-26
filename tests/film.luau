@@ -1020,7 +1020,7 @@ elseif WHAT == "aura" then
 	aura.stop()
 elseif WHAT == "boss" then
 	-- мировой босс Morrow на своей площади, удары ставит настоящий сервер (server/Morrow). SKILL=имя из Balance.MorrowSkills | enter | phase2 | phase3 | rage | die,
-	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close, иначе глазами игрока. Герой для film.py: morrow
+	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close, иначе глазами игрока (WALK: куда он идёт). enter и die снимает своя камера сцены. Герой для film.py: morrow
 	local Cr, Bal = Fx.Crimson, E.req(S.Balance)
 	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
 	local skill, at = process.env.SKILL or "cleave", tonumber(process.env.PHASE) or 1
@@ -1067,7 +1067,15 @@ elseif WHAT == "boss" then
 	Rig.loadMesh("MateMesh")
 	cam.FieldOfView = 70
 	-- пол вокруг виден с любой высоты, поэтому камера ставится каждый кадр до рисования
+	-- WALK="2:0,20;3:24,20": игрок ходит, секунда:x,z от середины площади
+	local path = {}
+	for t, x, z in (process.env.WALK or ""):gmatch("([%d.]+):([%-%d.]+),([%-%d.]+)") do table.insert(path, { tonumber(t), V3.new(tonumber(x), 0, tonumber(z)) }) end
+	local walked = 0
 	local function place()
+		for i, q in path do
+			local n = path[i + 1]
+			if walked >= q[1] and n and walked < n[1] then me = base + q[2]:Lerp(n[2], (walked - q[1]) / (n[1] - q[1])) end
+		end
 		local to = V3.new(wb.boss.pos.X, base.Y, wb.boss.pos.Z)
 		m.pos = m.pos:Lerp(to, 1 - math.exp(-12 / 60))
 		local way = V3.new(me.X - m.pos.X, 0, me.Z - m.pos.Z)
@@ -1098,7 +1106,7 @@ elseif WHAT == "boss" then
 	local entry = skill == "enter"
 	if entry then rig.model.Parent = ws end
 	Cr.phase(1, false, true)
-	Cr.enter(m)
+	Cr.enter(m, entry and Bal.WBById.morrow.intro or nil, function() end)
 	if not entry then
 		for _ = 1, 240 do place(); tick(1 / 60) end
 		local before = tonumber(skill:match("^phase(%d)")) and tonumber(skill:match("%d")) - 1 or skill == "rage" and 3 or math.min(at, 3)
@@ -1106,7 +1114,7 @@ elseif WHAT == "boss" then
 		for _ = 1, 120 do place(); tick(1 / 60) end
 		if skill:match("^phase") then Cr.phase(before + 1, false)
 		elseif skill == "rage" then Cr.phase(3, true)
-		elseif skill == "die" then rig:die(); Cr.fallen(m)
+		elseif skill == "die" then rig:die(); Cr.fallen(m, function() end)
 		elseif skill ~= "stand" then
 			for i, s in Bal.MorrowSkills do
 				if s.id == skill then
@@ -1117,7 +1125,14 @@ elseif WHAT == "boss" then
 			end
 		end
 	end
-	run(T0 or 0, T1 or 4, function() serve(1 / 60); Fx.Day.step(0, nil, Fx.glow or 0); place() end)
+	-- выход и смерть снимает их собственная камера (Intro.reel). EYE=...: смотреть со стороны
+	run(T0 or 0, T1 or 4, function(t)
+		walked = t
+		serve(1 / 60)
+		Fx.Day.step(0, nil, Fx.glow or 0)
+		place()
+		if EYE then Fx.Intro.active = false else Fx.Intro.step(1 / 60); cam.FieldOfView = 70 + (Fx.fov.scene or 0) end
+	end)
 	print("LEFT", Fx.Forms.busy())
 	Cr.stop()
 elseif WHAT == "scene" then

@@ -146,6 +146,36 @@ return function(Fx, part)
 	end
 
 	---------------------------------------------------------------------------
+	-- ЭКРАН СЦЕНЫ: камера, полосы, имя и SKIP. open в начале (вернёт, что было с камерой, и экран), close возвращает всё игроку
+	local function open(colors, words)
+		local cam, root = workspace.CurrentCamera, Intro.root and Intro.root()
+		local was = { type = cam.CameraType, cf = cam.CFrame, root = root and root.Position }
+		Intro.active = true
+		cam.CameraType = Enum.CameraType.Scriptable
+		local gui = Fx.Scene.screen()
+		gui.onSkip = Intro.skip
+		local c1, c2 = colors[1], colors[2]
+		gui.grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.5, c2:Lerp(c1, 0.35)), ColorSequenceKeypoint.new(1, c1) })
+		gui.title.Font, gui.stroke.Thickness, gui.title.MaxVisibleGraphemes = Enum.Font.Bangers, 5, -1
+		gui.sub.Font = Enum.Font.GothamBlack
+		gui.box.Position, gui.box.Size = UDim2.fromScale(0.5, 0.76), UDim2.fromScale(0.8, 0.19)
+		gui.stroke.Color, gui.sub.TextColor3, gui.line.BackgroundColor3 = c1:Lerp(BLACK, 0.82), WHITE, c1
+		gui.title.Text, gui.sub.Text = words[1], words[2]
+		gui.white.BackgroundTransparency, gui.box.Visible = 1, false
+		gui.g.Enabled = true
+		return was, gui
+	end
+	local function close(n)
+		Intro.active = false
+		n.gui.g.Enabled, n.gui.onSkip = false, nil
+		Fx.fov.scene = nil
+		local cam = workspace.CurrentCamera
+		local root = Intro.root and Intro.root()
+		cam.CameraType = n.cam.type
+		cam.CFrame = root and n.cam.root and n.cam.cf + (root.Position - n.cam.root) or n.cam.cf
+	end
+
+	---------------------------------------------------------------------------
 	-- СЦЕНА ОДНОГО ГЕРОЯ. arena(): зал с сервера, make(масштаб): сделать фигуру
 	function Intro.hall(hero, colors, arena, make)
 		local s = { hero = hero, colors = colors, t = 0, waves = 1, list = {}, temp = {}, waited = 0 }
@@ -260,9 +290,8 @@ return function(Fx, part)
 		function s.play(m, len, words, onEnd)
 			Intro.stop(true)
 			local cam = workspace.CurrentCamera
-			local root = Intro.root and Intro.root()
 			local see = not Fx.Scene.calm() and not Fx.Scene.active and cam ~= nil
-			now = { s = s, m = m, D = D, t = 0, len = len, onEnd = onEnd, words = words, cue = 1, see = see, cam = see and { type = cam.CameraType, cf = cam.CFrame, root = root and root.Position } or nil }
+			now = { s = s, m = m, D = D, t = 0, len = len, onEnd = onEnd, words = words, cue = 1, see = see }
 			s.t = 0
 			s.feet = s.feet or s.face(s.top)
 			m.stage = true
@@ -273,20 +302,8 @@ return function(Fx, part)
 			if not see then
 				return
 			end
-			Intro.active = true
-			cam.CameraType = Enum.CameraType.Scriptable
-			local gui = Fx.Scene.screen()
-			now.gui = gui
-			gui.onSkip = Intro.skip
-			local c1, c2 = colors[1], colors[2]
-			gui.grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.5, c2:Lerp(c1, 0.35)), ColorSequenceKeypoint.new(1, c1) })
-			gui.title.Font, gui.stroke.Thickness, gui.title.MaxVisibleGraphemes = Enum.Font.Bangers, 5, -1
-			gui.sub.Font = Enum.Font.GothamBlack
-			gui.box.Position, gui.box.Size = UDim2.fromScale(0.5, 0.76), UDim2.fromScale(0.8, 0.19)
-			gui.stroke.Color, gui.sub.TextColor3, gui.line.BackgroundColor3 = c1:Lerp(BLACK, 0.82), WHITE, c1
-			gui.title.Text, gui.sub.Text = words[1], words[2]
-			gui.white.BackgroundTransparency, gui.box.Visible = 1, false
-			gui.g.Enabled = true
+			now.cam, now.gui = open(colors, words)
+			local c1 = colors[1]
 			Fx.Cine.night(0.42, len - 0.5, c1:Lerp(BLACK, 0.86))
 			-- лампа сбоку от камеры: вокруг темно, а босса видно
 			local lamp = part(V(0.2, 0.2, 0.2), CF(s.top), WHITE, 1)
@@ -302,19 +319,36 @@ return function(Fx, part)
 	end
 
 	local ss = Forms.ss
+	-- СЦЕНА БЕЗ ДАНЖА: выход и смерть мирового босса (client/CrimsonShow). Фигуру и декорации ведёт сам хозяин, здесь только камера, имя и SKIP.
+	-- o: W(x, y, z) -> точка мира, keys (как cam у режиссёров), len, words = { имя, титул }, name = { с какой секунды, до какой }, colors, onEnd(пропущено).
+	-- Камеру брать нельзя (меньше движения, идёт катсцена игрока): вернёт false и сразу позовёт onEnd
+	function Intro.reel(o)
+		Intro.stop(true)
+		if Fx.Scene.calm() or Fx.Scene.active or not workspace.CurrentCamera then
+			o.onEnd(false)
+			return false
+		end
+		now = { reel = o, t = 0, len = o.len, onEnd = o.onEnd, see = true }
+		now.cam, now.gui = open(o.colors, o.words)
+		Intro.look(0)
+		return true
+	end
 	-- камера и надписи
 	function Intro.look(t)
 		local n = now
-		local s, D = n.s, n.D
-		local k = shot(D.cam, t)
+		local s, D, reel = n.s, n.D, n.reel
+		local k = shot(reel and reel.keys or D.cam, t)
 		local cam = workspace.CurrentCamera
 		if cam.CameraType ~= Enum.CameraType.Scriptable then
 			cam.CameraType = Enum.CameraType.Scriptable
 		end
-		cam.CFrame = CFrame.lookAt(s.W(k[2], k[3], k[4]), s.W(k[5], k[6], k[7]))
-		local chest = s.feet.Position + V(0, 4 * s.scale, 0)
-		local out = s.W(k[2], k[3], k[4]) - chest
-		n.lamp.CFrame = CF(chest + V(out.X, 0, out.Z).Unit * 9 + V(-3, 5, 0))
+		local W = (reel or s).W
+		cam.CFrame = CFrame.lookAt(W(k[2], k[3], k[4]), W(k[5], k[6], k[7]))
+		if n.lamp then
+			local chest = s.feet.Position + V(0, 4 * s.scale, 0)
+			local out = W(k[2], k[3], k[4]) - chest
+			n.lamp.CFrame = CF(chest + V(out.X, 0, out.Z).Unit * 9 + V(-3, 5, 0))
+		end
 		Fx.fov.scene = k[8] - 70
 		local gui = n.gui
 		local bars = ss(0, 0.3, t) * (1 - ss(n.len - 0.25, n.len, t))
@@ -322,7 +356,7 @@ return function(Fx, part)
 			b.Size = UDim2.fromScale(1, 0.11 * bars)
 		end
 		-- имя влетает большим и вбивается на место
-		local a, z = D.name, n.len - 0.1
+		local a, z = reel and reel.name[1] or D and D.name, reel and reel.name[2] or n.len - 0.1
 		local on = t > a and t < z
 		gui.box.Visible = on
 		if on then
@@ -345,6 +379,13 @@ return function(Fx, part)
 			return
 		end
 		now = nil
+		if n.reel then
+			close(n)
+			if not quiet then
+				n.onEnd(skipped)
+			end
+			return
+		end
 		local s, m = n.s, n.m
 		for _, h in s.temp do
 			Forms.give(h)
@@ -365,13 +406,7 @@ return function(Fx, part)
 			m.rig:waiting(false)
 		end
 		if n.see then
-			Intro.active = false
-			n.gui.g.Enabled, n.gui.onSkip = false, nil
-			Fx.fov.scene = nil
-			local cam = workspace.CurrentCamera
-			local root = Intro.root and Intro.root()
-			cam.CameraType = n.cam.type
-			cam.CFrame = root and n.cam.root and n.cam.cf + (root.Position - n.cam.root) or n.cam.cf
+			close(n)
 			Fx.Cine.dawn()
 		end
 		if n.onEnd and not quiet then
@@ -389,6 +424,13 @@ return function(Fx, part)
 		local n = now
 		if not n or dt <= 0 then
 			return
+		end
+		if n.reel then
+			n.t += dt
+			if n.t >= n.len then
+				return Intro.stop(false, false)
+			end
+			return Intro.look(n.t)
 		end
 		local s, D, m = n.s, n.D, n.m
 		if m.gone or m.rig.dead then

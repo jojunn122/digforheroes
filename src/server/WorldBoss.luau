@@ -301,11 +301,12 @@ function WB:checkWipe()
 	end
 end
 
-function WB:spawnMob(kind, pos, hp, scale, name)
+-- intro: столько секунд идёт сцена выхода. Кто войдёт позже, её не увидит (join её не шлёт)
+function WB:spawnMob(kind, pos, hp, scale, name, intro)
 	local m = { id = self.nextId, kind = kind, pos = pos, hp = hp, max = hp, scale = scale, name = name, alive = true, cd = 1, dir = Vector3.new(0, 0, 1) }
 	self.nextId += 1
 	self.mobs[m.id] = m
-	self:sendAll("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale, name = name })
+	self:sendAll("dSpawn", { id = m.id, kind = kind, pos = pos, hp = hp, max = hp, scale = scale, name = name, intro = intro })
 	return m
 end
 
@@ -317,9 +318,16 @@ function WB:spawnBoss()
 	end
 	self.peak = self:count()
 	local def = self.def
-	self.boss = self:spawnMob(def.kind, self.center + Vector3.new(0, 0, -B.Plaza * 0.45), self:fullHp(self.peak), def.scale, def.name)
+	self.boss = self:spawnMob(def.kind, self.center + Vector3.new(0, 0, -B.Plaza * 0.45), self:fullHp(self.peak), def.scale, def.name, def.intro)
 	self.boss.cd = 3
-	self.guardTill, self.shielded, self.last, self.since = nil, false, nil, 99
+	if def.intro then
+		-- выход со сценой: пока она идёт, его не ранить, и он никого не трогает
+		self.boss.busy, self.boss.cd = self.time + def.intro, 0.5
+		for key in self.players do
+			self:protect(key, def.intro + 0.5)
+		end
+	end
+	self.guardTill, self.shielded, self.last, self.since = def.intro and self.time + def.intro or nil, false, nil, 99
 	self.fightTime = 0
 	self.phase, self.rage = 1, false
 	self:sendAll("wbPhase", 1, false)
@@ -335,6 +343,7 @@ function WB:setPhase(phase, rage)
 		elseif rage then
 			self.since = 99
 		end
+		self.ultIn, self.hush = 0, nil
 	end
 end
 
@@ -666,15 +675,27 @@ function WB:think()
 	local SK, many = self.def.skills, self.def.count[phase]
 	local fight = self.fightId
 	local t = 0
+	-- удар ярости: первым в ней и потом раз в ultEvery ударов, всегда один, без связки
+	local ult
+	if self.rage and self.def.ult then
+		self.ultIn = (self.ultIn or 0) - 1
+		if self.ultIn < 0 then
+			for k, s in SK do
+				ult = s.id == self.def.ult and k or ult
+			end
+			count, self.ultIn = 1, self.def.ultEvery
+		end
+	end
 	for _ = 1, count do
 		local i
 		repeat
 			i = self.rng:NextInteger(1, many)
 			-- вторую свиту поверх живой не зовёт
 		until i ~= self.last and not (SK[i].id == "crew" and self.shielded) or many == 1
+		i = ult or i
 		-- главный скилл босса: первым в каждой фазе и не реже, чем раз в every ударов
 		self.since = (self.since or 0) + 1
-		if self.def.first and self.since > (self.def.every or 5) then
+		if self.def.first and not ult and self.since > (self.def.every or 5) then
 			for k = 1, many do
 				i = SK[k].id == self.def.first and k or i
 			end
@@ -697,6 +718,9 @@ function WB:think()
 	end
 	m.busy = self.time + t
 	m.cd = t + (self.rage and B.RageGap or B.Gap[phase])
+	if ult then
+		self.hush = self.time + t -- гром сверху в это время молчит: уворачиваться и так есть от чего
+	end
 end
 
 -------------------------------------------------------------------------------
@@ -730,7 +754,7 @@ function WB:win()
 	for key in self.players do
 		table.insert(keys, key)
 	end
-	self:later(B.Out, function()
+	self:later(self.def.out or B.Out, function()
 		if self.fightId ~= fight + 1 then
 			return
 		end
@@ -836,7 +860,7 @@ function WB:step(dt)
 		return
 	end
 	-- в ярости сверху всё время сыплются обломки
-	if self.rage then
+	if self.rage and self.time >= (self.hush or 0) then
 		self.debrisIn = (self.debrisIn or 0) - step
 		if self.debrisIn <= 0 then
 			self.debrisIn = B.RageDebris

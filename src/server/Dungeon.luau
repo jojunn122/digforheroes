@@ -877,9 +877,9 @@ function Dungeon:step(dt)
 				self:walk(m, dist, step)
 			end
 		end
-		-- мобы не слипаются
+		-- мобы не слипаются. Вжатого в пол соседи не сдвигают: он лежит, расходятся они
 		for _, n in self.mobs do
-			if n ~= m and not m.glide then
+			if n ~= m and not m.glide and self.time >= (m.pinned or 0) then
 				local gap = flat(m.pos - n.pos)
 				local want = (m.scale + n.scale) * 1.7
 				if gap.Magnitude < want and gap.Magnitude > 0.01 then

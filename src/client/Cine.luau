@@ -130,6 +130,10 @@ return function(Fx)
 	function Cine.night(k, sec, tint)
 		night = { till = os.clock() + sec, k = calm() and k * 0.5 or k, tint = tint or Color3.fromHex("110A26") }
 	end
+	-- насколько сейчас темно от удара: 0..1
+	function Cine.dark()
+		return dark
+	end
 	-- вернуть день сразу: мир сменился и сейчас поставит свой свет
 	function Cine.dawn()
 		Fx.Day.night(0)

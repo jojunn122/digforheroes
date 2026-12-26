@@ -452,6 +452,12 @@ function Fx.warn(shapes, delay)
 			tween(p, t, { Transparency = 0.5 }, Enum.EasingStyle.Linear)
 			Debris:AddItem(p, t)
 			for _, q in s.safe do
+				if q.b then
+					-- светлая полоса: разрез после Edge of the World
+					local mid = (q.a + q.b) / 2 + Vector3.new(0, 0.2, 0)
+					Debris:AddItem(part(Vector3.new(q.r * 2, 0.24, (q.b - q.a).Magnitude), CFrame.lookAt(mid, q.b + Vector3.new(0, 0.2, 0)), Color3.fromRGB(255, 236, 190), 0.35, nil, Enum.Material.SmoothPlastic), t)
+					continue
+				end
 				local c = part(Vector3.new(0.24, q.r * 2, q.r * 2), CFrame.new(q.a + Vector3.new(0, 0.2, 0)) * flat_, Color3.fromRGB(255, 236, 190), 0.25, Enum.PartType.Cylinder, Enum.Material.SmoothPlastic)
 				Debris:AddItem(c, t)
 			end

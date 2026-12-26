@@ -8,7 +8,7 @@ return function(Rig, tools)
 	local Moves = tools.Moves
 	local MOVE = {}
 	-- сколько длится смерть, секунды
-	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, crab = 0.95, mate = 0.9, colossus = 2.4, morrow = 3.4 }
+	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, crab = 0.95, mate = 0.9, colossus = 2.4, morrow = 9.8 }
 	-- кто топает: частота его шага
 	local STEP = { bulwark = 0.85, colossus = 0.7, morrow = 0.62 }
 	-- не солдаты: своё тело и свои движения
@@ -510,6 +510,41 @@ return function(Rig, tools)
 			{ 2.6, "slow", { lean = -0.28, y = 0.1, lL = 0.28, lR = -0.28, sL = 0.3, sR = 0.3, aR = 2.9, oR = 0.38, eR = 0.1, wp = -1.3, aL = 0.35, oL = 0.95, eL = 0.35, head = 0.5 } },
 		},
 	}
+	-- Edge of the World: собрал саблю у бедра, поднял двумя руками до неба и рухнул вперёд вместе с клинком
+	ACTS.edge = {
+		{ 0.13, "slow", { lean = 0.42, tw = -0.7, y = -0.5, lL = 0.75, kL = 1.1, lR = -0.45, kR = 0.5, aR = 0.5, oR = 0.5, eR = 1.0, wp = -2.3, aL = 0.9, oL = -0.3, eL = 0.9, head = -0.1 } },
+		{ 0.26, "over", { lean = -0.2, tw = 0, y = 0.08, lL = 0.36, lR = -0.36, sL = 0.3, sR = 0.3, aR = 2.95, oR = -0.12, eR = 0.15, wp = -1.37, aL = 2.95, oL = -0.3, eL = 0.15, head = 0.35 } },
+		{ 0.72, "slow", { lean = -0.28, tw = -0.1, y = 0.02, lL = 0.5, kL = 0.2, lR = -0.45, sL = 0.32, sR = 0.32, aR = 3.05, oR = -0.12, eR = 0.45, wp = -1.2, aL = 3.05, oL = -0.3, eL = 0.45, head = 0.3 } },
+		{ 0.88, "slow", { lean = -0.42, tw = -0.14, y = -0.08, lL = 0.66, kL = 0.5, lR = -0.5, sL = 0.3, sR = 0.3, aR = 3.1, oR = -0.12, eR = 0.6, wp = -1.35, aL = 3.1, oL = -0.3, eL = 0.3, head = 0.5 } },
+		{ 1, "snap", { lean = 0.82, tw = 0, y = -0.6, z = -0.7, lL = 1.0, kL = 1.35, lR = -0.85, kR = 0.45, aR = 1.05, oR = -0.18, eR = 0.05, wp = -0.72, aL = 1.1, oL = -0.42, eL = 0.1, head = 0.55 } },
+		{ 2.6, "hold", { lean = 0.78, tw = 0, y = -0.6, z = -0.7, lL = 1.0, kL = 1.35, lR = -0.85, kR = 0.45, aR = 1.0, oR = -0.18, eR = 0.05, wp = -0.76, aL = 1.05, oL = -0.42, eL = 0.1, head = 0.7 } },
+	}
+	-- выход: стоит на палубе с саблей на плече, прыгнул, рухнул на колено, встал, поднял голову и раскинул руки. Удар (1) это приземление
+	ACTS.enter = {
+		{ 0.05, "slow", { lean = -0.06, tw = 0.2, aR = 0.55, oR = 0.35, eR = 2.0, wp = 0.35, aL = 0.35, oL = 0.75, eL = 1.5, lL = 0.2, lR = -0.12, sL = 0.18, sR = 0.2, head = 0.05 } },
+		{ 0.6, "slow", { lean = -0.1, tw = 0.24, aR = 0.55, oR = 0.35, eR = 2.0, wp = 0.35, aL = 0.35, oL = 0.75, eL = 1.5, lL = 0.2, lR = -0.12, sL = 0.18, sR = 0.2, head = 0.1 } },
+		{ 0.67, "slow", { lean = 0.45, y = -0.5, lL = 0.8, kL = 1.25, lR = 0.35, kR = 0.6, aR = -0.4, oR = 0.6, eR = 0.5, wp = -1.2, aL = -0.6, oL = 0.6, eL = 0.4, head = 0.1 } },
+		{ 0.74, "snap", { lean = -0.12, y = 0.1, lL = -0.2, kL = 0.4, lR = -0.45, kR = 0.3, aR = 2.8, oR = 0.35, eR = 0.3, wp = -0.5, aL = 2.5, oL = 0.4, eL = 0.2, head = 0.4 } },
+		{ 0.95, "slow", { lean = 0.16, y = 0, lL = 0.95, kL = 1.5, lR = 0.5, kR = 0.7, aR = 3.05, oR = -0.05, eR = 0.9, wp = 0.2, aL = 2.9, oL = -0.3, eL = 0.9, head = -0.1 } },
+		{ 1, "snap", { lean = 0.62, y = -0.82, lL = 1.05, kL = 1.62, lR = -0.35, kR = 1.3, aR = 1.2, oR = 0.0, eR = 0.6, wp = -2.75, aL = 0.4, oL = 1.0, eL = 0.4, head = -0.4 } },
+		{ 1.7, "hold", { lean = 0.58, y = -0.8, lL = 1.05, kL = 1.6, lR = -0.35, kR = 1.28, aR = 1.2, oR = 0.0, eR = 0.6, wp = -2.75, aL = 0.35, oL = 0.9, eL = 0.5, head = -0.45 } },
+		{ 2.7, "slow", { lean = 0.02, y = -0.02, tw = 0.1, lL = 0.2, kL = 0.16, lR = -0.16, aR = 0.3, oR = 0.45, eR = 0.4, wp = -0.95, aL = 0.15, oL = 0.4, eL = 0.4, head = -0.16 } },
+		{ 3.15, "slow", { lean = 0.06, y = -0.04, tw = 0.14, lL = 0.22, kL = 0.2, lR = -0.18, aR = 0.36, oR = 0.45, eR = 0.45, wp = -0.98, aL = 0.15, oL = 0.4, eL = 0.4, head = 0.04 } },
+		{ 3.35, "snap", { lean = -0.3, y = 0.06, tw = -0.1, lL = 0.26, lR = -0.26, sL = 0.38, sR = 0.38, aR = 0.7, oR = 1.35, eR = 0.05, wp = -0.75, wy = -0.35, aL = 0.5, oL = 1.3, eL = 0.12, head = 0.34 } },
+		{ 5, "slow", { lean = -0.22, y = 0.02, tw = -0.08, lL = 0.26, lR = -0.26, sL = 0.38, sR = 0.38, aR = 0.62, oR = 1.22, eR = 0.12, wp = -0.8, wy = -0.35, aL = 0.42, oL = 1.16, eL = 0.2, head = 0.24 } },
+	}
+	-- смерть, время в секундах: удар пришёлся в грудь, шатается, опёрся на саблю, поднял её двумя руками и вогнал в палубу, стоит и смотрит в небо
+	ACTS.fallen = {
+		{ 0.14, "snap", { lean = -0.42, y = -0.16, z = 0.4, tw = -0.3, lL = 0.5, kL = 0.5, lR = -0.4, kR = 0.4, aR = 0.7, oR = 1.1, eR = 0.3, wp = -0.7, aL = 0.8, oL = 1.1, eL = 0.5, head = 0.5 } },
+		{ 0.55, "hold", { lean = -0.46, y = -0.2, z = 0.5, tw = -0.34, lL = 0.55, kL = 0.6, lR = -0.45, kR = 0.45, aR = 0.75, oR = 1.15, eR = 0.35, wp = -0.7, aL = 0.85, oL = 1.1, eL = 0.55, head = 0.55 } },
+		{ 1.0, "slow", { lean = 0.5, y = -0.42, z = 0.1, tw = 0.2, lL = 0.7, kL = 0.95, lR = -0.45, kR = 0.75, aR = 1.05, oR = 0.05, eR = 0.65, wp = -2.75, aL = 0.75, oL = -0.25, eL = 1.5, head = -0.35 } },
+		{ 2.2, "slow", { lean = 0.42, y = -0.36, z = 0.05, tw = 0.16, lL = 0.62, kL = 0.85, lR = -0.4, kR = 0.65, aR = 1.02, oR = 0.05, eR = 0.65, wp = -2.7, aL = 0.75, oL = -0.25, eL = 1.5, head = 0.12 } },
+		{ 2.8, "slow", { lean = -0.12, y = 0.06, lL = 0.24, lR = -0.24, sL = 0.26, sR = 0.26, aR = 1.5, oR = -0.3, eR = 0.9, wp = -3.95, aL = 0.3, oL = 0.75, eL = 0.6, tw = -0.1, head = 0.2 } },
+		{ 2.94, "snap", { lean = 0.2, y = -0.24, lL = 0.34, kL = 0.4, lR = -0.34, kR = 0.3, sL = 0.3, sR = 0.3, aR = 0.9, oR = -0.34, eR = 0.7, wp = -3.35, aL = -0.2, oL = 0.8, eL = 0.7, tw = -0.12, head = -0.1 } },
+		{ 3.3, "hold", { lean = 0.16, y = -0.2, lL = 0.32, kL = 0.36, lR = -0.32, kR = 0.26, sL = 0.3, sR = 0.3, aR = 0.92, oR = -0.34, eR = 0.72, wp = -3.32, aL = -0.15, oL = 0.7, eL = 0.65, tw = -0.12, head = 0 } },
+		{ 4.3, "slow", { lean = -0.05, y = 0, lL = 0.16, lR = -0.16, sL = 0.26, sR = 0.26, aR = 0.98, oR = -0.34, eR = 0.62, wp = -3.2, aL = 0.08, oL = 0.42, eL = 0.4, tw = -0.12, head = 0.34 } },
+		{ 30, "hold", { lean = -0.05, y = 0, lL = 0.16, lR = -0.16, sL = 0.26, sR = 0.26, aR = 0.98, oR = -0.34, eR = 0.62, wp = -3.2, aL = 0.08, oL = 0.42, eL = 0.4, tw = -0.12, head = 0.34 } },
+	}
 	local EASE = {
 		slow = function(k) return k * k * (3 - 2 * k) end,
 		snap = function(k) return 1 - (1 - k) ^ 4 end,
@@ -600,17 +635,17 @@ return function(Rig, tools)
 		P.lean -= 0.05 * hurt
 		P.head += 0.08 * hurt
 		if die then
-			-- пошатнулся, упал на колено, опёрся на саблю, голова опустилась. Ложиться король не стал: так и растаял на колене
-			local u, v = ss(0, 0.9, die), ss(1.6, 2.6, die)
-			P.y = -0.78 * u
-			P.lean = 0.42 * u + 0.16 * v + 0.05 * sin(die * 34) * (1 - ss(0.5, 1.3, die))
-			P.lL, P.kL, P.lR, P.kR = 1.0 * u, 1.6 * u, -0.3 * u, 1.25 * u
-			P.aR, P.oR, P.eR, P.wp, P.wy = 0.3 + 0.9 * u, 0.42 * (1 - u), 0.45 + 0.15 * u, -1.02 - 1.68 * u, 0
-			P.aL, P.eL, P.oL = 0.12 + 0.78 * u - 0.5 * v, 0.55 + 0.35 * u - 0.5 * v, 0.3 * (1 - u)
-			P.head = 0.3 * u * (1 - v) - 0.55 * v
+			-- смерть: его ведёт сцена (client/CrimsonShow). Пошатнулся, выпрямился, вогнал саблю в палубу и остался стоять
+			local Q = actPose(ACTS.fallen, die, 1, 99)
+			local k = ss(0, 0.1, die)
+			for f, v in Q do
+				P[f] += (v - P[f]) * k
+			end
+			P.lean += 0.05 * sin(die * 34) * (1 - ss(0.3, 1.1, die))
 		end
 		self.hopY = hop
-		body(self, feet * CF(0, hop, 0), P)
+		-- shift: где он стоит, пока идёт сцена выхода (на корабле, в прыжке), считая от своего места
+		body(self, feet * CF(0, hop, 0) * CF(self.shift or Vector3.zero), P)
 		self:spot("kneL", J.legL, ANG(-(P.kL or 0), 0, 0))
 		self:spot("kneR", J.legR, ANG(-(P.kR or 0), 0, 0))
 		self:spot("elbL", J.armL, ANG(P.eL or 0, 0, 0))
@@ -621,6 +656,11 @@ return function(Rig, tools)
 		tip[2] += (P.wy - tip[2]) * min(1, dt * 22)
 		self.tipS = tip
 		self:spot("sword", J.elbR, ANG(0, tip[2], 0) * ANG(tip[1], 0, P.wr or 0))
+		if self.bladeTo then
+			-- Edge of the World: сабля смотрит туда же, куда выросший из неё клинок
+			local at = J.sword.Position
+			J.sword = CFrame.lookAt(at, at + self.bladeTo, self.bladeUp)
+		end
 	end
 
 	function Rig:beastStep(dt, feet, speed)

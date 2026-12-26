@@ -192,6 +192,23 @@ function Morrow.cast(wb, s, target, tele)
 			hit(shapes, tele + i * s.lag, { act = i == 0, i = i + 1, many = true })
 		end
 		return tele + s.lag + 0.35
+	elseif id == "edge" then
+		-- удар ярости: клинок до неба падает по линии через всю площадь, потом рвутся обе половины. Цел только сам разрез: беги туда, куда уже ударило
+		local x = from - C
+		local along, off = x:Dot(dir), x - dir * x:Dot(dir)
+		local half = math.sqrt(math.max(0, (R + 6) ^ 2 - off:Dot(off)))
+		local back, front = from - dir * (half + along), from + dir * (half - along)
+		hit({ { a = from - dir * 4, b = front, r = s.r } }, s.tele, { act = true, back = back })
+		local fight = wb.fightId
+		wb:later(s.tele - 0.1, function()
+			if wb.fightId == fight and m.alive then
+				hit({ { a = C, r = R + 8, safe = { { a = back, b = front, r = s.scar } } } }, s.lag + 0.1, { rest = true, many = true }, s.restFrac, function(p)
+					local d = flat(p - from)
+					return (d - dir * d:Dot(dir)).Unit * 34 + V(0, 34, 0)
+				end)
+			end
+		end)
+		return s.tele + s.lag + 0.4
 	end
 	return tele
 end

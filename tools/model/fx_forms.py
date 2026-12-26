@@ -3033,6 +3033,31 @@ def galsail():
     add("galsail1", tris, "Fog", seg)
 
 
+# kingblade1: клинок до неба для Edge of the World: сабля вдоль +Y от 0 до 1, лезвием к -X, толстая, чтобы читалась и с ребра. kingrim1: горящая кромка
+# с редкими языками, шире и тоньше клинка: её видно с любой стороны
+def kingblade():
+    n = 26
+    rnd = random.Random(5)
+    tongue = [rnd.uniform(0.012, 0.03) if i % 3 == 1 else 0.004 for i in range(n + 1)]
+    bend = lambda u: -0.05 * sin(u * PI * 0.55) + 0.075 * u ** 3
+    wide = lambda u: (0.036 + 0.016 * sin(u * PI)) * min(1, (1 - u) * 5.5) ** 0.7
+    def body(front, back, thick):
+        rows = []
+        for i in range(n + 1):
+            u = i / n
+            y = u * (1 if front is None else 1.012)
+            w = max(0.0012, wide(u))
+            f, b = w + (front(i) if front else 0), w * 0.8 + back
+            t = max(0.0012, thick * min(1, (1 - u) * 4))
+            c = bend(u)
+            rows.append([(c - f, y, 0), (c + b * 0.35, y, -t), (c + b, y, 0), (c + b * 0.35, y, t)])
+        return skin(rows)
+    seg = lambda w, d, o: [(bend(i / 6) + o, i / 6, 0, bend((i + 1) / 6) + o, (i + 1) / 6, 0, w * (0.5 if i == 5 else 1), d) for i in range(6)]
+    add("kingblade1", body(None, 0, 0.026), simple=seg(0.085, 0.05, 0))
+    add("kingrim1", body(lambda i: tongue[i] + 0.008, 0.007, 0.012), simple=seg(0.03, 0.03, -0.045))
+
+
+kingblade()
 galleon()
 galsail()
-flush("FxKingMesh", "чёрная молния, режущая волна и галеон Morrow, the Crimson King")
+flush("FxKingMesh", "чёрная молния, режущая волна, клинок до неба и галеон Morrow, the Crimson King")

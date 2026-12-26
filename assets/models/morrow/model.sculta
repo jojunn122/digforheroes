@@ -71,7 +71,7 @@ elbL__ShirtL__roll = arm(roll())
 elbL__Skin__hand = arm(union([fist_palm(0.46), fist_fingers(0.46)]) | move(0, 0, 2.2))
 elbR__Skin__fore = pair(arm(fore()))
 elbR__ShirtL__roll = pair(arm(roll()))
-sword__Skin__hand = pair(arm(grip_fist(0.46) | move(0, 0, 2.2)))
+gripR__Skin__hand = pair(arm(grip_fist(0.46) | move(0, 0, 2.2)))
 
 # ---------- лицо: злой прищур, нос, оскал, усы вразлёт, щетина ----------
 head__Skin__skull = loft([(3.82, rb(0.44, 0.42, 0.17, -0.09)), (3.9, rb(0.57, 0.55, 0.19, -0.06)), (4.12, rb(0.63, 0.61, 0.2, -0.01)), (4.4, rb(0.62, 0.61, 0.22)), (4.9, rb(0.61, 0.6, 0.23)), (5.1, rb(0.5, 0.5, 0.22))], segs=12, exact=true)
@@ -114,20 +114,23 @@ coat__Coat__lapel_LR = coat_lapel()
 coat__Gold__lapelrim_LR = sweep(rect2d(0.06, 0.06), [(x, 0, z) for (x, z) in [(0.94, 4.23), (1.2, 3.96), (0.98, 3.92), (1.06, 3.75), (0.84, 3.61)]]) | move(0, -0.06, 0) | rot(0, 0, 10) | move(0.06, -0.56, 0)
 coat__Gold__loops_LR = union([sweep(circle2d(0.034, segs=4), [(x - 0.02, y - 0.05, z + 0.06), (x + 0.2, y + 0.02, z + 0.05), (x + 0.2, y + 0.02, z - 0.05), (x - 0.02, y - 0.05, z - 0.06)]) for (x, y, z) in [(1.86, -0.18, 3.45), (1.9, -0.06, 3.1)]])
 # низ: пять полос внахлёст, по ткани бежит волна
-_kb = [[(q[0], q[1], q[2], q[3], q[4], q[5] * 1.7) for q in b] for b in coat_bands]
+# полы расходятся колоколом: спереди их закрывают руки, а так красное видно по бокам с любой стороны
+def flare(z) = 1 + 0.17 * max(0, 3.1 - z)
+_cb = [[(q[0], q[1] * flare(q[4]), q[2] * (1 + 0.05 * max(0, 3.1 - q[4])), q[3], q[4], q[5]) for q in b] for b in coat_bands]
+_kb = [[(q[0], q[1], q[2], q[3], q[4], q[5] * 1.7) for q in b] for b in _cb]
 tail__Coat_Lining__band = drape_wave(_kb[0], 15, 0.005)
-tail__Gold__rim_LR = drape_edge(coat_bands[0], 0.1)
+tail__Gold__rim_LR = drape_edge(_cb[0], 0.1)
 tail2__Coat_Lining__band = drape_wave(_kb[1], 15, 0.005)
-tail2__Gold__rim_LR = drape_edge(coat_bands[1], 0.1)
-tail2__Gold__button_LR = coat_band_button(1)
+tail2__Gold__rim_LR = drape_edge(_cb[1], 0.1)
+tail2__Gold__button_LR = coat_band_button(1) | move(0.27, 0, 0)
 tail3__Coat_Lining__band = drape_wave(_kb[2], 15, 0.005)
-tail3__Gold__rim_LR = drape_edge(coat_bands[2], 0.1)
+tail3__Gold__rim_LR = drape_edge(_cb[2], 0.1)
 tail4__Coat_Lining__band = drape_wave(_kb[3], 15, 0.005)
-tail4__Gold__rim_LR = drape_edge(coat_bands[3], 0.1)
-tail4__Gold__button_LR = coat_band_button(3)
+tail4__Gold__rim_LR = drape_edge(_cb[3], 0.1)
+tail4__Gold__button_LR = coat_band_button(3) | move(0.66, 0, 0)
 tail5__Coat_Lining__band = drape_wave(_kb[4], 15, 0.005)
-tail5__Gold__rim_LR = drape_edge(coat_bands[4], 0.1)
-tail5__Gold__hem = sweep(rect2d(0.07, 0.1), [cp((2 * j / 14 - 1) * coat_bands[4][2][0], coat_bands[4][2][1] * wave_at(_kb[4][2], j, 15), coat_bands[4][2][2] * wave_at(_kb[4][2], j, 15), coat_bands[4][2][3], coat_bands[4][2][4] + 0.04) for j in range(15)])
+tail5__Gold__rim_LR = drape_edge(_cb[4], 0.1)
+tail5__Gold__hem = sweep(rect2d(0.07, 0.1), [cp((2 * j / 14 - 1) * _cb[4][2][0], _cb[4][2][1] * wave_at(_kb[4][2], j, 15), _cb[4][2][2] * wave_at(_kb[4][2], j, 15), _cb[4][2][3], _cb[4][2][4] + 0.04) for j in range(15)])
 # пустые рукава: три куска, обшлаг с золотым кантом, хлястик с пуговицей
 def sl(m) = m | move(1.94, 0.1, 3.84)
 def rims() = union([loft([(-2.0, bx(0.43, 0.46, 0.15, 0.09, 0.3)), (-1.93, bx(0.43, 0.46, 0.15, 0.09, 0.3))], segs=8, exact=true) | cut(loft([(-2.2, bx(0.38, 0.41, 0.13, 0.09, 0.3)), (-1.8, bx(0.38, 0.41, 0.12, 0.09, 0.29))], segs=8, exact=true)), loft([(-1.57, bx(0.385, 0.415, 0.14, 0.06, 0.24)), (-1.51, bx(0.375, 0.405, 0.14, 0.06, 0.24))], segs=8, exact=true)])

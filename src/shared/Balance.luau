@@ -340,6 +340,8 @@ B.MorrowSkills = {
 	{ id = "voyage", name = "Last Voyage", tele = 2.0, frac = 0.36, r = 15, push = 80, from = 3 }, -- галеон идёт через всю площадь
 	{ id = "fall", name = "Kingfall", tele = 1.9, frac = 0.34, r = 17, wave = 40, lag = 0.6, waveFrac = 0.18, from = 3 }, -- прыжок на игрока, потом кольцо
 	{ id = "cross", name = "Crossed Blades", tele = 1.5, frac = 0.24, r = 6, lag = 0.6, from = 3 },
+	-- удар ярости: клинок до неба разрубает площадь по линии r, через lag рвутся обе половины, цел только разрез (scar в каждую сторону)
+	{ id = "edge", name = "Edge of the World", tele = 3.4, frac = 0.5, r = 15, lag = 1.9, scar = 10, restFrac = 0.42, from = 4 },
 }
 -- какие боссы приходят через портал, по очереди. scale: рост в ростах героя, phases: названия фаз на экране, guard: сколько секунд
 -- он неуязвим, пока меняет фазу, shield: какая доля урона проходит, пока жива его команда
@@ -349,6 +351,8 @@ B.WBBosses = {
 		phases = { "I  THE CAPTAIN'S DUEL", "II  THE BLACK BLADE", "III  THE KING'S STORM" }, rageText = "NO QUARTER",
 		colors = { { "FF2A3C", "FFE0D2" }, { "FF4A16", "FFE6B8" }, { "DE0A38", "FFC8D2" }, { "FF0A1E", "FFFFFF" } }, -- по фазам, последние для ярости
 		guard = 2.8, push = 75, shield = 0.35, crewHp = 0.007, first = "aura", every = 5, -- first: с этого скилла начинается фаза, и не реже чем раз в every ударов
+		ult = "edge", ultEvery = 6, -- удар ярости: первым в ней и потом раз в столько ударов
+		intro = 6.8, out = 9.5, -- сцена выхода (его не ранить, он не бьёт) и сколько ждать после победы: там сцена смерти
 	},
 	{ id = "colossus", kind = "colossus", name = "Coral Colossus", short = "Coral Colossus", scale = B.WB.Scale, speed = B.WB.Speed, skills = B.WBSkills, hp = 1, element = "Water", count = B.WBPhaseSkills },
 }
@@ -396,6 +400,8 @@ function B.wbLong(s, tele, phase)
 		return tele + (#list - 1) * step
 	elseif s.id == "broadside" then
 		return tele + s.rows * s.step
+	elseif s.id == "edge" then
+		return s.tele + s.lag + 0.5
 	elseif s.id == "sky" then
 		return s.tele + 0.2
 	elseif s.id == "spiral" or s.id == "thunder" then

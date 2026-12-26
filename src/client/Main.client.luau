@@ -78,7 +78,7 @@ local function ambience()
 		Scenery.set(state.world)
 	end
 	local sky = dungeon and dungeon.wb and Fx.Crimson.live() and Fx.Crimson.sky() -- у Morrow небо темнеет с каждой фазой
-	local key = dungeon and "d" .. dungeon.bossName .. (sky and dungeon.phase .. tostring(dungeon.rage) or "") or state and "w" .. state.world
+	local key = dungeon and "d" .. dungeon.bossName .. (sky and tostring(sky) or "") or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
 	end
@@ -722,6 +722,32 @@ local function mobLook(kind, elite)
 	return { beast = kind, mesh = FoeList[kind].mesh, elite = elite }
 end
 
+-- СЦЕНА МИРОВОГО БОССА (выход и смерть Morrow): пока камера у неё, меню спрятано и герой стоит. afterScene: то, что покажем, когда она кончится
+local waiting = {}
+local function afterScene(fn)
+	if Fx.Intro.active then
+		table.insert(waiting, fn)
+	else
+		fn()
+	end
+end
+local function sceneOver()
+	Ui.hide(false)
+	Dash.free()
+	local list = waiting
+	waiting = {}
+	for _, fn in list do
+		fn()
+	end
+end
+local function sceneOn(on, len)
+	if on then
+		Ui.hide(true)
+		Dash.stop()
+		Dash.hold(len)
+	end
+end
+
 local function addMob(info)
 	local hero = dungeon.hero
 	local boss = info.kind == "boss" or info.kind == "colossus" or info.kind == "morrow"
@@ -770,12 +796,16 @@ local function addMob(info)
 				Dash.stop()
 				Dash.hold(info.intro or 1)
 			end
+		elseif info.kind == "morrow" then
+			-- выход с камерой, полоса босса придёт в конце
+			sceneOn(Fx.Crimson.enter(m, info.intro, function()
+				sceneOver()
+				fight()
+			end), info.intro)
+			return
 		else
 			fight()
 			Fx.addShake(1)
-			if info.kind == "morrow" then
-				return Fx.Crimson.enter(m)
-			end
 			if hero then
 				Fx.heroSound(hero.id, "summon")
 			else
@@ -825,7 +855,7 @@ local function dropMob(id, boom)
 		end
 		if boom then
 			if m.kind == "morrow" then
-				Fx.Crimson.fallen(m)
+				sceneOn(Fx.Crimson.fallen(m, sceneOver), Fx.Crimson.FallLen)
 			end
 			-- своя смерть: ещё немного видно, но в бою его уже нет
 			local left = m.rig:die()
@@ -912,6 +942,10 @@ local function clearDungeon()
 		if dungeon.stage then
 			dungeon.stage.stop()
 			Ui.hide(false)
+		end
+		if Fx.Intro.active then
+			Fx.Intro.stop(true)
+			sceneOver()
 		end
 		dungeon = nil
 		Fx.Crimson.stop()
@@ -1318,7 +1352,9 @@ function on.wbShield(on_)
 end
 function on.wbEnd(coins, share, survived, id)
 	Fx.sound("win")
-	Ui.toast((Balance.WBById[id or "colossus"].short:upper()) .. " DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
+	afterScene(function()
+		Ui.toast((Balance.WBById[id or "colossus"].short:upper()) .. " DEFEATED! +" .. fmt(coins) .. " coins (" .. share .. "% damage" .. (survived and ", survived!)" or ")"), "good")
+	end)
 end
 -- удар отбросил или подтянул игрока
 function on.push(v)

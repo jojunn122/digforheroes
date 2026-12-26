@@ -1,6 +1,6 @@
 -- Мировой босс Morrow, the Crimson King. Три части, их можно запускать одновременно (fx ещё и как на телефоне TOUCH=1 и без сеток NOMESH=1):
--- lune run tests/morrow.luau fx      рисунок: каждый скилл в каждой фазе, фазы, щит, смерть. Нет ошибок, на пике не больше деталей, чем можно, потом всё убрано
--- lune run tests/morrow.luau server  правила: воля короля открывает фазу, щит команды, безопасные лучи, волны туда и обратно, смена фазы
+-- lune run tests/morrow.luau fx      рисунок: выход и смерть с камерой и SKIP, каждый скилл в каждой фазе, фазы, щит. Нет ошибок, на пике не больше деталей, чем можно, потом всё убрано
+-- lune run tests/morrow.luau server  правила: воля короля открывает фазу, щит команды, безопасные лучи, волны туда и обратно, смена фазы, удар ярости
 -- lune run tests/morrow.luau live    настоящие клиент и сервер вместе: портал, выход босса, все фазы, ярость, победа, награда, выход с арены
 local process = require("@lune/process")
 local E = require("./env")
@@ -56,6 +56,7 @@ if MODE == "fx" then
 		E.now += dt
 		local due = {}
 		for i = #E.q, 1, -1 do if E.q[i].t <= E.now then table.insert(due, table.remove(E.q, i)) end end
+		table.sort(due, function(x, y) return x.t < y.t end) -- за долгий кадр копится много: по порядку, как в игре
 		for _, q in due do
 			local ok, err = coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n))
 			if not ok then bad += 1; print("ERR", err) end
@@ -63,6 +64,7 @@ if MODE == "fx" then
 		local cfs = rig:step(dt, CF.lookAt(m.pos, m.pos + m.face), 0)
 		for i, p in rig.parts do p.CFrame = cfs[i]; nan = nan or cfs[i].Position ~= cfs[i].Position end
 		Fx.step(dt)
+		Fx.Intro.step(dt)
 		E.stepTweens()
 	end
 	local wb
@@ -93,10 +95,53 @@ if MODE == "fx" then
 	local LIMIT = E.touch and 380 or 1100
 	Cr.begin(d)
 	Cr.phase(1, false, true)
-	Cr.enter(m)
-	go(4, true)
-	check("enter: peak " .. peak, peak <= LIMIT)
 	local B = E.req(S.Balance)
+	-- сцены: камера у них, конец зовут один раз, после него камера там же, где была
+	local ends, skipped = 0, nil
+	local function over(k) ends += 1; skipped = k end
+	local home = cam.CFrame
+	local function back() return (cam.CFrame.Position - home.Position).Magnitude < 0.01 and not Fx.Intro.active end
+	local DEF = B.WBById.morrow
+	local on = Cr.enter(m, DEF.intro, over)
+	tick(1 / 30)
+	check("enter: camera belongs to the scene, he comes from the ship", on and Fx.Intro.active and rig.shift ~= nil and rig.shift.Magnitude > 60)
+	go(DEF.intro - 0.4, true)
+	check("enter: he has landed, the scene still holds", ends == 0 and rig.shift == nil)
+	go(0.6)
+	check("enter: ends once before the boss may strike, camera is back, peak " .. peak, ends == 1 and not skipped and back() and peak <= LIMIT)
+	go(3)
+	Cr.enter(m, DEF.intro, over)
+	go(1)
+	Fx.Intro.skip()
+	tick(1 / 30)
+	check("enter: SKIP gives the camera back at once", ends == 2 and skipped == true and back())
+	go(8)
+	-- телефон подвис: один кадр длиной в секунду ровно на приземлении и на конце ульты
+	Cr.enter(m, DEF.intro, over)
+	go(2.6)
+	tick(1.2)
+	go(0.1)
+	check("a long freeze on landing does not leave him aside", rig.shift == nil)
+	go(8)
+	do
+		wb.phase, wb.rage = 3, true
+		Cr.phase(3, true)
+		go(4)
+		local edge
+		for i, s in B.MorrowSkills do edge = s.id == "edge" and i or edge end
+		wb:cast(edge, { pos = base + V3.new(0, 0, 20) }, B.MorrowSkills[edge].tele)
+		go(B.MorrowSkills[edge].tele + 0.1)
+		local held = rig.bladeTo ~= nil
+		tick(0.6)
+		go(0.2)
+		check("a freeze at the end of the ultimate gives the sabre back", held and rig.bladeTo == nil)
+		go(5)
+		wb.phase, wb.rage = 1, false
+		Cr.phase(1, false)
+		go(4)
+	end
+	ends = 2
+	check("late joiner sees no scene", Cr.enter(m, nil, over) == false and ends == 3)
 	for ph = 1, 4 do
 		wb.phase, wb.rage = math.min(3, ph), ph == 4
 		peak = 0
@@ -118,8 +163,14 @@ if MODE == "fx" then
 			check(string.format("%s in phase %d: peak %d, left %d", s.id, ph, peak, Fx.Forms.busy() - calm), peak <= LIMIT and Fx.Forms.busy() - calm < 14)
 		end
 	end
-	rig:die(); Cr.fallen(m)
-	go(5)
+	peak, ends = 0, 0
+	rig:die()
+	on = Cr.fallen(m, over)
+	go(2, true)
+	check("fallen: camera belongs to the scene", on and Fx.Intro.active and ends == 0)
+	go(Cr.FallLen - 1.8, true)
+	check("fallen: ends once, camera is back, sky is clear, peak " .. peak, ends == 1 and back() and peak <= LIMIT)
+	go(DEF.out - Cr.FallLen)
 	Cr.stop()
 	go(3)
 	local left = shown()
@@ -169,6 +220,64 @@ elseif MODE == "server" then
 		end
 		check("King's Will in phase " .. ph .. ": " .. #list .. " waves, each next to the last", fine)
 	end
+	-- удар ярости: им она открывается, потом он раз в ultEvery ударов
+	do
+		local def = B.WBById.morrow
+		wb.rage, wb.phase, wb.since, wb.ultIn = true, 3, 99, 0
+		local gaps, n = {}, 0
+		for i = 1, 40 do
+			casts, wb.pending, wb.mobs, wb.shielded = {}, {}, { wb.boss }, false
+			wb.boss.pos = C + V3.new(0, 0, -22)
+			wb:think()
+			for _ = 1, 400 do wb.serve(0.05) end
+			for _, c in casts do
+				if c.name == "Edge of the World" then table.insert(gaps, n); n = 0
+				elseif c.name ~= "" then n += 1 end
+			end
+		end
+		local least, longest = 99, 0
+		for i = 2, #gaps do least, longest = math.min(least, gaps[i]), math.max(longest, gaps[i]) end
+		check(string.format("rage opens with Edge of the World, then it comes back (skills between: %d to %d)", least, longest), gaps[1] == 0 and #gaps >= 5 and least >= def.ultEvery - 1)
+		wb.rage, wb.ultIn, wb.hush = false, nil, nil
+		for ph = 1, 3 do
+			wb.phase = ph
+			local seen = false
+			for _ = 1, 60 do
+				casts, wb.pending, wb.mobs, wb.shielded = {}, {}, { wb.boss }, false
+				wb:think()
+				for _ = 1, 300 do wb.serve(0.05) end
+				for _, c in casts do seen = seen or c.name == "Edge of the World" end
+			end
+			if seen then check("Edge of the World before rage, phase " .. ph, false) end
+		end
+		check("no Edge of the World before rage", true)
+		-- куда бы он ни бил, от первого удара уйдёт любой, а в разрез успеет добежать каждый, кто отошёл недалеко
+		local fine, far = true, 0
+		for _, at in { V3.new(0, 0, -22), V3.new(30, 0, 10), V3.new(-20, 0, 30) } do for _, aim in { V3.new(0, 0, 20), V3.new(40, 0, -10), V3.new(-35, 0, -20) } do
+			wb.phase, casts, wb.pending, wb.mobs = 3, {}, {}, { wb.boss }
+			wb.boss.pos = C + at
+			wb:cast(index.edge, { pos = C + aim }, B.MorrowSkills[index.edge].tele)
+			for _ = 1, 140 do wb.serve(0.05) end
+			local one, two = casts[1], casts[2]
+			if #casts ~= 2 then fine = false; continue end
+			local safe = two.shapes[1].safe
+			for x = -60, 60, 3 do for z = -60, 60, 3 do
+				local p = C + V3.new(x, 3, z)
+				if flat(p - C).Magnitude > B.WB.Plaza - 3 then continue end
+				-- сколько идти от места, где первый удар уже не достаёт, до безопасной полосы
+				if not Sh.hits(one.shapes, p, 0.8, true) and Sh.hits({ { a = one.shapes[1].a, b = one.shapes[1].b, r = one.shapes[1].r + 4 } }, p, 0.8, true) then
+					local d = 999
+					for i = 0, 40 do d = math.min(d, flat(p - safe[1].a:Lerp(safe[1].b, i / 40)).Magnitude - safe[1].r) end
+					far = math.max(far, d)
+				end
+				local axis = flat(p - safe[1].a:Lerp(safe[1].b, 0.5))
+				fine = fine and axis == axis
+			end end
+			local mid = safe[1].a:Lerp(safe[1].b, 0.5)
+			fine = fine and not Sh.hits(two.shapes, mid + V3.new(0, 3, 0), 0.8, true) and Sh.hits(one.shapes, C + aim + V3.new(0, 3, 0), 0.8, true)
+		end end
+		check(string.format("Edge of the World: two strikes, the cut is safe; %.0f studs back into it, %.0f possible in %.1f s", far, 16 * B.MorrowSkills[index.edge].lag, B.MorrowSkills[index.edge].lag), fine and far < 16 * B.MorrowSkills[index.edge].lag * 0.8)
+	end
 	-- лучи света
 	local list = cast("sky", 2)
 	local sh = list[1].shapes
@@ -176,7 +285,7 @@ elseif MODE == "server" then
 	-- у каждого скилла рядом есть куда уйти: до каждого удара от места, где игрок пережил прошлый
 	for _, s in B.MorrowSkills do
 		if s.id == "crew" then continue end
-		for ph = s.from, 3 do
+		for ph = math.min(3, s.from), 3 do
 			local all = cast(s.id, ph)
 			local hit = 0
 			for _, c in all do
@@ -243,7 +352,12 @@ else
 	run(1)
 	check("portal lets in, the client knows who comes", saw("dStart") and saw("dStart").a.boss == "morrow" and Fx.Crimson.live())
 	boss.hurt = function() end -- здесь смотрим картинку, а не уклонение
-	run(7)
+	run(4)
+	local hp = boss.boss and boss.boss.hp
+	boss:hurtMob(E.player, boss.boss, 1e5)
+	check("arrival scene: camera is taken, nobody can be hurt", Fx.Intro.active and boss.boss.hp == hp and saw("dCast") == nil and saw("dSpawn").a.intro == B.WBById.morrow.intro)
+	run(8)
+	check("arrival is over: camera is back", not Fx.Intro.active)
 	check("boss is here: King's Will", boss.boss ~= nil and saw("dCast") ~= nil)
 	for ph, frac in { 0.69, 0.39 } do
 		boss.boss.hp = boss.boss.max * frac
@@ -252,7 +366,9 @@ else
 	end
 	boss.boss.hp = boss.boss.max * 0.14
 	run(10)
-	check("rage", boss.rage and saw("wbPhase").b == true)
+	local ult = false
+	for _, q in log do ult = ult or q.k == "dCast" and q.d == "king_edge" end
+	check("rage opens with his ultimate", boss.rage and saw("wbPhase").b == true and ult)
 	local coins = p.coins
 	boss.guardTill = nil
 	local id = boss.boss
@@ -261,7 +377,10 @@ else
 	boss:hurtMob(E.player, id, 1e12)
 	run(2)
 	check("win: reward and name (" .. tostring(saw("wbEnd") and saw("wbEnd").d) .. ")", p.coins > coins and saw("wbEnd").d == "morrow")
-	run(B.WB.Out + 4)
+	check("death scene: camera is taken", Fx.Intro.active)
+	run(B.WBById.morrow.out - 2.4)
+	check("death scene is over before the arena lets go", not Fx.Intro.active and E.player:GetAttribute("InBoss") == true)
+	run(4)
 	check("left the arena, effects stopped", not Fx.Crimson.live() and E.player:GetAttribute("InBoss") ~= true)
 	check("next boss is Coral Colossus", B.WBBosses[boss.turn].id == "colossus")
 end

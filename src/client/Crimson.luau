@@ -1,7 +1,7 @@
 -- MORROW, THE CRIMSON KING: рисунок его скиллов, фаз, щита, выхода и смерти. Скиллы и урон считает server/Morrow, поза в shared/Beast (Rig:act).
 -- Правило силы: чёрная молния с горящим краем (thorn) и режущая волна сабли (slash). Чёрная середина, край цвета фазы, никакого призрачного огня.
 -- Корабль, матросы и сабля настоящие. Фазы меняют край: алый, огненный, фиолетовый, в ярости малиновый с белым.
--- begin(d) при входе на арену, enter(m) босс вышел, cast(m, kind, shapes, tele, o) каждый dCast, phase, shield, fallen, step каждый кадр, stop в конце.
+-- begin(d) при входе на арену, enter(m, intro, onEnd) босс вышел, cast(m, kind, shapes, tele, o) каждый dCast, phase, shield, fallen(m, onEnd), step каждый кадр, stop в конце. Сцены выхода и смерти и удар ярости лежат в CrimsonShow.
 local Debris = game:GetService("Debris")
 local Balance = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Balance)
 
@@ -46,7 +46,7 @@ return function(Fx, part, kit)
 	-- событие по часам кадров. Бой кончился: не случится
 	local function when(t, fn)
 		local s = S
-		Forms.act(t + 1, {}, function(now)
+		Forms.act(1e9, {}, function(now) -- сработает и после долгого подвисания, сам убирается, как только сработал
 			if now >= t then
 				if S == s then
 					fn()
@@ -131,6 +131,7 @@ return function(Fx, part, kit)
 	local function spike(pos, h, life, o)
 		o = o or {}
 		local lean = o.lean or rng:NextNumber(-0.35, 0.35)
+		h *= 0.2 + 0.8 * ss(8, 26, (eye() - pos).Magnitude) -- у самой камеры шип закрыл бы весь экран
 		thorn(life, function(t, k)
 			local g = over(min(1, t / 0.1)) * (1 - 0.3 * ss(0.6, 1, k))
 			return CF(pos - V(0, h * 0.08, 0)) * toCam(pos) * ANG(0, 0, lean), V(h * (o.fat or 1.15), h * g, h * 0.5)
@@ -251,7 +252,7 @@ return function(Fx, part, kit)
 		Light.ripple(CF(pos + V(0, 0.9, 0)), r0, r1, 1.6, P.glow, life, { wait = o.wait })
 	end
 	-- РАЗЛОМ от a до b: рваная чёрная щель, внутри цвет фазы, по краям встают плиты, из щели бьют шипы.
-	-- o: run (за сколько добежит), life, thin (без плит, реже), tall
+	-- o: run (за сколько добежит), life, thin (без плит, реже), tall, flat (без шипов), color (чем горит)
 	local function fissure(a, b, w, o)
 		local d = flat(b - a)
 		local len = d.Magnitude
@@ -272,7 +273,7 @@ return function(Fx, part, kit)
 			local fat = w * rng:NextNumber(2.4, 3.1) * (1 - 0.3 * i / n)
 			thorn(life, function(t)
 				return lie, V(fat, long * min(1, t / 0.08), 2)
-			end, { wait = wait, still = true })
+			end, { wait = wait, still = true, color = o.color })
 			if not (LOW or o.thin) then
 				for s = -1, 1, 2 do
 					if rng:NextNumber() < 0.75 then
@@ -280,7 +281,9 @@ return function(Fx, part, kit)
 					end
 				end
 			end
-			spike(p0 + e * rng:NextNumber(0.3, 0.7), w * rng:NextNumber(1.2, 2.1) * (o.tall or 1), rng:NextNumber(0.35, 0.6), { wait = wait + 0.02 })
+			if not o.flat then
+				spike(p0 + e * rng:NextNumber(0.3, 0.7), w * rng:NextNumber(1.2, 2.1) * (o.tall or 1), rng:NextNumber(0.35, 0.6), { wait = wait + 0.02 })
+			end
 			p0 = p1
 		end
 	end
@@ -580,7 +583,7 @@ return function(Fx, part, kit)
 			local k = S.rage and 4 or S.phase
 			m.rig:perform("aura", tele, nil, last + 0.4)
 			sound("w5", m.pos)
-			Cine.night(k == 4 and 0.46 or 0.54, last + 0.45, P.night) -- гуще нельзя: в темноте не видно ни его, ни красных зон
+			Cine.night(k > 2 and 0.32 or 0.54, last + 0.45, P.night) -- гуще нельзя: в темноте не видно ни его, ни красных зон. С третьей фазы небо и так чёрное
 			S.press = clock + last
 			-- купол воли: раздувается на каждый толчок
 			local dome, hoop = part(Vector3.one, HIDE, P.glow, 0.5, Enum.PartType.Ball, FIELD), Light.hoop("solid", { bright = 1.8 })
@@ -631,15 +634,17 @@ return function(Fx, part, kit)
 					end)
 				end
 			end
-			-- разряды бегут от сабли по полу
-			local z = LOW and 6 or 16 + 4 * k
+			-- разряды от сабли по полу: редкие. Силу показывают камни, купол и волна, а не молнии (просьба владельца)
+			local z = LOW and 2 or 4 + k // 2
 			for i = 1, z do
-				local a, r, wait = i * 2.4, rng:NextNumber(9, 16), tele * (0.2 + 0.75 * i / z)
-				local e = V(cos(a), 0, sin(a))
-				spike(g + e * r, rng:NextNumber(9, 16), 0.3, { wait = wait })
-				if i % 2 == 0 then
-					zap(g + e * 5 + V(0, 1.5, 0), g + e * (r + 14 + 14 * i / z) + V(0, 1.2, 0), 2.6, 0.22, { wait = wait })
-				end
+				local a = i * 2.4
+				spike(g + V(cos(a), 0, sin(a)) * rng:NextNumber(9, 15), rng:NextNumber(8, 13), 0.3, { wait = tele * (0.3 + 0.6 * i / z) })
+			end
+			-- пол под ним проседает: плиты встают кольцом и держатся всю волю
+			local q = LOW and 6 or 13
+			for i = 1, q do
+				local a = i / q * TAU
+				slab(g + V(cos(a), 0, sin(a)) * rng:NextNumber(12, 15), ANG(0, -a, 0), rng:NextNumber(3.5, 6), rng:NextNumber(0.25, 0.5), last - 0.2, tele * (0.3 + 0.5 * (i % 4) / 4))
 			end
 		end
 		when(tele - 0.02, function()
@@ -652,33 +657,30 @@ return function(Fx, part, kit)
 			wave(g, from, to, 13 + 1.5 * min(o.i, 4) + k, 0.6)
 			S.kick = 1
 			if not dead(m) then
-				-- толчок уходит и в небо: чёрная молния из него самого и венец молний по краю площади
-				local top = blade(m, 0.9)
-				zap(top, top + V(rng:NextNumber(-22, 22), 95, rng:NextNumber(-22, 22)), 6 + k, 0.5)
+				-- толчок уходит и в небо: одна чёрная молния из него самого, и то не на каждой волне
+				if o.i % 2 == 1 then
+					local top = blade(m, 0.9)
+					zap(top, top + V(rng:NextNumber(-22, 22), 95, rng:NextNumber(-22, 22)), 6 + k, 0.5)
+				end
 				Light.flare(chest(m), 46, P.glow, 0.25)
-				local far = LOW and 2 or 3 + k
-				for i = 1, far do
-					local a = i / far * TAU + o.i * 0.8 + rng:NextNumber(-0.2, 0.2)
-					strike(S.d.center + V(cos(a), 0, sin(a)) * (R + rng:NextNumber(12, 40)) - V(0, 5, 0), rng:NextNumber(6, 9 + k), 0.45, { wait = rng:NextNumber(0, 0.2) })
-				end
-				-- в небе над площадью бегут разветвлённые разряды
-				for _ = 1, LOW and 2 or 5 do
-					local p = S.d.center + V(rng:NextNumber(-50, 50), 78, rng:NextNumber(-70, 30))
-					zap(p, p + V(rng:NextNumber(-50, 50), rng:NextNumber(-10, 6), rng:NextNumber(-30, 30)), 5, 0.4, { wait = rng:NextNumber(0, 0.25) })
-				end
 			end
 			if o.i == 1 then
-				boom(g, sh.r, 1.1, { rocks = 10, tall = 0.6, spikes = 6 })
+				boom(g, sh.r, 1.1, { rocks = 14, tall = 0.6 })
 			end
-			local n = LOW and 5 or 9 + k
+			-- за волной подпрыгивают плиты пола, второе тонкое кольцо догоняет первое
+			Light.ripple(CF(g + V(0, 5, 0)), from, to, 0.9, P.core, 0.7, { wait = 0.06 })
+			local n = LOW and 5 or 12
 			for i = 1, n do
 				local a = i / n * TAU + o.i
 				local e = V(cos(a), 0, sin(a))
-				local side = ANG(0, rng:NextNumber(-0.2, 0.2), 0):VectorToWorldSpace(e)
-				zap(g + e * inner * 0.8 + V(0, 2, 0), g + side * sh.r * rng:NextNumber(0.88, 1) + V(0, 1.5, 0), 3.4, 0.36, { wait = rng:NextNumber(0, 0.08) })
-				local p = g + e * (inner + (sh.r - inner) * rng:NextNumber(0.4, 0.95))
-				if flat(p - S.d.center).Magnitude < R then
-					spike(p, rng:NextNumber(8, 13 + k), 0.45, { wait = 0.1, lean = 0 })
+				local r = inner + (sh.r - inner) * rng:NextNumber(0.35, 0.9)
+				local p = g + e * r
+				if flat(p - S.d.center).Magnitude < R - 1 then
+					local late = 0.36 * (o.back and sh.r - r or r - inner) / max(1, sh.r - inner)
+					slab(p, ANG(0, -a, 0), rng:NextNumber(4, 7), (o.back and 1 or -1) * rng:NextNumber(0.5, 0.9), 0.7, late)
+					if i % 4 == 0 then
+						spike(p, rng:NextNumber(8, 11 + k), 0.4, { wait = late, lean = 0 })
+					end
 				end
 			end
 			feel(eye(), 0.45 + 0.08 * k)
@@ -746,7 +748,7 @@ return function(Fx, part, kit)
 		local C, safe = shapes[1].a, shapes[1].safe
 		local own = S
 		load(m, 20, tele)
-		Cine.night(0.68, tele + 0.4, P.night)
+		Cine.night(S.phase > 2 and 0.48 or 0.68, tele + 0.4, P.night)
 		-- над площадью бегут чёрные разряды, чем ближе удар, тем гуще
 		for i = 1, LOW and 8 or 24 do
 			when(tele * (0.12 + 0.8 * i / (LOW and 8 or 24)), function()
@@ -1004,13 +1006,13 @@ return function(Fx, part, kit)
 		sound("roar", m.pos)
 		pillar(g, 22 * k, 150, 0.9)
 		wave(g, 8, 52 * k, 14, 0.85)
-		boom(g, 17 * k, 1.5, { rocks = 14, tall = 1.3, spikes = 9 })
+		boom(g, 17 * k, 1.5, { rocks = 14, tall = 1.3, spikes = 4 })
 		for i = 1, 3 do
 			Light.ripple(CF(g + V(0, 6 + i * 9, 0)), 6, 46 * k, 1.5, i == 2 and P.core or P.glow, 0.8, { wait = i * 0.09 })
 		end
-		local n = LOW and 4 or 9
+		local n = LOW and 2 or 4
 		for i = 1, n do
-			local a = i / n * TAU
+			local a = i / n * TAU + 0.5
 			strike(g + V(cos(a), 0, sin(a)) * rng:NextNumber(16, 26) * k, rng:NextNumber(4, 7), 0.5, { wait = 0.07 * i })
 			zap(chest(m), g + V(cos(a), 0, sin(a)) * 34 * k, 3.4, 0.4, { wait = 0.05 * i })
 		end
@@ -1071,56 +1073,49 @@ return function(Fx, part, kit)
 		end)
 	end
 
-	-- босс вышел: удар молнии, стоит на колене с саблей в палубе, встал и заревел
-	function Crimson.enter(m)
+	-- Большие сцены (client/CrimsonShow): удар ярости, выход и смерть. onEnd: сцена кончилась, управление снова у игрока. Вернёт true, если камера у сцены
+	local Show = require(script.Parent.CrimsonShow)(Fx, part, kit, {
+		form = form, when = when, zap = zap, strike = strike, spike = spike, boom = boom, wave = wave, pillar = pillar, fissure = fissure, rocks = rocks, slab = slab, feel = feel,
+		sound = sound, blade = blade, chest = chest, embers = embers, charge = charge, ship = ship, roar = roar, dead = dead,
+		hilt = function(m)
+			return point(m, "sword", V(0, -0.3, -0.5))
+		end,
+		fight = function()
+			return S
+		end,
+		paint = function()
+			return P
+		end,
+		press = function(t)
+			S.press = clock + t
+		end,
+		sky = function()
+			if Crimson.onSky then
+				Crimson.onSky()
+			end
+		end,
+	})
+	CAST.edge = Show.edge
+	Crimson.FallLen = Show.FallLen
+	-- o.intro нет: игрок вошёл посреди боя, босс уже стоит
+	function Crimson.enter(m, intro, onEnd)
 		if not S then
-			return
+			return false
 		end
 		S.m = m
 		paint(m)
-		m.rig:perform("phase", 1.3)
-		local g = V(m.pos.X, S.d.center.Y, m.pos.Z)
-		for i = 1, LOW and 2 or 5 do
-			strike(g + V(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)), 9, 0.5, { wait = 0.04 * i })
+		if intro then
+			return Show.enter(m, onEnd)
 		end
-		pillar(g, 18, 140, 0.8)
-		boom(g, 20, 1.4, { rocks = 12, spikes = 9 })
-		charge(m, function()
-			return blade(m, 0.4)
-		end, 20, 1.3)
-		sound("summon", m.pos)
-		when(1.3, function()
-			if not dead(m) then
-				roar(m, 1)
-			end
-		end)
+		onEnd(false)
+		return false
 	end
-	-- погиб: опёрся на саблю и опустился на колено, молнии гаснут, последний удар в небо
-	function Crimson.fallen(m)
+	function Crimson.fallen(m, onEnd)
 		if not S then
-			return
+			return false
 		end
-		local g = V(m.pos.X, S.d.center.Y, m.pos.Z)
 		Crimson.shield(false)
-		sound("fallen", m.pos)
-		for i = 1, 4 do
-			when(0.25 * i, function()
-				local p = g + V(rng:NextNumber(-9, 9), rng:NextNumber(14, 34), rng:NextNumber(-9, 9))
-				Light.flare(p, 26, P.glow, 0.3)
-				zap(p, g + V(rng:NextNumber(-16, 16), 0, rng:NextNumber(-16, 16)), 3, 0.3)
-			end)
-		end
-		when(2.3, function()
-			sound("s10", g, 0.8)
-			boom(g, 18, 1.4, { rocks = 10, tall = 1.2, spikes = 9 })
-			for i = 1, LOW and 3 or 7 do
-				zap(g + V(0, 4, 0), g + V(rng:NextNumber(-30, 30), 110, rng:NextNumber(-30, 30)), 6, 0.6, { wait = 0.05 * i })
-			end
-			for i = 1, 3 do
-				Light.ripple(CF(g + V(0, 2 * i, 0)), 6, 60, 0.9, P.glow, 1.1, { wait = 0.12 * i })
-			end
-			embers(g + V(0, 10, 0), 60, 40, 2.4, 1.8)
-		end)
+		return Show.fallen(m, onEnd)
 	end
 
 	---------------------------------------------------------------------------
@@ -1184,6 +1179,8 @@ return function(Fx, part, kit)
 				S.lamp = part(Vector3.one * 0.2, HIDE, WHITE, 1)
 				S.bulb = Instance.new("PointLight")
 				S.bulb.Range, S.bulb.Parent = Fx.LAMP_FAR, S.lamp
+				S.moon = S.bulb:Clone() -- второй огонь только на время удара: день гаснет, а шинель остаётся красной
+				S.moon.Parent = S.lamp
 				S.heart = Light.line("glow", { bright = 1.3, z = 1 })
 				S.spark = 0
 			end
@@ -1192,16 +1189,18 @@ return function(Fx, part, kit)
 			-- и стоит со стороны камеры, чтобы лицо и плащ было видно любому игроку
 			local see = flat(eye() - m.pos)
 			S.lamp.CFrame = CF(chest(m):Lerp(a, 0.25) + (see.Magnitude > 1 and see.Unit or V(0, 0, 1)) * 14)
-			S.bulb.Color, S.bulb.Brightness = P.glow:Lerp(P.core, 0.45), Fx.lux(1.9 + 0.5 * sin(clock * 9) * sin(clock * 23) + 2.6 * (S.hard or 0))
+			-- свет почти белый: под красным шинель, кожа и золото сливаются в бурое
+			S.bulb.Color, S.bulb.Brightness = P.glow:Lerp(P.core, 0.85), Fx.lux(2.5 + 0.5 * sin(clock * 9) * sin(clock * 23) + 2.6 * (S.hard or 0))
+			S.moon.Color, S.moon.Brightness = WHITE, Fx.lux(2.6 * Cine.dark())
 			Light.put(S.heart, a, b, 5.5, 3.5, P.glow, 0.62, 0.5)
 			S.spark -= dt
 			if S.spark <= 0 then
 				local k = S.rage and 4 or S.phase
-				S.spark = (LOW and 0.34 or 0.13) / (0.7 + 0.3 * k)
+				S.spark = (LOW and 0.6 or 0.3) / (0.7 + 0.3 * k)
 				local t = rng:NextNumber(0.1, 0.9)
 				local p, d = blade(m, t), rng:NextUnitVector()
 				zap(p, p + d * rng:NextNumber(6, 8 + 3 * k), 1.1 + 0.35 * k, rng:NextNumber(0.12, 0.2))
-				if k > 1 and rng:NextNumber() < 0.2 + 0.08 * k then
+				if k > 1 and rng:NextNumber() < 0.12 + 0.05 * k then
 					local g = V(m.pos.X, S.d.center.Y, m.pos.Z)
 					local q = rng:NextNumber(0, TAU)
 					spike(g + V(cos(q), 0, sin(q)) * rng:NextNumber(7, 12 + 3 * k), rng:NextNumber(5, 7 + 3 * k), 0.28)
@@ -1213,7 +1212,7 @@ return function(Fx, part, kit)
 			S.lamp, S.heart = nil, nil
 			-- воля ушла: камни падают
 			for _, q in S.stones or {} do
-				Forms.fling("cobble1", q.p, V(0, 0, 0), q.s, INK, { mat = SMOOTH, floor = S.d.center.Y + 0.4 })
+				Forms.fling("cobble1", q.p, V(0, 0, 0), q.s, S.rock or INK, { mat = SMOOTH, floor = S.d.center.Y + 0.4 })
 				Forms.give(q.h)
 			end
 			S.stones = nil
@@ -1222,10 +1221,11 @@ return function(Fx, part, kit)
 		S.kick = max(0, (S.kick or 0) - dt * 1.8)
 		if live then
 			local k = S.rage and 4 or S.phase
-			local want = LOW and 2 + 2 * k or 2 + 6 * k
+			local want = S.late and 0 or LOW and 2 + 2 * k or 2 + 6 * k
 			S.stones = S.stones or {}
 			if #S.stones ~= want then
 				local color, mat = kit.stuff(V(m.pos.X, S.d.center.Y, m.pos.Z))
+				S.rock = color:Lerp(INK, 0.35)
 				while #S.stones < want do
 					local i = #S.stones + 1
 					table.insert(S.stones, { h = form("cobble" .. i % 3 + 1, color:Lerp(INK, 0.35), mat), t = 0, a = i * 2.4, r = rng:NextNumber(11, 21), y = rng:NextNumber(0.12, 1), s = rng:NextNumber(1.6, 3.8), w = rng:NextNumber(0.18, 0.42) })
@@ -1292,7 +1292,7 @@ return function(Fx, part, kit)
 			end
 		end
 		-- третья фаза: гроза над палубой, далёкие молнии бьют за стеной и по краю
-		if S.storm then
+		if S.storm and live then
 			S.storm -= dt
 			if S.storm <= 0 then
 				S.storm = LOW and 1.4 or 0.6
@@ -1342,7 +1342,11 @@ return function(Fx, part, kit)
 		{ clock = 0, sun = 1, ambient = hex("7E5862"), haze = hex("560812"), density = 0.44, thick = 9 },
 		{ clock = 0, sun = 1, ambient = hex("865054"), haze = hex("4C040A"), density = 0.46, thick = 9.5 },
 	}
+	local CLEAR = { clock = 16.6, sun = 2, ambient = hex("A89A92"), haze = hex("F0B070"), density = 0.26, thick = 2.5 }
 	function Crimson.sky()
+		if S and S.clear then
+			return CLEAR -- король пал: гроза разошлась
+		end
 		return SKY[S and (S.rage and 4 or S.phase) or 1]
 	end
 	function Crimson.live()
