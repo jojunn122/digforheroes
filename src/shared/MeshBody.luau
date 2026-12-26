@@ -194,6 +194,7 @@ return function(Rig, tools)
 		for _, f in self.follows do
 			local of, spot = G[f.of] or J[f.of], f.at
 			if self.bare and f.fit then
+				J.clothed = true -- Avatar у R6 чуть выдвигает поднятую руку из-под ткани
 				spot = spot * Vector3.new(1.1, 1.03, 1.12) + (f.arm and f.turn and Vector3.new(math.sign(f.at.X) * 0.06, 0.12, 0) or Vector3.zero)
 			end
 			if f.own or f.link then

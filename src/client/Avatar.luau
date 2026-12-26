@@ -69,7 +69,7 @@ return function()
 		local P = J.bend or {}
 		local out = {}
 		-- присел: корень ниже земли, значит колени согнуты настолько же
-		local low = (feet:Inverse() * J.root).Position.Y
+		local low = (feet:Inverse() * J.root).Position.Y + (J.sunk or 0)
 		local upright = J.root.UpVector.Y > 0.7
 		local bend = upright and low < -0.02 and math.acos(math.clamp(1 + low / LEG, -0.2, 1)) or 0
 		local pelvis = b.r6 and J.torso or J.root
@@ -110,6 +110,11 @@ return function()
 				else
 					turn = CF()
 				end
+				if J.clothed and (r == "armL" or r == "armR") then
+					-- на плечах шинель: плечо скина это брусок, поднятое оно углом протыкало бы ткань сзади. Выдвигаем его вперёд
+					local up = math.clamp((1 - turn.UpVector.Y) * 1.3, 0, 1)
+					turn = CF(b.r6 and turn.UpVector * -0.4 * up + Vector3.new(0, 0, -0.12 * up) or Vector3.new(0, 0, -0.2 * up)) * turn
+				end
 				t = o.c0.Rotation:Inverse() * turn * o.c1.Rotation
 			end
 			out[o] = t
@@ -117,7 +122,7 @@ return function()
 		return out
 	end
 
-	-- каждый кадр после анимаций Roblox (RunService.Stepped). lift: на сколько герой поднят скалой
+	-- каждый кадр после анимаций Roblox (RunService.Stepped).
 	function Avatar.pose(b, rig, dt, feet)
 		local J = rig.frames
 		local up, down = rig:acting()

@@ -1,5 +1,6 @@
 -- Герои с телом из 15 частей (look.crew): модель, запасное тело, стойка, бег, ЛКМ, все скиллы, оружие в руке.
 -- Каждый проверяется на своей модели и на скине игрока R15 и R6: lune run tests/crew.luau [Герой]
+-- all.py гоняет героев отдельно, по одному на ядро, а общее (ЛКМ у всех разные, ступни Hodrek) отдельно: lune run tests/crew.luau common
 -- Физики и настоящих анимаций Roblox тут нет: скин стоит в позе, которую посчитал Avatar.
 local process = require("@lune/process")
 local E = require("./env")
@@ -65,6 +66,8 @@ for _, hero in Heroes.List do
 			local function step(speed)
 				pos += V3.new(0, 0, -speed / 60)
 				local feet = CF.new(pos)
+				-- в Molten Crawl он уходит под землю: ступни меряем оттуда, где он стоит
+				local sunk = rig.sunk or 0
 				local cfs = rig:step(1 / 60, feet, speed)
 				assert(#cfs == #rig.parts, "a part has no place")
 				for i, c in cfs do
@@ -76,7 +79,7 @@ for _, hero in Heroes.List do
 				end
 				if skin then Fx.Avatar.place(skin, rig.frames, feet) end
 				local J = rig.frames
-				low = math.min(low, J.footL.Position.Y - pos.Y, J.footR.Position.Y - pos.Y)
+				low = math.min(low, J.footL.Position.Y - pos.Y + sunk, J.footR.Position.Y - pos.Y + sunk)
 				bend = math.max(bend, math.acos(math.clamp(J.armR.UpVector:Dot(J.foreR.UpVector), -1, 1)))
 				-- рукоять лежит в настоящей кисти
 				for _, side in { "L", "R" } do
@@ -108,10 +111,6 @@ for _, hero in Heroes.List do
 							step(speed)
 							drawn = drawn or i == 5 and (rig.grip.L or rig.grip.R or false)
 							lamp = lamp or seen_("lantern")
-							if i == 5 and speed == 0 and form == "mesh" and not skin then
-								local P = rig.lastP
-								jabs[hero.id] = string.format("%.1f %.1f %.1f %.1f %.1f", P.aR, P.aL, P.lR, P.xR or 0, P.wpR or 0)
-							end
 						end
 					end
 				end
@@ -121,7 +120,7 @@ for _, hero in Heroes.List do
 					local o = pos + V3.new(0, 3, 0)
 					local shapes = Shapes.make(sk.kind, sk.radius, o, o + V3.new(0, -3, -14), E.Random.new(3), sk.len, sk)
 					local wind = Shapes.delay(sk.kind)
-					if Shapes.Anim[sk.kind] == "stretch" then Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) else Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true) end
+					Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i, true)
 					assert(rig.dancing, "no pose for " .. sk.kind)
 					local stop = rig.dancing.stop
 					local lit = false
@@ -129,6 +128,7 @@ for _, hero in Heroes.List do
 					-- фонарь Skarn виден только в Lantern Wail
 					assert(lit == (sk.kind == "wail"), "wrong lantern in " .. sk.kind)
 					assert(rig:acting() == 0 and not rig.dancing, sk.kind .. " never ends")
+					assert(not rig.sunk, sk.kind .. ": the hero stayed under the ground")
 				end
 			end)
 			if not ok then print("  ", why) end
@@ -141,8 +141,26 @@ for _, hero in Heroes.List do
 	end
 	Kit.kits[mesh] = kit
 end
--- Hodrek собран иначе (Titan), но ступни и у него смотрят вперёд
-if not ONLY then
+if not ONLY or ONLY == "common" then
+	-- ЛКМ: поза четвёртого удара стоя у каждого своя
+	for _, hero in Heroes.List do
+		if not hero.look.crew then continue end
+		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+		local feet = CF.new(0, 1000, 0)
+		for _ = 1, 60 do rig:step(1 / 60, feet, 0) end
+		for _ = 1, 4 do
+			rig:punch()
+			for i = 1, 17 do
+				rig:step(1 / 60, feet, 0)
+				if i == 5 then
+					local P = rig.lastP
+					jabs[hero.id] = string.format("%.1f %.1f %.1f %.1f %.1f", P.aR, P.aL, P.lR, P.xR or 0, P.wpR or 0)
+				end
+			end
+		end
+		rig:destroy()
+	end
+	-- Hodrek собран иначе (Titan), но ступни и у него смотрят вперёд
 	for _, hero in Heroes.List do
 		if hero.id ~= "Hodrek" then continue end
 		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1.7)
@@ -154,6 +172,9 @@ if not ONLY then
 end
 local same
 for a, x in jabs do for b, y in jabs do if a ~= b and x == y then same = a .. " and " .. b end end end
+local seenJabs = 0
+for _ in jabs do seenJabs += 1 end
+if not ONLY or ONLY == "common" then check(seenJabs .. " heroes measured in LMB", seenJabs == 8) end
 check("every hero has his own LMB" .. (same and ", but the same: " .. same or ""), same == nil)
 for e in E.errors do bad += 1; print("ERR", e) end
 print("crew test " .. (bad == 0 and "PASS" or "FAIL"))

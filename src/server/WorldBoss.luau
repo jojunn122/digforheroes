@@ -415,6 +415,10 @@ function WB:skill(key, shapes, dmg, tally)
 		if to then
 			m.pos = to
 		end
+		local hold = m.alive and SkillShapes.pin(shapes, m, self.boss)
+		if hold then
+			m.busy = math.max(m.busy or 0, self.time + hold)
+		end
 	end
 end
 

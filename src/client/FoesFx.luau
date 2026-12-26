@@ -35,7 +35,7 @@ return function(Fx, part, tween)
 		for i = 1, LOW and math.ceil(n * 0.45) or n do
 			local a = rng:NextNumber(0, 6.28)
 			local d = V(math.cos(a), 0, math.sin(a))
-			Forms.fling("rock" .. rng:NextInteger(1, 3), at + d * r * rng:NextNumber(0.3, 0.9) + V(0, 0.5, 0), d * rng:NextNumber(6, 14) + V(0, rng:NextNumber(0.6, 1) * power, 0), rng:NextNumber(0.5, 1.3), color:Lerp(BLACK, rng:NextNumber(0, 0.35)), { floor = at.Y + 0.2, life = rng:NextNumber(0.7, 1.1), g = 90 })
+			Forms.fling("cobble" .. rng:NextInteger(1, 3), at + d * r * rng:NextNumber(0.3, 0.9) + V(0, 0.5, 0), d * rng:NextNumber(6, 14) + V(0, rng:NextNumber(0.6, 1) * power, 0), rng:NextNumber(0.5, 1.3), color:Lerp(BLACK, rng:NextNumber(0, 0.35)), { floor = at.Y + 0.2, life = rng:NextNumber(0.7, 1.1), g = 90 })
 		end
 	end
 	local function dust(at, n, r, color, size)

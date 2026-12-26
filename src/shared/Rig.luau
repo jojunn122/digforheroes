@@ -1449,7 +1449,7 @@ function Rig:setBare()
 end
 -- идёт ли сейчас поза: upper = руки и корпус, lower = ноги. Если нет, у скина играет обычная анимация Roblox
 function Rig:acting()
-	if self.dancing or self.swing or self.riding or (self.fadeOut or 1) < 1 then
+	if self.dancing or self.swing or (self.fadeOut or 1) < 1 then
 		return 1, self.dancing and self.dancing.keys.legs and 1 - (self.walkW or 0) or 1
 	end
 	if self.jab then
@@ -1807,7 +1807,7 @@ function DANCES.moonfall(w)
 	return keys
 end
 
--- kind: bonfire | cyclone | suns | slag | crawl | rain | forge | needles | shoal | skerry | skerrydrop | moonfall | airbreak | maelstrom | tremor | tsunami, wind: замах, dir: куда смотреть, e: см. DANCES
+-- kind: bonfire | cyclone | suns | slag | crawl | rain | forge | needles | shoal | leaden | moonfall | airbreak | maelstrom | tremor | tsunami, wind: замах, dir: куда смотреть, e: см. DANCES
 function Rig:dance(kind, wind, dir, e)
 	local make = DANCES[kind]
 	if not make or not self.dancerOn then
@@ -1915,7 +1915,7 @@ function Rig:dancerStep(dt, feet, speed)
 		idle = { y = 0.03 * math.sin(ph) - 0.06, lean = 0.1 + 0.03 * math.sin(ph), head = -0.05, aL = 0.15, aR = 0.1, oL = 0.3, oR = 0.24, sL = 0.16, sR = 0.16, tw = 0.04 * math.sin(ph * 0.5) }
 	end
 	if self.tidalOn then
-		-- спокойная стойка: спина прямая, одна рука за спиной, чуть парит на вдохе. На скале ноги шире и колени мягкие
+		-- спокойная стойка: спина прямая, одна рука за спиной, чуть парит на вдохе.
 		idle = { y = 0.05 * math.sin(ph) + 0.02, lean = -0.05, head = 0.02 * math.sin(ph * 0.7), aL = -0.35, oL = 0.16, aR = 0.12 + 0.05 * math.sin(ph), oR = 0.24, sL = 0.08, sR = 0.08, tw = 0.05 * math.sin(ph * 0.5) }
 	end
 	if self.titanOn then
@@ -1923,21 +1923,13 @@ function Rig:dancerStep(dt, feet, speed)
 	elseif self.crewOn then
 		idle = self:crewIdle(ph)
 	end
-	if self.riding and self.crewOn then
-		-- летит на пласте земли, обе ладони на трости
-		idle = Rig.onCane({ y = -0.06 + 0.03 * math.sin(ph * 1.1), roll = 0.03 * math.sin(ph * 1.4), lean = 0.06 + 0.02 * math.sin(ph) })
-	elseif self.riding then
-		local r = 0.06 * math.sin(ph * 1.4)
-		idle = { y = -0.22 + 0.06 * math.sin(ph * 1.1), lean = 0.12 + r * 0.5, tw = -0.55, roll = r, head = -0.05, aL = 0.75 + r, oL = 0.85, aR = -0.45 - r, oR = 0.75, lL = 0.32, lR = -0.32, sL = 0.3, sR = 0.3, eL = 0.4, eR = 0.35, heat = 0.7 }
-	end
 	local walk = { y = math.abs(math.cos(ph)) * 0.18, lean = 0.16, lL = sw * 0.8, lR = -sw * 0.8, aL = -sw * 0.75, aR = sw * 0.75, oL = 0.15, oR = 0.15, tw = 0.1 * sw }
 	if self.titanOn then
 		walk = self:titanWalk(ph, sw)
 	elseif self.crewOn then
 		walk = self:crewWalk(ph, sw)
 	end
-	-- на скале ноги стоят, едет сама скала
-	local base = mix(idle, walk, self.riding and 0 or self.walkW)
+	local base = mix(idle, walk, self.walkW)
 	-- прыжок, падение, приземление (Life.luau)
 	base = self:life(dt, feet, base)
 	if self.staged then
@@ -1976,7 +1968,7 @@ function Rig:dancerStep(dt, feet, speed)
 		self.lastDance = q
 		-- выход начинается сразу со своей первой позы, остальное плавно из стойки
 		P = d.show == "enter" and q or mix(base, q, math.min(1, d.t / 0.12))
-		if d.keys.legs and not self.riding then
+		if d.keys.legs then
 			-- руки заняты, а ноги свободны: герой ходит (Maelstrom Crown)
 			P = table.clone(P)
 			for _, f in { "lL", "lR", "sL", "sR", "kL", "kR", "y" } do
@@ -2151,12 +2143,11 @@ function Rig:wandererStep(dt, root, torso, pose)
 end
 
 -- feet: CFrame точки между ступнями, лицо смотрит в LookVector
--- lift: на сколько героя подняла скала (Drifting Skerry). У живого игрока поднят сам персонаж, поэтому там lift нет
 function Rig:step(dt, feet, speed)
 	local s = self.scale
-	if self.lift then
-		feet += V(0, self.lift, 0)
-	end
+	-- sunk: на сколько герой ушёл под землю (Molten Crawl). Поза та же, скин опускается вместе с ней
+	local sunk = self.sunk or 0
+	feet -= V(0, sunk, 0)
 	self.feetAt, self.feetNow = feet.Position, feet
 	self.attack = math.min(1, self.attack + dt / 0.24)
 	self.cast = math.min(1, self.cast + dt / 0.6)
@@ -2319,7 +2310,8 @@ function Rig:step(dt, feet, speed)
 			cfs[i] = CF(at.X, y0 + (at.Y - y0) * (1 - m) - 0.3 * m, at.Z) * c.Rotation
 		end
 	end
-	local gone = m > 0.8
+	J.sunk = sunk
+	local gone = m > 0.8 or sunk > 6.2 * self.scale
 	if gone ~= (self.gone or false) then
 		self.gone = gone
 		self.solid = self.solid or {}

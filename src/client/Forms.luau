@@ -5,7 +5,10 @@
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
-local KITS = { FxForms = require(Shared.FxFormsMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxBall = require(Shared.FxBallMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh), FxTwister = require(Shared.FxTwisterMesh), FxRoller = require(Shared.FxRollerMesh), FxGush = require(Shared.FxGushMesh), FxSurf = require(Shared.FxSurfMesh) }
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxBall = require(Shared.FxBallMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxSky = require(Shared.FxSkyMesh), FxTwister = require(Shared.FxTwisterMesh), FxRoller = require(Shared.FxRollerMesh), FxGush = require(Shared.FxGushMesh), FxSurf = require(Shared.FxSurfMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh) }
+KITS.FxSlag = require(Shared.FxSlagMesh)
+KITS.FxShark = require(Shared.FxSharkMesh)
+KITS.FxVolcano = require(Shared.FxVolcanoMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -293,6 +296,37 @@ return function(Fx, part, kit)
 			p += (v + V(0, o.up or 1.5, 0)) * dt
 			local s = size * (0.35 + 0.65 * Forms.over(math.min(1, k * 3.2))) * (1 - Forms.ss(0.35, 1, k) ^ 1.5)
 			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(s, s * 0.85, s))
+		end, o.wait)
+	end
+
+	-- МОЛНИЯ из a в b: белая жила, цветной ореол. Дважды за жизнь меняет путь. o: w (размах), core, color, life, flick
+	function Forms.bolt(a, b, o)
+		local d = b - a
+		local len = d.Magnitude
+		if len < 0.1 then
+			return
+		end
+		local cf = CFrame.lookAt(a, b, math.abs(d.Y / len) > 0.95 and Vector3.xAxis or Vector3.yAxis)
+		local w, list, last, turn = o.w or len * 0.14, {}, 0, cf
+		local function roll()
+			for _, h in ipairs(list) do
+				Forms.give(h)
+			end
+			local n = rng:NextInteger(1, 3)
+			list[1] = Forms.take("bolt" .. n, o.core or Color3.new(1, 1, 1), NEON, 0)
+			list[2] = Forms.take("halo" .. n, o.color, NEON, o.tr or 0.35)
+			turn = cf * ANG(0, 0, rng:NextNumber(0, 6.28))
+		end
+		roll()
+		Forms.act(o.life or 0.16, list, function(t, k)
+			if k > (last + 1) / (o.flick or 2) then
+				last += 1
+				roll()
+			end
+			local fat = w * (1.15 - 0.75 * k)
+			for _, h in ipairs(list) do
+				Forms.put(h, turn, V(fat, fat, len))
+			end
 		end, o.wait)
 	end
 

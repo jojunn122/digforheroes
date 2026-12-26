@@ -247,9 +247,12 @@ return function(Rig)
 			p.CFrame, q.CFrame = CF(a * (wide or 1)), CF(b * (wide or 1))
 			p.Parent, q.Parent = part, part
 			t.Attachment0, t.Attachment1 = p, q
-			t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+			t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+			-- быстрый взмах это один-два кадра, и белая ровная лента выглядела квадратом. Поэтому хвост сходится в точку, а цвет ближе к цвету героя
+			t.WidthScale = NumberSequence.new(1, 0)
 			t.Lifetime, t.LightEmission, t.FaceCamera, t.Enabled = 0.13, 0.6, false, false
-			t.Color = ColorSequence.new(Color3.fromHex(c1 or "FFFFFF"), Color3.fromHex(c2 or c1 or "FFFFFF"))
+			local tone = Color3.fromHex(c2 or c1 or "FFFFFF")
+			t.Color = ColorSequence.new(Color3.fromHex(c1 or "FFFFFF"):Lerp(tone, 0.6), tone)
 			t.Parent = part
 			self.smears[joint] = t
 		end

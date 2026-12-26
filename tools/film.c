@@ -84,22 +84,57 @@ static void blur(float *img, int w, int h, int r) {
 }
 // сетки MeshPart: треугольники от -1 до 1 в осях детали, 27 чисел на каждый
 // MFIX: сетку согнули на ходу. Тогда в MESH только сдвинутые треугольники: номер и 9 чисел на каждый, остальное берём у сетки MFIX - 1
-static float **MESH; static int *MTRI, *MFIX, MESHES;
+// MLIVE: живая вода. Двигаются все точки: место и нормаль каждой вершины, номера вершин лежат у сетки MFIX - 1 в MIDX
+static float **MESH, **MIDX; static int *MTRI, *MFIX, *MLIVE, MESHES;
 static void loadMeshes(const char *path) {
 	FILE *f = fopen(path, "rb"); float n; if (!f || fread(&n, 4, 1, f) != 1) return;
-	MESH = malloc(sizeof(float *) * (n + 1)); MTRI = malloc(sizeof(int) * (n + 1)); MFIX = calloc(n + 1, sizeof(int));
-	for (int i = 0; i < n; i++) { float t; if (fread(&t, 4, 1, f) != 1) break; int w = 27; if (t < 0) { MFIX[i] = -t; w = 10; if (fread(&t, 4, 1, f) != 1) break; } MTRI[i] = t; MESH[i] = malloc(w * 4 * (size_t)t + 4); if (fread(MESH[i], w * 4, t, f) != t) break; MESHES++; }
+	MESH = malloc(sizeof(float *) * (n + 1)); MTRI = malloc(sizeof(int) * (n + 1)); MFIX = calloc(n + 1, sizeof(int)); MLIVE = calloc(n + 1, sizeof(int)); MIDX = calloc(n + 1, sizeof(float *));
+	for (int i = 0; i < n; i++) { float t; if (fread(&t, 4, 1, f) != 1) break; int w = 27;
+		if (t <= -1e6f) {
+			float g[2]; if (fread(g, 4, 2, f) != 2) break; int b = -t - 1e6f; MFIX[i] = b; MLIVE[i] = g[0];
+			if (g[1] > 0) { MIDX[b - 1] = malloc(12 * (size_t)g[1]); if (fread(MIDX[b - 1], 12, (size_t)g[1], f) != (size_t)g[1]) break; }
+			MESH[i] = malloc(24 * (size_t)g[0]); if (fread(MESH[i], 24, (size_t)g[0], f) != (size_t)g[0]) break;
+			MESHES++; continue;
+		}
+		if (t < 0) { MFIX[i] = -t; w = 10; if (fread(&t, 4, 1, f) != 1) break; } MTRI[i] = t; MESH[i] = malloc(w * 4 * (size_t)t + 4); if (fread(MESH[i], w * 4, t, f) != t) break; MESHES++; }
 	fclose(f);
+}
+// ТЕНИ ОТ СОЛНЦА (SUN=1, для снимков карты): две карты глубины, ближняя у камеры и дальняя на всю карту.
+// Покрытие детали + 10: она тень не бросает, как CastShadow = false. HAZE: дымка вдали, доля на 1 стад
+#define SM 2048
+typedef struct { float *z[2]; V c[2], r, u, d; float half[2]; } Shadow;
+static __thread Shadow *SHM; static float HAZE = 0;
+static void sray(Shadow *m, int g, V *w) { // треугольник в карту глубины
+	float x[3], y[3], z[3], k = SM / (2 * m->half[g]);
+	for (int i = 0; i < 3; i++) { V q = sub(w[i], m->c[g]); x[i] = dot(q, m->r) * k + SM / 2; y[i] = dot(q, m->u) * k + SM / 2; z[i] = dot(q, m->d); }
+	float ar = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (fabsf(ar) < 1e-6f) return;
+	int x0 = fmaxf(0, floorf(fminf(x[0], fminf(x[1], x[2])))), x1 = fminf(SM - 1, fmaxf(x[0], fmaxf(x[1], x[2]))), y0 = fmaxf(0, floorf(fminf(y[0], fminf(y[1], y[2])))), y1 = fminf(SM - 1, fmaxf(y[0], fmaxf(y[1], y[2])));
+	for (int Y = y0; Y <= y1; Y++) for (int X = x0; X <= x1; X++) {
+		float b = ((X + 0.5f - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (Y + 0.5f - y[0])) / ar, c = ((x[1] - x[0]) * (Y + 0.5f - y[0]) - (X + 0.5f - x[0]) * (y[1] - y[0])) / ar;
+		if (b < 0 || c < 0 || b + c > 1) continue;
+		float q = z[0] + (z[1] - z[0]) * b + (z[2] - z[0]) * c, *o = m->z[g] + Y * SM + X; if (q > *o) *o = q;
+	}
+}
+static float lit(V w) { // какая доля солнца доходит до точки
+	Shadow *m = SHM; if (!m) return 1;
+	for (int g = 0; g < 2; g++) {
+		V q = sub(w, m->c[g]); float k = SM / (2 * m->half[g]), x = dot(q, m->r) * k + SM / 2 - 0.5f, y = dot(q, m->u) * k + SM / 2 - 0.5f, z = dot(q, m->d) + (g ? 1.1f : 0.22f);
+		if (x < 3 || y < 3 || x > SM - 4 || y > SM - 4) continue;
+		float a = 0; int X = x, Y = y; float fx = x - X, fy = y - Y;
+		for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { float wt = (i == -1 ? 1 - fx : i == 2 ? fx : 1) * (j == -1 ? 1 - fy : j == 2 ? fy : 1); if (m->z[g][(Y + j) * SM + X + i] <= z) a += wt; }
+		return a / 9;
+	}
+	return 1;
 }
 // цвет точки: n и dd в осях детали, wp в мире
 static void shade(Part *p, V n, V dd, V ls, V wp, float *day, Lamp *A, int nl, float *pr, float *pg, float *pb, float *pa, float *pe) {
-	int mat = p->mat; float r = *pr, g = *pg, b = *pb, a = *pa, e = *pe;
+	int mat = (int)p->mat % 10; float r = *pr, g = *pg, b = *pb, a = *pa, e = *pe;
 	float face = fabsf(dot(n, dd)) / len(dd);
 	if (mat == 1) { e = 1; }
 	else if (mat == 6) { r = p->cr; g = p->cg; b = p->cb; e = 0; } // подсветка Highlight: ровный цвет поверх рисунка сетки
 	else if (mat == 2) { a *= powf(1 - fminf(1, face), 2.2f) * 1.1f; e = 0.8f; }
 	else {
-		float nl0 = dot(n, ls), dif = 0.62f * fmaxf(0, nl0) * day[3];
+		float nl0 = dot(n, ls), see = SHM && nl0 > 0 && day[3] > 0 ? lit(wp) : 1, dif = 0.62f * fmaxf(0, nl0) * day[3] * see;
 		float up = p->r[3] * n.x + p->r[4] * n.y + p->r[5] * n.z; dif += 0.08f * up * day[3];
 		float lr = dif + 0.5f * day[0], lg = dif + 0.5f * day[1], lb = dif + 0.5f * day[2];
 		V wn = v3(p->r[0] * n.x + p->r[1] * n.y + p->r[2] * n.z, up, p->r[6] * n.x + p->r[7] * n.y + p->r[8] * n.z);
@@ -111,7 +146,7 @@ static void shade(Part *p, V n, V dd, V ls, V wp, float *day, Lamp *A, int nl, f
 		r *= lr; g *= lg; b *= lb;
 		if (mat == 4 || mat == 5) { // металл и гладкое: блик
 			V hv = sub(ls, mul(dd, 1 / len(dd))); float sp = fmaxf(0, dot(n, hv) / len(hv)); sp = powf(sp, mat == 4 ? 26 : 40) * (mat == 4 ? 0.55f : 0.16f);
-			float rim = powf(1 - face, 3) * (mat == 4 ? 0.3f : 0.06f); sp *= day[3]; rim *= 0.3f + 0.7f * day[3]; r += sp + rim; g += sp + rim; b += sp + rim;
+			float rim = powf(1 - face, 3) * (mat == 4 ? 0.3f : 0.06f); sp *= day[3] * see; rim *= 0.3f + 0.7f * day[3]; r += sp + rim; g += sp + rim; b += sp + rim;
 		}
 		if (mat == 3) { a = a * 0.8f + 0.35f * powf(1 - face, 2.5f); r += 0.12f * day[3]; g += 0.12f * day[3]; b += 0.12f * day[3]; }
 	}
@@ -128,6 +163,31 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	Part *P = (Part *)d; Sprite *S = (Sprite *)(P + np); Quad *Q = (Quad *)(S + ns); Lamp *A = (Lamp *)(Q + nq); Gui *G = (Gui *)(A + nl);
 	Cell *cells = calloc(W * H, sizeof(Cell));
 	V sun = mul(v3(0.4f, 0.8f, -0.5f), 1 / len(v3(0.4f, 0.8f, -0.5f)));
+	SHM = 0;
+	if (getenv("SUN") && day[3] > 0) {
+		SHM = calloc(1, sizeof(Shadow)); SHM->d = sun; SHM->r = v3(sun.z, 0, -sun.x); SHM->r = mul(SHM->r, 1 / len(SHM->r)); V a = SHM->d, b = SHM->r; SHM->u = v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+		SHM->half[0] = 75; SHM->half[1] = 330; V flat = v3(L.x, 0, L.z); float fl = len(flat); SHM->c[0] = add(eye, mul(flat, 62 / (fl + 1e-3f) * fminf(1, fl * 2))); SHM->c[1] = v3(0, eye.y > 900 ? 1000 : 0, 0);
+		if (eye.y < 900) SHM->c[0] = v3(0, 0, 0);
+		for (int g = 0; g < 2; g++) { SHM->z[g] = malloc(SM * SM * 4); for (int i = 0; i < SM * SM; i++) SHM->z[g][i] = -1e9; }
+		for (int i = 0; i < np; i++) {
+			Part *p = P + i; if (p->mat >= 10 || p->alpha < 0.6f || (int)p->mat == 1) continue;
+			V c = v3(p->px, p->py, p->pz), h = v3(p->sx / 2, p->sy / 2, p->sz / 2); float rad = len(h); int kind = p->kind;
+			for (int g = 0; g < 2; g++) {
+				V q = sub(c, SHM->c[g]); if (fabsf(dot(q, SHM->r)) > SHM->half[g] + rad || fabsf(dot(q, SHM->u)) > SHM->half[g] + rad) continue;
+				#define TOW(x_, y_, z_) add(c, v3(p->r[0] * (x_) + p->r[1] * (y_) + p->r[2] * (z_), p->r[3] * (x_) + p->r[4] * (y_) + p->r[5] * (z_), p->r[6] * (x_) + p->r[7] * (y_) + p->r[8] * (z_)))
+				if (kind >= 10) { int id = kind - 10; if (id >= MESHES || MFIX[id]) continue; for (int t = 0; t < MTRI[id]; t++) { float *m = MESH[id] + t * 27; V w[3]; for (int k = 0; k < 3; k++) w[k] = TOW(m[k * 3] * h.x, m[k * 3 + 1] * h.y, m[k * 3 + 2] * h.z); sray(SHM, g, w); } }
+				else if (kind == 1 || kind == 2) { // шар и цилиндр: многогранники
+					int A = 14, N = kind == 1 ? 7 : 1;
+					for (int j = 0; j < N; j++) for (int k = 0; k < A; k++) { V v[4]; for (int o = 0; o < 4; o++) { float t = (k + (o == 1 || o == 2)) * 2 * M_PI / A, y = j + (o > 1), l = kind == 1 ? cosf(y / N * M_PI) : y * 2 - 1, R2 = kind == 1 ? sinf(y / N * M_PI) : 1; v[o] = TOW(l * h.x, R2 * cosf(t) * h.y, R2 * sinf(t) * h.z); } V a1[3] = { v[0], v[1], v[2] }, b1[3] = { v[0], v[2], v[3] }; sray(SHM, g, a1); sray(SHM, g, b1);
+						if (kind == 2) for (int e = 0; e < 2; e++) { V f1[3] = { e ? v[2] : v[0], e ? v[3] : v[1], TOW((e * 2 - 1) * h.x, 0, 0) }; sray(SHM, g, f1); } }
+				} else {
+					V v[8]; for (int k = 0; k < 8; k++) { float y = k & 2 ? h.y : -h.y; if (kind == 3 && !(k & 4)) y = -h.y; if (kind == 4 && ((k & 4) || !(k & 1))) y = -h.y; v[k] = TOW(k & 1 ? h.x : -h.x, y, k & 4 ? h.z : -h.z); }
+					static const int F[6][4] = { { 0, 1, 3, 2 }, { 4, 5, 7, 6 }, { 0, 1, 5, 4 }, { 2, 3, 7, 6 }, { 0, 2, 6, 4 }, { 1, 3, 7, 5 } };
+					for (int k = 0; k < 6; k++) { V a1[3] = { v[F[k][0]], v[F[k][1]], v[F[k][2]] }, b1[3] = { v[F[k][0]], v[F[k][2]], v[F[k][3]] }; sray(SHM, g, a1); sray(SHM, g, b1); }
+				}
+			}
+		}
+	}
 	for (int i = 0; i < np; i++) {
 		Part *p = P + i; V c = v3(p->px, p->py, p->pz), rel = sub(c, eye);
 		float hx = p->sx / 2, hy = p->sy / 2, hz = p->sz / 2, rad = sqrtf(hx * hx + hy * hy + hz * hz), z = dot(rel, L);
@@ -153,7 +213,8 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 			float *mesh = MESH[id], *bent = 0; int tris = MTRI[id];
 			if (MFIX[id]) {
 				int b = MFIX[id] - 1; bent = malloc(27 * 4 * (size_t)MTRI[b]); memcpy(bent, MESH[b], 27 * 4 * (size_t)MTRI[b]);
-				for (int t = 0; t < tris; t++) memcpy(bent + (int)mesh[t * 10] * 27, mesh + t * 10 + 1, 36);
+				if (MLIVE[id]) for (int t = 0; t < MTRI[b]; t++) for (int k = 0; k < 3; k++) { float *q = mesh + (int)MIDX[b][t * 3 + k] * 6; memcpy(bent + t * 27 + k * 3, q, 12); memcpy(bent + t * 27 + 9 + k * 3, q + 3, 12); }
+				else for (int t = 0; t < tris; t++) memcpy(bent + (int)mesh[t * 10] * 27, mesh + t * 10 + 1, 36);
 				mesh = bent; tris = MTRI[b];
 			}
 			for (int t = 0; t < tris; t++) {
@@ -263,7 +324,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	for (int i = 0; i < W * H; i++) {
 		Cell *c = cells + i; float r = 0, g = 0, b = 0, left = 1; qsort(c->f, c->n, sizeof(Frag), cmp);
 		for (int k = 0; k < c->n && left > 0.01f; k++) {
-			Frag *q = c->f + k; float a = q->a * left; r += q->r * a; g += q->g * a; b += q->b * a;
+			Frag *q = c->f + k; float a = q->a * left; if (HAZE > 0) { float w = (1 - expf(-fmaxf(0, q->t - 60) * HAZE)) * 0.92f; q->r += (day[4] - q->r) * w; q->g += (day[5] - q->g) * w; q->b += (day[6] - q->b) * w; q->e *= 1 - w; } r += q->r * a; g += q->g * a; b += q->b * a;
 			if (q->e > 0) { float l = fmaxf(q->r, fmaxf(q->g, q->b)), m = a * q->e * fmaxf(0, l - 0.35f) / 0.65f; em[i * 3] += q->r * m; em[i * 3 + 1] += q->g * m; em[i * 3 + 2] += q->b * m; }
 			left -= a * (1 - q->le);
 		}
@@ -271,7 +332,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 		if (SKY[0] >= 0) { float w = left; float y2 = (float)(i / W) / H; r += (SKY[0] - ((0.42f + 0.2f * y2) * (1 - hz) + day[4] * hz)) * w; g += (SKY[1] - ((0.62f + 0.18f * y2) * (1 - hz) + day[5] * hz)) * w; b += (SKY[2] - ((0.86f + 0.06f * y2) * (1 - hz) + day[6] * hz)) * w; }
 		img[i * 3] = r; img[i * 3 + 1] = g; img[i * 3 + 2] = b; free(c->f);
 	}
-	free(cells);
+	free(cells); if (SHM) { free(SHM->z[0]); free(SHM->z[1]); free(SHM); SHM = 0; }
 	if (SS > 1) {
 		float *im2 = calloc((size_t)w0 * h0 * 3, sizeof(float)), *em2 = calloc((size_t)w0 * h0 * 3, sizeof(float)), m = 1.0f / (SS * SS);
 		// каждую точку сначала ограничиваем, как экран: иначе тонкие яркие линии толстеют
@@ -281,7 +342,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	float *e2 = malloc(sizeof(float) * W * H * 3); memcpy(e2, em, sizeof(float) * W * H * 3);
 	blur(em, W, H, H / 110 + 1); blur(e2, W, H, H / 26);
 	float k1 = 0.3f + 0.25f * glow, k2 = 0.3f + 0.45f * glow, shut = 1;
-	if (head[0] < 60) { shut = head[0]; k1 = 0.2f + 0.05f * glow; k2 = 0.17f + 0.08f * glow; }
+	if (head[0] > 0 && head[0] < 60) { shut = head[0]; k1 = 0.2f + 0.05f * glow; k2 = 0.17f + 0.08f * glow; }
 	for (int i = 0; i < W * H; i++) {
 		float c[3]; for (int k = 0; k < 3; k++) c[k] = (img[i * 3 + k] + em[i * 3 + k] * k1 + e2[i * 3 + k] * k2) * shut;
 		float l = 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2];
@@ -306,7 +367,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	free(img); free(em); free(e2);
 }
 int main(int c, char **v) {
-	if (c < 4) return 1; if (getenv("SS")) SS = atoi(getenv("SS")); if (getenv("SKY")) sscanf(getenv("SKY"), "%f,%f,%f", SKY, SKY + 1, SKY + 2);
+	if (c < 4) return 1; if (getenv("SS")) SS = atoi(getenv("SS")); if (getenv("SKY")) sscanf(getenv("SKY"), "%f,%f,%f", SKY, SKY + 1, SKY + 2); if (getenv("HAZE")) HAZE = atof(getenv("HAZE"));
 	char side[4096]; snprintf(side, sizeof side, "%s.mesh", v[1]); loadMeshes(side); if (getenv("TEX")) loadTex(getenv("TEX"));
 	FILE *f = fopen(v[1], "rb"); int W = atoi(v[2]), H = atoi(v[3]);
 	fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f); float *buf = malloc(n); if (fread(buf, 1, n, f) != n) return 2; fclose(f);

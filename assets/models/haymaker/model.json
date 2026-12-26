@@ -1,0 +1,7 @@
+{"free": true, "joints": {"torso": [0,0,0]},
+ "paints": {"Skin":["FFFFFF","B98A78"],"SkinL":["FFF4EA","E8B8A0"],"Red":["E8481C","7A1A0C"],"Gold":["FFD54F","9A6A14"],"Straw":["F2CB62","9A6A24"],"StrawD":["B8842F","5E3E14"]},
+ "follow": {
+  "gloveL":{"of":"torso","at":[0,0,0],"own":true},"cuffL":{"of":"gloveL","at":[0,0,0],"own":true},
+  "gloveR":{"of":"torso","at":[0,0,0],"own":true},"cuffR":{"of":"gloveR","at":[0,0,0],"own":true},
+  "heel":{"of":"torso","at":[0,0,0],"own":true},"sandal":{"of":"heel","at":[0,0,0],"own":true}},
+ "simple": {}}

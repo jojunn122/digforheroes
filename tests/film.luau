@@ -86,7 +86,11 @@ do
 	local FOES = { [PLAYER .. "Mesh"] = true }
 	for _, f in WHAT == "fight" and E.req(Sh.Foes).List or {} do FOES[f.mesh] = true end
 	do local q = List.ById[PLAYER]; if q and q.look.mesh then FOES[q.look.mesh] = true end end
-	Kit.load = function(name, ...) if name:sub(1, 2) == "Fx" or name == want or WHAT == "fight" and (FOES[name] or name == "StageMesh") or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
+	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxBall = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
+	EFFECTS.FxSlag = true
+	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
+	EFFECTS.FxVolcano = true
+	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
 E.camFixed = true
@@ -141,6 +145,14 @@ E.groundPart = function(o)
 	local x, z = colOf(o)
 	local c = cells[x] and cells[x][z]
 	return c and c[c.top] or nil
+end
+-- круг столбиков: у каждого ломается верхний целый блок, как Mine:columns на сервере
+local function dig(s)
+	for _, d in Shapes.disc(s.disc) do
+		local x, z = colOf(s.a + V3.new(d[1] * CELL, 0, d[2] * CELL))
+		local c = cells[x] and cells[x][z]
+		if c and c.top < DEPTH and c[c.top] then c[c.top]:Destroy(); c[c.top] = false; c.top += 1 end
+	end
 end
 local function smash(shapes)
 	for x, col in cells do for z, c in col do
@@ -210,6 +222,18 @@ if WHAT ~= "scene" then
 	end
 end
 if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "mine" and WHAT ~= "ui" then buildGround() end
+-- MOBS=1: три солдата и щитоносец там, куда бьёт скилл. Нужно для ударов, которые что-то делают с мобами
+local mobs = {}
+if process.env.MOBS then
+	for k, m in { { "gunner", -4, -12, 1 }, { "saber", 3, -18, 1 }, { "rifle", 5, -9, 1 }, { "bulwark", -5, -20, 1.4 } } do
+		local look = E.req(S.Foes).List[m[1]]
+		Rig.loadMesh(look.mesh)
+		look = { beast = m[1], mesh = look.mesh, hair = "none", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B", evil = true }
+		local r = Rig.new(look, Heroes.Elements[hero.element], m[4])
+		r.model.Parent = ws
+		mobs[k] = { rig = r, at = CF.lookAt(base + V3.new(m[2], 0, m[3]), base) }
+	end
+end
 local speed = tonumber(process.env.SPEED) or 0 -- SPEED=22: герой бежит на месте
 
 local shake
@@ -225,7 +249,12 @@ local function tick(dt)
 		if fy < feet.Position.Y - 0.01 then feet += V3.new(0, math.max(fy - feet.Position.Y, -45 * dt), 0) end
 		local cfs = rig:step(move, feet, speed)
 		for i, p in rig.parts do p.CFrame = cfs[i] end
-		if skin then Fx.Avatar.place(skin, rig.frames, feet * CF.new(0, rig.lift or 0, 0)) end
+		if skin then Fx.Avatar.place(skin, rig.frames, feet) end
+	end
+	for _, m in mobs do
+		local fy = E.floorAt and E.floorAt(m.at.Position) or 1000
+		if fy < m.at.Y - 0.01 then m.at += V3.new(0, math.max(fy - m.at.Y, -45 * dt), 0) end
+		for i, c in Fx.Tide.stepMob(m.rig, move, m.at, 0) do m.rig.parts[i].CFrame = c end
 	end
 	shake = Fx.step(move)
 	E.stepTweens()
@@ -237,6 +266,27 @@ local MAT = { Neon = 1, ForceField = 2, Glass = 3, Metal = 4, SmoothPlastic = 5,
 local chunks, texts, count, busy = {}, {}, 0, {}
 local buf = buffer.create(2 ^ 24)
 local trails = {} -- [номер] = прошлые точки
+-- гладкие нормали живой сетки: сумма площадей соседних граней. Строка: место (от -1 до 1) и нормаль каждой вершины
+local function smooth(em, v)
+	local m, h, sum, out = em.m, em.size / 2, {}, {}
+	for i in v do sum[i] = V3.zero end
+	for _, f in m.f do
+		local a, b, c = v[f[1]], v[f[2]], v[f[3]]
+		local n = (b - a):Cross(c - a)
+		sum[f[1]] += n; sum[f[2]] += n; sum[f[3]] += n
+	end
+	-- у вершины может быть и своя нормаль, заданная числом: тогда форма на неё не влияет
+	if not em.own then
+		em.own = {}
+		for _, f in m.f do for k = 1, 3 do em.own[f[k]] = f.n and m.n[f.n[k]] or nil end end
+	end
+	for i, p in v do
+		local n, q = em.own[i] or sum[i], p - em.mid
+		n = n.Magnitude > 1e-12 and n.Unit or V3.yAxis
+		out[i] = string.pack("<ffffff", q.X / h.X, q.Y / h.Y, q.Z / h.Z, n.X, n.Y, n.Z)
+	end
+	return table.concat(out), sum
+end
 local function record()
 	count += 1
 	local at = 34 * 4
@@ -254,6 +304,7 @@ local function record()
 	if ws:FindFirstChild("Shelf") then table.insert(roots, ws.Shelf) end
 	if rig then table.insert(roots, rig.model) end
 	if skin then table.insert(roots, skin.model) end
+	if not BLACK then for _, m in mobs do table.insert(roots, m.rig.model) end end
 	if cells[0] and not BLACK then table.insert(roots, ground) end
 	local marks = {}
 	for _, r in roots do
@@ -281,7 +332,11 @@ local function record()
 			local em = mesh and E.meshes[mesh]
 			if em and em.m.moved and next(em.m.moved) then
 				-- сетку гнут на ходу: кладём в файл только сдвинутые треугольники, один раз на каждое изменение
-				if em.ver ~= em.m.ver then
+				if em.ver ~= em.m.ver and em.m.auto then
+					-- живая вода: двигаются все точки, нормали гладкие. Кладём место и нормаль каждой вершины
+					table.insert(E.meshes, { live = mesh, data = smooth(em, em.m.v) })
+					em.ver, em.now = em.m.ver, #E.meshes
+				elseif em.ver ~= em.m.ver then
 					local list = {}
 					for i, f in em.m.f do
 						if em.m.moved[f[1]] or em.m.moved[f[2]] or em.m.moved[f[3]] then table.insert(list, { i, em.m.v[f[1]], em.m.v[f[2]], em.m.v[f[3]] }) end
@@ -967,15 +1022,15 @@ else
 	local sk = hero.skills[i]
 	tick(1 / 60)
 	local o = base + V3.new(0, 3, 0)
-	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз
-	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -14)
+	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз. FAR=стадов: вперёд на столько
+	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -(tonumber(process.env.FAR) or 14))
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
 	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
-	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square = nil, nil; shapes = Shapes.make(sk.kind, 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
+	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square, sk.disc = nil, nil, nil; shapes = Shapes.make(sk.kind, sk.kind == "leaden" and 11 or 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
 	-- зона в кубиках встаёт ровно по блокам, как на сервере. Середина этой земли: x 0, z -9
-	if sk.cubes then
+	if sk.cubes or sk.disc then
 		local org = V3.new(0, 1000, -9)
-		Shapes.shift(shapes, Shapes.middle(org, shapes[1].a, sk.cubes // 2) - shapes[1].a)
+		Shapes.shift(shapes, Shapes.middle(org, shapes[1].a, (sk.cubes or sk.disc) // 2) - shapes[1].a)
 		for _, sh in shapes do if sh.go then sh.org, sh.home = org, shapes[1].a end end
 		if process.env.AIM then
 			local x, z = process.env.AIM:match("([^,]+),([^,]+)")
@@ -985,16 +1040,30 @@ else
 		end
 	end
 	local wind = Shapes.delay(sk.kind)
+	-- глыбы вулкана: прицел приходит всё время, пока удар идёт. AIM=x,z: игрок постепенно уводит его на столько стадов
+	local rainAt = {}
+	if sk.kind == "rain" then
+		local x, z = (process.env.AIM or "0,0"):match("([^,]+),([^,]+)")
+		local a0 = shapes[1].a - shapes[1].off
+		local function aimAt(q) return a0 + V3.new(tonumber(x), 0, tonumber(z)) * math.clamp(q / 1.6, 0, 1) end
+		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
+		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
+	end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
-		if one.m >= (tonumber(process.env.HARD) or 0) then smash(list) end
+		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
+		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
+		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
 	end) end
 	-- рывок: в игре героя ведёт client/Dash по Shapes.leap, тут едем по тем же числам
 	local LEAP = Shapes.leap and Shapes.leap(sk.kind, shapes)
-	local crawl, feet0 = 0, feet
+	local feet0 = feet
+	-- Molten Crawl: плывёт к цели волной, доплыл и стоит (в игре его ведёт курсор). WAY=скорость,секунд
+	local way = sk.kind == "crawl" and { 20, 1.6 }
+	if way and process.env.WAY then local a, b = process.env.WAY:match("([^,]+),([^,]+)"); way = { tonumber(a), tonumber(b) } end
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
@@ -1005,8 +1074,11 @@ else
 			local p = feet0.Position + by * e + V3.new(0, (LEAP.high or 0) * 4 * q * (1 - q), 0)
 			local y = E.floorAt and E.floorAt(p + V3.new(0, 3, 0)) or 1000
 			feet = feet0.Rotation + V3.new(p.X, math.max(p.Y, y), p.Z)
-		elseif sk.kind == "crawl" and t > wind and crawl < 26 then
-			local d = math.min(8 / 60, 26 - crawl); crawl += d; feet += (shapes[1].d or V3.new(0, 0, -1)) * d
+		end
+		if way and t > wind and t < wind + way[2] then
+			local q = t - wind
+			local a = 0.75 * math.sin(q * 3.6)
+			feet += V3.new(math.sin(a), 0, -math.cos(a)) * way[1] / 60 * math.min(1, q * 5) * math.min(1, (way[2] - q) * 5)
 		end
 		-- FOLLOW=1: камера едет за героем вниз, как в игре (с небольшим отставанием)
 		if process.env.FOLLOW then camY = (camY or feet.Position.Y) + (feet.Position.Y - (camY or feet.Position.Y)) * 0.12 end
@@ -1063,7 +1135,17 @@ fs.writeFile(OUT .. ".json", serde.encode("json", texts))
 -- сетки: число, потом у каждой число треугольников и по 27 чисел на каждый (места от -1 до 1, нормали, цвета)
 do
 	local out = { string.pack("<f", #E.meshes) }
+	local told = {}
 	for _, e in E.meshes do
+		if e.live then
+			-- живая сетка: минус миллион и её номер, сколько вершин, сколько граней (номера вершин пишем один раз), сами вершины
+			local m = E.meshes[e.live].m
+			table.insert(out, string.pack("<fff", -1e6 - e.live, #m.v, told[e.live] and 0 or #m.f))
+			if not told[e.live] then for _, f in m.f do table.insert(out, string.pack("<fff", f[1] - 1, f[2] - 1, f[3] - 1)) end end
+			told[e.live] = true
+			table.insert(out, e.data)
+			continue
+		end
 		if e.base then
 			-- поправка к сетке base: минус её номер, сколько треугольников, потом номер и 9 чисел на каждый
 			local b = E.meshes[e.base]
@@ -1077,10 +1159,11 @@ do
 		end
 		local m, h = e.m, e.size / 2
 		local v = m.v0 or m.v
+		local auto = m.auto and select(2, smooth(e, v))
 		table.insert(out, string.pack("<f", #m.f))
 		for _, f in m.f do
 			for k = 1, 3 do local p = v[f[k]] - e.mid; table.insert(out, string.pack("<fff", p.X / h.X, p.Y / h.Y, p.Z / h.Z)) end
-			for k = 1, 3 do local q = m.n[f.n[k]]; table.insert(out, string.pack("<fff", q.X, q.Y, q.Z)) end
+			for k = 1, 3 do local q = m.n[f.n[k]] or auto[f[k]]; q = q.Magnitude > 1e-12 and q.Unit or V3.yAxis; table.insert(out, string.pack("<fff", q.X, q.Y, q.Z)) end
 			for k = 1, 3 do local q = f.c and m.c[f.c[k]] or C3.new(1, 1, 1); table.insert(out, string.pack("<fff", q.R, q.G, q.B)) end
 		end
 	end

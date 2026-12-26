@@ -226,7 +226,7 @@ return function(Rig, tools)
 	function Rig:life(dt, feet, base)
 		local who = self.crewOn or self.titanOn and "titan"
 		local up, down, land = JUMP[who], FALL[who], LAND[who]
-		if not up or self.riding or dt <= 0 then
+		if not up or dt <= 0 then
 			self.lastY, self.airT, self.airW = nil, 0, 0
 			return base
 		end
@@ -312,7 +312,7 @@ return function(Rig, tools)
 	function Rig:show(name)
 		local who = self.crewOn or self.titanOn and "titan"
 		local make = name == "fall" and yield or (name == "win" and WIN or ENTER)[who]
-		if not who or not make or self.dancing and name ~= "fall" or self.swing or self.riding then
+		if not who or not make or self.dancing and name ~= "fall" or self.swing then
 			return false
 		end
 		local keys = make(self)

@@ -1,0 +1,157 @@
+{
+ "free": true,
+ "joints": {
+  "torso": [
+   0,
+   0,
+   2.6
+  ]
+ },
+ "paints": {
+  "Cloud": [
+   "8C78C8",
+   "1D1140"
+  ],
+  "CloudD": [
+   "5F4C9E",
+   "140A30"
+  ],
+  "CloudL": [
+   "C6B6F0",
+   "3A2870"
+  ],
+  "Ink": [
+   "140A26",
+   "05020C"
+  ],
+  "Brow": [
+   "2A1850",
+   "0C0620"
+  ],
+  "Tooth": [
+   "FFFFFF",
+   "B9B2E0"
+  ],
+  "Eye": [
+   "FFE24A",
+   "FFE24A",
+   "eye"
+  ],
+  "Fire": [
+   "FFD21F",
+   "FFD21F",
+   "gem"
+  ]
+ },
+ "follow": {
+  "jaw": {
+   "of": "torso",
+   "at": [
+    0,
+    -0.5,
+    1.9
+   ],
+   "own": true
+  },
+  "browL": {
+   "of": "torso",
+   "at": [
+    1.0,
+    -1.9,
+    3.25
+   ],
+   "own": true
+  },
+  "browR": {
+   "of": "torso",
+   "at": [
+    -1.0,
+    -1.9,
+    3.25
+   ],
+   "own": true
+  },
+  "eyes": {
+   "of": "torso",
+   "at": [
+    0,
+    -1.8,
+    2.8
+   ],
+   "own": true
+  },
+  "puffL": {
+   "of": "torso",
+   "at": [
+    2.5,
+    0.2,
+    2.5
+   ],
+   "own": true
+  },
+  "puffR": {
+   "of": "torso",
+   "at": [
+    -2.5,
+    0.2,
+    2.4
+   ],
+   "own": true
+  },
+  "top": {
+   "of": "torso",
+   "at": [
+    0,
+    0.3,
+    3.9
+   ],
+   "own": true
+  },
+  "tuft": {
+   "of": "top",
+   "at": [
+    0.2,
+    0.1,
+    5.4
+   ],
+   "own": true
+  },
+  "back": {
+   "of": "torso",
+   "at": [
+    0,
+    1.4,
+    2.8
+   ],
+   "own": true
+  },
+  "mittL": {
+   "of": "torso",
+   "at": [
+    3.9,
+    -0.6,
+    1.5
+   ],
+   "own": true
+  },
+  "mittR": {
+   "of": "torso",
+   "at": [
+    -3.9,
+    -0.6,
+    1.5
+   ],
+   "own": true
+  },
+  "maw": {
+   "of": "torso",
+   "at": [
+    0,
+    -2.2,
+    2.5
+   ],
+   "own": true
+  }
+ },
+ "simple": {}
+}

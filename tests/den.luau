@@ -72,6 +72,14 @@ if MODE == "foes" then
 	run(0.1); local hot = visible()
 	made:hurtMob(m, 1e9); run(1.4)
 	check(string.format("killed in the windup: no hit, zones are gone (%d -> %d, calm %d)", hot, visible(), calm), lost == 0 and hot > calm and visible() <= calm + 12)
+	-- Leaden Sky вжал солдата в пол посреди замаха: удар и рывок сорваны, потом он снова в деле
+	clear(); table.clear(log); run(1); stand(0, 8); lost = 0
+	m = made:spawnFoe("saber", c + V3.new(0, 0, -8)); m.cd = 0
+	run(6, function() return seen("dFoe", "saber") > 0 end); run(0.1)
+	local lay = m.pos
+	made:skill({ { a = m.pos, r = 6, pin = 1.3 } }, 1); m.cd = 9
+	run(1.2); check(string.format("pressed to the floor: no hit (%.0f hp), stays put", lost), lost == 0 and m.alive and (m.pos - lay).Magnitude < 0.1)
+	m.cd = 0; run(6); check("and then fights again", lost > 0)
 	-- бочонок мортирщика
 	clear(); table.clear(log); lost = 0
 	m = made:spawnFoe("gunner", c + V3.new(0, 0, 6)); m.cd = 9; made:hurtMob(m, 1e9)

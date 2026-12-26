@@ -24,6 +24,7 @@ return function(Rig, tools)
 
 	function Rig:beastInit(look, c1, c2)
 		self.beast = look.beast
+		self.soldier = look.beast ~= "crab" and look.beast ~= "colossus"
 		self.tint = { c1, c2 }
 		if self.lit and self.beast ~= "surgeon" then
 			-- светящееся красит стихия данжа: глаза, фитиль, очки, трещины. У врача зелье своего цвета, как его лужа
@@ -142,7 +143,35 @@ return function(Rig, tools)
 		J["arm" .. side], J["fore" .. side] = B.boneAt(sh, elbow, front), B.boneAt(elbow, hand, front)
 		J["fist" .. side] = CFrame.fromMatrix(hand, y:Cross(-dir), y, -dir)
 	end
-	local function troop(self, feet, P)
+	-- Leaden Sky (rig.flat 0..1, ставит client/Leaden): небо вжало солдата лицом в пол, руки и ноги в стороны, оружие рядом. Отпустило: подскочил и снова на ногах
+	local PRESSED = { y = -1.62, z = -1.5, flip = -PI / 2, head = 0.45, tilt = 0.3, sL = 0.5, sR = 0.42, kL = 0.12, kR = 0.3, aL = 2.3, oL = 0.75, eL = 0.5, aR = 2.1, oR = 0.85, eR = 0.35, gx = 1.75, gy = 0.7, gz = -0.12, gp = PI / 2, gt = 0 }
+	local function pressed(self, P, dt)
+		self.flatS = self.flatS or { x = 0, v = 0 }
+		local want = self.flat or 0
+		Moves.spring(self.flatS, want, dt, 420, 26)
+		local x = clamp(self.flatS.x, -0.16, 1)
+		if want == 0 and abs(self.flatS.x) + abs(self.flatS.v) * 0.05 < 0.004 then
+			self.flatS = nil
+			return P
+		end
+		local u = max(0, x)
+		local out = { drop = u > 0.55 }
+		for k, v in P do
+			if type(v) == "number" then
+				out[k] = v * (1 - u) + (PRESSED[k] or 0) * u
+			end
+		end
+		for k, v in PRESSED do
+			out[k] = out[k] or v * u
+		end
+		out.y += 1.6 * max(0, -x) -- отпустило: подскок
+		out.roll = (out.roll or 0) + 0.05 * sin(self.phase * 46) * u * want -- пол под ним дрожит
+		return out
+	end
+	local function troop(self, feet, P, dt)
+		if dt and (self.flatS or (self.flat or 0) > 0) then
+			P = pressed(self, P, dt)
+		end
 		body(self, feet, P)
 		local s, J, root = self.scale, self.frames, self.frames.root
 		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
@@ -212,7 +241,7 @@ return function(Rig, tools)
 			local sit, u = ss(0, 0.3, die), ss(0.28, 0.6, die)
 			P = { drop = true, y = -0.75 * sit - 0.72 * u, z = -1.2 * u, lean = -0.3 * sit * (1 - u) + 0.25 * u, flip = -1.36 * u, head = 0.5 * sit - 0.3 * u, kL = 1.7 * sit * (1 - 0.7 * u), kR = 1.6 * sit * (1 - 0.7 * u), lL = 0.35 * sit * (1 - u), lR = 0.3 * sit * (1 - u), sL = 0.2, sR = 0.2, aL = 0.4 + 2.2 * u, oL = 0.9 * sit, aR = 0.4 + 2.2 * u, oR = 0.9 * sit, eL = 0.8, eR = 0.8 }
 		end
-		troop(self, feet, P)
+		troop(self, feet, P, not die and dt)
 		if die then
 			fallen(self, feet, die, 1)
 		end
@@ -236,7 +265,7 @@ return function(Rig, tools)
 			local kick = (1 - ss(0.45, 0.8, die)) * u
 			P = { drop = true, y = 1.0 * air - 1.62 * u, z = 2.2 * u, flip = PI / 2 * u + 0.3 * air, head = -0.4 * u, aL = 1.4 + 1.2 * u, oL = 0.9 * u, aR = 1.4 + 1.1 * u, oR = 1.0 * u, eL = 0.4, eR = 0.5, lL = 0.9 * air + 0.3 * sin(die * 26) * kick, lR = 0.5 * air - 0.3 * sin(die * 26) * kick, kL = 0.6 * air + 0.2, kR = 0.9 * air + 0.1, sL = 0.18, sR = 0.2 }
 		end
-		troop(self, feet, P)
+		troop(self, feet, P, not die and dt)
 		if die then
 			fallen(self, feet, die, -1)
 		end
@@ -262,7 +291,7 @@ return function(Rig, tools)
 			local sit, u = ss(0, 0.3, die), ss(0.42, 0.75, die)
 			P = { drop = u > 0, y = -0.86 * sit - 0.6 * u, lean = 0.5 * sit * (1 - u), head = -0.4 * sit, roll = -1.45 * u, lL = -0.2 * sit, lR = 0.9 * sit * (1 - 0.5 * u), kL = 1.9 * sit * (1 - 0.4 * u), kR = 1.5 * sit * (1 - 0.4 * u), aL = 0.5, oL = 0.3 + 0.7 * u, eL = 0.9, aR = 0.9, oR = 0.3, eR = 0.7, gx = 0.4, gy = 0.05, gz = -1.05, gp = -1.45, gt = 0 }
 		end
-		troop(self, feet, P)
+		troop(self, feet, P, not die and dt)
 		if die then
 			local J, s, u = self.frames, self.scale, ss(0.42, 0.75, die)
 			if u > 0 then
@@ -291,7 +320,7 @@ return function(Rig, tools)
 			local u, rock = ss(0.1, 0.55, die), 1 - ss(0.55, 1, die)
 			P = { drop = true, y = 0.12 * sin(min(1, die / 0.3) * PI) - 1.5 * u + 0.12 * abs(sin((die - 0.55) * 11)) * (die > 0.55 and rock or 0), z = 1.6 * u, flip = PI / 2 * u, head = -0.2 * u, aL = 0.6 + 0.8 * u, oL = 1.2 * u, aR = 0.6 + 0.9 * u, oR = 1.1 * u, eL = 0.3, eR = 0.4, lL = 0.5 * u * rock, lR = 0.3 * u * rock, kL = 0.5 * u, kR = 0.3 * u, sL = 0.2, sR = 0.22 }
 		end
-		troop(self, feet, P)
+		troop(self, feet, P, not die and dt)
 		-- щит: закрывает спереди, в скилле уходит вбок. Удар в щит (rig:clang) отбрасывает его к телу
 		local cl = self.clangT and max(0, 1 - self.clangT / 0.22) or 0
 		if die then
@@ -326,7 +355,7 @@ return function(Rig, tools)
 			local u, turn = ss(0.3, 0.65, die), ss(0, 0.5, die)
 			P = { drop = true, yaw = PI * 2 * turn, y = 0.3 * sin(min(1, die / 0.35) * PI) - 1.62 * u, z = 0.7 * u, flip = 1.35 * u, lean = 0.5 * u * (1 - u), head = 0.3 * u, aL = 0.6 + 0.8 * u, oL = 1.2 * turn, aR = 0.6 + 0.8 * u, oR = 1.2 * turn, eL = 0.6, eR = 0.6, lL = 1.1 * u, lR = 0.8 * u, kL = 0.9 * u, kR = 0.6 * u, sL = 0.25, sR = 0.2 }
 		end
-		troop(self, feet, P)
+		troop(self, feet, P, not die and dt)
 		if die then
 			fallen(self, feet, die, -1)
 		end

@@ -550,7 +550,7 @@ local function drawHeroInfo()
 			if r then
 				send("unslot", h.id, slot)
 			else
-				Ui.toast("Visit the Relic Smith at the start of the road to craft relics")
+				Ui.toast("Visit the Relic Smith in the Kraken Tavern to craft relics")
 			end
 		end)
 		-- пустое место: тёмный силуэт первой реликвии этого вида
@@ -934,18 +934,24 @@ function Ui.setAuto(on)
 	setBtn(autoBtn, on and "AUTO\nON" or "AUTO\nOFF", P.green, on)
 end
 
--- пока герой летит на скале, та же кнопка роняет её
-local dropping
-function Ui.setDrop(i)
-	if i == dropping then
+-- телефон: скилл выбран и ждёт второго нажатия
+local armedBtn
+function Ui.setArmed(i)
+	if i == armedBtn then
 		return
 	end
-	if dropping and state then
-		skillBtns[dropping].name.Text = (Heroes.ById[state.equipped].skills[dropping] or {}).name or ""
+	if armedBtn and state then
+		local o = skillBtns[armedBtn]
+		o.name.Text = (Heroes.ById[state.equipped].skills[armedBtn] or {}).name or ""
+		o.key.Text = KEYS[armedBtn]
+		o.glow:Destroy()
+		o.glow = nil
 	end
-	dropping = i
+	armedBtn = i
 	if i then
-		skillBtns[i].name.Text = "DROP!"
+		local o = skillBtns[i]
+		o.name.Text, o.key.Text = "TAP TARGET", "🎯"
+		o.glow = make("UIStroke", { Parent = o.b, Color = P.yellow, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 	end
 end
 

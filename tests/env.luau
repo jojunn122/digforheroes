@@ -5,7 +5,7 @@ local luau = require("@lune/luau")
 local E = { now = 0, errors = {}, log = {} }
 local Inst, V3 = roblox.Instance, roblox.Vector3
 local RCF = roblox.CFrame
-local CF = { new = RCF.new, Angles = RCF.Angles, lookAt = function(a, b, up)
+local CF = { new = RCF.new, Angles = RCF.Angles, fromAxisAngle = RCF.fromAxisAngle, lookAt = function(a, b, up)
 	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
 	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
 end, fromMatrix = function(a, x, y, z)
@@ -256,13 +256,16 @@ local EM = {}
 EM.__index = EM
 local function need(ok, why) if not ok then error("EditableMesh: " .. why, 3) end end
 function EM:AddVertex(p) need(typeof(p) == "Vector3" and p == p, "bad position"); table.insert(self.v, p); return #self.v end
-function EM:AddNormal(n) need(typeof(n) == "Vector3" and math.abs(n.Magnitude - 1) < 0.01, "bad normal"); table.insert(self.n, n); return #self.n end
+function EM:AddNormal(n) -- без числа: нормаль считается сама по форме сетки, у общей вершины она гладкая
+	if n == nil then self.auto = true; table.insert(self.n, false); return #self.n end
+	need(typeof(n) == "Vector3" and math.abs(n.Magnitude - 1) < 0.01, "bad normal"); table.insert(self.n, n); return #self.n
+end
 function EM:AddColor(c, a) need(typeof(c) == "Color3" and type(a) == "number", "bad color"); table.insert(self.c, c); return #self.c end
 function EM:AddTriangle(a, b, c)
 	need(self.v[a] and self.v[b] and self.v[c] and a ~= b and b ~= c and a ~= c, "bad vertex id"); need(#self.f < 20000, "too many triangles")
 	table.insert(self.f, { a, b, c }); return #self.f
 end
-function EM:SetFaceNormals(f, ids) need(self.f[f] and #ids == 3 and self.n[ids[1]] and self.n[ids[2]] and self.n[ids[3]], "bad normal ids"); self.f[f].n = ids end
+function EM:SetFaceNormals(f, ids) need(self.f[f] and #ids == 3 and self.n[ids[1]] ~= nil and self.n[ids[2]] ~= nil and self.n[ids[3]] ~= nil, "bad normal ids"); self.f[f].n = ids end
 function EM:SetFaceColors(f, ids) need(self.f[f] and #ids == 3 and self.c[ids[1]] and self.c[ids[2]] and self.c[ids[3]], "bad color ids"); self.f[f].c = ids end
 -- точку сдвинули в готовой сетке: v0 хранит, как было
 function EM:SetPosition(i, p)

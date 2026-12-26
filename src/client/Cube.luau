@@ -205,7 +205,7 @@ return function(Fx, kit, lib)
 		if focus then
 			Cine.night(0.56, wind + 0.4)
 		end
-		Fx.heroSound(heroId, "w3", feet, 1.1)
+		Fx.heroSound(heroId, "q2", feet, 1.1)
 		task.delay(wind * 0.52, function()
 			if alive(rig) then
 				Fx.heroSound(heroId, "k1", feet, 1.2)
@@ -274,11 +274,11 @@ return function(Fx, kit, lib)
 	-- кольца плит: доля радиуса, сколько плит, наклон внутрь, на сколько садится
 	local RINGS = LOW and { { 0.36, 4, 0.85, 2.2 }, { 0.88, 8, 0.6, -0.1 } } or { { 0.27, 5, 0.95, 3 }, { 0.62, 8, 0.75, 1.3 }, { 1, 11, 0.58, -0.3 } }
 	local AGAIN = 0.2 -- через сколько земля просядет второй раз
-	-- mid: середина зоны (куб мог упасть рядом с героем, а зона стоит по блокам), sq: квадрат
-	local function smash(at, mid, top, r, k, rig, heroId, focus, color, mat, sq)
-		local face = V(mid.X, top, mid.Z)
-		-- 1. ПЛИТЫ: выбросило со дна, и они рухнули к середине, ближние глубже и круче. Держатся миг и осыпаются в яму
-		for j, ring in RINGS do
+	-- ПЛИТЫ: выбросило со дна, и они рухнули к середине, ближние глубже и круче. Держатся миг и осыпаются в яму face: середина на высоте земли, rings: свои кольца (Sky.luau)
+	local function slabs(face, r, k, rig, color, mat, sq, rings)
+		rings = rings or RINGS
+		local top = face.Y
+		for j, ring in rings do
 			local d, n = ring[1] * r, ring[2]
 			local turn = rng:NextNumber(0, TAU)
 			for i = 1, n do
@@ -309,7 +309,7 @@ return function(Fx, kit, lib)
 						floor = over > top - 1 and over or math.min(floor, over)
 					end
 					local q = Forms.over((t - hit) / 0.15)
-					local hop = 1.3 * k * j / #RINGS * math.sin(math.pi * math.clamp((t - hit) / 0.2, 0, 1))
+					local hop = 1.3 * k * j / #rings * math.sin(math.pi * math.clamp((t - hit) / 0.2, 0, 1))
 					local rest = math.max(top - ring[4] * k * q, floor + 0.3 + math.sin(tilt) * size.Z * 0.42 * q)
 					if t < fall then
 						local from = math.min(floor, top) - 0.6 * k
@@ -331,6 +331,11 @@ return function(Fx, kit, lib)
 				end)
 			end
 		end
+	end
+	-- mid: середина зоны (куб мог упасть рядом с героем, а зона стоит по блокам), sq: квадрат
+	local function smash(at, mid, top, r, k, rig, heroId, focus, color, mat, sq)
+		local face = V(mid.X, top, mid.Z)
+		slabs(face, r, k, rig, color, mat, sq)
 		-- 2. ТЯЖЕСТЬ сверху: короткие отвесные струи света вдавливают круг, второй раз слабее (первые падали вместе с кубом)
 		rain(face, r * 0.95, many(12, 4), 24 * k, k, 0.1, sq)
 		task.delay(AGAIN, function()
@@ -713,5 +718,7 @@ return function(Fx, kit, lib)
 		end
 	end
 
+	-- общие помощники для Leaden.luau
+	Cube.lib = { round = round, blocks = blocks, clear = clear, lamp = lamp, dust = dust, crumbs = crumbs, shade = shade, spun = spun, slabs = slabs }
 	return Cube
 end

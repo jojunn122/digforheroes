@@ -46,14 +46,17 @@ if MODE == "fx" then
 		for _, p in game.Workspace.Fx:GetChildren() do if p.Transparency < 0.98 then n += 1 end end
 		return n
 	end
-	-- все видимые куски у самой старой высоты: то, что повисло в воздухе
-	local function hanging()
-		local n = 0
+	-- все видимые куски у самой старой высоты. was: считаем только те, что были там и в прошлый раз: пролетевшая мимо лава или дым не висят
+	local function hanging(was)
+		local n, now = 0, {}
 		for _, p in game.Workspace.Fx:GetChildren() do
 			local y = p.CFrame.Position.Y
-			if p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 then n += 1 end
+			if p.Transparency < 0.9 and y > HIGH - 1 and y < HIGH + 0.6 then
+				now[p] = true
+				if not was or was[p] then n += 1 end
+			end
 		end
-		return n
+		return n, now
 	end
 	-- dropAt: когда земля уходит вниз (секунды после замаха), lookAt: когда проверяем
 	local function cast(id, i, dropAt, lookAt, len)
@@ -67,7 +70,7 @@ if MODE == "fx" then
 		local wind, t0, most = Shapes.delay(sk.kind), E.now, 0
 		Fx.blade(rig, sk.kind, shapes, wind, id, "w" .. i, true)
 		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, id, "s" .. i, true)
-		local fell = false
+		local fell, was = false, nil
 		while E.now - t0 < len do
 			tick(1 / 30)
 			most = math.max(most, visible())
@@ -77,9 +80,13 @@ if MODE == "fx" then
 				E.floorY = LOWER
 				feet += V3.new(0, LOWER - HIGH, 0)
 			end
-			if lookAt and not fell and t >= lookAt then
+			if lookAt and not was and t >= lookAt then
+				local _, now = hanging()
+				was = now
+			end
+			if lookAt and not fell and t >= lookAt + 0.2 then
 				fell = true
-				local n = hanging()
+				local n = hanging(was)
 				check(id .. " " .. sk.name .. ": nothing hangs in the air (" .. n .. ")", n == 0)
 			end
 		end
@@ -135,8 +142,20 @@ elseif MODE == "boss" then
 	local new0, shapes0 = Dungeon.new, Mine.damageShapes
 	Dungeon.new = function(o) o.hero = hero; made = new0(o); return made end
 	Mine.damageShapes = function(self, ...) mine = self; return shapes0(self, ...) end
-	root.CFrame = CF.new(-150, 1004, -75)
-	for i = 1, 3 do C2S:FireServer("skill", i, V3.new(-150, 1000, -75)); for _ = 1, 80 do E.step(0.1) end end
+	local spot = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
+	root.CFrame = CF.new(spot + V3.new(0, 4, 0))
+	-- копаем, пока не откроются врата: у героев с узким ударом трёх скиллов мало
+	local function gate()
+		for _, c in mine and mine.cells or {} do
+			if c and c.kind == "gate" then return c end
+		end
+		return nil
+	end
+	for try = 0, 7 do
+		local at = spot + V3.new((try % 3 - 1) * 14 * math.min(1, try), -try * 6, (try // 3) * 14)
+		for i = 1, 3 do C2S:FireServer("skill", i, at); for _ = 1, 80 do E.step(0.1) end end
+		if gate() then break end
+	end
 	for _, c in mine.cells do
 		if c and c.kind == "gate" then
 			root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0))
@@ -187,8 +206,8 @@ else
 	end
 	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, ...) if k == "fx" then table.insert(sent, { ... }) end end)
 	local C2S = game.ReplicatedStorage.C2S
-	root.CFrame = CF.new(-150, 1004, -75) -- над делянкой
-	local spot = V3.new(-150, 1000, -75)
+	local spot = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
+	root.CFrame = CF.new(spot + V3.new(0, 4, 0)) -- над делянкой
 	local function run(sec) for _ = 1, sec / 0.05 do E.step(0.05) end end
 	local function cast(i, at) log = {}; C2S:FireServer("skill", i, at) end
 

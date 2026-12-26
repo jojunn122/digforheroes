@@ -354,6 +354,12 @@ function Dungeon:skill(shapes, dmg, tally, stun)
 		if to then
 			m.pos = to
 		end
+		local hold = m.alive and SkillShapes.pin(shapes, m, self.boss)
+		if hold then
+			-- вжало в пол: не идёт и не бьёт. Начатый удар и рывок сорваны
+			m.pinned = self.time + hold
+			m.busy, m.glide = math.max(m.busy or 0, m.pinned), nil
+		end
 	end
 end
 
@@ -361,14 +367,14 @@ function Dungeon:later(t, fn)
 	table.insert(self.pending, { at = self.time + t, fn = fn })
 end
 
--- удар моба или босса: красные зоны, потом урон. o: dead (бьёт, даже если хозяин уже мёртв), low (до летящего на скале не достаёт), hit (что ещё сделать)
+-- удар моба или босса: красные зоны, потом урон. o: dead (бьёт, даже если хозяин уже мёртв), hit (что ещё сделать)
 function Dungeon:foeCast(m, kind, shapes, delay, dmg, o)
 	o = o or {}
 	self.o.send("dFoe", m.id, kind, shapes, delay, o.n)
 	for _, one in SkillShapes.strikes(shapes) do
 		self:later(delay + one.t, function()
 			local root = self:root()
-			if (m.alive or o.dead) and root and not (o.low and self.lifted) and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
+			if (m.alive or o.dead) and self.time >= (m.pinned or 0) and root and SkillShapes.hits(one.shapes, root.Position, 0.5, true) then
 				self:hurtPlayer(dmg * one.m)
 				if o.hit then
 					o.hit()
@@ -381,7 +387,7 @@ end
 -- едет из a в b за time секунд, начиная через wait
 function Dungeon:glide(m, to, wait, time)
 	self:later(wait, function()
-		if m.alive then
+		if m.alive and self.time >= (m.pinned or 0) then
 			m.glide = { a = m.pos, b = to, at = self.time, time = time }
 		end
 	end)
@@ -430,7 +436,7 @@ function SKILL.saber(self, m, f, target, again)
 		shapes[i] = { a = from:Lerp(to, (i - 1) / 3), b = from:Lerp(to, i / 3), r = f.r, t = (i - 1) * f.go / 3 }
 	end
 	local wind = again and f.wind * 0.8 or f.wind
-	self:foeCast(m, "saber", shapes, wind, m.dmg, { low = true })
+	self:foeCast(m, "saber", shapes, wind, m.dmg)
 	self:glide(m, to, wind, f.go)
 	if m.elite and not again then
 		self:later(wind + f.go + 0.15, function()
@@ -444,7 +450,7 @@ function SKILL.saber(self, m, f, target, again)
 end
 -- удар якорем: круг, потом кольцо вокруг него. Можно выбежать наружу или шагнуть внутрь после первого
 function SKILL.bulwark(self, m, f)
-	self:foeCast(m, "bulwark", { { a = m.pos, r = f.r, t = 0 }, { a = m.pos, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg, { low = true })
+	self:foeCast(m, "bulwark", { { a = m.pos, r = f.r, t = 0 }, { a = m.pos, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg)
 	return f.wind + f.ringT + 0.5
 end
 -- лужа зелья: тормозит и жжёт, пока стоишь в ней
@@ -558,9 +564,9 @@ function Dungeon:bossCast(m, target)
 	elseif sk.kind == "shoal" then
 		-- круг у игрока, туда же прилетит глыба. Игрока не тянет
 		shapes = SkillShapes.make("shoal", 7, from, to, self.rng, 60, { boom = 10, boomM = 3 })
-	elseif sk.kind == "skerry" then
-		-- босс взлетает и через полторы секунды падает туда, где стоял игрок
-		shapes = SkillShapes.make("skerry", 12, from + Vector3.new(0, 2.5, 0), to, self.rng, nil, { rise = 8, landM = 3, hold = 1.5 })
+	elseif sk.kind == "leaden" then
+		-- небо трижды давит туда, где стоял игрок. Самого игрока не прижимает: после первого удара можно уйти от сильного
+		shapes = SkillShapes.make("leaden", 11, from, to, self.rng, 60, { lastM = 2 })
 	elseif sk.kind == "moonfall" then
 		-- шаги бьют вокруг босса, луна летит в место, где стоял игрок: время выбежать есть
 		shapes = SkillShapes.make("moonfall", 15, from + Vector3.new(0, 2.5, 0), to, self.rng, 60, { step = 7, stepUp = 3, cutM = 3, moonM = 7, ringM = 2, cut = 44 })
@@ -594,17 +600,6 @@ function Dungeon:bossCast(m, target)
 				m.pos += d.Unit * (d.Magnitude - 5)
 			end
 		end)
-	end
-	if sk.kind == "skerry" then
-		-- летит над ареной к месту падения
-		local go = shapes[#shapes]
-		for k = 1, 10 do
-			self:later(delay + go.t * k / 10, function()
-				if m.alive then
-					m.pos += flat(go.a - m.pos) / (11 - k)
-				end
-			end)
-		end
 	end
 	if sk.kind == "crawl" then
 		-- босс сам едет вместе с лужей
@@ -650,7 +645,7 @@ function Dungeon:flurry(m)
 			if i > 1 and d.Magnitude > Foes.Boss.near then
 				m.pos = self:clampTo(m.pos + dir * math.min(B.step, d.Magnitude - Foes.Boss.near))
 			end
-			self:foeCast(m, "flurry", { { a = m.pos + dir * math.clamp(d.Magnitude, B.at, B.far), r = B.r } }, B.wind * rush, m.dmg * B.dmg, { low = true, n = i })
+			self:foeCast(m, "flurry", { { a = m.pos + dir * math.clamp(d.Magnitude, B.at, B.far), r = B.r } }, B.wind * rush, m.dmg * B.dmg, { n = i })
 		end)
 	end
 	return (n - 1) * gap + B.wind * rush + 0.25
@@ -680,7 +675,8 @@ function Dungeon:bossTurn(m, target, dist)
 		return self:bossRoar(m)
 	end
 	-- удар вокруг себя издалека никого не достанет: сначала рывок вплотную
-	local around = SkillShapes.Around[self.hero.skills[m.turn % #self.hero.skills + 1].kind]
+	local next = self.hero.skills[m.turn % #self.hero.skills + 1].kind
+	local around = SkillShapes.Around[next] or next == "crawl"
 	if m.cd <= 0 and around and dist > B.dash.around and m.leapt ~= m.turn and not self.o.easy then
 		m.leapt = m.turn
 		return self:bossDash(m, target, B.dash.close, SkillShapes.bossDelay(self.hero.skills[m.turn % #self.hero.skills + 1].kind) * B.dash.cut)
@@ -778,7 +774,7 @@ function Dungeon:stepPools(root, step)
 		local q = self.pools[i]
 		if self.time >= q.till then
 			table.remove(self.pools, i)
-		elseif not self.lifted and flat(root.Position - q.a).Magnitude < q.r then
+		elseif flat(root.Position - q.a).Magnitude < q.r then
 			slow = q.foe.slow
 			q.tick -= step
 			if q.tick <= 0 then

@@ -10,7 +10,12 @@ return function(E, game, hero, keep, spot)
 	local new0, shapes0 = Dungeon.new, Mine.damageShapes
 	Dungeon.new = function(o) opts = o; if keep then keep(o) end; made = new0(o); return made end
 	Mine.damageShapes = function(self, ...) mine = self; return shapes0(self, ...) end
-	root.CFrame = CF.new(-150 + (spot and spot[1] or 0), 1004, -75 + (spot and spot[2] or 0)) -- над делянкой
+	local org
+	for _, plot in game.Workspace.Plots:GetChildren() do -- своя делянка: та, над которой стоит игрок после входа
+		local at = plot:GetAttribute("Origin")
+		if at and (not org or V3.new(at.X - root.CFrame.X, 0, at.Z - root.CFrame.Z).Magnitude < V3.new(org.X - root.CFrame.X, 0, org.Z - root.CFrame.Z).Magnitude) then org = at end
+	end
+	root.CFrame = CF.new(org + V3.new(spot and spot[1] or 0, 4, spot and spot[2] or 0))
 	for n = 0, 60 do
 		for _, c in mine and mine.cells or {} do
 			if not made and c and c.kind == "gate" then

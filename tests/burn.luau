@@ -53,7 +53,8 @@ Mine.damageShapes = function(self, shapes, dmg, out, tally)
 end
 
 local root = E.player.Character.HumanoidRootPart
-local spot = root.CFrame.Position + E.CF.new(0, -3, -6).Position
+local org = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
+local spot = org + (root.CFrame.Position - org).Unit * 20 -- край делянки со стороны игрока
 local sk = H.ById.Rukko.skills[1]
 local function cast() game.ReplicatedStorage.C2S:FireServer("skill", 1, spot) end
 

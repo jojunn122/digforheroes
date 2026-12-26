@@ -1,5 +1,5 @@
--- МАГМА BRANNOK: сгусток и лужи (slag), герой-лужа (crawl), 12 кусков с неба (rain), молот из магмы (forge).
--- Магма собрана из неоновых капель: рядом они сливаются в одну массу. Сверху плавает тёмная корка.
+-- МАГМА BRANNOK: рука-пушка (slag, она в Slag.luau), магма-акула (crawl, она в Shark.luau), жерла на плечах и 12 кусков с неба (rain), молот (forge, катсцена).
+-- Крупное собрано из форм FxMagmaMesh: плиты корки, под ними светится лава. Капли, лужи и молот из неоновых шаров: рядом они сливаются.
 -- Капли падают по дуге и растекаются. Лужи лежат на блоках и падают вместе с землёй (Fx.Drop).
 -- Время ударов берём из фигур сервера, позу рисует Rig:dance. На телефоне частей вдвое меньше.
 return function(Fx, part, tween, Blade)
@@ -13,11 +13,13 @@ return function(Fx, part, tween, Blade)
 	local NEON, BASALT, SMOOTH = Enum.Material.Neon, Enum.Material.Basalt, Enum.Material.SmoothPlastic
 	local WHITE, YEL, ORG, RED, DARK = hex("FFF0B4"), hex("FFC23A"), hex("FF6A14"), hex("D42A08"), hex("6E1206")
 	local CRUST, ROCK, SMOKE, ASH = hex("241816"), hex("4A3A35"), hex("4A3C3A"), hex("1E1817")
+	local FUME, DUSK, SLAB = hex("8B7A70"), hex("6A5850"), hex("4E372E") -- дым и корка у форм: в тени они темнее, чем капли
 	local Inferno = require(script.Parent.Inferno)(part, kit, { core = WHITE, gold = YEL, coral = ORG, crim = RED, wine = DARK }, Drop)
 	local LOW = kit.QUALITY < 1
+	local Forms = Fx.Forms
 	local HIDE = CF(0, 1e4, 0)
 	local PI, TAU = math.pi, math.pi * 2
-	local DOWN = V(0, -1, 0)
+	local DOWN, UP = V(0, -1, 0), Vector3.yAxis
 
 	---------------------------------------------------------------------------
 	-- ПУЛ капель: одна и та же деталь служит лавой, коркой и дымкой
@@ -62,9 +64,6 @@ return function(Fx, part, tween, Blade)
 	end
 	local function ground(pos)
 		return kit.ground(pos + V(0, 3, 0)) or pos
-	end
-	local function groundCF(pos)
-		return CF(pos + V(0, 0.15, 0)) * ANG(PI / 2, 0, 0)
 	end
 	local function flatDir(v)
 		local f = V(v.X, 0, v.Z)
@@ -539,21 +538,21 @@ return function(Fx, part, tween, Blade)
 			end
 		end
 	end
-	-- лужи из фигур burn. from: откуда вылетают капли, places[i]: свои места (rain)
-	local function burnPools(shapes, rig, from, heroId, places)
+	-- лужи из фигур burn. from: откуда вылетают капли
+	local function burnPools(shapes, rig, from, heroId)
 		local group = newGroup(rig)
 		local count = 0
 		for _, s in shapes do
 			local id = s.pool or s.lob
 			if s.burn == 1 then
 				count += 1
-				local first = id == 1 or places and id % 4 == 1
-				local fly = places and 0.02 or 0.38
-				local start = places and shapes[id].t or s.t - fly - 0.05
+				local first = id == 1
+				local fly = 0.38
+				local start = s.t - fly - 0.05
 				task.delay(start, function()
-					local to = places and places[id] or s.a
+					local to = s.a
 					to = ground(to)
-					if from and not places then
+					if from then
 						-- капля летит из взрыва ровно туда, где будет лужа
 						local d = to - from
 						drop(from + V(0, 0.8, 0), V(d.X / fly, (d.Y - 0.8) / fly + 62 * fly / 2, d.Z / fly), s.r * 0.55, { hot = 0.75, floor = to.Y })
@@ -563,7 +562,7 @@ return function(Fx, part, tween, Blade)
 						return
 					end
 					group.till = os.clock() + (s.till - start - fly)
-					group.list[id] = newPool({ c = to, r = s.r * 1.08, till = group.till, light = first, small = places ~= nil })
+					group.list[id] = newPool({ c = to, r = s.r * 1.08, till = group.till, light = first })
 				end)
 			end
 			if s.burn and s.burn > 1 then
@@ -678,91 +677,119 @@ return function(Fx, part, tween, Blade)
 	end
 
 	---------------------------------------------------------------------------
-	-- ГЕРОЙ-ЛУЖА: большая лужа под моделью, гребень впереди, за ней остаётся след
-	local crawls = {}
-	local function newCrawl(rig, r, from, till)
-		local v = { rig = rig, r = r, from = from, till = till, t = 0, blobs = {}, seed = rng:NextNumber(0, 50), trailAt = nil, list = {} }
-		for i = 1, LOW and 5 or 16 do
+	-- КОМ МАГМЫ в чёрной корке. Корка целая, треснула, облетает (crust1, 2, 3), внутри светится лава
+	-- o: life, at(t) -> место, размер, насколько треснул (0..1); fire: спереди пламя; smoke: дым раз в столько секунд; wait
+	local function hold(name, color, mat, tr)
+		local h = Forms.take(name, color, mat or NEON, tr or 0)
+		Forms.put(h, HIDE, Vector3.one)
+		return h
+	end
+	local function clod(o)
+		local list = { hold("ball1", YEL), hold("crust1", SLAB, BASALT), o.fire and hold("cone1", ORG) or nil, o.fire and not LOW and hold("cone2", YEL) or nil }
+		local stage, last, puffAt, dripAt, turn = 1, nil, 0, 0, rng:NextNumber(0, TAU)
+		Forms.act(o.life, list, function(t)
+			local pos, size, open = o.at(t)
+			if not pos then
+				return true
+			end
+			local want = open < 0.34 and 1 or open < 0.72 and 2 or 3
+			if want ~= stage then
+				stage = want
+				Forms.give(list[2])
+				list[2] = hold("crust" .. want, SLAB, BASALT)
+			end
+			local spin = ANG(turn + t * (o.spin or 5), t * 2.3, 0)
+			local glow = size * (0.93 + 0.12 * open + 0.03 * math.sin(t * 31))
+			Forms.put(list[1], CF(pos) * spin, V(glow, glow, glow))
+			Forms.paint(list[1], heat(0.55 + 0.4 * open))
+			Forms.put(list[2], CF(pos) * spin, V(size, size, size))
+			local d = last and pos - last or Vector3.zero
+			if d.Magnitude > 0.05 then
+				local back = kit.look(pos, d.Unit)
+				for i = 3, 4 do
+					if list[i] then
+						Forms.put(list[i], back * CF(0, 0, -size * 0.42) * ANG(0, 0, t * (i == 3 and 9 or -13)), V(size * 0.62, size * 0.62, size * (1.9 + math.min(1.5, d.Magnitude))))
+					end
+				end
+			end
+			if o.smoke and t >= puffAt then
+				puffAt = t + o.smoke * (LOW and 2 or 1)
+				Forms.puff(pos - (d.Magnitude > 0.05 and d.Unit or Vector3.zero) * size * 0.5, rng:NextUnitVector() * 2, math.min(2.6, size * rng:NextNumber(0.4, 0.65)), rng:NextNumber() < 0.5 and FUME or DUSK, { life = rng:NextNumber(0.35, 0.6), up = 3 })
+			end
+			if o.drip and t >= dripAt then
+				dripAt = t + (LOW and 0.12 or 0.05)
+				drop(pos - V(0, size * 0.35, 0), V(rng:NextNumber(-2, 2), -2, rng:NextNumber(-2, 2)) + d * 8, size * rng:NextNumber(0.12, 0.22), { hot = 0.62, floor = o.drip })
+			end
+			last = pos
+		end, o.wait)
+	end
+	-- лава стеной: корона с тяжёлыми каплями в три слоя. base.p опускается вместе с землёй
+	local function lie(pos, life)
+		local base = { p = pos }
+		Drop.add({ pos = pos, life = life, move = function(dy)
+			base.p += V(0, dy, 0)
+		end })
+		return base
+	end
+	local function burstWall(base, r0, r1, h, life, wait, lite)
+		Forms.blow("splash", { core = YEL, color = ORG, edge = not lite and RED or nil, edgeTr = 0, life = life, wait = wait, at = function(q)
+			local r = r0 + (r1 - r0) * (1 - (1 - q) ^ 2.4)
+			-- встаёт быстро, висит и тяжело опадает
+			return CF(base.p) * ANG(0, r0, 0), V(r, h * math.sin(math.min(1, 0.14 + q * 0.95) * PI) ^ 0.7, r)
+		end })
+	end
+	local function shell(g, n, speed, size)
+		for i = 1, math.ceil(n * (LOW and 0.4 or 1)) do
 			local a = i * 2.4
-			local d = math.sqrt((i - 0.5) / (LOW and 5 or 16))
-			v.blobs[i] = { q = take(ORG), core = i % 2 == 0 and take(YEL) or nil, off = V(math.cos(a) * d, 0, math.sin(a) * d), seed = i * 3.3, s = 1.15 - 0.5 * d }
-		end
-		for i = 1, LOW and 2 or 5 do
-			table.insert(v.blobs, { q = take(CRUST, BASALT), off = V(math.cos(i * 1.9) * 0.6, 0, math.sin(i * 1.9) * 0.6), seed = i * 9.1, s = 0.42, crust = true })
-		end
-		-- глаза смотрят из лавы
-		v.eyes = { take(WHITE), take(WHITE) }
-		table.insert(crawls, v)
-		return v
-	end
-	local function stepCrawls(dt)
-		local now = os.clock()
-		for i = #crawls, 1, -1 do
-			local v = crawls[i]
-			local rig = v.rig
-			v.t += dt
-			if not alive(rig) or now >= v.till + 0.25 then
-				table.remove(crawls, i)
-				for _, b in v.blobs do
-					give(b.q)
-					if b.core then
-						give(b.core)
-					end
-				end
-				give(v.eyes[1])
-				give(v.eyes[2])
-				Fx.fadeLoop(v.sound or {}, 0.4)
-				if not rig.dead then
-					rig.melt = 0
-				end
-				continue
-			end
-			local k = ss(v.from, v.from + 0.3, now) * (1 - ss(v.till, v.till + 0.2, now))
-			rig.melt = k
-			local stand = rig.frames.root
-			local at = stand.Position
-			local vel = v.last and dt > 0 and (at - v.last) / dt or Vector3.zero
-			v.last = at
-			vel = V(vel.X, 0, vel.Z)
-			v.vel = (v.vel or Vector3.zero):Lerp(vel, math.min(1, dt * 8))
-			local sp = math.min(1, v.vel.Magnitude / 16)
-			local dir = sp > 0.1 and v.vel.Unit or flatDir(stand.LookVector)
-			local side = V(-dir.Z, 0, dir.X)
-			local y = at.Y
-			for _, b in v.blobs do
-				-- в движении лужа вытягивается, спереди поднимается гребень, по телу бежит рябь
-				local f, sd = -b.off.Z, b.off.X
-				local wob = 0.12 * n1(b.seed + v.seed, v.t * 2)
-				local p = at + (dir * f * (1 + 0.35 * sp) + side * sd * (1 - 0.18 * sp)) * v.r * 0.8 * k * (1 + wob)
-				local crest = math.max(0, f) * sp * 1.8 + 0.7 * (1 - b.off.Magnitude) + 0.5 + 0.25 * math.sin(v.t * 7 - f * 4 + b.seed)
-				local w = v.r * (b.crust and 0.6 or 0.98) * b.s * (0.3 + 0.7 * k)
-				if b.crust then
-					b.q.Size, b.q.CFrame, b.q.Transparency = V(w, 0.24, w * 0.8), CF(V(p.X, y + 0.5 + crest * 0.62, p.Z)) * ANG(0.1 * math.sin(v.t * 3 + b.seed), b.seed + v.t * 0.5, 0.1), 1 - k
-				else
-					local h = (1 + crest) * k
-					b.q.Size, b.q.CFrame = V(w, math.max(0.1, h), w), CF(p.X, y + h * 0.18, p.Z)
-					b.q.Color, b.q.Transparency = heat(0.36 + 0.1 * n1(b.seed + 3, v.t * 2)), 1 - math.min(1, k * 3)
-					if b.core then
-						b.core.Size, b.core.CFrame = V(w * 0.6, math.max(0.1, h * 1.14), w * 0.5), CF(p.X, y + h * 0.18, p.Z) * ANG(0, b.seed + v.t, 0)
-						b.core.Color, b.core.Transparency = heat(0.7 + 0.15 * n1(b.seed, v.t * 3)), 1 - math.min(1, k * 3)
-					end
-				end
-			end
-			for j, q in v.eyes do
-				local p = at + dir * v.r * 0.55 + side * (j == 1 and -0.55 or 0.55)
-				q.Size = V(0.8, 0.36, 0.5)
-				q.CFrame = CFrame.lookAt(V(p.X, y + 1.5 + sp * 0.8, p.Z), V(p.X, y + 1.5 + sp * 0.8, p.Z) + dir) * ANG(0, 0, j == 1 and -0.3 or 0.3)
-				q.Transparency = 1 - ss(0.6, 1, k)
-			end
-			-- след: каждые пару студов новое пятно, оно ещё горит полторы секунды
-			if k > 0.6 and (not v.trailAt or now - v.trailT > 1 or (v.trailAt - at).Magnitude > v.r * 0.55) then
-				v.trailAt, v.trailT = at, now
-				newPool({ c = at, r = v.r * 0.8, till = now + 1.4, thin = true })
-				splash(V(at.X, y, at.Z) - dir * v.r * 0.4, LOW and 1 or 3, 8, 0.36, 1)
-			end
-			Fx.keepGlow(0.35 * k, at)
+			local out = speed * rng:NextNumber(0.4, 1)
+			Forms.fling("shard" .. (i % 3 + 1), g + V(0, 1, 0), V(math.cos(a) * out, speed * rng:NextNumber(0.7, 1.3), math.sin(a) * out), size * rng:NextNumber(0.8, 1.6), i % 4 == 0 and ORG or SLAB, { mat = i % 4 == 0 and NEON or BASALT, g = 85, floor = g.Y + 0.2, life = rng:NextNumber(0.8, 1.3) })
 		end
 	end
+	-- гейзер: пальцы лавы бьют вверх, внутри тонкая белая струя, верх разваливается на капли
+	local function geyser(base, w, h, life, wait)
+		for i, l in { { RED, 1, 0.8, 0 }, { ORG, 0.72, 1, 1.1 }, { YEL, 0.4, 0.86, 2.2 } } do
+			if not (LOW and i == 1) then
+				local seen, at = nil, rng:NextInteger(1, 3)
+				local list = { hold("splash" .. (at % 2 + 1), l[1]) }
+				Forms.act(life, list, function(t, q)
+					local stage = q < 0.45 and at % 2 + 1 or 3
+					if stage ~= seen and seen then
+						Forms.give(list[1])
+						list[1] = hold("splash" .. stage, l[1])
+					end
+					seen = stage
+					local up = Forms.over(math.min(1, q * 2.6))
+					local r = w * l[2] * (0.3 + 0.34 * q)
+					Forms.put(list[1], CF(base.p - V(0, h * 0.5 * ss(0.5, 1, q), 0)) * ANG(0, l[4] + t * 2, 0), V(r, math.max(0.1, h * l[3] * up * (1 - 0.35 * ss(0.5, 1, q))), r))
+				end, (wait or 0) + (i - 1) * 0.02)
+			end
+		end
+		local jet = hold("needle", WHITE)
+		Forms.act(life * 0.6, { jet }, function(_, q)
+			local z = w * 0.2 * (1 - q)
+			Forms.put(jet, CF(base.p + V(0, h * 0.5, 0)) * ANG(PI / 2, 0, 0), V(z, z, h * 1.3 * Forms.over(math.min(1, q * 3))))
+		end, wait)
+	end
+
+	-- Molten Crawl (магма-акула) лежит в своём файле
+	local Shark = require(script.Parent.Shark)(Fx, kit, { part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie })
+	-- Dozen Cinders (растущий вулкан) тоже. Куски магмы и вздыбленные блоки у него общие с акулой
+	local Volcano = require(script.Parent.Volcano)(Fx, kit, {
+		ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, lie = lie,
+		steepness = Shark.kit.steepness, raised = Shark.kit.raised, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+		after = function(sec, fn)
+			Forms.act(1, {}, function()
+				fn()
+				return true
+			end, sec)
+		end,
+	})
+
+	-- Slag Shot (рука-пушка) тоже
+	local Slag = require(script.Parent.Slag)(Fx, kit, {
+		part = part, ground = ground, flatDir = flatDir, alive = alive, hold = hold, ss = ss, out3 = out3, drop = drop, lie = lie, newGroup = newGroup,
+		steepness = Shark.kit.steepness, raised = Shark.kit.raised, perch = Shark.kit.perch, puddle = Shark.kit.puddle, gob = Shark.kit.gob, heave = Shark.kit.heave, glow = Shark.kit.glow, crumbs = Shark.kit.crumbs, dust = Shark.kit.dust,
+	})
 
 	---------------------------------------------------------------------------
 	-- ЗАМАХ
@@ -781,7 +808,8 @@ return function(Fx, part, tween, Blade)
 		rig:setHeat(1)
 		if focus and not lite then
 			-- вокруг темнеет, магма остаётся яркой
-			Cine.dim(1, math.max(0.5, math.min(wind, 0.8)))
+			-- у акулы и вулкана своя ночь, а герой должен быть виден, пока тает
+			Cine.dim((kind == "crawl" or kind == "rain" or kind == "slag") and 0.25 or 1, math.max(0.5, math.min(wind, 0.8)))
 		end
 		local last = shapes[#shapes]
 		local cool = kind == "slag" and wind + 0.8 or kind == "forge" and wind + 2.4 or wind + (kind == "rain" and 2.6 or last.t + 0.8)
@@ -791,50 +819,22 @@ return function(Fx, part, tween, Blade)
 			end
 		end)
 		if kind == "slag" then
-			rig:dance("slag", wind, dir)
-			if focus then
-				Cine.hold(-5, wind)
-			end
-			-- магма поднимается из земли в ладонь: струйки и сгусток, который растёт и капает
-			kit.gather(palm(rig, "R", 1.8), 6 * k, wind, WHITE, RED, rig.scale)
-			for j = 1, LOW and 2 or 7 do
-				task.delay(wind * 0.08 * j, function()
-					if alive(rig) then
-						local a = rng:NextNumber(0, TAU)
-						local from = feet + V(math.cos(a) * 2.4 * k, 0.2, math.sin(a) * 2.4 * k)
-						local to = palm(rig, "R", 2)
-						local t = 0.24
-						local d = to - from
-						drop(from, V(d.X / t, d.Y / t + 31 * t, d.Z / t), 0.6 * k, { life = t, hot = 0.7 })
-					end
-				end)
-			end
-			glob(function(t)
-				if t >= wind or not alive(rig) then
-					return nil
-				end
-				return palm(rig, "R", 1.7 + 1.1 * t / wind), 2.5 * k * ss(0, wind * 0.85, t)
-			end, { floor = feet.Y })
-			cracks(feet, 5, 3.4 * k, 1.4)
+			Slag.ready(c, s, wind, heroId, feet, focus)
 		elseif kind == "crawl" then
 			rig:dance("crawl", wind, dir, wind + last.t)
-			c.crawl = newCrawl(rig, s.r, os.clock() + wind * 0.7, os.clock() + wind + last.t)
+			c.crawl = Shark.ready(rig, shapes, wind, dir, heroId, feet, focus)
 			c.crawl.sound = Fx.heroLoop(heroId, "g2", feet)
 			if focus then
-				Cine.hold(7, wind + last.t - 0.2)
+				Cine.hold(7, wind + last.t - 0.4)
 			end
-			ring(feet, 0.6, s.r * 1.4, 0.4, ORG, 0.8)
-			splash(feet, 8, 12, 0.6 * k, 1)
 		elseif kind == "rain" then
-			rig:dance("rain", wind, dir)
-			rig.aim, rig.aimT = nil, 0
-			if focus then
-				Cine.hold(6, wind + 1.9)
+			local boom = 0
+			for _, q in shapes do
+				boom = q.last and q.go and q.t or boom
 			end
-			-- лужа под ногами, из неё герой черпает
-			newPool({ c = feet, r = 2.6 * k, till = os.clock() + wind + 1.6, light = true })
-			cracks(feet, 7, 4.4 * k, 2.6)
-			kit.gather(feet + V(0, 2 * k, 0), 8 * k, wind, WHITE, RED, rig.scale)
+			rig:dance("rain", wind, dir, wind + boom)
+			rig.aim, rig.aimT = nil, 0
+			c.volcano = Volcano.ready(rig, shapes, wind, heroId, feet, focus)
 		else
 			-- WORLDFORGE: столб лавы поднимает героя, молот растёт из руки, вокруг кружат ленты магмы
 			rig:dance("forge", wind, dir)
@@ -893,125 +893,6 @@ return function(Fx, part, tween, Blade)
 
 	---------------------------------------------------------------------------
 	-- УДАРЫ
-	local function slag(shapes, c, heroId, focus)
-		local s = shapes[1]
-		local rig = c and c.rig
-		local k = math.clamp(s.r / 5.5, 0.8, 2)
-		local to = ground(s.a)
-		local from = alive(rig) and palm(rig, "R", 2.6) or s.a + V(0, 6, 0)
-		local side = (to - from):Cross(Vector3.yAxis)
-		side = side.Magnitude > 0.1 and side.Unit or Vector3.xAxis
-		splash(from, 7, 12, 0.5 * k, 0.5, to.Y)
-		if focus then
-			Cine.punch(4)
-		end
-		glob(function(t)
-			local f = t / s.t
-			if f >= 1 then
-				return nil
-			end
-			return from:Lerp(to, f) + V(0, math.sin(f * PI) * 1.6, 0), 2.7 * k
-		end, { tail = true, floor = to.Y })
-		task.delay(s.t, function()
-			boom(to, s.r, k, {})
-			Inferno.rift(to, s.d and flatDir(s.d) or V(0, 0, -1), s.r * 1.4, 3.4 * k, ground)
-			feel(to, 0.85, 0.06, focus)
-			Fx.heroSound(heroId, "h1", to)
-		end)
-		burnPools(shapes, rig, to + V(0, 0, 0), heroId)
-	end
-
-	local function crawl(shapes, c, heroId, focus)
-		local last = shapes[#shapes]
-		local rig = c and c.rig
-		task.delay(last.t, function()
-			-- вырывается из лужи столбом магмы
-			local g = alive(rig) and ground((rig.frames.root * Vector3.zero) + V(0, 1, 0)) or ground(last.a)
-			local k = math.clamp(last.r / 8, 0.8, 1.8)
-			boom(g, last.r * 0.75, 1.35 * k, { cracks = 10 })
-			Inferno.pillar(g, 1.9 * k, 14 * k, 0.9)
-			Inferno.crown(g, last.r * 0.5, 5 * k, { lean = 0.7, life = 0.8 })
-			newPool({ c = g, r = last.r * 0.5, till = os.clock() + 1.3, light = true })
-			feel(g, 1, 0.07, focus)
-			Fx.heroSound(heroId, "h2", g)
-		end)
-	end
-
-	local function rain(shapes, c, heroId, focus)
-		local rig = c and c.rig
-		local places = {}
-		local n = 0
-		for _, s in shapes do
-			if s.fall then
-				n += 1
-			end
-		end
-		for i = 1, n do
-			local s = shapes[i]
-			local size = s.last and 6.2 or 3.6
-			local kk = math.clamp(s.r / 4, 0.7, 2)
-			task.delay(s.go, function()
-				local from = alive(rig) and palm(rig, i % 2 == 1 and "R" or "L", 2) or s.a + V(0, 5, 0)
-				if focus then
-					Cine.punch(1.4)
-				end
-				splash(from, 3, 10, 0.4, 0.7, ground(from).Y)
-				Fx.heroSound(heroId, "k3", from, 0.9 + i * 0.02)
-				local up = kit.room(from, 60)
-				local high = from + V(s.off.X * 0.4, math.max(14, math.min(46, up)), s.off.Z * 0.4)
-				local rise, fall, land = s.fall - s.go, s.t - s.fall, nil
-				local top
-				glob(function(t)
-					if t < rise then
-						local f = t / rise
-						return from:Lerp(high, out3(f)), size * (0.55 + 0.45 * f)
-					end
-					if not land then
-						-- прицел запоминается здесь, как и на сервере
-						local aim = rig and rig.aim and os.clock() - (rig.aimT or 0) < 0.6 and rig.aim or s.a - s.off
-						land = ground(aim + s.off)
-						places[i] = land
-						top = V(land.X, math.max(land.Y + 16, high.Y), land.Z) + V(high.X - land.X, 0, high.Z - land.Z).Unit * 7
-						if focus then
-							-- метка на земле: сюда упадёт кусок
-							ring(land, s.r, s.r * 0.35, fall, RED, 0.5)
-						end
-					end
-					local f = (t - rise) / fall
-					if f >= 1 then
-						return nil
-					end
-					-- перелёт на высоте не виден: кусок появляется уже над целью и разгоняется
-					return top:Lerp(land, f * f * 0.75 + f * 0.25), size
-				end, { tail = true, floor = -1e5 })
-			end)
-			task.delay(s.t, function()
-				local g = ground(places[i] or s.a)
-				if s.last then
-					boom(g, s.r, 1.9, { cracks = 12, life = 3 })
-					Inferno.pillar(g, 1.9, 15, 1)
-					Inferno.crown(g, s.r * 0.6, 6, { lean = 0.6, life = 0.9 })
-					feel(g, 1.15, 0.09, focus)
-					Fx.heroSound(heroId, "x3", g)
-				else
-					-- двенадцать полных взрывов подряд телефон не вытянет: здесь только главное
-					dome(g + V(0, 0.4, 0), s.r * 0.6, 0.28)
-					splash(g, 7, 18 * math.sqrt(kk), 0.65, 1.1)
-					rocks(g, 3, 20, 0.6)
-					wave(g, s.r * 0.2, s.r * 1.1, 0.4, 1.5, 10)
-					cracks(g, 4, s.r * 1.1, 1.8)
-					sparks(g + V(0, 1, 0), 12, 24, 0.4)
-					smoke(g + V(0, 1, 0), 2, 1.3, 1.3, 0.6)
-					Fx.addShake(0.5, g)
-					Fx.addGlow(0.5, g)
-					Fx.heroSound(heroId, "h3", g, 0.9 + (i % 4) * 0.06)
-				end
-			end)
-		end
-		burnPools(shapes, rig, nil, heroId, places)
-	end
-
-	-- lite: удар идёт в катсцене, а в мире в это время нужны только кратер и лужи
 	local function forge(shapes, c, heroId, focus, lite)
 		local s, w = shapes[1], shapes[2]
 		local g = ground(s.a)
@@ -1047,11 +928,11 @@ return function(Fx, part, tween, Blade)
 		local c = casts[shapes]
 		casts[shapes] = nil
 		if kind == "slag" then
-			slag(shapes, c, heroId, focus)
+			Slag.burst(shapes, c, heroId, focus)
 		elseif kind == "crawl" then
-			crawl(shapes, c, heroId, focus)
+			return -- всё ведёт Shark.step: прыжок и укус по тем же часам
 		elseif kind == "rain" then
-			rain(shapes, c, heroId, focus)
+			return -- всё ведёт Volcano.step
 		else
 			forge(shapes, c, heroId, focus, lite)
 		end
@@ -1061,7 +942,8 @@ return function(Fx, part, tween, Blade)
 		Inferno.step(dt)
 		stepGlobs(dt)
 		stepHammers(dt)
-		stepCrawls(dt)
+		Shark.step(dt)
+		Volcano.step(dt)
 		stepDrops(dt)
 		stepWaves(dt)
 		stepGroups()
@@ -1074,7 +956,7 @@ return function(Fx, part, tween, Blade)
 	end
 	-- что ещё живо (для тестов)
 	function Magma.count()
-		return #drops + #splats + #pools + #globs + #waves + #hammers + #crawls + Inferno.count()
+		return #drops + #splats + #pools + #globs + #waves + #hammers + Shark.count() + Volcano.count() + Inferno.count()
 	end
 	-- самая высокая лужа: тест проверяет, что она не висит в воздухе
 	function Magma.poolY()

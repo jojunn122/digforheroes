@@ -66,7 +66,7 @@ return function(Fx, part, Acts)
 		for i = 1, lite(n) do
 			local a, r = R3(0, TAU), R3(0.35, 1) * wide
 			local p = V(s.top.X + cos(a) * r, s.floor + R3(26, 36), s.top.Z + 14 + sin(a) * r * 0.7)
-			Forms.fling("rock" .. rng:NextInteger(1, 3), p, V(R3(-3, 3), R3(-14, 0), R3(-3, 3)), R3(1, 3.4), STONE:Lerp(BLACK, R3(0, 0.35)), { g = 60, life = R3(1.5, 2.1), floor = s.floor + 0.4 })
+			Forms.fling("cobble" .. rng:NextInteger(1, 3), p, V(R3(-3, 3), R3(-14, 0), R3(-3, 3)), R3(1, 3.4), STONE:Lerp(BLACK, R3(0, 0.35)), { g = 60, life = R3(1.5, 2.1), floor = s.floor + 0.4 })
 		end
 	end
 	-- столб: корона из трёх слоёв взлетает и рвётся
@@ -322,7 +322,7 @@ return function(Fx, part, Acts)
 			s.high = 17 - 2 * (k - 1)
 			ring(s.top, 16, 2, 1.6, VIOLET[1], 0.6)
 			for _ = 1, lite(12) do
-				Forms.fling("rock" .. rng:NextInteger(1, 3), s.W(R3(-9, 9), 0.4, R3(-6, 9)), V(0, R3(9, 20), 0), R3(0.4, 1.1), STONE, { g = 14, life = 1.6 })
+				Forms.fling("cobble" .. rng:NextInteger(1, 3), s.W(R3(-9, 9), 0.4, R3(-6, 9)), V(0, R3(9, 20), 0), R3(0.4, 1.1), STONE, { g = 14, life = 1.6 })
 			end
 			Fx.addShake(0.4, s.top)
 			Fx.sound("warn", 0.6)
@@ -403,7 +403,7 @@ return function(Fx, part, Acts)
 			-- пол отпускает мелкие камни, пока скала давит
 			if t < 4.1 and s.every("rise", 0.09, dt) then
 				local a, r = R3(0, TAU), R3(5, 19)
-				Forms.fling("rock" .. rng:NextInteger(1, 3), s.top + V(cos(a) * r, -0.4, sin(a) * r + 4), V(0, R3(5, 11), 0), R3(0.4, 1.3), STONE:Lerp(VIOLET[1], 0.12), { g = -5, life = R3(0.9, 1.7), spin = 4 })
+				Forms.fling("cobble" .. rng:NextInteger(1, 3), s.top + V(cos(a) * r, -0.4, sin(a) * r + 4), V(0, R3(5, 11), 0), R3(0.4, 1.3), STONE:Lerp(VIOLET[1], 0.12), { g = -5, life = R3(0.9, 1.7), spin = 4 })
 			end
 			-- ступени: круг под стопой
 			for i, at in { 2.8, 3.05, 3.32 } do
@@ -608,7 +608,7 @@ return function(Fx, part, Acts)
 			Light.put(h, a, b, 0.16, 0.1, GREEN[2], 0.15, 0.15)
 			s.scars[i] = h
 			for _ = 1, lite(8) do
-				Forms.fling("rock" .. rng:NextInteger(1, 3), a:Lerp(b, R3(0, 1)), V(R3(-6, 6), R3(2, 12), R3(8, 18)), R3(0.4, 1), hex("7E8A86"), { floor = s.top.Y + 0.2 })
+				Forms.fling("cobble" .. rng:NextInteger(1, 3), a:Lerp(b, R3(0, 1)), V(R3(-6, 6), R3(2, 12), R3(8, 18)), R3(0.4, 1), hex("7E8A86"), { floor = s.top.Y + 0.2 })
 			end
 			Fx.addShake(0.35, s.top)
 			Fx.sound("slash", 1.1)
@@ -623,7 +623,7 @@ return function(Fx, part, Acts)
 					end
 					slash(a, b, 1.1, GREEN[1], 0.45)
 					for _ = 1, lite(7) do
-						Forms.fling("rock" .. rng:NextInteger(1, 3), a:Lerp(b, R3(0.2, 0.8)), (b - a).Unit * R3(6, 18) + V(0, R3(2, 12), R3(6, 14)), R3(0.4, 1.1), hex("7E8A86"), { floor = s.top.Y + 0.2 })
+						Forms.fling("cobble" .. rng:NextInteger(1, 3), a:Lerp(b, R3(0.2, 0.8)), (b - a).Unit * R3(6, 18) + V(0, R3(2, 12), R3(6, 14)), R3(0.4, 1.1), hex("7E8A86"), { floor = s.top.Y + 0.2 })
 					end
 					Light.flare(a:Lerp(b, 0.5), 8, GREEN[1], 0.2)
 					s.slide = 0.05 * i
@@ -1126,7 +1126,7 @@ return function(Fx, part, Acts)
 	local function blobs(p, n, r, power)
 		for i = 1, lite(n) do
 			local a = R3(0, TAU)
-			Forms.fling("rock" .. rng:NextInteger(1, 3), p + V(cos(a), 0, sin(a)) * R3(0, r), V(cos(a) * R3(5, 16), R3(0.6, 1) * power, sin(a) * R3(5, 16)), R3(0.5, 1.5), i % 3 == 0 and hex("3A2E34") or LAVA[rng:NextInteger(1, 2)], { mat = i % 3 == 0 and SMOOTH or NEON, g = 62, life = R3(1, 1.7), floor = p.Y - 6 })
+			Forms.fling("cobble" .. rng:NextInteger(1, 3), p + V(cos(a), 0, sin(a)) * R3(0, r), V(cos(a) * R3(5, 16), R3(0.6, 1) * power, sin(a) * R3(5, 16)), R3(0.5, 1.5), i % 3 == 0 and hex("3A2E34") or LAVA[rng:NextInteger(1, 2)], { mat = i % 3 == 0 and SMOOTH or NEON, g = 62, life = R3(1, 1.7), floor = p.Y - 6 })
 		end
 	end
 	Acts.Brannok = {
@@ -1141,7 +1141,7 @@ return function(Fx, part, Acts)
 			s.rim = s.own(T.round(LAVA[3], 0, true))
 			s.crust = {}
 			for i = 1, LOW and 4 or 7 do
-				s.crust[i] = { h = s.own(Forms.take("rock" .. (i % 3 + 1), hex("4A2A26"), SMOOTH, 0)), a = i * 2.4, r = (0.9 + 0.35 * (i % 4)) * u, k = R3(1.4, 2.6) }
+				s.crust[i] = { h = s.own(Forms.take("cobble" .. (i % 3 + 1), hex("4A2A26"), SMOOTH, 0)), a = i * 2.4, r = (0.9 + 0.35 * (i % 4)) * u, k = R3(1.4, 2.6) }
 			end
 			s.level = 1.95
 		end,

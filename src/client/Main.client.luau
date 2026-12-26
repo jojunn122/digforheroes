@@ -18,6 +18,7 @@ local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
+local Scenery = require(script.Parent.Scenery)
 local Aim = require(script.Parent.Aim)
 
 local S2C = ReplicatedStorage:WaitForChild("S2C")
@@ -73,6 +74,9 @@ end
 -- Атмосфера
 local ambienceKey
 local function ambience()
+	if state then
+		Scenery.set(state.world)
+	end
 	local key = dungeon and "d" .. dungeon.bossName or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
@@ -136,8 +140,7 @@ local function blockOf(hit)
 end
 
 local function below(root)
-	-- на летающей скале до земли дальше
-	return blockOf(cast(root.Position, Vector3.new(0, -14 - Fx.Tide.height(rigs[player] and rigs[player].rig), 0)))
+	return blockOf(cast(root.Position, Vector3.new(0, -14, 0)))
 end
 
 -- куда целимся: мышь, а если она не на блоке, то под ноги
@@ -250,11 +253,10 @@ local function hit(screen, useMouse)
 	Fx.sound("hit")
 end
 
--- куда бьёт скилл: точка под курсором. На телефоне и геймпаде курсора нет, целит середина экрана
-local function skillTarget(root, sk)
-	local pad = UserInputService:GetLastInputType() == Enum.UserInputType.Gamepad1
-	local center = Ui.hitButton ~= nil or pad
-	local from, dir = mouseRay(center and workspace.CurrentCamera.ViewportSize / 2 or nil)
+-- куда бьёт скилл sk: точка под курсором. screen: место на экране (тап). На телефоне и геймпаде курсора нет, целит середина экрана
+local function skillTarget(root, sk, screen)
+	local center = Ui.hitButton ~= nil or Aim.gamepad()
+	local from, dir = mouseRay(screen or center and workspace.CurrentCamera.ViewportSize / 2 or nil)
 	local on = not dungeon and cast(from, dir) or nil
 	local p = Aim.point({
 		root = root.Position, from = from, dir = dir, hit = on and on.Position, mobs = dungeon and dungeon.mobs, touch = center,
@@ -264,7 +266,7 @@ local function skillTarget(root, sk)
 			return g and g.Position
 		end,
 	})
-	if center and dungeon and (p - root.Position).Magnitude > 30 then
+	if center and not screen and dungeon and (p - root.Position).Magnitude > 30 then
 		-- в середине экрана пусто: ближайший моб
 		local m = nearestMob(root.Position)
 		return m and m.pos or p
@@ -272,7 +274,31 @@ local function skillTarget(root, sk)
 	return p
 end
 
-local function skill(i)
+-- Molten Crawl: пока игрок не жмёт ходьбу, лужа сама течёт к курсору (на телефоне к выбранной точке)
+local flowTill, flowTo = 0, nil
+local controls
+local function flow(root)
+	if os.clock() > flowTill or not root then
+		return
+	end
+	if controls == nil then
+		local ok, c = pcall(function()
+			return require(player.PlayerScripts.PlayerModule):GetControls()
+		end)
+		controls = ok and c or false
+	end
+	local hum = root.Parent and root.Parent:FindFirstChildOfClass("Humanoid")
+	if not controls or not hum or controls:GetMoveVector().Magnitude > 0.1 then
+		return
+	end
+	local to = (Ui.hitButton and flowTo or skillTarget(root)) - root.Position
+	to = Vector3.new(to.X, 0, to.Z)
+	if to.Magnitude > 2 then
+		hum:Move(to.Unit, false)
+	end
+end
+
+local function skill(i, screen)
 	if not state or Ui.busy or watching() then
 		return
 	end
@@ -281,19 +307,17 @@ local function skill(i)
 	if not root or not hero or not hero.skills[i] then
 		return
 	end
-	-- Drifting Skerry: второе нажатие роняет скалу. Остальное в воздухе ждёт, работает только бросок глыбы
-	if Fx.Tide.riding(rigs[player] and rigs[player].rig) then
-		if hero.skills[i].kind == "skerry" then
-			send("skill", i, root.Position)
-		end
-		if hero.skills[i].kind ~= "shoal" then
-			return
-		end
-	end
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
-	local target = skillTarget(root, hero.skills[i])
+	local sk = hero.skills[i]
+	-- телефон: первое нажатие только выбирает скилл, которому нужен прицел
+	if Ui.hitButton and Aim.needs(sk.kind) and Aim.armed() ~= i then
+		Aim.arm(i, state.equipped, sk, Heroes.Elements[hero.element][2], Fx.folder)
+		return
+	end
+	Aim.drop()
+	local target = skillTarget(root, sk, screen)
 	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
@@ -301,12 +325,12 @@ local function skill(i)
 	end
 	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
 	send("skill", i, target)
-	local sk = hero.skills[i]
 	if not Shapes.Walks[sk.kind] then
 		-- встал сразу по нажатию. Точное время придёт вместе с фигурами удара (on.fx)
 		Dash.hold(Shapes.delay(sk.kind) + 0.3, root, target)
 	end
 	if sk.kind == "crawl" then
+		flowTill, flowTo = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick, target
 		lockUntil = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick + 0.35
 	elseif Shapes.Finale[sk.kind] then
 		lockUntil = os.clock() + Shapes.delay(sk.kind) + Shapes.Finale[sk.kind] + 0.35
@@ -316,10 +340,17 @@ local function skill(i)
 		local follow = dungeon ~= nil or not Ui.hitButton
 		task.spawn(function()
 			local stop = os.clock() + Shapes.delay(sk.kind) + (sk.kind == "shoal" and Shapes.ShoalHold or 2.6)
+			local spot = target
 			while follow and os.clock() < stop and state do
 				task.wait(0.1)
 				local r = rootOf(player)
-				local to = r and skillTarget(r, sk)
+				local to = r and not Ui.hitButton and skillTarget(r, sk)
+				if r and Ui.hitButton then
+					-- на телефоне очередь сама держит моба, в которого попал прицел
+					local m = Aim.near(dungeon and dungeon.mobs or {}, spot, 14)
+					spot = m and m.pos or spot
+					to = m and spot
+				end
 				if to then
 					send("aim", to)
 					if rigs[player] then
@@ -369,6 +400,10 @@ end)
 UserInputService.TouchTapInWorld:Connect(function(pos, processed)
 	if not processed then
 		local inset = game:GetService("GuiService"):GetGuiInset()
+		local i, id = Aim.armed()
+		if i and state and state.equipped == id then
+			return skill(i, pos + inset)
+		end
 		hit(pos + inset, true)
 	end
 end)
@@ -411,33 +446,11 @@ local function bindSkin(r, ch)
 		Avatar.vanish(r.skin, true)
 	end
 end
--- земля под ступнями скина. Высоту скалы сюда не считаем: персонаж уже поднят вместе с ней
--- обычная высота корня. Рост скина может прийти позже персонажа, поэтому запоминаем её только в начале полёта
-local function hipOf(hum)
-	return hum:GetAttribute("Hip0") or hum.HipHeight
-end
+-- земля под ступнями скина
 local function feetOf(root, hum)
-	local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hipOf(hum)
+	local legs = hum.RigType == Enum.HumanoidRigType.R6 and 2 or hum.HipHeight
 	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
 end
--- свой персонаж держится выше земли, пока под ним скала
-local function stepRide(hum, rig)
-	if not hum then
-		return
-	end
-	local up, base = Fx.Tide.height(rig), hum:GetAttribute("Hip0")
-	if up > 0.01 then
-		if not base then
-			base = hum.HipHeight
-			hum:SetAttribute("Hip0", base)
-		end
-		hum.HipHeight = base + up
-	elseif base then
-		hum.HipHeight = base
-		hum:SetAttribute("Hip0", nil)
-	end
-end
-
 local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateType.Climbing] = true, [Enum.HumanoidStateType.Seated] = true, [Enum.HumanoidStateType.Dead] = true, [Enum.HumanoidStateType.Ragdoll] = true, [Enum.HumanoidStateType.Physics] = true }
 local function stepPlayers(dt, cam)
 	for _, p in Players:GetPlayers() do
@@ -486,7 +499,6 @@ local function stepPlayers(dt, cam)
 				bindSkin(r, p.Character)
 			end
 			if p == player then
-				stepRide(hum, r.rig)
 				-- в модели великана камера смотрит выше, иначе видно только спину
 				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1), 0)
 				if hum.CameraOffset ~= up then
@@ -546,8 +558,8 @@ local function say(part, text)
 	end
 	local g = Instance.new("BillboardGui")
 	g.Name = "Bubble"
-	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 5, 0), 60
-	g.AlwaysOnTop = true -- иначе фразу закроет крыша будки
+	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 5.6, 0), 60
+	g.AlwaysOnTop = true -- иначе фразу закроет крыша таверны
 	local f = Instance.new("TextLabel")
 	f.Size, f.BackgroundColor3, f.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0.05
 	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.FredokaOne, true, true, Color3.fromRGB(30, 26, 44)
@@ -572,7 +584,7 @@ local function addNpc(key, part)
 	if not npc or npcRigs[key] then
 		return
 	end
-	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, 1) }
+	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, Npcs.SIZE) }
 	npcRigs[key] = r
 	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
@@ -591,7 +603,7 @@ local function addNpc(key, part)
 		end)
 	end
 	local g = Instance.new("BillboardGui")
-	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 14, 0), 200, false
+	g.Size, g.StudsOffsetWorldSpace, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), part.CFrame.LookVector * 9.5 + Vector3.new(0, 14.6, 0), 200, false
 	local t = Instance.new("TextLabel")
 	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
 	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
@@ -600,7 +612,7 @@ local function addNpc(key, part)
 	r.alert = g
 end
 
--- гирлянды на будках: раз в BLINK секунд цвета сдвигаются на один огонёк
+-- гирлянды таверны: раз в BLINK секунд цвета сдвигаются на один огонёк
 local LIGHTS = { Color3.fromHex("FF4B4B"), Color3.fromHex("FFD23F"), Color3.fromHex("4BE36B"), Color3.fromHex("4BB8FF") }
 local BLINK = 0.8
 local blinkAt, blinkTurn = 0, 0
@@ -804,7 +816,7 @@ local function dropMob(id, boom)
 				m.bar.Parent.Parent.Enabled = false
 			end
 			if left > 0 then
-				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left })
+				table.insert(dying, { rig = m.rig, at = CFrame.lookAt(m.pos, m.pos + m.face), left = left, boss = m.boss })
 				return
 			end
 		end
@@ -819,7 +831,7 @@ local function stepDying(dt)
 			table.remove(dying, i)
 			d.rig:destroy()
 		else
-			workspace:BulkMoveTo(d.rig.parts, d.rig:step(dt, d.at, 0), Enum.BulkMoveMode.FireCFrameChanged)
+			workspace:BulkMoveTo(d.rig.parts, Fx.Tide.stepMob(d.rig, dt, d.at, 0, d.boss), Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end
 end
@@ -869,7 +881,8 @@ local function stepMobs(dt)
 				m.face = f.Magnitude > 0.01 and f or d.Unit
 			end
 		end
-		local cfs = m.rig:step(dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0)
+		-- Leaden Sky вжимает моба в пол
+		local cfs = Fx.Tide.stepMob(m.rig, dt, CFrame.lookAt(m.pos, m.pos + m.face), move > 1 and move or 0, m.boss)
 		workspace:BulkMoveTo(m.rig.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
@@ -936,16 +949,6 @@ function on.act(userId, kind, pos)
 		rigs[p].rig:punch()
 	end
 end
--- скала пошла вниз (r: радиус удара) или пропала без удара (false)
-function on.ride(userId, r)
-	local p = Players:GetPlayerByUserId(userId)
-	local rig = p and rigs[p] and rigs[p].rig
-	if rig and r then
-		Fx.Tide.drop(rig, r)
-	elseif rig then
-		Fx.Tide.cancel(rig)
-	end
-end
 -- другой игрок ведёт очередь семян
 function on.aim(userId, target)
 	local p = Players:GetPlayerByUserId(userId)
@@ -962,7 +965,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	local hero = Heroes.ById[heroId]
 	local mine = p == player
 	if mine then
-		-- герой стоит до конца скилла, рывки делает сам. Лужа, скала и торнадо ходят вместе с героем
+		-- герой стоит до конца скилла, рывки делает сам. Лужа и торнадо ходят вместе с героем
 		Dash.stop()
 		local busy = Shapes.busy(kind, shapes)
 		if not Shapes.Walks[kind] and not Balance.SceneSafe[kind] then
@@ -982,9 +985,7 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		C2S:FireServer("awake") -- сцены не будет (в Roblox включено «меньше движения»)
 	end
 	if p and rigs[p] then
-		if hero and Anim[kind] == "stretch" then
-			Fx.stretch(rigs[p].rig, hero.look, kind, shapes[1], delay)
-		elseif hero and Anim[kind] then
+		if hero and Anim[kind] then
 			Fx.blade(rigs[p].rig, kind, shapes, delay, heroId, "w" .. i, mine, Fx.Scene.active and mine)
 		elseif p ~= player then
 			rigs[p].rig:castSkill()
@@ -1210,9 +1211,7 @@ function on.dCast(id, shapes, element, kind, name, delay, turn)
 	local anim = d.hero and Anim[kind]
 	local wind = Shapes.bossWind(kind)
 	task.delay(delay - wind, function()
-		if dungeon == d and d.mobs[id] and anim == "stretch" then
-			Fx.stretch(m.rig, d.hero.look, kind, shapes[1], wind)
-		elseif dungeon == d and d.mobs[id] and anim then
+		if dungeon == d and d.mobs[id] and anim then
 			Fx.blade(m.rig, kind, shapes, wind, d.hero.id, "w" .. turn)
 		elseif dungeon == d then
 			m.rig:castSkill()
@@ -1350,6 +1349,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepLights(cam)
 	Fx.Gates.step(dt, cam.CFrame.Position)
 	Fx.Ores.step(dt, cam.CFrame.Position)
+	Scenery.step(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- солнце, тени, дымка и яркость экрана: по глубине и по тому, как ярко сейчас бьют
@@ -1360,18 +1360,23 @@ RunService.RenderStepped:Connect(function(dt)
 	if not state then
 		return
 	end
-	local air
-	if Fx.Tide.riding(rigs[player] and rigs[player].rig) then
-		for i, sk in Heroes.ById[state.equipped].skills do
-			air = sk.kind == "skerry" and i or air
-		end
+	local pick, pickHero = Aim.armed()
+	if pick and (pickHero ~= state.equipped or Ui.busy) then
+		Aim.drop()
+		pick = nil
 	end
-	Ui.setDrop(air)
-	-- кружок на земле: сюда придёт удар
-	local aimAt = root and not Ui.busy and not watching() and state.equipped and (dungeon or root.Position.Y < Config.SurfaceY + 30) and skillTarget(root) or nil
+	Ui.setArmed(pick)
+	local free = root and not Ui.busy and not watching()
+	if pick and root then
+		local mine = not dungeon and blocks()
+		Aim.step(dt, root.Position, skillTarget(root, state.equipped and Heroes.ById[state.equipped].skills[pick]), mine and mine.Parent:GetAttribute("Origin"))
+	end
+	-- с курсором отметка на земле видна всегда: сюда придёт удар. На телефоне её рисует выбранный скилл (Aim.step)
+	local aimAt = free and not Ui.hitButton and state.equipped and (dungeon or root.Position.Y < Config.SurfaceY + 30) and skillTarget(root) or nil
 	Aim.show(aimAt, dungeon and dungeon.colors[2] or Color3.new(1, 1, 1), rigFolder)
+	flow(root)
 	for i = 1, #cds do
-		Ui.setCooldown(i, i == air and 0 or (cds[i] - os.clock()) / cdLen[i])
+		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
 	end
 	if holding or auto then
 		hit(nil, holding and not Ui.hitButton)

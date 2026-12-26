@@ -115,7 +115,11 @@ return function(Fx)
 		if Lighting.ClockTime ~= place.clock then
 			Lighting.ClockTime = place.clock
 		end
-		air.Density = place.density + (q.density - place.density) * k
+		local scene = Fx.Scene and Fx.Scene.active
+		if not scene then
+			-- в катсцене тумана нет: его убирает Scene
+			air.Density = place.density + (q.density - place.density) * k
+		end
 		if lamp then
 			-- наверху фонарь почти не нужен, под землёй он только подчёркивает форму: основной свет ровный
 			lamp.Brightness = 0.25 + 0.6 * Day.cave
@@ -124,7 +128,7 @@ return function(Fx)
 		bloom.Intensity, bloom.Size, bloom.Threshold = Day.BLOOM[1] + 0.12 * glow, Day.BLOOM[2] + 6 * glow, Day.BLOOM[3]
 		Lighting.ExposureCompensation = -0.35 * glow
 		-- катсцена ставит свою яркость сама
-		if not (Fx.Scene and Fx.Scene.active) then
+		if not scene then
 			apply()
 		end
 	end

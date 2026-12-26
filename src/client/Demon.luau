@@ -1,93 +1,77 @@
--- ДЕМОН ИЗ ФОНАРЯ (Lantern Wail): рогатый дух по пояс, раза в 4 выше героя.
--- Вырастает из фонаря, вдыхает, кричит волнами и втягивается обратно. Всё движение считается от времени t.
+-- ДУХ ИЗ ФОНАРЯ (Lantern Wail): рогатый скелет в рваном саване, внутри холодный огонь. Модель: Shared/WraithMesh (assets/models/wraith).
+-- Вытекает из фонаря дымом, заглядывает в лицо, вдыхает всё вокруг, кричит три раза (каждый раз в другую сторону и сильнее)
+-- и упирается, когда фонарь тянет его обратно. Хвостом он всё время привязан к фонарю. Всё движение считается от времени t.
+-- Mesh API выключен: тот же дух из брусков (Data.simple).
 return function(Fx, part, kit)
 	local Demon = {}
+	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local MeshKit, Data = require(Shared.MeshKit), require(Shared.WraithMesh)
+	local Forms = Fx.Forms
 	local rng = Random.new()
-	local hex, rad = Color3.fromHex, math.rad
+	local hex = Color3.fromHex
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
-	local BONE, SOUL, DEEP, WHITE, DARK = hex("BFFBF2"), hex("2CE6CF"), hex("0F6E7A"), hex("FFFFFF"), hex("062A30")
-	local SMOOTH = Enum.Material.SmoothPlastic
+	local PI = math.pi
+	local SOUL, DEEP, WHITE, SMOKE, PALE = hex("22F0D0"), hex("0B3A46"), hex("FFFFFF"), hex("2C7F8C"), hex("BFFFF2")
+	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
+	local FINISH = { matte = SMOOTH, eye = NEON, gem = NEON }
 	local LOW = kit.QUALITY < 1
-	local MANE = 9
-	local FULL = 1 -- столько демонов рисуем целиком, остальных без мелочей
+	local KIT = "WraithMesh"
+	local SKIP = { ragP = true, ragQ = true } -- без этих клочьев обходится телефон и второй дух сразу
+	-- столько стадов в одной единице модели: от пояса до концов рогов около 16
+	local UNIT = 2.75
+	local HEAD = 1.22 -- череп крупнее, чем у модели: его читают издалека
+	-- суставы в покое от своего родителя (числа те же, что в model.json)
+	local NECK, HAND_L = V(0, 2.38, -0.1), 1.3
+	local AT = {}
+	for _, f in Data.build.follow do
+		AT[f.name] = f.at
+	end
+	task.spawn(MeshKit.load, KIT, Data)
 
-	-- детали: { сустав, размер, место в суставе, цвет, прозрачность, материал, wedge, мелочь }
-	-- лицо смотрит в -Z, рост около 22 стадов
-	local BUILD = {}
-	local function add(joint, size, offset, color, tr, o)
-		o = o or {}
-		table.insert(BUILD, { joint = joint, size = size, off = offset, color = color, tr = tr, mat = o.mat, wedge = o.wedge, ball = o.ball, extra = o.extra })
-	end
-	-- тело сужается книзу в дым
-	add("body", V(7.4, 4.6, 4.2), CF(0, 7.4, 0), DEEP, 0.42, { mat = SMOOTH })
-	add("body", V(5.2, 4, 3.2), CF(0, 3.6, 0), DEEP, 0.5, { mat = SMOOTH })
-	add("body", V(3.4, 3.6, 2.4), CF(0, 0.4, 0), SOUL, 0.65)
-	add("body", V(1.6, 3, 1.4), CF(0, -2, 0), SOUL, 0.72)
-	add("body", V(4.4, 3, 2.4), CF(0, 7.2, 0), SOUL, 0.5) -- свет внутри груди
-	add("body", V(0.5, 4, 0.4), CF(0, 7, -2.2), BONE, 0.25, { extra = true })
-	for _, x in { -1, 1 } do
-		for i = 0, 2 do
-			add("body", V(3, 0.5, 0.5), CF(x * 1.7, 8.6 - i * 1.4, -2.2) * ANG(0, rad(x * -10), rad(x * 14)), BONE, 0.3, { extra = true })
-		end
-		add("body", V(3.6, 3.6, 3.6), CF(x * 4.3, 9, 0), DEEP, 0.35, { mat = SMOOTH, ball = true })
-		add("body", V(1.4, 3, 1.4), CF(x * 4.8, 10.6, 0.2) * ANG(0, 0, rad(x * -28)), BONE, 0.3, { wedge = true, extra = true })
-	end
-	-- рогатый череп
-	add("head", V(4.4, 3.2, 4.2), CF(0, 1.7, 0), BONE, 0.2, { mat = SMOOTH })
-	add("head", V(3, 1.5, 1.6), CF(0, 0.2, -1.9), BONE, 0.2, { mat = SMOOTH })
-	add("head", V(2.6, 1.4, 1.6), CF(0, -0.8, -0.9), SOUL, 0.1) -- свет в пасти
-	add("head", V(0.7, 0.8, 0.3), CF(0, 0.55, -2.7), DARK, 0.1, { mat = SMOOTH })
-	for _, x in { -1, 1 } do
-		-- хмурые брови, под ними горят глаза
-		add("head", V(1.5, 1.3, 0.3), CF(x * 1.1, 1.45, -2.05), DARK, 0.1, { mat = SMOOTH })
-		add("head", V(1.1, 0.5, 0.3), CF(x * 1.1, 1.35, -2.25) * ANG(0, 0, rad(x * 18)), WHITE, 0)
-		add("head", V(2.2, 0.6, 0.9), CF(x * 1.15, 2.2, -2.2) * ANG(0, 0, rad(x * 18)), BONE, 0.1, { mat = SMOOTH })
-		-- рог: три куска, загибается вверх
-		local at = CF(x * 1.9, 2.8, 0.2) * ANG(0, 0, rad(x * -70))
-		for i, o in { { 2.6, 1.2 }, { 2.4, 0.95 }, { 2.6, 0.7 } } do
-			add("head", V(o[2], o[1], o[2]), at * CF(0, o[1] / 2, 0), i == 3 and WHITE or BONE, 0.12, { wedge = i == 3 })
-			at = at * CF(0, o[1] * 0.92, 0) * ANG(rad(8), 0, rad(x * 34))
-		end
-	end
-	for i = -2, 2 do
-		add("head", V(0.45, i % 2 == 0 and 1.1 or 0.7, 0.45), CF(i * 0.62, -0.85, -2.4) * ANG(0, 0, math.pi), WHITE, 0.05, { wedge = true })
-	end
-	add("jaw", V(2.9, 0.8, 3.2), CF(0, -0.8, -1.6), BONE, 0.2, { mat = SMOOTH })
-	for _, x in { -1.1, -0.4, 0.4, 1.1 } do
-		add("jaw", V(0.4, 0.9, 0.4), CF(x, 0, -2.8), WHITE, 0.05, { wedge = true })
-	end
-	-- грива из дыма: каждый клок качается сам
-	for i = 1, MANE do
-		add("mane" .. i, V(1.9, 6, 1), CF(0, 3, 0), i % 2 == 0 and SOUL or DEEP, 0.5, { wedge = true, mat = i % 2 == 1 and SMOOTH or nil, extra = i % 2 == 0 })
-	end
-	-- длинные руки с когтями
-	for _, n in { "L", "R" } do
-		add("arm" .. n, V(1.8, 5.8, 1.8), CF(0, -2.8, 0), DEEP, 0.45, { mat = SMOOTH })
-		add("fore" .. n, V(1.4, 5.8, 1.4), CF(0, -2.8, 0), SOUL, 0.5)
-		add("hand" .. n, V(2.4, 1.6, 1.1), CF(0, -0.7, 0), BONE, 0.25, { mat = SMOOTH })
-		for i = -1, 2 do
-			add("hand" .. n, V(0.45, 2.8, 0.6), CF((i - 0.5) * 0.7, -2.7, -0.2) * ANG(0, 0, math.pi), WHITE, 0.08, { wedge = true })
-		end
-	end
-
+	local ss = Forms.ss
 	local list = {}
-
-	-- плавный переход от 0 к 1 между a и b
-	local function ss(a, b, t)
-		local k = math.clamp((t - a) / (b - a), 0, 1)
-		return k * k * k * (k * (k * 6 - 15) + 10)
-	end
 
 	local function drop(d)
 		for _, p in d.parts do
 			p:Destroy()
 		end
-		for _, o in d.orbs do
-			o:Destroy()
+	end
+
+	-- детали духа: { p, joint, size, at } в единицах модели
+	local function build(d, lite)
+		local kits = MeshKit.kits[KIT]
+		if kits then
+			for _, k in kits do
+				if not (lite and SKIP[k.joint]) then
+					local p = k.part:Clone()
+					p.Material, p.CastShadow = FINISH[k.finish] or SMOOTH, not LOW and k.size.Magnitude > 2
+					p.Size, p.CFrame, p.Parent = Vector3.one * 0.05, CF(0, 1e4, 0), Fx.folder
+					table.insert(d.parts, p)
+					table.insert(d.defs, { joint = k.joint, size = k.size, at = CF(k.at), fire = k.finish == "gem" })
+				end
+			end
+			return
+		end
+		for _, r in Data.simple do
+			local joint, finish, paint, form, sx, sy, sz, x, y, z = table.unpack(r, 1, 10)
+			if lite and SKIP[joint] then
+				continue
+			end
+			local at = r[11] and CF(x, y, z, table.unpack(r, 11, 19)) or CF(x, y, z)
+			local two = Data.paints[paint]
+			local p = part(Vector3.one * 0.05, CF(0, 1e4, 0), hex(two[1]):Lerp(hex(two[2]), finish == "matte" and 0.2 or 0), 0, nil, FINISH[finish] or SMOOTH, form == "wedge" and "WedgePart" or nil)
+			if form == "egg" then
+				local m = Instance.new("SpecialMesh")
+				m.MeshType = Enum.MeshType.Sphere
+				m.Parent = p
+			end
+			table.insert(d.parts, p)
+			table.insert(d.defs, { joint = joint, size = V(sx, sy, sz), at = at, fire = finish == "gem" })
 		end
 	end
 
-	function Demon.summon(rig, shapes, wind)
+	-- dark: на телефоне и у второго духа меньше деталей
+	function Demon.summon(rig, shapes, wind, focus)
 		for i = #list, 1, -1 do
 			if list[i].rig == rig then
 				drop(list[i])
@@ -98,126 +82,226 @@ return function(Fx, part, kit)
 		local stand = rig.frames.root
 		local dir = s.d or stand and stand.LookVector or V(0, 0, -1)
 		local feet = stand and stand.Position or s.a - V(0, 3, 0)
-		local size = math.min(rig.scale, 1.6)
-		-- в узкой шахте над головой мало места: демон там меньше
-		size *= math.clamp(kit.room(s.a, 26 * size) / (24 * size), 0.5, 1)
-		local d = {
-			rig = rig, wind = wind, t = 0, size = size, shapes = shapes, parts = {}, defs = {}, orbs = {}, seed = rng:NextNumber(0, 9),
-			stop = wind + shapes[#shapes].t + 0.4, at = CFrame.lookAt(feet, feet + dir) * CF(0, 1.5 * size, 4.2 * size),
-		}
-		local lite = LOW or #list >= FULL
-		for _, b in BUILD do
-			if not (lite and b.extra) then
-				local p = part(b.size * 0.05, CF(s.a), b.color, 1, b.ball and Enum.PartType.Ball or nil, b.mat, b.wedge and "WedgePart" or nil)
-				if not b.ball and not b.wedge then
-					Fx.soft(p)
-				end
-				table.insert(d.parts, p)
-				table.insert(d.defs, b)
-			end
+		local size = math.min(rig.scale, 1.5)
+		-- в узкой шахте над головой мало места: дух там меньше
+		size *= math.clamp(kit.room(s.a, 27 * size) / (24 * size), 0.45, 1)
+		-- встаёт за героем, если смотреть с экрана, лицом к зрителю: и духа видно целиком, и героя с целью он не закрывает
+		local cam = workspace.CurrentCamera
+		local away = cam and V(feet.X - cam.CFrame.Position.X, 0, feet.Z - cam.CFrame.Position.Z) or dir
+		away = away.Magnitude > 3 and away.Unit or dir
+		local far = 9 * size
+		local wall = kit.cast(s.a + V(0, 3 * size, 0), away * (far + 3))
+		if wall then
+			far = math.max(2, (wall.Position - s.a).Magnitude - 4)
 		end
+		local d = {
+			rig = rig, wind = wind, t = 0, size = size, shapes = shapes, parts = {}, defs = {}, seed = rng:NextNumber(0, 9), focus = focus, puff = 0,
+			stop = wind + shapes[#shapes].t + 0.55, at = CFrame.lookAt(feet, feet + away) * CF(-3.4 * size, 7.6 * size, -far),
+		}
+		build(d, LOW or #list >= 1)
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness = SOUL, math.min(Fx.LAMP_FAR, 34 * size), 0
+		l.Color, l.Range, l.Brightness = SOUL, math.min(Fx.LAMP_FAR, 36 * size), 0
 		l.Parent = d.parts[1]
 		d.light = l
-		-- дым: из груди и со спины
-		d.smoke = {
-			kit.emitter(d.parts[3], { texture = kit.PUFF, color = SOUL, color2 = DEEP, size = 2.4 * size, size2 = 5 * size, tr = 0.7, life = 1, speed = 4, rate = 26, up = 5 }),
-			kit.emitter(d.parts[1], { color = BONE, color2 = SOUL, size = 0.7 * size, life = 0.9, speed = 8, rate = 30, up = 6 }),
-		}
-		-- струйки дыма, которые спиралью вытекают из фонаря
-		for i = 1, 3 do
-			local o = part(Vector3.one * 0.1, CF(s.a), SOUL, 1)
-			kit.trail(o, V(0, 0.45 * size, 0), V(0, -0.45 * size, 0), BONE, SOUL, 0.4, 0.3)
-			kit.emitter(o, { texture = kit.PUFF, color = SOUL, size = 0.8 * size, size2 = 1.8 * size, tr = 0.6, life = 0.5, speed = 1, rate = 22 })
-			d.orbs[i] = o
-		end
 		table.insert(list, d)
 	end
 
-	-- где стоят суставы. b: вдох, c: крик, n: дрожь
-	local function joints(d, base, k, b, c, n)
-		local t = d.t + d.seed
-		local J = {}
-		local sway = math.sin(t * 2.2) * 0.04
-		J.body = base * ANG(0.16 * b - 0.42 * c + n, n, sway) * CF(0, (0.5 * b + math.sin(t * 2) * 0.15) * k, 0)
-		J.head = J.body * CF(0, 11.2 * k, -0.6 * k) * ANG(0.3 * b - 0.02 * c + n * 2, 0, -sway * 2 + n)
-		J.jaw = J.head * CF(0, -0.5 * k, 0.4 * k) * ANG(-0.08 - 0.12 * b - 0.75 * c + n, 0, 0)
-		for i = 1, MANE do
-			local side = (i - (MANE + 1) / 2) / ((MANE - 1) / 2)
-			-- в крике гриву сдувает назад
-			local wave = math.sin(t * 3.4 + i * 1.3) * 0.14
-			J["mane" .. i] = J.head * CF(side * 2 * k, (2.6 - math.abs(side) * 2.2) * k, 1.5 * k) * ANG(0.75 + 0.45 * c + wave, 0, -side * 1.35 + wave * 0.6)
+	-- сила крика: на каждую волну рывок, между ними челюсть чуть прикрыта
+	local function pulse(d, t)
+		local c, n = 0, 0
+		for i, s in d.shapes do
+			local u = t - (d.wind + s.t - 0.14)
+			if u > -0.1 then
+				n = i -- поворачивается чуть раньше, чем кричит: крик летит уже туда, куда он смотрит
+			end
+			if u > 0 then
+				local long = i == #d.shapes and 0.62 or 0.3
+				local k = ss(0, 0.07, u) * (1 - ss(long * 0.6, long, u) * 0.75)
+				c = u < long + 0.4 and k * (i == #d.shapes and 1 - ss(long, long + 0.25, u) or 1) or 0
+			end
 		end
-		for name, x in { L = -1, R = 1 } do
-			local idle = math.sin(t * 1.8 + x) * 0.06
-			J["arm" .. name] = J.body * CF(x * 4.9 * k, 9 * k, 0) * ANG(0.25 - 0.55 * b + 0.75 * c + idle, 0, x * (0.3 + 0.25 * b + 0.6 * c))
-			J["fore" .. name] = J["arm" .. name] * CF(0, -5.5 * k, 0) * ANG(0.5 + 0.5 * b + 0.35 * c + n * 2, 0, x * (-0.15 + 0.3 * c))
-			J["hand" .. name] = J["fore" .. name] * CF(0, -5.5 * k, 0) * ANG(0.2 - 0.6 * c + idle * 2, x * 0.4, 0)
-		end
-		return J
+		return c, n
 	end
 
 	function Demon.step(dt)
 		for i = #list, 1, -1 do
 			local d = list[i]
 			d.t += dt
-			local t, W = d.t, d.wind
+			local t, W, size = d.t, d.wind, d.size
 			if d.rig.dead then
 				d.stop = math.min(d.stop, t)
 			end
-			if t > d.stop + 0.6 then
+			if t > d.stop + 0.55 then
 				drop(d)
 				table.remove(list, i)
 				continue
 			end
-			local lantern = d.rig.frames.lantern
-			local from = lantern and (lantern * CF(0, -0.55 * d.rig.scale, 0)).Position or d.at.Position
-			local melt = ss(d.stop, d.stop + 0.55, t)
-			local grow = ss(W * 0.2, W * 0.92, t) * (1 - melt)
-			local k = d.size * (0.04 + 0.96 * grow)
-			local breath = ss(W * 0.6, W * 0.95, t) * (1 - ss(W - 0.04, W + 0.1, t))
-			local cry = ss(W - 0.04, W + 0.14, t) * (1 - ss(d.stop - 0.15, d.stop + 0.15, t))
-			-- дрожь растёт с каждой волной
-			local power = 0
-			for n, s in d.shapes do
-				if t > W + s.t - 0.2 then
-					power = n
-				end
+			local J0 = d.rig.frames
+			local lantern = J0.lantern
+			local from = lantern and (lantern * CF(0, -0.55 * d.rig.scale, 0)).Position or d.at.Position - V(0, 7 * size, 0)
+			local melt = ss(d.stop, d.stop + 0.5, t) ^ 1.6
+			local birth = ss(W * 0.2, W * 0.72, t)
+			local grow = birth * (1 - melt)
+			-- вырастает с перелётом
+			local k = UNIT * size * math.max(0.02, (0.05 + 0.95 * (melt > 0 and 1 - melt or birth ^ 1.3 * (1 + 0.16 * math.sin(math.clamp((t - W * 0.45) / (W * 0.4), 0, 1) * PI)))))
+			local inhale = ss(W * 0.58, W * 0.9, t) * (1 - ss(W - 0.02, W + 0.09, t))
+			local cry, turn = pulse(d, t)
+			local last = turn == #d.shapes and 1 or 0
+			local shake = math.sin(t * 83) * 0.012 * turn * cry
+			local life = t + d.seed
+			local spot = d.at.Position + V(0, math.sin(life * 2.1) * 0.35 * size, 0)
+
+			-- куда смотрит: лицом к тому, кто смотрит на экран. Первый крик в одну сторону, второй в другую, третий прямо на него
+			local cam = workspace.CurrentCamera
+			local eye = cam and cam.CFrame.Position or spot + d.at.LookVector * -20
+			local e = V(eye.X - spot.X, 0, eye.Z - spot.Z)
+			local base = e.Magnitude > 1 and math.atan2(-e.X, -e.Z) or 0
+			local want = base + (turn == 0 and 0.45 or turn == 1 and -1.0 or turn == 2 and 1.05 or -0.12)
+			if not d.yaw then
+				d.yaw = want + 5 -- вылетает из фонаря, закручиваясь
 			end
-			local n = math.sin(t * 75) * 0.008 * power * cry
-			-- тело перетекает между фонарём и местом за спиной
-			local spot = d.at.Position
-			local pos = from:Lerp(spot, grow) + V(0, math.sin(grow * math.pi) * 2 * d.size, 0)
-			local J = joints(d, CF(pos) * d.at.Rotation * ANG(0, (1 - grow) * 2.2, 0), k, breath, cry, n)
-			local shown = math.min(1, grow * 1.25)
+			local diff = turn == 0 and want - d.yaw or (want - d.yaw + PI) % (2 * PI) - PI
+			d.yaw += diff * math.min(1, dt * (turn == 0 and 9 or 20))
+
+			-- тело: пояс висит в стороне и выше героя, к нему от фонаря тянется хвост
+			local pos = from:Lerp(spot, grow) + V(0, math.sin(grow * PI) * 2.4 * size, 0)
+			local stretch = 1 + 0.9 * (1 - grow) + 0.12 * inhale -- пока течёт, он длинный и тонкий
+			local J = {}
+			local lean = 0.34 * inhale - 0.42 * cry - 0.12 * last * cry - 0.1
+			J.torso = CF(pos) * ANG(0, d.yaw, 0) * ANG(lean + shake, shake, math.sin(life * 1.9) * 0.05) * CF(0, -0.4 * k, 0)
+			local function on(of, at, rot)
+				return of * CF(at.X * k, at.Y * k * stretch, at.Z * k) * rot
+			end
+			J.head = on(J.torso, NECK + V(0, 0, -0.35 * cry), ANG(0.42 * inhale + 0.5 * cry - 0.05 + shake * 2 + 0.6 * melt, shake * 2, math.sin(life * 1.3) * 0.09 * (1 - cry)))
+			-- пасть раскрывается слишком широко: челюсть ещё и отъезжает вниз
+			local jaw = 0.12 + 0.35 * inhale + (0.85 + 0.16 * turn) * cry + 0.6 * melt
+			J.jaw = J.head * CF((AT.jaw - V(0, 0.16 * cry, 0)) * k * HEAD) * ANG(-jaw + shake * 3, 0, 0)
+			J.hood = on(J.torso, AT.hood, ANG(-0.15 * inhale + 0.3 * cry + math.sin(life * 3) * 0.04, 0, 0))
+			local beat = 1 + 0.12 * math.sin(life * 11) + 0.35 * inhale + 0.3 * cry
+			J.core = on(J.torso, AT.core, ANG(0, life * 2, 0))
+			local flap = math.sin(life * 4.3) * 0.12
+			J.ragB = on(J.torso, AT.ragB, ANG(0.12 + 0.75 * cry + 0.2 * inhale + flap, 0, flap * 0.4))
+			J.ragP = on(J.torso, AT.ragP, ANG(0.1 + 0.6 * cry - flap, 0, -0.1 - 0.5 * cry))
+			J.ragQ = on(J.torso, AT.ragQ, ANG(0.1 + 0.6 * cry + flap, 0, 0.1 + 0.5 * cry))
+			for name, x in { L = -1, R = 1 } do
+				-- вдох: локти назад, когти сжаты. Крик: руки настежь. Уход: тянется вверх, не хочет обратно
+				local idle = math.sin(life * 1.7 + x) * 0.08
+				local a = 0.35 + idle - 0.75 * inhale + (0.35 + 0.35 * last) * cry + 2.5 * melt
+				local o = 0.38 + 0.5 * inhale + (0.75 + 0.3 * last) * cry - 0.1 * melt
+				local bend = 0.55 + 1.15 * inhale - 0.3 * cry - 0.4 * melt + idle
+				J["arm" .. name] = on(J.torso, V(x * HAND_L, 1.72, 0), ANG(a + shake, 0, x * o))
+				J["fore" .. name] = on(J["arm" .. name], V(0, -1.72, 0), ANG(math.max(0.05, bend), 0, x * (-0.12 + 0.25 * cry)))
+				J["fist" .. name] = on(J["fore" .. name], V(0, -1.9, 0), ANG(0.25 + 0.5 * inhale - 0.75 * cry + shake * 3, x * 0.5, 0))
+			end
+			-- хвост: плавная дуга от пояса до горлышка фонаря, по ней бежит волна
+			local waist = (J.torso * CF(0, 0.05 * k, 0)).Position
+			local c1 = waist - J.torso.UpVector * (waist - from).Magnitude * 0.42
+			local c2 = from + V(0, (waist - from).Magnitude * 0.25, 0) + d.at.LookVector * 2 * size
+			local function curve(u)
+				local v = 1 - u
+				local side = math.sin(u * 7 - life * 6) * u * v * 2.6 * size
+				return waist * v ^ 3 + c1 * (3 * v * v * u) + c2 * (3 * v * u * u) + from * u ^ 3 + d.at.RightVector * side
+			end
+			local long = {}
+			local U = { 0, 0.24, 0.5, 0.76, 1 }
+			for q = 1, 4 do
+				local a, b = curve(U[q]), curve(U[q + 1])
+				local n = a - b
+				local len = math.max(0.05, n.Magnitude)
+				local up = n / len
+				local ahead = J.torso.LookVector
+				local right = ahead:Cross(up)
+				right = right.Magnitude > 0.05 and right.Unit or J.torso.RightVector
+				J["tail" .. q] = CFrame.fromMatrix(a, right, up, right:Cross(up)) * ANG(0, q * 0.7 + life * 1.2, 0)
+				long["tail" .. q] = len / ((q == 4 and 1.5 or 1.2) * k)
+			end
+			d.mouth = J.head * CF(0, -0.15 * k, -0.9 * k)
+
 			local cfs = {}
 			for j, p in d.parts do
 				local b = d.defs[j]
-				if d.k ~= k then
-					p.Size = b.size * k
+				local joint = b.joint
+				local kx, ky = k, k * stretch
+				if joint == "head" or joint == "jaw" then
+					kx, ky = k * HEAD, k * HEAD
+				elseif joint == "core" then
+					kx, ky = k * beat, k * beat
+				elseif long[joint] then
+					ky = k * long[joint]
+				elseif joint:sub(1, 4) == "fist" then
+					kx, ky = k * 1.15, k * 1.15
 				end
-				cfs[j] = J[b.joint] * CF(b.off.Position * k) * b.off.Rotation
-				p.Transparency = 1 - (1 - b.tr) * shown
+				p.Size = V(b.size.X * kx, b.size.Y * ky, b.size.Z * kx)
+				cfs[j] = J[joint] * CF(b.at.X * kx, b.at.Y * ky, b.at.Z * kx) * b.at.Rotation
+				p.Transparency = grow < 0.04 and 1 or 0
+				if b.fire then
+					p.Color = SOUL:Lerp(WHITE, 0.55 * cry + 0.25 * inhale)
+				end
 			end
-			d.k = k
 			workspace:BulkMoveTo(d.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
-			d.light.Brightness = Fx.lux(shown * (2 + 3 * cry))
-			for _, e in d.smoke do
-				e.Enabled = grow > 0.3 and melt == 0
-			end
-			-- спираль: вверх на замахе, обратно в фонарь в конце
-			local flow = melt > 0 and 1 - melt or math.min(1, t / (W * 0.95))
-			local on = t < W or melt > 0
-			for q, o in d.orbs do
-				local a = t * 9 + q * 2.1
-				local r = math.sin(flow * math.pi) * 3.4 * d.size
-				o.CFrame = CF(from:Lerp(spot + V(0, 7 * d.size, 0), flow) + V(math.cos(a) * r, 0, math.sin(a) * r))
-				for _, e in o:GetChildren() do
-					if e:IsA("Trail") or e:IsA("ParticleEmitter") then
-						e.Enabled = on
+			d.light.Brightness = Fx.lux(grow * (0.8 + 1.4 * cry))
+
+			-- дым: сначала спиралью вверх из фонаря, потом с подола, в конце обратно в фонарь
+			d.puff -= dt
+			if d.puff <= 0 and Forms.busy() < (LOW and 60 or 220) then
+				d.puff = LOW and 0.07 or 0.03
+				if t < W * 0.55 then
+					local u = t / (W * 0.55)
+					local a = t * 16
+					local r = (0.5 + 2.6 * u) * size
+					if not LOW or rng:NextNumber() < 0.5 then
+						-- светящаяся лента закручивается вместе с дымом
+						local h, y0 = Forms.take(rng:NextNumber() < 0.5 and "crescent2" or "crescent1", rng:NextNumber() < 0.4 and WHITE or SOUL, NEON, 0), rng:NextNumber(-0.3, 0.3)
+						local w = (1.4 + 3.4 * u) * size
+						Forms.act(0.26, { h }, function(_, q)
+							local g = w * (0.8 + 0.5 * q)
+							Forms.put(h, CF(from:Lerp(spot, math.min(1, u + q * 0.25))) * ANG(y0, a + q * 5, y0), V(g, 2.4 * size * (1 - q), g))
+						end)
+						Forms.put(h, CF(0, 1e4, 0), Vector3.one)
 					end
+					Forms.puff(from:Lerp(spot, u) + V(math.cos(a) * r, 0, math.sin(a) * r), V(-math.sin(a), 0.5, math.cos(a)) * 6 * size, rng:NextNumber(2.2, 3.8) * size * (0.55 + u), rng:NextNumber() < 0.3 and SOUL or rng:NextNumber() < 0.4 and DEEP or SMOKE, { life = 0.55, tr = 0.15, mat = rng:NextNumber() < 0.3 and NEON or SMOOTH })
+				elseif melt > 0 then
+					local a = rng:NextNumber(0, 6.28)
+					local p = from + V(math.cos(a), 1.2, math.sin(a)) * 4 * size * (1 - melt)
+					Forms.puff(p, (from - p) * 5, 1.5 * size, SMOKE, { life = 0.3, drag = 1, tr = 0.15 })
+				elseif rng:NextNumber() < 0.45 then
+					local q = J["tail" .. rng:NextInteger(1, 4)].Position
+					Forms.puff(q + rng:NextUnitVector() * size, V(0, -2, 0) + rng:NextUnitVector() * 2, rng:NextNumber(1, 2) * size, SMOKE, { life = 0.55, tr = 0.3 })
 				end
+			end
+			-- вдох: холод и пыль со всех сторон тянет в пасть
+			if inhale > 0.15 and t < W - 0.04 then
+				if d.focus then
+					Fx.Cine.squeeze(0.55 * inhale)
+				end
+				d.suck = (d.suck or 0) - dt
+				if d.suck <= 0 then
+					d.suck = LOW and 0.05 or 0.018
+					local a, r = rng:NextNumber(0, 6.28), d.shapes[#d.shapes].r * rng:NextNumber(0.55, 1)
+					local p0 = V(d.shapes[1].a.X + math.cos(a) * r, d.shapes[1].a.Y + rng:NextNumber(-2, 5), d.shapes[1].a.Z + math.sin(a) * r)
+					local h = Forms.take("needle", rng:NextNumber() < 0.4 and WHITE or SOUL, NEON, 0)
+					Forms.put(h, CF(0, 1e4, 0), Vector3.one)
+					Forms.act(0.24, { h }, function(_, u)
+						local to = d.mouth.Position
+						local p = p0:Lerp(to, u * u)
+						Forms.put(h, CFrame.lookAt(p, to + V(0, 0.01, 0)), V(0.34, 0.34, 5 + 6 * u) * size * math.sin(math.min(1, u + 0.06) * PI))
+					end)
+				end
+			end
+			-- фонарь захлопнулся
+			if melt > 0.9 and not d.shut then
+				d.shut = true
+				Forms.glint(from, 4.5 * size, PALE, 0.22)
+				kit.puff(from, 12, { color = WHITE, color2 = SOUL, size = 0.5, life = 0.5, speed = 9 })
+			end
+		end
+	end
+
+	-- пасть духа этого героя: оттуда бьёт крик
+	function Demon.mouth(shapes)
+		for _, d in list do
+			if d.shapes == shapes or d.shapes[1].a == shapes[1].a then
+				return d.mouth, d.size
 			end
 		end
 	end

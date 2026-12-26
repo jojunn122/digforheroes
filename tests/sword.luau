@@ -14,7 +14,7 @@ local hero, T, bad = Heroes.ById.Selka, Shapes.MoonShot, 0
 local HOME, DT = CF.new(0, 1000, 0), 1 / 60
 -- имя, сколько длится, когда удар, часы сцены
 local LIST = { { "moonshot", T.real, 0, T.at }, { "jab", 1.2 }, { "jab2", 1.2 }, { "enter", 2.5 } }
-local CANE = { skerry = true } -- этот скилл тростью: клинка в нём быть не должно
+local CANE = { leaden = true } -- этот скилл тростью: клинка в нём быть не должно
 for _, sk in hero.skills do
 	if sk.kind ~= "moonfall" then table.insert(LIST, { sk.kind, 4.5, Shapes.delay(sk.kind) }) end
 end
@@ -30,6 +30,7 @@ for _, who in { "model", "R15", "R6" } do
 		elseif one[1] == "enter" then rig:show("enter") else rig:dance(one[1], one[3]) end
 		local hit, off, seen, at = 0, 0, 0, 0
 		local slip, slide, foot = 0, 0, {}
+		local gap, gapAt = 0, 0
 		for i = 1, math.floor(one[2] / DT) do
 			local t = i * DT
 			rig:step(one[4] and one[4](t) - one[4](t - DT) or DT, HOME, 0)
@@ -47,6 +48,11 @@ for _, who in { "model", "R15", "R6" } do
 				if b and math.max(a.Y, b.Y) < 1000.325 and (now < T.dark or now > T.go) then slide = math.max(slide, ((a - b) * V3.new(1, 0, 1)).Magnitude) end
 				foot[f] = a
 			end
+			if CANE[one[1]] and (rig.tipK or 0) > 0.95 then
+				-- трость упёрта в землю: рукоять (по 0.45 в обе стороны от хвата) должна лежать в ладони, а не рядом
+				local g = (J.cane.Position - J.handR.Position).Magnitude
+				if g > gap then gap, gapAt = g, t end
+			end
 			if held == "iai" or held == "draw" then
 				seen += 1
 				local palm, mouth, axis = J.handL.Position, rig.mouthAt, J.handL.LookVector
@@ -62,6 +68,10 @@ for _, who in { "model", "R15", "R6" } do
 		end
 		local ok = hit == 0 and off < 0.12 and (seen == 0) == (CANE[one[1]] == true)
 		if not ok then bad += 1 end
+		if CANE[one[1]] then
+			if gap > 0.4 then bad += 1 end
+			print(string.format("%s %-5s %-9s cane leaves the palm by %.2f studs at %.2f", gap <= 0.4 and "ok " or "BAD", who, one[1], gap, gapAt))
+		end
 		if one[4] then
 			local firm = slip < 0.03 and slide < 0.08
 			if not firm then bad += 1 end

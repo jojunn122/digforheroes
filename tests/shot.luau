@@ -220,7 +220,7 @@ local function tick(dt)
 	for _, q in due do coroutine.resume(q.c, table.unpack(q.a, 1, q.a.n)) end
 	local cfs = rig:step(E.now < Fx.stopUntil and 0 or dt, feet, 0)
 	for i, p in rig.parts do p.CFrame = cfs[i] end
-	if skin then Fx.Avatar.place(skin, rig.frames, feet * CF.new(0, rig.lift or 0, 0)) end
+	if skin then Fx.Avatar.place(skin, rig.frames, feet) end
 	Fx.step(dt)
 	E.stepTweens()
 end
@@ -289,7 +289,7 @@ for i, sk in hero.skills do
 		end
 		E.task.delay(wind + (shapes[1].t or 0) + 0.03, function() for _, b in hit do b:Destroy() end end)
 	end
-	if Shapes.Anim[sk.kind] ~= "stretch" then Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i) else Fx.stretch(rig, hero.look, sk.kind, shapes[1], wind) end
+	Fx.blade(rig, sk.kind, shapes, wind, hero.id, "w" .. i)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, hero.id, "s" .. i, true)
 	local t0, frames, most = E.now, {}, 0
 	-- у льда и демона свои важные моменты
@@ -323,11 +323,11 @@ for i, sk in hero.skills do
 	TIMES.cross = { wind * 0.5, wind - 0.02, wind + 0.06, wind + 0.18, wind + 0.47, wind + 0.75 }
 	if sk.kind == "needles" then eye, look = V3.new(15, 1010, 9), V3.new(0, 1004, -7) end
 	if sk.kind == "shoal" then eye, look = V3.new(19, 1011, 8), V3.new(0, 1004.5, -7) end
-	if sk.kind == "skerry" then eye, look = V3.new(16, 1012, -19), V3.new(0, 1006.5, 0) end
+	if sk.kind == "leaden" then eye, look = V3.new(22, 1015, 20), V3.new(0, 1006, -14) end
 	if sk.kind == "moonfall" then eye, look = V3.new(34, 1024, 24), V3.new(0, 1010, -10) end
 	TIMES.needles = { wind * 0.3, wind * 0.9, wind + 0.08, wind + 0.4, wind + 0.75, wind + 1.05, wind + 1.5, wind + 1.95, wind + 2.15, wind + 2.6 }
 	TIMES.shoal = { wind * 0.8, wind + 0.1, wind + 0.35, wind + 0.7, wind + 0.95, wind + 1.13, wind + 1.35, wind + 2 }
-	TIMES.skerry = { wind * 0.8, wind + 0.15, wind + 0.5, wind + 1.2, wind + 2.4, wind + 8.95, wind + 9.05, wind + 9.3 }
+	TIMES.leaden = { wind * 0.5, wind * 0.9, wind + 0.06, wind + 0.4, wind + 0.56, wind + 1.1, wind + 1.33, wind + 1.5, wind + 1.9, wind + 2.6 }
 	TIMES.moonfall = { wind * 0.8, wind + 0.12, wind + 0.75, wind + 2, wind + 2.9, wind + 3.5, wind + 4.4, wind + 5.8, wind + 6.45, wind + 6.65, wind + 6.95, wind + 7.8 }
 	-- пятый аргумент film: 15 кадров в секунду, шестой и седьмой: какая часть из скольки (чтобы рисовать параллельно)
 	if process.args[5] == "film" then
