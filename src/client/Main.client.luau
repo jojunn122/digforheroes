@@ -19,6 +19,7 @@ local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
 local Fx = require(script.Parent.Fx)
 local Ui = require(script.Parent.Ui)
+local Scenery = require(script.Parent.Scenery)
 
 local S2C = ReplicatedStorage:WaitForChild("S2C")
 local C2S = ReplicatedStorage:WaitForChild("C2S")
@@ -62,6 +63,9 @@ bloom.Intensity, bloom.Size, bloom.Threshold = BLOOM[1], BLOOM[2], BLOOM[3]
 bloom.Parent = Lighting
 local ambienceKey
 local function ambience()
+	if state then
+		Scenery.set(state.world)
+	end
 	local key = dungeon and "d" .. dungeon.bossName or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
@@ -474,8 +478,8 @@ local function say(part, text)
 	end
 	local g = Instance.new("BillboardGui")
 	g.Name = "Bubble"
-	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 5, 0), 60
-	g.AlwaysOnTop = true -- иначе фразу закроет крыша будки
+	g.Size, g.StudsOffset, g.MaxDistance = UDim2.fromOffset(260, 64), Vector3.new(0, 5.6, 0), 60
+	g.AlwaysOnTop = true -- иначе фразу закроет крыша таверны
 	local f = Instance.new("TextLabel")
 	f.Size, f.BackgroundColor3, f.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0.05
 	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.FredokaOne, true, true, Color3.fromRGB(30, 26, 44)
@@ -500,7 +504,7 @@ local function addNpc(key, part)
 	if not npc or npcRigs[key] then
 		return
 	end
-	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, 1) }
+	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, Npcs.SIZE) }
 	npcRigs[key] = r
 	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
@@ -519,7 +523,7 @@ local function addNpc(key, part)
 		end)
 	end
 	local g = Instance.new("BillboardGui")
-	g.Size, g.StudsOffset, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), Vector3.new(0, 14, 0), 200, false
+	g.Size, g.StudsOffsetWorldSpace, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), part.CFrame.LookVector * 9.5 + Vector3.new(0, 14.6, 0), 200, false
 	local t = Instance.new("TextLabel")
 	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
 	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
@@ -528,7 +532,7 @@ local function addNpc(key, part)
 	r.alert = g
 end
 
--- гирлянды на будках: раз в BLINK секунд цвета сдвигаются на один огонёк
+-- гирлянды таверны: раз в BLINK секунд цвета сдвигаются на один огонёк
 local LIGHTS = { Color3.fromHex("FF4B4B"), Color3.fromHex("FFD23F"), Color3.fromHex("4BE36B"), Color3.fromHex("4BB8FF") }
 local BLINK = 0.8
 local blinkAt, blinkTurn = 0, 0
@@ -1135,6 +1139,7 @@ RunService.RenderStepped:Connect(function(dt)
 	stepNpcs(dt, cam)
 	stepLights(cam)
 	Fx.Gates.step(dt, cam.CFrame.Position)
+	Scenery.step(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- рядом с огнём светится сильнее, потом возвращается к обычному. Потолок невысокий, чтобы не слепило

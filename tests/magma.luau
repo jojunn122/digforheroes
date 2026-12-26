@@ -135,8 +135,9 @@ elseif MODE == "boss" then
 	local new0, shapes0 = Dungeon.new, Mine.damageShapes
 	Dungeon.new = function(o) o.hero = hero; made = new0(o); return made end
 	Mine.damageShapes = function(self, ...) mine = self; return shapes0(self, ...) end
-	root.CFrame = CF.new(-150, 1004, -75)
-	for i = 1, 3 do C2S:FireServer("skill", i, V3.new(-150, 1000, -75)); for _ = 1, 80 do E.step(0.1) end end
+	local spot = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
+	root.CFrame = CF.new(spot + V3.new(0, 4, 0))
+	for i = 1, 3 do C2S:FireServer("skill", i, spot); for _ = 1, 80 do E.step(0.1) end end
 	for _, c in mine.cells do
 		if c and c.kind == "gate" then
 			root.CFrame = CF.new(mine:pos(c.x, c.y, c.z) + V3.new(0, 6, 0))
@@ -187,8 +188,8 @@ else
 	end
 	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, ...) if k == "fx" then table.insert(sent, { ... }) end end)
 	local C2S = game.ReplicatedStorage.C2S
-	root.CFrame = CF.new(-150, 1004, -75) -- над делянкой
-	local spot = V3.new(-150, 1000, -75)
+	local spot = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
+	root.CFrame = CF.new(spot + V3.new(0, 4, 0)) -- над делянкой
 	local function run(sec) for _ = 1, sec / 0.05 do E.step(0.05) end end
 	local function cast(i, at) log = {}; C2S:FireServer("skill", i, at) end
 

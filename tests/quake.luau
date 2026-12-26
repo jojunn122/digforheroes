@@ -177,9 +177,9 @@ else
 	local shapes0 = Mine.damageShapes
 	Mine.damageShapes = function(self, shapes, ...) mine = self; table.insert(log, { t = E.now, shapes = shapes }); return shapes0(self, shapes, ...) end
 	E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k) if k == "fx" then sent += 1 end end)
-	local home = CF.new(-150, 1004, -75)
+	local spot = game.Workspace.Plots.Plot1:GetAttribute("Origin") -- центр своей делянки
+	local home = CF.new(spot + V3.new(0, 4, 0))
 	root.CFrame = home
-	local spot = V3.new(-150, 1000, -75)
 	local DT = MODE == "skin" and 1 / 30 or 0.05
 	local function run(sec, fn) for _ = 1, math.ceil(sec / DT) do E.step(DT); if fn then fn() end end end
 	run(0.5)

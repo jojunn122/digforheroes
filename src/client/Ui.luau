@@ -398,7 +398,7 @@ local function drawHeroInfo()
 			if r then
 				send("unslot", h.id, slot)
 			else
-				Ui.toast("Visit the Relic Smith at the start of the road to craft relics")
+				Ui.toast("Visit the Relic Smith in the Kraken Tavern to craft relics")
 			end
 		end)
 		label(b, info.icon, 28, off(0, 4), off(74, 34), nil, CENTER)
