@@ -577,12 +577,13 @@ local function record()
 		-- сетка и список: Lune их не раскладывает, считаем сами. Что не влезло в прокрутку, не рисуем
 		local grid, line, pad = o:FindFirstChildOfClass("UIGridLayout"), o:FindFirstChildOfClass("UIListLayout"), o:FindFirstChildOfClass("UIPadding")
 		if line and line.FillDirection.Name == "Horizontal" then
-			-- ряд по середине: карточки порчи над здоровьем
+			-- ряд: карточки порчи. На компьютере по середине над здоровьем, на телефоне слева, сразу за своей полоской
 			local U2, wide, list = E.env.UDim2, -line.Padding.Offset, {}
 			for _, k in kids do if k[1].Visible then table.insert(list, k[1]); wide += k[1].Size.X.Offset + line.Padding.Offset end end
 			table.sort(list, function(p, q) return p.LayoutOrder < q.LayoutOrder end)
-			local x = (sw / sc - wide) / 2
-			for _, k in list do k.Position = U2.fromOffset(x, sh / sc - k.Size.Y.Offset); x += k.Size.X.Offset + line.Padding.Offset; gui(k, map, sw, sh, sc) end
+			local x = line.HorizontalAlignment.Name == "Left" and 0 or (sw / sc - wide) / 2
+			local mid = line.VerticalAlignment.Name == "Center" and 0.5 or 1
+			for _, k in list do k.Position = U2.fromOffset(x, (sh / sc - k.Size.Y.Offset) * mid); x += k.Size.X.Offset + line.Padding.Offset; gui(k, map, sw, sh, sc) end
 			return
 		end
 		if grid or line and line.VerticalAlignment.Name == "Bottom" then
