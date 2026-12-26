@@ -218,6 +218,27 @@ elseif MODE == "look" then
 	check("forecast: every one of 26 zones has its edge (" .. whole .. ")", whole == 26)
 	local _, heap, inner = edge(8)
 	check("forecast: a heap of zones has one edge (" .. apart .. " lines apart, " .. heap .. " in a heap, " .. inner .. " inside)", heap < apart / 2 and inner == 0)
+	-- залп: кто упадёт первым, тот в среднем ярче, но и последний всегда виден
+	local line = { { t = 0, shapes = { { a = V3.new(-30, 1000, 0), r = 6 } } }, { t = 0.5, shapes = { { a = V3.new(0, 1000, 0), r = 6 } } }, { t = 1, shapes = { { a = V3.new(30, 1000, 0), r = 6 } } } }
+	local sum, least, frames = { 0, 0, 0 }, 1, 0
+	for i = 0, 6 do
+		W.foresee({ id = 1, n = 200, left = 2.2 - i * 0.2, zones = line }, boss, get, rigOf)
+		run(0.2, function()
+			if i < 2 then return end
+			frames += 1
+			for k = 1, 3 do
+				local best = 0
+				for _, b in ws:GetDescendants() do
+					if b:IsA("Beam") and b.Enabled and math.abs(((b.Attachment0.CFrame.Position - V3.new(k * 30 - 60, 1000, 0)) * V3.new(1, 0, 1)).Magnitude - 6) < 0.1 then
+						best = math.max(best, 1 - b.Transparency.Keypoints[1].Value)
+					end
+				end
+				sum[k] += best; least = math.min(least, best)
+			end
+		end)
+	end
+	check(string.format("forecast: the order of a barrage shows (%.2f %.2f %.2f, never below %.2f)", sum[1] / frames, sum[2] / frames, sum[3] / frames, least), sum[1] > sum[2] and sum[2] > sum[3] and least > 0.35)
+	W.unsee(); run(2)
 	done("forecast")
 
 	-- King's Will: молнии и разрыв только с сильным, потом 5 секунд насыщения

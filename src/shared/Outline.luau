@@ -65,7 +65,7 @@ local function near(s, q)
 	return (a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2 < (r + w) ^ 2
 end
 
--- groups: { { фигура, ... }, ... } по очереди ударов. Вернёт куски края с полем g (номер группы). Край внутри своей группы и тех, кто бьёт раньше, выброшен.
+-- groups: { { фигура, ... }, ... } по очереди ударов. Вернёт куски края с полями g (номер группы) и s (чья это сторона). Край внутри своей группы и тех, кто бьёт раньше, выброшен.
 -- fine: сколько точек пробовать на куске
 function Outline.trace(groups, fine)
 	local out, seen = {}, {}
@@ -118,9 +118,9 @@ function Outline.trace(groups, fine)
 				local function close(t)
 					if (t - from) * long > 0.15 then
 						if e.c then
-							table.insert(out, { g = g, c = e.c, r = e.r, a = e.a + (e.b - e.a) * from, b = e.a + (e.b - e.a) * t })
+							table.insert(out, { g = g, s = s, c = e.c, r = e.r, a = e.a + (e.b - e.a) * from, b = e.a + (e.b - e.a) * t })
 						else
-							table.insert(out, { g = g, p = e.p:Lerp(e.q, from), q = e.p:Lerp(e.q, t) })
+							table.insert(out, { g = g, s = s, p = e.p:Lerp(e.q, from), q = e.p:Lerp(e.q, t) })
 						end
 					end
 				end
@@ -267,7 +267,7 @@ function Outline.split(list)
 	return rounds, rest
 end
 
--- отдельные острова пятна: по одной точке в середине каждого
+-- отдельные острова пятна: по одной точке в середине каждого, и вторым списком, на каком острове каждая фигура
 function Outline.islands(list)
 	local own = {}
 	for i = 1, #list do
@@ -307,11 +307,16 @@ function Outline.islands(list)
 		sum[k][1] += s.b and (s.a + s.b) / 2 or s.a
 		sum[k][2] += 1
 	end
-	local out = {}
-	for _, k in order do
-		table.insert(out, sum[k][1] / sum[k][2])
+	local out, place = {}, {}
+	for i, k in order do
+		out[i] = sum[k][1] / sum[k][2]
+		place[k] = i
 	end
-	return out
+	local at = {}
+	for i = 1, #list do
+		at[i] = place[root(i)]
+	end
+	return out, at
 end
 
 return Outline

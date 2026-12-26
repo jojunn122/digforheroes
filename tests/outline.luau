@@ -30,7 +30,8 @@ check("a later hit hides under the first one, not the other way", (function()
 	local l = O.trace({ { { a = V3(0, 0, 0), r = 9 } }, { { a = V3(2, 0, 0), r = 4 } } })
 	return near(total(l), math.pi * 18) and near(total(O.trace({ { { a = V3(2, 0, 0), r = 4 } }, { { a = V3(0, 0, 0), r = 9 } } })), math.pi * 26)
 end)())
-check("islands", #O.islands({ { a = V3(0, 0, 0), r = 5 }, { a = V3(8, 0, 0), r = 5 }, { a = V3(30, 0, 0), r = 5 } }) == 2)
+local spots, place = O.islands({ { a = V3(0, 0, 0), r = 5 }, { a = V3(30, 0, 0), r = 5 }, { a = V3(8, 0, 0), r = 5 } })
+check("islands", #spots == 2 and place[1] == 1 and place[2] == 2 and place[3] == 1)
 
 -- случайные удары: круги, кольца, полосы, квадраты
 local leak, hole, over, out, thin, most = 0, 0, 0, 0, 1, 0

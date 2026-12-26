@@ -858,13 +858,34 @@ return function(Fx, part)
 			f.tiles.n, f.discs.n, f.box = 0, 0, nil
 			return
 		end
+		-- ОЧЕРЕДЬ: удары одной группы падают не разом (залп, спираль). late: 0 у острова, который бьёт первым, 1 у последнего
+		local first, when = {}, {}
+		for _, q in f.items do
+			if q.g == 1 then
+				table.insert(first, q.now)
+				table.insert(when, q.t)
+			end
+		end
+		local _, isle = Outline.islands(first)
+		local soonest, t0, t1 = {}, math.huge, -math.huge
+		for i, t in when do
+			soonest[isle[i]] = math.min(soonest[isle[i]] or t, t)
+		end
+		for _, t in soonest do
+			t0, t1 = math.min(t0, t), math.max(t1, t)
+		end
+		f.queue = t1 - t0 > 0.3
+		local late = {}
+		for i, s in first do
+			late[s] = f.queue and (soonest[isle[i]] - t0) / (t1 - t0) or 0
+		end
 		local y = high + 0.34
 		for _, e in Outline.trace(groups, LOW and 24 or 48) do
 			if #f.strokes >= LINES then
 				break
 			end
 			if not e.c then
-				table.insert(f.strokes, { g = e.g, V3(e.p.X, y, e.p.Z), V3(e.q.X, y, e.q.Z) })
+				table.insert(f.strokes, { g = e.g, late = late[e.s] or 0, V3(e.p.X, y, e.p.Z), V3(e.q.X, y, e.q.Z) })
 				continue
 			end
 			-- дуга кусками не больше четверти круга, иначе луч её не повторит
@@ -875,19 +896,19 @@ return function(Fx, part)
 				local a, b = e.a + (i - 1) * step, e.a + i * step
 				local pa, pb = V3(math.cos(a), 0, math.sin(a)), V3(math.cos(b), 0, math.sin(b))
 				local at = V3(e.c.X, y, e.c.Z)
-				table.insert(f.strokes, { g = e.g, at + pa * e.r, at + pb * e.r, at + pa * e.r + V3(-pa.Z, 0, pa.X) * pull, at + pb * e.r - V3(-pb.Z, 0, pb.X) * pull })
+				table.insert(f.strokes, { g = e.g, late = late[e.s] or 0, at + pa * e.r, at + pb * e.r, at + pa * e.r + V3(-pa.Z, 0, pa.X) * pull, at + pb * e.r - V3(-pb.Z, 0, pb.X) * pull })
 			end
 		end
 		-- заливка только у того, что ударит первым. Круг сам по себе это один диск, слипшиеся фигуры режем на полоски
-		local first = groups[1] or {}
 		local rounds, blob = Outline.split(first)
-		f.discs.n = #rounds
+		f.discs.n, f.discs.late, f.tiles.late = #rounds, {}, {}
 		for i, s in rounds do
 			local p = f.discs[i]
 			if not p then
 				p = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, Enum.PartType.Cylinder, M.SmoothPlastic)
 				f.discs[i] = p
 			end
+			f.discs.late[i] = late[s]
 			p.Size, p.CFrame = V3(0.05, s.r * 2, s.r * 2), CF(s.a.X, high + 0.12, s.a.Z) * ANG(0, 0, PI / 2)
 		end
 		local rows = Outline.fill(blob, LOW and 1.6 or 0.8, TILES)
@@ -897,6 +918,13 @@ return function(Fx, part)
 			if not p then
 				p = part(Vector3.one, CF(0, 1e4, 0), BLUE, 1, nil, M.SmoothPlastic)
 				f.tiles[i] = p
+			end
+			f.tiles.late[i] = 0
+			for _, s in f.queue and blob or {} do
+				if Outline.inside(s, (r[1] + r[2]) / 2, (r[3] + r[4]) / 2, 0) then
+					f.tiles.late[i] = late[s]
+					break
+				end
 			end
 			p.Size, p.CFrame = V3(r[2] - r[1], 0.05, r[4] - r[3]), CF((r[1] + r[2]) / 2, high + 0.12, (r[3] + r[4]) / 2)
 		end
@@ -935,6 +963,11 @@ return function(Fx, part)
 		local function thick(p)
 			return math.clamp((cam - p).Magnitude / 45, 0.6, 1.8)
 		end
+		-- в залпе первые круги ярче, последние бледнее, и по ним раз за разом бежит огонёк в том порядке, в каком они упадут
+		local run = f.age * 1.1 % 1.6 - 0.2
+		local function spark(late)
+			return f.queue and math.exp(-((late - run) / 0.13) ^ 2) * (1 - hot) or 0
+		end
 		-- край пятна: синяя линия и светлая нитка по ней
 		for i = 1, math.max(#f.strokes, #f.pens) do
 			local e, h = f.strokes[i], f.pens[i]
@@ -955,12 +988,15 @@ return function(Fx, part)
 				end
 				f.pens[i] = h
 			end
-			local on = FADE[e.g] or 0.3
-			local w = 0.42 * (0.6 + 0.4 * on) * thick(e[1])
-			Light.put(h[1], e[1], e[2], w, w, LOW and e.g == 1 and BLUE:Lerp(RED, 0.8 * hot) or BLUE, 1 - f.k * on * (1 - blink), nil, e[3], e[4])
+			local lit = e.g == 1 and spark(e.late) or 0
+			local on = math.min(1, (FADE[e.g] or 0.3) * (1 - 0.5 * e.late) + 0.5 * lit)
+			local w = 0.42 * (0.6 + 0.4 * on + 0.35 * lit) * thick(e[1])
+			-- краснеют те, кто упадёт первым
+			local burn = hot * (1 - e.late) ^ 1.5
+			Light.put(h[1], e[1], e[2], w, w, e.g == 1 and BLUE:Lerp(FROST, 0.6 * lit):Lerp(RED, (LOW and 0.85 or 0.6) * burn) or BLUE, 1 - f.k * on * (1 - blink), nil, e[3], e[4])
 			if h[2] then
 				if e.g == 1 then
-					Light.put(h[2], e[1], e[2], w * (0.28 + 0.2 * hot), nil, FROST:Lerp(RED, hot), 1 - f.k * (0.9 - blink), nil, e[3], e[4])
+					Light.put(h[2], e[1], e[2], w * (0.28 + 0.2 * burn), nil, FROST:Lerp(RED, burn), 1 - f.k * on * (0.9 - blink), nil, e[3], e[4])
 				else
 					Light.off(h[2])
 				end
@@ -968,7 +1004,8 @@ return function(Fx, part)
 		end
 		for _, list in { f.tiles, f.discs } do
 			for i, p in ipairs(list) do
-				p.Transparency = i <= list.n and 1 - 0.36 * f.k or 1
+				local late = list.late and list.late[i] or 0
+				p.Transparency = i <= list.n and 1 - (0.36 * (1 - 0.55 * late) + 0.22 * spark(late)) * f.k or 1
 			end
 		end
 		-- один кадр вокруг ближнего удара. Уголки снаружи сходятся к нему всё время до замаха: коснулись, и босс бьёт
@@ -1050,7 +1087,7 @@ return function(Fx, part)
 			if o.g ~= g then
 				f.moved = 1
 			end
-			o.s, o.g, o.now.inner = s, g, s.inner
+			o.s, o.g, o.t, o.now.inner = s, g, q.t, s.inner
 		end
 		for i = #f.items, count + 1, -1 do
 			f.items[i] = nil
@@ -1268,6 +1305,8 @@ return function(Fx, part)
 			zap -= dt
 			burst -= dt
 			local s = rig.scale
+			-- у небольшого героя разряды почти такие же крупные, как у великана: иначе с игровой камеры это тонкие нитки
+			local grand = math.max(s, 1.35)
 			local seen = rig.model.Parent and not rig.gone
 			-- в начале вспыхнули, в последнюю секунду слабеют
 			local power = Forms.ss(0, 0.06, k) * (1 - 0.6 * Forms.ss(0.75, 1, k))
@@ -1332,14 +1371,14 @@ return function(Fx, part)
 					local side = math.abs(out) > 0.35 * s and math.sign(out) or flip
 					local a = rng:NextNumber(-0.75, 1.15)
 					local way = cam.RightVector * side * math.cos(a) + cam.UpVector * math.sin(a)
-					local len = rng:NextNumber(2.4, 4.4) * s * (0.6 + 0.4 * power)
+					local len = rng:NextNumber(2.4, 4.4) * grand * (0.6 + 0.4 * power)
 					local near = (cam.Position - hand).Unit * 1.6 * s + cam.RightVector * side * 0.4 * s
 					local from, to = q.CFrame:PointToObjectSpace(hand + near), way * len + near
 					dread(function()
 						return q.Parent and q.CFrame * from
 					end, function()
 						return q.Parent and q.CFrame.Position + to
-					end, rng:NextNumber(0.18, 0.28), 1.55)
+					end, rng:NextNumber(0.18, 0.28), 1.55 * (grand / s) ^ 0.8)
 				end
 			end
 			return nil
