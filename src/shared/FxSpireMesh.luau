@@ -16,7 +16,7 @@ grain = 12,
 -- краска: свет и тень
 paints = {
 	{ "FFFFFF", "FFFFFF" }, -- One
-	{ "F2FFF4", "2E4438" }, -- Wind
+	{ "FFFFFF", "6F9483" }, -- Wind
 },
 pieces = {
 	{ joint = "spirein1", finish = "matte", at = { -0.0175, 0.0072, 0.0074 }, size = { 2.4259, 1.2258, 2.5475 }, verts = 200, faces = 350, from = 0 },

@@ -444,28 +444,29 @@ def wisp(name, seed, hook, strands):
             q = i / m
             u = u0 + (u1 - u0) * q
             px, py, nx, ny = spot(u)
-            o = off * (0.35 + 0.9 * u) + 0.02 * sin(q * 9 + seed + off * 40)
+            o = off * (0.12 + 1.25 * u ** 1.3) + 0.03 * sin(q * 9 + seed + off * 40)
             t = w * sin(PI * (0.03 + 0.94 * q ** 0.85)) ** 1.1 + 0.002
             zz = z + 0.09 * sin(u * 5 + seed)
             lit = 0.55 + 0.45 * u                                           # к голове светлее
             c = lambda side, dz, shade: (px + nx * (o + side * t), py + ny * (o + side * t), zz + dz * t, shade)
             rows.append([c(-1, 0, lit * 0.62), c(0, -0.42, lit * 0.85), c(1, 0, lit), c(0, 0.42, lit * 0.85)])
         return skin(rows)
-    tris += strand(0, 1, 0, 0.12, 0)
+    # веер тонких прядей из одного места, разной длины: так летит земля из-под удара. Толстая прядь с крючком похожа на завиток волос
+    tris += strand(0, 0.86, 0, 0.07, 0)
     for i in range(strands):
         side = (-1) ** i
-        u0 = rnd.uniform(0, 0.35)
-        tris += strand(u0, min(1, u0 + rnd.uniform(0.4, 0.75)), side * rnd.uniform(0.13, 0.3), rnd.uniform(0.035, 0.08), rnd.uniform(-0.12, 0.12), 9)
-    for i in range(4):
-        a, b = spot(i / 4), spot((i + 1) / 4)
-        seg.append((a[0], a[1], 0, b[0], b[1], 0, 0.2 * sin(PI * (i + 0.7) / 4.6), 0.12))
+        u0 = rnd.uniform(0, 0.3)
+        tris += strand(u0, min(1, u0 + rnd.uniform(0.35, 0.8)), side * (0.05 + 0.3 * (i + 1) / strands) * rnd.uniform(0.8, 1.2), rnd.uniform(0.018, 0.055), rnd.uniform(-0.2, 0.2), 7)
+    for i in range(2):                                                          # без сеток клок это два тонких куска: их бывает по 30 сразу
+        a, b = spot(i / 2), spot((i + 1) / 2)
+        seg.append((a[0], a[1], 0, b[0], b[1], 0, 0.15 - 0.05 * i, 0.09))
     add(name, tris, "Dust", seg)
 
 
-wisp("wisp1", 3, 3.6, 4)
-wisp("wisp2", 7, -3.2, 5)
-wisp("wisp3", 12, 1.2, 5)
-wisp("wisp4", 18, -1.0, 6)
+wisp("wisp1", 3, 1.1, 9)
+wisp("wisp2", 7, -0.9, 8)
+wisp("wisp3", 12, 0.5, 10)
+wisp("wisp4", 21, -1.5, 8)
 flush("FxWispMesh", "рваные клочья пыли, снега и дыма", paints={"Dust": ("FFFFFF", "8C857E")})
 
 # ------------------------------------------------------------- шарик: деление икосаэдра, push(точка на сфере) -> вершина
@@ -3402,9 +3403,98 @@ fury(3, 15)
 flush("FxFangMesh", "Tazo: мазки кистью, витки вихря, бур, языки душ, чёрные молнии")
 
 # ------------------------------------------------------------- СМЕРЧ WYRMSPIRE: стена из множества острых складок, скручена туго. gale: видна изнутри, storm: снаружи
-STORM = {"One": PAINTS["One"], "Wind": ("F2FFF4", "2E4438")}
+STORM = {"One": PAINTS["One"], "Wind": ("FFFFFF", "6F9483")}
 for j in range(2):
     # складок мало и они глубокие: издалека это мазки ветра, а не проволока
     funnel(j + 1, (5, 6)[j], (-1.5, -1.7)[j], 910 + j * 7, "spirein", cut=2.2)
     funnel(j + 1, (5, 6)[j], (-1.6, -1.8)[j], 940 + j * 7, "spireout", True, 1, 2.6, 2.4)
 flush("FxSpireMesh", "стены смерча Wyrmspire с драконом внутри и светлые края складок", paints=STORM)
+
+# ============================================================= РАЗРУШЕНИЯ (Havoc): земля раскалывается и встаёт дыбом
+# Плиты дыбом Havoc берёт готовые: spall из FxSharkMesh
+# ------------------------------------------------------------- РАЗЛОМ: звено рваной щели на земле вдоль -Z, от 0 до -1, полуширина около 0.5. Звенья ставят внахлёст
+def chasm(k, seed):
+    r = random.Random(seed)
+    n, mid = 5, []
+    for i in range(n + 1):                                                   # ломаная: крупные углы то влево, то вправо, концы на оси, чтобы звенья сошлись
+        off = 0 if i in (0, n) else ((-1) ** i) * r.uniform(0.16, 0.42)
+        mid.append((off, -i / n + (0 if i in (0, n) else r.uniform(-0.05, 0.05)), 0.24 if i in (0, n) else r.uniform(0.2, 0.44)))
+    tris = []
+    for (x0, z0, w0), (x1, z1, w1) in zip(mid, mid[1:]):
+        a, b, c, d = (x0 - w0, 0, z0), (x0 + w0, 0, z0), (x1 + w1, 0, z1), (x1 - w1, 0, z1)
+        tris += [(a, b, c), (a, c, d)]
+    for i in (2, 3):                                                         # две ветки из углов, длинные и пологие
+        x, z, w = mid[i]
+        side = -1 if x < 0 else 1
+        tip = (x + side * r.uniform(1.1, 1.7), 0, z - r.uniform(0.25, 0.45))
+        tris += [((x + side * w * 0.6, 0, z + 0.07), tip, (x + side * w * 0.6, 0, z - 0.09))]
+    add(f"chasm{k}", flat(tris), simple=[(0, 0, 0.02, 0, 0, -1.02, 0.8, 0.02)])
+
+
+chasm(1, 6)
+chasm(2, 15)
+
+
+# ------------------------------------------------------------- КЛУБ: облако из крупных мягких шаров, мелких ямок нет. Диаметр около 1, низ плоский
+def puffy(balls, low, o=(0, 0, 0)):
+    """оболочка вокруг шаров, если смотреть из точки o: каждый луч идёт до дальнего шара. low: ниже не опускаем"""
+    def push(p):
+        far = 0.05
+        for c, q in balls:
+            c = tuple(u - v for u, v in zip(c, o))
+            b = sum(x * y for x, y in zip(p, c))
+            e = b * b - sum(x * x for x in c) + q * q
+            if e > 0:
+                far = max(far, b + math.sqrt(e))
+        x, y, z = (t * far + v for t, v in zip(p, o))
+        y = max(y, low)
+        return (x, y, z, max(0, min(1, 0.3 + 1.25 * (y - low))))
+    return push
+
+
+def billow(k, seed, n):
+    r = random.Random(seed)
+    balls = [((0, 0.04, 0), 0.34)]
+    for i in range(n):
+        a = TAU * (i + r.uniform(-0.25, 0.25)) / n
+        q = r.uniform(0.17, 0.25)
+        balls.append(((cos(a) * (0.5 - q), r.uniform(-0.12, 0.1), sin(a) * (0.5 - q)), q))
+    balls.append(((r.uniform(-0.1, 0.1), 0.22, r.uniform(-0.1, 0.1)), 0.22))
+    add(f"billow{k}", ball(puffy(balls, -0.2), 3), "Dust", [(0, -0.2, 0, 0, 0.36, 0, 0.8, 0.8)])
+
+
+def ball(push, times):
+    t = (1 + 5 ** 0.5) / 2
+    vs = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    fs = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    vs = [UNIT(v) for v in vs]
+    tri = [tuple(vs[i] for i in f) for f in fs]
+    for _ in range(times):
+        nxt = []
+        for a, b, c in tri:
+            ab, bc, ca = (UNIT(tuple((p + q) / 2 for p, q in zip(u, v))) for u, v in ((a, b), (b, c), (c, a)))
+            nxt += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        tri = nxt
+    return solid([tuple(push(p) for p in f) for f in tri])
+
+
+billow(1, 5, 6)
+billow(2, 14, 7)
+
+
+# ------------------------------------------------------------- ВАЛ ПЫЛИ: кусок ударной волны по земле. Катится в -Z, ширина 1 по X, высота около 1. Спереди круглые гребни, сзади длинный хвост у самой земли
+def surge_(k, seed, n):
+    r = random.Random(seed)
+    balls = [((0, 0.3, 0.05), 0.34)]
+    for i in range(n):
+        x = -0.42 + 0.84 * (i + r.uniform(-0.2, 0.2) + 0.5) / n
+        q = r.uniform(0.17, 0.3) * (1 - 0.35 * abs(x) / 0.42)
+        balls.append(((x, 0.12 + r.uniform(0.1, 0.5) * (1 - abs(x)), r.uniform(-0.12, 0.05)), q))
+        balls.append(((x * 1.02, 0.08, r.uniform(0.2, 0.42)), q * 0.75))
+        balls.append(((x * 0.9, 0.03, r.uniform(0.5, 0.95)), q * 0.45))
+    add(f"dustwave{k}", ball(puffy(balls, 0, (0, 0.2, 0.15)), 3), "Dust", [(-0.45, 0.3, 0, 0.45, 0.3, 0, 0.5, 0.6)])
+
+
+surge_(1, 7, 4)
+surge_(2, 19, 5)
+flush("FxHavocMesh", "плиты, вставшие из земли, звенья разлома, клубы и вал пыли", paints={"One": PAINTS["One"], "Dust": ("FFFFFF", "A79E9C")})

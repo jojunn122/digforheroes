@@ -14,6 +14,7 @@ KITS.FxWill = require(Shared.FxWillMesh)
 KITS.FxFang = require(Shared.FxFangMesh)
 KITS.FxSpire = require(Shared.FxSpireMesh)
 KITS.FxWisp = require(Shared.FxWispMesh) -- клочья пыли
+KITS.FxHavoc = require(Shared.FxHavocMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -296,7 +297,8 @@ return function(Fx, part, kit)
 	local puffs = 0
 	function Forms.puff(pos, v, size, color, o)
 		o = o or {}
-		local h = Forms.take("wisp" .. rng:NextInteger(1, 4), color, o.mat or SMOOTH, o.tr or 0)
+		local thin = o.tr or o.mat ~= NEON and 0.12 or 0
+		local h = Forms.take("wisp" .. rng:NextInteger(1, 4), color, o.mat or SMOOTH, thin)
 		Forms.put(h, HIDE, Vector3.one)
 		local p, spin, turn, life, up = pos, rng:NextNumber(-1.4, 1.4), rng:NextNumber(-0.5, 0.5), o.life or 0.8, V(0, o.up or 1.5, 0)
 		local way = v + up * 0.6
@@ -318,10 +320,14 @@ return function(Fx, part, kit)
 			x = x.Magnitude > 1e-3 and x.Unit or way:Cross(math.abs(way.X) > 0.9 and Vector3.zAxis or Vector3.xAxis).Unit
 			-- тает и по размеру, и по прозрачности: одна ширина оставляла бы в воздухе палочки
 			local grow, melt = 0.35 + 0.65 * Forms.over(math.min(1, k * 3.2)), Forms.ss(0.45, 1, k)
+			-- у самой камеры мельче: иначе одна прядь закрывает пол-экрана
+			if cam then
+				grow *= math.clamp((cam.CFrame.Position - p).Magnitude / 20, 0.2, 1)
+			end
 			local wide = size * 1.35 * grow * (1 - 0.75 * Forms.ss(0.25, 1, k)) * (o.mat == NEON and 1 - melt or 1) + 0.02
 			Forms.put(h, CFrame.fromMatrix(p, x, way) * ANG(0, turn, spin * t), V(wide, size * 1.5 * grow * (1 - 0.6 * melt), wide))
 			if o.mat ~= NEON then
-				Forms.fade(h, (o.tr or 0) + (1 - (o.tr or 0)) * melt)
+				Forms.fade(h, thin + (1 - thin) * melt)
 			end
 		end, o.wait)
 	end
@@ -378,7 +384,8 @@ return function(Fx, part, kit)
 		end, wait)
 	end
 
-	-- СЛЕД НА ЗЕМЛЕ: форма лежит в точке pos, падает вместе с блоком, в конце сжимается по толщине. o: mat, tr, grow (за сколько секунд вырос), wait
+	-- СЛЕД НА ЗЕМЛЕ: форма лежит в точке pos, падает вместе с блоком, в конце сжимается по толщине. o: mat, tr, grow (за сколько секунд вырос), wait,
+	-- long: форма длинная (вдоль взгляда, pos её середина). Земля под концом провалилась: укорачивается до края, а не висит над ямой
 	function Forms.stay(name, pos, rot, size, color, life, o)
 		o = o or {}
 		local h = Forms.take(name, color, o.mat or SMOOTH, o.tr or 0)
@@ -386,11 +393,42 @@ return function(Fx, part, kit)
 		local d = Fx.Drop.add({ pos = pos, move = function(dy)
 			pos += V(0, dy, 0)
 		end })
-		Forms.act(life, { h }, function(t, k)
+		-- концы длинной формы: сами ищут землю под собой. lo и hi: докуда форма лежит (доли длины от середины)
+		local ends, lo, hi, lo1, hi1 = nil, -0.5, 0.5, -0.5, 0.5
+		local along = rot.LookVector * size.Z
+		if o.long then
+			ends = {}
+			for i, f in { -0.45, 0.45 } do
+				ends[i] = Fx.Drop.add({ pos = pos + along * f, move = function() end })
+			end
+		end
+		local function edge(way)
+			for f = 0.42, 0.05, -0.09 do
+				local g = Fx.kit.ground(pos + along * f * way, 3)
+				if g and g.Y > pos.Y - 0.6 then
+					return f * way
+				end
+			end
+			return 0
+		end
+		Forms.act(life, { h }, function(t, k, dt)
 			d.dead = t > life - 0.1
+			if ends then
+				local a, b = ends[1], ends[2]
+				if not a.dead and a.pos.Y < pos.Y - 0.6 then
+					a.dead, lo1 = true, edge(-1)
+				end
+				if not b.dead and b.pos.Y < pos.Y - 0.6 then
+					b.dead, hi1 = true, edge(1)
+				end
+				a.dead, b.dead = a.dead or d.dead, b.dead or d.dead
+				local q = math.min(1, (dt or 0) * 18)
+				lo += (lo1 - lo) * q
+				hi += (hi1 - hi) * q
+			end
 			local g = o.grow and Forms.ss(0, o.grow, t) or 1
 			local thin = 1 - Forms.ss(0.6, 1, k)
-			Forms.put(h, CF(pos) * rot, V(size.X * (0.2 + 0.8 * g), size.Y * thin, size.Z * (0.2 + 0.8 * g)))
+			Forms.put(h, CF(pos + along * (lo + hi) * 0.5) * rot, V(size.X * (0.2 + 0.8 * g), size.Y * thin, size.Z * (0.2 + 0.8 * g) * (hi - lo) + 0.004))
 			if k > 0.6 and not o.mat then
 				Forms.fade(h, (o.tr or 0) + (1 - (o.tr or 0)) * Forms.ss(0.6, 1, k))
 			end
@@ -406,9 +444,9 @@ return function(Fx, part, kit)
 				local l = len * rng:NextNumber(0.4, 0.6) * (q == 1 and 1 or 0.8)
 				local rot = ANG(0, a, 0)
 				local w = len * (q == 1 and 0.09 or 0.05)
-				Forms.stay("needle", at, rot, V(w, 0.12, l), color, life * rng:NextNumber(0.85, 1), { grow = 0.1, wait = (q - 1) * 0.05 })
+				Forms.stay("needle", at, rot, V(w, 0.12, l), color, life * rng:NextNumber(0.85, 1), { grow = 0.1, wait = (q - 1) * 0.05, long = true })
 				if glow and not LOW then
-					Forms.stay("needle", at + V(0, 0.05, 0), rot, V(w * 0.45, 0.12, l * 0.9), glow, life * 0.55, { grow = 0.1, wait = (q - 1) * 0.05, mat = NEON })
+					Forms.stay("needle", at + V(0, 0.05, 0), rot, V(w * 0.45, 0.12, l * 0.9), glow, life * 0.55, { grow = 0.1, wait = (q - 1) * 0.05, mat = NEON, long = true })
 				end
 				at += rot.LookVector * l * 0.9
 			end

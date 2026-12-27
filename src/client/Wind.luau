@@ -82,7 +82,7 @@ return function(Fx, part, kit)
 		p.Size, p.CFrame = (HI - LO) * unit, turn and CF(origin) * turn * CF(MID * unit) or CF(origin + MID * unit)
 	end
 	local function free(m)
-		m.part.Transparency, m.part.CFrame = 1, HIDE
+		m.part.Transparency, m.part.CFrame, m.part.Material = 1, HIDE, SMOOTH
 		m.busy = false
 	end
 	local function set(m, i, p)
@@ -112,8 +112,8 @@ return function(Fx, part, kit)
 			local v = #col
 			for j = 0, LAST do
 				local k = j / LAST
-				table.insert(col, grey(tone * (0.46 + 0.36 * k)))
-				table.insert(col, grey(tone * (0.8 + 0.2 * k)))
+				table.insert(col, grey(tone * (0.3 + 0.52 * k)))
+				table.insert(col, grey(tone * (0.62 + 0.38 * k)))
 				table.insert(start, V(0, 0, 0))
 				table.insert(start, V(0, 0, 0))
 				if j > 0 then
@@ -208,6 +208,30 @@ return function(Fx, part, kit)
 		return m
 	end
 	local funnel, wall
+	-- ВОЛНА ПЫЛИ по земле: сплошное рваное кольцо, гребень заворачивается наружу. WU колонок, WV рядов: снизу темнее, гребень светлый
+	local WU, WV = LOW and 26 or 46, LOW and 5 or 8
+	local surf
+	local function buildSurf()
+		local col, tri, start, cols = {}, {}, {}, {}
+		for i = 0, WU - 1 do
+			local a = i / WU * TAU
+			cols[i] = { a = a, ph = R3(0, TAU), tear = math.clamp(0.5 + 0.3 * sin(a * 5 + 0.7) + 0.2 * sin(a * 11 + 2) + 1.1 * (R3(0, 1) - 0.5), 0.04, 1), tone = R3(0.62, 1.2), lag = R3(0, 1) }
+		end
+		for i = 0, WU - 1 do
+			for j = 0, WV do
+				local y = j / WV
+				table.insert(col, grey(min(1, (0.3 + 0.62 * y ^ 0.8) * cols[i].tone))) -- колонки разного тона: полосы, а не гладкий валик
+				table.insert(start, V(cos(cols[i].a) * 0.4, 0, sin(cols[i].a) * 0.4))
+				if j > 0 then
+					local a, b = i * (WV + 1) + j, (i + 1) % WU * (WV + 1) + j
+					strip(tri, a, b, a + 1, b + 1)
+				end
+			end
+		end
+		local m = weave(col, tri, start)
+		m.cols = cols
+		return m
+	end
 
 	---------------------------------------------------------------------------
 	-- СМЕРЧ. Доля 1 = его высота. dir: куда крутит (-1: угол убывает).
@@ -364,7 +388,7 @@ return function(Fx, part, kit)
 	---------------------------------------------------------------------------
 	-- ВЗРЫВ. Доля 1 = радиус r. Живёт сам. o: at, r, high (высота в долях r, 1.5), soil (земля), pale (светлая кромка), swirl (закручен, оборотов),
 	-- push (куда сносит, доли r), away (со стороны, куда смотрит этот вектор, взрыв низкий: там герой; не задан: со стороны камеры), life, haze (мягкая дымка, 1), wait,
-	-- turn (поворот: струи бьют вдоль его +Y, например из стены). Вернула false: сетка занята или выключена, рисуй сам
+	-- flat (низкая волна наружу, середина пустая: удар вокруг героя), turn (поворот: струи бьют вдоль его +Y, например из стены). Вернула false: сетка занята или выключена, рисуй сам
 	-- высота струи (доля) через u секунд: рванула, зависла, упала
 	local function arc(u, rush, hang)
 		if u < rush then
@@ -381,8 +405,15 @@ return function(Fx, part, kit)
 		-- ДЫМКА: мягкая, стелется по земле и всплывает. Это частицы, круглых комьев нет
 		local haze = o.haze or 1
 		if haze > 0 then
-			Forms.act((o.wait or 0) + 0.2, {}, function()
-				kit.puff(o.at + UP * r * 0.12, 16 * haze, { texture = kit.PUFF, color = pale, color2 = soil, size = r * 0.3, size2 = r * 0.9, tr = 0.35, life = life * 1.25, speed = r * 2.8, up = r * 0.14 })
+			Forms.act((o.wait or 0) + 0.4, {}, function(t)
+				if t < 0.03 then
+					return
+				end
+				for i = 1, LOW and 1 or 3 do
+					local a = i * 2.1 + R3(0, 1)
+					-- почти прозрачная и цвета земли: светлая и плотная читается белыми шарами
+					kit.puff(o.at + V(cos(a), 0.3, sin(a)) * r * (o.flat and 0.9 or 0.45), 7 * haze, { texture = kit.PUFF, color = soil:Lerp(pale, 0.35), color2 = soil, size = r * 0.3, size2 = r * 1.1, tr = 0.82, life = life * 1.35, speed = r * 1.6, up = r * 0.12 })
+				end
 				return true
 			end, o.wait)
 		end
@@ -390,9 +421,10 @@ return function(Fx, part, kit)
 		if not m then
 			return false
 		end
-		local f = not wall.busy and not o.bare and wall or nil
-		if f then
-			f.busy = true
+		local f = not wall.busy and not o.bare and not o.flat and wall or nil
+		local g = not surf.busy and not o.turn and surf or nil
+		for _, q in { f, g } do
+			q.busy = true
 		end
 		local jets, bits = {}, {}
 		local away, turn = o.away, o.turn
@@ -409,25 +441,32 @@ return function(Fx, part, kit)
 			local a = i * 2.39996 + R3(-0.2, 0.2)
 			local b = { a = a, ph = R3(0, TAU), turn = R3(-0.7, 0.7) }
 			local small = low(a)
-			if q <= 0.5 then -- корона: рвётся вверх и наружу
-				local lift = R3(0.75, 1.3)
-				b.go, b.top, b.w, b.long, b.at, b.r0 = 0.5 * lift + R3(0, 0.45), high * R3(0.5, 1) * small, R3(0.03, 0.085), R3(0.16, 0.34), R3(0, 0.05), R3(0.12, 0.42)
-			elseif q <= 0.84 then -- вал: низко стелется и закручивается кверху на конце
-				b.go, b.top, b.w, b.long, b.at, b.r0 = R3(0.9, 1.75), high * R3(0.08, 0.28) * small, R3(0.045, 0.12), R3(0.2, 0.4), R3(0, 0.06), R3(0.3, 0.6)
+			-- go: как далеко улетит, top: как высоко, w: ширина у земли, r0: откуда бьёт, hold: сколько держится за землю (доля жизни)
+			if q <= 0.46 then -- корона: копья растут из земли вверх и наружу
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.3, 1.1), high * R3(0.45, 1.05) * small, 0.02 + 0.1 * R3(0, 1) ^ 2.2, R3(0, 0.06), R3(0.12, 0.42), R3(0.28, 0.5)
+			elseif q <= 0.8 then -- низкие: звездой по земле, дугой вниз
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.8, 1.6), high * R3(0.12, 0.36) * small, 0.016 + 0.08 * R3(0, 1) ^ 2.4, R3(0, 0.07), R3(0.3, 0.55), R3(0.2, 0.4)
 			else -- пики из середины
-				b.go, b.top, b.w, b.long, b.at, b.r0 = R3(0, 0.3), high * R3(0.9, 1.45) * (small * 0.5 + 0.5), R3(0.035, 0.09), R3(0.2, 0.36), R3(0, 0.03), R3(0, 0.16)
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.02, 0.26), high * R3(0.95, 1.5) * (small * 0.5 + 0.5), 0.02 + 0.09 * R3(0, 1) ^ 2, R3(0, 0.04), R3(0, 0.2), R3(0.3, 0.48)
 			end
-			b.rush, b.hang = R3(0.2, 0.32) * life, R3(0.42, 0.66) * life
+			if o.flat then -- удар вокруг героя: середина пустая, земля летит только наружу и низко
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.45, 1.25), high * R3(0.12, 0.6) * small, 0.012 + 0.06 * R3(0, 1) ^ 2.4, R3(0, 0.08), R3(0.6, 0.95), R3(0.2, 0.4)
+			end
+			b.rush, b.hang = R3(0.16, 0.27) * life, R3(0.34, 0.56) * life
+			b.rag = {} -- рваные края: у каждого сечения своя ширина и сдвиг, иначе струя гладкая, как лист растения
+			for j = 0, LAST do
+				b.rag[j] = { R3(0.45, 1.5), R3(-0.6, 0.6) }
+			end
 			jets[i] = b
 		end
 		for i = 1, GRIT do
 			local a = R3(0, TAU)
-			bits[i] = { a = a, go = R3(0.2, 1.9), top = high * R3(0.2, 1.35) * low(a), r = R3(0.004, 0.014), at = R3(0, 0.08), rush = R3(0.2, 0.34) * life, hang = R3(0.4, 0.62) * life }
+			bits[i] = { a = a, go = R3(0.2, 1.9), top = high * R3(0.2, 1.35) * low(a), r = R3(0.004, 0.016), at = R3(0, 0.08), rush = R3(0.2, 0.34) * life, hang = R3(0.4, 0.62) * life }
 		end
 		local tidy = { give = function()
 			free(m)
-			if f then
-				free(f)
+			for _, q in { f, g } do
+				free(q)
 			end
 		end }
 		local beat = 0
@@ -442,9 +481,33 @@ return function(Fx, part, kit)
 			end
 			low1 += (floorY - low1) * (t > 0.22 * life and min(1, dt * 7) or 0)
 			local base = V(o.at.X, low1, o.at.Z)
-			show(m, base, r, pale, 0, turn)
+			-- тает прозрачностью, а не только шириной: иначе в воздухе остаются веточки
+			local melt = ss(0.42, 0.88, t / life)
+			show(m, base, r, pale, melt, turn)
 			if f then
-				show(f, base, r, soil, 0, turn)
+				show(f, base, r, soil, melt, turn)
+			end
+			if g then
+				local out = 1 - exp(-t * 3.4 / life)
+				show(g, turn and base or V(base.X, o.at.Y + 0.05, base.Z), r, pale:Lerp(soil, 0.2), 0.04 + 0.96 * ss(0.3, 0.95, t / life), turn)
+				-- ВОЛНА: бежит наружу по целой земле вокруг ямы, гребень рваный и заворачивается, сзади оседает
+				if beat % 2 == 0 or beat < 3 then
+					local n = 0
+					for i = 0, WU - 1 do
+						local c = g.cols[i]
+						local far = (o.flat and 0.7 or 0.4) + (1.35 + 0.22 * c.tear) * out * (0.55 + 0.45 * low(c.a))
+						local tall = high * (0.06 + 0.58 * c.tear ^ 1.5) * low(c.a) ^ 1.6 * ss(0, 0.07, t) * (1 - 0.5 * out) * (1 + 0.16 * sin(t * 9 + c.ph))
+						local a = c.a + swirl * out * 0.6
+						for j = 0, WV do
+							local y = j / WV
+							n += 1
+							-- сечение: пологий бок сзади, гребень нависает вперёд
+							local rad = far - 0.3 * (1 - y) ^ 1.5 + (0.12 + 0.34 * c.lag) * y ^ 2.4 * (0.4 + out) + 0.025 * sin(y * 9 - t * 13 + c.ph)
+							local h = tall * (y - 0.3 * y ^ 5)
+							set(g, n, V(cos(a) * rad, h - 0.02, sin(a) * rad))
+						end
+					end
+				end
 			end
 			-- СТЕНА: поднялась разом, разошлась, порвалась на пальцы и опала
 			if f and (beat % 2 == 1 or beat < 3) then
@@ -453,13 +516,13 @@ return function(Fx, part, kit)
 				for i = 0, NU - 1 do
 					local c = f.cols[i]
 					local u = max(0, t - 0.02 * c.lane)
-					local h = max(0, arc(u, 0.14 * life, (0.17 + 0.16 * c.tear) * life)) * high * (0.14 + 0.36 * c.tear) * low(c.a)
+					local h = max(0, arc(u, 0.16 * life, (0.2 + 0.2 * c.tear) * life)) * high * (0.16 + 0.5 * c.tear ^ 1.4) * low(c.a)
 					for j = 0, NV do
 						local y = j / NV
 						n += 1
 						local a = c.a + swirl * (1 - exp(-t * 2.4)) * (0.3 + 0.7 * y)
 						-- внизу стена уже, верх отгибается наружу и заворачивается
-						local rad = (0.2 + 0.5 * out) * (0.82 + 0.62 * y ^ 1.6 * out) + 0.03 * sin(y * 11 - t * 15 + c.ph)
+						local rad = (0.18 + 0.36 * out) * (0.82 + 0.62 * y ^ 1.6 * out) + 0.03 * sin(y * 11 - t * 15 + c.ph)
 						local tall = h * (y - 0.22 * y ^ 3 * out)
 						-- колонка опала: убрать совсем, иначе на земле остаётся плоское кольцо
 						set(f, n, h > 0 and V(cos(a) * rad + push.X * y * out, tall - 0.02, sin(a) * rad + push.Z * y * out) or V(0, -0.1, 0))
@@ -471,19 +534,21 @@ return function(Fx, part, kit)
 					continue
 				end
 				local u = max(0, t - b.at)
-				local old = u / (b.rush + b.hang)
-				if old > 0.95 then
+				local full = b.rush + b.hang
+				local old = u / full
+				if old > 1 then
 					hush(m, i)
 					continue
 				end
-				local tail = max(0, u - b.long * (0.7 + 0.5 * old))
-				local thin = min(1, u * 14) * (1 - ss(0.3, 0.95, old))
+				-- хвост стоит в земле, пока струя растёт, потом отрывается и догоняет голову
+				local tail = u * ss(b.hold, 1.05, old)
+				local thin = min(1, u * 16) * (1 - ss(0.3, 0.95, old))
 				local last
 				for j = 0, LAST do
 					local k = j / LAST
 					local at = tail + (u - tail) * k
-					local slow = 1 - exp(-at * 4.6)
-					local rad = b.r0 * (0.4 + 0.6 * min(1, at * 9)) + b.go * slow
+					local slow = 1 - exp(-at * 4.2)
+					local rad = b.r0 + b.go * slow
 					local a = b.a + swirl * slow * (0.35 + 0.65 * k) + 0.05 * sin(at * 13 + b.ph)
 					local p = V(cos(a) * rad, max(-0.05, arc(at, b.rush, b.hang) * b.top), sin(a) * rad) + push * slow
 					local way = last and p - last or V(cos(a) * b.go, b.top, sin(a) * b.go)
@@ -492,7 +557,9 @@ return function(Fx, part, kit)
 					-- поперёк полёта и по кругу: лента видна широкой стороной и от героя, и сбоку
 					local round = V(-sin(a), 0, cos(a))
 					local side = round * cos(b.turn) + way:Cross(round) * sin(b.turn)
-					rung(m, i, j, p, side * (b.w * thin * sin(pi * (0.1 + 0.89 * k ^ 1.25)) ^ 0.85 * (1 + 0.22 * sin(k * 10 + b.ph + u * 6))))
+					-- копьё: широкое у земли, сходит в остриё
+					local fat = b.w * thin * (1 - k) ^ 0.75
+					rung(m, i, j, p + side * (fat * b.rag[j][2]), side * (fat * b.rag[j][1] + 0.0004))
 				end
 			end
 			for i, b in bits do
@@ -533,6 +600,9 @@ return function(Fx, part, kit)
 		local tidy = { give = function()
 			free(m)
 		end }
+		if o.lit then -- ночью: лента светится своим тусклым цветом, иначе её не видно
+			m.part.Material = Enum.Material.Neon
+		end
 		local dim = 0
 		Forms.act(life, { tidy }, function(t, k, dt)
 			if o.live and not o.live() then
@@ -586,7 +656,7 @@ return function(Fx, part, kit)
 			for i = 1, LOW and 2 or 3 do
 				laces[i] = buildLace()
 			end
-			funnel, wall = buildVeil(true), buildVeil(false)
+			funnel, wall, surf = buildVeil(true), buildVeil(false), buildSurf()
 		end)
 		Wind.ready = ok
 		if not ok then
@@ -595,7 +665,11 @@ return function(Fx, part, kit)
 	end
 	-- для теста
 	function Wind.nets()
-		return { laces[1], laces[2], laces[3], funnel, wall }
+		local all = { funnel, wall, surf }
+		for _, m in laces do
+			table.insert(all, m)
+		end
+		return all
 	end
 	return Wind
 end

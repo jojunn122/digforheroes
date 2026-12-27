@@ -1,5 +1,6 @@
--- WYRMSPIRE (R у Tazo): взмах клинками поднимает смерч у цели, из земли выходит чёрный дракон, обвивает его, ревёт наверху
--- и падает пастью вниз сквозь середину. Весь дракон уходит в землю, смерч лопается.
+-- WYRMSPIRE (R у Tazo). Ступени: глыбы отрывает от земли и темнеет; взмах, и от земли до туч встаёт смерч, над ним крутится воронка туч, бьют зелёные молнии;
+-- из земли выходит чёрный дракон с дом размером, обвивает смерч и ревёт наверху; падает пастью вниз сквозь середину. На укусе земля встаёт кратером,
+-- тучи рвёт в стороны и в дыру светит солнце. Камера на это время отъезжает (Cine.pull), крутит её игрок.
 -- Дракон: модель WyrmMesh (assets/models/wyrm). Тело это много одинаковых звеньев torso на пути головы, поэтому изгибается как угодно.
 -- Смерч: живой (Wind.twister), стенки и ленты двигаются по точкам. Дракон летит по ветру: в ту же сторону, качается вместе с осью смерча.
 -- Нет Mesh API или сетка занята: прежние ярусы spireout и spirein из FxSpireMesh.
@@ -12,10 +13,13 @@ return function(Fx, part, tween, Blade, T)
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local UP, PI, TAU, ss = Vector3.yAxis, math.pi, math.pi * 2, Forms.ss
 	local LOW, HIDE, when, hold, flat = T.LOW, T.HIDE, T.when, T.hold, T.flat
+	local Havoc = T.Havoc
 	local WHITE, INK, SOOT = hex("FFFFFF"), hex("07100C"), hex("22332B")
-	local GREEN, PALE, ASH = hex("4FD63A"), hex("C9F7CF"), hex("8FA89A")
+	local GREEN, PALE, ASH = hex("3FD02C"), hex("C9F7CF"), hex("A9C4B4")
+	local MIST = hex("E9FBF0") -- смерч: светлый, чтобы чёрный дракон на нём читался
+	local FAR, TILT = 21, 14 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
 	local kind = Creature.load("WyrmMesh")
-	local WINDWAY = -1 -- куда крутит ветер: угол убывает. Смерч, камни, пыль и дракон идут в одну сторону
+	local WINDWAY = -1 -- куда крутит ветер: угол убывает. Смерч, глыбы, пыль и дракон идут в одну сторону
 
 	---------------------------------------------------------------------------
 	-- ЗАМАХ: клинки у земли собирают ветер вокруг героя, потом он уходит вверх спиралью
@@ -24,19 +28,52 @@ return function(Fx, part, tween, Blade, T)
 		local function live()
 			return not rig.dead and rig.dancing == c.dance
 		end
+		local last = w + Shapes.WyrmBite
+		local down = c.d.Y < -0.7
+		if c.focus then
+			Cine.night(0.62, last + 0.7, hex("0A2A1C"), 1.3)
+		end
+		T.away(c, down and 11 or FAR, last + 0.75, down and 0 or TILT)
+		-- земля вокруг него рвётся вверх, глыбы ходят по кругу, на взмахе их уносит к цели
+		Havoc.lift(c.stand.Position, 4.5, 13, 18, { till = w + 0.04, from = w * 0.1, high = 8, size = 2, live = live, tint = SOOT, orbit = 3.4, go = function(_, out)
+			return flat(c.d) * rng:NextNumber(24, 46) + V(out.Z, 0, -out.X) * 16 + UP * rng:NextNumber(14, 34)
+		end })
+		when(w * 0.45, function()
+			local g = live() and kit.ground(c.stand.Position, 12)
+			if g then
+				Forms.cracks(g, 7, 9, 1.1, INK, GREEN)
+				Light.ripple(CF(g + UP * 0.4), 12, 1, 0.5, GREEN, w * 0.45, { bright = 1.4 })
+			end
+		end)
+		when(w, function()
+			if live() then
+				-- взмах: от клинков по земле уходит разлом к цели
+				local g = kit.ground(c.stand.Position, 12)
+				if g and not down then
+					Havoc.gash(g + flat(c.d) * 3, c.d, 16, 2.2, { glow = GREEN, fly = 0.1, life = 2, tall = 3 })
+				end
+				Havoc.dust(c.stand.Position, 2, 13, 8, { size = 3.4, life = 0.7, tint = PALE })
+			end
+		end)
 		local list = { hold(Forms.take("gyre1", PALE, NEON, 0)), hold(Forms.take("gyre2", WHITE, NEON, 0)), hold(Forms.take("gyre1", SOOT, SMOOTH, 0)), not LOW and hold(Forms.take("gyre2", GREEN, NEON, 0)) or nil }
 		-- ветер стягивается к герою с земли, обвивает его и уходит вверх
-		Fx.Wind.stream({
+		local wind = Fx.Wind.stream({
 			at = function()
 				return T.heart(rig) or c.stand.Position
-			end, unit = 11 * rig.scale, n = 34, life = w + 0.34, fly = 0.42, long = 0.5, wide = 0.2 * rig.scale, color = PALE, tr = 0.15, loop = true, live = live,
+			end, unit = 16 * rig.scale, n = 44, life = w + 0.34, fly = 0.42, long = 0.5, wide = 0.27 * rig.scale, color = PALE, tr = 0.15, loop = true, live = live,
 			path = function(u, b)
 				local mid = T.heart(rig) or c.stand.Position
-				local r = (1.7 + (6.5 + 2.5 * b.q) * (1 - u) ^ 1.8) * rig.scale
+				local r = (2 + (9 + 4 * b.q) * (1 - u) ^ 1.8) * rig.scale
 				local q = b.a + WINDWAY * (1.2 + 4.6 * u ^ 1.2)
-				return mid + V(math.cos(q) * r, (-2.7 + 0.5 * b.q + (5.5 + 3 * b.z) * u ^ 2.4) * rig.scale, math.sin(q) * r)
+				return mid + V(math.cos(q) * r, (-2.7 + 0.5 * b.q + (8 + 4 * b.z) * u ^ 2.4) * rig.scale, math.sin(q) * r)
 			end,
 		})
+		if wind then -- тонкие ровные дуги больше не нужны
+			for _, h in ipairs(list) do
+				Forms.give(h)
+			end
+			table.clear(list)
+		end
 		local a = 0
 		Forms.act(w + 0.32, list, function(t, _, dt)
 			local mid = T.heart(rig)
@@ -47,22 +84,10 @@ return function(Fx, part, tween, Blade, T)
 			local go = ss(w * 0.6, w, t)
 			a += dt * (4 + 30 * go)
 			local grow, out = ss(w * 0.15, w * 0.55, t), ss(w + 0.04, w + 0.32, t)
-			local lift = -2.6 + 5.2 * ss(w * 0.66, w + 0.1, t) + 6 * out
+			local lift = -2.6 + 5.2 * ss(w * 0.66, w + 0.1, t) + 14 * out
 			for i, h in ipairs(list) do
-				local r = (3.4 + 0.5 * i) * rig.scale * grow * (1 + 0.5 * out)
+				local r = (5.4 + 0.9 * i) * rig.scale * grow * (1 + 0.8 * out)
 				Forms.put(h, CF(mid + UP * (lift + (i - 2) * 0.5) * rig.scale) * ANG(0.12 * math.sin(i * 2), a * (i % 2 == 0 and 1.15 or 1) + i * 1.7, 0) * CFrame.Angles(0, 0, 0.1 * i), V(-r, r * 1.5 * (1 - out) + 0.02, r))
-			end
-		end)
-		when(w * 0.62, function()
-			if live() then
-				local at = c.stand.Position
-				-- мелкие камешки отрывает от земли и закручивает
-				for i = 1, LOW and 5 or 14 do
-					local q = i * 2.4
-					local o = V(math.cos(q), 0, math.sin(q))
-					local color, mat = kit.stuff(at + o * 2)
-					Forms.fling("cobble" .. i % 3 + 1, at + o * rng:NextNumber(1.6, 3.6) + UP * 0.3, V(-o.Z, 0, o.X) * rng:NextNumber(9, 15) + UP * rng:NextNumber(12, 24), rng:NextNumber(0.2, 0.5), color, { mat = mat, g = 22, life = rng:NextNumber(0.5, 0.8) })
-				end
 			end
 		end)
 	end
@@ -118,17 +143,22 @@ return function(Fx, part, tween, Blade, T)
 		end
 		local side = toHero:Cross(UP).Unit
 		-- высота: сколько есть места над целью
-		local H = math.clamp(kit.room(at + UP * 2, 26 * size), 9, 17 * size)
-		local k = 1.95 * size * math.clamp(H / (15 * size), 0.6, 1) -- размер дракона: в низком тоннеле меньше
+		local sky = kit.room(at + UP * 2, 40 * size)
+		local H = math.clamp(sky, 9, 21 * size)
+		local k = 2.95 * size * math.clamp(H / (19 * size), 0.42, 1) -- размер дракона: в низком тоннеле меньше
 		if cam and focus then
 			-- дракон ревёт наверху: держим голову в кадре. top: докуда видно на этом расстоянии
-			local look = cam.CFrame.LookVector
-			local far = V(at.X - cam.CFrame.Position.X, 0, at.Z - cam.CFrame.Position.Z).Magnitude
-			local top = cam.CFrame.Position.Y + far * math.tan(math.asin(math.clamp(look.Y, -1, 1)) + math.rad(33))
-			H = math.clamp(top - at.Y - 5.4 * k, 6.5, H)
+			local cf = cam.CFrame
+			if T.mine(c) then
+				cf = Cine.view(under and 11 or FAR, under and 0 or TILT) -- камера ещё едет: считаем оттуда, где она остановится
+			end
+			local look = cf.LookVector
+			local far = V(at.X - cf.Position.X, 0, at.Z - cf.Position.Z).Magnitude
+			local top = cf.Position.Y + far * math.tan(math.asin(math.clamp(look.Y, -1, 1)) + math.rad(33))
+			H = math.clamp(top - at.Y - 4.6 * k, 7.5, H)
 			if under then
-				H = math.min(H, math.clamp((cam.CFrame.Position.Y - at.Y) * 0.42, 4.5, 9))
-				k *= 0.62
+				H = math.min(H, math.clamp((cf.Position.Y - at.Y) * 0.4, 4.5, 10))
+				k *= 0.5
 			end
 		end
 		-- axis: где дракон наверху и куда падает. Обычно середина смерча, а если там стоит герой, то за ним
@@ -148,39 +178,40 @@ return function(Fx, part, tween, Blade, T)
 		local low = at.Y -- плавная высота пола
 
 		if focus then
-			Cine.night(0.42, bite + 0.35, hex("0A1A14"))
-			Cine.hold(9, bite + 0.25)
+			Cine.hold(6, bite + 0.25)
 		end
 
 		-----------------------------------------------------------------------
 		-- СМЕРЧ
-		local tiers = (LOW or under) and 3 or 5
-		local gale -- живой смерч; nil: рисуем ярусами
+		local tiers = under and 3 or LOW and 4 or 6
 		-- герой в середине: вихрь низкий и широкий, чаша по пояс. Высокая стена закрывала его, как шина
-		local HS = under and 3.4 * size or math.min(H * 1.75, math.max(9, kit.room(at + UP * 2, 26 * size)), 19 * size) -- смерч выше дракона: морда спереди, на его фоне
+		local HS = under and 3.4 * size or math.min(H * 2.3, math.max(9, sky), 36 * size) -- смерч выше дракона: морда спереди, на его фоне
 		local tall = HS / tiers
 		local walls = {}
 		local function wide(y) -- радиус смерча на высоте y (доля)
-			return under and R * (0.62 + 0.42 * y) or R * (0.32 + 0.14 * y + 0.44 * y * y)
+			return under and R * (0.62 + 0.42 * y) or R * (0.36 + 0.16 * y + 0.95 * y * y)
 		end
-		local breath = 1 -- встал и дышит
-		gale = Fx.Wind.twister({
-			dir = WINDWAY, bend = R * (under and 0.06 or 0.42), body = SOOT:Lerp(ASH, 0.5), band = PALE:Lerp(ASH, 0.25), tr = 0.05, seed = rng:NextNumber(0, 20),
+		local breath, calm = 1, 0 -- встал и дышит; дракон ревёт
+		-- живой смерч; nil: рисуем ярусами
+		local gale = Fx.Wind.twister({
+			dir = WINDWAY, bend = R * (under and 0.06 or 0.6), body = SOOT:Lerp(MIST, 0.62), band = MIST, tr = 0.05, seed = rng:NextNumber(0, 20),
 			wide = function(y)
 				return wide(y) * breath
 			end,
-			-- герой внутри: между ним и камерой лент нет
+			-- герой внутри: между ним и камерой лент нет. На рёве ленты расступаются перед мордой
 			clear = under and function(x, z)
 				return 1 - 0.9 * ss(-0.1, 0.45, x * toHero.X + z * toHero.Z)
-			end or nil,
+			end or function(x, z, y)
+				return 1 - calm * ss(0.05, 0.5, x * toHero.X + z * toHero.Z) * ss(0.2, 0.1, math.abs(y - (H + 1.5 * k) / HS))
+			end,
 			bare = under,
 		})
 		for i = 1, gale and 0 or tiers do
 			local v = i % 2 + 1
-			local dim = (under and 0.6 or 0.45) + (under and 0.4 or 0.5) * (i / tiers) -- смерч светлее дракона: чёрное на сером читается
-			walls[i] = { body = hold(Forms.take("spireout" .. v, SOOT:Lerp(ASH, dim), SMOOTH, 0)), edge = hold(Forms.take("spireoutedge" .. v, i % 2 == 0 and PALE or ASH:Lerp(WHITE, 0.4), NEON, 0)) }
+			local dim = (under and 0.55 or 0.66) + 0.34 * (i / tiers) -- смерч светлее дракона: чёрное на сером читается
+			walls[i] = { body = hold(Forms.take("spireout" .. v, SOOT:Lerp(MIST, dim), SMOOTH, 0)), edge = hold(Forms.take("spireoutedge" .. v, i % 2 == 0 and PALE or ASH:Lerp(WHITE, 0.4), NEON, 0)) }
 			if i > tiers - 2 then
-				walls[i].back = hold(Forms.take("spirein" .. v, SOOT:Lerp(ASH, dim * 0.7), SMOOTH, 0))
+				walls[i].back = hold(Forms.take("spirein" .. v, SOOT:Lerp(MIST, dim * 0.62), SMOOTH, 0))
 			end
 		end
 		local list = {}
@@ -196,10 +227,22 @@ return function(Fx, part, tween, Blade, T)
 			table.insert(list, h)
 			cutsAt[i] = { h = h, y = i / (LOW and 2.4 or 5.4), w = rng:NextNumber(11, 16), a = i * 2.2, tilt = rng:NextNumber(-0.3, 0.3) }
 		end
+		-- глыбы с домик ходят по кругу внутри ветра и медленно поднимаются
+		local orbit = {}
+		for i = 1, (under or Havoc.poor()) and 0 or LOW and 5 or 13 do
+			local color, mat = kit.stuff(at)
+			local h = hold(Forms.take("cobble" .. i % 3 + 1, color:Lerp(SOOT, rng:NextNumber(0.1, 0.4)), mat, 0))
+			table.insert(list, h)
+			orbit[i] = { h = h, y = i / (LOW and 5 or 13), a = i * 2.4, w = rng:NextNumber(3.2, 5), s = rng:NextNumber(1.1, 3.3) * size, axis = rng:NextUnitVector(), far = rng:NextNumber(1.25, 1.7) }
+		end
 		if gale then
 			table.insert(list, gale)
 		end
-		local spin, rocks, soot = 0, 0, 0
+		local spin, rocks, soot, bolt = 0, 0, 0, 0
+		-- ТУЧИ: воронка над смерчем, на укусе её рвёт в стороны
+		local cloudy = not under and Havoc.vault(at - toHero * R * 1.2, R * 4.4, math.min(sky, HS * 0.96), { life = bite + 1.1, open = bite + 0.02, live = function()
+			return not (rig and rig.dead)
+		end, dark = hex("1E2B25"), mid = hex("54705F"), lit = GREEN, spin = 1.1 * WINDWAY, size = R * 2.5 })
 		Forms.act(bite + 0.34, list, function(t, _, dt)
 			if rig and rig.dead and t < bite then
 				return true
@@ -211,7 +254,7 @@ return function(Fx, part, tween, Blade, T)
 			-- перед падением дракона смерч стягивается, на ударе его рвёт в стороны
 			local squeeze = 1 - 0.28 * ss(roar, bite, t) + (under and 0.25 or 1.15) * out -- герой внутри: стена не раздаётся на камеру, а оседает
 			if gale then
-				breath = grow
+				breath, calm = grow, 0.95 * ss(roar - 0.35, roar - 0.05, t)
 				gale.step(dt, V(at.X, low, at.Z), HS * (0.25 + 0.75 * ss(0, 0.34, t)), under and 1 or 1 - 0.28 * ss(roar, bite, t), out)
 			end
 			for i, o in walls do
@@ -233,8 +276,34 @@ return function(Fx, part, tween, Blade, T)
 				local r = wide(o.y) * 1.22 * grow * squeeze
 				Forms.put(o.h, CF(at.X, low + o.y * HS, at.Z) * ANG(o.tilt, 0, o.tilt * 0.7) * ANG(0, o.a + spin * o.w, 0), V(-r, r * 0.9 * (1 - out) + 0.03, r))
 			end
+			for i, o in orbit do
+				local y = (o.y + t * 0.16) % 1
+				local r = wide(y) * o.far * grow * squeeze + 9 * out
+				local q = o.a + WINDWAY * spin * o.w
+				local s0 = o.s * grow * ss(0, 0.08, y) * (1 - ss(0.92, 1, y)) * (1 - out)
+				local sway = gale and gale.lean(y) or Vector3.zero
+				Forms.put(o.h, CF(at.X + math.cos(q) * r + sway.X, low + 1 + y * HS * 0.9, at.Z + math.sin(q) * r + sway.Z) * CFrame.fromAxisAngle(o.axis, t * 3 + i), V(s0, s0, s0) + Vector3.one * 0.004)
+			end
 			if t > bite then
 				return
+			end
+			-- молнии из туч: по смерчу и в землю вокруг
+			bolt += dt
+			if cloudy and t > 0.25 and bolt > (LOW and 0.42 or 0.21) then
+				bolt = 0
+				local q = rng:NextNumber(0, TAU)
+				local o = V(math.cos(q), 0, math.sin(q))
+				if o:Dot(toHero) > 0.4 then
+					o = -o
+				end
+				local from = at + o * R * rng:NextNumber(1.6, 3) + UP * (HS * 0.95)
+				local hit = kit.ground(V(at.X, low + 5, at.Z) + o * R * rng:NextNumber(1.3, 2.6), 26)
+				if hit then
+					Forms.bolt(from, hit, { w = 3.4 * size, color = GREEN, life = 0.2 })
+					Light.flare(hit + UP, 6 * size, PALE, 0.16)
+					kit.light(hit + UP * 3, GREEN, 40, 4, 0.2)
+					T.debris(hit, o, 3, 18)
+				end
 			end
 			-- камни и пыль засасывает по кругу вверх
 			rocks += dt
@@ -245,14 +314,14 @@ return function(Fx, part, tween, Blade, T)
 				local from = V(at.X, low + 0.4, at.Z) + o * R * rng:NextNumber(0.5, 0.95)
 				local color, mat = kit.stuff(from)
 				local near = under and o:Dot(toHero) > 0.2 -- между героем и камерой: только мелочь и низко
-				Forms.fling("cobble" .. rng:NextInteger(1, 3), from, V(o.Z, 0, -o.X) * rng:NextNumber(13, 22) - o * 8 + UP * rng:NextNumber(18, 34) * (near and 0.35 or 1), rng:NextNumber(0.35, 1.1) * (near and 0.5 or 1), color:Lerp(WHITE, 0.06), { mat = mat, g = 16, life = rng:NextNumber(0.5, 0.9) })
+				Forms.fling("cobble" .. rng:NextInteger(1, 3), from, V(o.Z, 0, -o.X) * rng:NextNumber(13, 22) - o * 8 + UP * rng:NextNumber(24, 48) * (near and 0.35 or 1), rng:NextNumber(0.5, 1.7) * (near and 0.4 or 1), color:Lerp(WHITE, 0.06), { mat = mat, g = 12, life = rng:NextNumber(0.6, 1) })
 			end
 			soot += dt
 			if soot > (LOW and 0.16 or 0.07) then
 				soot = 0
 				local q = rng:NextNumber(0, TAU)
 				local o = V(math.cos(q), 0, math.sin(q))
-				Forms.puff(V(at.X, low + 0.6, at.Z) + o * R * 0.7, V(o.Z, 0.15, -o.X) * 14 + o * 3, rng:NextNumber(1.8, 3.2), rng:NextNumber() < 0.5 and SOOT or ASH, { life = 0.55, tr = 0.25, up = 3 })
+				Forms.puff(V(at.X, low + 0.6, at.Z) + o * R * 0.95, V(o.Z, 0.15, -o.X) * 14 + o * 3, rng:NextNumber(3.4, 6) * (o:Dot(toHero) > 0.4 and 0.5 or 1), rng:NextNumber() < 0.5 and SOOT:Lerp(ASH, 0.3) or ASH, { life = 0.6, tr = 0.12, up = 3 })
 			end
 		end)
 		-- каждый удар ветра: мазок поперёк смерча
@@ -264,12 +333,17 @@ return function(Fx, part, tween, Blade, T)
 				local y = low + H * rng:NextNumber(0.12, 0.45)
 				local tilt = rng:NextNumber(0.15, 0.6) * (k % 2 * 2 - 1)
 				local along = (side * math.cos(tilt) + UP * math.sin(tilt)).Unit
-				T.brush(V(at.X, y, at.Z) + toHero * R * (under and -0.85 or 0.85), along, toHero, R * 0.95, 0.8 * size, { color = k % 3 == 0 and GREEN or PALE, dark = SOOT, life = 0.24, draw = 0.06, small = true })
+				T.brush(V(at.X, y, at.Z) + toHero * R * (under and -0.85 or 1.05), along, toHero, R * (under and 0.95 or 1.6), (under and 0.8 or 1.35) * size, { color = k % 3 == 0 and GREEN or PALE, dark = SOOT, life = 0.24, draw = 0.06, small = true })
 				Fx.addShake(k == 1 and 0.35 or 0.14, at)
 				if k == 1 then
 					Fx.heroSound(heroId, "h3", at)
-					T.debris(at, -toHero, 12, 24)
-					Light.ripple(CF(at + UP * 0.6), 1, R * 1.1, 0.8, PALE, 0.4, { bright = 1.4 })
+					T.debris(at, -toHero, 20, 32, under and 1 or 2)
+					Light.ripple(CF(at + UP * 0.6), 1, R * (under and 1.1 or 2), 1.1, PALE, 0.45, { bright = 1.4 })
+					if not under then
+						Havoc.ring(at, R * 0.95, 14, { tall = 5 * size, life = bite, lean = 0.7 })
+						Havoc.dust(at, R * 0.5, R * 2.6, 12, { size = 6 * size, life = 1, tint = PALE })
+						Havoc.wave(at, 4, 3.4 * size, 50, rig)
+					end
 					kit.light(at + UP * 3, GREEN, 34, 3, 0.5)
 				end
 			end)
@@ -278,7 +352,7 @@ return function(Fx, part, tween, Blade, T)
 		-----------------------------------------------------------------------
 		-- ДРАКОН
 		local solid = Forms.solid("spireout1") -- есть ли настоящие сетки
-		local gap, n = 1.36 * k, solid and (LOW and 12 or 21) or (LOW and 8 or 14)
+		local gap, n = 1.36 * k, solid and (LOW and 11 or 19) or (LOW and 6 or 13)
 		if LOW or not solid then
 			gap *= solid and 1.45 or 1.6
 		end
@@ -290,7 +364,7 @@ return function(Fx, part, tween, Blade, T)
 		for i = 0, 26 do
 			local u = i / 26
 			local q = a0 + WINDWAY * u * LOOPS * TAU
-			local r = R * (0.98 + 0.12 * math.sin(u * PI)) * (1 - 0.35 * ss(0.78, 1, u))
+			local r = R * (under and 1 or 1.3) * (0.98 + 0.12 * math.sin(u * PI)) * (1 - 0.35 * ss(0.78, 1, u))
 			table.insert(knots, V(at.X + math.cos(q) * r, at.Y - 5 * k + (H + 5.5 * k) * u ^ 0.92, at.Z + math.sin(q) * r))
 		end
 		local climb = #knots
@@ -341,6 +415,8 @@ return function(Fx, part, tween, Blade, T)
 			end
 			return sLand + (t - bite) * (n * gap + 14 * k) / 0.42
 		end
+		-- зарево за мордой: чёрный дракон на нём виден целиком
+		local aura = { Light.board("glow", { bright = 1.5 }), not LOW and Light.board("glow", { bright = 1.2 }) or nil }
 		local head = Creature.new(kind, { head = true, jaw = true, whiskL = true, whiskR = true })
 		local tail = Creature.new(kind, { tail = true })
 		local legs, body = {}, {}
@@ -365,19 +441,19 @@ return function(Fx, part, tween, Blade, T)
 		-- ПОТОК, на котором летит дракон: ленты обгоняют его по тому же витку и уходят вверх
 		if not under then
 			Fx.Wind.stream({
-				at = V(at.X, at.Y + H * 0.5, at.Z), unit = math.max(H, R) * 1.6, n = 46, life = roar + 0.45, fly = 0.62, long = 0.34, wide = 0.42 * size, color = PALE, tr = 0.2, loop = true, live = function()
+				at = V(at.X, at.Y + H * 0.5, at.Z), unit = math.max(H, R * 1.4) * 1.7, n = 50, life = roar + 0.12, fly = 0.62, long = 0.34, wide = 0.6 * size, color = MIST, tr = 0.2, loop = true, live = function()
 					return not gone and not (rig and rig.dead)
 				end,
 				path = function(u, b)
 					local q = a0 + WINDWAY * (u * 1.05 + 0.15 * b.q) * LOOPS * TAU + b.z * 0.5
-					local r = R * (1.12 + 0.34 * b.q + 0.5 * u ^ 3)
+					local r = R * 1.3 * (1.1 + 0.34 * b.q + 0.5 * u ^ 3)
 					local y = math.clamp(u ^ 0.92 + 0.12 * b.z, 0, 1.2)
-					local sway = gale and gale.lean(math.min(1, y)) or Vector3.zero
+					local sway = gale and gale.lean(math.min(1, y * H / HS)) or Vector3.zero
 					return V(at.X + math.cos(q) * r, low + 0.4 + y * (H + 2 * k), at.Z + math.sin(q) * r) + sway
 				end,
 			})
 		end
-		Forms.act(bite + 0.62, {}, function(t, _, dt)
+		Forms.act(bite + 0.62, aura, function(t, _, dt)
 			if gone then
 				return true
 			end
@@ -397,7 +473,7 @@ return function(Fx, part, tween, Blade, T)
 				local x = d:Cross(UP)
 				x = x.Magnitude > 0.05 and x.Unit or side
 				local swim = (0.25 + 1.1 * f) * k * ss(0, 2, si) * (0.35 + 0.65 * free)
-				q += x * (swim * math.sin(si * 0.3 / size - t * 9)) + UP * (0.6 * swim * math.sin(si * 0.21 / size - t * 6.5 + 1.2))
+				q += x * (swim * math.sin(si * 0.45 / k - t * 9)) + UP * (0.6 * swim * math.sin(si * 0.32 / k - t * 6.5 + 1.2))
 				if free > 0 then
 					local w = carry * free
 					local ox, oz = q.X - at.X, q.Z - at.Z
@@ -436,6 +512,15 @@ return function(Fx, part, tween, Blade, T)
 			end
 			local jaw = 0.2 + 0.1 * math.sin(t * 9) + 0.75 * roaring + 0.8 * ss(roar + 0.35, bite - 0.06, t) * (1 - ss(bite - 0.03, bite, t))
 			local hk = k * (1.12 + 0.14 * roaring)
+			do
+				local eye2 = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye
+				local back = (p - eye2).Unit
+				local on = ss(0.3, roar, t) * (1 - ss(bite - 0.12, bite, t)) * (0.75 + 0.25 * roaring)
+				Light.show(aura[1], p + back * 1.6 * k, (9 + 4 * roaring) * k, GREEN, 1 - 0.8 * on)
+				if aura[2] then
+					Light.show(aura[2], p + back * 1.4 * k, (5 + 3 * roaring) * k, PALE, 1 - 0.6 * on * roaring)
+				end
+			end
 			local buried = t > bite -- всё, что ниже земли, прячем
 			local function show(cf)
 				return not (buried and cf.Position.Y < low - 1.2 * k) and cf.Position.Y > low - 5 * k
@@ -465,8 +550,8 @@ return function(Fx, part, tween, Blade, T)
 				cf, u = frame(q, d, u)
 				local f = i / (n + 1)
 				local fat = k * (0.8 + 0.34 * ss(0, 0.2, f) - 0.6 * ss(0.4, 1, f))
-				-- тело чуть кренится в вираж
-				cf *= ANG(0, 0, 0.22 * math.sin(si * 0.3 / size - t * 9 + 0.8) * f)
+				-- тело кренится в вираж
+				cf *= ANG(0, 0, 0.22 * math.sin(si * 0.45 / k - t * 9 + 0.8) * f)
 				local ok = si > 0.2 and show(cf)
 				local long = gap / 1.36 * 1.08 * pull
 				if i <= n then
@@ -490,7 +575,10 @@ return function(Fx, part, tween, Blade, T)
 			-- вышел из земли
 			if not seen and p.Y > low then
 				seen = true
-				T.debris(p, toHero, 9, 22)
+				T.debris(p, toHero, 14, 30, 1.8)
+				if not under then
+					Havoc.ring(V(p.X, low, p.Z), 1.7 * k, 9, { tall = 1.5 * k, life = 1.1 })
+				end
 			end
 		end)
 
@@ -500,12 +588,20 @@ return function(Fx, part, tween, Blade, T)
 				return
 			end
 			local p = where(sRoar)
-			local aim = (eye + UP * 4 - p).Unit
-			for i = 1, LOW and 2 or 4 do
-				Light.ripple(CFrame.lookAt(p + aim * (1.2 + 0.3 * i) * k, p + aim * 40) * ANG(PI / 2, 0, 0), 1, (2 + 1.05 * i) * k, 0.3, i % 2 == 0 and GREEN or PALE, 0.34, { bright = 1.5, wait = (i - 1) * 0.05 })
+			local lookAt = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye + UP * 4
+			local aim = (lookAt - p).Unit
+			for i = 1, LOW and 3 or 5 do
+				Light.ripple(CFrame.lookAt(p + aim * (1.2 + 0.3 * i) * k, p + aim * 40) * ANG(PI / 2, 0, 0), 1, (2.4 + 1.5 * i) * k, 0.6, i % 2 == 0 and GREEN or PALE, 0.34, { bright = 1.5, wait = (i - 1) * 0.05 })
 			end
 			Forms.glint(p + aim * 2 * k, 5 * k, PALE, 0.2)
-			kit.light(p + aim * 5, GREEN, 40, 5, 0.45)
+			kit.light(p + aim * 5, GREEN, 60, 7, 0.5)
+			for i = 1, cloudy and (LOW and 2 or 5) or 0 do -- на рёв бьют сразу несколько молний
+				local o = (side * (i % 2 * 2 - 1) * rng:NextNumber(0.6, 1) - toHero * rng:NextNumber(0.1, 1)).Unit
+				local hit = kit.ground(V(at.X, low + 5, at.Z) + o * R * rng:NextNumber(1.8, 3), 26)
+				if hit then
+					Forms.bolt(hit + o * 6 + UP * HS * 0.95, hit, { w = 4.4 * size, color = GREEN, life = 0.26, wait = 0.03 * i })
+				end
+			end
 			Fx.addShake(0.45, at)
 			Fx.heroSound(heroId, "g3", p)
 			if focus then
@@ -521,42 +617,56 @@ return function(Fx, part, tween, Blade, T)
 			end
 			local g = kit.ground(V(axis.X, low + 4, axis.Z), 24) or V(axis.X, low, axis.Z)
 			local p = g + UP * 1.5
-			-- челюсти из света смыкаются над местом укуса
-			Light.flare(p + UP * 2, 15 * size, WHITE, 0.22, { long = 1.8 })
-			Light.ripple(CF(g + UP * 0.8), 2, R * 1.5, 1.3, WHITE, 0.42, { bright = 1.8 })
-			Light.ripple(CF(g + UP * 0.6), 1, R * 1.15, 1.8, GREEN, 0.5, { bright = 1.4, wait = 0.05 })
-			kit.light(p + UP * 3, GREEN, 60, 8, 0.6)
-			-- столб: три мазка до неба на месте, куда он вошёл
+			local big = under and 1 or 1.75 -- под ногами героя всё меньше: он стоит в середине
+			Light.flare(p + UP * 2, (under and 15 or 30) * size, WHITE, 0.26, { long = 1.8 })
+			Light.ripple(CF(g + UP * 0.8), 2, R * 1.7 * big, 1.7, WHITE, 0.46, { bright = 1.8 })
+			Light.ripple(CF(g + UP * 0.6), 1, R * 1.25 * big, 2.2, GREEN, 0.55, { bright = 1.4, wait = 0.05 })
+			kit.light(p + UP * 3, GREEN, 60, 9, 0.7)
+			-- столб: мазки до самых туч на месте, куда он вошёл
 			for i = -1, 1 do
-				local dir = (UP + side * 0.16 * i).Unit
-				local tallness = (i == 0 and 2.3 or 1.6) * R
-				T.brush(g + side * i * R * 0.24 + dir * tallness * 0.46, dir, toHero, tallness * 0.5, (i == 0 and 2.6 or 1.8) * size, { color = i == 0 and PALE or GREEN, dark = INK, life = 0.6, draw = 0.06, v = i < 0 and 2 or 1, wait = 0.02 * math.abs(i) })
+				local dir = (UP + side * 0.13 * i).Unit
+				local tallness = (i == 0 and 2.4 or 1.7) * R * big
+				T.brush(g + side * i * R * 0.34 + dir * tallness * 0.46, dir, toHero, tallness * 0.5, (i == 0 and 3 or 2) * size * big, { color = i == 0 and PALE or GREEN, dark = INK, life = 0.72, draw = 0.06, v = i < 0 and 2 or 1, wait = 0.02 * math.abs(i) })
 			end
 			-- землю рвёт вверх и закручивает по ветру. Круглых клубов нет
 			local dirt = kit.stuff(g)
-			local torn = Fx.Wind.blast({ at = g, r = R * (under and 1 or 1.25), high = under and 0.8 or 1.55, soil = dirt:Lerp(INK, 0.5), pale = dirt:Lerp(PALE, 0.45), swirl = WINDWAY * 0.22, away = toHero, life = 1.4 })
-			for i = 1, torn and (LOW and 0 or 4) or LOW and 5 or 11 do
-				local q = i / (torn and 4 or LOW and 5 or 11) * TAU + rng:NextNumber(-0.15, 0.15)
+			local torn = Fx.Wind.blast({ at = g, r = R * (under and 1 or 1.9), high = under and 0.8 or 1.5, soil = dirt:Lerp(INK, 0.4), pale = dirt:Lerp(WHITE, 0.45), swirl = WINDWAY * 0.16, away = toHero, life = under and 1.2 or 1.6 })
+			-- короной вверх: тёмные и светлые мазки, наклонены наружу
+			local m = torn and (LOW and 0 or 5) or LOW and 5 or 12
+			for i = 1, m do
+				local q = i / m * TAU + rng:NextNumber(-0.15, 0.15)
 				local o = V(math.cos(q), 0, math.sin(q))
 				-- со стороны героя ниже, чтобы его не закрыть
-				local tallness = (o:Dot(toHero) > 0.3 and 0.55 or 1) * rng:NextNumber(0.9, 1.35) * R
-				local dir = (UP + o * 0.8).Unit
-				T.brush(g + o * R * 0.45 + dir * tallness * 0.5, dir, toHero, tallness * 0.62, 1.5 * size, { color = i % 3 == 0 and WHITE or i % 3 == 1 and GREEN or PALE, dark = INK, life = 0.4 + 0.1 * (i % 2), draw = 0.05, small = true })
+				local tallness = (o:Dot(toHero) > 0.3 and 0.5 or 1) * rng:NextNumber(0.9, 1.35) * R * big
+				local dir = (UP + o * 0.85).Unit
+				T.brush(g + o * R * 0.45 + dir * tallness * 0.5, dir, toHero, tallness * 0.62, 1.6 * size * big, { color = i % 3 == 0 and WHITE or i % 3 == 1 and GREEN or PALE, dark = INK, life = 0.46 + 0.1 * (i % 2), draw = 0.05, small = true })
 			end
-			for i = 1, LOW and 3 or 8 do
-				local q = i * 2.4
-				local o = V(math.cos(q), 0, math.sin(q))
-				if under and o:Dot(toHero) > 0 then
-					o = -o -- пыль только за героем
+			T.spray(p, toHero, side, under and 26 or 40, under and 70 or 110, { WHITE, GREEN, PALE }, { push = UP * 0.5, long = 1.2 * big })
+			T.debris(p, -toHero, under and 26 or 40, under and 36 or 52, under and 1 or 2.6)
+			Forms.cracks(g, 10, R * 1.3, 2.2, INK, GREEN)
+			if under then
+				Havoc.ring(g, R * 0.75, 9, { tall = 3, life = 1.4 })
+				Havoc.dust(g, R * 0.6, R * 1.6, 8, { size = 3.4 * size, life = 0.9, tint = PALE })
+			else
+				-- КРАТЕР: два кольца плит, разломы лучами, вал пыли, земля идёт волной
+				Havoc.ring(g, R * 0.85, 14, { tall = 8 * size, life = 2, lean = 0.6 })
+				Havoc.ring(g, R * 1.45, 18, { tall = 5.4 * size, life = 1.7, lean = 0.9, wait = 0.07 })
+				local rays = LOW and 4 or 7
+				local turn = rng:NextNumber(0, 1)
+				for i = 1, rays do
+					local q = (i + turn) / rays * TAU
+					local o = V(math.cos(q), 0, math.sin(q))
+					Havoc.gash(g + o * R * 0.5, o, R * (o:Dot(toHero) > 0.5 and 1.1 or 2.3), 2.8 * size, { glow = GREEN, fly = 0.16, life = 2.2, tall = i % 2 == 0 and 3.6 * size or 0 })
 				end
-				Forms.puff(g + o * R * 0.6 + UP, (o + V(-o.Z, 0, o.X) * WINDWAY * -0.7) * rng:NextNumber(12, 24) + UP * 7, rng:NextNumber(2.6, 4.4) * size, i % 3 == 0 and ASH or SOOT, { life = rng:NextNumber(0.6, 0.95), tr = 0.12, up = 3 })
+				Havoc.dust(g, R * 0.5, R * 4, 24, { size = 11 * size, life = 1.4, tint = PALE, up = 4, bare = torn })
+				Havoc.wave(g, 6, 6.2 * size, 70, rig)
+				if cloudy then
+					Havoc.rays(g, HS, 5, 6 * size, hex("E6FFD2"), 1.1, 0.12)
+				end
 			end
-			T.spray(p, toHero, side, 26, 70, { WHITE, GREEN, PALE }, { push = UP * 0.5, long = 1.2 })
-			T.debris(p, -toHero, 26, 36)
-			Forms.cracks(g, 10, R * 1.1, 1.8, INK, GREEN)
 			Fx.addShake(0.8, at)
 			Fx.heroSound(heroId, "k3", at)
-			T.stop(focus, 0.1, 10)
+			T.stop(focus, 0.12, 12)
 		end)
 	end
 
