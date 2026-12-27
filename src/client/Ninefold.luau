@@ -16,7 +16,7 @@ return function(Fx, part, tween, Blade, T)
 	local kind = Creature.load("OniMesh")
 	local LAST = Shapes.NineLast
 	local Havoc = T.Havoc
-	local FAR, TILT = 21, 14 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
+	local FAR, TILT = 19, 15 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
 	local GIANT = 3 -- во сколько раз дух больше героя
 
 	-- ЧЁРНАЯ МОЛНИЯ с красной каймой: от a к b, дважды меняет рисунок
@@ -286,16 +286,28 @@ return function(Fx, part, tween, Blade, T)
 			end
 		end)
 
+		-- живой свет у героя: в темноте его видно от первого шага до конца
+		if Fx.Swell then
+			Fx.Swell.lamp(last + 1.2, 24, hex("FFF0F4"), function(t)
+				local p = not rig.dead and T.heart(rig)
+				local cam = workspace.CurrentCamera
+				if not p or not cam then
+					return nil
+				end
+				return p + (cam.CFrame.Position - p).Unit * 5 + UP * 2.5, 2.6 * ss(0, w * 0.5, t) * (1 - ss(last + 0.9, last + 1.2, t))
+			end)
+		end
+
 		-- НОЧЬ и аура
 		if c.focus then
 			when(w * 0.12, function()
 				if live() then
-					Cine.night(0.72, last - w * 0.12 + 0.55, hex("150628"), 1.3)
+					Cine.night(0.92, last - w * 0.12 + 1.1, hex("0B0220"), 1.3)
 				end
 			end)
 		end
 		-- глыбы поднимает вокруг него, они висят до самого девятого удара
-		Havoc.lift(c.stand.Position, 5, tight and 9 or 19, tight and 9 or 22, { till = last, from = w * 0.12, high = tight and 4 or 11, size = tight and 1 or 2.3, tint = NIGHT, orbit = 0.35, live = function()
+		Havoc.lift(c.stand.Position, 5, tight and 9 or 19, tight and 6 or 11, { till = last, from = w * 0.12, high = tight and 4 or 11, size = tight and 1 or 2.3, tint = hex("4A3466"), orbit = 0.35, live = function()
 			return not rig.dead and not dead or rig.dancing == c.dance
 		end, go = function(_, out)
 			return out * rng:NextNumber(34, 60) + d * 14 + UP * rng:NextNumber(4, 22)
@@ -312,20 +324,17 @@ return function(Fx, part, tween, Blade, T)
 					Fx.addShake(0.3, far)
 				end
 			end)
-			-- живой свет у героя: в темноте его видно
+			-- живой свет у духа: ночью у него видны плечи, руки и лица
 			if Fx.Swell then
-				Fx.Swell.lamp(last + 0.3, 30, PINK, function(t)
-					if rig.dead or not spot then
-						return nil
-					end
-					return spot + UP * 4 - d * 5, 2.4 * ss(0, w * 0.5, t)
+				Fx.Swell.lamp(over, 60, hex("D9A8FF"), function(t)
+					return seat and seat - d * 4.5 * size + UP * 1.5 * size or c.stand.Position, 5 * ss(rise, rise + 0.2, t) * (1 - ss(last + 0.2, over, t))
 				end)
 			end
 			when(w * 0.2, function()
 				if live() then
 					Havoc.vault(c.stand.Position + d * 26, 46, math.min(kit.room(c.stand.Position + UP * 3, 44), 37), { life = last - w * 0.2 + 1.2, open = last - w * 0.2 + 0.04, split = side, live = function()
 						return not rig.dead
-					end, dark = hex("160D24"), mid = hex("4A2E66"), lit = RED, spin = 0.75, size = 25 })
+					end, dark = hex("0A0416"), mid = hex("4B1F78"), lit = RED, spin = 0.75, size = 25 })
 				end
 			end)
 		end
@@ -415,7 +424,7 @@ return function(Fx, part, tween, Blade, T)
 			if g then
 				Forms.cracks(g, 7, 6 * big, 1.3, INK, RED)
 				Havoc.ring(g, 4.4 * big, tight and 7 or 15, { tall = 2.6 * big, life = last - rise + 0.5, lean = 0.7 })
-				Havoc.dust(g, 3, 13 * big, tight and 7 or 16, { size = 3 * big, life = 1, tint = PINK })
+				Havoc.dust(g, 3, 13 * big, tight and 5 or 8, { size = 2.4 * big, life = 0.8, tint = PINK })
 				if not tight then
 					Havoc.wave(g, 4, 4.4, 56, rig)
 				end
@@ -497,7 +506,45 @@ return function(Fx, part, tween, Blade, T)
 				Light.putHoop(h, face, 0.4 + R * 1.5 * (1 - u) ^ 2, 0.2 + 0.5 * u, u > 0.6 and RED or VIOLET, 0.6 - 0.5 * u)
 			end)
 			if focus then
-				Cine.night(0.82, time + 0.7, hex("180638"), 1.3) -- перед девятым почти темно: горят только щели и клинки
+				Cine.night(0.95, time + 1.15, hex("07010F"), 1.1) -- перед девятым почти темно: горят только щели и клинки
+			end
+			-- ЧЁРНОЕ СОЛНЦЕ: набухает в скрещении разрезов, вокруг рваная красная корона. Девятый удар рассекает его надвое
+			local two = { part(Vector3.one, HIDE, INK, 0, Enum.PartType.Ball, SMOOTH), part(Vector3.one, HIDE, INK, 0, Enum.PartType.Ball, SMOOTH) }
+			local corona = { hold(Forms.take("nova1", RED, NEON, 0)), Light.hoop("solid", { bright = 1.7 }), not Havoc.poor() and hold(Forms.take("nova2", VIOLET, NEON, 0)) or nil }
+			local core = (open and 5.2 or 2.6) * k
+			Forms.act(time + 0.24, corona, function(t)
+				if off() or t > time + 0.22 then
+					for _, q in two do
+						q:Destroy()
+					end
+					return true
+				end
+				local cam = workspace.CurrentCamera
+				local e = cam and cam.CFrame.Position or p - view * 20
+				local mid1 = p + V(0, sink and sink() or 0, 0) + view * core * 0.6
+				local back = (mid1 - e).Unit
+				local grow = ss(0, time * 0.8, t) ^ 0.7
+				local cut = ss(time, time + 0.2, t)
+				local r0 = core * grow * (1 + 0.04 * math.sin(t * 70)) * (1 - 0.92 * cut)
+				for i, q in two do
+					q.Size = Vector3.one * math.max(0.05, r0 * 2)
+					q.CFrame = CF(mid1 + side * (i * 2 - 3) * core * 2.4 * cut)
+				end
+				local r1 = core * grow * (1 - cut)
+				local face1 = CFrame.lookAt(mid1 + back * core * 0.5, e)
+				Forms.put(corona[1], face1 * ANG(0, 0, t * 2.5), V(r1 * 2.6, r1 * 2.6, r1 * 0.3) + Vector3.one * 0.01)
+				if corona[3] then
+					Forms.put(corona[3], face1 * CF(0, 0, -0.4) * ANG(0, 0, -t * 3.5), V(r1 * 3.6, r1 * 3.6, r1 * 0.3) + Vector3.one * 0.01)
+				end
+				Light.putHoop(corona[2], CFrame.lookAt(mid1, e) * ANG(PI / 2, 0, 0), r0 * 1.06, 0.3 * k * grow, PINK, 0.05 + 0.9 * cut)
+			end)
+			-- волосок света через всё небо: сюда ляжет девятый
+			if open then
+				local hair = Light.line("solid", { bright = 1.8 })
+				Forms.act(time * 0.5 + 0.3, { hair }, function(t)
+					local go, u = ss(0, 0.12, t), t - time * 0.5
+					Light.put(hair, p + view + UP * 90 * go, p + view - UP * 14 * go, 0.2 + (u > 0 and 2.6 * (1 - ss(0, 0.3, u)) or 0), nil, u > 0 and WHITE or PINK, 0.4, u > 0 and ss(0, 0.3, u) or 0.2)
+				end, time * 0.5)
 			end
 			-- нити стягивает к середине
 			for i = 1, LOW and 6 or 18 do
@@ -558,21 +605,31 @@ return function(Fx, part, tween, Blade, T)
 				-- ВСЁ РАСКРЫЛОСЬ
 				local lift = sink and sink() or 0
 				local at = p + V(0, lift, 0)
-				T.brush(at - view * 0.4 + up * (open and R * 0.5 or 0), up, -view, R * (open and 1.9 or 1.35), (open and 3.4 or 2.5) * k, { color = VIOLET, dark = INK, life = 0.85, draw = 0.04, v = 1, sink = sink })
+				T.brush(at - view * 0.4 + up * (open and R * 1.1 or 0), up, -view, R * (open and 2.7 or 1.35), (open and 5.2 or 2.5) * k, { color = VIOLET, dark = INK, life = 0.95, draw = 0.04, v = 1, sink = sink })
+				-- вспышка-звезда во весь экран позади
+				local nova = { hold(Forms.take("nova1", VIOLET, NEON, 0)), not Havoc.poor() and hold(Forms.take("nova2", PINK, NEON, 0)) or nil }
+				Forms.act(0.36, nova, function(t, u)
+					local cam = workspace.CurrentCamera
+					local e = cam and cam.CFrame.Position or at - view * 20
+					for i, h in ipairs(nova) do
+						local r1 = (open and 27 or 9) * k * (i == 1 and 1 or 0.62) * Forms.over(ss(0, 0.1, t)) * (1 - ss(0.4, 1, u)) + 0.01
+						Forms.put(h, CFrame.lookAt(at + (at - e).Unit * (3 - i), e) * ANG(0, 0, i + t * (i == 1 and 0.7 or -1.2)), V(r1, r1, r1 * 0.2))
+					end
+				end)
 				Forms.glint(steep and at + view * 1.5 or at - view, (steep and 7 or 13) * k, WHITE, 0.24)
-				Light.flare(steep and at + view * 1.5 or at, (steep and 9 or 18) * k, PINK, 0.28, { long = 1.8 })
+				Light.flare(steep and at + view * 1.5 or at, (steep and 11 or 27) * k, PINK, 0.3, { long = 2.4 })
 				local face = CFrame.lookAt(at, at + view) * ANG(PI / 2, 0, 0)
-				Light.ripple(face, 1.5, 18 * k, 1.5, WHITE, 0.45, { bright = 1.8 })
+				Light.ripple(face, 1.5, (open and 25 or 18) * k, 1.5, WHITE, 0.45, { bright = 1.8 })
 				Light.ripple(face, 1, 13 * k, 2.2, RED, 0.52, { bright = 1.5, wait = 0.05 })
 				kit.light(at, VIOLET, 60, 8, 0.6)
 				local few = Havoc.poor()
-				for i = 1, few and 2 or LOW and 4 or 13 do
+				for i = 1, few and 1 or LOW and 4 or 13 do
 					local q = i * 2.4
 					local v = side * math.cos(q) + up * math.sin(q)
 					fury(at + v * 1.5, at + v * rng:NextNumber(9, 17) * k, 0.55, rng:NextNumber(0.26, 0.46), 0.02 * (i % 4))
 				end
-				for i = 1, few and 3 or LOW and 4 or 14 do
-					local q = i / (few and 3 or LOW and 4 or 14) * TAU
+				for i = 1, few and 0 or LOW and 4 or 14 do
+					local q = i / (LOW and 4 or 14) * TAU
 					local v = side * math.cos(q) + up * math.sin(q)
 					soul(at + v * 2.2 * k, v, rng:NextNumber(5, 8.5) * k, rng:NextNumber(0.42, 0.66), { speed = 9, wide = 0.75, small = true, color = i % 3 == 0 and RED or VIOLET })
 				end
@@ -585,27 +642,96 @@ return function(Fx, part, tween, Blade, T)
 						Forms.fling("needle", s, w * rng:NextNumber(36, 74) * (open and 1.5 or 1), V(0.26, 0.26, rng:NextNumber(3.4, 8)) * (open and 1.4 or 1), (q + i) % 3 == 0 and PINK or (q + i) % 3 == 1 and RED or VIOLET, { mat = NEON, g = 0, drag = 4.5, cf = kit.look(s, w), spin = 0.001, life = rng:NextNumber(0.26, 0.46) })
 					end
 				end
-				local land = T.debris(steep and at or a + d * (mid - a).Magnitude, d, open and 40 or 28, open and 52 or 38, open and 2.5 or 1)
+				local land = T.debris(steep and at or a + d * (mid - a).Magnitude, d, open and 18 or 14, open and 56 or 38, open and 2.2 or 1)
 				if land and not open then
+					-- в шахте: лопается край ямы, и через миг из неё бьёт второй толчок
 					Forms.cracks(land, 11, 11 * k, 2, INK, VIOLET)
-					Havoc.ring(land, 5 * k, 9, { tall = 3 * k, life = 1.3 })
+					if not Havoc.rim(land, 8, VIOLET, { tint = PINK, tall = 4.4 }) then
+						Havoc.ring(land, 5 * k, 9, { tall = 3 * k, life = 1.3 })
+						Light.ripple(CF(land + UP * 0.8), 2, 22, 1.8, VIOLET, 0.5, { bright = 1.5 })
+					end
+					when(0.3, function()
+						if off() then
+							return
+						end
+						for i = few and 0 or -2, few and 0 or 2 do
+							local dir = (UP + side * 0.3 * i + view * 0.35).Unit
+							local tall = (i == 0 and 14 or math.abs(i) == 1 and 11 or 8) * math.max(1, k)
+							T.brush(land + side * i * 3 + view * 3 + dir * tall * 0.8, dir, -view, tall, i == 0 and 2.6 or 1.6, { color = i == 0 and PINK or i % 2 == 0 and VIOLET or RED, dark = INK, life = 0.7, draw = 0.06, v = i % 2 + 1, small = true })
+						end
+						kit.light(land + UP * 6, PINK, 50, 6, 0.6)
+						Light.flare(land + view * 3 + UP * 3, 15, WHITE, 0.24, { long = 2 })
+						Fx.addShake(0.6, land)
+						Fx.heroSound(heroId, "h4", land)
+					end)
 				elseif land then
 					-- ЗЕМЛЯ РАСКОЛОТА: щель от его ног через цель и дальше, плиты дыбом, поперёк два разлома
 					local stand = rig and rig.frames.root
 					local foot = stand and stand.Position or a
 					local span = (V(land.X - foot.X, 0, land.Z - foot.Z)).Magnitude
-					Havoc.gash(V(foot.X, land.Y, foot.Z) + view * 3.5, view, span + 26, 5.2, { glow = VIOLET, fly = 0.16, life = 2.6, tall = 8 })
-					for s = -1, 1, 2 do
-						Havoc.gash(land + side * s * 3, side * s + view * 0.35, 19, 3, { glow = RED, fly = 0.16, life = 2.1, tall = 4.6, wait = 0.05 })
+					Havoc.gash(V(foot.X, land.Y, foot.Z) + view * 3.5, view, span + 34, 6, { glow = VIOLET, fly = 0.16, life = 2.8, tall = 7 })
+					-- девять ударов, девять разломов: восемь веером от воронки, девятый под ним
+					for i = 1, few and 2 or LOW and 4 or 8 do
+						local q = (i - 0.5) / (few and 2 or LOW and 4 or 8) * TAU
+						local o = view * math.cos(q) + side * math.sin(q)
+						Havoc.gash(land + o * 6, o, (o:Dot(view) < -0.5 and 10 or 27), 2.7, { glow = i % 2 == 0 and RED or VIOLET, fly = 0.18, life = 2.2, tall = i % 2 == 0 and 4.4 or 0, wait = 0.04 })
 					end
-					Havoc.ring(land, 9, 14, { tall = 9, life = 2, lean = 0.7 })
-					Havoc.ring(land, 15, 17, { tall = 6, life = 1.7, lean = 0.95, wait = 0.07 })
-					Havoc.dust(land, 5, 42, 24, { size = 12, life = 1.45, tint = hex("CDB3E6"), up = 4 })
-					Havoc.wave(land, 6, 7, 72, rig)
-					Light.ripple(CF(land + UP * 0.8), 2, 34, 2, VIOLET, 0.55, { bright = 1.5 })
-					Havoc.rays(land, 34, 4, 6, hex("F3D9FF"), 1, 0.15)
+					Havoc.ring(land, 9.5, 14, { tall = 10, life = 2.1, lean = 0.65 })
+					if not few then
+						Havoc.ring(land, 17, 18, { tall = 7, life = 1.8, lean = 0.9, wait = 0.08 })
+					end
+					Havoc.wave(land, 7, 8, 76, rig)
+					Light.ripple(CF(land + UP * 0.8), 2, 44, 2.4, VIOLET, 0.6, { bright = 1.5 })
+					Light.ripple(CF(land + UP * 30), 3, 30, 1.8, PINK, 0.55, { bright = 1.5, wait = 0.06 }) -- в тучах: разрез прошёл насквозь
+					-- ЦЕПЬ СТОЛБОВ: земля взрывается вдоль разлома, от цели и дальше, каждый столб выше прошлого
+					for i = 1, few and 1 or LOW and 3 or 6 do
+						local side1 = (i % 2 * 2 - 1) * (3 + 1.4 * i)
+						when(0.1 + 0.075 * i, function()
+							local q = kit.ground(land + view * (3 + 7 * i) + side * side1 + UP * 9, 34)
+							if q and not off() then
+								local tall = 11 + 4.5 * i
+								local dir = (UP + side * side1 * 0.02).Unit
+								T.brush(q + dir * tall * 0.9, dir, -view, tall, 2 + 0.35 * i, { color = i % 2 == 0 and RED or VIOLET, dark = INK, core = i % 2 == 0 and PINK or WHITE, life = 0.6, draw = 0.06, v = i % 2 + 1, small = true })
+								Light.flare(q + UP * 2, 10 + i, i % 2 == 0 and RED or PINK, 0.2)
+								Light.ripple(CF(q + UP * 0.6), 1, 8 + i, 1, i % 2 == 0 and RED or VIOLET, 0.34, { bright = 1.5 })
+								if not few then
+									soul(q, UP, tall * 0.6, 0.7, { speed = 6, small = true, color = i % 2 == 0 and RED or VIOLET })
+								end
+								Fx.addShake(0.3, q)
+							end
+						end)
+					end
+					-- ВТОРОЙ ТОЛЧОК: то, что осталось от солнца, выходит столбом в небо
+					when(0.34, function()
+						if off() then
+							return
+						end
+						local q = land + view * 2
+						Light.flare(q + UP * 5, 24 * k, WHITE, 0.26, { long = 2 })
+						kit.light(q + UP * 8, PINK, 60, 8, 0.7)
+						for i = few and 0 or -1, few and 0 or 1 do
+							local dir = (UP + side * 0.12 * i).Unit
+							local tall = (i == 0 and 40 or 26) * math.min(1.1, k)
+							T.brush(q + side * 5 * i + dir * tall * 0.92, dir, -view, tall, (i == 0 and 4.6 or 2.6) * k, { color = i == 0 and PINK or i < 0 and VIOLET or RED, dark = INK, life = 0.75, draw = 0.07, v = i == 0 and 2 or 1, small = i ~= 0 })
+						end
+						if not few then
+							Havoc.dust(q, 6, 46, 13, { size = 8.5, life = 1.15, tint = hex("CDB3E6"), up = 3 })
+						end
+						Light.ripple(CF(q + UP), 3, 38, 1.8, WHITE, 0.5, { bright = 1.6 })
+						Fx.addShake(0.7, q)
+						Fx.heroSound(heroId, "h4", q)
+						-- души уходят в разрезанное небо
+						for i = 1, few and 0 or LOW and 4 or 12 do
+							local o = V(math.cos(i * 2.4), 0, math.sin(i * 2.4)) * rng:NextNumber(3, 13)
+							soul(q + o, (UP + o.Unit * 0.12).Unit, rng:NextNumber(3, 6.5), rng:NextNumber(0.7, 1.1), { speed = rng:NextNumber(12, 22), small = true, color = i % 3 == 0 and RED or VIOLET, wait = 0.045 * i })
+						end
+					end)
+					Havoc.rays(land, 34, 4, 7, hex("F3D9FF"), 1.2, 0.45)
 				end
-				Fx.addShake(0.85, at)
+				Fx.addShake(0.9, at)
+				if focus then
+					Cine.punch(-7)
+				end
 				Fx.heroSound(heroId, "k4", at)
 				T.stop(focus, 0.14, 13)
 			end)

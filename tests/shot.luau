@@ -318,7 +318,7 @@ for i, sk in hero.skills do
 	TIMES.rain = { wind * 0.9, wind + 0.4, wind + 0.95, wind + 1.6, wind + 2.2, wind + 2.72, wind + 3.4 }
 	TIMES.forge = { wind * 0.35, wind * 0.6, wind * 0.85, wind * 0.96, wind + 0.06, wind + 0.3, wind + 0.8, wind + 2.5 }
 	TIMES.fang = { wind * 0.8, wind + 0.05, wind + 0.12, wind + 0.3, wind + 0.4, wind + 0.55, wind + 0.8 }
-	TIMES.gyre = { wind * 0.5, wind, wind + 0.3, wind + 0.8, wind + 1.2, wind + 1.3, wind + 1.5 }
+	TIMES.comet = { wind * 0.6, wind, wind + 0.2, wind + 0.5, wind + 0.75, wind + 0.96, wind + 1.3 }
 	TIMES.wyrm = { wind * 0.6, wind + 0.2, wind + 0.6, wind + 1.1, wind + 1.5, wind + 1.65, wind + 1.9 }
 	TIMES.nine = { wind * 0.6, wind * 0.9, wind + 0.3, wind + 0.9, wind + 1, wind + 1.2, wind + 1.5 }
 	if sk.kind == "needles" then eye, look = V3.new(15, 1010, 9), V3.new(0, 1004, -7) end

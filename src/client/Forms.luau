@@ -14,6 +14,7 @@ KITS.FxWill = require(Shared.FxWillMesh)
 KITS.FxFang = require(Shared.FxFangMesh)
 KITS.FxSpire = require(Shared.FxSpireMesh)
 KITS.FxHavoc = require(Shared.FxHavocMesh)
+KITS.FxComet = require(Shared.FxCometMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do

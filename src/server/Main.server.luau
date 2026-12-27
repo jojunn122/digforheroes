@@ -946,15 +946,6 @@ function H.skill(player, s, p, i, target)
 				end
 				return strike(list, dmg * one.m, tally)
 			end
-			if first.gyre then
-				-- вихрь клинков: режет там, где герой сейчас. Уткнулся в крепкий блок, и все удары идут в него
-				local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				if not r or current(p) ~= id then
-					return
-				end
-				local at = arenaC and Vector3.new(r.Position.X, arenaC.Y + 1.5, r.Position.Z) or r.Position
-				return strike({ { a = first.fin and at + first.d * 2 or at, b = at + first.d * (first.fin and SkillShapes.GyreThrow or SkillShapes.GyreAhead), r = first.r } }, dmg * one.m, tally)
-			end
 			if first.aura then
 				-- торнадо идёт за героем: бьём там, где игрок сейчас
 				local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
