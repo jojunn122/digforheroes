@@ -141,9 +141,12 @@ return function(Fx, part, tween, Blade)
 	end
 	-- на сколько герой уже провалился в яму. Щели уходят за ним, но держатся на keep выше
 	local function sinker(rig, keep)
-		local y0 = rig and heart(rig)
+		local function here() -- home: место на земле, даже когда само тело мелькает вокруг цели
+			return rig and not rig.dead and rig.frames.home and (rig.frames.home * CF(0, 2 * rig.scale, 0)).Position or nil
+		end
+		local y0 = here()
 		return function()
-			local now = y0 and heart(rig)
+			local now = y0 and here()
 			return now and math.clamp(now.Y - y0.Y + keep, -14, 0) or 0
 		end
 	end

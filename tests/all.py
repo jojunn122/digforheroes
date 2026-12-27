@@ -12,7 +12,7 @@ T = [
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
     "fort", "TOUCH=1 fort", "NOMESH=1 fort", "NOMESH=1 TOUCH=1 fort",
-    "mesh", "crew common", "skin", "motion", "life", "sword", "beast", "light", "wind", "TOUCH=1 wind", "NOMESH=1 wind", "aim", "TOUCH=1 aim", "dash",
+    "mesh", "crew common", "skin", "motion", "life", "sword", "beast", "light", "wind", "TOUCH=1 wind", "NOMESH=1 wind", "drake", "TOUCH=1 drake", "NOMESH=1 drake", "nine", "TOUCH=1 nine", "NOMESH=1 TOUCH=1 nine", "aim", "TOUCH=1 aim", "dash",
     "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",
     *(f"intro {h}" for h in HEROES), "TOUCH=1 intro Brannok", "TOUCH=1 intro Hodrek", "NOMESH=1 intro Skarn", "NOMESH=1 intro Rukko", "NOMESH=1 intro Brannok", "NOMESH=1 intro Selka",
     "outline", "wills ink", "TOUCH=1 wills ink", "NOMESH=1 wills ink", "wills seer", "wills look", "TOUCH=1 wills look", "NOMESH=1 wills look", "treasures solo", "treasures raid", "TOUCH=1 treasures raid", "NOMESH=1 treasures raid",
