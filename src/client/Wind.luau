@@ -69,7 +69,7 @@ return function(Fx, part, kit)
 		end
 		local p = AssetService:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		p.Material, p.CFrame = SMOOTH, HIDE
+		p.Material, p.CFrame, p.Transparency = SMOOTH, HIDE, 1
 		p.Parent = Fx.folder
 		return { em = em, ids = ids, part = p, busy = false }
 	end
