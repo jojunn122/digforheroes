@@ -1,7 +1,7 @@
 -- РАЗРУШЕНИЯ И НЕБО вокруг больших ударов (сейчас Tazo). Удар меняет мир: земля раскалывается, плиты встают дыбом, глыбы взлетают, блоки идут волной, над головой крутятся тучи.
 -- slab: одна плита встала из земли. gash: разлом бежит по земле, по краям плиты. ring: плиты кругом. dust: вал пыли (рваные пряди wisp и струи Wind.blast). lift: глыбы поднимаются, пока копится сила, потом их срывает.
 -- vault: воронка туч (рваные полосы по кругу), потом её рвёт или разрезает надвое. rays: лучи света из дыры в тучах. wave: настоящие блоки идут волной (Swell).
--- Всё стоит на блоках: блок сломали, и плита падает ниже. Плиты spall из FxSharkMesh, chasm из FxHavocMesh, пряди wisp из FxWispMesh.
+-- Всё стоит на блоках: блок сломали, и плита падает ниже. Плиты spall из FxSharkMesh, chasm из FxHavocMesh, пряди wisp и полосы туч scud из FxWispMesh.
 return function(Fx, kit, T)
 	local Havoc = {}
 	local Forms, Light = Fx.Forms, Fx.Light
@@ -202,7 +202,7 @@ return function(Fx, kit, T)
 		local size, life = o.size or R * 0.62, o.life
 		for ring, e in LOW and { { 0.42, 4, 0.8 }, { 0.98, 6, 1.15 } } or { { 0.3, 5, 0.7 }, { 0.66, 8, 0.95 }, { 1.05, 11, 1.25 } } do
 			for i = 1, e[2] do
-				local h = hold(Forms.take("wisp" .. (i + ring) % 4 + 1, o.dark:Lerp(o.mid, math.clamp(rng:NextNumber(0.1, 0.75) + 0.6 - 0.27 * ring, 0, 1)), NEON, 0)) -- неон тусклого цвета: снизу туча не чернеет, видно её клубы
+				local h = hold(Forms.take("scud" .. (i + ring) % 2 + 1, o.dark:Lerp(o.mid, math.clamp(rng:NextNumber(0.1, 0.75) + 0.6 - 0.27 * ring, 0, 1)), NEON, 0)) -- неон тусклого цвета: снизу туча не чернеет, видно её клубы
 				table.insert(list, h)
 				local s = size * e[3] * rng:NextNumber(0.8, 1.25)
 				table.insert(info, { h = h, a = (i + rng:NextNumber(-0.25, 0.25)) / e[2] * TAU + ring, r = R * e[1] * rng:NextNumber(0.92, 1.1), y = (1 - e[1]) * R * 0.12 + s * 0.3 + rng:NextNumber(-1, 1), s = V(s * 1.9, s * 2.7, s * 0.6), w = (o.spin or 0.8) * (1.5 - 0.35 * ring), at = 0.04 * i, rot = rng:NextNumber(0, TAU) })

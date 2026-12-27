@@ -165,12 +165,12 @@ return function(Fx, part, tween, Blade, T)
 		local over = last + 0.62
 		local size = (tight and 1.6 or GIANT) * math.min(rig.scale, 1.7)
 		T.away(c, tight and 10 or FAR, last + 0.8, down and 0 or TILT)
-		-- куда дух бросится к первому разрезу: за цель, лицом к герою. В тесноте остаётся при нём
+		-- куда дух бросится к первому разрезу: за цель, лицом к герою, и выше: лицо видно над звездой разрезов. В тесноте остаётся при нём
 		local far
 		if not tight and shapes[#shapes].c then
 			local mid = shapes[#shapes].c
 			local g = kit.ground(mid + UP * 5, 26)
-			far = V(mid.X, (g and g.Y or mid.Y - 2) + 3.7 * size, mid.Z) + d * 2.6 * size
+			far = V(mid.X, (g and g.Y or mid.Y - 2) + 5.1 * size, mid.Z) + d * 2.6 * size
 		end
 		local seat -- где дух сейчас
 		-- ВЕНЕЦ за спиной духа: два обода крутятся навстречу

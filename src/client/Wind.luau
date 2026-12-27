@@ -209,13 +209,13 @@ return function(Fx, part, kit)
 	end
 	local funnel, wall
 	-- ВОЛНА ПЫЛИ по земле: сплошное рваное кольцо, гребень заворачивается наружу. WU колонок, WV рядов: снизу темнее, гребень светлый
-	local WU, WV = LOW and 26 or 46, LOW and 5 or 8
+	local WU, WV = LOW and 36 or 72, LOW and 5 or 8
 	local surf
 	local function buildSurf()
 		local col, tri, start, cols = {}, {}, {}, {}
 		for i = 0, WU - 1 do
 			local a = i / WU * TAU
-			cols[i] = { a = a, ph = R3(0, TAU), tear = math.clamp(0.5 + 0.3 * sin(a * 5 + 0.7) + 0.2 * sin(a * 11 + 2) + 1.1 * (R3(0, 1) - 0.5), 0.04, 1), tone = R3(0.62, 1.2), lag = R3(0, 1) }
+			cols[i] = { a = a, ph = R3(0, TAU), tear = math.clamp(0.46 + 0.24 * sin(a * 5 + 0.7) + 0.22 * sin(a * 9 + 2) + 0.14 * sin(a * 17 + 4) + 0.3 * (R3(0, 1) - 0.5), 0.04, 1), tone = R3(0.7, 1.15), lag = 0.5 + 0.3 * sin(a * 7 + 1.3) + 0.2 * sin(a * 13 + 3) + 0.2 * (R3(0, 1) - 0.5) }
 		end
 		for i = 0, WU - 1 do
 			for j = 0, WV do
@@ -443,11 +443,11 @@ return function(Fx, part, kit)
 			local small = low(a)
 			-- go: как далеко улетит, top: как высоко, w: ширина у земли, r0: откуда бьёт, hold: сколько держится за землю (доля жизни)
 			if q <= 0.46 then -- корона: копья растут из земли вверх и наружу
-				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.3, 1.1), high * R3(0.45, 1.05) * small, 0.02 + 0.1 * R3(0, 1) ^ 2.2, R3(0, 0.06), R3(0.12, 0.42), R3(0.28, 0.5)
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.3, 1.1), high * R3(0.45, 1.05) * small, 0.035 + 0.12 * R3(0, 1) ^ 1.8, R3(0, 0.06), R3(0.12, 0.42), R3(0.1, 0.3)
 			elseif q <= 0.8 then -- низкие: звездой по земле, дугой вниз
-				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.8, 1.6), high * R3(0.12, 0.36) * small, 0.016 + 0.08 * R3(0, 1) ^ 2.4, R3(0, 0.07), R3(0.3, 0.55), R3(0.2, 0.4)
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.8, 1.6), high * R3(0.12, 0.36) * small, 0.025 + 0.09 * R3(0, 1) ^ 2, R3(0, 0.07), R3(0.3, 0.55), R3(0.1, 0.3)
 			else -- пики из середины
-				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.02, 0.26), high * R3(0.95, 1.5) * (small * 0.5 + 0.5), 0.02 + 0.09 * R3(0, 1) ^ 2, R3(0, 0.04), R3(0, 0.2), R3(0.3, 0.48)
+				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.02, 0.26), high * R3(0.95, 1.5) * (small * 0.5 + 0.5), 0.045 + 0.11 * R3(0, 1) ^ 1.6, R3(0, 0.04), R3(0, 0.2), R3(0.12, 0.3)
 			end
 			if o.flat then -- удар вокруг героя: середина пустая, земля летит только наружу и низко
 				b.go, b.top, b.w, b.at, b.r0, b.hold = R3(0.45, 1.25), high * R3(0.12, 0.6) * small, 0.012 + 0.06 * R3(0, 1) ^ 2.4, R3(0, 0.08), R3(0.6, 0.95), R3(0.2, 0.4)
@@ -482,14 +482,14 @@ return function(Fx, part, kit)
 			low1 += (floorY - low1) * (t > 0.22 * life and min(1, dt * 7) or 0)
 			local base = V(o.at.X, low1, o.at.Z)
 			-- тает прозрачностью, а не только шириной: иначе в воздухе остаются веточки
-			local melt = ss(0.42, 0.88, t / life)
+			local melt = ss(0.34, 0.76, t / life)
 			show(m, base, r, pale, melt, turn)
 			if f then
 				show(f, base, r, soil, melt, turn)
 			end
 			if g then
 				local out = 1 - exp(-t * 3.4 / life)
-				show(g, turn and base or V(base.X, o.at.Y + 0.05, base.Z), r, pale:Lerp(soil, 0.2), 0.04 + 0.96 * ss(0.3, 0.95, t / life), turn)
+				show(g, turn and base or V(base.X, o.at.Y + 0.05, base.Z), r, pale:Lerp(soil, 0.2), 0.22 + 0.78 * ss(0.12, 0.62, t / life), turn)
 				-- ВОЛНА: бежит наружу по целой земле вокруг ямы, гребень рваный и заворачивается, сзади оседает
 				if beat % 2 == 0 or beat < 3 then
 					local n = 0
@@ -541,8 +541,8 @@ return function(Fx, part, kit)
 					continue
 				end
 				-- хвост стоит в земле, пока струя растёт, потом отрывается и догоняет голову
-				local tail = u * ss(b.hold, 1.05, old)
-				local thin = min(1, u * 16) * (1 - ss(0.3, 0.95, old))
+				local tail = u * ss(b.hold, 0.95, old) ^ 0.8
+				local thin = min(1, u * 16) * (1 - ss(0.25, 0.85, old))
 				local last
 				for j = 0, LAST do
 					local k = j / LAST
@@ -559,7 +559,7 @@ return function(Fx, part, kit)
 					local side = round * cos(b.turn) + way:Cross(round) * sin(b.turn)
 					-- копьё: широкое у земли, сходит в остриё
 					local fat = b.w * thin * (1 - k) ^ 0.75
-					rung(m, i, j, p + side * (fat * b.rag[j][2]), side * (fat * b.rag[j][1] + 0.0004))
+					rung(m, i, j, p + side * (fat * b.rag[j][2]), side * (fat * b.rag[j][1] * min(1, 0.35 + (j / 3) * (tail > 0 and 1 or 9)) + 0.0004))
 				end
 			end
 			for i, b in bits do

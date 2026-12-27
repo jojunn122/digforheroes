@@ -89,6 +89,29 @@ else
 	run(0.2); on = false; run(0.35)
 	n, seen = busy()
 	check("stream: gone when the skill is cancelled", n == 0 and seen == 0)
+	-- lit светится только пока летит: следующий удар берёт ту же сетку уже обычной
+	stream({ lit = true })
+	run(0.2)
+	local neon = 0
+	for _, q in Wind.nets() do if q.part.Material.Name == "Neon" then neon += 1 end end
+	run(1)
+	local left = 0
+	for _, q in Wind.nets() do if q.part.Material.Name == "Neon" then left += 1 end end
+	check("stream: lit glows, then the net is plain again", neon == 1 and left == 0)
+	-- flat: удар вокруг героя. Середина пустая, высоко ничего не летит
+	check("flat blast starts", blast({ flat = true, high = 1 }) == true)
+	run(0.25)
+	local tall, near = 0, 9
+	for _, q in Wind.nets() do
+		if q.busy then
+			for _, id in q.ids do
+				local v = q.em.v[id]
+				if v.Y > 0.05 then tall, near = math.max(tall, v.Y), math.min(near, V3.new(v.X, 0, v.Z).Magnitude) end
+			end
+		end
+	end
+	check(string.format("flat blast: low (%.2f of r), the middle is empty (from %.2f of r)", tall, near), tall < 0.75 and near > 0.25)
+	run(1.6)
 	-- все заняты: честный отказ, а не ошибка
 	local got = 0
 	for _ = 1, 6 do if blast() then got += 1 end end
