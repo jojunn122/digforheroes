@@ -35,6 +35,25 @@
 - `Fx.addShake(сила, место)`, `Fx.addGlow` вспышка Bloom, `Fx.keepGlow` держать каждый кадр, `Fx.heroSound(герой, ключ, место, высота)`, `Fx.stopUntil` стоп-кадр, `Fx.sync(секунды)` нагонять стоп-кадры, чтобы удар совпал с уроном.
 - `Cine` только если `focus` (бил сам игрок): `night(сила 0.5-0.56, секунды)` гасит солнце и небо, свет ударов остаётся ярким; `punch(градусы)` рывок обзора; `hold(градусы, секунды)` держать обзор шире; `squeeze(k)` каждый кадр, экран тянет внутрь. Старое: `dim` гасит всё вместе с ударом, `impact` чёрный кадр.
 
+## Разрушения и небо: `Fx.Havoc` (`src/client/Havoc.luau`)
+
+Сделан для Tazo, ждёт оценки владельца. Годится любому герою: цвета задаёт `tone`.
+
+| Имя | Что делает |
+|---|---|
+| `gash(начало, куда, длина, ширина, { glow, fly, life, tall, wait })` | разлом бежит по земле, по краям встают плиты |
+| `ring(место, R, n, { tall, life, lean, wait })` | плиты дыбом кольцом, верхом наружу |
+| `dust(место, R, до, n, { size, life, tint, up, wait })` | вал пыли и клубы, к камере не идут |
+| `lift(место, r0, r1, n, { till, high, size, orbit, go })` | глыбы отрывает от земли, держит и на `till` срывает |
+| `vault(место, R, высота, { life, open, split, dark, mid, lit })` | воронка туч, `open` рвёт, `split` режет пополам. Нет открытого неба: вернёт `false` |
+| `rays`, `wave`, `rim` | лучи из дыры в тучах, волна блоков, развороченный край ямы наверху |
+| `poor()` | телефон без Mesh API: деталей вдвое меньше |
+
+- `Cine.pull(стадов, секунд, градусов вверх)` отводит камеру на время удара, `Cine.view(стадов, вверх)` говорит, где она будет: высоту туч и рост существа считай от неё. Зови через `mine(c)`: отъезжает только у того, кто бил.
+- Пыль лепи из шаров (`billow`, `dustwave`) и гаси прозрачностью. Гранёная пыль читается камнями.
+- Чёрное существо на тёмном фоне пропадает: фон светлее, за мордой зарево, ночь слабее.
+- Тучи одного чёрного цвета выглядят блинами: два-три тусклых цвета неоном, крупно и внахлёст.
+
 ## Помощники Selka
 
 Лежат внутри `Tide.luau`, снаружи их не видно. `Cube.luau` получает часть таблицей `lib`. Нужны другому герою: вынеси в общий файл, а не копируй.
@@ -116,7 +135,7 @@
 | Tilda, старое | `Storm`, `Thunder`, `FxWaterMesh` | `splash bolt halo swirl jet pool orb` |
 | Bramble, старое | `Garden`, `Snapper`, `FxGardenMesh` | `bloom petal heart root cone hoop` |
 | Bozzo, старое | `Rubber`, `HaymakerMesh`, `FxRubberMesh` | `coil ripple pow slab twist sole knuckle` |
-| Tazo (ждёт оценки владельца) | `Gale`, `Wyrm`, `Ninefold`, `FxFangMesh`, `FxSpireMesh`, `FxInkMesh`, `WyrmMesh`, `OniMesh` | мазок кистью `brush1..2` с белой серединой `brushcore1..2`, виток вихря `gyre1..2`, бур `auger1`, язык души `soul1..2`, чёрная молния `fury1..3` с каймой `furyrim1..3`; стены смерча `spirein1..2` (изнутри) и `spireout1..2` (снаружи); звенья дракона `torso` из `WyrmMesh`, лицо и рука духа из `OniMesh`; `whirl1/2` берёт Rukko |
+| Tazo (ждёт оценки владельца) | `Gale`, `Wyrm`, `Ninefold`, `FxFangMesh`, `FxSpireMesh`, `FxInkMesh`, `FxHavocMesh`, `WyrmMesh`, `OniMesh` | плита `spall1..3` (из `FxSharkMesh`), разлом `chasm1..2`, клуб `billow1..2`, вал пыли `dustwave1..2`; мазок кистью `brush1..2` с белой серединой `brushcore1..2`, виток вихря `gyre1..2`, бур `auger1`, язык души `soul1..2`, чёрная молния `fury1..3` с каймой `furyrim1..3`; стены смерча `spirein1..2` (изнутри) и `spireout1..2` (снаружи); звенья дракона `torso` из `WyrmMesh`, лицо и рука духа из `OniMesh`; `whirl1/2` берёт Rukko |
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |

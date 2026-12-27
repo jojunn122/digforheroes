@@ -1,6 +1,7 @@
--- NINEFOLD WRATH (F у Tazo): герой поднимается над землёй, и из него выходит дух: два рогатых лица по бокам и ещё шесть рук с катанами.
--- Вместе с тремя мечами героя их девять. Восемь разрезов ложатся звездой и висят тонкими щелями, потом все мечи сходятся над головой,
--- и девятый удар раскрывает их разом. Без катсцены: камера у игрока, на экране только короткая ночь.
+-- NINEFOLD WRATH (F у Tazo). Ступени: глыбы поднимаются, небо чернеет, тучи закручивает над головой; герой взлетает, и перед ним из пламени встаёт дух
+-- с дом высотой: три рогатых лица и шесть рук с катанами, за ним крутится венец. Вместе с тремя мечами героя клинков девять. Дух бросается за спину цели
+-- и рубит оттуда, лицом к игроку: так видно и его, и разрезы, и героя. Восемь разрезов ложатся звездой и висят тонкими щелями. Тишина, почти чёрная ночь, все мечи над головой. Девятый удар раскрывает щели разом, раскалывает землю
+-- и разрезает тучи пополам. Без катсцены: камера только отъезжает (Cine.pull), крутит её игрок.
 -- Дух: модель OniMesh (assets/models/oni), лицо и рука. Руки ставит обратный расчёт по точке кисти, как в Rig.hands.
 return function(Fx, part, tween, Blade, T)
 	local kit, Forms, Cine, Light, Creature = Blade.kit, Fx.Forms, Fx.Cine, Fx.Light, Fx.Creature
@@ -14,6 +15,9 @@ return function(Fx, part, tween, Blade, T)
 	local WHITE, INK, NIGHT, VIOLET, PINK, RED = hex("FFFFFF"), hex("08040F"), hex("1B0833"), hex("9A2BFF"), hex("F0B8FF"), hex("FF1F3D")
 	local kind = Creature.load("OniMesh")
 	local LAST = Shapes.NineLast
+	local Havoc = T.Havoc
+	local FAR, TILT = 21, 14 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
+	local GIANT = 3 -- во сколько раз дух больше героя
 
 	-- ЧЁРНАЯ МОЛНИЯ с красной каймой: от a к b, дважды меняет рисунок
 	local function fury(a, b, fat, life, wait)
@@ -111,7 +115,10 @@ return function(Fx, part, tween, Blade, T)
 		local rig, w, d = c.rig, c.windT, flat(c.d)
 		local last, rise = w + LAST, w * 0.72 -- rise: дух вырвался
 		local heads, arms = {}, {}
-		for i, s in { -1, 1 } do
+		local down = c.d.Y < -0.7
+		-- в шахте, под низким потолком и у босса дух меньше и стоит вплотную: иначе он закроет красные зоны
+		local tight = down or rig.scale >= 2 or kit.room(c.stand.Position + UP * 2, 26) < 18
+		for i, s in Havoc.poor() and { 0 } or { -1, 1, 0 } do
 			heads[i] = { s = s, c = Creature.new(kind, { head = true }) }
 		end
 		for i = 1, LOW and 2 or 3 do
@@ -147,10 +154,24 @@ return function(Fx, part, tween, Blade, T)
 			return not rig.dead and rig.dancing == c.dance
 		end
 		local over = last + 0.62
-		local size = 1.5 * rig.scale
+		local size = (tight and 1.6 or GIANT) * math.min(rig.scale, 1.7)
+		T.away(c, tight and 10 or FAR, last + 0.8, down and 0 or TILT)
+		-- куда дух бросится к первому разрезу: за цель, лицом к герою. В тесноте остаётся при нём
+		local far
+		if not tight and shapes[#shapes].c then
+			local mid = shapes[#shapes].c
+			local g = kit.ground(mid + UP * 5, 26)
+			far = V(mid.X, (g and g.Y or mid.Y - 2) + 3.7 * size, mid.Z) + d * 2.6 * size
+		end
+		local seat -- где дух сейчас
+		-- ВЕНЕЦ за спиной духа: два обода крутятся навстречу
+		local crown = {}
+		for i = 1, LOW and 1 or 3 do
+			crown[i] = hold(Forms.take(i == 2 and "gyre2" or "gyre1", ({ VIOLET, RED, INK })[i], i == 3 and SMOOTH or NEON, 0))
+		end
 		local J, one = {}, V(size, size, size)
 		local spot -- грудь героя: дух держится за неё
-		Forms.act(over + 0.1, {}, function(t, _, dt)
+		Forms.act(over + 0.1, crown, function(t, _, dt)
 			if dead then
 				return true
 			end
@@ -160,7 +181,7 @@ return function(Fx, part, tween, Blade, T)
 				return true
 			end
 			local q = torso.Position
-			spot = spot and spot:Lerp(q, math.min(1, dt * 16)) or q
+			spot = spot and spot:Lerp(q, math.min(1, dt * 16)) or q -- дальше base: дух стоит впереди и выше героя, и герой виден на его пламени
 			local grow = Forms.over(ss(rise - 0.03, rise + 0.2, t))
 			local out = ss(last + 0.22, over, t)
 			if grow < 0.02 then
@@ -176,7 +197,21 @@ return function(Fx, part, tween, Blade, T)
 				return
 			end
 			-- плечи и лица расставлены широко, коридор посередине пустой: героя видно со спины
-			local base = CFrame.lookAt(spot, spot + d) + UP * 0.5 * size
+			local base
+			if tight then
+				base = CFrame.lookAt(spot, spot + d) + UP * 0.5 * size
+			else
+				local from = spot + UP * 2.3 * size * grow + d * 1.6 * size
+				local go = ss(w - 0.13, w + 0.03, t) ^ 1.4
+				from = far and from:Lerp(far, go) or from
+				from += UP * 0.3 * math.sin(t * 3)
+				base = CFrame.lookAt(from, from - d) -- лицом к игроку
+			end
+			seat = base.Position
+			for i, h in ipairs(crown) do
+				local r = (3.6 + 0.55 * i) * size * grow * (1 - 0.35 * ss(last - 0.5, last - 0.1, t)) * (1 - out)
+				Forms.put(h, base * CF(0, 1.6 * size, (tight and -1 or 1) * (1.6 * size + 0.3 * i)) * ANG(PI / 2, 0, 0) * ANG(0, t * (i % 2 == 0 and -5 or 3.6) + i, 0), V(r, r * 1.5 * (1 - out) + 0.03, r) + Vector3.one * 0.01)
+			end
 			local breathe = 0.12 * math.sin(t * 7)
 			local gather = ss(w + Shapes.nineAt(8) + 0.05, last - 0.16, t) -- мечи сходятся над головой
 			local chop = ss(last - 0.05, last + 0.03, t)
@@ -187,8 +222,13 @@ return function(Fx, part, tween, Blade, T)
 				local at = base * CF(o.s * (2.05 + 0.2 * chop) * k, (2.35 + breathe * 0.4 + 0.3 * gather - 0.7 * chop) * k, (-0.5 - 0.9 * chop) * k)
 				-- в профиль наружу и чуть назад: лицо видно и со спины. На последнем ударе оба смотрят вперёд
 				local yaw = -o.s * (1.95 - 1.5 * math.max(gather * 0.35, chop))
+				if o.s == 0 then
+					-- третье лицо над двумя: всегда смотрит на игрока, в тесноте на последнем ударе оборачивается на врага
+					at = base * CF(0, (3.55 + breathe * 0.5 + 0.35 * gather - 0.8 * chop) * k, (-1 - 1.1 * chop) * k)
+					yaw = tight and PI * (1 - ss(last - 0.14, last, t)) or 0
+				end
 				J.head = at * ANG(0, yaw, 0) * ANG(0.1 * math.sin(t * 6 + i) + 0.22 * gather - 0.35 * chop, 0, 0) * CF(rng:NextNumber(-shake, shake), rng:NextNumber(-shake, shake), 0)
-				local hk = V(k, k, k) * 0.98
+				local hk = V(k, k, k) * (o.s == 0 and 1.12 or 0.98)
 				Creature.pose(o.c, J, function()
 					return hk
 				end, tr)
@@ -250,18 +290,52 @@ return function(Fx, part, tween, Blade, T)
 		if c.focus then
 			when(w * 0.12, function()
 				if live() then
-					Cine.night(0.5, last - w * 0.12 + 0.3, hex("170A2A"))
+					Cine.night(0.72, last - w * 0.12 + 0.55, hex("150628"), 1.3)
 				end
 			end)
 		end
-		-- камешки поднимаются, пока он копит
-		for i = 1, LOW and 5 or 14 do
-			when(w * 0.15 + i * 0.03, function()
-				local o = V(math.cos(i * 2.4), 0, math.sin(i * 2.4)) * rng:NextNumber(2, 5.5)
-				local g = live() and kit.ground(c.stand.Position + o + UP * 2, 12)
+		-- глыбы поднимает вокруг него, они висят до самого девятого удара
+		Havoc.lift(c.stand.Position, 5, tight and 9 or 19, tight and 9 or 22, { till = last, from = w * 0.12, high = tight and 4 or 11, size = tight and 1 or 2.3, tint = NIGHT, orbit = 0.35, live = function()
+			return not rig.dead and not dead or rig.dancing == c.dance
+		end, go = function(_, out)
+			return out * rng:NextNumber(34, 60) + d * 14 + UP * rng:NextNumber(4, 22)
+		end })
+		-- тучи закручивает над полем. Девятый удар разрежет их пополам
+		if not tight then
+			local side = d:Cross(UP)
+			-- бросок духа к цели: разлом и две струи пыли вслед за ним
+			when(w - 0.1, function()
+				local g = live() and far and kit.ground(c.stand.Position, 14)
 				if g then
-					local color, mat = kit.stuff(g)
-					Forms.fling("cobble" .. i % 3 + 1, g + UP * 0.3, UP * rng:NextNumber(4, 9), rng:NextNumber(0.25, 0.7), color:Lerp(NIGHT, 0.2), { mat = mat, g = -3, drag = 1.5, spin = 5, life = rng:NextNumber(0.6, 1) })
+					local span = V(far.X - g.X, 0, far.Z - g.Z).Magnitude
+					Havoc.gash(g + d * 4, d, math.max(6, span - 6), 2.6, { glow = VIOLET, fly = 0.12, life = 1.7, tall = 3.4 })
+					Fx.addShake(0.3, far)
+				end
+			end)
+			-- живой свет у героя: в темноте его видно
+			if Fx.Swell then
+				Fx.Swell.lamp(last + 0.3, 30, PINK, function(t)
+					if rig.dead or not spot then
+						return nil
+					end
+					return spot + UP * 4 - d * 5, 2.4 * ss(0, w * 0.5, t)
+				end)
+			end
+			when(w * 0.2, function()
+				if live() then
+					Havoc.vault(c.stand.Position + d * 26, 46, math.min(kit.room(c.stand.Position + UP * 3, 44), 37), { life = last - w * 0.2 + 1.2, open = last - w * 0.2 + 0.04, split = side, live = function()
+						return not rig.dead
+					end, dark = hex("160D24"), mid = hex("4A2E66"), lit = RED, spin = 0.75, size = 25 })
+				end
+			end)
+		end
+		-- толчки ступенями, каждый шире: кольца сходятся к нему
+		for i = 1, 3, 2 do
+			when(w * (0.16 + 0.18 * i), function()
+				local g = live() and kit.ground(c.stand.Position, 12)
+				if g then
+					Light.ripple(CF(g + UP * 0.4), 5 + 4 * i, 1, 0.6, i == 3 and RED or VIOLET, 0.3, { bright = 1.4 })
+					Fx.addShake(0.08 + 0.05 * i, g)
 				end
 			end)
 		end
@@ -282,7 +356,26 @@ return function(Fx, part, tween, Blade, T)
 		for i = 0, LOW and 3 or 7 do
 			when(w * 0.2 + i * 0.24, function()
 				if live() and w * 0.2 + i * 0.24 < last then
-					ring(LOW and 3 or 7, i == 0 and 2.4 or 5, 1.7, 0.5)
+					ring(Havoc.poor() and 2 or LOW and 3 or 7, i == 0 and 2.4 or 5, 1.7, 0.5)
+				end
+			end)
+		end
+		-- ТЕЛО ДУХА: стена тёмного пламени за героем, если смотреть со спины. Языки сменяют друг друга, пока он жив
+		local row = 0
+		for i = 0, math.floor((last - rise) / (LOW and 0.3 or 0.15)) do
+			when(rise + i * (LOW and 0.3 or 0.15), function()
+				if not live() or not spot then
+					return
+				end
+				row += 1
+				local side = d:Cross(UP)
+				for q = 1, Havoc.poor() and 1 or LOW and 2 or 4 do
+					local x = (q - (LOW and 1.5 or 2.5)) * (LOW and 2.2 or 1.25) + rng:NextNumber(-0.5, 0.5) + (row % 2) * 0.5
+					local tall = (LOW and 3.6 or 4.1) * size * (1 - 0.13 * math.abs(x)) * rng:NextNumber(0.85, 1.2)
+					local off = side * x * size * 0.95 + d * (tight and 0.6 or 0.5) * size
+					soul(function()
+						return tight and spot and V(spot.X, spot.Y - 2.4 * rig.scale, spot.Z) + off or seat and seat + off - UP * 3.6 * size or nil
+					end, (UP + side * x * 0.13).Unit, tall, rng:NextNumber(0.55, 0.75), { speed = 4 * size, wide = 0.7, small = true, color = (q + row) % 5 == 0 and RED or VIOLET })
 				end
 			end)
 		end
@@ -295,11 +388,11 @@ return function(Fx, part, tween, Blade, T)
 				local o = arms[rng:NextInteger(1, #arms)]
 				if i % 2 == 0 and o.tip then
 					local p = o.tip.Position
-					fury(p, p + (p - spot).Unit * rng:NextNumber(2, 4) + UP * rng:NextNumber(-1, 2.5), 0.9, 0.16)
+					fury(p, p + (p - spot).Unit * rng:NextNumber(2, 4) * size + UP * rng:NextNumber(-1, 2.5) * size, 0.9, 0.16)
 				else
 					-- с клинка в землю сбоку: через героя не проходит
 					local p = o.tip and o.tip.Position or spot + UP * 3
-					local g = kit.ground(p + V(p.X - spot.X, 0, p.Z - spot.Z) * rng:NextNumber(0.1, 0.5) + V(rng:NextNumber(-2, 2), 2, rng:NextNumber(-2, 2)), 20)
+					local g = kit.ground(p + V(p.X - spot.X, 0, p.Z - spot.Z) * rng:NextNumber(0.1, 0.5) + V(rng:NextNumber(-2, 2), 2, rng:NextNumber(-2, 2)), 40)
 					if g then
 						fury(p, g, 0.6, 0.17)
 						kit.light(g + UP, RED, 14, 1.6, 0.16)
@@ -313,16 +406,22 @@ return function(Fx, part, tween, Blade, T)
 				return
 			end
 			local p = T.heart(rig) or c.stand.Position
-			Light.flare(p + UP * 1.5 + d * 2.5, 9 * rig.scale, VIOLET, 0.22, { long = 1.8 })
-			Light.ripple(CF(c.stand.Position - UP * 0.4), 1, 9 * rig.scale, 1, VIOLET, 0.4, { bright = 1.6 })
-			Light.ripple(CF(c.stand.Position - UP * 0.2), 0.5, 6 * rig.scale, 0.5, RED, 0.34, { bright = 1.6, wait = 0.05 })
-			kit.light(p, VIOLET, 46, 5, 0.5)
+			local big = tight and 1 or 2.4
+			Light.flare(p + UP * 1.5 * big + d * 2.5, 10 * big, VIOLET, 0.26, { long = 1.8 })
+			Light.ripple(CF(c.stand.Position - UP * 0.4), 1, 10 * big, 1.4, VIOLET, 0.45, { bright = 1.6 })
+			Light.ripple(CF(c.stand.Position - UP * 0.2), 0.5, 7 * big, 0.8, RED, 0.38, { bright = 1.6, wait = 0.05 })
+			kit.light(p, VIOLET, 60, 7, 0.6)
 			local g = kit.ground(p, 14)
 			if g then
-				Forms.cracks(g, 8, 7, 1.8, INK, VIOLET)
+				Forms.cracks(g, 7, 6 * big, 1.3, INK, RED)
+				Havoc.ring(g, 4.4 * big, tight and 7 or 15, { tall = 2.6 * big, life = last - rise + 0.5, lean = 0.7 })
+				Havoc.dust(g, 3, 13 * big, tight and 7 or 16, { size = 3 * big, life = 1, tint = PINK })
+				if not tight then
+					Havoc.wave(g, 4, 4.4, 56, rig)
+				end
 			end
 			ring(LOW and 5 or 12, 7.5, 1.3, 0.62)
-			Fx.addShake(0.45, p)
+			Fx.addShake(0.5, p)
 			Fx.heroSound(c.heroId, "g4", p)
 			if c.focus then
 				Cine.punch(-5)
@@ -341,9 +440,11 @@ return function(Fx, part, tween, Blade, T)
 		local side = view:Cross(UP).Unit
 		local up = side:Cross(view).Unit
 		local g = kit.ground(mid + UP * 5, 24)
-		local R = (shapes[1].b - shapes[1].a).Magnitude / 2 -- половина длины разреза
-		local k = R / 7
-		local high = math.min(6.8 * k, kit.room(mid, 14) * 0.6 + 1)
+		-- половина длины разреза. Над землёй рисуем почти вдвое длиннее зоны (просил владелец, notes/DECISIONS), в яме по зоне
+		local open = not steep and kit.room(mid + UP * 2, 30) > 16
+		local R = (shapes[1].b - shapes[1].a).Magnitude / 2 * (open and 1.85 or 1)
+		local k = R / 7 * (open and 0.8 or 1)
+		local high = math.min(6.8 * k, kit.room(mid, 30) * 0.6 + 1)
 		local p = g and V(mid.X, math.max(mid.Y, g.Y + (steep and 2.6 or high)), mid.Z) or mid
 		local sink = steep and T.sinker(rig, 2.5) or nil
 		local function off()
@@ -367,8 +468,14 @@ return function(Fx, part, tween, Blade, T)
 				local t0 = s.t - 0.03
 				local shift = view * (i % 3 - 1) * 0.35
 				T.brush(p + shift, v, -view, R * 0.85, 0.85 * k, { color = red and RED or VIOLET, dark = INK, core = PINK, life = 0.16, draw = 0.05, sink = sink, small = true })
-				T.brush(p + shift, v, -view, R * 1.12, 1.5 * k, { color = red and RED or VIOLET, dark = INK, core = PINK, life = 0.5, draw = 0.07, wait = 0, thin = 0.24, open = LAST - t0 + 0.02 * (i % 3), sink = sink, rig = rig })
-				Fx.addShake(0.14, p)
+				T.brush(p + shift, v, -view, R * 1.12, 1.6 * k, { color = red and RED or VIOLET, dark = INK, core = PINK, life = 0.5, draw = 0.07, wait = 0, thin = 0.24, open = LAST - t0 + 0.02 * (i % 3), sink = sink, rig = rig })
+				Fx.addShake(0.16, p)
+				if open and i % 2 == 0 then -- каждый второй разрез достаёт до земли: из неё выбивает камни
+					local e = kit.ground(V(p.X, mid.Y + 4, p.Z) + side * (i % 4 == 0 and -1 or 1) * R * 0.5, 24)
+					if e then
+						T.debris(e, side * (i % 4 == 0 and -1 or 1), 7, 26, 1.6)
+					end
+				end
 				if i % 2 == 1 then
 					Fx.heroSound(heroId, "x4", p, 0.94 + 0.03 * i)
 				end
@@ -387,7 +494,25 @@ return function(Fx, part, tween, Blade, T)
 			local time = LAST - shapes[#shapes - 1].t - 0.16
 			local face = CFrame.lookAt(p, p + view) * ANG(PI / 2, 0, 0)
 			Forms.act(time, { h }, function(_, u)
-				Light.putHoop(h, face, 0.4 + R * 1.2 * (1 - u) ^ 2, 0.1 + 0.25 * u, u > 0.6 and RED or VIOLET, 0.6 - 0.5 * u)
+				Light.putHoop(h, face, 0.4 + R * 1.5 * (1 - u) ^ 2, 0.2 + 0.5 * u, u > 0.6 and RED or VIOLET, 0.6 - 0.5 * u)
+			end)
+			if focus then
+				Cine.night(0.82, time + 0.7, hex("180638"), 1.3) -- перед девятым почти темно: горят только щели и клинки
+			end
+			-- нити стягивает к середине
+			for i = 1, LOW and 6 or 18 do
+				local l = Light.line("solid", { bright = 1.4 })
+				local o = side * math.cos(i * 2.4) + up * math.sin(i * 2.4)
+				local far = R * rng:NextNumber(0.9, 1.7)
+				Forms.act(0.26, { l }, function(_, u)
+					local q = 1 - u * u
+					Light.put(l, p + o * far * q, p + o * far * math.max(0, q - 0.35), 0.03, 0.4, i % 3 == 0 and RED or PINK, 0.7, 0.1)
+				end, time * 0.25 + i * (LOW and 0.05 or 0.018))
+			end
+			when(time - 0.14, function()
+				if not off() then
+					Forms.glint(p - view * 2, (open and 11 or 5) * k, WHITE, 0.2)
+				end
 			end)
 			Fx.heroSound(heroId, "c4", p)
 		end)
@@ -433,39 +558,56 @@ return function(Fx, part, tween, Blade, T)
 				-- ВСЁ РАСКРЫЛОСЬ
 				local lift = sink and sink() or 0
 				local at = p + V(0, lift, 0)
-				T.brush(at - view * 0.4, up, -view, R * 1.35, 2.5 * k, { color = VIOLET, dark = INK, life = 0.62, draw = 0.04, v = 1, sink = sink })
+				T.brush(at - view * 0.4 + up * (open and R * 0.5 or 0), up, -view, R * (open and 1.9 or 1.35), (open and 3.4 or 2.5) * k, { color = VIOLET, dark = INK, life = 0.85, draw = 0.04, v = 1, sink = sink })
 				Forms.glint(steep and at + view * 1.5 or at - view, (steep and 7 or 13) * k, WHITE, 0.24)
 				Light.flare(steep and at + view * 1.5 or at, (steep and 9 or 18) * k, PINK, 0.28, { long = 1.8 })
 				local face = CFrame.lookAt(at, at + view) * ANG(PI / 2, 0, 0)
-				Light.ripple(face, 1.5, 14 * k, 1.1, WHITE, 0.4, { bright = 1.8 })
-				Light.ripple(face, 1, 11 * k, 1.6, RED, 0.46, { bright = 1.5, wait = 0.05 })
+				Light.ripple(face, 1.5, 18 * k, 1.5, WHITE, 0.45, { bright = 1.8 })
+				Light.ripple(face, 1, 13 * k, 2.2, RED, 0.52, { bright = 1.5, wait = 0.05 })
 				kit.light(at, VIOLET, 60, 8, 0.6)
-				for i = 1, LOW and 3 or 10 do
+				local few = Havoc.poor()
+				for i = 1, few and 2 or LOW and 4 or 13 do
 					local q = i * 2.4
 					local v = side * math.cos(q) + up * math.sin(q)
-					fury(at + v * 1.5, at + v * rng:NextNumber(8, 13) * k, 0.55, rng:NextNumber(0.2, 0.36), 0.02 * (i % 4))
+					fury(at + v * 1.5, at + v * rng:NextNumber(9, 17) * k, 0.55, rng:NextNumber(0.26, 0.46), 0.02 * (i % 4))
 				end
-				for i = 1, LOW and 4 or 14 do
-					local q = i / (LOW and 4 or 14) * TAU
+				for i = 1, few and 3 or LOW and 4 or 14 do
+					local q = i / (few and 3 or LOW and 4 or 14) * TAU
 					local v = side * math.cos(q) + up * math.sin(q)
 					soul(at + v * 2.2 * k, v, rng:NextNumber(5, 8.5) * k, rng:NextNumber(0.42, 0.66), { speed = 9, wide = 0.75, small = true, color = i % 3 == 0 and RED or VIOLET })
 				end
 				-- из каждой щели иглы
 				for i, v in lines do
 					local out = v:Cross(view).Unit
-					for q = 1, LOW and i % 2 or 4 do
+					for q = 1, few and 0 or LOW and i % 2 or 4 do
 						local s = at + v * rng:NextNumber(-0.85, 0.85) * R
 						local w = (out * (q % 2 * 2 - 1) + v * rng:NextNumber(-0.3, 0.3) - view * rng:NextNumber(0, 0.4)).Unit
-						Forms.fling("needle", s, w * rng:NextNumber(36, 74), V(0.22, 0.22, rng:NextNumber(2.6, 6)), (q + i) % 3 == 0 and PINK or (q + i) % 3 == 1 and RED or VIOLET, { mat = NEON, g = 0, drag = 4.5, cf = kit.look(s, w), spin = 0.001, life = rng:NextNumber(0.26, 0.46) })
+						Forms.fling("needle", s, w * rng:NextNumber(36, 74) * (open and 1.5 or 1), V(0.26, 0.26, rng:NextNumber(3.4, 8)) * (open and 1.4 or 1), (q + i) % 3 == 0 and PINK or (q + i) % 3 == 1 and RED or VIOLET, { mat = NEON, g = 0, drag = 4.5, cf = kit.look(s, w), spin = 0.001, life = rng:NextNumber(0.26, 0.46) })
 					end
 				end
-				local land = T.debris(steep and at or a + d * (mid - a).Magnitude, d, 28, 38)
-				if land then
+				local land = T.debris(steep and at or a + d * (mid - a).Magnitude, d, open and 40 or 28, open and 52 or 38, open and 2.5 or 1)
+				if land and not open then
 					Forms.cracks(land, 11, 11 * k, 2, INK, VIOLET)
+					Havoc.ring(land, 5 * k, 9, { tall = 3 * k, life = 1.3 })
+				elseif land then
+					-- ЗЕМЛЯ РАСКОЛОТА: щель от его ног через цель и дальше, плиты дыбом, поперёк два разлома
+					local stand = rig and rig.frames.root
+					local foot = stand and stand.Position or a
+					local span = (V(land.X - foot.X, 0, land.Z - foot.Z)).Magnitude
+					Havoc.gash(V(foot.X, land.Y, foot.Z) + view * 3.5, view, span + 26, 5.2, { glow = VIOLET, fly = 0.16, life = 2.6, tall = 8 })
+					for s = -1, 1, 2 do
+						Havoc.gash(land + side * s * 3, side * s + view * 0.35, 19, 3, { glow = RED, fly = 0.16, life = 2.1, tall = 4.6, wait = 0.05 })
+					end
+					Havoc.ring(land, 9, 14, { tall = 9, life = 2, lean = 0.7 })
+					Havoc.ring(land, 15, 17, { tall = 6, life = 1.7, lean = 0.95, wait = 0.07 })
+					Havoc.dust(land, 5, 42, 24, { size = 12, life = 1.45, tint = hex("CDB3E6"), up = 4 })
+					Havoc.wave(land, 6, 7, 72, rig)
+					Light.ripple(CF(land + UP * 0.8), 2, 34, 2, VIOLET, 0.55, { bright = 1.5 })
+					Havoc.rays(land, 34, 4, 6, hex("F3D9FF"), 1, 0.15)
 				end
 				Fx.addShake(0.85, at)
 				Fx.heroSound(heroId, "k4", at)
-				T.stop(focus, 0.12, 11)
+				T.stop(focus, 0.14, 13)
 			end)
 		end)
 	end

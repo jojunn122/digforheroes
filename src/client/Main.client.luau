@@ -1659,6 +1659,17 @@ local function checkGate(root)
 end
 
 local slow = 0
+-- камера Roblox каждый кадр считает новый взгляд от прошлого. Поэтому тряску и отъезд удара перед ней снимаем: иначе они бы копились и уводили взгляд игрока
+local clean
+pcall(function()
+	RunService:BindToRenderStep("CleanCamera", Enum.RenderPriority.Camera.Value - 1, function()
+		local cam = workspace.CurrentCamera
+		if clean and cam and cam.CameraType ~= Enum.CameraType.Scriptable then
+			cam.CFrame = clean
+		end
+		clean, Fx.Cine.clean = nil, nil
+	end)
+end)
 local FALL = 190 -- быстрее не падаем, студов в секунду
 RunService.RenderStepped:Connect(function(dt)
 	local cam = workspace.CurrentCamera
@@ -1686,7 +1697,9 @@ RunService.RenderStepped:Connect(function(dt)
 	-- солнце, тени, дымка и яркость экрана: по глубине и по тому, как ярко сейчас бьют
 	Fx.Day.step(root and not dungeon and Config.SurfaceY + 3 - root.Position.Y or 0, lamp, Fx.glow)
 	if shake then
-		cam.CFrame *= shake
+		clean = cam.CFrame
+		Fx.Cine.clean = clean
+		cam.CFrame = clean * shake
 	end
 	if not state then
 		return
