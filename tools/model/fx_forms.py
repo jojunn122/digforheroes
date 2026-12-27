@@ -3340,30 +3340,6 @@ gyre("gyre1", 21, 0.8, 7, 0.1, 0.16)
 gyre("gyre2", 22, 0.62, 5, 0.06, 0.24)
 
 
-# ------------------------------------------------------------- БУР: три лопасти закручены в конус, остриё в -Z (длина 1), у основания радиус 1
-def auger(name, k, turns, seed):
-    rnd = random.Random(seed)
-    tris, seg = [], []
-    for b in range(k):
-        a0, rows, last = TAU * b / k, [], None
-        for i in range(27):
-            u = i / 26
-            r, a = (1 - u) ** 0.8 + 0.004, a0 + turns * TAU * u ** 0.85
-            w = 0.34 * r * min(1, u / 0.18 + 0.02) + 0.004                   # в основании лопасть сходит на нет
-            c, s = cos(a), sin(a)
-            c2, s2 = cos(a - 0.5), sin(a - 0.5)
-            rows.append([(c * r, s * r, -u), (c * (r - w * 0.5) + c2 * 0.02 * r, s * (r - w * 0.5) + s2 * 0.02 * r, -u + 0.05 * r), (c2 * (r - w), s2 * (r - w), -u + 0.09 * r), (c * (r - w * 0.5), s * (r - w * 0.5), -u - 0.02 * r)])
-            if i % 5 == 0:
-                if last:
-                    seg.append((*last, c * r, s * r, -u, 0.2 * r + 0.03, 0.05))
-                last = (c * r, s * r, -u)
-        tris += skin(rows)
-    add(name, tris, simple=seg)
-
-
-auger("auger1", 3, 0.85, 1)
-
-
 # ------------------------------------------------------------- ДУША: язык тёмного пламени снизу вверх (высота 1, ширина около 0.5), кончик закручен
 def soul(name, seed, hook):
     rnd = random.Random(seed)
@@ -3444,3 +3420,109 @@ chasm(2, 15)
 
 
 flush("FxHavocMesh", "звенья разлома", paints={"One": PAINTS["One"]})
+
+# ============================================================= ПАДАЮЩАЯ ЗВЕЗДА (Comet Fang у Tazo): клинки с дом, вспышка-звезда, оболочка кометы
+# ------------------------------------------------------------- НЕБЕСНЫЙ КЛИНОК: катана вдоль -Z от 0 (навершие) до -1 (остриё), лезвием к -Y, изогнута. Толще настоящей: её смотрят издалека
+# skyblade: тело клинка, skyedge: горящая кромка с волной закалки и блик по спинке, skyhilt: рукоять с ромбами и гарда
+def skyblade():
+    n, start = 22, 0.23
+    bend = lambda u: 0.05 * sin(PI * u) - 0.03 * u
+    rows, edge, spine = [], [], []
+    for i in range(n + 1):
+        u = i / n
+        z = -(start + (1 - start) * u)
+        tip = max(0.0, (u - 0.86) / 0.14)
+        w = 0.043 * (1 - 0.18 * u)
+        c = bend(u)
+        up, low = c + w, c - w + 2 * w * tip ** 1.5 * 0.98    # остриё: кромка поднимается к спинке
+        th = 0.014 * (1 - 0.35 * u) * (1 - 0.8 * tip)
+        ridge = low + (up - low) * 0.62
+        rows.append([(-th, ridge, z), (0, low, z), (th, ridge, z), (th * 0.7, up, z), (-th * 0.7, up, z)])
+        wave = low + (up - low) * (0.3 + 0.1 * sin(u * 34) + 0.05 * sin(u * 71))
+        t2 = th * 0.78 + 0.0022
+        edge.append([(-t2, wave, z), (0, low - 0.009, z), (t2, wave, z)])
+        spine.append([(-th * 0.7 - 0.002, up - 0.006, z), (th * 0.7 + 0.002, up - 0.006, z), (0, up + 0.006, z)])
+    seg = lambda w, dy: [(0, bend(i / 4) + dy, -(start + (1 - start) * i / 4), 0, bend((i + 1) / 4) + dy, -(start + (1 - start) * (i + 1) / 4), 0.024, w) for i in range(4)]
+    add("skyblade1", skin(rows), simple=seg(0.075, 0))
+    add("skyedge1", skin(edge) + skin(spine), simple=seg(0.022, -0.045))
+    tris, m = [], 10
+    grip = [[(cos(TAU * j / 6) * 0.015, sin(TAU * j / 6) * 0.022, -z) for j in range(6)] for z in (0, 0.012, 0.2, 0.225)]
+    tris += skin(grip)
+    for i in range(m):                                                       # обмотка ромбами
+        z = -(0.018 + 0.18 * (i + 0.5) / m)
+        tris += skin([[(cos(TAU * j / 6) * 0.0185 * f, sin(TAU * j / 6) * 0.026 * f, z + dz) for j in range(6)] for dz, f in ((0.006, 0.8), (0, 1), (-0.006, 0.8))])
+    k = 16                                                                  # гарда волной
+    ring = lambda z, f: [(cos(TAU * j / k) * f * (0.05 + 0.006 * cos(TAU * j / k * 4)), sin(TAU * j / k) * f * (0.066 + 0.008 * cos(TAU * j / k * 4)), z) for j in range(k)]
+    tris += skin([ring(-0.212, 0.9), ring(-0.219, 1.0), ring(-0.229, 1.0), ring(-0.236, 0.85)])
+    add("skyhilt1", tris, simple=[(0, 0, 0, 0, 0, -0.23, 0.035, 0.05), (0, 0, -0.21, 0, 0, -0.24, 0.1, 0.13)])
+
+
+skyblade()
+
+
+# ------------------------------------------------------------- ВСПЫШКА-ЗВЕЗДА: плоская, лицом к +-Z, радиус 1. Четыре длинных луча, между ними короткие вразнобой
+def nova(name, seed, n, fat, low):
+    rnd = random.Random(seed)
+    pts, seg = [], []
+    for i in range(n):
+        a = TAU * i / n + PI / 2
+        long = 1.0 if i % (n // 4) == 0 else 0.62 if i % (n // 8) == 0 else rnd.uniform(low, 0.46)
+        r0 = 0.16 + rnd.uniform(-0.02, 0.02)
+        h = PI / n
+        pts.append((cos(a) * long, sin(a) * long, 0))
+        pts.append((cos(a + h) * r0, sin(a + h) * r0, 0))
+        if i % 2 == 0:
+            seg.append((0, 0, 0, cos(a) * long * 0.9, sin(a) * long * 0.9, 0, 0.09, 0.04))
+    tris = []
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        tris += [((0, 0, fat), a, b), ((0, 0, -fat), b, a)]
+    add(name, tris, simple=seg)
+
+
+nova("nova1", 3, 24, 0.07, 0.2)
+nova("nova2", 8, 16, 0.09, 0.26)
+
+
+# ------------------------------------------------------------- КОМЕТА: летит в -Z, нос у -0.3, хвост до +1.2, радиус около 0.5. comet: рваные языки, закручены вокруг тела. cometcore: горячая капля внутри
+def comet(name, k, seed, twist):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    prof = lambda z: 0.5 * max(0.02, min(1, (z + 0.3) / 0.34)) ** 0.55 * (1 - 0.5 * max(0, z - 0.1) / 1.1)
+    for i in range(k):
+        a0, tail = TAU * (i + rnd.uniform(-0.22, 0.22)) / k, rnd.uniform(0.62, 1.2)
+        wide = rnd.uniform(0.055, 0.1) * (1.25 if i % 3 == 0 else 0.8)
+        out = rnd.uniform(0.7, 1.16)
+        rows, n = [], 15
+        for j in range(n + 1):
+            q = j / n
+            z = -0.3 + (tail + 0.3) * q
+            a = a0 + twist * q ** 1.2 + 0.1 * sin(q * 9 + i)
+            r = prof(z) * out
+            w = wide * (sin(PI * min(1, 0.5 * q / 0.3)) if q < 0.3 else (1 - (q - 0.3) / 0.7) ** 0.85) + 0.002
+            c, s = cos(a), sin(a)
+            t = 0.028 * min(1, w / 0.08)
+            x, y = -s * w, c * w
+            rows.append([(c * r - x, s * r - y, z), (c * (r + t), s * (r + t), z), (c * r + x, s * r + y, z), (c * (r - t), s * (r - t), z)])
+        tris += skin(rows)
+        if i % 2 == 0:
+            for q0, q1 in ((0.12, 0.5), (0.5, 0.95)):
+                p = []
+                for q in (q0, q1):
+                    z = -0.3 + (tail + 0.3) * q
+                    a = a0 + twist * q ** 1.2
+                    p += [cos(a) * prof(z), sin(a) * prof(z), z]
+                seg.append((*p, wide * 1.4 * (1.2 - q0), 0.06))
+    add(name, tris, simple=seg)
+
+
+comet("comet1", 20, 4, 1.3)
+comet("comet2", 14, 12, 1.9)
+rows = []
+for j in range(17):
+    q = j / 16
+    z = -0.26 + 1.16 * q
+    r = 0.36 * min(1, (q + 0.004) / 0.24) ** 0.5 * max(0, 1 - max(0, q - 0.18) / 0.82) ** 1.15 + 0.002
+    rows.append([(cos(TAU * i / 14 + q) * r * (1 + 0.12 * sin(3 * TAU * i / 14 + q * 4)), sin(TAU * i / 14 + q) * r * (1 + 0.12 * sin(3 * TAU * i / 14 + q * 4)), z) for i in range(14)])
+add("cometcore1", skin(rows), simple=[(0, 0, -0.26, 0, 0, 0.3, 0.6, 0.6), (0, 0, 0.3, 0, 0, 0.85, 0.3, 0.3)])
+flush("FxCometMesh", "Comet Fang у Tazo: небесные клинки, вспышка-звезда, оболочка кометы")

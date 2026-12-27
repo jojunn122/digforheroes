@@ -16,8 +16,8 @@ return function(Fx, part, tween, Blade, T)
 	local Havoc = T.Havoc
 	local WHITE, INK, SOOT = hex("FFFFFF"), hex("07100C"), hex("22332B")
 	local GREEN, PALE, ASH = hex("3FD02C"), hex("C9F7CF"), hex("A9C4B4")
-	local MIST = hex("E9FBF0") -- смерч: светлый, чтобы чёрный дракон на нём читался
-	local FAR, TILT = 21, 14 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
+	local MIST = hex("8FD8BC") -- смерч тёмный, а дракон на нём светится
+	local FAR, TILT = 15, 17 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
 	local kind = Creature.load("WyrmMesh")
 	local WINDWAY = -1 -- куда крутит ветер: угол убывает. Смерч, глыбы, пыль и дракон идут в одну сторону
 
@@ -31,13 +31,24 @@ return function(Fx, part, tween, Blade, T)
 		local last = w + Shapes.WyrmBite
 		local down = c.d.Y < -0.7
 		if c.focus then
-			Cine.night(0.62, last + 0.7, hex("0A2A1C"), 1.3)
+			Cine.night(down and 0.7 or 0.9, last + 0.8, hex("02140F"), 1.2)
 		end
 		T.away(c, down and 11 or FAR, last + 0.75, down and 0 or TILT)
 		-- земля вокруг него рвётся вверх, глыбы ходят по кругу, на взмахе их уносит к цели
-		Havoc.lift(c.stand.Position, 4.5, 13, 18, { till = w + 0.04, from = w * 0.1, high = 8, size = 2, live = live, tint = SOOT, orbit = 3.4, go = function(_, out)
+		Havoc.lift(c.stand.Position, 4.5, 13, 9, { till = w + 0.04, from = w * 0.1, high = 8, size = 2, live = live, tint = hex("3E6A58"), orbit = 3.4, go = function(_, out)
 			return flat(c.d) * rng:NextNumber(24, 46) + V(out.Z, 0, -out.X) * 16 + UP * rng:NextNumber(14, 34)
 		end })
+		-- живой свет едет с ним: ночью героя видно всё время
+		if Fx.Swell then
+			Fx.Swell.lamp(last + 0.8, 24, hex("F2FFE8"), function(t)
+				local p = not rig.dead and T.heart(rig)
+				local cam = workspace.CurrentCamera
+				if not p or not cam then
+					return nil
+				end
+				return p + (cam.CFrame.Position - p).Unit * 5 + UP * 2.5, 2.4 * ss(0, w * 0.6, t) * (1 - ss(last + 0.5, last + 0.8, t))
+			end)
+		end
 		when(w * 0.45, function()
 			local g = live() and kit.ground(c.stand.Position, 12)
 			if g then
@@ -52,7 +63,7 @@ return function(Fx, part, tween, Blade, T)
 				if g and not down then
 					Havoc.gash(g + flat(c.d) * 3, c.d, 16, 2.2, { glow = GREEN, fly = 0.1, life = 2, tall = 3 })
 				end
-				Havoc.dust(c.stand.Position, 2, 13, 8, { size = 3.4, life = 0.7, tint = PALE })
+				Havoc.dust(c.stand.Position, 2, 13, 5, { size = 2.8, life = 0.6, tint = PALE })
 			end
 		end)
 		local list = { hold(Forms.take("gyre1", PALE, NEON, 0)), hold(Forms.take("gyre2", WHITE, NEON, 0)), hold(Forms.take("gyre1", SOOT, SMOOTH, 0)), not LOW and hold(Forms.take("gyre2", GREEN, NEON, 0)) or nil }
@@ -199,7 +210,7 @@ return function(Fx, part, tween, Blade, T)
 		end
 		-- живой смерч; nil: рисуем ярусами
 		local gale = Fx.Wind.twister({
-			dir = WINDWAY, bend = R * (under and 0.06 or 0.6), body = SOOT:Lerp(MIST, 0.62), band = MIST, tr = 0.05, seed = rng:NextNumber(0, 20),
+			dir = WINDWAY, bend = R * (under and 0.06 or 0.6), body = SOOT:Lerp(MIST, 0.44), band = MIST, tr = 0.05, seed = rng:NextNumber(0, 20),
 			wide = function(y)
 				return wide(y) * breath
 			end,
@@ -211,8 +222,8 @@ return function(Fx, part, tween, Blade, T)
 		})
 		for i = 1, gale and 0 or tiers do
 			local v = i % 2 + 1
-			local dim = (under and 0.55 or 0.66) + 0.34 * (i / tiers) -- смерч светлее дракона: чёрное на сером читается
-			walls[i] = { body = hold(Forms.take("spireout" .. v, SOOT:Lerp(MIST, dim), SMOOTH, 0)), edge = hold(Forms.take("spireoutedge" .. v, i % 2 == 0 and PALE or ASH:Lerp(WHITE, 0.4), NEON, 0)) }
+			local dim = 0.12 + 0.3 * (i / tiers) -- смерч темнее дракона и светлеет к тучам
+			walls[i] = { body = hold(Forms.take("spireout" .. v, SOOT:Lerp(MIST, dim), SMOOTH, 0)), edge = hold(Forms.take("spireoutedge" .. v, i % 2 == 0 and PALE or hex("63E88F"), NEON, 0)) }
 			if i > tiers - 2 then
 				walls[i].back = hold(Forms.take("spirein" .. v, SOOT:Lerp(MIST, dim * 0.62), SMOOTH, 0))
 			end
@@ -232,11 +243,11 @@ return function(Fx, part, tween, Blade, T)
 		end
 		-- глыбы с домик ходят по кругу внутри ветра и медленно поднимаются
 		local orbit = {}
-		for i = 1, (under or Havoc.poor()) and 0 or LOW and 5 or 13 do
+		for i = 1, (under or Havoc.poor()) and 0 or LOW and 4 or 8 do
 			local color, mat = kit.stuff(at)
 			local h = hold(Forms.take("cobble" .. i % 3 + 1, color:Lerp(SOOT, rng:NextNumber(0.1, 0.4)), mat, 0))
 			table.insert(list, h)
-			orbit[i] = { h = h, y = i / (LOW and 5 or 13), a = i * 2.4, w = rng:NextNumber(3.2, 5), s = rng:NextNumber(1.1, 3.3) * size, axis = rng:NextUnitVector(), far = rng:NextNumber(1.25, 1.7) }
+			orbit[i] = { h = h, y = i / (LOW and 4 or 8), a = i * 2.4, w = rng:NextNumber(3.2, 5), s = rng:NextNumber(1.1, 3.3) * size, axis = rng:NextUnitVector(), far = rng:NextNumber(1.25, 1.7) }
 		end
 		if gale then
 			table.insert(list, gale)
@@ -245,7 +256,7 @@ return function(Fx, part, tween, Blade, T)
 		-- ТУЧИ: воронка над смерчем, на укусе её рвёт в стороны
 		local cloudy = not under and Havoc.vault(at - toHero * R * 1.2, R * 4.4, math.min(sky, HS * 0.96), { life = bite + 1.1, open = bite + 0.02, live = function()
 			return not (rig and rig.dead)
-		end, dark = hex("1E2B25"), mid = hex("54705F"), lit = GREEN, spin = 1.1 * WINDWAY, size = R * 2.5 })
+		end, dark = hex("06130F"), mid = hex("2C6A52"), lit = GREEN, spin = 1.1 * WINDWAY, size = R * 2.5 })
 		Forms.act(bite + 0.34, list, function(t, _, dt)
 			if rig and rig.dead and t < bite then
 				return true
@@ -309,8 +320,8 @@ return function(Fx, part, tween, Blade, T)
 			end
 			-- камни и пыль засасывает по кругу вверх
 			rocks += dt
-			while rocks > (LOW and 0.09 or 0.035) do
-				rocks -= LOW and 0.09 or 0.035
+			while rocks > (LOW and 0.12 or 0.06) do
+				rocks -= LOW and 0.12 or 0.06
 				local q = rng:NextNumber(0, TAU)
 				local o = V(math.cos(q), 0, math.sin(q))
 				local from = V(at.X, low + 0.4, at.Z) + o * R * rng:NextNumber(0.5, 0.95)
@@ -319,7 +330,7 @@ return function(Fx, part, tween, Blade, T)
 				Forms.fling("cobble" .. rng:NextInteger(1, 3), from, V(o.Z, 0, -o.X) * rng:NextNumber(13, 22) - o * 8 + UP * rng:NextNumber(24, 48) * (near and 0.35 or 1), rng:NextNumber(0.5, 1.7) * (near and 0.4 or 1), color:Lerp(WHITE, 0.06), { mat = mat, g = 12, life = rng:NextNumber(0.6, 1) })
 			end
 			soot += dt
-			if soot > (LOW and 0.16 or 0.07) then
+			if soot > (LOW and 0.2 or 0.12) then
 				soot = 0
 				local q = rng:NextNumber(0, TAU)
 				local o = V(math.cos(q), 0, math.sin(q))
@@ -341,11 +352,11 @@ return function(Fx, part, tween, Blade, T)
 				end
 				if k == 1 then
 					Fx.heroSound(heroId, "h3", at)
-					T.debris(at, -toHero, 20, 32, under and 1 or 2)
+					T.debris(at, -toHero, 10, 32, under and 1 or 1.6)
 					Light.ripple(CF(at + UP * 0.6), 1, R * (under and 1.1 or 2), 1.1, PALE, 0.45, { bright = 1.4 })
 					if not under then
 						Havoc.ring(at, R * 0.95, 14, { tall = 5 * size, life = bite, lean = 0.7 })
-						Havoc.dust(at, R * 0.5, R * 2.6, 12, { size = 6 * size, life = 1, tint = PALE })
+						Havoc.dust(at, R * 0.5, R * 2.6, 7, { size = 4.4 * size, life = 0.8, tint = PALE })
 						Havoc.wave(at, 4, 3.4 * size, 50, rig)
 					end
 					kit.light(at + UP * 3, GREEN, 34, 3, 0.5)
@@ -421,6 +432,13 @@ return function(Fx, part, tween, Blade, T)
 		for i, on in LOW and { math.floor(n * 0.2) } or { math.floor(n * 0.17), math.floor(n * 0.52) } do
 			legs[i] = { at = on, c = Creature.new(kind, { armL = true, armR = true }) }
 		end
+		-- лампа у морды: чешуя ночью не чёрная, свет едет вместе с головой, пока она не ушла в смерч
+		local headAt
+		if Fx.Swell then
+			Fx.Swell.lamp(tIn + 0.1, 46, hex("C8FFD8"), function(t)
+				return headAt and headAt + toHero * 2.6 * k + UP * 0.4 * k or at, 4 * ss(START, 0.5, t) * (1 - ss(tIn - 0.05, tIn + 0.1, t))
+			end)
+		end
 		local J, ups, seen = {}, {}, false
 		local function kill()
 			Creature.drop(head)
@@ -484,6 +502,7 @@ return function(Fx, part, tween, Blade, T)
 				spine[i] = ride(s - 0.5 * k - (i - 0.4) * gap, i / (n + 1))
 			end
 			local p = spine[0]
+			headAt = p
 			local dir = (ride(s + 0.6 * k, 0) - p)
 			dir = dir.Magnitude > 1e-3 and dir.Unit or UP
 			-- рёв на лету: пасть раскрылась, морда повернулась к герою, а скорость та же
@@ -522,7 +541,7 @@ return function(Fx, part, tween, Blade, T)
 				local eye2 = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye
 				local back = (p - eye2).Unit
 				local on = ss(0.3, roar, t) * (1 - ss(tIn - 0.05, tIn + 0.06, t)) * (0.75 + 0.25 * roaring)
-				Light.show(aura[1], p + back * 1.6 * k, (9 + 4 * roaring) * k, GREEN, 1 - 0.8 * on)
+				Light.show(aura[1], p + back * 1.6 * k, (11 + 5 * roaring) * k, GREEN, 1 - 0.85 * on)
 				if aura[2] then
 					Light.show(aura[2], p + back * 1.4 * k, (5 + 3 * roaring) * k, PALE, 1 - 0.6 * on * roaring)
 				end
@@ -602,12 +621,29 @@ return function(Fx, part, tween, Blade, T)
 			local p = where(along(roar + 0.02))
 			local lookAt = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye + UP * 4
 			local aim = (lookAt - p).Unit
-			for i = 1, LOW and 3 or 5 do
-				Light.ripple(CFrame.lookAt(p + aim * (1.2 + 0.3 * i) * k, p + aim * 40) * ANG(PI / 2, 0, 0), 1, (2.4 + 1.5 * i) * k, 0.6, i % 2 == 0 and GREEN or PALE, 0.34, { bright = 1.5, wait = (i - 1) * 0.05 })
+			for i = 1, LOW and 2 or 3 do
+				Light.ripple(CFrame.lookAt(p + aim * (0.6 + 0.3 * i) * k, p + aim * 40) * ANG(PI / 2, 0, 0), 1, (2 + 1.1 * i) * k, 0.5, i % 2 == 0 and GREEN or PALE, 0.28, { bright = 1.5, wait = (i - 1) * 0.06 })
 			end
 			Forms.glint(p + aim * 2 * k, 5 * k, PALE, 0.2)
+			-- за мордой вспыхивает зелёная звезда, из пасти бьёт свет
+			local star, maw = { hold(Forms.take("nova1", GREEN, NEON, 0)), hold(Forms.take("nova2", PALE, NEON, 0)) }, Light.board("glow", { bright = 1.6 })
+			table.insert(star, maw)
+			Forms.act(0.46, star, function(t, u)
+				if gone then
+					return true
+				end
+				local e = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or eye
+				local mid = headAt or p
+				local on = Forms.over(ss(0, 0.1, t)) * (1 - ss(0.55, 1, u))
+				local back = (mid - e).Unit
+				for i = 1, 2 do
+					local r1 = (i == 1 and 6.4 or 4) * k * on * (1 + 0.05 * math.sin(t * 50 + i)) + 0.01
+					Forms.put(star[i], CFrame.lookAt(mid + back * (1.1 - 0.3 * i) * k, e) * ANG(0, 0, (i == 1 and 0.5 or -0.8) * t + i), V(r1, r1, r1 * 0.3))
+				end
+				Light.show(maw, mid - back * 1.5 * k - UP * 0.6 * k, 3.4 * k * on, PALE, 0.35)
+			end)
 			kit.light(p + aim * 5, GREEN, 60, 7, 0.5)
-			for i = 1, cloudy and (LOW and 2 or 5) or 0 do -- на рёв бьют сразу несколько молний
+			for i = 1, cloudy and (LOW and 2 or 6) or 0 do -- на рёв бьют сразу несколько молний
 				local o = (side * (i % 2 * 2 - 1) * rng:NextNumber(0.6, 1) - toHero * rng:NextNumber(0.1, 1)).Unit
 				local hit = kit.ground(V(at.X, low + 5, at.Z) + o * R * rng:NextNumber(1.8, 3), 26)
 				if hit then
@@ -629,7 +665,7 @@ return function(Fx, part, tween, Blade, T)
 			end
 			local g = kit.ground(V(axis.X, low + 4, axis.Z), 24) or V(axis.X, low, axis.Z)
 			local p = g + UP * 1.5
-			local big = under and 1 or 1.75 -- под ногами героя всё меньше: он стоит в середине
+			local big = under and 1 or 2.1 -- под ногами героя всё меньше: он стоит в середине
 			Light.flare(p + UP * 2, (under and 15 or 30) * size, WHITE, 0.26, { long = 1.8 })
 			Light.ripple(CF(g + UP * 0.8), 2, R * 1.7 * big, 1.7, WHITE, 0.46, { bright = 1.8 })
 			Light.ripple(CF(g + UP * 0.6), 1, R * 1.25 * big, 2.2, GREEN, 0.55, { bright = 1.4, wait = 0.05 })
@@ -654,7 +690,7 @@ return function(Fx, part, tween, Blade, T)
 				T.brush(g + o * R * 0.45 + dir * tallness * 0.5, dir, toHero, tallness * 0.62, 1.6 * size * big, { color = i % 3 == 0 and WHITE or i % 3 == 1 and GREEN or PALE, dark = INK, life = 0.46 + 0.1 * (i % 2), draw = 0.05, small = true })
 			end
 			T.spray(p, toHero, side, under and 26 or 40, under and 70 or 110, { WHITE, GREEN, PALE }, { push = UP * 0.5, long = 1.2 * big })
-			T.debris(p, -toHero, under and 26 or 40, under and 36 or 52, under and 1 or 2.6)
+			T.debris(p, -toHero, under and 14 or 22, under and 36 or 52, under and 1 or 2)
 			Forms.cracks(g, 10, R * 1.3, 2.2, INK, GREEN)
 			if under then
 				Havoc.ring(g, R * 0.75, 9, { tall = 3, life = 1.4 })
@@ -670,9 +706,29 @@ return function(Fx, part, tween, Blade, T)
 					local o = V(math.cos(q), 0, math.sin(q))
 					Havoc.gash(g + o * R * 0.5, o, R * (o:Dot(toHero) > 0.5 and 1.1 or 2.3), 2.8 * size, { glow = GREEN, fly = 0.16, life = 2.2, tall = i % 2 == 0 and 3.6 * size or 0 })
 				end
-				Havoc.dust(g, R * 0.5, R * 4, 24, { size = 11 * size, life = 1.4, tint = PALE, up = 4, bare = torn })
+				Havoc.dust(g, R * 0.5, R * 4.4, 13, { size = 7 * size, life = 1.1, tint = PALE, up = 3, bare = torn })
 				Havoc.wave(g, 6, 6.2 * size, 70, rig)
+				-- ветер дракона выходит обратно: кольца разрезов бегут по столбу вверх, до самых туч
+				for i = 1, LOW and 2 or 5 do
+					local h = hold(Forms.take(i % 2 == 0 and "gyre2" or "gyre1", i % 3 == 0 and WHITE or i % 2 == 0 and PALE or GREEN, NEON, 0))
+					local q = rng:NextNumber(0, TAU)
+					Forms.act(0.62, { h }, function(t, u)
+						local r = R * (0.7 + 0.22 * i) * (0.5 + 1.1 * u)
+						Forms.put(h, CF(g + UP * (HS * 0.9 * (1 - (1 - u) ^ 2) + i)) * ANG(0.1, q + t * 17, 0.06 * i), V(-r, r * 1.3 * (1 - ss(0.35, 1, u)) + 0.03, r))
+					end, 0.05 * (i - 1))
+				end
 				if cloudy then
+					for i = 1, LOW and 3 or 7 do -- из туч разом бьют молнии, кругом
+						local q = (i + rng:NextNumber(-0.2, 0.2)) / (LOW and 3 or 7) * TAU
+						local o = V(math.cos(q), 0, math.sin(q))
+						local hit = o:Dot(toHero) < 0.5 and kit.ground(g + o * R * rng:NextNumber(2.2, 3.4) + UP * 5, 26)
+						if hit then
+							Forms.bolt(hit + o * 5 + UP * HS * 0.95, hit, { w = 5 * size, color = GREEN, life = 0.3, wait = 0.035 * i })
+							when(0.035 * i, function()
+								Light.flare(hit + UP, 9 * size, PALE, 0.2)
+							end)
+						end
+					end
 					Havoc.rays(g, HS, 5, 6 * size, hex("E6FFD2"), 1.1, 0.12)
 				end
 			end
