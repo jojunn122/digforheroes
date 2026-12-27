@@ -178,9 +178,9 @@ return function(Fx, kit, lib, Swell, Rift)
 			for i = 1, LOW and 7 or 18 do
 				threads[i] = { h = put(Light.line("solid", { bright = 1.5, n = LOW and 6 or 12 })), a = i * 2.4, y = i * 0.618 % 1, pace = 1.25 + 0.2 * (i % 3), long = 0.8 + 0.3 * (i % 4), w = 0.12 + 0.07 * (i % 3) }
 			end
-			-- клубы пыли у ножки
+			-- рваная пыль у ножки: бежит по кругу за ветром
 			for i = 1, LOW and 5 or 9 do
-				puffs[i] = { h = put(hold("cloud" .. i % 2 + 1, Swell.shade(color):Lerp(WHITE, 0.3 + 0.12 * (i % 3)), SMOOTH, 0.12)), a = i * TAU / (LOW and 5 or 9), n = i * 0.618 % 1, w = rng:NextNumber(0, TAU) }
+				puffs[i] = { h = put(hold("wisp" .. i % 4 + 1, Swell.shade(color):Lerp(WHITE, 0.3 + 0.12 * (i % 3)), SMOOTH, 0.12)), a = i * TAU / (LOW and 5 or 9), n = i * 0.618 % 1, w = rng:NextNumber(0, TAU) }
 			end
 			-- струи по земле: ветер издалека тянет к торнадо
 			for i = 1, LOW and 5 or 14 do
@@ -226,6 +226,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		-------------------------------------------------------------------------
 		-- КАЖДЫЙ КАДР
 		local loop, beat, look, gone = nil, 0, 0, false
+		local gale, puff1 = nil, 1 -- живые ленты ветра (Wind)
 		local burst -- когда лопнул
 		local function finish()
 			gone = true
@@ -343,13 +344,32 @@ return function(Fx, kit, lib, Swell, Rift)
 					Forms.fade(e.edge, math.clamp(1 - seen * (0.6 + 0.4 * pulse), 0, 1))
 				end
 			end
-			-- ПЫЛЬ У НОЖКИ: клубы катятся по кругу, раздуваются от каждого удара. Перед героем они ему по щиколотку
+			-- ЖИВЫЕ ЛЕНТЫ поверх стены: бегут вверх каждая со своей скоростью, снизу ветер стягивается к ножке. Перед героем их нет
+			if gale == nil then
+				gale = Fx.Wind.twister({ bare = true, dir = -1, band = SKY:Lerp(WHITE, 0.45), wide = function(h)
+					return wideAt(h) * puff1 * 1.05
+				end, axis = function(h)
+					return swayAt(h) + V(0, lift * ss(0, 0.25, h), 0)
+				end, clear = function(x, z, h)
+					return 1 - ss(-0.1, 0.4, x * lens.X + z * lens.Z) * (1 - ss(front - 0.1, front + 0.04, h))
+				end }) or false
+				if gale then
+					table.insert(list, gale)
+				end
+			end
+			if gale then
+				puff1 = puff
+				gale.step(dt, g + V(0, 0.2, 0), tallNow(), 1, math.clamp(bye * 1.8, 0, 1))
+			end
+			-- ПЫЛЬ У НОЖКИ: пряди летят по кругу, раздуваются от каждого удара. Перед героем они ему по щиколотку
 			for _, e in puffs do
 				local d = round(e.a + turn * (0.5 + 0.12 * e.n))
 				local face = ss(0.05, 0.75, d:Dot(lens))
 				local z = (2.6 + 2.2 * e.n + 1.1 * pulse + 0.5 * math.sin(u * 5 + e.w)) * one * pow * (1 - 0.72 * face) * (1 - ss(0, 0.5, bye)) + 0.01
 				local r = math.min(wideAt(0) + (1.6 + 1.6 * e.n) * one + 9 * out3(bye), room[math.floor((e.a + turn * (0.5 + 0.12 * e.n)) / TAU * 8 + 0.5) % 8] or 99)
-				Forms.put(e.h, CF(g + d * r + V(0, 0.28 * z, 0)) * ANG(0, e.w + turn * 0.9, 0), V(z * 1.25, z * 0.8, z * 1.25))
+				-- прядь летит вдоль круга, широкой стороной наружу, хвост чуть приподнят
+				local go = (V(-math.cos(e.a + turn * (0.5 + 0.12 * e.n)), 0.16, math.sin(e.a + turn * (0.5 + 0.12 * e.n)))).Unit
+				Forms.put(e.h, CFrame.fromMatrix(g + d * r + V(0, 0.42 * z, 0), go:Cross(d).Unit, go), V(z * 1.2, z * 2.6, z * 1.2))
 			end
 			-- СТРУИ ПО ЗЕМЛЕ: закручиваются к основанию и гаснут у него
 			for _, e in streams do

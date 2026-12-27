@@ -457,6 +457,13 @@ return function(Fx, part, tween, Blade)
 	-- ОБЩИЕ ПРИЁМЫ
 	-- картинки под формами: вспышка, дым, кольцо и трещины на земле
 	local function picBoom(g, R, k)
+		-- землю рвёт вверх, а огонь уходит языками. Круглых клубов нет
+		Fx.Wind.blast({ at = g, r = R * 0.95, high = 1.35, soil = hex("6B4630"), pale = hex("E0924E"), life = 1.1, haze = 0.6 })
+		for i = 1, LOW and 3 or 9 do
+			local a = i * 2.4
+			local o = V(math.cos(a), 0, math.sin(a))
+			Forms.puff(g + o * R * 0.35 + V(0, 0.8, 0), o * rng:NextNumber(12, 24) * k + V(0, rng:NextNumber(8, 20) * k, 0), rng:NextNumber(0.4, 0.62) * R, i % 3 == 0 and hex("FFD25A") or hex("FF7A1E"), { life = rng:NextNumber(0.34, 0.55), up = 6, mat = NEON })
+		end
 		if not Sprites.ready() then
 			for i = 1, LOW and 2 or 5 do
 				local a = i / 5 * TAU
@@ -466,7 +473,6 @@ return function(Fx, part, tween, Blade)
 		end
 		local up = V(0, R * 0.45, 0)
 		Sprites.emit(g + up, 1, "flare", { size = R * 2.4, from = 0.4, life = 0.12, tilt = 180, glow = 1, z = 3 })
-		Sprites.emit(g + up * 0.7, LOW and 1 or 3, "burst", { size = R * 0.9, life = 0.5, speed = 26 * k, up = 6, tilt = 180, spin = 40, glow = 0.25, z = 1 })
 		Sprites.emit(g + up * 0.5, LOW and 2 or 4, "smoke", { color = SMOKE, size = R * 1.1, from = 0.5, life = 1.3, speed = 20 * k, up = 5, tr = 0.2, tilt = 180, spin = 30, lit = 0.6 })
 		Sprites.ground("cracks", g, { r0 = R * 0.5, r1 = R * 1.55, grow = 0.14, hold = 1.6, fade = 1.4, lift = 0.1, glow = 1.6 })
 		Sprites.ground("ring", g, { r0 = R * 0.3, r1 = R * 1.9, grow = 0.5, hold = 0.14, fade = 0.36, lift = 0.2, glow = 2 })

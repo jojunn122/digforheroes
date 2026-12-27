@@ -289,6 +289,9 @@ return function(Fx, part, tween, Blade)
 		Forms.glint(to + V(0, 1.2, 0), last and 15 or 8, FOAM, last and 0.2 or 0.13)
 		kit.light(to + V(0, 2, 0), GOLD, last and 46 or 26, last and 9 or 6, 0.3)
 		mark(to, r * 0.8, SCORCH, 0.2, 1.8)
+		if last then
+			Fx.Wind.blast({ at = to, r = r * 1.1, high = 1.2, soil = color:Lerp(hex("4A3E68"), 0.4), pale = hex("C9BCE8"), life = 1, haze = 0.5 })
+		end
 		for q = 1, last and (LOW and 4 or 8) or LOW and 1 or 2 do
 			local a = q * 2.4 + i
 			Forms.puff(to + V(math.cos(a), 0.4, math.sin(a)) * r * 0.5, V(math.cos(a) * 12, 7, math.sin(a) * 12), rng:NextNumber(1.6, 2.8) * (last and 1.4 or 1), q % 2 == 0 and hex("5A4C78") or hex("8C7A5E"), { life = 0.6, tr = 0.1 })

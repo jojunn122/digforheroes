@@ -415,6 +415,59 @@ cloud("cloud2", 11)
 
 flush("FxFormsMesh", "полумесяцы, кристаллы, волны, осколки зеркала")
 
+
+# ------------------------------------------------------------- КЛОК ПЫЛИ: рваные пряди, загнуты ветром, летят по +Y (длина 1, середина в нуле). Вместо круглых клубов: владелец их забраковал
+def wisp(name, seed, hook, strands):
+    rnd = random.Random(seed)
+    n, pts, x, y = 40, [(0.0, 0.0)], 0.0, 0.0
+    for i in range(n):
+        u = i / n
+        a = 0.35 * sin(u * 4.4 + seed) - 0.25 + hook * u ** 2.6
+        x, y = x + sin(a) / n, y + cos(a) / n
+        pts.append((x, y))
+    lo, hi = min(q[1] for q in pts), max(q[1] for q in pts)
+    mx = (min(q[0] for q in pts) + max(q[0] for q in pts)) / 2
+    k = 1 / (hi - lo)
+    pts = [((q[0] - mx) * k, (q[1] - lo) * k - 0.5) for q in pts]
+
+    def spot(u):
+        f = max(0, min(n - 1e-6, u * n))
+        i = int(f)
+        a, b = pts[i], pts[i + 1]
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        return a[0] + (b[0] - a[0]) * (f - i), a[1] + (b[1] - a[1]) * (f - i), (b[1] - a[1]) / d, -(b[0] - a[0]) / d
+    tris, seg = [], []
+
+    def strand(u0, u1, off, w, z, m=13):
+        rows = []
+        for i in range(m + 1):
+            q = i / m
+            u = u0 + (u1 - u0) * q
+            px, py, nx, ny = spot(u)
+            o = off * (0.35 + 0.9 * u) + 0.02 * sin(q * 9 + seed + off * 40)
+            t = w * sin(PI * (0.03 + 0.94 * q ** 0.85)) ** 1.1 + 0.002
+            zz = z + 0.09 * sin(u * 5 + seed)
+            lit = 0.55 + 0.45 * u                                           # к голове светлее
+            c = lambda side, dz, shade: (px + nx * (o + side * t), py + ny * (o + side * t), zz + dz * t, shade)
+            rows.append([c(-1, 0, lit * 0.62), c(0, -0.42, lit * 0.85), c(1, 0, lit), c(0, 0.42, lit * 0.85)])
+        return skin(rows)
+    tris += strand(0, 1, 0, 0.12, 0)
+    for i in range(strands):
+        side = (-1) ** i
+        u0 = rnd.uniform(0, 0.35)
+        tris += strand(u0, min(1, u0 + rnd.uniform(0.4, 0.75)), side * rnd.uniform(0.13, 0.3), rnd.uniform(0.035, 0.08), rnd.uniform(-0.12, 0.12), 9)
+    for i in range(4):
+        a, b = spot(i / 4), spot((i + 1) / 4)
+        seg.append((a[0], a[1], 0, b[0], b[1], 0, 0.2 * sin(PI * (i + 0.7) / 4.6), 0.12))
+    add(name, tris, "Dust", seg)
+
+
+wisp("wisp1", 3, 3.6, 4)
+wisp("wisp2", 7, -3.2, 5)
+wisp("wisp3", 12, 1.2, 5)
+wisp("wisp4", 18, -1.0, 6)
+flush("FxWispMesh", "рваные клочья пыли, снега и дыма", paints={"Dust": ("FFFFFF", "8C857E")})
+
 # ------------------------------------------------------------- шарик: деление икосаэдра, push(точка на сфере) -> вершина
 def sphere(push, times):
     t = (1 + 5 ** 0.5) / 2

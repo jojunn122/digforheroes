@@ -710,6 +710,7 @@ return function(Fx, part, tween, Blade)
 				local w = r * (0.5 + 1.75 * (1 - (1 - q) ^ 2.6))
 				return CF(g + V(0, 0.2, 0)), V(w, 6 * (1 - 0.75 * q), w)
 			end })
+			Fx.Wind.blast({ at = g, r = r * 1.15, high = 1.5, soil = hex("7A5836"), pale = hex("D9B27A"), life = 1.3 })
 			for n = 1, LOW and 6 or 14 do
 				local a = n * 2.4
 				local o = V(math.cos(a), 0, math.sin(a))
@@ -723,7 +724,6 @@ return function(Fx, part, tween, Blade)
 			kit.light(g + V(0, 5, 0), FLAME, 60, 9, 0.5)
 			local S = Fx.Sprites
 			if S and S.ready({ "burst", "shock_white" }) then
-				S.emit(g + V(0, 3, 0), 1, "burst", { size = r * 3.2, from = 0.5, life = 0.35, glow = 1 })
 				S.ground("shock_white", g, { r0 = r * 0.5, r1 = r * 2.3, grow = 0.35, hold = 0.05, fade = 0.3, lift = 0.2, glow = 2 })
 			end
 			Fx.addShake(1.3, g)
