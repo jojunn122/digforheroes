@@ -7,7 +7,6 @@ local Worlds = require(script.Parent.Worlds)
 local B = {}
 
 -- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp: как далеко от себя),
--- trio: cuts: доли урона трёх нажатий, gap: сколько секунд ждать следующее. saw: finM: доля креста в конце,
 -- mult: урон в силах героя, cd: перезарядка в секундах
 B.HeroSkills = {
 	Bozzo = {
@@ -16,10 +15,13 @@ B.HeroSkills = {
 	},
 	-- Bozzo бьёт по площади, Tazo сильнее по одной линии и вплотную
 	Tazo = {
-		-- Count to Three. presses: сколько раз подряд можно нажать, gap: сколько секунд ждёт следующего нажатия,
-		-- cuts: доля урона каждого удара. Перезарядка идёт с первого нажатия
-		{ radius = 5, len = 34, mult = 4.6, cd = 5.5, presses = 3, gap = 2, cuts = { 0.28, 0.28, 0.44 } },
-		{ radius = 4, len = 20, mult = 6.4, cd = 9.5, finM = 0.4 }, -- Living Saw. finM: доля креста в конце
+		-- radius: полоса рывка, len: дальше не летит, dive: доля урона самого рывка, остальное крест, finR: радиус креста
+		{ radius = 3, len = 30, dive = 0.35, finR = 6.2, mult = 3.6, cd = 5.5 }, -- Crossfang Rush
+		{ radius = 4, len = 20, finM = 0.4, finR = 6, mult = 4.6, cd = 10 }, -- Gyre Breaker. finM: доля вихря, который сорвался в конце
+		-- radius: смерч, n: ударов ветра, pull: на сколько студов тянет мелкого моба за удар, lastM: доля укуса дракона против одного удара
+		{ radius = 7.5, len = 32, n = 6, pull = 1.2, lastM = 5, mult = 7, cd = 17 }, -- Wyrmspire
+		-- radius: половина длины разреза, cut: его толщина, finR: девятый удар, lastM: его доля против одного
+		{ radius = 7, len = 26, cut = 1.9, finR = 4.8, lastM = 7, mult = 11, cd = 30 }, -- Ninefold Wrath
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {

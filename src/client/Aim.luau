@@ -72,9 +72,9 @@ function Aim.armed()
 	return armed and armed.i, armed and armed.hero
 end
 
-function Aim.arm(i, hero, sk, color, folder, wait)
+function Aim.arm(i, hero, sk, color, folder)
 	Aim.drop()
-	armed = { i = i, hero = hero, sk = sk, till = os.clock() + (wait or WAIT), parts = {}, t = 0 }
+	armed = { i = i, hero = hero, sk = sk, till = os.clock() + WAIT, parts = {}, t = 0 }
 	local function p(shape, tr)
 		local q = Instance.new("Part")
 		q.Anchored, q.CanCollide, q.CanQuery, q.CanTouch, q.CastShadow = true, false, false, false, false

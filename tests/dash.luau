@@ -51,30 +51,6 @@ local damage0 = Mine.damage
 Mine.damage = function(self, c, d, out) hits += 1; return damage0(self, c, 0, out) end
 local home = root.CFrame.Position
 local target = home + V3.new(5, -3, -8)
--- 2а. СЧЁТ ДО ТРЁХ (Tazo, Q): три нажатия подряд без перезарядки, у каждого свой удар, четвёртое ждёт. Опоздал: счёт заново
-do
-	local i, sk = 1, H.ById.Tazo.skills[1]
-	local function press()
-		cast = nil
-		root.CFrame = CF.new(home)
-		C2S:FireServer("skill", i, target); E.step(0.05)
-		if not cast then E.step(0.05) end
-		return cast and cast.shapes[1].cut or 0
-	end
-	do
-		p.equipped = "Tazo"; run(8)
-		local seen = {}
-		for n = 1, 4 do seen[n] = press(); run(Sh.busy(sk.kind, cast and cast.shapes or { { t = 0.3, cut = 3 } }) - 0.05) end
-		check("Tazo 1 trio: three presses in a row are ONE TWO THREE, the fourth waits (" .. table.concat(seen, " ") .. ")", table.concat(seen, " ") == "1 2 3 0")
-		run(8)
-		local a = press(); run(sk.gap + 0.6); local b = press(); run(sk.cd); local c = press()
-		check(string.format("Tazo 1 trio: too late is no second hit, then the count starts over (%d %d %d)", a, b, c), a == 1 and b == 0 and c == 1)
-		local sum = 0; for _, m in sk.cuts do sum += m end
-		check("Tazo 1 trio: three cuts share one damage", math.abs(sum - 1) < 1e-6)
-		run(8)
-	end
-end
-
 for _, id in HEROES do
 	p.equipped = id; run(0.3)
 	for i, sk in H.ById[id].skills do
@@ -140,7 +116,7 @@ E.floorAt = function(q) return wall and q.Z < wall and 2000 or 990 end
 local Dash = E.req(C.Dash)(function() return {} end)
 local body = E.env.Instance.new("Part")
 local man = E.env.Instance.new("Humanoid")
-for _, v in { { "Tazo", 2, 14 }, { "Skarn", 1, 12 }, { "Rukko", 1, 14 }, { "Rukko", 2, 14 } } do
+for _, v in { { "Tazo", 1, 4 }, { "Tazo", 2, 9 }, { "Skarn", 1, 12 }, { "Rukko", 1, 14 }, { "Rukko", 2, 14 } } do
 	local sk = H.ById[v[1]].skills[v[2]]
 	for _, stop in { false, true } do
 		wall = stop and -6 or nil
@@ -201,12 +177,5 @@ for _, v in { V3.new(8, 0, -8), V3.new(-7, 0, -8), V3.new(1, 0, -8) } do
 	run(4.5)
 	check("client: free again", hum.WalkSpeed == B.WalkSpeed)
 end
--- 6. КЛИЕНТ, СЧЁТ ДО ТРЁХ: Q часто, раньше, чем закончился прошлый удар. Раннее нажатие не пропадает, четвёртое ждёт перезарядку
-C2S:FireServer("equip", "Tazo"); run(6)
-root.CFrame = CF.new(home)
-local cuts = {}
-E.sig(game.ReplicatedStorage.S2C, "OnClientEvent"):Connect(function(k, _, shapes, _, kind) if k == "fx" and kind == "trio" then table.insert(cuts, shapes[1].cut) end end)
-for _ = 1, 7 do press(V3.new(home.X + 1, top, home.Z - 8)); run(0.15) end
-check("client: Q Q Q is ONE TWO THREE, early presses are kept, no fourth (" .. table.concat(cuts, " ") .. ")", table.concat(cuts, " ") == "1 2 3")
 for e in E.errors do print("ERR", e) end
 print(bad == 0 and "DASH OK" or "FAIL " .. bad)

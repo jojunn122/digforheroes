@@ -4,7 +4,7 @@ local CELL, GRID = Config.Cell, Config.Grid
 local S = {}
 
 -- у этих скиллов своя анимация: rubber рисует client/Rubber, frost рисует client/Frost и так далее
-S.Anim = { cannon = "rubber", stomp = "rubber", trio = "gale", saw = "gale", lunge = "frost", spikes = "frost", wail = "frost",
+S.Anim = { cannon = "rubber", stomp = "rubber", fang = "gale", gyre = "gale", wyrm = "gale", nine = "gale", lunge = "frost", spikes = "frost", wail = "frost",
 	bubbles = "storm", cloud = "storm", skyfall = "storm", seedling = "garden", harbor = "garden", pips = "garden",
 	bonfire = "fire", cyclone = "fire", suns = "fire",
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
@@ -57,46 +57,57 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local d = target - origin
 		local far = len or radius * 1.5
 		table.insert(out, { a = d.Magnitude > far and origin + d.Unit * far or target, r = radius })
-	elseif kind == "trio" then
-		-- Count to Three: каждое нажатие рубит свой меч. o.cut: которое это нажатие. across: куда смотрит плоскость разреза
-		-- 1 белый: узкая высокая щель вдоль. 2 красный: широкий плоский поперёк. 3 зелёный: три когтя рядом, наискось
+	elseif kind == "fang" then
+		-- Crossfang Rush: рывок сквозь цель пробивает линию (доля dive), а крест раскрывается у него за спиной там, куда целились
 		local d = target - origin
 		local dist = d.Magnitude
 		d = dist > 0.05 and d.Unit or Vector3.new(0, -1, 0)
-		local far = len or radius * 7
-		if o.cut then
-			local n = o.cut
-			local side = d:Cross(math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis).Unit
-			local up = side:Cross(d).Unit
-			local across = n == 1 and up or n == 2 and side or (side * 0.84 + up * 0.54)
-			local gap = radius * ({ 0.9, 1.15, 1.1 })[n]
-			-- рубит вперёд: разрез начинается в шаге от ног, и герой не падает в свою же щель. Бьёт вниз или по мобам: от самого героя
-			local near = o.near or S.TrioNear * math.clamp((0.7 + d.Y) / 0.3, 0, 1)
-			for _, k in { 0, -1, 1 } do
-				local a = origin + across * k * gap
-				table.insert(out, { a = a + d * near, b = a + d * far * ({ 1, 0.7, 0.85 })[n], near = near, r = radius / 2, w = gap + radius / 2, d = d, across = across, cut = n, claw = k, t = S.TrioHit[n], m = o.cuts[n], far = dist })
-			end
-		else
-			-- босс рубит все три подряд веером: у каждого своя полоса, между ними можно встать
-			for n = 1, 3 do
-				local v = CFrame.Angles(0, ({ 0.36, -0.36, 0 })[n], 0) * d
-				local side = v:Cross(Vector3.yAxis).Unit
-				table.insert(out, { a = origin, b = origin + v * far, r = radius * (n == 3 and 1.25 or 1), w = radius * (n == 3 and 1.25 or 1), d = v, across = n == 1 and Vector3.yAxis or side, cut = n, t = (n - 1) * S.TrioStep + S.TrioHit[n], m = n == 3 and 0.4 or 0.3 })
-			end
-		end
-	elseif kind == "saw" then
-		-- Living Saw: герой колесом катится по прямой к прицелу и пилит перед собой, в конце крест. saw: номер удара.
-		-- a: где герой в этот миг. За живым игроком сервер идёт сам (Main.server): упёрся в крепкий блок, и пила грызёт его
+		local far = math.clamp(dist + S.FangPast, 14, len or 30)
+		local dive = o.dive or 0.35
+		table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = 0, m = dive, dive = true })
+		table.insert(out, { a = origin + d * (far - S.FangPast), r = o.finR or radius * 2, d = d, t = S.FangOpen, m = 1 - dive, cross = true })
+	elseif kind == "gyre" then
+		-- Gyre Breaker: герой вкручивается вперёд, вихрь клинков вокруг него пилит камень, в конце вихрь срывается дальше.
+		-- a: где герой в этот миг. За живым игроком сервер идёт сам (Main.server): упёрся в крепкий блок, и вихрь грызёт его
 		local d = target - origin
 		local dist = d.Magnitude
 		d = dist > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		local go = math.clamp(dist - 1, 6, len or 20)
-		local n, fin = o.n or S.SawTicks, o.finM or 0.4
+		local n, fin = o.n or S.GyreTicks, o.finM or 0.4
 		for k = 1, n do
 			local a = origin + d * go * (k - 0.5) / n
-			table.insert(out, { a = a, b = a + d * S.SawAhead, r = radius, d = d, t = (k - 0.5) / n * S.SawTime, m = (1 - fin) / n, saw = k, go = go, hop = origin })
+			table.insert(out, { a = a, b = a + d * S.GyreAhead, r = radius, d = d, t = (k - 0.5) / n * S.GyreTime, m = (1 - fin) / n, gyre = k, go = go })
 		end
-		table.insert(out, { a = origin + d * (go + 2.5), r = o.finR or radius * 1.6, d = d, t = S.SawTime + S.SawOut, m = fin, saw = n + 1, fin = true })
+		local a = origin + d * go
+		table.insert(out, { a = a + d * 2, b = a + d * S.GyreThrow, r = o.finR or radius * 1.6, d = d, t = S.GyreTime + S.GyreOut, m = fin, gyre = n + 1, fin = true })
+	elseif kind == "wyrm" then
+		-- Wyrmspire: смерч стоит в точке прицела и режет по кругу (storm = номер удара), потом дракон падает сверху (bite)
+		local d = target - origin
+		local far = len or 30
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		local n, fin = o.n or 6, o.lastM or 4
+		local f = flat(d)
+		for k = 1, n do
+			table.insert(out, { a = c, r = radius * (k == 1 and 0.7 or 1), t = S.wyrmAt(k), m = 1 / (n + fin), storm = k, pull = o.pull, d = f })
+		end
+		table.insert(out, { a = c, r = radius * (o.bloom or 1.15), t = S.WyrmBite, m = fin / (n + fin), bite = true, sink = true, d = f })
+	elseif kind == "nine" then
+		-- Ninefold Wrath: восемь разрезов звездой через точку прицела (cut = номер, v: куда смотрит), девятый от героя сквозь неё
+		local d = target - origin
+		local far = len or 26
+		local dist = math.min(d.Magnitude, far)
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local c = origin + d * dist
+		local side = d:Cross(math.abs(d.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis).Unit
+		-- плоскость звезды наклонена: достаёт и вверх по стене, и вглубь
+		local up = (side:Cross(d).Unit * 0.72 + d * 0.7).Unit
+		local fin = o.lastM or 6
+		for k = 1, 8 do
+			local a = S.NineTurn[k] * math.pi / 8
+			local v = side * math.cos(a) + up * math.sin(a)
+			table.insert(out, { a = c - v * radius, b = c + v * radius, r = o.cut or 1.9, d = d, v = v, c = c, t = S.nineAt(k), m = 1 / (8 + fin), cut = k })
+		end
+		table.insert(out, { a = origin + d * math.min(3, dist * 0.5), b = c + d * 5, r = o.finR or radius * 0.68, d = d, c = c, t = S.NineLast, m = fin / (8 + fin), cut = 9, last = true })
 	elseif kind == "lunge" then
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
@@ -516,22 +527,19 @@ end
 -- ДВИЖЕНИЕ ГЕРОЯ ВО ВРЕМЯ СКИЛЛА. Одни числа для сервера (не даёт ходить) и клиента (двигает героя)
 
 -- на сколько стадов от героя достаёт удар: дальше прицел не уходит
-S.Line = { cannon = true, trio = true, lunge = true, harbor = true, airbreak = true, bubbles = true } -- летят и рубят по линии: дальность не режем
+S.Line = { cannon = true, fang = true, lunge = true, harbor = true, airbreak = true, bubbles = true } -- летят и рубят по линии: дальность не режем
 function S.reach(sk)
 	return S.Line[sk.kind] and 1e3 or sk.len or Config.Reach
 end
 -- двигаться во время этих скиллов и есть их смысл: лужа ползёт, торнадо идёт за героем
 S.Walks = { crawl = true, maelstrom = true }
 -- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
-local TAIL = { cannon = 0.55, stomp = 0.55, saw = 0.4, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
+local TAIL = { cannon = 0.55, stomp = 0.55, fang = 0.3, gyre = 0.38, wyrm = 0.42, nine = 0.5, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
 	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45 }
 function S.busy(kind, shapes)
 	local w = S.delay(kind)
 	if kind == "seedling" then
 		return w + 0.55 -- бросил семя и свободен: дальше стреляет растение
-	elseif kind == "trio" then
-		local last = shapes[#shapes]
-		return w + last.t + S.TrioRest[last.cut] -- первые два удара сразу отпускают: можно жать дальше
 	elseif S.Finale[kind] then
 		return w + S.Finale[kind] + (kind == "tremor" and 0.42 or 0.2)
 	end
@@ -556,9 +564,12 @@ function S.leap(kind, shapes)
 		local d = s.b - s.a
 		local far = math.max(0, d.Magnitude - 4.5)
 		return { by = d.Unit * far, from = w, time = math.max(0.08, far / 140), wait = true }
-	elseif kind == "saw" then
+	elseif kind == "fang" then
+		local d = s.b - s.a
+		return { by = d.Unit * (d.Magnitude - 0.5), from = w, time = S.FangDash, wait = true }
+	elseif kind == "gyre" then
 		-- lin: ровная скорость, chase: ждал у крепкого блока и потом навёрстывает
-		return { by = s.d * s.go, from = w, time = S.SawTime, wait = true, lin = true, chase = true }
+		return { by = s.d * s.go, from = w, time = S.GyreTime, wait = true, lin = true, chase = true }
 	elseif kind == "bonfire" and s.hop then
 		-- в шахте точка лежит на земле, а корень персонажа выше неё на 3. В арене обе точки на одной высоте
 		local d = s.a - s.hop
@@ -572,27 +583,39 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.5 or kind == "spikes" and 0.65 or kind == "wail" and 0.9 or kind == "trio" and S.TrioWind or kind == "saw" and S.SawWind or kind == "meteor" and 0.55 or kind == "cannon" and 0.6 or kind == "stomp" and 0.7 or 0.12
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.5 or kind == "spikes" and 0.65 or kind == "wail" and 0.9 or kind == "fang" and S.FangWind or kind == "gyre" and S.GyreWind or kind == "wyrm" and S.WyrmWind or kind == "nine" and S.NineWind or kind == "meteor" and 0.55 or kind == "cannon" and 0.6 or kind == "stomp" and 0.7 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns" or kind == "wyrm" or kind == "nine") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return S.QuakeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "fang" and S.FangWind or kind == "gyre" and S.GyreWind or kind == "wyrm" and S.WyrmWind or kind == "nine" and S.NineWind or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- ВРЕМЯ СКИЛЛОВ TAZO (секунды после замаха). По нему бьёт сервер, движется тело и летит разрез
-S.Count = { { "ONE", "EAF2FF" }, { "TWO", "FF4A62" }, { "THREE", "7DEB58" } } -- что кричит и цвет меча: белый, чёрный с красным, из зубов
-S.TrioWind = 0.2 -- Count to Three: от нажатия до взмаха, короткий, чтобы три нажатия шли серией
-S.TrioHit = { 0.1, 0.1, 0.3 } -- взмах, разрез долетел, блоки раскололись. Перед третьим герой успевает обернуться вокруг себя
-S.TrioRest = { 0.16, 0.16, 0.42 } -- сколько ещё занят после удара
-S.TrioNear = 6 -- на сколько стадов впереди героя начинается разрез, когда он рубит вперёд
-S.TrioStep = 0.6 -- босс: пауза между своими тремя ударами
-S.SawWind = 0.4 -- Living Saw: подпрыгнул и свернулся в колесо
-S.SawTime, S.SawTicks, S.SawAhead = 0.9, 8, 6.5 -- сколько катится, сколько раз пилит, на сколько стадов вперёд достаёт
-S.SawOut = 0.3 -- раскрылся, взлетел, крест
+S.FangWind = 0.42 -- Crossfang Rush: присел, мечи крестом на груди, блик на скрещении
+S.FangDash = 0.1 -- сам рывок
+S.FangOpen = 0.36 -- герой уже стоит спиной к цели, и только тут крест раскрывается
+S.FangPast = 2.5 -- на сколько стадов пролетает за цель
+S.GyreWind = 0.45 -- Gyre Breaker: раскрутил мечи, вихрь встал вокруг него
+S.GyreTime, S.GyreTicks, S.GyreAhead, S.GyreThrow = 0.95, 8, 6.5, 9 -- сколько сверлит, сколько раз режет, на сколько стадов вперёд, куда долетает сорванный вихрь
+S.GyreOut = 0.28 -- упёрся ногами, развёл мечи, вихрь сорвался вперёд
+S.WyrmWind = 0.62 -- Wyrmspire: закрутился с мечами у земли
+S.WyrmTicks, S.WyrmStep = 6, 0.2
+function S.wyrmAt(k) -- первый удар: взмах вверх, дальше режет ветер
+	return (k - 1) * S.WyrmStep
+end
+S.WyrmRoar = 1.0 -- дракон вышел из верха смерча и ревёт
+S.WyrmBite = 1.62 -- упал сквозь смерч пастью в землю
+S.NineWind = 0.95 -- Ninefold Wrath: дух поднимается, шесть рук расходятся веером
+S.NineTurn = { 1, 5, 3, 7, 0, 4, 2, 6 } -- в каком порядке ложатся разрезы: соседние не рядом
+S.NineGap = 0.07
+function S.nineAt(k)
+	return (k - 1) * S.NineGap
+end
+S.NineLast = 0.98 -- все девять мечей сошлись над головой, замер, один удар
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара

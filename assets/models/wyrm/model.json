@@ -1,0 +1,15 @@
+{
+ "free": true,
+ "joints": { "torso": [0, 0, 0], "head": [0, -10, 0], "armL": [6, 0, 0] },
+ "paints": {
+  "Ink": ["3E5148", "0A1210"], "InkL": ["6B8577", "1A2A24"], "Belly": ["C9D6C2", "5A6B5E"], "Horn": ["FBF6E2", "A79F80"],
+  "Mane": ["2C4A3C", "07100C"], "ManeL": ["7FA894", "24483A"], "Dark": ["0A0E0C", "030504"], "Maw": ["B02836", "3A0A10"],
+  "Glow": ["7DFF6A", "7DFF6A", "gem"]
+ },
+ "follow": {
+  "jaw": { "of": "head", "at": [0, -10.1, -0.36], "own": true },
+  "whiskL": { "of": "head", "at": [0.42, -12.6, 0.24], "own": true },
+  "whiskR": { "of": "head", "at": [-0.42, -12.6, 0.24], "own": true },
+  "tail": { "of": "torso", "at": [0, 10, 0], "own": true }
+ }
+}

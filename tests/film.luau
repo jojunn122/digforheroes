@@ -91,6 +91,7 @@ do
 	EFFECTS.FxSlag = true
 	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
+	EFFECTS.FxFang, EFFECTS.FxSpire, EFFECTS.WyrmMesh, EFFECTS.OniMesh = true, true, HERO == "Tazo", HERO == "Tazo"
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
@@ -1406,28 +1407,13 @@ else
 		for _, name in { "Plots", "Plot1" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
 		ground.Name = "Blocks"; ground.Parent = nest
 	end
-	-- скилл в несколько нажатий (Count to Three): жмём подряд, каждое нажатие это свой удар. ONE=1: только первое
-	local series, STEP = {}, tonumber(process.env.STEP) or 0.5
-	if sk.presses and not process.env.ROUND then
-		for n = 1, tonumber(process.env.ONE) or sk.presses do
-			local cut = table.clone(sk); cut.cut = n
-			series[n] = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, cut)
-			E.task.delay((n - 1) * STEP, function()
-				Fx.blade(rig, sk.kind, series[n], wind, HERO, "w" .. i, true)
-				E.task.delay(wind, Fx.burst, series[n], Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
-			end)
-			for _, one in Shapes.strikes(series[n]) do E.task.delay((n - 1) * STEP + wind + one.t + 0.03, function() if one.m >= (tonumber(process.env.HARD) or 0) then smash(one.shapes) end end) end
-		end
-		shapes = series[#series]
-	else
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
-	end
-	for _, one in #series > 0 and {} or Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
+	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
 		local list = {}
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
-		if list[1].saw then local at = feet.Position + V3.new(0, 2, 0); list = { list[1].fin and { a = at + list[1].d * 3, r = list[1].r } or { a = at, b = at + list[1].d * Shapes.SawAhead, r = list[1].r } } end
+		if list[1].gyre then local at, q = feet.Position + V3.new(0, 2, 0), list[1]; list = { { a = q.fin and at + q.d * 2 or at, b = at + q.d * (q.fin and Shapes.GyreThrow or Shapes.GyreAhead), r = q.r } } end
 		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
 		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
 	end) end
@@ -1438,12 +1424,12 @@ else
 	local way = sk.kind == "crawl" and { 20, 1.6 }
 	if way and process.env.WAY then local a, b = process.env.WAY:match("([^,]+),([^,]+)"); way = { tonumber(a), tonumber(b) } end
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
-	local last = (shapes[#shapes].t or 0) + math.max(0, #series - 1) * STEP
+	local last = (shapes[#shapes].t or 0)
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
 		if LEAP and t >= LEAP.from then
 			local q = math.min(1, (t - LEAP.from) / LEAP.time)
 			local e = (LEAP.high or LEAP.lin) and q or 1 - (1 - q) ^ 1.6
-			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "saw") and LEAP.by.Y or 0, LEAP.by.Z)
+			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "fang" or sk.kind == "gyre") and LEAP.by.Y or 0, LEAP.by.Z)
 			local p = feet0.Position + by * e + V3.new(0, (LEAP.high or 0) * 4 * q * (1 - q), 0)
 			local y = E.floorAt and E.floorAt(p + V3.new(0, 3, 0)) or 1000
 			feet = feet0.Rotation + V3.new(p.X, math.max(p.Y, y), p.Z)
@@ -1480,6 +1466,8 @@ else
 			-- следом за героем сверху, как камера игры в узкой шахте
 			local y = feet.Position.Y - 1000
 			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
+		elseif EYE == "zoom" then e, a = V3.new(2.5, 10.2, 11), V3.new(0, 4.6, 0) -- обычная камера Roblox: 12.5 стада от головы
+		elseif EYE == "zoomdown" then e, a = V3.new(1.5, 16.2, 5.6), V3.new(0, 4.6, 0) -- она же, игрок смотрит в шахту
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		if process.env.FOLLOW and E.floorAt then
 			-- и, как у Roblox, подъезжает к голове, если упёрлась в стену ямы

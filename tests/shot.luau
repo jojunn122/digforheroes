@@ -271,7 +271,7 @@ for i, sk in hero.skills do
 	local old = game.Workspace:FindFirstChild("Plots")
 	if old then old:Destroy() end
 	E.floorY = 1000
-	if sk.kind == "trio" and not BOSS then
+	if Shapes.Anim[sk.kind] == "gale" and not BOSS then
 		E.floorY = 1004 -- эффекты ищут пол лучом: здесь это верх блоков
 		local plots = E.env.Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = game.Workspace
 		local plot = E.env.Instance.new("Folder"); plot.Name = "Test"; plot.Parent = plots
@@ -302,7 +302,7 @@ for i, sk in hero.skills do
 	if sk.kind == "harbor" then eye, look = V3.new(-17, 1013, -21), V3.new(0, 1003, -6) end
 	if sk.kind == "pips" then eye, look = V3.new(11, 1008, -19), V3.new(0, 1002.5, -5) end
 	if sk.kind == "bonfire" then eye, look = V3.new(17, 1011, 6), V3.new(0, 1003.5, -6) end
-	if sk.kind == "trio" then eye, look = V3.new(13, 1019, 11), V3.new(0, 1003, -13) end
+	if Shapes.Anim[sk.kind] == "gale" then eye, look = V3.new(13, 1019, 11), V3.new(0, 1003, -13) end
 	if sk.kind == "cyclone" then eye, look = V3.new(19, 1012, 15), V3.new(0, 1003.5, 0) end
 	if sk.kind == "suns" then eye, look = V3.new(9, 1014, 24), V3.new(0, 1005, -7) end
 	local hit = Shapes.FlipUp + Shapes.FlipDown
@@ -317,8 +317,10 @@ for i, sk in hero.skills do
 	TIMES.crawl = { wind * 0.8, wind + 0.35, wind + 1.2, wind + 2.6, wind + 3.68, wind + 3.95, wind + 4.4 }
 	TIMES.rain = { wind * 0.9, wind + 0.4, wind + 0.95, wind + 1.6, wind + 2.2, wind + 2.72, wind + 3.4 }
 	TIMES.forge = { wind * 0.35, wind * 0.6, wind * 0.85, wind * 0.96, wind + 0.06, wind + 0.3, wind + 0.8, wind + 2.5 }
-	TIMES.trio = { wind * 0.6, wind + 0.05, wind + 0.12, wind + 0.65, wind + 0.72, wind + 1.3, wind + 1.45, wind + 1.54, wind + 1.7 }
-	TIMES.saw = { wind * 0.5, wind, wind + 0.2, wind + 0.5, wind + 0.8, wind + 1.05, wind + 1.21, wind + 1.3 }
+	TIMES.fang = { wind * 0.8, wind + 0.05, wind + 0.12, wind + 0.3, wind + 0.4, wind + 0.55, wind + 0.8 }
+	TIMES.gyre = { wind * 0.5, wind, wind + 0.3, wind + 0.8, wind + 1.2, wind + 1.3, wind + 1.5 }
+	TIMES.wyrm = { wind * 0.6, wind + 0.2, wind + 0.6, wind + 1.1, wind + 1.5, wind + 1.65, wind + 1.9 }
+	TIMES.nine = { wind * 0.6, wind * 0.9, wind + 0.3, wind + 0.9, wind + 1, wind + 1.2, wind + 1.5 }
 	if sk.kind == "needles" then eye, look = V3.new(15, 1010, 9), V3.new(0, 1004, -7) end
 	if sk.kind == "shoal" then eye, look = V3.new(19, 1011, 8), V3.new(0, 1004.5, -7) end
 	if sk.kind == "leaden" then eye, look = V3.new(22, 1015, 20), V3.new(0, 1006, -14) end

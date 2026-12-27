@@ -317,8 +317,6 @@ local function flow(root)
 	end
 end
 
--- Count to Three: сколько раз уже нажали и сколько ещё ждём (count), нажатие, которое пришло раньше времени (press)
-local count, press
 local function skill(i, screen)
 	if not state or Ui.busy or watching() then
 		return
@@ -328,19 +326,14 @@ local function skill(i, screen)
 	if not root or not hero or not hero.skills[i] then
 		return
 	end
-	local now, sk = os.clock(), hero.skills[i]
-	-- Count to Three: следующее нажатие той же серии перезарядки не ждёт
-	local more = count and count.i == i and count.id == hero.id and now < count.till
-	if now < lockUntil or not more and now < cds[i] then
-		-- нажал чуть раньше, чем закончился прошлый удар: сработает сразу после него
-		press = more and { i = i, screen = screen, till = now + 0.6 } or press
+	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
-	press = nil
 	if Fx.Curses.on("disarm") then
 		-- офицер выбил оружие: скиллы заперты, перезарядка не тратится
 		return Ui.locked(i)
 	end
+	local sk = hero.skills[i]
 	-- телефон: первое нажатие только выбирает скилл, которому нужен прицел
 	if Ui.hitButton and Aim.needs(sk.kind) and Aim.armed() ~= i then
 		Aim.arm(i, state.equipped, sk, Heroes.Elements[hero.element][2], Fx.folder)
@@ -348,27 +341,12 @@ local function skill(i, screen)
 	end
 	Aim.drop()
 	local target = skillTarget(root, sk, screen)
-	local n = more and count.n + 1 or 1
-	if not more then
-		local cd = sk.cd * (state.passes.Skills and 0.7 or 1)
-		cds[i], cdLen[i] = now + cd, cd
-	end
-	count = nil
-	if sk.presses then
-		-- занят сразу, а не когда ответит сервер: иначе два быстрых нажатия уйдут вместе и второе пропадёт
-		lockUntil = now + Shapes.busy(sk.kind, { { t = Shapes.TrioHit[n], cut = n } })
-	end
-	if sk.presses and n < sk.presses then
-		count = { i = i, id = hero.id, n = n, from = now, till = now + sk.gap }
-		if Ui.hitButton then
-			-- телефон: прицел остаётся, следующий удар в одно касание
-			Aim.arm(i, state.equipped, sk, Heroes.Elements[hero.element][2], Fx.folder, sk.gap)
-		end
-	end
+	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
+	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()
 	end
-	Fx.text(root.Position + Vector3.new(0, 5, 0), (sk.presses and Shapes.Count[n][1] or sk.name) .. "!", sk.presses and Color3.fromHex(Shapes.Count[n][2]) or Heroes.Elements[hero.element][2], 26)
+	Fx.text(root.Position + Vector3.new(0, 5, 0), hero.skills[i].name .. "!", Heroes.Elements[hero.element][2], 26)
 	send("skill", i, target)
 	if not Shapes.Walks[sk.kind] then
 		-- встал сразу по нажатию. Точное время придёт вместе с фигурами удара (on.fx)
@@ -1150,12 +1128,6 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		end
 		lockUntil = math.max(lockUntil, os.clock() + busy)
 		Dash.start(kind, shapes)
-		local sk = hero and hero.skills[i]
-		if sk and sk.presses then
-			-- точный счёт у сервера: вдруг какое-то нажатие до него не дошло
-			local cut, now = shapes[1].cut, os.clock()
-			count = cut < sk.presses and { i = i, id = heroId, n = cut, from = now, till = now + sk.gap } or nil
-		end
 	end
 	-- у своего игрока самый сильный скилл идёт катсценой, остальные видят удар в мире
 	if mine and rigs[p] and hero and Fx.Scene.has(kind) then
@@ -1736,17 +1708,6 @@ RunService.RenderStepped:Connect(function(dt)
 	flow(root)
 	for i = 1, #cds do
 		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
-	end
-	if count and os.clock() > count.till then
-		count = nil
-	end
-	Ui.setCount(count)
-	if press then
-		if os.clock() > press.till then
-			press = nil
-		elseif os.clock() >= lockUntil then
-			skill(press.i, press.screen)
-		end
 	end
 	if holding or auto then
 		hit(nil, holding and not Ui.hitButton)

@@ -1,0 +1,10 @@
+{
+ "free": true,
+ "joints": { "torso": [0, 0, -8], "head": [0, 0, 0], "armL": [6, 0, 6], "foreL": [6, 0, 4.2], "fistL": [6, 0, 2.5] },
+ "paints": {
+  "Hide": ["7A4FB4", "1C0B38"], "HideL": ["A678E0", "35195E"], "Dark": ["170A2A", "07030F"], "Bone": ["F3E4FF", "8E6BB8"],
+  "Flame": ["6B2FC0", "160628"], "Steel": ["D9CCF2", "5B4690"],
+  "Glow": ["D65CFF", "D65CFF", "gem"], "Edge": ["F0B8FF", "F0B8FF", "gem"], "Eye": ["FF4A6E", "FF4A6E", "eye"]
+ },
+ "follow": { "blade": { "of": "fistL", "at": [6, 0, 2.28], "own": true } }
+}

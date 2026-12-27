@@ -576,12 +576,18 @@ function Dungeon:bossShapes(m, sk, target, seed)
 	local shapes = SkillShapes.make(sk.kind, radius, from, to, rng, nil, sk)
 	if sk.kind == "cannon" then
 		shapes = { SkillShapes.make("cannon", 5.5, from, to, rng, 60)[1] }
-	elseif sk.kind == "trio" then
-		-- босс считает до трёх сам: три полосы веером одна за другой, третья через место, где стоял игрок
-		shapes = SkillShapes.make("trio", 5, from, to, rng, 60)
-	elseif sk.kind == "saw" then
-		-- едет колесом через место, где стоял игрок, и рубит крестом за ним: уходить вбок
-		shapes = SkillShapes.make("saw", 4.5, from, to + flat(to - from) * 0.25, rng, 34, { n = 6, finM = 0.4, finR = 9 })
+	elseif sk.kind == "fang" then
+		-- пролетает сквозь место, где стоял игрок, крест раскрывается за спиной босса: уходить вбок
+		shapes = SkillShapes.make("fang", 4.5, from, to, rng, 44, { dive = 0.4, finR = 9 })
+	elseif sk.kind == "gyre" then
+		-- вихрь едет через место, где стоял игрок, и срывается дальше: уходить вбок
+		shapes = SkillShapes.make("gyre", 5, from, to + flat(to - from) * 0.25, rng, 34, { n = 6, finM = 0.4, finR = 8 })
+	elseif sk.kind == "wyrm" then
+		-- смерч встаёт у игрока. Ветер режет слабо, дракон падает позже: время выбежать есть. Игрока не тянет
+		shapes = SkillShapes.make("wyrm", 10, from, to, rng, 60, { n = 6, lastM = 4, bloom = 1.15 })
+	elseif sk.kind == "nine" then
+		-- звезда из восьми разрезов у игрока, между ними можно встать. Девятый идёт от босса сквозь её середину
+		shapes = SkillShapes.make("nine", 13, from, to, rng, 60, { cut = 2.2, finR = 6, lastM = 5 })
 	elseif sk.kind == "lunge" then
 		shapes = SkillShapes.make("lunge", 5, from, to, rng, 36)
 	elseif sk.kind == "spikes" then
@@ -698,7 +704,7 @@ function Dungeon:bossCast(m, target)
 	local function able()
 		return m.alive and m.stuns == stuns
 	end
-	if sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
+	if sk.kind == "lunge" or sk.kind == "fang" or sk.kind == "bonfire" or sk.kind == "forge" then
 		self:later(delay - 0.1, function()
 			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
 			if able() and d.Magnitude > 5 then
@@ -706,13 +712,13 @@ function Dungeon:bossCast(m, target)
 			end
 		end)
 	end
-	if sk.kind == "crawl" or sk.kind == "saw" then
-		-- босс сам едет вместе с лужей или с колесом
+	if sk.kind == "crawl" or sk.kind == "gyre" then
+		-- босс сам едет вместе с лужей или с вихрем
 		for _, s in shapes do
 			if s.b then
 				self:later(delay + s.t, function()
 					if able() then
-						local at = s.saw and s.a or s.b
+						local at = s.gyre and s.a or s.b
 						m.pos = Vector3.new(at.X, m.pos.Y, at.Z)
 					end
 				end)

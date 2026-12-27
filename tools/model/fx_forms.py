@@ -864,32 +864,6 @@ wave("gale1", 4, 1.25, 0.2, 5)
 add("galeedge1", ribbon(1.012, -1.2, 1.2, 0.045, 0.06, 26, 0.1), simple=[(sin(a) * 1.0, 0, -cos(a) + 0.1 * a * a, sin(a + 0.4) * 1.0, 0, -cos(a + 0.4) + 0.1 * (a + 0.4) ** 2, 0.03, 0.07) for a in (-1.2, -0.8, -0.4, 0, 0.4, 0.8)])
 
 
-# ------------------------------------------------------------- ЗУБ ПИЛЫ: клинок катаны от середины колеса до края, лежит в XZ, радиус 1, изогнут назад по ходу
-def tooth(name, lead, back, r0=0.2, thick=0.024):
-    """lead, back: на сколько клинок выступает вперёд по ходу и назад от своей оси, доли радиуса"""
-    n, rows, seg = 16, [], []
-    def axis(u):
-        r, a = r0 + (1 - r0) * u, -0.62 * u ** 1.5
-        return (sin(a) * r, -cos(a) * r)
-    for i in range(n + 1):
-        u = i / n
-        (x, z), p, q = axis(u), axis(max(0, u - 0.03)), axis(min(1, u + 0.03))
-        tx, tz = q[0] - p[0], q[1] - p[1]
-        m = math.hypot(tx, tz)
-        nx, nz = -tz / m, tx / m                                       # по ходу вращения (в сторону +X у клинка, который смотрит в -Z)
-        tip = min(1.0, (1 - u) / 0.16) ** 0.7 if u < 1 else 0.0
-        a, b, h = lead * (0.85 + 0.15 * u), back, thick * tip + 0.0006
-        rows.append([(x + nx * (a - (1 - tip) * (a + b)), 0, z + nz * (a - (1 - tip) * (a + b))), (x - nx * b * 0.3, h, z - nz * b * 0.3), (x - nx * b, 0, z - nz * b), (x - nx * b * 0.3, -h, z - nz * b * 0.3)])
-    for i in range(5):
-        p, q = axis(i / 5), axis((i + 1) / 5)
-        seg.append((p[0], 0, p[1], q[0], 0, q[1], (lead + back) * (1 if i < 4 else 0.6), 0.04))
-    add(name, skin(rows), simple=seg)
-
-
-tooth("tooth1", 0.075, 0.06)
-tooth("toothedge1", 0.092, -0.055, thick=0.03)
-
-
 # ------------------------------------------------------------- РАЗРЕЗ В ВОЗДУХЕ: длина 1 вдоль -Z, половина высоты 1, края рваные
 def rift(name, seed, rag, n=26):
     rnd = random.Random(seed)
@@ -933,7 +907,7 @@ def whirl(name, k, turns, seed):
 whirl("whirl1", 5, 0.55, 3)
 whirl("whirl2", 4, 0.8, 9)
 
-flush("FxInkMesh", "волна разреза, зуб пилы, разрез в воздухе, вихрь")
+flush("FxInkMesh", "волна разреза, разрез в воздухе, вихрь")
 
 
 # ============================================================= ОГОНЬ RUKKO
@@ -2276,12 +2250,12 @@ flush("FxSkyMesh", "рука из ночного неба по частям и �
 WIND = {"One": PAINTS["One"], "Wind": ("FFFFFF", "6478A4")}
 
 
-def funnel(j, folds, twist, seed, name="funnel", out=False):
+def funnel(j, folds, twist, seed, name="funnel", out=False, hair=2, rib=1.0, cut=1.0):
     r = random.Random(seed)
     US = (0.0, 0.14, 0.36, 0.62, 0.84)                                  # точки поперёк складки: корень, склон, край
     NY = 7
     start = [(k + r.uniform(-0.16, 0.16)) / folds * TAU for k in range(folds)]
-    deep = [r.uniform(0.75, 1.25) * (1.35 if out else 1) for _ in range(folds)]
+    deep = [r.uniform(0.75, 1.25) * (1.35 if out else 1) * cut for _ in range(folds)]
     ph = [r.uniform(0, TAU) for _ in range(folds)]
     edge = lambda k, y: start[k % folds] + TAU * (k // folds) + twist * y + 0.07 * sin(y * 5 + ph[k % folds])
     flare = lambda y: 1 + 0.3 * y + 0.1 * y * y
@@ -2319,12 +2293,12 @@ def funnel(j, folds, twist, seed, name="funnel", out=False):
     add(f"{name}{j}", tris, "Wind", slabs)
 
     band, seg = [], []
-    for i in range(folds * (3 if out else 1)):                           # снаружи ещё по две тонкие нити на каждой складке: видно, что это ветер
-        k, thin = i // 3 if out else i, out and i % 3 > 0
+    for i in range(folds * (1 + hair if out else 1)):                           # снаружи ещё по две тонкие нити на каждой складке: видно, что это ветер
+        k, thin = i // (1 + hair) if out else i, out and i % (1 + hair) > 0
         side = r.uniform(0.2, 0.75) if thin else 0
         y0 = r.uniform(-0.6 if thin else -0.55, 0.1 if thin else -0.2)
         y1 = min(0.6, y0 + (r.uniform(0.3, 0.7) if thin else r.uniform(0.5, 1.0)))
-        w = r.uniform(0.006, 0.013) if thin else r.uniform(0.016, 0.042)
+        w = r.uniform(0.006, 0.013) * rib if thin else r.uniform(0.016, 0.042) * rib
         rows = []
         for m in range(13):
             q = m / 12
@@ -3239,3 +3213,145 @@ def riptear(k, seed, n):
 riptear(1, 5, 9)
 riptear(2, 16, 11)
 flush("FxWillMesh", "ветвистые молнии, дуги давления и разрывы воздуха трёх воль")
+
+
+# ============================================================= TAZO: четыре скилла трёх мечей (Gale, Wyrm, Ninefold)
+# ------------------------------------------------------------- МАЗОК КИСТЬЮ: разрез длиной 1 вдоль -Z, половина высоты 1. Острое начало, хвост рвётся на волоски
+def brush(name, seed, hairs, bend=0.16, fat=1.0, core=False):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    arc = lambda u: bend * 4 * u * (1 - u)
+    def strand(z0, z1, y, h, lift, n):
+        rows = []
+        for i in range(n + 1):
+            q = i / n
+            u = z0 + (z1 - z0) * q
+            w = h * (sin(PI * min(1, 0.5 * q / 0.42)) if q < 0.42 else (1 - ((q - 0.42) / 0.58) ** 1.7)) + 0.002
+            mid = arc(u) + y * min(1, q * 2.4) + 0.05 * y * sin(q * 7 + seed)
+            rows.append([(0, mid - w, -u), (0.5 * w + 0.01, mid, -u), (0, mid + w, -u), (-0.5 * w - 0.01, mid, -u)])
+        return skin(rows)
+    tris += strand(0, 0.86 if not core else 1, 0, 0.42 * fat, 0, 20)
+    for i in range(hairs):
+        side = (i % 2) * 2 - 1
+        y = side * rnd.uniform(0.22, 0.62) * fat
+        z0, z1 = rnd.uniform(0.02, 0.4), rnd.uniform(0.72, 1.0)
+        tris += strand(z0, z1, y, rnd.uniform(0.05, 0.17) * fat, 0, 10)
+    for i in range(5):
+        u, v = i / 5, (i + 1) / 5
+        seg.append((0, arc(u), -u, 0, arc(v), -v, 0.4, 0.9 * fat * sin(PI * (i + 0.6) / 5.4)))
+    add(name, tris, simple=seg)
+
+
+brush("brush1", 5, 11)
+brush("brush2", 12, 9, -0.13)
+brush("brushcore1", 7, 3, 0.16, 0.5, True)
+brush("brushcore2", 8, 3, -0.13, 0.5, True)
+
+
+# ------------------------------------------------------------- ВИТОК ВИХРЯ: мазок по кругу, лежит в XZ, радиус 1, к хвосту отстаёт по Y и тает волосками
+def gyre(name, seed, turns, hairs, w, pitch):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    def strand(a0, a1, dr, h, y, n):
+        rows = []
+        for i in range(n + 1):
+            q = i / n
+            a = a0 + (a1 - a0) * q
+            r = 1 + dr - 0.1 * q
+            t = h * min(1, (1 - q) / 0.1) ** 0.7 * (0.06 + 0.94 * q ** 1.2) + 0.0015
+            z = y - pitch * (1 - q)
+            rows.append([(sin(a) * (r - t), z, -cos(a) * (r - t)), (sin(a) * r, z + t * 0.45, -cos(a) * r), (sin(a) * (r + t * 0.6), z, -cos(a) * (r + t * 0.6)), (sin(a) * r, z - t * 0.45, -cos(a) * r)])
+        return skin(rows)
+    far = turns * TAU
+    tris += strand(-far, 0, 0, w, 0, 34)
+    for i in range(hairs):
+        a1 = -rnd.uniform(0.05, 0.5) * far
+        a0 = max(-far * 1.12, a1 - rnd.uniform(0.35, 0.8) * far)
+        tris += strand(a0, a1, rnd.uniform(-1, 0.7) * w * 1.7, w * rnd.uniform(0.12, 0.34), rnd.uniform(-0.05, 0.07), 16)
+    for i in range(8):
+        a, b = -far * i / 8, -far * (i + 1) / 8
+        seg.append((sin(a), -pitch * i / 8, -cos(a), sin(b), -pitch * (i + 1) / 8, -cos(b), w * 1.4 * (1 - i / 9), 0.05))
+    add(name, tris, simple=seg)
+
+
+gyre("gyre1", 21, 0.8, 7, 0.1, 0.16)
+gyre("gyre2", 22, 0.62, 5, 0.06, 0.24)
+
+
+# ------------------------------------------------------------- БУР: три лопасти закручены в конус, остриё в -Z (длина 1), у основания радиус 1
+def auger(name, k, turns, seed):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    for b in range(k):
+        a0, rows, last = TAU * b / k, [], None
+        for i in range(27):
+            u = i / 26
+            r, a = (1 - u) ** 0.8 + 0.004, a0 + turns * TAU * u ** 0.85
+            w = 0.34 * r * min(1, u / 0.18 + 0.02) + 0.004                   # в основании лопасть сходит на нет
+            c, s = cos(a), sin(a)
+            c2, s2 = cos(a - 0.5), sin(a - 0.5)
+            rows.append([(c * r, s * r, -u), (c * (r - w * 0.5) + c2 * 0.02 * r, s * (r - w * 0.5) + s2 * 0.02 * r, -u + 0.05 * r), (c2 * (r - w), s2 * (r - w), -u + 0.09 * r), (c * (r - w * 0.5), s * (r - w * 0.5), -u - 0.02 * r)])
+            if i % 5 == 0:
+                if last:
+                    seg.append((*last, c * r, s * r, -u, 0.2 * r + 0.03, 0.05))
+                last = (c * r, s * r, -u)
+        tris += skin(rows)
+    add(name, tris, simple=seg)
+
+
+auger("auger1", 3, 0.85, 1)
+
+
+# ------------------------------------------------------------- ДУША: язык тёмного пламени снизу вверх (высота 1, ширина около 0.5), кончик закручен
+def soul(name, seed, hook):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    def tongue(x0, y0, h, w, k):
+        rows = []
+        for i in range(13):
+            q = i / 12
+            x = x0 * (1 - 0.5 * q) + k * (0.1 * sin(q * 5.2 + seed) + 0.24 * q ** 3)
+            y = y0 + h * q
+            t = w * (sin(PI * min(1, 0.22 + q * 0.78)) ** 0.9) * (1 - 0.35 * q) + 0.002
+            rows.append([(x - t, y, 0), (x, y, t * 0.5), (x + t, y, 0), (x, y, -t * 0.5)])
+        return skin(rows)
+    tris += tongue(0, 0, 1, 0.17, hook)
+    for i in range(3):
+        side = (i % 2) * 2 - 1
+        tris += tongue(side * rnd.uniform(0.1, 0.17), rnd.uniform(0, 0.12), rnd.uniform(0.4, 0.72), rnd.uniform(0.06, 0.1), side * 0.8)
+    add(name, tris, simple=[(0, 0, 0, hook * 0.1, 0.5, 0, 0.3, 0.1), (hook * 0.1, 0.5, 0, hook * 0.2, 0.95, 0, 0.16, 0.06)])
+
+
+soul("soul1", 3, 1)
+soul("soul2", 11, -1)
+
+
+# ------------------------------------------------------------- ЯРОСТЬ: чёрная ломаная молния вдоль +Y, длина 1, и красная кайма шире неё
+def fury(k, seed):
+    rnd = random.Random(seed)
+    line = voltpath(rnd, (0, 0), (0, 1), 7, 0.13)
+    twigs = []
+    for i in range(3):
+        p = line[rnd.randrange(1, len(line) - 2)]
+        side = rnd.choice((-1, 1))
+        twigs.append(voltpath(rnd, p, (p[0] + side * rnd.uniform(0.14, 0.26), min(1, p[1] + rnd.uniform(0.1, 0.26))), 3, 0.05))
+    for name, grow in (("fury", 0.0), ("furyrim", 0.013)):
+        tris = ribbon2(line, lambda u: 0.022 * (1 - 0.75 * u) + 0.004, grow, 0.02 if grow else 0.03)
+        for t in twigs:
+            tris += ribbon2(t, lambda u: 0.011 * (1 - 0.8 * u) + 0.002, grow * 0.8, 0.012 if grow else 0.02)
+        seg = [(*a, 0, *b, 0, 0.03 + grow * 2, 0.03) for a, b in zip(line[::2], line[2::2])]
+        add(f"{name}{k}", tris, simple=seg)
+
+
+fury(1, 4)
+fury(2, 9)
+fury(3, 15)
+flush("FxFangMesh", "Tazo: мазки кистью, витки вихря, бур, языки душ, чёрные молнии")
+
+# ------------------------------------------------------------- СМЕРЧ WYRMSPIRE: стена из множества острых складок, скручена туго. gale: видна изнутри, storm: снаружи
+STORM = {"One": PAINTS["One"], "Wind": ("F2FFF4", "2E4438")}
+for j in range(2):
+    # складок мало и они глубокие: издалека это мазки ветра, а не проволока
+    funnel(j + 1, (5, 6)[j], (-1.5, -1.7)[j], 910 + j * 7, "spirein", cut=2.2)
+    funnel(j + 1, (5, 6)[j], (-1.6, -1.8)[j], 940 + j * 7, "spireout", True, 1, 2.6, 2.4)
+flush("FxSpireMesh", "стены смерча Wyrmspire с драконом внутри и светлые края складок", paints=STORM)
