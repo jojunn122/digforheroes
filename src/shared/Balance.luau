@@ -19,6 +19,13 @@ B.HeroSkills = {
 		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
 		{ radius = 4.5, len = 20, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
 	},
+	-- Tolm: Common из мира 2. Четыре скилла, поэтому каждый слабее, чем у двухскилловых
+	Tolm = {
+		{ radius = 4.5, len = 40, tollM = 3, cap = 0.7, mult = 5.5, cd = 7 }, -- Amber Toll. tollM: доля удара в конце против одного куска пути
+		{ radius = 4, len = 24, dive = 0.4, mult = 4.5, cd = 9 }, -- Held Breath. dive: доля урона, которой рывок пробивает дорогу
+		{ radius = 9, mult = 5.5, cd = 12 }, -- Quiet Answer
+		{ radius = 5.5, len = 44, openM = 6, cap = 1, mult = 13, cd = 36 }, -- Valley of the Last Bell
+	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
 		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком

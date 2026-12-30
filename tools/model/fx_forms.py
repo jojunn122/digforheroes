@@ -3210,3 +3210,71 @@ def riptear(k, seed, n):
 riptear(1, 5, 9)
 riptear(2, 16, 11)
 flush("FxWillMesh", "ветвистые молнии, дуги давления и разрывы воздуха трёх воль")
+
+
+# ------------------------------------------------------------- КОЛОКОЛ TOLM. Ось Z, устье смотрит вперёд (-Z), длина 1, радиус устья 0.5, ноль в середине
+# knell1: стенка колокола, пустая внутри. knellrim1: губа, пояса и рёбра, их красим ярче. tollcut1: линза разреза от нуля до -Z, длина 1, высота 1.
+# page1..3: плита земли, которая открывается, как страница: ровный край в нуле (вдоль Z), тело уходит в +X, верх на y = 0. pagerim1..3: свет по этому краю
+KNELL = [(0.5, 0.04), (0.485, 0.13), (0.43, 0.225), (0.33, 0.27), (0.12, 0.3), (-0.12, 0.335), (-0.3, 0.39), (-0.42, 0.465), (-0.5, 0.5)]
+
+
+def knellr(z):
+    for (z0, r0), (z1, r1) in zip(KNELL, KNELL[1:]):
+        if z1 <= z <= z0:
+            return r0 + (r1 - r0) * (z0 - z) / (z0 - z1)
+    return KNELL[-1][1]
+
+
+def lathe(prof, n):
+    """замкнутое сечение (z, r) вокруг оси Z"""
+    return skin([[(cos(TAU * i / n) * r, sin(TAU * i / n) * r, z) for z, r in prof] for i in range(n)], close=True)
+
+
+def circle(z, r, n, w):
+    return [(cos(TAU * i / n) * r, sin(TAU * i / n) * r, z, cos(TAU * (i + 1) / n) * r, sin(TAU * (i + 1) / n) * r, z, w, w) for i in range(n)]
+
+
+T = 0.012
+add("knell1", lathe(KNELL + [(z + (0 if i == 0 else 0.004), max(0.01, r - T)) for i, (z, r) in reversed(list(enumerate(KNELL)))], 26), simple=circle(-0.5, 0.5, 10, 0.03) + circle(0.0, 0.32, 8, 0.02))
+rims = []
+for z, w, f in ((-0.485, 0.03, 0.022), (-0.36, 0.012, 0.012), (-0.31, 0.012, 0.012), (0.3, 0.014, 0.014), (0.44, 0.012, 0.012)):
+    r = knellr(z)
+    rims += lathe([(z - w / 2, r + f), (z + w / 2, r + f), (z + w / 2, r - T - 0.004), (z - w / 2, r - T - 0.004)], 26)
+for i in range(6):
+    a = TAU * (i + 0.5) / 6
+    side = (-sin(a), cos(a))
+    rows = []
+    for z in (0.29, 0.12, -0.12, -0.3):
+        r0, r1 = knellr(z) - 0.004, knellr(z) + 0.01
+        rows.append([(cos(a) * r + side[0] * q, sin(a) * r + side[1] * q, z) for r, q in ((r0, -0.008), (r1, -0.004), (r1, 0.004), (r0, 0.008))])
+    rims += skin(rows)
+add("knellrim1", rims, simple=circle(-0.49, 0.51, 12, 0.03) + circle(0.3, 0.29, 8, 0.02) + [(cos(TAU * i / 5) * 0.49, sin(TAU * i / 5) * 0.49, -0.49, cos(TAU * i / 5) * 0.27, sin(TAU * i / 5) * 0.27, 0.35, 0.016, 0.016) for i in range(5)])
+rows = []
+for i in range(15):
+    u = i / 14
+    h, w = 0.5 * sin(PI * min(1, u * 0.985 + 0.008)) ** 0.62, 0.02 * sin(PI * min(1, u * 0.985 + 0.008)) + 0.001
+    rows.append([(w, 0, -u), (0, h, -u), (-w, 0, -u), (0, -h, -u)])
+add("tollcut1", skin(rows), simple=[(0, 0, -i / 6, 0, 0, -(i + 1) / 6, 0.02, 0.9 * sin(PI * (i + 0.5) / 6)) for i in range(6)])
+
+
+def page(k, seed):
+    r = random.Random(seed)
+    body = box3(0, 1, -0.3, 0, -0.5, 0.5)
+    for _ in range(4):                                  # дальний край и углы обломаны
+        a = r.uniform(-0.75, 0.75)
+        body = shave(body, unit3((cos(a), -r.uniform(0.1, 0.5), sin(a))), (0.93 - 0.2 * abs(sin(a)) - r.uniform(0, 0.07), 0, 0.42 * (1 if a > 0 else -1) * abs(sin(a)) ** 0.5))
+    for sg in (-1, 1):                                  # соседние плиты расходятся неровно
+        body = shave(body, unit3((r.uniform(-0.09, 0.09), -r.uniform(0.02, 0.2), sg)), (0.3, 0, sg * r.uniform(0.45, 0.49)))
+    body = shave(body, unit3((r.uniform(0.2, 0.4), -1, r.uniform(-0.15, 0.15))), (0.4, -r.uniform(0.2, 0.27), 0))
+    add(f"page{k}", mesh(body), simple=bone(body))
+    zs = [-0.46 + 0.92 * i / 7 for i in range(8)]
+    rows = []
+    for i, z in enumerate(zs):
+        w = 0.022 * sin(PI * (i + 0.6) / 8.2) * r.uniform(0.75, 1.25) + 0.004
+        rows.append([(-w, 0.004, z), (w * 1.6, 0.012, z), (w * 0.6, -0.27, z), (-w, -0.27, z)])
+    add(f"pagerim{k}", skin(rows), simple=[(0, -0.06, -0.45, 0, -0.06, 0.45, 0.04, 0.14)])
+
+
+for i, q in enumerate((4, 9, 23)):
+    page(i + 1, q)
+flush("FxTollMesh", "колокол, разрез и плиты-страницы Tolm")
