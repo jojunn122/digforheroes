@@ -41,10 +41,10 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 		smith = { Layout.at(212, 29.5, 7), Layout.at(209, 12, 6), 62 }, -- места NPC глазами покупателя
 		navigator = { Layout.at(332, 29.5, 7), Layout.at(329, 12, 6), 62 },
 		merchant = { Layout.at(92, 29.5, 7), Layout.at(89, 12, 6), 62 },
-		f_smith = { Layout.at(212, 22, 8.6), Layout.at(210, 14, 6.4), 40 }, -- лица торговцев
-		f_navigator = { Layout.at(332, 22, 8.6), Layout.at(330, 14, 6.4), 40 },
-		f_merchant = { Layout.at(92, 22, 8.6), Layout.at(90, 14, 6.4), 40 },
-		f_inker = { Layout.at(136, 34, 7.6), Layout.at(135, 43, 5.4), 40 },
+		f_smith = { Layout.at(212, 22, 8.6), Layout.at(210, 14, 6.6), 56 }, -- лица торговцев
+		f_navigator = { Layout.at(332, 22, 8.6), Layout.at(330, 14, 6.6), 56 },
+		f_merchant = { Layout.at(92, 22, 8.6), Layout.at(90, 14, 6.6), 56 },
+		f_inker = { Layout.at(136, 34, 7.6), Layout.at(135, 43, 5.6), 56 },
 		house = { Layout.at(352, 40, 12), Layout.at(0, 69, 24), 80 }, -- маяк издали
 		boat = { Layout.at(252, 60, 16), V3.new(0, 1010, -98), 74 }, -- корабль издали
 		hall = { Layout.at(30, 17.5, 7.6), Layout.at(212, 9, 4.2), 86 }, -- внутри

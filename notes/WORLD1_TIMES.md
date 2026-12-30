@@ -2,6 +2,19 @@
 
 Связано: [[STATUS]], [[DECISIONS]]
 
+## Мир 2 примерно на 60 минут (2026-12-30, ветка `claude/hueco-mundo-world`)
+
+Владелец выбрал около 60 минут. `Tough[2]` 0.66 → 0.8, остальное прежнее. `START=2 DEPTH=0 lune run tests/bot.luau 9000 dodge x СИД x ГЕРОЙ`, все прогоны `errors 0`. Героев мира 2 ещё нет, мерили героями мира 1: с новыми перемерить.
+
+| Герой, сид | При 0.8 | При 0.66 |
+|---|---|---|
+| Bozzo, 2 | 60.0 мин | 47.6 |
+| Rukko, 1 | 55.7 мин | 47.9 |
+| Skarn, 1 | 62.5 мин | |
+| Tilda, 1 | 71.4 мин | |
+| Hodrek, 1 | 53.7 мин | |
+| Bramble, 2 | 76.4 мин | |
+
 ## Мир 1 от 40 минут каждым героем (2026-12-26, ветка `claude/upbeat-thompson-dq7xnd`)
 
 Числа: `Config.Layers` 600, `Tough` 0.8 / 0.66 / 0.52 / 0.58 / 0.48, `ToughTop` 0.5, `OreChance` 0.009, `StarDig` 0.25, `Dig` и `Hand` прежние, `DigHero` Bozzo 0.85, Tazo 0.75, Skarn 0.48, Selka 0.32, Hodrek 0.065, `HandHero` Bozzo 0.85, Tazo 0.8, Skarn 0.6, Hodrek 0.42.
