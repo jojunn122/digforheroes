@@ -17,7 +17,7 @@ B.HeroSkills = {
 	Tazo = {
 		-- radius: полоса рывка, len: дальше не летит, dive: доля урона самого рывка, остальное крест, finR: радиус креста
 		{ radius = 3.4, len = 30, dive = 0.35, finR = 7.6, mult = 3.6, cd = 5.5 }, -- Crossfang Rush
-		{ radius = 4, len = 26, bore = 18, finM = 0.45, finR = 8.6, mult = 4.6, cd = 10 }, -- Comet Fang. radius: дыра от падения, bore: на сколько стадов пробивает вниз, finR: кратер, finM: его доля
+		{ radius = 5, len = 26, bore = 18, finM = 0.45, finR = 8.6, mult = 4.6, cd = 10 }, -- Comet Fang. radius: дыра от падения, bore: на сколько стадов пробивает вниз, finR: кратер, finM: его доля
 		-- radius: смерч, n: ударов ветра, pull: на сколько студов тянет мелкого моба за удар, lastM: доля укуса дракона против одного удара
 		{ radius = 9, len = 32, n = 6, pull = 1.2, lastM = 5, mult = 7, cd = 17 }, -- Wyrmspire
 		-- radius: половина длины разреза, cut: его толщина, finR: девятый удар, lastM: его доля против одного

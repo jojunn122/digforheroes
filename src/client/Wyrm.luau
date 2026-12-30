@@ -29,7 +29,7 @@ return function(Fx, part, tween, Blade, T)
 		local last = w + Shapes.WyrmBite
 		local down = c.d.Y < -0.7
 		if c.focus then
-			Cine.night(down and 0.7 or 0.9, last + 0.8, hex("02140F"), 1.2)
+			Cine.night(down and 0.84 or 0.9, last + 0.8, hex("02140F"), 1.2)
 		end
 		T.away(c, down and 11 or FAR, last + 0.75, down and 0 or TILT)
 		-- земля вокруг него рвётся вверх, глыбы ходят по кругу, на взмахе их уносит к цели

@@ -114,7 +114,7 @@ return function(Fx, part, tween, Blade, T)
 			return not rig.dead and rig.dancing == c.dance
 		end
 		if c.focus then
-			Cine.night(steep and 0.72 or 0.86, hit + 0.95, hex("050A30"), 1.2)
+			Cine.night(steep and 0.86 or 0.88, hit + 0.95, hex("050A30"), 1.2)
 			if not steep then
 				stars(hit + 0.3, live)
 			end
@@ -336,7 +336,7 @@ return function(Fx, part, tween, Blade, T)
 				Light.ripple(CFrame.lookAt(a + d * (target - a).Magnitude * (0.24 * i - 0.12), target) * ANG(PI / 2, 0, 0), 1, (13 - 2 * i) * big, 0.9, i % 2 == 0 and GOLD or WHITE, 0.24, { bright = 1.6, wait = S.CometFall * 0.24 * i })
 			end
 			local shell = { hold(Forms.take("comet1", BLUE, NEON, 0)), hold(Forms.take("comet2", GOLD, NEON, 0)), hold(Forms.take("cometcore1", PALE, NEON, 0)) }
-			local r = (steep and 5 or 5.4) * big
+			local r = (steep and 7 or 5.4) * big
 			Forms.act(S.CometFall, shell, function(t)
 				local p = live() and T.heart(rig)
 				if not p then
