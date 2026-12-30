@@ -3255,4 +3255,270 @@ def page(k, seed):
 
 for i, q in enumerate((4, 9, 23)):
     page(i + 1, q)
+
 flush("FxTollMesh", "призрачный клинок, разрез и плиты-страницы Tolm")
+
+
+# --- РАЗЛОМ, МОЛНИИ И БИТАЯ ЗЕМЛЯ TOLM (по роликам владельца): небо рвётся по нити, земля лопается по горящей сети
+def edge2(rnd, sg, n, wide):
+    """рваный край: крупные зубцы, на них мелкие. От (0, -0.5) до (0, 0.5)"""
+    line, big = [(0.0, -0.5)], [rnd.uniform(0.72, 1.18) for _ in range(9)]
+    for i in range(1, n):
+        u = (i + rnd.uniform(-0.3, 0.3)) / n
+        x = u * 8
+        j = min(7, int(x))
+        lump = big[j] + (big[j + 1] - big[j]) * (x - j)
+        w = wide * sin(PI * u) ** 0.8 * lump * (rnd.uniform(1.0, 1.16) if i % 2 else rnd.uniform(0.76, 0.92))
+        line.append((sg * w, u - 0.5))
+    return line + [(0.0, 0.5)]
+
+
+def dusktear(k, seed, n, wide):
+    rnd = random.Random(seed)
+    sides = [edge2(rnd, sg, n, wide) for sg in (-1, 1)]
+    at = lambda line, y: next(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) for p, q in zip(line, line[1:]) if y <= q[1] + 1e-9)
+    ys = sorted({round(p[1], 5) for line in sides for p in line})
+    rows = []
+    for y in ys:
+        l, r = at(sides[0], y), at(sides[1], y)
+        z, m = 0.006 * sin(PI * (y + 0.5)) + 0.0006, (l + r) / 2
+        rows.append([(l - 0.0006, y, 0), (m, y, -z), (r + 0.0006, y, 0), (m, y, z)])
+    seg = []
+    for y in (-0.18, 0.18):                             # без сеток каждая форма из считаных брусков: их и так много
+        seg.append((0, y - 0.18, 0, 0, y + 0.18, 0, 0.01, 1.3 * max(0.03, at(sides[1], y) - at(sides[0], y))))  # у стоячего бруска ширина это второе число
+    add(f"dusktear{k}", skin(rows), simple=seg)
+    rim, seg = [], []
+    for sg, line in zip((-1, 1), sides):
+        rim += ribbon2(line, lambda u: 0.0025 + 0.0085 * sin(PI * u) ** 0.6 * (0.6 + 0.4 * abs(sin(23 * u + sg))), 0, 0.012)
+        q = [(0.0, -0.5), (sg * wide, 0.0), (0.0, 0.5)]
+        seg += [(*a, 0, *b, 0, 0.014, 0.02) for a, b in zip(q, q[1:])]
+    add(f"dusktearrim{k}", rim, simple=seg)
+    return sides, at
+
+
+sides, at = dusktear(1, 8, 26, 0.125)
+dusktear(2, 21, 13, 0.1)
+# duskhair1: волоски молний, которые лезут из краёв первого разлома наружу
+rnd, hair, seg = random.Random(3), [], []
+for sg, line in zip((-1, 1), sides):
+    for i in range(3, 24, 2):
+        x, y = line[i]
+        u = y + 0.5
+        reach = (0.05 + 0.13 * rnd.random()) * (0.55 + 0.45 * sin(PI * u))
+        lean = rnd.uniform(-0.35, 0.75) + (u - 0.5)
+        tip = (x + sg * reach, y + reach * lean)
+        path = voltpath(rnd, (x * 0.9, y), tip, 2, 0.14)
+        fat = lambda v: 0.0034 * (1 - v) + 0.0007
+        hair += ribbon2(path, fat, 0, 0.004)
+        if i % 4 == 3:
+            seg.append((x * 0.9, y, 0, *tip, 0, 0.006, 0.006))
+        for j, turn in ((2, 0.9), (4, -0.8)):
+            a = path[j]
+            l = reach * rnd.uniform(0.35, 0.6)
+            t = math.atan2(tip[1] - y, tip[0] - x) + turn * rnd.uniform(0.6, 1.1)
+            hair += ribbon2([a, (a[0] + cos(t) * l * 0.5, a[1] + sin(t) * l * 0.42), (a[0] + cos(t + 0.3) * l, a[1] + sin(t + 0.3) * l)], lambda v: 0.0022 * (1 - v) + 0.0006, 0, 0.003)
+add("duskhair1", hair, simple=seg)
+# duskwisp1: рваные полосы заката внутри разлома
+wisp, seg = [], []
+for i in range(9):
+    f, y0, y1 = -0.74 + 0.185 * i, rnd.uniform(-0.36, -0.12), rnd.uniform(0.1, 0.38)
+    line = []
+    for j in range(13):
+        y = y0 + (y1 - y0) * j / 12
+        half = min(abs(at(sides[0], y)), abs(at(sides[1], y)))
+        line.append((half * (f + 0.13 * sin(9 * y + i * 1.7) + 0.05 * sin(31 * y + i)), y))
+    wisp += ribbon2(line, lambda u: 0.0015 + 0.0085 * sin(PI * min(1, u + 0.02)) ** 1.5, 0, 0.004)
+    if i % 2 == 0:
+        seg.append((*line[1], 0, *line[11], 0, 0.012, 0.006))
+add("duskwisp1", wisp, simple=seg)
+
+
+# dusksun1: половина солнца, разрубленного по диагонали: срез по оси Y, круглый край в -X. duskband1: светлая середина на ней
+def half(r0, r1, z, n=22):
+    rows = []
+    for i in range(n + 1):
+        a = PI / 2 + PI * i / n
+        c, d = cos(a), sin(a)
+        rows.append([(c * r1, d * r1, -z), (c * r0, d * r0, -z), (c * r0, d * r0, z), (c * r1, d * r1, z)])
+    return skin(rows)
+
+
+add("dusksun1", half(0.001, 1.0, 0.03), simple=[(-0.42, -0.62, 0, -0.42, 0.62, 0, 0.84, 0.05), (-0.86, -0.3, 0, -0.86, 0.3, 0, 0.2, 0.05)])
+add("duskband1", half(0.001, 0.62, 0.04), simple=[(-0.26, -0.42, 0, -0.26, 0.42, 0, 0.5, 0.07)])
+
+
+# duskvolt1..4: ветвистая молния вдоль +Y от 0 до 1, веток больше, чем у воль, и они тоньше. duskvoltrim: горящий край
+def duskvolt(k, seed, jumps):
+    rnd = random.Random(seed)
+    path = voltpath(rnd, (0, 0), (0, 1), jumps, 0.05)
+    fat = lambda u: 0.0085 * (1 - 0.55 * u) + 0.001
+    lines = [(path, fat)]
+    for i in range(1, len(path) - 1, 2):
+        x, y = path[i]
+        side, reach = 1 if 2 * x > path[i - 1][0] + path[i + 1][0] else -1, rnd.uniform(0.1, 0.27)
+        tip = (x + side * reach * rnd.uniform(0.5, 0.95), min(1.05, y + reach * rnd.uniform(0.5, 1.0)))
+        twig = voltpath(rnd, (x, y), tip, 2, 0.1)
+        lines.append((twig, lambda u: 0.0042 * (1 - u) + 0.0008))
+        p = twig[3]
+        lines.append((voltpath(rnd, p, (p[0] + side * reach * 0.1, p[1] + reach * 0.55), 1, 0.12), lambda u: 0.0026 * (1 - u) + 0.0007))
+    core, rim = [], []
+    for line, wide in lines:
+        core += ribbon2(line, wide, 0, 0.008)
+        rim += ribbon2(line, wide, 0.0055, 0.0035)
+    main = [path[0], path[len(path) // 3], path[2 * len(path) // 3], path[-1]]
+    seg = [(*a, 0, *b, 0, 0.015, 0.015) for a, b in zip(main, main[1:])]
+    add(f"duskvolt{k}", core, simple=seg)
+    add(f"duskvoltrim{k}", rim, simple=[(*main[0], 0, *main[-1], 0, 0.01, 0.01)])
+
+
+for i, (sd, j) in enumerate(((6, 6), (13, 7), (31, 5), (44, 6))):
+    duskvolt(i + 1, sd, j)
+
+# duskweb и dusktile: земля радиуса 1 разбита на 19 плит. Сеть горит по их границам, потом плиты расходятся ровно по ней
+rnd = random.Random(12)
+SEEDS = [(0.03, -0.02)]
+for n, r, w in ((6, 0.4, 0.05), (12, 0.8, 0.055)):
+    for i in range(n):
+        a, q = (i + rnd.uniform(-0.22, 0.22)) / n * TAU + r, r + rnd.uniform(-w, w)
+        SEEDS.append((cos(a) * q, sin(a) * q))
+EDGE = [(cos(i / 24 * TAU) * q, sin(i / 24 * TAU) * q) for i in range(24) for q in [1.0 if i % 2 else 0.93]]
+
+
+def cut2(poly, p, n):
+    """оставить часть многоугольника, где (x - p) * n <= 0"""
+    out, side = [], [(x - p[0]) * n[0] + (z - p[1]) * n[1] for x, z in poly]
+    for i, a in enumerate(poly):
+        j = (i + 1) % len(poly)
+        if side[i] <= 0:
+            out.append(a)
+        if side[i] * side[j] < 0:
+            t = side[i] / (side[i] - side[j])
+            out.append((a[0] + (poly[j][0] - a[0]) * t, a[1] + (poly[j][1] - a[1]) * t))
+    return out
+
+
+CELLS = []
+for i, a in enumerate(SEEDS):
+    poly = EDGE
+    for j, b in enumerate(SEEDS):
+        if i != j:
+            poly = cut2(poly, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), (b[0] - a[0], b[1] - a[1]))
+    clean = []
+    for p in poly:                                      # слипшиеся углы убираем
+        if not clean or math.dist(p, clean[-1]) > 0.02:
+            clean.append(p)
+    CELLS.append(clean)
+
+
+def bar(a, b, w0, w1, h):
+    """полоса на полу от a до b (x, z): сечение ромбом"""
+    l = math.dist(a, b) or 1
+    nx, nz = -(b[1] - a[1]) / l, (b[0] - a[0]) / l
+    return skin([[(p[0] - nx * w, 0, p[1] - nz * w), (p[0], h, p[1]), (p[0] + nx * w, 0, p[1] + nz * w), (p[0], -h, p[1])] for p, w in ((a, w0), (b, w1))])
+
+
+webs, segs, seen = {1: [], 2: [], 3: []}, {1: [], 2: [], 3: []}, set()
+for poly in CELLS:
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        key = tuple(sorted(((round(a[0], 1), round(a[1], 1)), (round(b[0], 1), round(b[1], 1)))))
+        ra, rb = math.hypot(*a), math.hypot(*b)
+        if key in seen or min(ra, rb) > 0.9 or math.dist(a, b) < 0.03:
+            continue
+        seen.add(key)
+        ring, w = 1 if (ra + rb) / 2 < 0.42 else 2, lambda r: 0.02 * (1 - 0.62 * min(1, r))
+        webs[ring] += bar(a, b, w(ra), w(rb), 0.012)
+        if len(segs[ring]) < 7:
+            segs[ring].append((a[0], 0, a[1], b[0], 0, b[1], 0.03, 0.02))
+for i in range(15):                                     # наружу уходят рваные волоски
+    a, r = (i + rnd.uniform(-0.3, 0.3)) / 15 * TAU, 0.9
+    p, w = (cos(a) * r, sin(a) * r), 0.0085
+    long = rnd.uniform(0.16, 0.5)
+    for j in range(3):
+        a += rnd.uniform(-0.1, 0.1)
+        r += long / 3
+        q = (cos(a) * r, sin(a) * r)
+        webs[3] += bar(p, q, w, w * 0.6 if j < 2 else 0.001, 0.008)
+        p, w = q, w * 0.6
+    if i % 3 == 0:
+        segs[3].append((cos(a) * 0.9, 0, sin(a) * 0.9, *(p[0], 0, p[1]), 0.012, 0.012))
+for i in webs:
+    add(f"duskweb{i}", webs[i], simple=segs[i])
+for i, poly in enumerate(CELLS):
+    cx, cz = sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly)
+    thick = rnd.uniform(0.11, 0.17)
+    ring = lambda k, y: [(cx + (x - cx) * k, y, cz + (z - cz) * k) for x, z in poly]
+    span = [max(p[j] for p in poly) - min(p[j] for p in poly) for j in (0, 1)]
+    add(f"dusktile{i + 1}", skin([ring(0.93, 0.0), ring(0.98, -0.018), ring(0.94, -thick * 0.7), ring(0.6, -thick)]),
+        simple=[(cx, -thick / 2, cz - span[1] * 0.42, cx, -thick / 2, cz + span[1] * 0.42, span[0] * 0.84, thick)])
+
+
+flush("FxRiftDuskMesh", "разлом неба, молнии, сеть трещин и битая земля Tolm")
+
+
+# duskburst1: искра-ёж, тонкие иглы разной длины во все стороны. duskthorn1: тёмные кривые шипы. duskthornrim1: те же шипы толще и вывернуты наизнанку, из-за тёмных виден только горящий край
+def ways(n, seed):
+    r = random.Random(seed)
+    for i in range(n):
+        y = 1 - 2 * (i + 0.5) / n
+        a, q = i * 2.39996 + r.uniform(-0.35, 0.35), math.sqrt(1 - y * y)
+        yield unit3((cos(a) * q, y, sin(a) * q)), r
+
+
+def cross3(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def thorn(d, l, w, bend, back=0.0):
+    e = unit3(cross3(d, (0.31, 0.9, 0.2)))
+    f = cross3(d, e)
+    rows = []
+    for u in (0.0, 0.3, 0.65, 1.0):
+        k = w * (1 - u) ** 0.8 + (0.0008 if u == 1 else 0)
+        o = [d[j] * (l + back * 2) * u - d[j] * back + e[j] * bend * u * u * l for j in range(3)]
+        rows.append([tuple(o[j] + (e[j] * cos(a) + f[j] * sin(a)) * (k + back * (1 - u * 0.7)) for j in range(3)) for a in (0, TAU / 3, 2 * TAU / 3)])
+    return skin(rows)
+
+
+tris, seg = [], []
+for i, (d, r) in enumerate(ways(26, 5)):
+    l = 1.0 if i % 5 == 0 else r.uniform(0.3, 0.72)
+    tris += thorn(d, l, 0.026 if i % 5 == 0 else 0.018, 0)
+    if i % 7 == 0:
+        seg.append((0, 0, 0, *(c * l for c in d), 0.03, 0.03))
+add("duskburst1", tris, simple=seg)
+tris, rim, seg = [], [], []
+for i, (d, r) in enumerate(ways(24, 9)):
+    l, w, b = r.uniform(0.55, 1.0), r.uniform(0.07, 0.11), r.uniform(-0.28, 0.28)
+    tris += thorn(d, l, w, b)
+    rim += [tuple(reversed(t)) for t in thorn(d, l, w, b, 0.02)]
+    if i % 5 == 0:
+        seg.append((0, 0, 0, *(c * l for c in d), 0.09, 0.09))
+add("duskthorn1", tris, simple=seg)
+add("duskthornrim1", rim, simple=[(0, 0, 0, 0, 0.001, 0, 0.001, 0.001)])
+
+# duskarc1: след клинка из волокон, дуга радиуса 1 в плоскости XY на 170 градусов: передний конец (+X) острый, хвост разлохмачен. duskarcrim1: редкие волокна по краям
+for name, n, sd, spread, fat in (("duskarc1", 15, 2, 0.2, 0.0125), ("duskarcrim1", 9, 7, 0.34, 0.009)):
+    r, tris, seg = random.Random(sd), [], []
+    for i in range(n):
+        f = (i + 0.5) / n
+        a0, a1 = -math.radians(85 - 60 * r.random() * (0.3 + abs(f - 0.6))), math.radians(85 - 16 * abs(f - 0.7) - 6 * r.random())
+        rows = []
+        for j in range(23):
+            u = j / 22
+            a = a0 + (a1 - a0) * u
+            q = 1 - spread * (1 - f) * sin(PI * (a + PI / 2) / PI) ** 0.9 * (0.45 + 0.55 * u)
+            w = fat * sin(PI * min(1, u * 0.98 + 0.01)) ** 0.7 * (0.7 + 0.6 * f) + 0.0006
+            rows.append([(sin(a) * (q - w), cos(a) * (q - w), 0), (sin(a) * q, cos(a) * q, -w * 0.8), (sin(a) * (q + w), cos(a) * (q + w), 0), (sin(a) * q, cos(a) * q, w * 0.8)])
+        tris += skin(rows)
+        if i == 2:
+            seg += [(sin(b) * (1 - spread * (1 - f) * 0.6), cos(b) * (1 - spread * (1 - f) * 0.6), 0, sin(c) * (1 - spread * (1 - f) * 0.6), cos(c) * (1 - spread * (1 - f) * 0.6), 0, 0.05, 0.03) for b, c in ((-1.2, -0.4), (-0.4, 0.4), (0.4, 1.2))]
+    add(name, tris, simple=seg)
+# duskrays1: клинья от краёв к середине для кадра тушью (Cine.frames). Плоскость XY, снаружи радиус 1
+r, tris, seg = random.Random(17), [], []
+for i in range(58):
+    a, w, q = (i + r.uniform(-0.4, 0.4)) / 58 * TAU, r.uniform(0.008, 0.042), r.uniform(0.16, 0.55)
+    tris += skin([[(cos(a - k) * 1.0, sin(a - k) * 1.0, z) for k, z in ((w, 0), (0, -0.002), (-w, 0), (0, 0.002))], [(cos(a + k) * q, sin(a + k) * q, z) for k, z in ((-0.0008, 0), (0, -0.001), (0.0008, 0), (0, 0.001))]])
+    if i % 5 == 0:
+        seg.append((cos(a), sin(a), 0, cos(a) * q, sin(a) * q, 0, 0.02, 0.004))
+add("duskrays1", tris, simple=seg)
+flush("FxDuskMesh", "искра, шипы, след клинка и лучи для кадра тушью Tolm")

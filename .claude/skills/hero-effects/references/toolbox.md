@@ -99,6 +99,24 @@
 - `tint` в `star`, `panes`, `floor`, а ещё в `Swell.rays` и `seams`: свой цвет вместо белого.
 - Кромка вдали рябит точками: её убираем, когда она тоньше пикселя.
 
+## Разлом, молнии, рисованный кадр: `Dusk` и `Cine.frames`
+
+Приёмы из роликов владельца, сделаны для Tolm (`src/client/Dusk.luau`, образец вызова в `Toll.luau`). Подключение: `require(script.Parent.Dusk)(Fx, lib, Swell)`.
+
+- `D.tear(p, way, L, { open, life, wide, rise, sun })`: небо треснуло молнией, потом раскрылось рваным разломом. Длину бери через `D.fit(p, way, L)`: верх останется на экране. `D.clear(p, mid)` сдвигает разлом к камере, если его закрыл камень.
+- `D.bolt(a, b, { life, w, wait, color })` одна ветвистая молния, `D.arcs(life, n, fn(i, t) -> a, b, { w, gap, color })` разряды, которые скачут. Толщина `w` 0.5-0.7: при 1.1 и больше они закрывают то, вокруг чего бьют.
+- `D.web(g, r, { life, run, turn, hot, wait, base })` горящая сеть трещин, `D.tiles(g, r, { turn, lift, hang, out, run, wait, lens, pull, hero })` плиты по той же сети: `turn` у них один. `hero`: над героем плит нет.
+- `D.spark(место или fn, size, life)` искра-ёж, `D.thorns(p, r, { life, wait })` тёмные шипы, `D.arc(cf или fn, r, life, { sweep, color })` след клинка из волокон.
+- `Cine.frames(модели, { { сек, "black" }, { сек, "white", цвет } }, место)`: чёрный и светлый рисованные кадры с лучами. Модели бери через `D.who(rig)`. Светящееся перекрашивает `tone` в `Dusk`, иначе на светлом листе его не видно. Светлый лист цветной, не белый.
+
+Грабли:
+
+- Новый набор форм допиши в `EFFECTS` в `tests/film.luau`, иначе съёмка рисует вместо сеток запасные бруски.
+- Сеть на земле держится через `lie`: у ямы она уезжает на дно и пропадает. Если она должна быть видна в миг удара, дай `base = { p = место }`.
+- Тёмный разлом сомкнулся: прячь тело, иначе остаются чёрные палки.
+- Ночь держи, пока разлом открыт: на светлом небе он теряется.
+- Форма без сеток собирается из брусков: у частых форм (сети, шипы, края) оставляй 3-7 брусков, иначе деталей выходит больше 500.
+
 ## Зона и время
 
 - `Balance.HeroSkills`: `cubes = 3` квадрат ровно по блокам, `square = true` квадрат и в данже. Без них круг `radius`.
@@ -120,6 +138,7 @@
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |
+| Tolm | `Toll`, `Dusk`, `FxTollMesh`, `FxRiftDuskMesh`, `FxDuskMesh` | разлом `dusktear` 1-2 с краем, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, шипы `duskthorn1`, искра `duskburst1`, дуга `duskarc1` |
 | Три воли | `WillFx`, `FxWillMesh` | молнии `volt1..4` с каймой `voltrim1..4` (вдоль +Y, длина 1), дуги давления `awe1 awe2` (радиус 1), разрывы воздуха `riptear1..2` с каймой `riprim1..2` (вдоль Y, длина 1) |
 | Общий край зон | `Outline` (`src/shared`) | `trace(группы)` куски края (дуги и отрезки), `split` одиночные круги отдельно, `fill` полоски без наложений, `islands` середины островов и на каком острове каждая фигура. Рисует `solve` в `WillFx` |
 | Hodrek, ульта | `Leviathan`, `Ocean`, сцена `TsunamiScene` | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |
