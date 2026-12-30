@@ -17,8 +17,10 @@ return function(part, tween, kit, Drop)
 	-- частицы с картинкой. o: size, life, speed, up, color, tr, rate, loop (кадры по кругу), tilt, spin, glow, lit, z, flat (вылет диском)
 	function Sprites.emitter(parent, name, o)
 		local e = Instance.new("ParticleEmitter")
-		e.Texture = Textures.id(name) or ""
-		if animated(name) then
+		-- "smoke" на листе нарисован круглыми комьями, владелец просил их убрать (2026-12-27): берём мягкий дым самого Roblox
+		local soft = name == "smoke"
+		e.Texture = soft and kit.PUFF or Textures.id(name) or ""
+		if animated(name) and not soft then
 			e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 			e.FlipbookMode = o.loop and Enum.ParticleFlipbookMode.Loop or Enum.ParticleFlipbookMode.OneShot
 			if o.loop then

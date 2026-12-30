@@ -1924,6 +1924,11 @@ function Rig:dancerStep(dt, feet, speed)
 	P = self:pain(dt, P)
 	local h = 2 * s
 	local root = feet * CF(0, math.max(P.y or 0, -0.6) * s + h, (P.z or 0) * s) * CFrame.Angles(0, P.yaw or 0, 0) * CFrame.Angles(P.flip or 0, 0, 0) * CFrame.Angles(0, 0, P.roll or 0) * CF(0, -h, 0)
+	-- home: где он стоит. warp: удар сам переносит тело, пока герой мелькает вокруг цели (Ninefold). Персонаж при этом с места не сходит
+	J.home = root
+	if d and d.warp and self.dancing == d then
+		root = d.warp(d.t, root)
+	end
 	local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(-(P.lean or 0), P.tw or 0, 0) * CF(0, 0.95 * s, 0)
 	J.root, J.torso = root, torso
 	J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles((P.head or 0) + (P.lean or 0) * 0.4, -(P.tw or 0) * 0.4, 0)

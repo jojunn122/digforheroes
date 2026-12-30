@@ -430,16 +430,20 @@ return function(Fx, kit, lib)
 			end)
 		end
 	end
-	-- КЛУБ ДЫМА: рождается у жерла тёмно-красным, чернеет, раздувается и уходит вверх. Клубы идут вплотную, поэтому это один столб дыма, а не шары
+	-- ДЫМ: рвётся из жерла чёрными прядями и уходит вверх, между ними мягкая гарь частицами. Круглых клубов нет (владелец, 2026-12-27)
 	local function billow(c, size, life)
-		local h = hold(rng:NextNumber() < 0.5 and "cloud1" or "cloud2", DARK, Enum.Material.SmoothPlastic)
+		local h = hold("wisp" .. rng:NextInteger(1, 4), DARK, Enum.Material.SmoothPlastic)
 		local p = c.top + c.v.away * 5 * c.size + V(rnd(-1.5, 1.5), rnd(-1, 2), rnd(-1.5, 1.5)) * c.size
 		local side = round(rnd(0, TAU)) * rnd(1, 4) + c.v.away * 3
-		local rot, spin = ANG(rnd(0, TAU), rnd(0, TAU), 0), rnd(-1, 1)
+		local turn, spin = rnd(-0.6, 0.6), rnd(-0.8, 0.8)
+		kit.puff(p, 1, { texture = kit.PUFF, color = DARK, color2 = SMOG, size = size * 0.5, size2 = size * 1.5, tr = 0.12, life = life * 1.2, speed = 8, up = 13 })
 		Forms.act(life, { h }, function(t, k, dt)
 			p += (V(0, 12 + 26 * math.exp(-1.6 * t), 0) + side * ss(0, 0.6, k)) * dt
 			local z = size * (0.4 + 1.1 * out3(k))
-			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(z, z * 0.9, z))
+			local way = (V(0, 12 + 26 * math.exp(-1.6 * t), 0) + side * ss(0, 0.6, k)).Unit
+			local cam = workspace.CurrentCamera
+			local x = way:Cross((cam and cam.CFrame.Position or p + V(0, 0, 9)) - p)
+			Forms.put(h, CFrame.fromMatrix(p, x.Magnitude > 1e-3 and x.Unit or Vector3.xAxis, way) * ANG(0, turn, spin * t), V(z * 1.3, z * 1.6, z * 1.3))
 			-- тает дымом, а не сжимается в чёрный шар
 			Forms.paint(h, DARK:Lerp(SMOG, ss(0, 0.3, k)))
 			Forms.fade(h, 0.08 + 0.92 * ss(0.3, 1, k))

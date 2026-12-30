@@ -1,5 +1,5 @@
 -- ФОРМЫ ЭФФЕКТОВ: гладкие сетки из Shared/FxFormsMesh (полумесяц, рваная волна, корона, кристалл, осколок, иней, крик, клуб пыли).
--- Рисует их tools/model/fx_forms.py. Если Mesh API выключен, та же форма складывается из нескольких брусков.
+-- puff: клок пыли, снега или дыма. Рисует их tools/model/fx_forms.py. Если Mesh API выключен, та же форма складывается из нескольких брусков.
 -- take/put/paint/fade/give: одна форма. blow: большой удар из слоёв, живёт сам: родился, перелетел, порвался, истончился.
 -- fling: осколок летит, отскакивает и тает. act: своё действие каждый кадр. Всё берётся из пула и возвращается в него.
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
@@ -13,6 +13,7 @@ KITS.FxKing = require(Shared.FxKingMesh)
 KITS.FxWill = require(Shared.FxWillMesh)
 KITS.FxFang = require(Shared.FxFangMesh)
 KITS.FxSpire = require(Shared.FxSpireMesh)
+KITS.FxWisp = require(Shared.FxWispMesh) -- клочья пыли
 KITS.FxHavoc = require(Shared.FxHavocMesh)
 KITS.FxComet = require(Shared.FxCometMesh)
 local BONES = {}
@@ -291,17 +292,44 @@ return function(Fx, part, kit)
 		end
 	end
 
-	-- КЛУБ ПЫЛИ: вздулся, поплыл, растаял по размеру. o: up, life, mat, tr, drag, form (cloud: снег и дым, billow: пышная пыль)
+	-- КЛОК ПЫЛИ (снега, дыма, огня): рваные пряди тянутся туда, куда летят, загибаются и истончаются до волосков. Раньше тут были круглые клубы,
+	-- владелец их забраковал (2026-12-27): «без земляных пузырей». Широкой стороной всегда к камере. На компьютере за каждым третьим мягкая дымка.
+	-- size: какой был бы клуб в поперечнике. o: up, life, color, mat, tr, drag, haze (false: без дымки)
+	local puffs = 0
 	function Forms.puff(pos, v, size, color, o)
 		o = o or {}
-		local h = Forms.take((o.form or "cloud") .. (rng:NextNumber() < 0.5 and 1 or 2), color, o.mat or SMOOTH, o.tr or 0)
-		local rot = ANG(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4))
-		local p, spin = pos, rng:NextNumber(-1.5, 1.5)
-		Forms.act(o.life or 0.8, { h }, function(t, k, dt)
+		local thin = o.tr or o.mat ~= NEON and 0.12 or 0
+		local h = Forms.take("wisp" .. rng:NextInteger(1, 4), color, o.mat or SMOOTH, thin)
+		Forms.put(h, HIDE, Vector3.one)
+		local p, spin, turn, life, up = pos, rng:NextNumber(-1.4, 1.4), rng:NextNumber(-0.5, 0.5), o.life or 0.8, V(0, o.up or 1.5, 0)
+		local way = v + up * 0.6
+		way = way.Magnitude > 0.3 and way.Unit or Vector3.yAxis
+		puffs += 1
+		if not LOW and puffs % 3 == 0 and o.haze ~= false and o.mat ~= NEON and not o.wait then
+			kit.puff(pos, 1, { texture = kit.PUFF, color = color, size = size * 0.7, size2 = size * 1.9, tr = 0.55, life = life * 1.3, speed = math.min(6, v.Magnitude * 0.4), up = 1 })
+		end
+		Forms.act(life, { h }, function(t, k, dt)
 			v *= 1 - math.min(0.9, (o.drag or 4) * dt)
-			p += (v + V(0, o.up or 1.5, 0)) * dt
-			local s = size * (0.35 + 0.65 * Forms.over(math.min(1, k * 3.2))) * (1 - Forms.ss(0.35, 1, k) ^ 1.5)
-			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(s, s * 0.85, s))
+			p += (v + up) * dt
+			local go = v + up
+			if go.Magnitude > 0.4 then
+				local w = way:Lerp(go.Unit, math.min(1, dt * 7))
+				way = w.Magnitude > 0.05 and w.Unit or way
+			end
+			local cam = workspace.CurrentCamera
+			local x = way:Cross((cam and cam.CFrame.Position or p + V(0, 3, 9)) - p)
+			x = x.Magnitude > 1e-3 and x.Unit or way:Cross(math.abs(way.X) > 0.9 and Vector3.zAxis or Vector3.xAxis).Unit
+			-- тает и по размеру, и по прозрачности: одна ширина оставляла бы в воздухе палочки
+			local grow, melt = 0.35 + 0.65 * Forms.over(math.min(1, k * 3.2)), Forms.ss(0.45, 1, k)
+			-- у самой камеры мельче: иначе одна прядь закрывает пол-экрана
+			if cam then
+				grow *= math.clamp((cam.CFrame.Position - p).Magnitude / 20, 0.2, 1)
+			end
+			local wide = size * 1.35 * grow * (1 - 0.75 * Forms.ss(0.25, 1, k)) * (o.mat == NEON and 1 - melt or 1) + 0.02
+			Forms.put(h, CFrame.fromMatrix(p, x, way) * ANG(0, turn, spin * t), V(wide, size * 1.5 * grow * (1 - 0.6 * melt), wide))
+			if o.mat ~= NEON then
+				Forms.fade(h, thin + (1 - thin) * melt)
+			end
 		end, o.wait)
 	end
 

@@ -415,6 +415,68 @@ cloud("cloud2", 11)
 
 flush("FxFormsMesh", "полумесяцы, кристаллы, волны, осколки зеркала")
 
+
+# ------------------------------------------------------------- КЛОК ПЫЛИ: рваные пряди, загнуты ветром, летят по +Y (длина 1, середина в нуле). Вместо круглых клубов: владелец их забраковал
+def wisp(name, seed, hook, strands, soft=False):
+    rnd = random.Random(seed)
+    n, pts, x, y = 40, [(0.0, 0.0)], 0.0, 0.0
+    for i in range(n):
+        u = i / n
+        a = 0.35 * sin(u * 4.4 + seed) - 0.25 + hook * u ** 2.6
+        x, y = x + sin(a) / n, y + cos(a) / n
+        pts.append((x, y))
+    lo, hi = min(q[1] for q in pts), max(q[1] for q in pts)
+    mx = (min(q[0] for q in pts) + max(q[0] for q in pts)) / 2
+    k = 1 / (hi - lo)
+    pts = [((q[0] - mx) * k, (q[1] - lo) * k - 0.5) for q in pts]
+
+    def spot(u):
+        f = max(0, min(n - 1e-6, u * n))
+        i = int(f)
+        a, b = pts[i], pts[i + 1]
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        return a[0] + (b[0] - a[0]) * (f - i), a[1] + (b[1] - a[1]) * (f - i), (b[1] - a[1]) / d, -(b[0] - a[0]) / d
+    tris, seg = [], []
+
+    def strand(u0, u1, off, w, z, m=13):
+        rows = []
+        for i in range(m + 1):
+            q = i / m
+            u = u0 + (u1 - u0) * q
+            px, py, nx, ny = spot(u)
+            o = off * (0.12 + 1.25 * u ** 1.3) + 0.03 * sin(q * 9 + seed + off * 40)
+            t = w * sin(PI * (0.03 + 0.94 * q ** 0.85)) ** 1.1 + 0.002
+            zz = z + 0.09 * sin(u * 5 + seed)
+            lit = 0.55 + 0.45 * u                                           # к голове светлее
+            c = lambda side, dz, shade: (px + nx * (o + side * t), py + ny * (o + side * t), zz + dz * t, shade)
+            rows.append([c(-1, 0, lit * 0.62), c(0, -0.42, lit * 0.85), c(1, 0, lit), c(0, 0.42, lit * 0.85)])
+        return skin(rows)
+    # веер тонких прядей из одного места, разной длины: так летит земля из-под удара. Толстая прядь с крючком похожа на завиток волос
+    if soft:                                                                    # полоса тучи: широкие мягкие пряди внахлёст, почти без зубцов
+        for i in range(strands):
+            u0 = rnd.uniform(0, 0.22)
+            tris += strand(u0, u0 + rnd.uniform(0.62, 0.77), (i - (strands - 1) / 2) * 0.11, rnd.uniform(0.1, 0.17), rnd.uniform(-0.12, 0.12), 14)
+        strands = 0
+    else:
+        tris += strand(0, 0.86, 0, 0.07, 0)
+    for i in range(strands):
+        side = (-1) ** i
+        u0 = rnd.uniform(0, 0.3)
+        tris += strand(u0, min(1, u0 + rnd.uniform(0.35, 0.8)), side * (0.05 + 0.3 * (i + 1) / strands) * rnd.uniform(0.8, 1.2), rnd.uniform(0.018, 0.055), rnd.uniform(-0.2, 0.2), 7)
+    for i in range(2):                                                          # без сеток клок это два тонких куска: их бывает по 30 сразу
+        a, b = spot(i / 2), spot((i + 1) / 2)
+        seg.append((a[0], a[1], 0, b[0], b[1], 0, 0.15 - 0.05 * i, 0.09))
+    add(name, tris, "Dust", seg)
+
+
+wisp("wisp1", 3, 1.1, 9)
+wisp("wisp2", 7, -0.9, 8)
+wisp("wisp3", 12, 0.5, 10)
+wisp("wisp4", 21, -1.5, 8)
+wisp("scud1", 5, 0.7, 6, True)
+wisp("scud2", 16, -0.6, 5, True)
+flush("FxWispMesh", "рваные клочья пыли, снега и дыма", paints={"Dust": ("FFFFFF", "8C857E")})
+
 # ------------------------------------------------------------- шарик: деление икосаэдра, push(точка на сфере) -> вершина
 def sphere(push, times):
     t = (1 + 5 ** 0.5) / 2
@@ -3357,69 +3419,7 @@ chasm(1, 6)
 chasm(2, 15)
 
 
-# ------------------------------------------------------------- КЛУБ: облако из крупных мягких шаров, мелких ямок нет. Диаметр около 1, низ плоский
-def puffy(balls, low, o=(0, 0, 0)):
-    """оболочка вокруг шаров, если смотреть из точки o: каждый луч идёт до дальнего шара. low: ниже не опускаем"""
-    def push(p):
-        far = 0.05
-        for c, q in balls:
-            c = tuple(u - v for u, v in zip(c, o))
-            b = sum(x * y for x, y in zip(p, c))
-            e = b * b - sum(x * x for x in c) + q * q
-            if e > 0:
-                far = max(far, b + math.sqrt(e))
-        x, y, z = (t * far + v for t, v in zip(p, o))
-        y = max(y, low)
-        return (x, y, z, max(0, min(1, 0.3 + 1.25 * (y - low))))
-    return push
-
-
-def billow(k, seed, n):
-    r = random.Random(seed)
-    balls = [((0, 0.04, 0), 0.34)]
-    for i in range(n):
-        a = TAU * (i + r.uniform(-0.25, 0.25)) / n
-        q = r.uniform(0.17, 0.25)
-        balls.append(((cos(a) * (0.5 - q), r.uniform(-0.12, 0.1), sin(a) * (0.5 - q)), q))
-    balls.append(((r.uniform(-0.1, 0.1), 0.22, r.uniform(-0.1, 0.1)), 0.22))
-    add(f"billow{k}", ball(puffy(balls, -0.2), 3), "Dust", [(0, -0.2, 0, 0, 0.36, 0, 0.8, 0.8)])
-
-
-def ball(push, times):
-    t = (1 + 5 ** 0.5) / 2
-    vs = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
-    fs = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-    vs = [UNIT(v) for v in vs]
-    tri = [tuple(vs[i] for i in f) for f in fs]
-    for _ in range(times):
-        nxt = []
-        for a, b, c in tri:
-            ab, bc, ca = (UNIT(tuple((p + q) / 2 for p, q in zip(u, v))) for u, v in ((a, b), (b, c), (c, a)))
-            nxt += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
-        tri = nxt
-    return solid([tuple(push(p) for p in f) for f in tri])
-
-
-billow(1, 5, 6)
-billow(2, 14, 7)
-
-
-# ------------------------------------------------------------- ВАЛ ПЫЛИ: кусок ударной волны по земле. Катится в -Z, ширина 1 по X, высота около 1. Спереди круглые гребни, сзади длинный хвост у самой земли
-def surge_(k, seed, n):
-    r = random.Random(seed)
-    balls = [((0, 0.3, 0.05), 0.34)]
-    for i in range(n):
-        x = -0.42 + 0.84 * (i + r.uniform(-0.2, 0.2) + 0.5) / n
-        q = r.uniform(0.17, 0.3) * (1 - 0.35 * abs(x) / 0.42)
-        balls.append(((x, 0.12 + r.uniform(0.1, 0.5) * (1 - abs(x)), r.uniform(-0.12, 0.05)), q))
-        balls.append(((x * 1.02, 0.08, r.uniform(0.2, 0.42)), q * 0.75))
-        balls.append(((x * 0.9, 0.03, r.uniform(0.5, 0.95)), q * 0.45))
-    add(f"dustwave{k}", ball(puffy(balls, 0, (0, 0.2, 0.15)), 3), "Dust", [(-0.45, 0.3, 0, 0.45, 0.3, 0, 0.5, 0.6)])
-
-
-surge_(1, 7, 4)
-surge_(2, 19, 5)
-flush("FxHavocMesh", "плиты, вставшие из земли, звенья разлома, клубы и вал пыли", paints={"One": PAINTS["One"], "Dust": ("FFFFFF", "A79E9C")})
+flush("FxHavocMesh", "звенья разлома", paints={"One": PAINTS["One"]})
 
 # ============================================================= ПАДАЮЩАЯ ЗВЕЗДА (Comet Fang у Tazo): клинки с дом, вспышка-звезда, оболочка кометы
 # ------------------------------------------------------------- НЕБЕСНЫЙ КЛИНОК: катана вдоль -Z от 0 (навершие) до -1 (остриё), лезвием к -Y, изогнута. Толще настоящей: её смотрят издалека

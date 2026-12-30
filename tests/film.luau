@@ -92,6 +92,7 @@ do
 	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	EFFECTS.FxFang, EFFECTS.FxSpire, EFFECTS.WyrmMesh, EFFECTS.OniMesh = true, true, HERO == "Tazo", HERO == "Tazo"
+	EFFECTS.FxWisp = true
 	EFFECTS.FxHavoc, EFFECTS.FxComet = true, HERO == "Tazo"
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end

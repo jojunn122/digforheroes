@@ -1,7 +1,7 @@
 -- РАЗРУШЕНИЯ И НЕБО вокруг больших ударов (сейчас Tazo). Удар меняет мир: земля раскалывается, плиты встают дыбом, глыбы взлетают, блоки идут волной, над головой крутятся тучи.
--- slab: одна плита встала из земли. gash: разлом бежит по земле, по краям плиты. ring: плиты кругом. dust: вал пыли (куски волны dustwave и клубы billow). lift: глыбы поднимаются, пока копится сила, потом их срывает.
--- vault: воронка туч, потом её рвёт или разрезает надвое. rays: лучи света из дыры в тучах. wave: настоящие блоки идут волной (Swell).
--- Всё стоит на блоках: блок сломали, и плита падает ниже. Плиты spall из FxSharkMesh, а chasm, billow и dustwave из FxHavocMesh.
+-- slab: одна плита встала из земли. gash: разлом бежит по земле, по краям плиты. ring: плиты кругом. dust: вал пыли (рваные пряди wisp и струи Wind.blast). lift: глыбы поднимаются, пока копится сила, потом их срывает.
+-- vault: воронка туч (рваные полосы по кругу), потом её рвёт или разрезает надвое. rays: лучи света из дыры в тучах. wave: настоящие блоки идут волной (Swell).
+-- Всё стоит на блоках: блок сломали, и плита падает ниже. Плиты spall из FxSharkMesh, chasm из FxHavocMesh, пряди wisp и полосы туч scud из FxWispMesh.
 return function(Fx, kit, T)
 	local Havoc = {}
 	local Forms, Light = Fx.Forms, Fx.Light
@@ -117,46 +117,32 @@ return function(Fx, kit, T)
 		end
 	end
 
-	-- вал пыли от R до far: сплошная рваная волна по кругу и клубы над ней. n: сколько клубов. o: size, life, tint (в какой цвет красит удар), up, wait. Со стороны камеры ниже
+	-- вал пыли от R до far: рваные пряди стелются по земле наружу, у больших ударов ещё и низкие струи грунта (Wind.blast). Круглых клубов нет:
+	-- владелец просил «без земляных пузырей» (2026-12-27). n: сколько прядей. o: size, life, tint (в какой цвет красит удар), up, wait
 	function Havoc.dust(c, R, far, n, o)
 		local g = kit.ground(c + UP * 6, 24) or c
-		local soil = kit.stuff(g):Lerp(DUST, 0.55):Lerp(WHITE, 0.15)
+		local dirt = kit.stuff(g)
+		local soil = dirt:Lerp(DUST, 0.55):Lerp(WHITE, 0.15)
 		local eye = lens(c)
-		local size = o.size or 5
-		local m = LOW and (poor() and 4 or 7) or 13
+		local size, life, wait = o.size or 5, o.life or 0.9, o.wait or 0
+		if size >= 5 and not o.bare then
+			Fx.Wind.blast({ at = g, r = far * 0.52, high = math.min(1.1, size * 1.5 / (far * 0.52)), soil = dirt:Lerp(NIGHT, 0.3), pale = soil:Lerp(o.tint or WHITE, o.tint and 0.3 or 0), away = eye, life = life * 1.15, haze = 0.7, wait = wait, flat = true })
+		end
+		-- крупная прядь вблизи похожа на завиток волос: у больших ударов волну рисует Wind.blast, а пряди остаются мелкими
+		n = some(poor() and n or n + 6, 0.35)
+		local bit = math.min(size, 4.6)
 		local lean = rng:NextNumber(0, TAU)
-		for i = 1, m do
-			local dir = round(lean + (i + rng:NextNumber(-0.12, 0.12)) / m * TAU)
-			local small = 1 - 0.75 * ss(-0.05, 0.7, dir:Dot(eye))
-			if dir:Dot(eye) > 0.62 then
+		for i = 1, n do
+			local dir = round(lean + (i + rng:NextNumber(-0.3, 0.3)) / n * TAU)
+			if dir:Dot(eye) > 0.55 then
 				continue -- к игроку пыль не идёт: там стоит герой
 			end
-			local h = hold(Forms.take("dustwave" .. i % 2 + 1, soil:Lerp(o.tint or WHITE, o.tint and rng:NextNumber(0.08, 0.4) or 0), SMOOTH, 0))
-			local tall, to = size * 1.15 * small * rng:NextNumber(0.75, 1.25), far * small ^ 0.4 * rng:NextNumber(0.9, 1.08)
-			local rot = CFrame.lookAt(Vector3.zero, dir)
-			Forms.act((o.life or 0.9) * rng:NextNumber(0.85, 1), { h }, function(_, k)
-				local r = R + (to - R) * (1 - (1 - k) ^ 2.8)
-				local y = tall * over(math.min(1, k * 5)) * (1 - 0.7 * ss(0.3, 1, k))
-				Forms.put(h, CF(g + dir * r + UP * 0.05) * rot, V(r * TAU / m * 1.45, y + 0.02, size * (0.7 + 1.1 * k)))
-				Forms.fade(h, 0.08 + 0.92 * ss(0.3, 1, k))
-			end, o.wait)
-		end
-		n = some(n, 0.35)
-		for i = 1, n do
-			local dir = round((i + rng:NextNumber(-0.3, 0.3)) / n * TAU)
-			local small = 1 - 0.65 * ss(0.05, 0.75, dir:Dot(eye))
-			if dir:Dot(eye) > 0.5 then
-				continue
-			end
-			local s0 = size * small * rng:NextNumber(0.7, 1.25)
-			local h = hold(Forms.take("billow" .. i % 2 + 1, soil:Lerp(o.tint or WHITE, o.tint and rng:NextNumber(0, 0.4) or 0.12), SMOOTH, 0))
-			local spin, to = rng:NextNumber(0, TAU), far * 0.86 * small ^ 0.5 * rng:NextNumber(0.65, 1.05)
-			Forms.act((o.life or 0.9) * rng:NextNumber(0.9, 1.25), { h }, function(_, k)
-				local r = R + (to - R) * (1 - (1 - k) ^ 2.6)
-				local s = s0 * (0.3 + 0.7 * over(math.min(1, k * 3.4))) * (1 + 0.35 * k) * (1 - 0.55 * ss(0.5, 1, k))
-				Forms.put(h, CF(g + dir * r + UP * (s * 0.24 + (o.up or 2.5) * k)) * ANG(0, spin + 0.9 * k, 0), V(s * 1.3, s, s * 1.3))
-				Forms.fade(h, 0.04 + 0.9 * ss(0.45, 1, k))
-			end, (o.wait or 0) + rng:NextNumber(0, 0.04))
+			local small = 1 - 0.7 * ss(-0.05, 0.6, dir:Dot(eye))
+			-- пролетит far - R: скорость гаснет сама (drag)
+			local go = (far - R) * small ^ 0.4 * rng:NextNumber(0.6, 1.05) * 4
+			Forms.puff(g + dir * R + UP * bit * 0.12, dir * go + V(-dir.Z, 0, dir.X) * go * rng:NextNumber(-0.25, 0.25), bit * small * rng:NextNumber(0.6, 1.05), soil:Lerp(o.tint or WHITE, o.tint and rng:NextNumber(0, 0.4) or 0.1), {
+				life = life * rng:NextNumber(0.8, 1.2), up = o.up or 2.5, tr = 0.08, drag = 4, wait = wait + rng:NextNumber(0, 0.05),
+			})
 		end
 	end
 
@@ -216,10 +202,10 @@ return function(Fx, kit, T)
 		local size, life = o.size or R * 0.62, o.life
 		for ring, e in LOW and { { 0.42, 4, 0.8 }, { 0.98, 6, 1.15 } } or { { 0.3, 5, 0.7 }, { 0.66, 8, 0.95 }, { 1.05, 11, 1.25 } } do
 			for i = 1, e[2] do
-				local h = hold(Forms.take("billow" .. (i + ring) % 2 + 1, o.dark:Lerp(o.mid, math.clamp(rng:NextNumber(0.1, 0.75) + 0.6 - 0.27 * ring, 0, 1)), NEON, 0)) -- неон тусклого цвета: снизу туча не чернеет, видно её клубы
+				local h = hold(Forms.take("scud" .. (i + ring) % 2 + 1, o.dark:Lerp(o.mid, math.clamp(rng:NextNumber(0.1, 0.75) + 0.6 - 0.27 * ring, 0, 1)), NEON, 0)) -- неон тусклого цвета: снизу туча не чернеет, видно её клубы
 				table.insert(list, h)
 				local s = size * e[3] * rng:NextNumber(0.8, 1.25)
-				table.insert(info, { h = h, a = (i + rng:NextNumber(-0.25, 0.25)) / e[2] * TAU + ring, r = R * e[1] * rng:NextNumber(0.92, 1.1), y = (1 - e[1]) * R * 0.12 + rng:NextNumber(-1, 1), s = V(s * 1.7, s * 0.72, s * 1.25), w = (o.spin or 0.8) * (1.5 - 0.35 * ring), at = 0.04 * i, rot = rng:NextNumber(0, TAU) })
+				table.insert(info, { h = h, a = (i + rng:NextNumber(-0.25, 0.25)) / e[2] * TAU + ring, r = R * e[1] * rng:NextNumber(0.92, 1.1), y = (1 - e[1]) * R * 0.12 + s * 0.3 + rng:NextNumber(-1, 1), s = V(s * 1.9, s * 2.7, s * 0.6), w = (o.spin or 0.8) * (1.5 - 0.35 * ring), at = 0.04 * i, rot = rng:NextNumber(0, TAU) })
 			end
 		end
 		local glows = {}
@@ -241,7 +227,10 @@ return function(Fx, kit, T)
 					p += cut * (dir:Dot(cut) >= 0 and 1 or -1) * R * 0.95 * torn
 				end
 				local s = ss(e.at, e.at + 0.45, t) * (1 + 0.25 * torn)
-				Forms.put(e.h, CF(p) * CFrame.lookAt(Vector3.zero, dir) * ANG(0, PI / 2, 0) * ANG(0.2 * math.sin(e.rot), 0, 0), e.s * math.max(0.004, s))
+				-- полоса лежит вдоль круга, головой по ходу ветра, и чуть загибается к середине
+				local turn = e.w < 0 and -1 or 1
+				local go = (V(-dir.Z, 0, dir.X) * turn - dir * 0.32 + UP * 0.1 * math.sin(t * 1.3 + e.rot)).Unit
+				Forms.put(e.h, CFrame.fromMatrix(p, UP:Cross(go).Unit, go) * ANG(0, 0.25 * math.sin(t * 0.9 + e.rot), 0), e.s * math.max(0.004, s))
 				Forms.fade(e.h, 1 - gone)
 			end
 			for _, e in glows do

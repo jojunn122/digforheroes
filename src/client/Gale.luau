@@ -142,9 +142,12 @@ return function(Fx, part, tween, Blade)
 	end
 	-- на сколько герой уже провалился в яму. Щели уходят за ним, но держатся на keep выше
 	local function sinker(rig, keep)
-		local y0 = rig and heart(rig)
+		local function here() -- home: место на земле, даже когда само тело мелькает вокруг цели
+			return rig and not rig.dead and rig.frames.home and (rig.frames.home * CF(0, 2 * rig.scale, 0)).Position or nil
+		end
+		local y0 = here()
 		return function()
-			local now = y0 and heart(rig)
+			local now = y0 and here()
 			return now and math.clamp(now.Y - y0.Y + keep, -14, 0) or 0
 		end
 	end
@@ -232,7 +235,7 @@ return function(Fx, part, tween, Blade)
 		end
 		for i = 1, LOW and 2 or math.ceil(n / 3) do
 			local a = i * 2.1
-			Forms.puff(g + V(math.cos(a), 0.4, math.sin(a)) * 1.6, V(math.cos(a), 0.35, math.sin(a)) * speed * 0.35, rng:NextNumber(1.6, 2.8) * big, i % 2 == 0 and SAND or DUST, { life = rng:NextNumber(0.45, 0.75), up = 1.2, form = "billow" })
+			Forms.puff(g + V(math.cos(a), 0.4, math.sin(a)) * 1.6, V(math.cos(a), 0.35, math.sin(a)) * speed * 0.35, rng:NextNumber(1.6, 2.8) * big, i % 2 == 0 and SAND or DUST, { life = rng:NextNumber(0.45, 0.75), up = 1.2 })
 		end
 		return g
 	end
@@ -292,6 +295,18 @@ return function(Fx, part, tween, Blade)
 		if c.d.Y > -0.7 then -- в шахте камере отъезжать некуда: герой ушёл бы за ступеньку блока
 			away(c, 11, w + Shapes.FangOpen + 0.75, 8)
 		end
+		-- ВЕТЕР стягивается в скрещённые клинки: живые ленты идут по земле, закручиваются и ныряют в крест
+		Fx.Wind.stream({
+			at = function()
+				return cross() or feet
+			end, unit = 13 * rig.scale, n = 34, life = w + 0.05, fly = 0.36, long = 0.5, wide = 0.2 * rig.scale, color = hex("A9DCEC"), lit = true, tr = 0.15, loop = true, live = live,
+			path = function(u, b)
+				local mid = cross()
+				local r = (0.5 + (9 + 4 * b.q) * (1 - u) ^ 1.5) * rig.scale
+				local q = b.a + 2.6 * u ^ 1.4
+				return mid + V(math.cos(q) * r, (-2.4 + 3.4 * b.q) * (1 - u) ^ 1.2 * rig.scale, math.sin(q) * r)
+			end,
+		})
 		when(w * 0.34, function()
 			local g = live() and kit.ground(feet, 12)
 			if g then
