@@ -3232,7 +3232,7 @@ for i in range(15):
     u = i / 14
     h, w = 0.5 * sin(PI * min(1, u * 0.985 + 0.008)) ** 0.62, 0.02 * sin(PI * min(1, u * 0.985 + 0.008)) + 0.001
     rows.append([(w, 0, -u), (0, h, -u), (-w, 0, -u), (0, -h, -u)])
-add("tollcut1", skin(rows), simple=[(0, 0, -i / 6, 0, 0, -(i + 1) / 6, 0.02, 0.9 * sin(PI * (i + 0.5) / 6)) for i in range(6)])
+add("tollcut1", skin(rows), simple=[(0, 0, -i / 4, 0, 0, -(i + 1) / 4, 0.02, 0.9 * sin(PI * (i + 0.5) / 4)) for i in range(4)])
 
 
 def page(k, seed):
