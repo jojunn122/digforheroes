@@ -18,7 +18,7 @@ return function(Fx, part, tween, Blade, T)
 	local kind = Creature.load("OniMesh")
 	local LAST = Shapes.NineLast
 	local Havoc = T.Havoc
-	local FAR, TILT = 18, 12 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд
+	local FAR, TILT, NEAR = 18, 12, 10 -- на сколько отъезжает камера и на сколько градусов поднимает взгляд. NEAR: к разрезам подъезжает, чтобы Tazo был крупнее
 	local GIANT = 3 -- во сколько раз дух больше героя
 	local LAG = 0.04 -- на сколько секунд дух отстаёт от героя: повторяет за ним
 
@@ -239,6 +239,13 @@ return function(Fx, part, tween, Blade, T)
 		local over = last + 0.62
 		local size = (down and rig.scale < 2 and 1.25 or tight and 1.6 or GIANT) * math.min(rig.scale, 1.7)
 		T.away(c, tight and 10 or FAR, last + 0.8, down and 0 or TILT)
+		if T.mine(c) and not tight then -- дух показался целиком, дальше главный Tazo
+			when(w - 0.12, function()
+				if live() then
+					Cine.pull(NEAR, last - w + 0.92, TILT)
+				end
+			end)
+		end
 		-- куда дух бросится к первому разрезу: за цель, лицом к герою, и выше: лицо видно над звездой разрезов. В тесноте остаётся при нём
 		local far
 		if not tight and shapes[#shapes].c then
@@ -294,18 +301,22 @@ return function(Fx, part, tween, Blade, T)
 			-- на конце каждого разреза стоит силуэт. В тишине все слетаются в его мечи
 			local many = (Havoc.poor() or plan.steep) and 0 or LOW and 3 or Forms.solid("brush1") and 8 or 4 -- вниз силуэтов нет: они закрыли бы самого героя
 			for i = 1, 8 do
-				if many > 0 and i % math.floor(8 / many) == 0 then
+				local turn8 = Shapes.NineTurn[i]
+				-- у концов, что уходят к земле (3 и 5), силуэта нет: он слипался с соседним
+				if many > 0 and i % math.floor(8 / many) == 0 and turn8 ~= 3 and turn8 ~= 5 then
 					local late = Shapes.nineAt(i) + 0.026
 					when(w + late, function()
 						if rig.dead or rig.dancing ~= c.dance then
 							return
 						end
 						local from = rig.frames.torso.Position
-						echo(rig, i % 3 == 0 and RED or ORCHID, plan.open and 1.45 or 1, 2, function(t)
+						-- точно на конце разреза: тело в этом кадре уже летит к следующему
+						local fix = spotAt(i, 0.78, (rig.frames.home * CF(0, 2.95 * rig.scale, 0)).Position) - from
+						echo(rig, i % 3 == 0 and RED or ORCHID, plan.open and 1.9 or 1, 2, function(t)
 							local go = ss(EIGHT + 0.16 + 0.02 * i, EIGHT + 0.44 + 0.02 * i, t + late) ^ 1.6
-							local to = go > 0 and rig.frames.handR.Position + UP * 2 - from or Vector3.zero
+							local to = go > 0 and rig.frames.handR.Position + UP * 2 - from or fix
 							if go < 1 then
-								return to * go, 1 - 0.75 * go, 0.15 + 0.25 * ss(0, 0.2, t)
+								return fix:Lerp(to, go), 1 - 0.75 * go, 0.15 + 0.25 * ss(0, 0.2, t)
 							end
 							return nil
 						end)
@@ -366,7 +377,9 @@ return function(Fx, part, tween, Blade, T)
 			local gather = ss(w + Shapes.nineAt(8) + 0.05, last - 0.16, t) -- мечи сходятся над головой
 			local chop = ss(last - 0.03, last + 0.06, t) -- чуть позже героя
 			local k = size * grow
-			local tr = 0.12 + 0.88 * out
+			-- вырвался плотным, а когда герой пошёл рубить, бледнеет до призрака: главный тут Tazo
+			local ghost = tight and 0.3 or 0.55 * ss(w - 0.1, w + 0.12, t)
+			local tr = 0.12 + ghost + (0.88 - ghost) * out
 			local shake = (t > last - 0.3 and t < last - 0.05) and 0.05 or 0
 			-- ЧЕЛЮСТЬ: рёв, когда вырвался, оскал, щелчок на каждом разрезе, рёв на девятом
 			local open = 0.22 + 0.1 * math.sin(t * 5) + 1.0 * ss(rise - 0.02, rise + 0.12, t) * (1 - ss(w - 0.12, w + 0.02, t)) + 0.25 * gather + 0.95 * chop
@@ -685,39 +698,9 @@ return function(Fx, part, tween, Blade, T)
 				Light.putHoop(h, face, 0.4 + R * 1.5 * (1 - u) ^ 2, 0.2 + 0.5 * u, u > 0.6 and RED or VIOLET, 0.6 - 0.5 * u)
 			end)
 			if focus then
-				Cine.hold(-9, time + 0.1) -- наезд на героя с занесённым клинком, на ударе камеру отбросит
+				Cine.hold(-13, time + 0.1) -- наезд на героя с занесённым клинком, на ударе камеру отбросит
 				Cine.night(0.95, time + 1.15, hex("07010F"), 1.1) -- перед девятым почти темно: горят только щели и клинки
 			end
-			-- ЧЁРНОЕ СОЛНЦЕ: набухает в скрещении разрезов, вокруг рваная красная корона. Девятый удар рассекает его надвое
-			local two = { part(Vector3.one, HIDE, INK, 0, Enum.PartType.Ball, SMOOTH), part(Vector3.one, HIDE, INK, 0, Enum.PartType.Ball, SMOOTH) }
-			local corona = { hold(Forms.take("nova1", RED, NEON, 0)), Light.hoop("solid", { bright = 1.7 }), not Havoc.poor() and hold(Forms.take("nova2", VIOLET, NEON, 0)) or nil }
-			local core = (open and 5.2 or 2.6) * k
-			Forms.act(time + 0.24, corona, function(t)
-				if off() or t > time + 0.22 then
-					for _, q in two do
-						q:Destroy()
-					end
-					return true
-				end
-				local cam = workspace.CurrentCamera
-				local e = cam and cam.CFrame.Position or p - view * 20
-				local mid1 = p + V(0, sink and sink() or 0, 0) + view * core * 0.6
-				local back = (mid1 - e).Unit
-				local grow = ss(0, time * 0.8, t) ^ 0.7
-				local cut = ss(time, time + 0.2, t)
-				local r0 = core * grow * (1 + 0.04 * math.sin(t * 70)) * (1 - 0.92 * cut)
-				for i, q in two do
-					q.Size = Vector3.one * math.max(0.05, r0 * 2)
-					q.CFrame = CF(mid1 + side * (i * 2 - 3) * core * 2.4 * cut)
-				end
-				local r1 = core * grow * (1 - cut)
-				local face1 = CFrame.lookAt(mid1 + back * core * 0.5, e)
-				Forms.put(corona[1], face1 * ANG(0, 0, t * 2.5), V(r1 * 2.6, r1 * 2.6, r1 * 0.3) + Vector3.one * 0.01)
-				if corona[3] then
-					Forms.put(corona[3], face1 * CF(0, 0, -0.4) * ANG(0, 0, -t * 3.5), V(r1 * 3.6, r1 * 3.6, r1 * 0.3) + Vector3.one * 0.01)
-				end
-				Light.putHoop(corona[2], CFrame.lookAt(mid1, e) * ANG(PI / 2, 0, 0), r0 * 1.06, 0.3 * k * grow, PINK, 0.05 + 0.9 * cut)
-			end)
 			-- волосок света через всё небо: сюда ляжет девятый
 			if open then
 				local hair = Light.line("solid", { bright = 1.8 })
@@ -921,7 +904,7 @@ return function(Fx, part, tween, Blade, T)
 							end
 						end)
 					end
-					-- ВТОРОЙ ТОЛЧОК: то, что осталось от солнца, выходит столбом в небо
+					-- ВТОРОЙ ТОЛЧОК: сила удара выходит столбом в небо
 					when(0.34, function()
 						if off() then
 							return
