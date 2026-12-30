@@ -15,6 +15,7 @@ local Treasures = require(Shared.Treasures)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
 local Dread = require(Shared.Dread)
+local Props = require(Shared.Props)
 local Shapes = require(Shared.SkillShapes)
 local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
@@ -338,7 +339,8 @@ local function skill(i, screen)
 	end
 	Aim.drop()
 	local target = skillTarget(root, sk, screen)
-	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
+	local mine = state.heroes[state.equipped]
+	local cd = player:GetAttribute("NoCooldown") and 0.2 or hero.skills[i].cd * (state.passes.Skills and 0.7 or 1) * Balance.recharge(mine and mine.l or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()
@@ -492,6 +494,7 @@ local function feetOf(root, hum)
 	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
 end
 local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateType.Climbing] = true, [Enum.HumanoidStateType.Seated] = true, [Enum.HumanoidStateType.Dead] = true, [Enum.HumanoidStateType.Ragdoll] = true, [Enum.HumanoidStateType.Physics] = true }
+local maskAsked = false -- модель маски Tolm уже грузится
 local frame = 0
 local AFAR = 110 -- чужих героев дальше этого двигаем раз в три кадра: на таком расстоянии разницы не видно, а кадр легче
 local function stepPlayers(dt, cam)
@@ -502,7 +505,8 @@ local function stepPlayers(dt, cam)
 		local hero = id and Heroes.ById[id]
 		-- шляпа и кирка от торговца: другая вещь = новая модель. m: у великана собралась настоящая сетка
 		local loot = p:GetAttribute("Loot") or ""
-		local key = id and id .. loot .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
+		local masked = p:GetAttribute("SigMask") == true
+		local key = id and id .. loot .. (masked and (Dread.maskReady() and "M" or "m") or "") .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
 		local r = rigs[p]
 		local ink = p:GetAttribute("WillColor")
 		if r and r.ink ~= ink then
@@ -519,6 +523,11 @@ local function stepPlayers(dt, cam)
 				look.hat = look.hat or p:GetAttribute("Hat") == true
 				look.pick = look.pick or p:GetAttribute("Pick") == true
 				look.loot = loot ~= "" and loot:split(",") or nil -- вещи мировых боссов
+				look.mask = masked -- именная маска Tolm
+				if masked and not maskAsked then
+					maskAsked = true
+					task.spawn(Props.mask) -- модель приедет, и ключ rigs поменяется сам
+				end
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
@@ -1200,6 +1209,9 @@ function on.charm(userId, ev, a)
 	local root = who and rootOf(who)
 	if root and not Fx.Scene.active then
 		Fx.Charms.play(ev, a, root)
+	end
+	if ev == "awake" and who and rigs[who] and rigs[who].rig.wakeMask then
+		rigs[who].rig:wakeMask(a)
 	end
 end
 -- по Tolm ударили, пока он в стойке

@@ -169,6 +169,19 @@ function Haunt.step(street, parent)
 			end
 		end
 	end
+	-- портал мирового босса: проход и вертящееся кольцо остаются, вокруг пасть
+	local gate = street:FindFirstChild("Gate")
+	if gate and not gate:GetAttribute("Worn") and Props.models.mawgate1 then
+		done(gate)
+		each(gate, function(p)
+			if p.Name == "Portal" then
+				keep(p, { Color = Color3.fromHex("1B0B2C"), Transparency = 0.12 })
+			elseif not p:FindFirstAncestor("Spin") then
+				hide(p)
+			end
+		end)
+		put("mawgate1", Layout.face(90, 66, false), 1)
+	end
 	-- маяк сложен из деталей: скалу у подножия оставляем, выше ставим башню
 	local house = street:FindFirstChild("Lighthouse")
 	if house and not house:GetAttribute("Worn") and Props.models.spire1 then

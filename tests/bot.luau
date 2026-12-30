@@ -19,6 +19,7 @@ local LIVE = process.args[5] == "live" and {
 	walk = 30, -- дорога к Кузнецу и обратно
 } or nil
 E.skipRigs = true
+E.deep = -2500 -- шахта глубиной 600 блоков
 E.seed = tonumber(process.args[4]) or 0
 local game = E.load("DigForHeroes.rbxl")
 if process.args[6] then
@@ -133,7 +134,10 @@ while E.now < LIMIT do
 			if best then S.C2S:FireServer("hit", best:GetAttribute("k")) end
 			if not Ui.busy and autoOn == (best ~= nil) then Ui.onAuto() end
 		end
-		if root.CFrame.Position.Y > 1001 then local o = game.Workspace.Plots.Plot1:GetAttribute("Origin"); root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end
+		if root.CFrame.Position.Y > 1001 then -- наверху: встаёт над своей шахтой и падает в неё
+			local o, at = game.Workspace.Plots.Plot1:GetAttribute("Origin"), root.CFrame.Position
+			if math.abs(at.X - o.X) > 1 or math.abs(at.Z - o.Z) > 1 then root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end
+		end
 	end
 	if E.now > nextThink then
 		nextThink = E.now + (LIVE and LIVE.think or 1)

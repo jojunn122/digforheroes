@@ -215,6 +215,39 @@ return function(Fx)
 		Fx.sound("heavy", 0.8)
 	end
 
+	-- Tolm: маска проснулась. Закатный столб из-под ног, чёрные рваные языки и огоньки, пока она не уснёт
+	function DO.awake(time, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		local pink, gold, night = hex("FF3F72"), hex("FFB35C"), hex("1A0A18")
+		ring(CF(p), 1, 13, 2.2, pink, 0.5)
+		ring(CF(p), 1, 8, 1.4, gold, 0.55, 0.07)
+		Light.flare(root.Position + V3(0, 1.4, 0), 15, pink, 0.35)
+		kit.puff(p + V3(0, 1, 0), LOW and 14 or 30, { color = night, color2 = pink, size = 1.6, size2 = 3, life = 0.8, speed = 20, up = 16 })
+		Fx.chunks(p, hex("F4EFE6"), LOW and 4 or 10, 34, nil, 0.8)
+		Fx.addShake(0.5, root.Position)
+		Fx.sound("heavy", 1.3)
+		-- пока не спит: тёмный дым и искры от плеч
+		local over = os.clock() + time
+		task.spawn(function()
+			while os.clock() < over and root.Parent do
+				local at = root.Position + V3(math.random(-10, 10) / 10, 1.4, math.random(-10, 10) / 10)
+				kit.puff(at, LOW and 2 or 4, { color = night, color2 = pink, size = 0.8, size2 = 1.6, tr = 0.25, life = 0.7, speed = 3, up = 9 })
+				task.wait(LOW and 0.24 or 0.12)
+			end
+		end)
+	end
+	-- прорыв: десятый уровень. Два золотых кольца и столб искр
+	function DO.breakthrough(_, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		for i = 0, 2 do
+			ring(CF(p + V3(0, i * 2.2, 0)), 1, 11 - i * 2.5, 1.8 - i * 0.4, i == 1 and hex("FF8A1E") or hex("FFD23F"), 0.6, i * 0.09)
+		end
+		Light.flare(root.Position + V3(0, 1, 0), 18, hex("FFD23F"), 0.45)
+		kit.puff(p + V3(0, 1, 0), LOW and 16 or 36, { color = WHITE, color2 = hex("FFC83D"), size = 1, life = 1, speed = 12, up = 26 })
+		Fx.addShake(0.35, root.Position)
+		Fx.sound("win", 1.2)
+	end
+
 	-- ev: что сработало, a: место или список, root: корень игрока, чья это реликвия
 	function Charms.play(ev, a, root)
 		local cam = workspace.CurrentCamera

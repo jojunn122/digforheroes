@@ -84,7 +84,7 @@ for i = 1, N do
 	E.sig(PL, "PlayerAdded"):Fire(p)
 	run(0.6)
 	local prof = Data.get(p)
-	local l = 1 + math.log(k.power / H.rarity(id).base) / math.log(1.07)
+	local l = B.levelFor(H.rarity(id).base, k.power)
 	prof.rolled, prof.equipped, prof.unlocked = true, id, WORLD
 	prof.heroes[id] = { l = l, s = 0, r = {}, sig = SIG > 0 and SIG or nil }
 	if process.env.LOOT then for _, id in { "iron", "seer", "king", "crown", "coat", "saber" } do prof.loot[id], prof.worn[id] = true, true end end

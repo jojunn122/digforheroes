@@ -88,7 +88,7 @@ do
 	for _, f in WHAT == "fight" and E.req(Sh.Foes).List or {} do FOES[f.mesh] = true end
 	do local q = List.ById[PLAYER]; if q and q.look.mesh then FOES[q.look.mesh] = true end end
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxBall = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
-	EFFECTS.FxSlag = true
+	EFFECTS.FxSlag, EFFECTS.TolmMaskMesh = true, process.env.MASK ~= nil
 	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
@@ -222,6 +222,8 @@ if WHAT ~= "scene" then
 	if process.env.HAT then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.hat = true end
 	local look = table.clone(hero.look)
 	if process.env.LOOT then look.loot = process.env.LOOT:split(",") end
+	-- MASK=1: на герое именная маска Tolm
+	if process.env.MASK then E.req(S.MeshKit).slice = 1e9; E.req(S.Props).mask(); look.mask = true end
 	rig = Rig.new(look, Heroes.Elements[hero.element], SIZE)
 	rig.model.Parent = ws
 	if char then
@@ -1117,8 +1119,8 @@ elseif WHAT == "fight" then
 		mid = n > 0 and mid / n or c
 		if INTRO and Fx.Intro.playing() then
 			if EYE == "stage" then local at = c + V3.new(0, 0, -30); cam.CFrame = CF.lookAt(at + V3.new(40, 13, 14), at + V3.new(0, 9, 0)); cam.FieldOfView = 50 end
-		elseif EYE == "cell" then local at = c + V3.new(0, 0, -39); cam.CFrame = CF.lookAt(at + V3.new(-9, 9, 30), at + V3.new(0, 9, 0)); cam.FieldOfView = 55
-		elseif EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 17, 46), c + V3.new(0, 6, -20)); cam.FieldOfView = 78
+		elseif EYE == "cell" then local at = c + V3.new(0, 0, -125); cam.CFrame = CF.lookAt(at + V3.new(-9, 9, 30), at + V3.new(0, 9, 0)); cam.FieldOfView = 55
+		elseif EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 34, 118), c + V3.new(0, 14, -60)); cam.FieldOfView = 78
 		elseif EYE == "top" then cam.CFrame = CF.lookAt(c + V3.new(0, 44, 30), c + V3.new(0, 0, 2))
 		elseif EYE == "foe" then
 			-- сбоку: и моб, и игрок

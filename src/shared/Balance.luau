@@ -139,15 +139,42 @@ function B.part(y)
 	return y / Config.Layers * 100
 end
 
+-- УРОВНИ. Каждый даёт +9% силы и +1.8% здоровья, а каждый десятый это ПРОРЫВ: ещё +20% силы и скиллы чаще на 3% (до 15%).
+-- Порода, данжи и цена уровней ниже растут вместе с этими числами: поменял их, перемерь миры ботом
+B.Level = { power = 1.09, hp = 0.018, every = 10, jump = 1.2, haste = 0.03, hasteMax = 0.15 }
+function B.levelPower(l)
+	return B.Level.power ^ (l - 1) * B.Level.jump ^ (l // B.Level.every)
+end
+-- во сколько раз короче перезарядка скиллов на этом уровне
+function B.recharge(l)
+	return 1 - math.min(B.Level.hasteMax, l // B.Level.every * B.Level.haste)
+end
+-- на каком уровне герой с такой базой наберёт силу power (для тестов и ботов)
+function B.levelFor(base, power)
+	local l = 1
+	while l < 999 and base * B.levelPower(l) < power do
+		l += 1
+	end
+	return l
+end
+
 B.BaseHp = 40
--- Прочность растёт на 3.2% с каждым процентом глубины, к ядру в 23 раза. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
+-- Прочность растёт с каждым процентом глубины: к ядру мира 1 в 68 раз, дальше в 58. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
 -- в новом мире первые метры снова идут легко, дно снова тяжёлое. WorldStep подобран под рост героя за мир (уровни, реликвии: примерно в 10 раз),
 -- поэтому поздние миры длиннее, но проходимы любым героем
-B.Growth = 1.032
-B.WorldStep = 13
+-- Deep: во сколько раз крепче дно мира против его верха, Step: во сколько раз верх мира крепче верха прошлого. Первое число для мира 1,
+-- второе для остальных (в мире 1 герой берёт 29 уровней и три прорыва, дальше по 25 и два-три)
+B.Deep = { 68, 58 }
+B.WorldStep = { 38.5, 32.6 }
 
+local function grow(list, world, part)
+	return list[math.min(world, 2)] ^ (part / 100)
+end
+local function top(list, world)
+	return world == 1 and 1 or list[1] * list[2] ^ (world - 2)
+end
 function B.rawHp(world, y)
-	return B.BaseHp * B.WorldStep ^ (world - 1) * B.Growth ^ B.part(y)
+	return B.BaseHp * top(B.WorldStep, world) * grow(B.Deep, world, B.part(y))
 end
 
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет: меньше число, и порода мягче, копать быстрее.
@@ -200,7 +227,7 @@ end
 B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
 function B.power(id, entry)
 	local base = Heroes.rarity(id).base
-	return base * 1.07 ^ (entry.l - 1) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk"))
+	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk"))
 end
 
 function B.skillDamage(id, entry, i)
@@ -227,7 +254,7 @@ function B.digDamage(id, entry, i)
 end
 
 function B.maxHp(id, entry)
-	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + 0.012 * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
+	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
@@ -249,8 +276,9 @@ function B.levelCap(unlocked)
 end
 
 -- цена подобрана так, чтобы уровни росли до самого низа мира, а не упирались в потолок на середине
+B.LevelPrice = 1.1475
 function B.levelCost(id, l)
-	return math.ceil(50 * Heroes.ById[id].rarity ^ 0.8 * 1.11 ^ (l - 1))
+	return math.ceil(50 * Heroes.ById[id].rarity ^ 0.8 * B.LevelPrice ^ (l - 1))
 end
 
 -- ЧЕМ ГЛУБЖЕ, ТЕМ РЕЖЕ ДАНЖ (в смысле редкости). Удача растёт ровно от поверхности мира до ядра, с каждым миром ещё чуть выше.
@@ -262,9 +290,10 @@ function B.luck(world, y, lucky)
 	return lucky and l * 1.15 or l
 end
 
--- сколько силы советуем для данжа: в 10 раз больше с каждым миром
+-- сколько силы советуем для данжа: за мир 1 растёт в 30 раз, за каждый следующий в 25, как сам герой
+B.Need = { 29.6, 25 }
 function B.recommended(world, y)
-	return 8 * 1.0233 ^ ((world - 1) * 100 + B.part(y))
+	return 8 * top(B.Need, world) * grow(B.Need, world, B.part(y))
 end
 
 -- то же, но с учётом редкости босса: это число видит игрок
@@ -282,12 +311,12 @@ B.NpcRange = 16 -- дальше этого окно NPC закрывается, 
 B.PotionTime = 300 -- зелье действует 5 минут
 B.SpeedBoost = 1.5 -- зелье скорости
 B.WalkSpeed = 16
-B.PotionPrice = { speed = 300, luck = 1200 } -- в первом мире, дальше в 15 раз дороже за каждый открытый мир
+B.PotionPrice = { speed = 300, luck = 1200 } -- в первом мире, дальше в 27 раз дороже за каждый открытый мир
 B.WearPrice = { trail = 2500, hat = 6000, pick = 20000 }
 
 function B.shopPrice(id, unlocked)
 	if B.PotionPrice[id] then
-		return math.ceil(B.PotionPrice[id] * 15 ^ (unlocked - 1))
+		return math.ceil(B.PotionPrice[id] * 27 ^ (unlocked - 1))
 	end
 	return B.WearPrice[id]
 end
@@ -309,7 +338,7 @@ B.WB = {
 	-- здоровье: HpPerPower * сила * (игроков + 1)^HpScale. Сила: средняя у бойцов, но не меньше RefPower (герой в середине 1 мира).
 	-- «+1» делает одиночку заметно тяжелее группы: одному 1.9 доли, троим 3.5, шестерым 5.8.
 	-- Рассчитано на бой 3-4 минуты для тройки, которая не ошибается. Меряет tests/boss.luau
-	RefPower = 40,
+	RefPower = 65,
 	HpPerPower = 560,
 	HpScale = 0.9,
 	RageSpeed = 1.4, -- в ярости ходит и бьёт быстрее

@@ -137,8 +137,8 @@ function Wills.use(player, s, p, id)
 		info = { blocks = spots }
 		o.reward(player, out)
 	end
-	w.cd[id] = now + n.cd
-	o.own(player, "willCd", id, n.cd, n.time or 0)
+	w.cd[id] = now + (s.free and 0 or n.cd)
+	o.own(player, "willCd", id, s.free and 0.1 or n.cd, n.time or 0)
 	o.all("will", player.UserId, id, info)
 	-- сама кончилась по времени
 	if n.time then

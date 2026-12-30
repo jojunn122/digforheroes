@@ -366,6 +366,15 @@ function WB:hurt(key, frac, push)
 	end
 end
 
+-- пассивка лечит на долю здоровья
+function WB:heal(key, part)
+	local pl = self.players[key]
+	if pl and not pl.down and pl.hp > 0 then
+		pl.hp = math.min(pl.max, pl.hp + pl.max * part)
+		self:tell(key, pl)
+	end
+end
+
 -- King's Will: на t секунд замирают и свита, и сам босс, начатые удары сорваны. После этого босс rest секунд не поддаётся.
 -- Возвращает, кого задело, и второе, если босс сейчас не поддался: через сколько секунд снова можно
 function WB:freeze(t)

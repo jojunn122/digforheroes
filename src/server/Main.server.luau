@@ -62,6 +62,9 @@ local function applyLooks(player, p)
 	player:SetAttribute("Hat", p.wear.hat == true)
 	player:SetAttribute("Pick", p.wear.pick == true)
 	player:SetAttribute("Loot", Treasures.outfit(p))
+	-- именная маска Tolm видна на лице
+	local h = p.heroes[p.equipped]
+	player:SetAttribute("SigMask", p.equipped == "Tolm" and h ~= nil and (h.sig or 0) > 0 or nil)
 	player:SetAttribute("WillColor", Balance.ink(p.ink))
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then
@@ -586,6 +589,14 @@ Passives.setup({
 	hud = function(player, ev, n)
 		S2C:FireClient(player, "charmHud", ev, n)
 	end,
+	-- вылечить на долю здоровья: в данже и у мирового босса
+	heal = function(player, s, part)
+		if s.dungeon then
+			s.dungeon:heal(part)
+		elseif s.wb then
+			boss:heal(player, part)
+		end
+	end,
 })
 
 Wills.setup({
@@ -743,7 +754,7 @@ function H.skill(player, s, p, i, target)
 	if s.down or now < (s.cds[i] or 0) or now < (s.lock or 0) or now < (s.mute or 0) then
 		return
 	end
-	s.cds[i] = now + sk.cd * (s.passes.Skills and 0.7 or 1) - 0.15
+	s.cds[i] = now + (s.free and 0.2 or sk.cd * (s.passes.Skills and 0.7 or 1) * Balance.recharge(p.heroes[p.equipped].l)) - 0.15
 	local origin, arenaC
 	origin, target, arenaC = reachOf(s, root, target)
 	-- мобы рядом с целью: на них наводятся молнии тучи, об них лопаются пузыри
@@ -1105,6 +1116,7 @@ function H.level(player, s, p, id, n)
 	if not e or (n ~= 1 and n ~= "max") then
 		return
 	end
+	local was = e.l // Balance.Level.every
 	-- "max": сразу до потолка или пока хватает монет
 	for _ = 1, n == "max" and Balance.levelCap(p.unlocked) or 1 do
 		local cost = Balance.levelCost(id, e.l)
@@ -1113,6 +1125,10 @@ function H.level(player, s, p, id, n)
 		end
 		p.coins -= cost
 		e.l += 1
+	end
+	if e.l // Balance.Level.every > was then
+		-- прорыв: видят все вокруг
+		Passives.tell(player, "breakthrough")
 	end
 	publish(player)
 end
@@ -1326,6 +1342,14 @@ function H.test(player, s, p, what, id)
 		local h = Heroes.ById[id] or Heroes.List[rng:NextInteger(1, #Heroes.List)]
 		grant(player, h.id)
 		p.equipped = h.id
+	elseif what == "nocd" then
+		-- NO COOLDOWN: скиллы и воли без перезарядки, пока не выключишь
+		s.free = not s.free or nil
+		player:SetAttribute("NoCooldown", s.free)
+		table.clear(s.cds)
+		if s.wills then
+			table.clear(s.wills.cd)
+		end
 	elseif what == "world" then
 		p.unlocked = #Worlds.List
 		for i in p.best do

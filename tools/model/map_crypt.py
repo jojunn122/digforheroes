@@ -658,3 +658,97 @@ for k, l in ((-0.07, 0.75), (0.02, 1.0), (0.1, 0.6)):
 g.ball((0, 0, -0.07), 0.085, "Soul", 1, sq=(1.2, 0.9, 0.7))
 for x, h, lean in ((0, 0.62, 0.05), (-0.09, 0.4, -0.12), (0.1, 0.46, 0.16)):
     g.tube([vec(x, 0.0, -0.05), vec(x * 1.4, h * 0.45, -0.07), vec(x + lean, h, 0.02)], [0.07, 0.055, 0.004], 5, "Soul")
+
+# ============================================================= ПОРТАЛ К МИРОВОМУ БОССУ в мире 2: разорванная пасть. Середина прохода на высоте 15.6
+f, g = form("MapMawMesh", "mawgate1", reach=5.0), form("MapMawMesh", "mawgate1glow", dim=0.0)
+for i, (r2, y) in enumerate(((15, 0.8), (13, 1.6), (11, 2.4))):       # те же три ступени
+    f.lathe([(r2, y - 1.2), (r2, y - 0.12), (r2 - 0.15, y)], 26, lambda a, b, i=i: ("Lime2", "Nite", "Lime2B")[i] if b % 5 else "Lime2B")
+MID = 15.6
+P = lambda t, r2, z=0.0: vec(cos(t) * r2, MID + sin(t) * r2, z)
+n = 40
+q = random.Random(21)
+wob = [q.uniform(-0.5, 0.9) for _ in range(n)]              # рваный чёрный край: толстое кольцо неровной кожи
+rows = []
+for i in range(n + 1):
+    t, k = i / n * TAU, wob[i % n]
+    rows.append([P(t, 10.4 + k * 0.4, -1.5), P(t, 12.6 + k, -2.1), P(t, 15.0 + k * 1.6, -0.6), P(t, 14.6 + k * 1.4, 1.6), P(t, 11.6 + k, 2.0), P(t, 10.3 + k * 0.3, 0.9)])
+f.rows(rows, lambda i, j: ("NiteB", "Void2", "Nite", "RagB")[(i + j) % 4], caps=False, flip=True)
+for i in range(30):                                         # зубы в два ряда смотрят внутрь, сверху и снизу клыки длиннее
+    t = i / 30 * TAU
+    long_ = 2.2 + 2.6 * abs(sin(t)) ** 3 + (0.9 if i % 2 else 0)
+    z = -1.5 if i % 2 else 0.3
+    f.tube(smooth([P(t, 11.6, z), P(t + 0.02, 10.6, z - 0.4), P(t + 0.05, 11.2 - long_, z - 0.9)], 4), lambda u: 0.72 * (1 - u) + 0.02, 6, BONES[i % 2])
+for i in range(14):                                         # наружу торчат рёбра-шипы
+    t = 0.12 * pi + i / 13 * 0.76 * pi
+    horn(f, [P(t, 14.6, 0), P(t + 0.05 * (6.5 - i) / 6.5, 17.4, 0.4), P(t + 0.1 * (6.5 - i) / 6.5, 19.6 + 1.6 * (i % 2), -0.6)], 0.85, n=6, seg=5)
+skull(f, (0, MID + 13.2, -1.6), 6.4)                        # череп вместо замкового камня, с рогами
+for s in (-1, 1):
+    horn(f, [vec(s * 2.4, MID + 18, -1.2), vec(s * 6.4, MID + 20.2, -1.4), vec(s * 8.8, MID + 23.6, -1.0), vec(s * 7.8, MID + 27, 0)], 1.3, n=8, seg=12)
+    g.ball((s * 1.28, MID + 16.7, -4.6), 0.55, "Soul", 1)
+    c = vec(s * 14.6, 0, -1)                                # огромные костяные руки раздвигают разрыв
+    bone(f, c + vec(s * 3.6, 1.0, 2.4), c + vec(s * 2.6, 8.6, 1.6), 0.95, "Skull2B")
+    f.ball(c + vec(s * 2.3, 9.6, 1.0), 1.5, "Skull2", 1, sq=(1, 0.9, 1))
+    for k in range(4):
+        y = 8.2 + k * 1.5
+        a0, a1, a2, a3 = c + vec(s * 1.8, y + 0.4, 0.2), c + vec(s * 0.4, y + 1.0, -1.6), c + vec(-s * 1.5, y + 0.9, -1.9), c + vec(-s * 3.0, y + 0.3, -1.2)
+        for u, v, w in ((a0, a1, 0.42), (a1, a2, 0.36), (a2, a3, 0.3)):
+            bone(f, u, v, w, BONES[k % 2])
+    f.lathe([(1.5, 2.2), (1.5, 3.0), (0.9, 3.4), (0.8, 6.2), (1.7, 7.2), (1.2, 7.2)], 9, lambda i, j: "Nite" if i > 2 else "Lime2B", at=(s * 8.6, 0, -8.0))   # чаши с огнём
+    flame(g, (s * 8.6, 6.8, -8.0), 3.4, 1.0); flame(g, (s * 8.6 + 0.5, 6.8, -8.3), 2.2, 0.6); flame(g, (s * 8.6 - 0.5, 6.8, -7.7), 2.4, 0.6)
+for k in range(5):                                          # в глубине закручены серпы света
+    pts = [P(k / 5 * TAU + u * 1.9, 1.4 + u * 8.4, 0.5) for u in (i / 12 for i in range(13))]
+    g.tube(pts, lambda u: 0.34 * sin(min(1, u * 1.05 + 0.02) * pi) + 0.02, 4, "Soul", caps=False)
+for i in range(18):                                         # по полу бегут трещины
+    a = i * 20 + q.uniform(-6, 6)
+    p0 = pol(a, 11.3, 2.43)
+    p1 = pol(a + q.uniform(-7, 7), 8.0, 2.43)
+    s_ = unit(np.cross(p1 - p0, UP)) * 0.08
+    g.quad(p0 - s_, p0 + s_, p1 + s_, p1 - s_, "Soul", True)
+
+# ============================================================= МАСКА TOLM: именная реликвия на лице. Размер головы 1.2, начало в середине лица, перёд в -Z
+PAINTS.update({"Dusk": ("FF5A86", "8E1238"), "DuskB": ("FFB35C", "B0481C")})
+f, g = form("TolmMaskMesh", "tolmmask1", reach=1.0, dim=0.75), form("TolmMaskMesh", "tolmmask1glow", dim=0.0)
+NU, NV = 26, 26
+def skin(x, y):                                             # лицо маски: выпуклое, к вискам уходит назад
+    r3 = (x / 0.74) ** 2
+    return vec(x, y, -0.2 + 0.5 * r3 + 0.1 * max(0, y - 0.3) ** 2 + 0.16 * max(0, -y - 0.45) ** 1.4 - 0.13 * math.exp(-((y - 0.2) / 0.08) ** 2) * (1 - 0.4 * r3) - 0.1 * math.exp(-(x / 0.09) ** 2) * (1 if -0.3 < y < 0.2 else 0.25))
+wide = lambda y: 0.72 * (1 - 0.42 * max(0, -y - 0.15) ** 1.3 - 0.3 * max(0, y - 0.35) ** 1.5)
+G = [[skin(mix(-1, 1, i / NU) * wide(mix(-0.88, 0.82, j / NV)), mix(-0.88, 0.82, j / NV)) for j in range(NV + 1)] for i in range(NU + 1)]
+for i in range(NU):
+    for j in range(NV):
+        f.quad(G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1], "Skull2", True)
+
+
+def decal(pts, paint, lift=0.012, n=5):
+    """гладкая фигура на поверхности маски: режем веером на кольца, чтобы легла по изгибу"""
+    c = sum(vec(x, y, 0) for x, y in pts) / len(pts)
+    ringk = lambda k: [skin(mix(c[0], x, k), mix(c[1], y, k)) - vec(0, 0, lift) for x, y in pts]
+    rr = [ringk(k / n) for k in range(1, n + 1)]
+    mid = skin(c[0], c[1]) - vec(0, 0, lift)
+    for a in range(len(pts)):
+        b = (a + 1) % len(pts)
+        f.tri(mid, rr[0][a], rr[0][b], paint, True)
+        for u, v in zip(rr, rr[1:]):
+            f.quad(u[a], v[a], v[b], u[b], paint, True)
+
+
+for y0, y1, w in ((0.74, 0.62, 0.1), (0.55, 0.42, 0.13), (0.36, 0.24, 0.15), (-0.12, -0.24, 0.13), (-0.31, -0.42, 0.1)):       # закатные полосы через один глаз
+    decal([(-0.31 - w, y0 - 0.03), (-0.31 + w, y0 + 0.03), (-0.31 + w * 0.9, y1 + 0.03), (-0.31 - w * 0.9, y1 - 0.03)], "Dusk" if w > 0.1 else "DuskB", 0.012, 3)
+for s in (-1, 1):                                           # злые глазницы: острые к вискам
+    e = [(0.13, -0.02), (0.2, -0.09), (0.33, -0.08), (0.45, 0.02), (0.55, 0.19), (0.42, 0.16), (0.27, 0.09), (0.16, 0.04)]
+    decal([(s * x, y + 0.02) for x, y in e][::s], "Socket", 0.022, 4)
+decal([(mix(-0.5, 0.5, i / 10), -0.49 + 0.35 * mix(-0.5, 0.5, i / 10) ** 2) for i in range(11)] + [(mix(0.5, -0.5, i / 10), -0.565 + 0.3 * mix(0.5, -0.5, i / 10) ** 2) for i in range(11)], "Socket", 0.016, 2)
+f.tube([skin(x, y) - vec(0, 0, 0.012) for x, y in ((0.36, 0.76), (0.3, 0.62), (0.4, 0.5), (0.33, 0.36))], [0.012, 0.022, 0.018, 0.005], 4, "Socket", caps=False)
+for s in (-1, 1):
+    g.ball(skin(s * 0.31, 0.06) + vec(0, 0, -0.02), 0.06, "Pale", 1, sq=(1.5, 0.9, 0.7))
+    g.tube([skin(s * 0.36, 0.1) - vec(0, 0, 0.03), skin(s * 0.52, 0.26) - vec(0, 0, 0.06), vec(s * 0.8, 0.5, -0.02)], [0.05, 0.035, 0.004], 4, "Pale")      # огонь уходит из глаз к вискам
+for i in range(9):                                          # зубы
+    x = (i - 4) * 0.115
+    p = skin(x, -0.52 + 0.35 * x * x)
+    for d in (1, -1):
+        f.lathe([(0.004, -0.13 * d), (0.045, -0.03 * d), (0.05, 0.03 * d)][::d], 4, "Skull2", at=p + vec(0, 0.055 * d, -0.02))
+horn(f, [vec(-0.5, 0.62, 0.0), vec(-0.78, 0.92, 0.02), vec(-0.82, 1.32, -0.08), vec(-0.6, 1.66, -0.2)], 0.17, n=8, seg=10)      # длинный рог слева, справа обломан
+f.tube([vec(0.5, 0.62, 0.0), vec(0.68, 0.8, 0.02), vec(0.74, 0.96, 0.0)], [0.16, 0.13, 0.1], 7, "Skull2B")
+for i in range(5):                                          # чёрная бахрома по краю
+    a = mix(-0.7, 0.7, i / 4)
+    f.tube([skin(a * 0.6, -0.84), skin(a * 0.6, -0.84) + vec(a * 0.06, -0.2 - 0.12 * (i % 2), 0.05)], [0.06, 0.004], 4, "Dusk" if i % 2 else "Socket")

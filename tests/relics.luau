@@ -49,11 +49,12 @@ end
 local real = E.env.os.clock
 local now = 1000
 E.env.os.clock = function() return now end
-local struck, told, mobs = {}, {}, nil
+local struck, told, mobs, healed = {}, {}, nil, 0
 P.setup({
 	strike = function(_, _, shapes, dmg) table.insert(struck, { shapes = shapes, dmg = dmg }) end,
 	fight = function() return mobs end,
 	tell = function(_, ev) table.insert(told, ev) end,
+	heal = function(_, _, part) healed += part end,
 	hud = function() end,
 })
 local function fresh() table.clear(struck); table.clear(told); return { cds = {} } end
@@ -77,6 +78,13 @@ now += 2; check(P.hit(1, s, "Tazo", { sig = 5 }, 100) == 100, "Tazo: must reset"
 -- Skarn: четвёртый скилл возвращает половину перезарядки
 s = fresh()
 for i = 1, 4 do s.cds[1] = now + 10; P.skill(1, s, "Skarn", { sig = 1 }, 1, 0); check(math.abs(s.cds[1] - now - (i == 4 and 5 or 10)) < 0.01, "Skarn: refund", i, s.cds[1] - now) end
+-- Tolm: десять ударов будят маску на 8 с, скилл кормит за три, в бою каждый удар лечит, потом всё заново
+s = fresh(); mobs = {}
+for i = 1, 4 do hits[i] = P.hit(1, s, "Tolm", { sig = 1 }, 100) end
+check(hits[4] == 100 and P.skill(1, s, "Tolm", { sig = 1 }, 1, 0) == 1 and healed == 0, "Tolm: hungry mask")
+check(math.abs(P.skill(1, s, "Tolm", { sig = 1 }, 2, 0) - 1.4) < 1e-6 and told[#told] == "awake", "Tolm: wakes on 10")
+now += 7; check(math.abs(P.hit(1, s, "Tolm", { sig = 1 }, 100) - 140) < 1e-6 and math.abs(healed - 0.03) < 1e-6, "Tolm: awake", healed)
+now += 2; check(P.hit(1, s, "Tolm", { sig = 1 }, 100) == 100, "Tolm: sleeps again")
 -- Tilda: не чаще раза в 6 с и не больше целей, чем положено
 s = fresh(); mobs = {}
 for i = 1, 9 do mobs[i] = { pos = V3.new(i * 3, 0, 0) } end

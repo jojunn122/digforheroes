@@ -130,6 +130,31 @@ return function(spike, heart, skull, horn)
 		end
 	end
 
+	-- Tolm: маска пустого. Закатные полосы через глаз, оскал, один рог целый, второй обломан
+	function Relic.Tolm(b)
+		local bone, dark, pink, gold = hex("F6F2E6"), hex("120C14"), hex("FF3F72"), hex("FFB35C")
+		b.disc(0, 0.25, 0, 3.4, 0.8, bone, M.SmoothPlastic)
+		b.box(0, -1.05, 0.02, 2.3, 1.9, 0.78, bone, M.SmoothPlastic)
+		b.box(0, -2.0, 0.06, 1.3, 0.6, 0.7, bone:Lerp(BLACK, 0.05), M.SmoothPlastic)
+		for i, y in { 1.35, 0.85, -0.55, -1.05 } do -- полосы
+			b.box(-0.72, y, 0.42, 0.62, 0.26, 0.14, i % 2 == 1 and pink or gold, M.SmoothPlastic, 0, 0, 0.18)
+		end
+		for _, s in { -1, 1 } do
+			b.box(s * 0.75, 0.2, 0.44, 1.12, 0.52, 0.16, dark, M.SmoothPlastic, 0, 0, s * 0.36)
+			b.box(s * 0.72, 0.18, 0.54, 0.44, 0.2, 0.12, pink, M.Neon, 0, 0, s * 0.36)
+			spike(b, CF(s * 1.3, 0.55, 0.45) * ANG(0, 0, -s * 0.9), 0.16, 0.8, 0.16, pink, M.Neon)
+			b.box(s * 0.75, 0.66, 0.5, 1.3, 0.24, 0.34, bone, M.SmoothPlastic, 0, 0, s * 0.36)
+		end
+		b.box(0, -1.32, 0.42, 1.9, 0.62, 0.16, dark, M.SmoothPlastic)
+		for i = -2, 2 do -- оскал
+			spike(b, CF(i * 0.36, -1.02, 0.52) * ANG(0, 0, PI), 0.17, 0.36, 0.2, WHITE, M.SmoothPlastic)
+			spike(b, CF(i * 0.36, -1.62, 0.52), 0.17, 0.34, 0.2, bone, M.SmoothPlastic)
+		end
+		horn(b, CF(-1.15, 1.45, 0) * ANG(0, 0, 0.62), 1.05, -0.5, hex("E6DFCE"))
+		b.box(1.2, 1.6, 0, 0.55, 0.75, 0.5, hex("E6DFCE"), M.SmoothPlastic, 0, 0, -0.62)
+		b.box(0.55, 1.55, 0.44, 0.1, 0.7, 0.12, dark, M.SmoothPlastic, 0, 0, 0.35)
+	end
+
 	-- Tilda: посох погоды, на верхнем конце туча с молнией
 	function Relic.Tilda(b)
 		local blue, gold, cloud, zap = hex("2F7FD8"), hex("EDB740"), hex("E9F3FF"), hex("FFE03D")

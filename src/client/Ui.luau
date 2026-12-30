@@ -304,7 +304,7 @@ local function charmSet(text, hot)
 	charm.BackgroundColor3 = hot and Relics.Sig[charmId].color:Lerp(P.bg, 0.45) or P.bg
 end
 -- что писать, когда ничего не происходит
-local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks" }
+local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks", Tolm = "0 / 10" }
 local function charmRest()
 	local v = Relics.Sig[charmId].v[math.clamp(state.heroes[charmId].sig or 1, 1, Relics.SigMax)]
 	charmFrom, charmTill = nil, nil
@@ -332,6 +332,8 @@ function Ui.charm(ev, n)
 		charmSet(n .. " / 5", n == 5)
 	elseif ev == "verse" then
 		charmSet(n .. " / 4", n == 4)
+	elseif ev == "hunger" then
+		charmSet(n .. " / 10", n >= 7)
 	elseif ev == "flow" then
 		charmSet("+" .. n .. "%", n >= 20)
 		charmFrom, charmTill = "flow", os.clock() + 1.5
@@ -344,7 +346,7 @@ function Ui.charm(ev, n)
 	elseif ev == "cracks" then
 		charmSet(n[1] == 0 and REST.Hodrek or n[1] .. (n[1] == 1 and " crack" or " cracks"), n[1] > 0)
 		charmFrom, charmTill = n[1] > 0 and "cracks" or nil, os.clock() + n[2]
-	elseif ev == "wait" or ev == "hot" then
+	elseif ev == "wait" or ev == "hot" or ev == "awake" then
 		charmFrom, charmTill = ev, os.clock() + n
 	end
 end
@@ -355,6 +357,8 @@ local function charmStep()
 			charmRest()
 		elseif charmFrom == "hot" then
 			charmSet("HOT " .. math.ceil(left), true)
+		elseif charmFrom == "awake" then
+			charmSet("AWAKE " .. math.ceil(left), true)
 		elseif charmFrom == "wait" then
 			charmSet(math.ceil(left) .. " s", false)
 		end
@@ -657,13 +661,20 @@ local function drawHeroInfo()
 		icon(b, "relics", h.id, off(12, 2), off(52, 52), lv == 0)
 		label(b, lv > 0 and "Lv " .. lv or "forge", 15, off(0, 54), off(76, 20), lv > 0 and P.yellow or P.dim, CENTER)
 	end
+	-- десять делений до прорыва: каждый десятый уровень даёт рывок силы и скиллы чаще
+	local L = Balance.Level
+	for i = 1, L.every do
+		make("Frame", { Parent = hInfo, Position = off(144 + (i - 1) * 18.5, 171), Size = off(16, 7), BorderSizePixel = 0,
+			BackgroundColor3 = i <= e.l % L.every and P.yellow or i == L.every and P.orange or P.bg }, { corner(3) })
+	end
 	local cost = Balance.levelCost(h.id, e.l)
+	local jump = (e.l + 1) % L.every == 0
 	local maxed = e.l >= Balance.levelCap(state.unlocked)
 	local can = state.coins >= cost and not maxed
 	local b1 = button(hInfo, "", P.green, off(12, 326), off(154, 50), 18, function()
 		send("level", h.id, 1)
 	end)
-	setBtn(b1, maxed and (state.unlocked < #Worlds.List and "MAX! Open\nthe next world" or "MAX LEVEL") or "LEVEL UP\n💰 " .. fmt(cost), P.green, can)
+	setBtn(b1, maxed and (state.unlocked < #Worlds.List and "MAX! Open\nthe next world" or "MAX LEVEL") or (jump and "⚡ BREAKTHROUGH" or "LEVEL UP") .. string.format("  +%d%%\n💰 ", (Balance.levelPower(e.l + 1) / Balance.levelPower(e.l) - 1) * 100 + 0.5) .. fmt(cost), jump and P.orange or P.green, can)
 	local b2 = button(hInfo, "", P.green, off(174, 326), off(74, 50), 20, function()
 		send("level", h.id, "max")
 	end)
@@ -1673,10 +1684,22 @@ end
 -------------------------------------------------------------------------------
 if RunService:IsStudio() then
 	-- видно только в Studio: быстро проверить игру
-	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" } } do
-		button(root, t[1], P.card2, UDim2.new(1, -112, 1, -96 - i * 42), off(100, 36), 16, function()
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" }, { "NO CD: OFF", "nocd" } } do
+		local b = button(root, t[1], P.card2, UDim2.new(1, -112, 1, -96 - i * 42), off(100, 36), 16, function()
 			send("test", t[2], t[3])
 		end)
+		if t[2] == "nocd" then -- NO COOLDOWN: на кнопке видно, включено ли
+			b.TextSize = 14
+			local me, was = game:GetService("Players").LocalPlayer, nil
+			spinning[b] = function()
+				local on = me:GetAttribute("NoCooldown") == true
+				if on ~= was then
+					was = on
+					b.Text = on and "NO CD: ON" or "NO CD: OFF"
+					b.BackgroundColor3 = on and P.green or P.card2
+				end
+			end
+		end
 	end
 end
 
