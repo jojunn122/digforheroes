@@ -319,16 +319,16 @@ local function endDungeon(player, win)
 	end
 end
 
--- Quiet Answer: пока колокол закрыт, удар по герою гаснет, а ответ выйдет сильнее (Balance.Answer)
-local function belled(player, s)
-	local b, now = s.bell, os.clock()
+-- Still Blade: пока он в стойке, удар по герою гаснет, а ответ выйдет сильнее (Balance.Answer)
+local function poised(player, s)
+	local b, now = s.poise, os.clock()
 	if not b or now < b.from or now > b.till then
 		return false
 	end
 	if not b.hit then
 		b.hit = true
 		for _, other in Players:GetPlayers() do
-			S2C:FireClient(other, "bell", player.UserId)
+			S2C:FireClient(other, "parry", player.UserId)
 		end
 	end
 	return true
@@ -356,7 +356,7 @@ local function startDungeon(player, gate)
 			endDungeon(player, win)
 		end,
 		guard = function(soft)
-			return not soft and belled(player, s) or not soft and Wills.dodge(player, s) or Passives.guard(player, s, id, e)
+			return not soft and poised(player, s) or not soft and Wills.dodge(player, s) or Passives.guard(player, s, id, e)
 		end,
 		armor = function()
 			return Wills.armor(p)
@@ -478,7 +478,7 @@ boss = WorldBoss.new({
 		if not p or not s then
 			return false
 		end
-		return belled(player, s) or Wills.dodge(player, s) or Passives.guard(player, s, current(p))
+		return poised(player, s) or Wills.dodge(player, s) or Passives.guard(player, s, current(p))
 	end,
 	armor = function(player)
 		local p = Data.get(player)
@@ -818,11 +818,11 @@ function H.skill(player, s, p, i, target)
 	-- по блокам скиллы редких героев бьют слабее, чем по мобам (Balance.Dig)
 	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i) or Balance.digDamage(id, e, i)
 	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss)
-	-- колокол закрыт от конца замаха до самого ответа
-	local bell
+	-- стойка держит от конца замаха до самого ответа
+	local poise
 	if shapes[1].guard then
-		bell = { from = now + delay, till = now + delay + shapes[1].t, hit = false }
-		s.bell = bell
+		poise = { from = now + delay, till = now + delay + shapes[1].t, hit = false }
+		s.poise = poise
 	end
 	-- cap: сколько урона залпа может получить одна цель
 	local tally = sk.cap and { got = {}, cap = sk.cap * dmg } or nil
@@ -940,7 +940,7 @@ function H.skill(player, s, p, i, target)
 		task.delay(delay + one.t, function()
 			local list = one.shapes
 			local first = list[1]
-			if bell and bell.hit then
+			if poise and poise.hit then
 				return strike(list, dmg * one.m * Balance.Answer, tally)
 			end
 			-- пожар, торнадо и лужи гаснут, если игрок сменил героя

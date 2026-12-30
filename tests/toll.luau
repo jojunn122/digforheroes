@@ -1,4 +1,4 @@
--- TOLM: скиллы колокола. lune run tests/toll.luau server   настоящий данж: удар по закрытому колоколу гаснет, ответ сильнее, рывок и ульта бьют вовремя
+-- TOLM: скиллы меча. lune run tests/toll.luau server   настоящий данж: удар по стойке гаснет, ответ сильнее, рывок и ульта бьют вовремя
 -- lune run tests/toll.luau fx       эффекты вперёд, наискосок и вниз: нет ошибок, всё убирается, деталей на пике в меру. TOUCH=1: телефон, NOMESH=1: без сеток
 local process = require("@lune/process")
 local E = require("./env"); E.seed = 7
@@ -22,7 +22,7 @@ if MODE == "server" then
 	run(3)
 	local C2S, S2C = game.ReplicatedStorage.C2S, game.ReplicatedStorage.S2C
 	local bells = 0
-	E.sig(S2C, "OnClientEvent"):Connect(function(k) if k == "bell" then bells += 1 end end)
+	E.sig(S2C, "OnClientEvent"):Connect(function(k) if k == "parry" then bells += 1 end end)
 	local made = require("./enter")(E, game, Heroes.ById.Skarn)
 	made.curse = function() end
 	run(3)
@@ -46,21 +46,21 @@ if MODE == "server" then
 	local _, plain = answer()
 	check("answer: two hits, right after the wait (" .. #plain .. ")", #plain == 2 and math.abs(plain[2].t - plain[1].t - Sh.AnswerLag) < 0.11)
 	local lost, loud, rang = answer(delay + 0.3)
-	check("answer: a hit on the closed bell does no damage (" .. lost .. ")", lost == 0)
-	check("answer: the bell rings once for everybody (" .. rang .. ")", rang == 1)
+	check("answer: a hit on the stance does no damage (" .. lost .. ")", lost == 0)
+	check("answer: the parry shows once for everybody (" .. rang .. ")", rang == 1)
 	check(string.format("answer: strikes back x%.2f", loud[1].dmg / plain[1].dmg), math.abs(loud[1].dmg / plain[1].dmg - B.Answer) < 0.01 and math.abs(loud[2].dmg / plain[2].dmg - B.Answer) < 0.01)
 	local early, l2 = answer(0.1)
 	check("answer: too early, the hit goes through (" .. early .. ")", early > 0 and math.abs(l2[1].dmg - plain[1].dmg) < 1e-6)
 	run(20)
 	local hp = made.hp; made:hurtPlayer(100)
-	check("no bell, full damage", hp - made.hp == 100)
+	check("no stance, full damage", hp - made.hp == 100)
 	-- рывок: сначала пробил дорогу, удар позже. Ульта: линия, тишина, раскрытие
 	log = {}; C2S:FireServer("skill", 2, made.center + V3.new(0, 0, -12)); run(3)
-	check("breath: the line rings later (" .. #log .. ")", #log == 2 and math.abs(log[2].t - log[1].t - Sh.HushT) < 0.11 and log[2].dmg > log[1].dmg)
+	check("breath: the cuts flash later (" .. #log .. ")", #log == 2 and math.abs(log[2].t - log[1].t - Sh.HushT) < 0.11 and log[2].dmg > log[1].dmg)
 	log = {}; C2S:FireServer("skill", 4, made.center + V3.new(0, 0, -20)); run(5)
 	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 2 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
 	log = {}; run(8); C2S:FireServer("skill", 1, made.center + V3.new(0, 0, -20)); run(4)
-	check("toll: flies and rings at the end (" .. #log .. ")", #log == 5 and log[5].dmg > log[1].dmg * 2)
+	check("toll: flies and bursts at the end (" .. #log .. ")", #log == 5 and log[5].dmg > log[1].dmg * 2)
 else
 	E.run(Srv.Main); E.join()
 	E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)

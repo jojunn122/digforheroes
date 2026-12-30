@@ -1,7 +1,7 @@
--- КОЛОКОЛ TOLM. Общая мысль всех четырёх ударов: сначала тишина, потом звон.
--- toll: колокол из звука летит устьем вперёд, за ним в воздухе остаются кольца. breath: проскочил, песок завис, линия зазвенела позже.
--- answer: накрылся призрачным колоколом, ждёт и отвечает ударом вокруг. valley: тонкая линия, тишина, земля раскрывается, как книга.
--- Время берём из SkillShapes (Toll*, HushT, Answer*, Valley*), позы в Dances. Формы: FxTollMesh (knell, knellrim, tollcut, page, pagerim).
+-- МЕЧ TOLM. Общая мысль всех четырёх ударов: клинок уже прошёл, а мир понимает это на миг позже.
+-- toll: летит звезда из трёх разрезов и крутится, как сверло. breath: проскочил, в воздухе висят тонкие порезы, потом вспыхивают все разом.
+-- answer: вокруг втыкаются клинки, он ждёт и отвечает круговым ударом. valley: клинок до неба, тонкая линия, тишина, земля раскрывается.
+-- Время берём из SkillShapes (Toll*, HushT, Answer*, Valley*), позы в Dances. Формы: FxTollMesh (saber, sabercore, tollcut, page, pagerim).
 return function(Fx, part, lib)
 	local Toll = {}
 	local kit, Forms, Light, Cine, Drop = Fx.kit, Fx.Forms, Fx.Light, Fx.Cine, Fx.Drop
@@ -12,8 +12,8 @@ return function(Fx, part, lib)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
-	local CREAM, GOLD, AMBER = hex("FFF3D6"), hex("FFC766"), hex("E8952E")
-	local SAND, DUNE, SHADE, NIGHT = hex("E3C48C"), hex("B08C54"), hex("1C120C"), hex("20140E")
+	local CREAM, GOLD, ROSE = hex("FFF4EA"), hex("FFBE73"), hex("FF3F72")
+	local SAND, DUNE, SHADE, NIGHT = hex("E3C48C"), hex("B08C54"), hex("260B18"), hex("1C0E1C")
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
 	local rng = Random.new()
@@ -36,23 +36,49 @@ return function(Fx, part, lib)
 		local cam = workspace.CurrentCamera
 		return cam and cam.CFrame.Position or V(0, 1e4, 0)
 	end
-	-- устье настоящего колокола в руке
+	-- точка на клинке в руке, far: сколько от кисти
 	local function mouth(rig, far)
 		local h = rig.frames.handR
 		return h and (h * CF(0, 0, -(far or 3) * rig.scale)).Position or rig.frames.root.Position + V(0, 3, 0)
 	end
-	-- ПРИЗРАЧНЫЙ КОЛОКОЛ: прозрачная стенка и яркие пояса. cf: середина, вперёд смотрит устье. r: радиус устья, l: длина
-	local function knell(tr)
-		local a, b = hold("knell1", AMBER, NEON, tr or 0.72), hold("knellrim1", CREAM, NEON, 0)
-		return { a, b }, function(cf, r, l, fade, rim)
-			local size = V(r * 2, r * 2, l)
+	-- ПРИЗРАЧНЫЙ КЛИНОК: p рукоять, d куда смотрит остриё, y куда смотрит лезвие, l длина. seen 0..1
+	local function saber(slim)
+		local a, b = hold("saber1", ROSE, NEON, 1), hold("sabercore1", CREAM, NEON, 1)
+		return { a, b }, function(p, d, y, l, seen, hot)
+			local z = -d
+			local cf = CFrame.fromMatrix(p, y:Cross(z), y, z)
+			local size = V(l * 0.8, l * 0.42 * (slim or 1), l)
 			Forms.put(a, cf, size)
 			Forms.put(b, cf, size)
-			Forms.fade(a, math.clamp(fade or 0.72, 0, 1))
-			Forms.fade(b, math.clamp(rim or 0, 0, 1))
+			Forms.fade(a, 1 - (0.42 + 0.3 * (hot or 0)) * seen)
+			Forms.fade(b, 1 - (0.8 + 0.2 * (hot or 0)) * seen)
 		end
 	end
-	local MOUTH_DOWN = ANG(-PI / 2, 0, 0)
+	-- один разрез: линза с серединой в p, вдоль u, глубиной вдоль y
+	local function slit(h, p, u, y, thick, deep, long)
+		Forms.put(h, CFrame.fromMatrix(p + u * long / 2, y:Cross(u), y, u), V(thick, deep, long))
+	end
+	-- ЗВЕЗДА: три разреза разной длины вспыхнули поперёк d, раскрылись и схлопнулись в нить
+	local ARMS = { { 0.35, 1.2 }, { 1.4, 0.85 }, { 2.45, 1 } } -- угол и длина разрезов звезды
+	local function star(p, d, long, life, turn)
+		local list = {}
+		for i = 1, 3 do
+			list[i * 2 - 1], list[i * 2] = hold("tollcut1", CREAM, NEON), hold("tollcut1", i == 2 and GOLD or ROSE, NEON, 0.4)
+		end
+		local cf = look(p, d)
+		Forms.act(life, list, function(t, k)
+			local open = over(ss(0, 0.07, t)) * (1 - ss(0.2, 1, k))
+			for i, arm in ARMS do
+				local a = (turn or 0) + arm[1]
+				local u = cf.RightVector * math.cos(a) + cf.UpVector * math.sin(a)
+				local y = cf.RightVector * -math.sin(a) + cf.UpVector * math.cos(a)
+				local l = long * arm[2] * (0.7 + 0.5 * ss(0, 0.6, k))
+				slit(list[i * 2 - 1], p, u, y, 4 + 8 * open, 0.12 + long * 0.1 * open, l)
+				slit(list[i * 2], p - d * 0.2, u, y, 3 + 14 * open, 0.2 + long * 0.24 * open, l * 1.06)
+				Forms.fade(list[i * 2], 0.35 + 0.65 * ss(0.3, 1, k))
+			end
+		end)
+	end
 	-- песчаная пыль веером
 	local function sand(p, v, size, life, wait)
 		Forms.puff(p, v, size, rng:NextNumber() < 0.4 and DUNE or SAND, { life = life or rng:NextNumber(0.6, 1), tr = 0.12, up = 1.2, wait = wait })
@@ -73,13 +99,30 @@ return function(Fx, part, lib)
 			end
 		end
 	end
+	-- по лезвию от рукояти к острию пробегает свет: удар вот-вот сорвётся. at: когда, life: сколько бежит
+	local function gleam(rig, at, life)
+		local line = Light.line("solid", { bright = 1.8, z = 0.3 })
+		Forms.act(life + 0.1, { line }, function(t)
+			local h = rig.frames.handR
+			if not alive(rig) or not h then
+				return true
+			end
+			local a, b = math.clamp(t / life - 0.3, 0, 1), math.clamp(t / life, 0, 1)
+			local k = rig.scale
+			if b - a < 0.02 then
+				Light.off(line)
+			else
+				Light.put(line, h * V(0, -0.55 * k, -(0.6 + 3 * a) * k), h * V(0, -0.55 * k, -(0.6 + 3 * b) * k), 0.05 * k, 0.24 * k, CREAM, 0.5, 0)
+			end
+		end, at)
+	end
 	local READY, FIRE = {}, {}
 
 	---------------------------------------------------------------------------
-	-- AMBER TOLL
+	-- SUNDOWN STAR
 	function READY.toll(c, shapes, wind, heroId, focus)
 		local rig = c.rig
-		-- песок с земли всасывает в устье, пока он тянет колокол назад
+		-- искры с земли тянет к лезвию, пока он заносит меч
 		local n = few(16)
 		local list, info = {}, {}
 		for i = 1, n do
@@ -102,14 +145,17 @@ return function(Fx, part, lib)
 				Forms.put(h, d.Magnitude > 0.05 and look(p, d.Unit) or CF(p), V(w, w, 0.5 + 2.4 * u))
 			end
 		end)
-		-- устье дрожит светом
-		local ring = Light.hoop("solid", { bright = 1.6 })
-		Forms.act(wind - 0.02, { ring }, function(t, k)
-			local h = rig.frames.handR
-			if not alive(rig) or not h then
+		gleam(rig, wind * 0.62, wind * 0.3)
+		-- лезвие разгорается от рукояти к острию
+		local edge, halo = Light.line("solid", { bright = 1.7 }), Light.line("glow", { bright = 1.2 })
+		Forms.act(wind - 0.02, { edge, halo }, function(t, k)
+			if not alive(rig) then
 				return true
 			end
-			Light.putHoop(ring, h * CF(0, 0, -3.1 * rig.scale) * ANG(PI / 2, 0, 0), (0.95 + 0.12 * math.sin(t * 70) * k) * rig.scale, 0.05 + 0.16 * k, GOLD, 1 - k)
+			local a, b = mouth(rig, 0.9), mouth(rig, 0.9 + 3.3 * ss(0.1, 0.8, k))
+			local w = (0.1 + 0.16 * k + 0.05 * math.sin(t * 70) * k) * rig.scale
+			Light.put(edge, a, b, w, 0.02, CREAM, 0.7 - 0.6 * k)
+			Light.put(halo, a, b, 1.8 * k * rig.scale + 0.02, 0.5 * k + 0.02, ROSE, 0.75 - 0.5 * k)
 		end)
 		if focus then
 			Cine.night(0.5, wind + 0.5, NIGHT)
@@ -121,43 +167,74 @@ return function(Fx, part, lib)
 		local a, d, far, R = s.a, s.d, s.far, s.r
 		local fly = S.tollFly(far)
 		local steep = d.Y < -0.75
-		-- почти вровень с полом колокол идёт чуть выше, чтобы не тонуть в нём
+		-- почти вровень с полом звезда идёт чуть выше, чтобы не тонуть в нём
 		local lift = V(0, steep and 0 or 1.6 * (1 - math.min(1, math.abs(d.Y) * 1.6)), 0)
 		local start = c and alive(c.rig) and mouth(c.rig, 3) or a
 		local function at(u)
 			return (a + d * (steep and 1 or 3)):Lerp(last.a, u) + lift
 		end
-		local long = R * 2.5
-		local list, set = knell(0.62)
-		local heart = Light.board("glow", { bright = 1.3 })
-		list[3] = heart
-		Forms.act(fly + 0.5, list, function(t)
-			local u = math.min(1, t / fly)
-			local after = math.max(0, t - fly)
-			local grow = 0.35 + 0.65 * over(ss(0, 0.13, t))
-			local q = 1 - (1 - math.min(1, after / 0.5)) ^ 3
-			local r = R * grow * (1 + 0.85 * q)
-			-- в конце колокол качнулся на месте и разошёлся звоном
-			local sway = 0.16 * math.sin(after * 30) * math.exp(-after * 7)
-			local cf = look(at(u):Lerp(start, (1 - ss(0, 0.06, t)) * 0.8), d) * ANG(sway, 0, t * 5) * CF(0, 0, -1.2 * q)
-			set(cf, r, long * grow * (1 - 0.55 * q), 0.62 + 0.38 * q ^ 0.7, ss(0.25, 1, q))
-			Light.show(heart, cf * V(0, 0, long * 0.1), R * 1.7 * grow * (1 - q), AMBER, 0.35 + 0.5 * q)
+		-- ЗВЕЗДА ЛЕТИТ: кромка впереди, за ней золотой и розовый слои отстают и докручиваются, поэтому хвост закручен, как сверло
+		local long = R * 2.7
+		local frame = look(Vector3.zero, d)
+		local layers = LOW and { { CREAM, 0, 9, 1.1, 0, 1 }, { ROSE, 0.022, 13, 4, 0.3, 1.04 } }
+			or { { CREAM, 0, 9, 1.1, 0, 1 }, { GOLD, 0.014, 12, 2.6, 0.2, 1.03 }, { ROSE, 0.034, 15, 4.4, 0.35, 1.06 }, { ROSE, 0.07, 9, 3.4, 0.68, 0.9 } }
+		local list = {}
+		for _, e in layers do
+			for _ = 1, 3 do
+				table.insert(list, hold("tollcut1", e[1], NEON, e[5]))
+			end
+		end
+		local function arm(i, t) -- куда смотрит разрез в этот миг
+			local a = ARMS[i][1] + 6.5 * math.min(t, fly)
+			return frame.RightVector * math.cos(a) + frame.UpVector * math.sin(a)
+		end
+		local function spot(t)
+			local p = at(math.clamp(t / fly, 0, 1))
+			return p:Lerp(start, (1 - ss(0, 0.06, t)) * 0.8)
+		end
+		Forms.act(fly + 0.06, list, function(t)
+			local grow = 0.3 + 0.7 * over(ss(0, 0.12, t))
+			local out = 1 - ss(fly, fly + 0.06, t)
+			for k, e in layers do
+				local t2 = math.max(0, t - e[2])
+				local p = spot(t2) - d * 0.4 * (k - 1)
+				for i = 1, 3 do
+					slit(list[k * 3 - 3 + i], p, arm(i, t2), d, e[3], e[4] * grow, long * ARMS[i][2] * e[6] * grow * out + 0.01)
+				end
+			end
 		end)
-		-- кольца звука остаются висеть за ним
+		-- за ним по земле остаются две борозды, по бокам летит пыль
 		local n = LOW and 4 or 8
+		local was
 		for i = 1, n do
 			local u = (i - 0.5) / n
 			local p = at(u)
-			Light.ripple(across(p, d), R * 0.75, R * (1.25 + 0.35 * u), 0.42, i % 2 == 0 and GOLD or CREAM, 0.42 + 0.14 * u, { wait = fly * u })
 			when(fly * u, function()
 				local g = ground(p)
 				if math.abs(g.Y - p.Y) > R + 5 then
+					was = nil
 					return
 				end
 				local side = V(-d.Z, 0, d.X)
 				local color, mat = kit.stuff(g)
+				if was and not steep and math.abs(was.Y - g.Y) < 4 then
+					local a, b = lie(was, 1.3), lie(g, 1.3)
+					for _, k in { -1, 1 } do
+						local rut, hot = Light.line("solid", { bright = 1, le = 0 }), Light.line("solid", { bright = 1.4 })
+						local o = side * k * R * 0.42 + V(0, 0.2, 0)
+						Forms.act(1.3, { rut, hot }, function(_, q)
+							Light.put(rut, a.p + o, b.p + o, 0.75 * (1 - q * q), 0.75 * (1 - q * q), SHADE, 0.1 + 0.9 * q ^ 3)
+							Light.put(hot, a.p + o, b.p + o, 0.22 * (1 - q), 0.22 * (1 - q), ROSE, math.min(1, q * 2))
+						end)
+					end
+				end
+				was = g
 				for _, k in { -1, 1 } do
-					sand(g + side * k * R * 0.7 + V(0, 0.5, 0), side * k * 11 + flatDir(d) * 8, 2.2 + 1.2 * u, 0.75)
+					if steep then
+						sand(g + side * k * R * 0.9 + V(0, 0.4, 0), side * k * 20, 1.2, 0.45) -- бьёт под себя: пыль сразу уходит от героя
+					else
+						sand(g + side * k * R * 0.7 + V(0, 0.5, 0), side * k * 11 + flatDir(d) * 8, 2.2 + 1.2 * u, 0.75)
+					end
 					if not LOW then
 						Forms.fling("cobble" .. rng:NextInteger(1, 3), g + side * k * R * 0.5, side * k * rng:NextNumber(6, 12) + V(0, rng:NextNumber(14, 26), 0), rng:NextNumber(0.5, 1.1), Swell.shade(color), { mat = mat, floor = g.Y + 0.2 })
 					end
@@ -176,27 +253,29 @@ return function(Fx, part, lib)
 			end
 		end
 		boom(a, 0.55, focus)
-		-- ЗВОН
+		-- ЗВЕЗДА ВПЕЧАТАЛАСЬ: раскрылась на весь удар, за ней вторая, повёрнутая
 		when(fly + 0.02, function()
 			local p = at(1)
 			local g = ground(p)
 			local near = math.abs(g.Y - p.Y) < R * 2.2
 			local color, mat = kit.stuff(g)
 			Light.flare(p, 11, GOLD, 0.28)
-			for i = 1, 3 do
-				Light.ripple(across(p - d * (i - 1) * 1.2, d), R * 0.7, last.r * (1.15 + 0.3 * i), 0.75 - 0.15 * i, i == 2 and CREAM or GOLD, 0.42 + 0.08 * i, { wait = 0.05 * (i - 1) })
-			end
+			star(p, d, last.r * 3.1, 0.42, 6.5 * fly)
+			when(0.06, function()
+				star(p - d * 1.4, d, last.r * 2, 0.36, 6.5 * fly + PI / 4)
+			end)
+			Light.ripple(across(p, d), R * 0.7, last.r * 1.7, 0.5, ROSE, 0.42)
 			if near then
 				local base = lie(g, 1.2)
 				Light.ripple(function()
 					return CF(base.p + V(0, 0.35, 0))
-				end, R * 0.5, last.r * 1.5, 0.6, AMBER, 0.55)
+				end, R * 0.5, last.r * 1.5, 0.6, ROSE, 0.55)
 				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(16), r = R * 0.6, speed = 24, size = 1.15, slab = 0.2, open = true })
 				for i = 1, few(9) do
 					local o = round(i / few(9) * TAU)
-					sand(g + o * R * 0.7 + V(0, 0.8, 0), o * 17, 3.4, 0.95)
+					sand(g + o * R * (steep and 1 or 0.7) + V(0, 0.8, 0), o * (steep and 24 or 17), steep and 1.8 or 3.4, steep and 0.6 or 0.95)
 				end
-				Forms.cracks(g, 7, last.r * 0.9, 1.1, SHADE, AMBER)
+				Forms.cracks(g, 7, last.r * 0.9, 1.1, SHADE, ROSE)
 			end
 			for i = 1, few(16) do
 				grit(p, (rng:NextUnitVector() + d * 0.4) * rng:NextNumber(26, 58), rng:NextNumber(0.3, 0.55), rng:NextNumber(0.3, 0.5), true)
@@ -207,14 +286,14 @@ return function(Fx, part, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- HELD BREATH
+	-- AFTERGLOW
 	function READY.breath(c, shapes, wind, heroId, focus)
 		local rig = c.rig
-		-- звук уходит: кольцо у ног сжимается, пыль ползёт к нему
+		-- воздух замирает: кольцо у ног сжимается, пыль ползёт к нему
 		local base = lie(c.feet, wind + 0.1)
 		local ring = Light.hoop("solid", { bright = 1.4 })
 		Forms.act(wind, { ring }, function(_, k)
-			Light.putHoop(ring, CF(base.p + V(0, 0.3, 0)), 7.5 * (1 - k * k) + 0.6, 0.12 + 0.2 * k, k > 0.8 and CREAM or AMBER, 0.75 - 0.7 * k)
+			Light.putHoop(ring, CF(base.p + V(0, 0.3, 0)), 7.5 * (1 - k * k) + 0.6, 0.12 + 0.2 * k, k > 0.8 and CREAM or ROSE, 0.75 - 0.7 * k)
 		end)
 		for i = 1, few(7) do
 			local o = round(i / few(7) * TAU)
@@ -307,8 +386,31 @@ return function(Fx, part, lib)
 				Forms.put(h, CF(p) * ANG(e.w.X * 6 + u * 9, e.w.Y * 6, u * 7), Vector3.one * z)
 			end
 		end)
+		-- тонкие порезы повисли вдоль дороги, пока их почти не видно
+		local web, hair = {}, {}
+		local M = LOW and 4 or 9
+		local fr = look(Vector3.zero, d)
+		for i = 1, M do
+			local a = i * 2.4 + rng:NextNumber(-0.3, 0.3)
+			local x = (fr.RightVector * math.cos(a) + fr.UpVector * math.sin(a) * 0.75 + d * rng:NextNumber(-0.7, 0.7)).Unit
+			local y = (d - x * d:Dot(x)).Unit
+			web[i] = { u = (i - 0.4) / M, x = x, y = y, l = R * rng:NextNumber(2.3, 3.7), o = fr * V(rng:NextNumber(-0.25, 0.25) * R, rng:NextNumber(-0.1, 0.35) * R, 0) }
+			hair[i] = Light.line("solid", { bright = 1.2 })
+		end
+		Forms.act(q, hair, function(t)
+			local len = ((b0 or s.b) - a0).Magnitude
+			for i, e in ipairs(web) do
+				local go = ss(e.u * run + 0.03, e.u * run + 0.12, t)
+				local p = a0 + d * len * e.u + e.o
+				if go < 0.02 or (eye() - p).Magnitude < 19 then
+					Light.off(hair[i])
+				else
+					Light.put(hair[i], p - e.x * e.l * 0.5, p - e.x * e.l * (0.5 - go), 0.03, 0.09, i % 2 == 0 and CREAM or ROSE, 0.55 - 0.35 * ss(q - 0.12, q, t))
+				end
+			end
+		end)
 		boom(from, 0.4, focus)
-		-- ЗВОН: линия вспыхнула вся разом
+		-- УДАР: все порезы вспыхнули разом
 		when(q, function()
 			local b = path()
 			local len = (b - a0).Magnitude
@@ -318,12 +420,12 @@ return function(Fx, part, lib)
 			Forms.act(0.4, { core, shell }, function(t)
 				local open = over(ss(0, 0.06, t)) * (1 - ss(0.08, 0.36, t))
 				Forms.put(core, across_, V(2.5 + 6 * open, 0.25 + R * 0.55 * open, len + 3))
-				Forms.put(shell, across_, V(4 + 14 * open, 0.3 + R * 1.15 * open, len + 4))
+				Forms.put(shell, across_, V(4 + 14 * open, 0.3 + R * 0.95 * open, len + 4))
 				Forms.fade(shell, 0.55 + 0.45 * ss(0.05, 0.34, t))
 			end)
 			-- два лепестка расходятся от неё в стороны, между ними остаётся пустой коридор
 			for _, k in { -1, 1 } do
-				local wing, edge = hold("tollcut1", AMBER, NEON, 0.35), hold("tollcut1", CREAM, NEON)
+				local wing, edge = hold("tollcut1", ROSE, NEON, 0.35), hold("tollcut1", CREAM, NEON)
 				local long = k > 0 and 1 or 0.86
 				Forms.act(0.5, { wing, edge }, function(t)
 					local go = 1 - (1 - math.min(1, t / 0.5)) ^ 3
@@ -335,9 +437,18 @@ return function(Fx, part, lib)
 					Forms.fade(edge, ss(0.12, 0.42, t))
 				end)
 			end
-			for i = 1, LOW and 3 or 5 do
-				local u = (i - 0.5) / (LOW and 3 or 5)
-				Light.ripple(across(a0 + d * len * u, d), R * 0.4, R * (1.35 + 0.25 * (i % 2)), 0.55, i % 2 == 0 and CREAM or GOLD, 0.42, { wait = 0.035 * i })
+			-- паутина разрезов по всей дороге: каждый раскрылся и схлопнулся в нить
+			for i, e in ipairs(web) do
+				local a, b2 = hold("tollcut1", CREAM, NEON), hold("tollcut1", i % 2 == 0 and GOLD or ROSE, NEON, 0.3)
+				local p = a0 + d * len * e.u + e.o
+				local size = (eye() - p).Magnitude < 19 and 0.01 or 1 -- у самой камеры закрыл бы экран
+				Forms.act(0.4, { a, b2 }, function(t)
+					local o2 = over(ss(0, 0.07, t)) * (1 - ss(0.12, 0.38, t))
+					local l = e.l * size * (0.85 + 0.45 * ss(0, 0.4, t))
+					slit(a, p, e.x, e.y, 3 + 5 * o2, 0.06 + 0.55 * o2, l)
+					slit(b2, p, e.x, e.y, 2 + 9 * o2, 0.08 + 1.5 * o2, l * 1.05)
+					Forms.fade(b2, 0.3 + 0.7 * ss(0.12, 0.38, t))
+				end, 0.012 * i)
 			end
 			local side = V(-flatDir(d).Z, 0, flatDir(d).X)
 			for i = 1, LOW and 3 or 6 do
@@ -359,32 +470,47 @@ return function(Fx, part, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- QUIET ANSWER
-	-- hit: по колоколу ударили, пока он закрыт
+	-- STILL BLADE
 	function READY.answer(c, shapes, wind, heroId, focus)
 		local rig, k = c.rig, math.clamp(c.rig.scale, 1, 2.2)
 		local base = lie(c.feet, wind + 3)
 		c.base = base
-		local r0, l0 = 4.6 * k, 8.4 * k
+		local r0, l0 = 4.8 * k, 7.6 * k
 		local over_ = wind + S.AnswerAt
 		local R = shapes[1].r
-		-- колокол из света падает на него сверху и закрывает
-		local list, set = knell(0.8)
-		c.ring = 0 -- дрожь стенки от удара по ней
-		Forms.act(over_ + 0.42, list, function(t, _, dt)
+		-- клинки падают с неба и втыкаются вокруг него. В ответе ложатся плашмя и уходят наружу одним оборотом
+		local M = LOW and 5 or 8
+		local all, sets = {}, {}
+		for i = 1, M do
+			local list, set = saber()
+			sets[i] = set
+			table.insert(all, list[1])
+			table.insert(all, list[2])
+		end
+		c.ring = 0 -- дрожь клинков от удара по ним
+		Forms.act(over_ + 0.42, all, function(t, _, dt)
 			if t < over_ and not alive(rig) then
 				return true
 			end
 			c.ring = math.max(0, c.ring - dt * 3)
-			local fall = 1 - ss(wind * 0.35, wind, t) ^ 2
 			local out = math.max(0, t - over_)
 			local q = 1 - (1 - math.min(1, out / 0.42)) ^ 3
+			local flat = ss(0, 0.07, out)
 			local tense = ss(over_ - 0.3, over_, t)
-			local shiver = (0.05 * tense + 0.14 * c.ring) * math.sin(t * 95)
-			local r, l = r0 * (1 - 0.05 * tense) + (R * 1.25 - r0) * q, l0 * (1 - 0.6 * q)
-			local cf = CF(base.p + V(0, l / 2 + fall * 9 * k + 0.1, 0)) * ANG(shiver, t * 0.5, 0) * MOUTH_DOWN
-			local born = ss(wind * 0.2, wind * 0.7, t)
-			set(cf, r + 0.25 * c.ring * math.sin(t * 60), l, 1 - (0.2 + 0.16 * tense + 0.3 * c.ring) * born * (1 - q), 1 - born * (1 - q ^ 2) * (0.55 + 0.45 * math.max(tense, c.ring)))
+			local l = l0 * (1 + 0.25 * q)
+			for i = 1, M do
+				local from = wind * 0.1 + wind * 0.45 * (i - 1) / M
+				local fall = 1 - ss(from, from + wind * 0.45, t)
+				local a = i / M * TAU + 0.35 * t + 2.6 * q
+				local o = round(a)
+				local side = V(-o.Z, 0, o.X)
+				local lean = o * (0.16 - 0.1 * tense) + side * (0.05 * tense + 0.12 * c.ring) * math.sin(t * 90 + i)
+				local down = (-UP + lean):Lerp(o * 0.8 + side * 0.6, flat).Unit
+				local y = (side - down * side:Dot(down)).Unit
+				local grip = base.p + o * (r0 + (R * 0.75 - r0) * q) + V(0, (l * 0.86 + fall * fall * 16 * k) * (1 - flat) + 3 * flat, 0)
+				local near = (eye() - grip).Magnitude < 7 and 0 or 1 -- у самой камеры клинок закрыл бы экран
+				sets[i](grip, down, y, l, (1 - fall) * (1 - q ^ 2) * near, math.max(tense * 0.6, c.ring, flat))
+			end
 		end)
 		when(wind, function()
 			if not alive(rig) then
@@ -393,12 +519,24 @@ return function(Fx, part, lib)
 			Fx.heroSound(heroId, "g3", base.p)
 			Light.ripple(function()
 				return CF(base.p + V(0, 0.3, 0))
-			end, r0, r0 * 1.5, 0.3, AMBER, 0.4)
+			end, r0, r0 * 1.5, 0.3, ROSE, 0.4)
 			for i = 1, few(10) do
 				local o = round(i / few(10) * TAU)
 				sand(base.p + o * r0 + V(0, 0.4, 0), o * 9, 1.8, 0.7)
 			end
 			Fx.addShake(0.25, base.p)
+			-- одна золотая точка перед ним и дрожащий круг вокруг неё: он ждёт удара
+			local dot, halo = Light.board("star", { bright = 1.6 }), Light.hoop("solid", { bright = 1.5 })
+			Forms.act(S.AnswerAt, { dot, halo }, function(t, q)
+				if not alive(rig) then
+					return true
+				end
+				local seen = ss(0, 0.08, t) * (1 - ss(0.9, 1, q))
+				local p = base.p + c.dir * r0 * 0.86 + V(0, 3.5 * k, 0)
+				local beat = math.abs(math.sin(t * 9))
+				Light.show(dot, p, (1.3 + 0.5 * beat) * k * seen + 0.01, GOLD, 1 - seen)
+				Light.putHoop(halo, across(p, c.dir), (0.8 + 1.1 * ((t * 2.4) % 1)) * k + 0.05 * math.sin(t * 85), 0.1 * seen + 0.01, CREAM, 1 - seen * (1 - (t * 2.4) % 1))
+			end)
 		end)
 		-- тишина: пыль вокруг повисла, тонкое кольцо дрожит на полу
 		local n = few(24)
@@ -450,12 +588,12 @@ return function(Fx, part, lib)
 					return CF(base.p + V(0, y, 0))
 				end
 			end
-			-- звон уходит кольцами: по полу и двумя поясами в воздухе
+			-- круговой удар: кольца по полу и два пояса в воздухе
 			Light.ripple(floor(0.35), 2, wave.r * 1.05, 1, GOLD, 0.6)
 			Light.ripple(floor(0.45), 1, s.r * 1.1, 0.5, CREAM, 0.45, { wait = 0.05 })
 			Light.ripple(floor(3.2), 2, s.r * 1.25, 0.5, CREAM, 0.5)
 			Light.ripple(floor(6), 1.5, s.r, 0.34, GOLD, 0.55, { wait = 0.06 })
-			Light.ripple(floor(0.4), 2, wave.r * 0.95, 0.7, AMBER, 0.6, { wait = S.AnswerLag })
+			Light.ripple(floor(0.4), 2, wave.r * 0.95, 0.7, ROSE, 0.6, { wait = S.AnswerLag })
 			-- земля подпрыгивает следом за кольцом
 			Swell.run({ at = g, rows = LOW and 2 or 3, life = 0.75, rig = c and c.rig, tall = 9, clear = true, rim = 0.35, pale = 0.5, move = function(col, t)
 				local x = col.far - 44 * t
@@ -476,7 +614,7 @@ return function(Fx, part, lib)
 				local o = round(i * 2.4)
 				grit(g + o * 4 + V(0, rng:NextNumber(1, 6), 0), o * rng:NextNumber(40, 75), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.25, 0.45), true)
 			end
-			Forms.cracks(g, 9, s.r * 0.8, 1.2, SHADE, AMBER)
+			Forms.cracks(g, 9, s.r * 0.8, 1.2, SHADE, ROSE)
 			Light.flare(g + V(0, 3.4, 0), loud and 14 or 9, loud and CREAM or GOLD, 0.26)
 			if loud then
 				Swell.rays(g, few(16), 4, 20, 0.5, GOLD)
@@ -488,7 +626,7 @@ return function(Fx, part, lib)
 			boom(g, loud and 1.4 or 1.1, focus, 0.05)
 		end)
 	end
-	-- по закрытому колоколу ударили: стенка вспыхнула и задрожала. from: откуда били
+	-- по нему ударили, пока он в стойке: клинки вспыхнули и задрожали. from: откуда били
 	function Toll.guarded(rig, from)
 		for _, c in casts do
 			if c.rig == rig and c.kind == "answer" and c.base then
@@ -497,31 +635,81 @@ return function(Fx, part, lib)
 				local p = c.base.p + d * 4.2 + V(0, 3.4, 0)
 				Light.flare(p, 5, CREAM, 0.22)
 				Light.ripple(across(p, d), 0.4, 3.2, 0.3, GOLD, 0.35)
+				Light.ripple(across(p, d), 0.2, 2.1, 0.16, CREAM, 0.5, { wait = 0.05 })
+				-- четыре длинные иглы поперёк удара и пять медленных искр, которые падают
+				local wall = look(p, d)
+				for i = 1, 4 do
+					local a = i * PI / 2 + 0.5
+					local x = wall:VectorToWorldSpace(V(math.cos(a), math.sin(a), 0)) * (i % 2 == 0 and 4.6 or 3)
+					local pin = Light.line("solid", { bright = 1.8 })
+					Forms.act(0.24, { pin }, function(_, q)
+						local go = 1 - (1 - q) ^ 3
+						Light.put(pin, p + x * go * 0.55, p + x * (0.25 + go), 0.3 * (1 - q), 0.02, i % 2 == 0 and CREAM or GOLD, q * q)
+					end)
+				end
+				for i = 1, few(5) do
+					grit(p, d * rng:NextNumber(4, 9) + V(rng:NextNumber(-6, 6), rng:NextNumber(5, 10), rng:NextNumber(-6, 6)), 0.34, 0.9 + 0.08 * i, true)
+				end
+				Fx.addShake(0.35, p)
 				Fx.heroSound(c.heroId, "k3", p)
 			end
 		end
 	end
 
 	---------------------------------------------------------------------------
-	-- VALLEY OF THE LAST BELL
+	-- SPLIT DUSK
 	function READY.valley(c, shapes, wind, heroId, focus)
 		local rig, k = c.rig, math.clamp(c.rig.scale, 1, 2.2)
 		local feet = c.feet
-		-- огромный колокол проступает над ним и вместе с замахом рушится в клинок
-		local high = math.min(kit.room(feet + V(0, 6, 0), 26) + 6, 13.5 * k)
-		local list, set = knell(1)
-		local top = feet + V(0, high, 0) + c.dir * 1.5
-		Forms.act(wind + 0.02, list, function(t)
+		-- из рук до неба вырастает клинок и вместе с замахом рушится вперёд
+		local tall = math.min(kit.room(feet + V(0, 6, 0), 30) + 4, 19 * k)
+		local list, set = saber(0.62)
+		local f0 = c.dir
+		Forms.act(wind + 0.24, list, function(t)
 			if not alive(rig) then
 				return true
 			end
-			local born = ss(0.12, wind * 0.75, t)
-			local fall = math.clamp((t - (wind - 0.1)) / 0.1, 0, 1) ^ 2
-			local r, l = 5.4 * k * (0.7 + 0.3 * born) * (1 - 0.9 * fall), 9.5 * k * (0.7 + 0.3 * born) * (1 - 0.5 * fall)
-			local sway = 0.13 * math.sin(t * 5.2) * born
-			local p = top:Lerp(mouth(rig, 2.4), fall)
-			set(CF(p) * CFrame.lookAt(Vector3.zero, c.dir).Rotation * ANG(sway, 0, 0) * MOUTH_DOWN, r, l, 1 - 0.28 * born, 1 - 0.95 * born)
+			local born = over(ss(wind * 0.35, wind * 0.72, t))
+			local a = -0.18 * ss(wind * 0.5, wind * 0.9, t) + (PI / 2 + 0.22) * math.clamp((t - (wind - 0.09)) / 0.09, 0, 1) ^ 1.6
+			local d2, y = UP * math.cos(a) + f0 * math.sin(a), UP * math.sin(a) - f0 * math.cos(a)
+			local hot = 0.5 + 0.5 * math.sin(t * 40) * ss(wind * 0.7, wind, t)
+			set(mouth(rig, 0.4) + d2 * 1.6 * k, d2, y, tall * born + 0.01, math.min(1, born) * (1 - ss(wind + 0.04, wind + 0.24, t)), hot)
 		end)
+		gleam(rig, wind * 0.72, wind * 0.2)
+		-- по краям будущей долины ползут две трещины: видно, куда отходить. Бьёт под себя: их нет
+		local s, R = shapes[1], shapes[2].r
+		local flat = s.far * V(s.d.X, 0, s.d.Z).Magnitude
+		if flat > 14 then
+			local parts = LOW and 3 or 5
+			local side = V(-c.dir.Z, 0, c.dir.X)
+			for _, sgn in { -1, 1 } do
+				local rows, pts = {}, {}
+				for i = 0, parts do
+					local u = i / parts
+					local p = feet + c.dir * (3 + (flat - 3) * u) + side * sgn * R * (0.75 + 0.3 * u) + side * rng:NextNumber(-0.7, 0.7)
+					local y = feet.Y + u * s.far * s.d.Y
+					pts[i] = (kit.ground(V(p.X, math.max(y, feet.Y - 20) + 7, p.Z), 26) or p) + V(0, 0.25, 0)
+					rows[i + 1] = i > 0 and Light.line("solid", { bright = 1.3 }) or nil
+				end
+				local use = {}
+				for i = 1, parts do
+					use[i] = rows[i + 1]
+				end
+				local begin = wind * 0.33
+				Forms.act(wind + S.ValleyOpen - begin, use, function(t)
+					local run = ss(0, wind * 0.3, t) * parts
+					local out = 1 - ss(wind + S.ValleyOpen - begin - 0.12, wind + S.ValleyOpen - begin, t)
+					for i = 1, parts do
+						local q = math.clamp(run - i + 1, 0, 1)
+						if q < 0.02 then
+							Light.off(use[i])
+						else
+							Light.put(use[i], pts[i - 1], pts[i - 1]:Lerp(pts[i], q), 0.2 * out, 0.2 * out * (1 - 0.6 * q), ROSE, 0.25 + 0.15 * math.sin(t * 22 + i))
+						end
+					end
+				end, begin)
+			end
+		end
 		-- песок поднимается с земли столбиками
 		local n = few(22)
 		local lines, info = {}, {}
@@ -601,11 +789,11 @@ return function(Fx, part, lib)
 					local p, q = spine(a) + V(0, 0.25, 0), spine(b) + V(0, 0.25, 0)
 					local w = (0.5 - 0.26 * hush + 0.05 * math.sin(t * 120 + i) * hush) * (1 - gone)
 					Light.put(list[i], p, q, w, w, CREAM, 0.05)
-					Light.put(list[N + i], p, q, 4.5 * (1 - hush * 0.6), 4.5 * (1 - hush * 0.6), AMBER, 0.35 + 0.3 * hush)
+					Light.put(list[N + i], p, q, 4.5 * (1 - hush * 0.6), 4.5 * (1 - hush * 0.6), ROSE, 0.35 + 0.3 * hush)
 				end
 			end
 		end)
-		local tip = spine(0) + V(0, 0.6, 0) -- сюда воткнулся колокол
+		local tip = spine(0) + V(0, 0.6, 0) -- сюда вошёл клинок
 		Light.flare(tip, 7, GOLD, 0.22)
 		for i = 1, few(8) do
 			sand(tip, ANG(0, i / few(8) * TAU, 0) * f * 9, 1.8, 0.6)
@@ -613,6 +801,26 @@ return function(Fx, part, lib)
 		boom(tip, 0.6, focus, 0.03)
 		if focus then
 			Cine.hold(-4, T - 0.04)
+		end
+		-- перед самым раскрытием по шву от героя вдаль пробегает тень
+		local shadow = Light.line("solid", { bright = 1, le = 0, z = 0.35 })
+		Forms.act(T, { shadow }, function(t)
+			local go = ss(T * 0.45, T * 0.98, t)
+			if go < 0.03 then
+				return Light.off(shadow)
+			end
+			local a, b = spine(math.max(0, go - 0.35)), spine(go)
+			Light.put(shadow, a + V(0, 0.3, 0), b + V(0, 0.3, 0), 0.2, 1.5, SHADE, 0.6, 0.05)
+		end)
+		for i = 1, LOW and 1 or 3 do
+			local e = spots[math.clamp(math.floor(N * (0.2 + 0.28 * i)), 1, N)]
+			local rock = hold("flag" .. i, Swell.shade(e.color), e.mat)
+			local k = i % 2 == 0 and 1 or -1
+			Forms.act(T + 0.7, { rock }, function(t)
+				local u = math.max(0, t - T - RUN * e.far)
+				local p = e.base.p + side * k * (2 + 26 * u) + V(0, 0.2 + 2.2 * ss(0.1, T, t) + 26 * u - 44 * u * u, 0)
+				Forms.put(rock, CF(p) * ANG(0.3 * t + 9 * u, i + 0.5 * t, 0.4 * t + 6 * u), V(1.7, 0.6, 1.4) * ss(0.08, 0.2, t) * (1 - ss(0.5, 0.7, u)) + Vector3.one * 0.001)
+			end)
 		end
 		-- песчинки над линией замерли
 		local n = few(26)
@@ -634,6 +842,8 @@ return function(Fx, part, lib)
 		local wide = R * 1.5
 		for i, e in spots do
 			local at = T + RUN * e.far
+			local might = steep and 1.1 or 0.8 + 0.95 * math.sin(PI * math.clamp(0.08 + 0.72 * e.far, 0, 1)) -- ближние ниже, самые высокие за серединой
+			local crest = not steep and i == N -- последняя пара
 			when(at, function()
 				local p = e.base.p
 				if e.hero < 3 then
@@ -642,11 +852,13 @@ return function(Fx, part, lib)
 				for q, k in { -1, 1 } do
 					local id = (i + q) % 3 + 1
 					local slab, rim = hold("page" .. id, e.color, e.mat), hold("pagerim" .. id, i % 2 == 0 and GOLD or CREAM, NEON)
-					local tall = 0.92 + rng:NextNumber(-0.14, 0.2)
-					local size = V(wide * rng:NextNumber(0.9, 1.25), 9, step * 1.2)
-					local face = CFrame.fromMatrix(Vector3.zero, side * k, UP, (side * k):Cross(UP))
+					local tall = 1.02 - 0.3 * e.far + rng:NextNumber(-0.08, 0.08) -- дальние раскрыты шире ближних
+					local size = V(wide * rng:NextNumber(0.9, 1.1) * might, 9, step * (crest and 1.5 or 1.2))
+					local out = crest and (side * k + f * 0.75).Unit or side * k -- гребень в конце раздваивается наружу
+					local face = CFrame.fromMatrix(Vector3.zero, out, UP, out:Cross(UP))
 					local wob = rng:NextNumber(0, 6)
-					Forms.act(1.6, { slab, rim }, function(t)
+					local glow = Light.line("glow", { bright = 1.4 })
+					Forms.act(1.6, { slab, rim, glow }, function(t)
 						local open = over(ss(0, 0.17, t))
 						local fall = ss(0.95, 1.5, t) ^ 2
 						local a = tall * open + 0.025 * math.sin(t * 60 + wob) * math.exp(-t * 6) + 0.55 * fall
@@ -656,6 +868,14 @@ return function(Fx, part, lib)
 						end
 						Forms.put(slab, cf, size * (1 - 0.35 * fall))
 						Forms.put(rim, cf, V(size.X, size.Y, size.Z) * (1 - 0.35 * fall))
+						-- верхний край плиты горит, пока она стоит: по нему читается вся лестница страниц
+						local lit = 1 - ss(0.25, 0.9, t)
+						if lit > 0.01 and cf ~= HIDE then
+							local x = size.X * 0.93
+							Light.put(glow, cf * V(x, 0, -size.Z * 0.42), cf * V(x, 0, size.Z * 0.42), 1.5 * lit * open + 0.02, 1.5 * lit * open + 0.02, k > 0 and GOLD or ROSE, 0.15 + 0.85 * (1 - lit))
+						else
+							Light.off(glow)
+						end
 						Forms.fade(rim, ss(0.75, 1.45, t))
 					end)
 					-- за плитами уходит песчаный вал и летят камни
@@ -670,14 +890,14 @@ return function(Fx, part, lib)
 				local seam = Light.line("glow", { bright = 1.7 })
 				Forms.act(1.35, { seam }, function(t)
 					local k = over(ss(0, 0.16, t)) * (1 - ss(0.8, 1.35, t))
-					Light.put(seam, e.base.p - f * step * 0.75 + V(0, 0.5, 0), e.base.p + f * step * 0.75 + V(0, 0.5, 0), 9 * k + 0.05, 9 * k + 0.05, AMBER, 0.12 + 0.5 * ss(0.5, 1.35, t))
+					Light.put(seam, e.base.p - f * step * 0.75 + V(0, 0.5, 0), e.base.p + f * step * 0.75 + V(0, 0.5, 0), 9 * k + 0.05, 9 * k + 0.05, ROSE, 0.12 + 0.5 * ss(0.5, 1.35, t))
 				end)
 				-- свет встаёт из щели
 				local beam = { Light.line("glow", { bright = 1.5 }), Light.line("solid", { bright = 1.6 }) }
 				local high = rng:NextNumber(12, 20)
 				Forms.act(0.7, beam, function(t, q)
 					local h = high * (1 - (1 - math.min(1, t / 0.2)) ^ 3)
-					Light.put(beam[1], e.base.p, e.base.p + V(0, h, 0), step * 2.4 * (1 - 0.5 * q), step * 0.9, AMBER, 0.15 + 0.85 * q, 1)
+					Light.put(beam[1], e.base.p, e.base.p + V(0, h, 0), step * 2.4 * (1 - 0.5 * q), step * 0.9, ROSE, 0.15 + 0.85 * q, 1)
 					Light.put(beam[2], e.base.p, e.base.p + V(0, h * 0.8, 0), 0.4 * (1 - q), 0.04, CREAM, 0.1 + 0.9 * q, 1)
 				end)
 				if i % 4 == 0 then
@@ -686,6 +906,24 @@ return function(Fx, part, lib)
 				Fx.addShake(0.3, p)
 			end)
 		end
+		-- СТЕНА СВЕТА: разрез встаёт над линией от ближнего края к дальнему и схлопывается
+		when(T, function()
+			local a, b = spine(0), spine(1)
+			local way = (b - a).Unit
+			local core, gold, rose = hold("tollcut1", CREAM, NEON), hold("tollcut1", GOLD, NEON, 0.35), hold("tollcut1", ROSE, NEON, 0.5)
+			local roof = math.min(kit.room(a + V(0, 5, 0), 26) + 5, steep and 12 or 17)
+			Forms.act(RUN + 0.42, { core, gold, rose }, function(t)
+				local go = ss(0, RUN, t)
+				local open = over(ss(0, 0.12, t)) * (1 - ss(RUN + 0.02, RUN + 0.4, t))
+				local cf = look(a - way * 2, way)
+				local l = (len + 5) * (0.15 + 0.85 * go)
+				Forms.put(core, cf, V(4 + 14 * open, 0.2 + 1.1 * roof * open, l))
+				Forms.put(gold, cf, V(4 + 34 * open, 0.2 + 1.6 * roof * open, l * 1.02))
+				Forms.put(rose, cf, V(4 + 60 * open, 0.2 + 2 * roof * open, l * 1.04))
+				Forms.fade(gold, 0.35 + 0.65 * ss(RUN, RUN + 0.36, t))
+				Forms.fade(rose, 0.5 + 0.5 * ss(RUN * 0.6, RUN + 0.3, t))
+			end)
+		end)
 		when(T, function()
 			Fx.heroSound(heroId, "h4", spine(0.4))
 			boom(spine(0.35), 1.2, focus, 0.05)
@@ -693,20 +931,27 @@ return function(Fx, part, lib)
 				Swell.rays(feet + f * 3, few(12), 4, 16, 0.5, GOLD)
 			end
 		end)
-		-- в конце линии один раз бьёт большой колокол
+		-- в конце линии вспыхивает огромная звезда
 		when(T + RUN, function()
 			local p = steep and spine(0.55) + V(0, 4, 0) or spine(1) + V(0, 4.5, 0)
 			local go = steep and -UP or f
-			local bell, set = knell(0.5)
-			Forms.act(0.6, bell, function(t)
-				local q = 1 - (1 - math.min(1, t / 0.6)) ^ 3
-				set(look(p + go * 3 * q, go) * ANG(0.12 * math.sin(t * 34) * math.exp(-t * 6), 0, t * 2), R * (0.9 + 1.3 * q), R * 2.8 * (0.7 + 0.2 * q), 0.5 + 0.5 * q, ss(0.3, 1, q))
+			star(p, go, R * 5, 0.55, 0)
+			when(0.07, function()
+				star(p + go * 1.5, go, R * 3.4, 0.45, PI / 4)
 			end)
 			Light.flare(p, 12, GOLD, 0.3)
-			for i = 1, 3 do
-				Light.ripple(across(p, go), R * 0.7, R * (1.6 + 0.6 * i), 0.8 - 0.16 * i, i == 2 and CREAM or GOLD, 0.45 + 0.1 * i, { wait = 0.05 * i })
-			end
+			Light.ripple(across(p, go), R * 0.7, R * 2.6, 0.6, ROSE, 0.5)
 			boom(p, 0.7, focus)
+			-- тихий хвост: сверху ещё секунду сыплется песок
+			for i = 1, few(16) do
+				when(0.35 + 0.05 * i, function()
+					local u = rng:NextNumber(0.05, 1)
+					local at = spine(u) + side * rng:NextNumber(-7, 7) + V(0, rng:NextNumber(9, 14), 0)
+					if (eye() - at).Magnitude > 9 then
+						grit(at, V(rng:NextNumber(-2, 2), -4, rng:NextNumber(-2, 2)), rng:NextNumber(0.25, 0.5), 0.8, i % 3 == 0)
+					end
+				end)
+			end
 		end)
 	end
 

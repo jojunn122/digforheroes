@@ -374,7 +374,7 @@ return function(Rig, tools)
 		else
 			self.tipK = 0
 		end
-		-- two: левая ладонь на той же рукояти, позади правой (тяжёлый колокол Tolm). Не дотянулась: обе руки сходятся ближе к груди
+		-- two: левая ладонь на той же рукояти, позади правой (тяжёлый меч Tolm). Не дотянулась: обе руки сходятся ближе к груди
 		local tw = P.two or 0
 		if tw > 0.01 and self.grip.R then
 			local dir = aim(root, P.wpR, P.wyR, 0).LookVector
@@ -772,8 +772,8 @@ return function(Rig, tools)
 		J.lantern = CF((G.fistL * CF(0, -GRIP * s, 0)).Position) * J.root.Rotation * ANG(0.08 * math.sin(self.phase * 3), 0, 0.12 * math.sin(self.phase * 2.3))
 	end
 	---------------------------------------------------------------------------
-	-- TOLM, Bell Warden: полколокола волочит остриём по земле, левая рука на канате. ЛКМ: тяжёлый косой удар, тело тянет руку,
-	-- а не рука тело. Колокол всегда в правой кисти, в ударе левая хватает его за вторую половину рукояти
+	-- TOLM, Dusk Blade: широкий меч волочит остриём по земле, левая рука на канате. ЛКМ: тяжёлый косой удар, тело тянет руку,
+	-- а не рука тело. Меч всегда в правой кисти, в ударе левая хватает его за вторую половину рукояти
 	GRIPS.tolm = { rest = "R" }
 	IDLE.tolm = function(self, ph)
 		local b, sw = math.sin(ph * 0.75), math.sin(ph * 0.37)
@@ -783,7 +783,7 @@ return function(Rig, tools)
 		}
 	end
 	WALK.tolm = function(self, w, ph, sw)
-		-- колокол едет сзади, на каждом шаге подскакивает на камнях
+		-- меч едет сзади, на каждом шаге подскакивает на камнях
 		w.lean, w.tw = 0.3, -0.18 + 0.1 * sw
 		w.aR, w.oR, w.eR = -0.75 + 0.08 * sw, 0.35, 0.2
 		w.wpR, w.wyR, w.wrR = -0.28 + 0.09 * math.abs(math.cos(ph)), -2.7 + 0.08 * sw, -0.4
@@ -791,7 +791,7 @@ return function(Rig, tools)
 	end
 	JAB.tolm = function(_, side)
 		if side > 0 then
-			-- сверху справа вниз влево: таз и плечи уже проехали, а колокол только падает
+			-- сверху справа вниз влево: таз и плечи уже проехали, а меч только падает
 			return {
 				K(0, { y = 0.02, lean = -0.22, tw = -0.85, head = 0.05, aR = 2.5, oR = 0.35, eR = 0.9, wpR = 1.9, wyR = -0.5, wrR = -0.4, aL = 1.2, oL = 0.1, eL = 1.2, lL = 0.45, lR = -0.35, kL = 0.3, sL = 0.16, sR = 0.2 }),
 				K(0.07, { y = -0.34, z = -0.2, lean = 0.5, tw = 0.45, head = -0.1, aR = 1.25, oR = 0, eR = 0.05, wpR = -0.35, wyR = 0.25, wrR = -0.5, aL = -0.5, oL = 0.7, eL = 0.6, lL = 0.72, kL = 0.2, lR = -0.6, sL = 0.18, sR = 0.2 }),
@@ -799,7 +799,7 @@ return function(Rig, tools)
 				K(0.25, { y = -0.3, lean = 0.4, tw = 0.75, head = -0.06, aR = 0.6, oR = -0.35, eR = 0.35, wpR = -0.5, wyR = 1.45, wrR = -0.7, aL = -0.6, oL = 0.65, eL = 0.7, lL = 0.6, lR = -0.5, sL = 0.18, sR = 0.2 }),
 			}
 		end
-		-- обратный: разворот бёдер выдёргивает колокол снизу слева вверх направо
+		-- обратный: разворот бёдер выдёргивает меч снизу слева вверх направо
 		return {
 			K(0, { y = -0.42, lean = 0.5, tw = 0.95, head = -0.1, aR = 0.6, oR = -0.5, eR = 0.35, wpR = -0.6, wyR = 1.7, wrR = 1.2, aL = 0.3, oL = 0.3, eL = 1.1, lL = 0.5, lR = -0.5, sL = 0.18, sR = 0.22 }),
 			K(0.07, { y = -0.12, z = -0.1, lean = 0.12, tw = -0.1, head = 0.02, aR = 1.6, oR = 0.15, eR = 0.05, wpR = 0.25, wyR = 0.1, wrR = 1.0, aL = -0.4, oL = 0.7, eL = 0.5, lL = 0.5, lR = -0.5, sL = 0.18, sR = 0.22 }),
@@ -811,7 +811,7 @@ return function(Rig, tools)
 		self.back, self.holdArm = true, "R"
 		blades(self, { R = "handR" })
 		local z = self.blades.R[1].Size.Z / 2
-		self.trail = streak(self, self.blades.R[1], V(0, -0.1 * self.scale, z * 0.1), V(0, -0.1 * self.scale, -z), "FFF1CF", "E09A34", 0.12)
+		self.trail = streak(self, self.blades.R[1], V(0, -0.1 * self.scale, z * 0.1), V(0, -0.1 * self.scale, -z), "FFF4EA", "FF3F72", 0.12)
 	end
 	---------------------------------------------------------------------------
 	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).

@@ -34,13 +34,13 @@ return function(Rig, tools)
 	end
 
 	---------------------------------------------------------------------------
-	-- TOLM (Common, мир 2): тяжёлый колокол. Сначала едет вес тела, потом рука, потом колокол. two: обе руки на рукояти
-	-- Amber Toll: отвёл колокол за спину волоком, провернул таз и выбросил его снизу вверх, до конца проводит над плечом
+	-- TOLM (Common, мир 2): тяжёлый меч. Сначала едет вес тела, потом рука, потом меч. two: обе руки на рукояти
+	-- Sundown Star: отвёл меч за спину волоком, провернул таз и выбросил его снизу вверх, до конца проводит над плечом
 	function DANCES.toll(w, _, self)
 		local out = { y = 0.02, z = -0.55, lean = -0.16, tw = 0.95, head = 0.18, aR = 2.45, oR = -0.35, eR = 0.15, wpR = 0.95, wyR = 0.75, wrR = 0.7, aL = -0.95, oL = 0.85, eL = 0.35, lL = 0.62, lR = -0.72, sL = 0.16, sR = 0.2, fR = 0.3 }
 		return dance({
 			chain = "arm", hit = w, tool = "blade", free = w + 0.45, hits = { { w, 0.09, 1.1 } }, steps = { { w * 0.4, "R", 0.7 }, { w - 0.02, "L", 1.3 } }, cam = { { w, 3 } },
-			smear = { { w - 0.08, w + 0.1, "blade", "FFF1CF", "E09A34" } },
+			smear = { { w - 0.08, w + 0.1, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.5, { y = -0.38, z = 0.35, lean = 0.34, tw = -0.95, head = 0.16, aR = -0.55, oR = 0.75, eR = 0.15, wpR = -0.34, wyR = -2.45, wrR = -0.5, aL = 1.25, oL = 0.1, eL = 0.35, lL = 0.55, kL = 0.5, lR = -0.4, kR = 0.3, sL = 0.16, sR = 0.24 }, "slow"),
@@ -51,13 +51,13 @@ return function(Rig, tools)
 			K(w + 0.9, stand(self), "slow"),
 		})
 	end
-	-- Held Breath: присел, проскочил и встал спиной к следу. Тишина. Стукнул кольцом рукояти о землю, и линия зазвенела
+	-- Afterglow: присел, проскочил и встал спиной к следу. Тишина. Стукнул кольцом рукояти о землю, и линия зазвенела
 	function DANCES.breath(w, tip, self)
 		local q = S.HushT
 		local still = { y = -0.04, lean = 0.06, head = -0.32, tw = 0.1, roll = -0.02, aR = 0.5, oR = 0.42, eR = 0.35, wpR = -0.42, wyR = -0.55, wrR = 0.4, aL = 0.9, oL = -0.05, eL = 1.9, iL = 0.6, lL = 0.12, lR = -0.14, sL = 0.15, sR = 0.18 }
 		return dance({
 			chain = "arm", hit = w, tool = "blade", free = w + q + 0.25, hits = { { w, 0.05, 0.6 }, { w + q, 0.08, 1 } }, steps = { { w - 0.03, "R", 1.4 }, { w + 0.14, "L", 1 } }, cam = { { w, 3 } },
-			smear = { { w - 0.04, w + 0.1, "blade", "FFF1CF", "E09A34" } },
+			smear = { { w - 0.04, w + 0.1, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.55, { y = -0.75, z = 0.3, lean = 0.7, tw = -0.7, head = 0.45, aR = -0.5, oR = 0.55, eR = 0.3, wpR = 0.05, wyR = -2.7, wrR = -1.2, aL = 0.9, oL = 0.5, eL = 0.5, lL = 0.95, kL = 1.1, lR = -0.6, kR = 0.75, sL = 0.18, sR = 0.2 }, "slow"),
@@ -70,14 +70,14 @@ return function(Rig, tools)
 			K(w + q + 0.8, stand(self), "slow"),
 		})
 	end
-	-- Quiet Answer: воткнул колокол перед собой, встал на колено, накрылся звоном и ждёт. Потом встаёт с разворотом на полный круг
+	-- Still Blade: воткнул меч перед собой, встал на колено, замер и ждёт. Потом встаёт с разворотом на полный круг
 	function DANCES.answer(w, _, self)
 		local q = S.AnswerAt
 		local wait = { y = -0.62, lean = 0.32, tw = 0.12, head = -0.35, aR = 1.05, oR = -0.05, eR = 0.75, wpR = -1.12, wyR = 0.1, wrR = 0, two = 1, lL = 1.25, kL = 1.35, lR = -0.35, kR = 1.55, sL = 0.12, sR = 0.14 }
 		local out = { y = -0.28, yaw = TAU, lean = 0.02, tw = -0.75, head = 0.15, aR = 1.5, oR = 1.05, eR = 0, wpR = 0.1, wyR = -1.35, wrR = -1.35, aL = -0.4, oL = 1.35, eL = 0.1, lL = 0.5, kL = 0.2, lR = -0.55, sL = 0.26, sR = 0.3 }
 		return dance({
 			chain = "arm", hit = w + q, tool = "blade", free = w + q + 0.45, hits = { { w, 0.05, 0.6 }, { w + q, 0.1, 1.4 } }, steps = { { w, "L", 1 }, { w + q - 0.03, "R", 1.5 } }, cam = { { w + q, 4 } },
-			smear = { { w + q - 0.14, w + q + 0.12, "blade", "FFF1CF", "E09A34" } },
+			smear = { { w + q - 0.14, w + q + 0.12, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.55, { y = 0.12, lean = -0.18, tw = -0.15, head = 0.15, aR = 2.35, oR = -0.1, eR = 0.7, wpR = -0.9, wyR = 0.05, two = 1, lL = 0.3, lR = -0.2, sL = 0.16, sR = 0.18 }, "slow"),
@@ -91,7 +91,7 @@ return function(Rig, tools)
 			K(w + q + 0.85, stand(self, { yaw = TAU }), "slow"),
 		})
 	end
-	-- Valley of the Last Bell: поднял колокол двумя руками над головой и замер, рубанул в землю, тишина. Провернул его, как ключ, и земля раскрылась
+	-- Split Dusk: поднял меч двумя руками над головой и замер, рубанул в землю, тишина. Провернул его, как ключ, и земля раскрылась
 	function DANCES.valley(w, _, self)
 		local q = S.ValleyOpen
 		local up = { y = 0.1, z = 0.2, lean = -0.34, tw = -0.18, head = 0.42, aR = 2.85, oR = -0.12, eR = 0.45, wpR = 2.0, wyR = 0, two = 1, lL = 0.45, kL = 0.15, lR = -0.42, sL = 0.18, sR = 0.2, fR = 0.25 }
@@ -99,7 +99,7 @@ return function(Rig, tools)
 		local turn = with(down, { y = -0.5, lean = 0.55, tw = 0.5, head = 0.25, aR = 1.1, eR = 0.25, wrR = 1.45, oR = 0.1, roll = -0.08 })
 		return dance({
 			chain = "arm", hit = w, tool = "blade", free = w + q + 0.7, hits = { { w, 0.1, 1.2 }, { w + q, 0.12, 1.6 } }, steps = { { w * 0.35, "R", 0.8 }, { w, "L", 1.6 }, { w + q, "L", 1.2 } }, cam = { { w, 2 }, { w + q, 5 } },
-			smear = { { w - 0.07, w + 0.05, "blade", "FFF1CF", "E09A34" } },
+			smear = { { w - 0.07, w + 0.05, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
 			K(w * 0.3, { y = -0.4, lean = 0.4, tw = -0.55, head = -0.1, aR = 0.35, oR = 0.15, eR = 0.35, wpR = -0.7, wyR = -0.9, two = 0.8, lL = 0.4, kL = 0.4, lR = -0.35, kR = 0.3, sL = 0.18, sR = 0.22 }, "slow"),

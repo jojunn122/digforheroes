@@ -466,7 +466,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		table.insert(out, { a = c, r = radius, t = S.TsuHit, m = crash / sum, crash = true, d = f, W = W, sink = true })
 	elseif kind == "toll" then
-		-- колокол из звука летит по линии устьем вперёд, в конце бьёт в полную силу
+		-- звезда из трёх разрезов летит по линии, в конце бьёт в полную силу
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		local far = math.clamp((target - origin).Magnitude * 1.12, 14, len or 40)
@@ -484,7 +484,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = 0, m = dive, dive = true })
 		table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = S.HushT, m = 1 - dive })
 	elseif kind == "answer" then
-		-- герой закрылся колоколом и ждёт, потом колокол отвечает: удар вокруг и кольцо следом
+		-- герой встал в стойку и ждёт, потом отвечает: удар вокруг и кольцо следом
 		local base = origin - Vector3.new(0, 2.5, 0)
 		table.insert(out, { a = base, r = radius, t = S.AnswerAt, m = 2 / 3, d = flat(target - origin), guard = true })
 		table.insert(out, { a = base, r = radius * 1.5, inner = radius * 0.6, t = S.AnswerAt + S.AnswerLag, m = 1 / 3, wave = true })
@@ -601,13 +601,13 @@ end
 S.CutT = 0.14
 -- ВРЕМЯ СКИЛЛОВ TOLM. TollWind: замах, от нажатия. Остальное после замаха. У всех одна мысль: сначала тишина, потом звон
 S.TollWind = { toll = 0.55, breath = 0.42, answer = 0.35, valley = 1.1 }
-S.TollSpeed = 92 -- колокол из звука, студов в секунду
+S.TollSpeed = 92 -- летящая звезда, студов в секунду
 function S.tollFly(far)
 	return far / S.TollSpeed
 end
-S.HushT = 0.34 -- Held Breath: рывок кончился, герой стоит, и только теперь линия звенит
-S.AnswerAt, S.AnswerLag = 0.75, 0.14 -- Quiet Answer: сколько он стоит под колоколом до ответа, кольцо следом
-S.ValleyOpen, S.ValleyRun = 0.5, 0.3 -- Valley of the Last Bell: тишина после линии, за сколько земля раскрылась от героя до конца
+S.HushT = 0.34 -- Afterglow: рывок кончился, герой стоит, и только теперь линия звенит
+S.AnswerAt, S.AnswerLag = 0.75, 0.14 -- Still Blade: сколько он стоит в стойке до ответа, кольцо следом
+S.ValleyOpen, S.ValleyRun = 0.5, 0.3 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара

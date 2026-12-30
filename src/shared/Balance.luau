@@ -21,10 +21,10 @@ B.HeroSkills = {
 	},
 	-- Tolm: Common из мира 2. Четыре скилла, поэтому каждый слабее, чем у двухскилловых
 	Tolm = {
-		{ radius = 4.5, len = 40, tollM = 3, cap = 0.7, mult = 5.5, cd = 7 }, -- Amber Toll. tollM: доля удара в конце против одного куска пути
-		{ radius = 4, len = 24, dive = 0.4, mult = 4.5, cd = 9 }, -- Held Breath. dive: доля урона, которой рывок пробивает дорогу
-		{ radius = 9, mult = 5.5, cd = 12 }, -- Quiet Answer
-		{ radius = 5.5, len = 44, openM = 6, cap = 1, mult = 13, cd = 36 }, -- Valley of the Last Bell
+		{ radius = 4.5, len = 40, tollM = 3, cap = 0.7, mult = 5.5, cd = 7 }, -- Sundown Star. tollM: доля удара в конце против одного куска пути
+		{ radius = 4, len = 24, dive = 0.4, mult = 4.5, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу
+		{ radius = 9, mult = 5.5, cd = 12 }, -- Still Blade
+		{ radius = 5.5, len = 44, openM = 6, cap = 1, mult = 13, cd = 36 }, -- Split Dusk
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
@@ -106,7 +106,7 @@ B.HeroSkills = {
 B.Burn = { max = 2, gap = 0.4 }
 -- пока герой делает скилл, он стоит и не может увернуться: урон по нему в столько раз меньше
 B.CastGuard = 0.25
--- Quiet Answer: по закрытому колоколу ударили, и ответ бьёт во столько раз сильнее
+-- Still Blade: по нему ударили, пока он в стойке, и ответ бьёт во столько раз сильнее
 B.Answer = 1.6
 -- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
 B.CrawlSpeed = 1.6
