@@ -35,83 +35,102 @@ return function(Rig, tools)
 
 	---------------------------------------------------------------------------
 	-- TOLM (Common, мир 2): тяжёлый меч. Сначала едет вес тела, потом рука, потом меч. two: обе руки на рукояти
-	-- Sundown Star: отвёл меч за спину волоком, провернул таз и выбросил его снизу вверх, до конца проводит над плечом
+	-- Мир 2, поэтому замахи тяжелее: тело уходит далеко назад, а после удара его несёт за мечом
+	-- Sundown Star: шагнул назад, утащил меч за спину волоком, рванулся и выбросил его снизу вверх так, что оторвался от земли. Приземлился на колено
 	function DANCES.toll(w, _, self)
-		local out = { y = 0.02, z = -0.55, lean = -0.16, tw = 0.95, head = 0.18, aR = 2.45, oR = -0.35, eR = 0.15, wpR = 0.95, wyR = 0.75, wrR = 0.7, aL = -0.95, oL = 0.85, eL = 0.35, lL = 0.62, lR = -0.72, sL = 0.16, sR = 0.2, fR = 0.3 }
+		local back = { y = -0.6, z = 0.75, yaw = -0.4, lean = 0.5, tw = -1.2, head = 0.24, aR = -0.7, oR = 0.8, eR = 0.12, wpR = -0.36, wyR = -2.55, wrR = -0.5, aL = 1.3, oL = 0.1, eL = 0.35, lL = 0.75, kL = 0.8, lR = -0.6, kR = 0.45, sL = 0.18, sR = 0.26 }
+		local air = { y = 1.35, z = -1.1, yaw = 0.25, lean = -0.3, tw = 1.1, head = 0.2, aR = 2.6, oR = -0.35, eR = 0.1, wpR = 1.05, wyR = 0.75, wrR = 0.7, aL = -1.1, oL = 1.05, eL = 0.3, lL = 1.15, kL = 1.35, lR = -0.7, kR = 0.35, fR = 0.6, sL = 0.16, sR = 0.22 }
+		local land = { y = -0.62, z = -0.95, yaw = 0.15, lean = 0.36, tw = 0.75, head = 0.05, aR = 2.35, oR = -0.2, eR = 0.75, wpR = 1.35, wyR = 0.9, wrR = 0.7, aL = -0.8, oL = 0.8, eL = 0.45, lL = 1.2, kL = 1.2, lR = -0.6, kR = 0.95, sL = 0.2, sR = 0.24 }
 		return dance({
-			chain = "arm", hit = w, tool = "blade", free = w + 0.45, hits = { { w, 0.09, 1.1 } }, steps = { { w * 0.4, "R", 0.7 }, { w - 0.02, "L", 1.3 } }, cam = { { w, 3 } },
-			smear = { { w - 0.08, w + 0.1, "blade", "FFF4EA", "FF3F72" } },
+			chain = "arm", hit = w, tool = "blade", free = w + 0.55, hits = { { w, 0.09, 1.5 } }, steps = { { w * 0.3, "R", 1 }, { w - 0.03, "L", 1.8 }, { w + 0.36, "L", 1.6 } }, cam = { { w, 4 } },
+			smear = { { w - 0.08, w + 0.14, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.5, { y = -0.38, z = 0.35, lean = 0.34, tw = -0.95, head = 0.16, aR = -0.55, oR = 0.75, eR = 0.15, wpR = -0.34, wyR = -2.45, wrR = -0.5, aL = 1.25, oL = 0.1, eL = 0.35, lL = 0.55, kL = 0.5, lR = -0.4, kR = 0.3, sL = 0.16, sR = 0.24 }, "slow"),
-			K(w - 0.09, { y = -0.52, z = 0.45, lean = 0.42, tw = -1.12, head = 0.24, aR = -0.7, oR = 0.8, eR = 0.1, wpR = -0.36, wyR = -2.62, wrR = -0.5, aL = 1.35, oL = 0.05, eL = 0.3, lL = 0.6, kL = 0.65, lR = -0.45, kR = 0.4, sL = 0.16, sR = 0.26 }, "slow"),
-			K(w, { y = -0.46, z = -0.5, lean = 0.34, tw = 0.62, roll = 0.1, head = -0.12, aR = 1.05, oR = -0.2, eR = 0.05, wpR = 0.2, wyR = 0.12, wrR = 0.3, aL = -1.15, oL = 0.95, eL = 0.25, lL = 1.05, kL = 0.7, lR = -0.85, sL = 0.2, sR = 0.26 }, "snap"),
-			K(w + 0.16, out, "out"),
-			K(w + 0.38, with(out, { tw = 1.0, lean = -0.2, head = 0.22 }), "hold"),
-			K(w + 0.9, stand(self), "slow"),
+			K(w * 0.55, with(back, { y = -0.4, z = 0.5, tw = -0.95, yaw = -0.25, lean = 0.4 }), "slow"),
+			K(w - 0.1, with(back, { z = 0.95, tw = -1.38, yaw = -0.5, lean = 0.58 }), "slow"),
+			K(w, { y = 0.1, z = -0.8, yaw = 0.1, lean = 0.26, tw = 0.75, roll = 0.1, head = -0.1, aR = 1.15, oR = -0.2, eR = 0.05, wpR = 0.2, wyR = 0.12, wrR = 0.3, aL = -1.2, oL = 1, eL = 0.25, lL = 1.15, kL = 0.9, lR = -0.95, sL = 0.2, sR = 0.26 }, "snap"),
+			K(w + 0.17, air, "out"),
+			K(w + 0.36, land, "over"),
+			K(w + 0.52, with(land, { y = -0.66, lean = 0.4 }), "hold"),
+			K(w + 1.1, stand(self), "slow"),
 		})
 	end
-	-- Afterglow: присел, проскочил и встал спиной к следу. Тишина. Стукнул кольцом рукояти о землю, и линия зазвенела
+	-- Afterglow: лёг к самой земле, проскочил, затормозил спиной к следу. Тишина: меч медленно идёт вверх. Стряхнул его вниз, и всё позади раскрылось
 	function DANCES.breath(w, tip, self)
 		local q = S.HushT
-		local still = { y = -0.04, lean = 0.06, head = -0.32, tw = 0.1, roll = -0.02, aR = 0.5, oR = 0.42, eR = 0.35, wpR = -0.42, wyR = -0.55, wrR = 0.4, aL = 0.9, oL = -0.05, eL = 1.9, iL = 0.6, lL = 0.12, lR = -0.14, sL = 0.15, sR = 0.18 }
+		local coil = { y = -0.9, z = 0.75, lean = 0.85, tw = -1.0, head = 0.58, aR = -0.65, oR = 0.65, eR = 0.25, wpR = 0.08, wyR = -2.8, wrR = -1.2, aL = 0.8, oL = 0.6, eL = 0.5, lL = 1.1, kL = 1.35, lR = -0.75, kR = 0.85, sL = 0.2, sR = 0.24 }
+		local high = { y = 0.1, lean = -0.16, head = 0.12, tw = -0.55, aR = 2.55, oR = 0.35, eR = 0.35, wpR = 1.25, wyR = -0.6, wrR = 0.3, aL = 0.55, oL = 0.5, eL = 1.2, iL = 0.4, lL = 0.35, kL = 0.15, lR = -0.35, sL = 0.18, sR = 0.22 }
+		local flick = { y = -0.5, z = 0.1, lean = 0.42, head = -0.3, tw = 0.62, aR = 0.42, oR = 0.75, eR = 0.05, wpR = -0.5, wyR = -1.0, wrR = 0.4, aL = -0.7, oL = 0.75, eL = 0.4, lL = 0.95, kL = 0.9, lR = -0.7, kR = 0.4, sL = 0.2, sR = 0.26 }
 		return dance({
-			chain = "arm", hit = w, tool = "blade", free = w + q + 0.25, hits = { { w, 0.05, 0.6 }, { w + q, 0.08, 1 } }, steps = { { w - 0.03, "R", 1.4 }, { w + 0.14, "L", 1 } }, cam = { { w, 3 } },
-			smear = { { w - 0.04, w + 0.1, "blade", "FFF4EA", "FF3F72" } },
+			chain = "arm", hit = w, tool = "blade", free = w + q + 0.3, hits = { { w, 0.05, 0.8 }, { w + q, 0.1, 1.5 } }, steps = { { w * 0.4, "R", 0.9 }, { w - 0.03, "R", 1.8 }, { w + 0.14, "L", 1.5 }, { w + q, "L", 1.4 } }, cam = { { w, 3 } },
+			smear = { { w - 0.04, w + 0.1, "blade", "FFF4EA", "FF3F72" }, { w + q - 0.05, w + q + 0.08, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.55, { y = -0.75, z = 0.3, lean = 0.7, tw = -0.7, head = 0.45, aR = -0.5, oR = 0.55, eR = 0.3, wpR = 0.05, wyR = -2.7, wrR = -1.2, aL = 0.9, oL = 0.5, eL = 0.5, lL = 0.95, kL = 1.1, lR = -0.6, kR = 0.75, sL = 0.18, sR = 0.2 }, "slow"),
-			K(w - 0.06, { y = -0.88, z = 0.45, lean = 0.82, tw = -0.85, head = 0.55, aR = -0.6, oR = 0.6, eR = 0.3, wpR = 0.08, wyR = -2.8, wrR = -1.2, aL = 0.8, oL = 0.6, eL = 0.5, lL = 1.05, kL = 1.3, lR = -0.65, kR = 0.85, sL = 0.18, sR = 0.2 }, "slow"),
+			K(w * 0.55, with(coil, { y = -0.75, z = 0.45, tw = -0.75, lean = 0.7 }), "slow"),
+			K(w - 0.06, with(coil, { z = 0.95, tw = -1.1, lean = 0.9 }), "slow"),
 			K(w + 0.03, { y = -0.55, z = -0.9, lean = 0.72, tw = 0.75, head = 0.4, aR = 1.4, oR = 0.1, eR = 0, wpR = -0.05, wyR = -0.5, wrR = -1.4, aL = -1.1, oL = 0.7, eL = 0.2, lL = 1.15, kL = 0.4, lR = -1.0, sL = 0.12, sR = 0.12, flip = -(tip or 0) * 0.5 }, "snap"),
-			K(w + 0.13, { y = -0.5, z = -0.4, lean = 0.4, tw = 0.95, head = 0.1, aR = 1.0, oR = 0.9, eR = 0.05, wpR = -0.12, wyR = -1.9, wrR = -1.3, aL = -0.7, oL = 0.6, eL = 0.4, lL = 0.85, kL = 0.6, lR = -0.7, sL = 0.18, sR = 0.2 }, "out"),
-			K(w + q - 0.07, with(still, { y = 0.04, aR = 0.95, eR = 0.75, wpR = -0.2 }), "slow"),
-			K(w + q, still, "snap"),
-			K(w + q + 0.3, with(still, { head = -0.36 }), "hold"),
-			K(w + q + 0.8, stand(self), "slow"),
+			K(w + 0.13, { y = -0.55, z = -0.4, lean = 0.4, tw = 0.95, head = 0.1, aR = 1.0, oR = 0.9, eR = 0.05, wpR = -0.12, wyR = -1.9, wrR = -1.3, aL = -0.7, oL = 0.6, eL = 0.4, lL = 0.95, kL = 0.7, lR = -0.8, sL = 0.2, sR = 0.24 }, "out"),
+			K(w + q - 0.07, high, "slow"),
+			K(w + q, flick, "snap"),
+			K(w + q + 0.3, with(flick, { y = -0.54, lean = 0.46, head = -0.34 }), "hold"),
+			K(w + q + 0.85, stand(self), "slow"),
 		})
 	end
-	-- Still Blade: воткнул меч перед собой, встал на колено, замер и ждёт. Потом встаёт с разворотом на полный круг
+	-- Still Blade: подпрыгнул и вбил меч перед собой, встал на колено, замер и ждёт. Потом вырывает его и дважды проворачивается вместе с ним
 	function DANCES.answer(w, _, self)
 		local q = S.AnswerAt
 		local wait = { y = -0.62, lean = 0.32, tw = 0.12, head = -0.35, aR = 1.05, oR = -0.05, eR = 0.75, wpR = -1.12, wyR = 0.1, wrR = 0, two = 1, lL = 1.25, kL = 1.35, lR = -0.35, kR = 1.55, sL = 0.12, sR = 0.14 }
-		local out = { y = -0.28, yaw = TAU, lean = 0.02, tw = -0.75, head = 0.15, aR = 1.5, oR = 1.05, eR = 0, wpR = 0.1, wyR = -1.35, wrR = -1.35, aL = -0.4, oL = 1.35, eL = 0.1, lL = 0.5, kL = 0.2, lR = -0.55, sL = 0.26, sR = 0.3 }
+		local out = { y = -0.5, yaw = TAU * 2, lean = 0.14, tw = -0.85, head = 0.15, aR = 1.4, oR = 1.05, eR = 0, wpR = 0.05, wyR = -1.35, wrR = -1.35, aL = -0.4, oL = 1.35, eL = 0.1, lL = 0.85, kL = 0.8, lR = -0.75, kR = 0.25, sL = 0.3, sR = 0.34 }
 		return dance({
-			chain = "arm", hit = w + q, tool = "blade", free = w + q + 0.45, hits = { { w, 0.05, 0.6 }, { w + q, 0.1, 1.4 } }, steps = { { w, "L", 1 }, { w + q - 0.03, "R", 1.5 } }, cam = { { w + q, 4 } },
-			smear = { { w + q - 0.14, w + q + 0.12, "blade", "FFF4EA", "FF3F72" } },
+			chain = "arm", hit = w + q, tool = "blade", free = w + q + 0.5, hits = { { w, 0.06, 1 }, { w + q, 0.09, 1.9 } }, steps = { { w, "L", 1.6 }, { w + q - 0.03, "R", 1.8 }, { w + q + 0.3, "L", 1.6 } }, cam = { { w + q, 5 } },
+			smear = { { w + q - 0.14, w + q + 0.24, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.55, { y = 0.12, lean = -0.18, tw = -0.15, head = 0.15, aR = 2.35, oR = -0.1, eR = 0.7, wpR = -0.9, wyR = 0.05, two = 1, lL = 0.3, lR = -0.2, sL = 0.16, sR = 0.18 }, "slow"),
+			K(w * 0.34, { y = -0.5, lean = 0.42, tw = -0.35, head = 0.05, aR = 0.7, oR = 0.1, eR = 0.8, wpR = -0.4, wyR = -0.4, two = 1, lL = 0.7, kL = 0.9, lR = -0.4, kR = 0.6, sL = 0.16, sR = 0.2 }, "slow"),
+			K(w - 0.09, { y = 1.3, lean = -0.32, tw = -0.2, head = 0.25, aR = 2.6, oR = -0.1, eR = 0.6, wpR = -0.75, wyR = 0.05, two = 1, lL = 0.9, kL = 1.4, lR = -0.2, kR = 1.2, sL = 0.16, sR = 0.18 }, "out"),
 			K(w, wait, "snap"),
-			K(w + 0.12, with(wait, { y = -0.66, lean = 0.38 }), "hold"),
-			K(w + q - 0.2, with(wait, { y = -0.68, lean = 0.4, head = -0.3 }), "hold"),
-			K(w + q - 0.1, { y = -0.5, yaw = PI * 0.3, lean = 0.25, tw = 0.85, head = 0.1, aR = 0.9, oR = -0.45, eR = 0.3, wpR = -0.25, wyR = 1.5, wrR = -1.1, two = 0, aL = 0.3, oL = 0.4, eL = 0.9, lL = 0.6, kL = 0.6, lR = -0.4, kR = 0.5, sL = 0.2, sR = 0.24 }, "slow"),
-			K(w + q, with(out, { yaw = PI * 1.35, tw = 0.1, wyR = -0.2 }), "snap"),
-			K(w + q + 0.14, out, "out"),
-			K(w + q + 0.36, with(out, { tw = -0.82, lean = -0.02 }), "hold"),
-			K(w + q + 0.85, stand(self, { yaw = TAU }), "slow"),
+			K(w + 0.12, with(wait, { y = -0.68, lean = 0.42 }), "hold"),
+			K(w + q - 0.24, with(wait, { y = -0.7, lean = 0.44, head = -0.3 }), "hold"),
+			K(w + q - 0.11, { y = -0.6, yaw = -0.5, lean = 0.4, tw = -0.95, head = 0.1, aR = 0.9, oR = -0.45, eR = 0.3, wpR = -0.25, wyR = 1.5, wrR = -1.1, two = 0, aL = 0.3, oL = 0.4, eL = 0.9, lL = 0.8, kL = 0.9, lR = -0.5, kR = 0.7, sL = 0.22, sR = 0.26 }, "slow"),
+			K(w + q, with(out, { y = 0.5, yaw = PI * 0.9, tw = 0.1, wyR = -0.2, lean = -0.05 }), "snap"),
+			K(w + q + 0.14, with(out, { y = 0.9, yaw = PI * 2.7, lean = -0.06, lL = 0.6, kL = 1.0 })),
+			K(w + q + 0.32, out, "out"),
+			K(w + q + 0.52, with(out, { y = -0.54, tw = -0.9 }), "hold"),
+			K(w + q + 1.05, stand(self, { yaw = TAU * 2 }), "slow"),
 		})
 	end
-	-- Split Dusk: поднял меч двумя руками над головой и замер, рубанул в землю, тишина. Провернул его, как ключ, и земля раскрылась
+	-- Split Dusk, микро-ульта: сжался, взлетел с мечом над головой, завис и рухнул. Тишина, повернул меч, как ключ, и земля раскрылась.
+	-- Держит разлом всем телом, упирается и вырывает меч из земли: разлом захлопывается со взрывом
 	function DANCES.valley(w, _, self)
-		local q = S.ValleyOpen
-		local up = { y = 0.1, z = 0.2, lean = -0.34, tw = -0.18, head = 0.42, aR = 2.85, oR = -0.12, eR = 0.45, wpR = 2.0, wyR = 0, two = 1, lL = 0.45, kL = 0.15, lR = -0.42, sL = 0.18, sR = 0.2, fR = 0.25 }
-		local down = { y = -0.66, z = -0.35, lean = 0.72, tw = 0.12, head = -0.1, aR = 0.98, oR = -0.1, eR = 0.05, wpR = -0.36, wyR = 0.02, wrR = 0, two = 1, lL = 1.2, kL = 1.0, lR = -0.62, kR = 0.75, sL = 0.16, sR = 0.2 }
+		local q, x = S.ValleyOpen, S.ValleyShut
+		local load = { y = -0.88, z = 0.45, lean = 0.68, tw = -0.95, head = 0.15, aR = -0.55, oR = 0.6, eR = 0.2, wpR = -0.3, wyR = -2.6, wrR = -0.5, aL = 1.0, oL = 0.3, eL = 0.5, lL = 1.0, kL = 1.3, lR = -0.6, kR = 1.0, sL = 0.2, sR = 0.26 }
+		local up = { y = 5.4, z = -0.1, lean = -0.4, tw = -0.18, head = 0.42, aR = 2.85, oR = -0.12, eR = 0.45, wpR = 2.0, wyR = 0, two = 1, lL = 0.9, kL = 1.6, lR = -0.35, kR = 1.5, sL = 0.18, sR = 0.22, fL = 0.5, fR = 0.6 }
+		local down = { y = -0.7, z = -0.45, lean = 0.76, tw = 0.12, head = -0.1, aR = 0.98, oR = -0.1, eR = 0.05, wpR = -0.36, wyR = 0.02, wrR = 0, two = 1, lL = 1.25, kL = 1.1, lR = -0.66, kR = 0.85, sL = 0.2, sR = 0.26 }
 		local turn = with(down, { y = -0.5, lean = 0.55, tw = 0.5, head = 0.25, aR = 1.1, eR = 0.25, wrR = 1.45, oR = 0.1, roll = -0.08 })
+		local haul = with(down, { y = -0.8, z = 0.55, lean = 0.42, tw = -0.75, head = 0.3, aR = 1.0, eR = 0.3, wpR = -0.55, wrR = 1.5, lL = 1.35, kL = 0.9, lR = -0.55, kR = 1.25 })
+		local rip = { y = 1.1, z = 0.4, lean = -0.42, tw = 0.95, head = 0.4, aR = 2.75, oR = -0.1, eR = 0.1, wpR = 1.45, wyR = 0.35, wrR = 0.4, two = 0, aL = -0.9, oL = 1.2, eL = 0.2, lL = 0.8, kL = 0.7, lR = -0.7, kR = 0.3, sL = 0.26, sR = 0.32 }
 		return dance({
-			chain = "arm", hit = w, tool = "blade", free = w + q + 0.7, hits = { { w, 0.1, 1.2 }, { w + q, 0.12, 1.6 } }, steps = { { w * 0.35, "R", 0.8 }, { w, "L", 1.6 }, { w + q, "L", 1.2 } }, cam = { { w, 2 }, { w + q, 5 } },
-			smear = { { w - 0.07, w + 0.05, "blade", "FFF4EA", "FF3F72" } },
+			chain = "arm", hit = w, tool = "blade", free = w + x + 0.55, hits = { { w, 0.12, 2 }, { w + q, 0.12, 1.6 }, { w + x, 0.12, 2.2 } },
+			steps = { { w * 0.2, "R", 1.2 }, { w * 0.32, "L", 2 }, { w, "L", 2.4 }, { w + q, "L", 1.4 }, { w + x + 0.3, "R", 2 } }, cam = { { w, 3 }, { w + q, 5 }, { w + x, 6 } },
+			smear = { { w - 0.1, w + 0.05, "blade", "FFF4EA", "FF3F72" }, { w + x - 0.05, w + x + 0.14, "blade", "FFF4EA", "FF3F72" } },
 		}, {
 			K(0, stand(self)),
-			K(w * 0.3, { y = -0.4, lean = 0.4, tw = -0.55, head = -0.1, aR = 0.35, oR = 0.15, eR = 0.35, wpR = -0.7, wyR = -0.9, two = 0.8, lL = 0.4, kL = 0.4, lR = -0.35, kR = 0.3, sL = 0.18, sR = 0.22 }, "slow"),
-			K(w * 0.68, up, "slow"),
-			K(w - 0.1, with(up, { y = 0.16, lean = -0.42, wpR = 2.15, head = 0.48 }), "hold"),
+			K(w * 0.22, load, "slow"),
+			K(w * 0.31, with(load, { y = -0.95, lean = 0.76, tw = -1.05 }), "hold"),
+			K(w * 0.55, up, "out"),
+			K(w - 0.13, with(up, { y = 6.1, lean = -0.62, wpR = 2.35, head = 0.52, kL = 1.8, kR = 1.7 }), "slow"),
 			K(w, down, "snap"),
-			K(w + 0.12, with(down, { y = -0.7, lean = 0.76 }), "hold"),
-			K(w + q - 0.1, with(down, { y = -0.72, lean = 0.78, tw = 0.02, wrR = -0.25 }), "hold"),
+			K(w + 0.14, with(down, { y = -0.76, lean = 0.82 }), "hold"),
+			K(w + q - 0.1, with(down, { y = -0.8, lean = 0.86, tw = -0.02, wrR = -0.35 }), "hold"),
 			K(w + q, turn, "snap"),
 			K(w + q + 0.14, with(turn, { tw = 0.55, wrR = 1.6 }), "hold"),
-			K(w + q + 0.62, with(turn, { y = -0.42, lean = 0.45, head = 0.3 }), "hold"),
-			K(w + q + 1.2, stand(self), "slow"),
+			K(w + q + 0.5, with(turn, { y = -0.45, lean = 0.48, head = 0.3 }), "hold"),
+			K(w + x - 0.1, haul, "slow"),
+			K(w + x, rip, "snap"),
+			K(w + x + 0.12, with(rip, { y = 1.3, lean = -0.5, tw = 1.05 }), "hold"),
+			K(w + x + 0.32, { y = -0.55, z = 0.5, lean = 0.2, tw = 0.8, head = 0.1, aR = 2.35, oR = -0.1, eR = 0.75, wpR = 1.35, wyR = 0.9, wrR = 0.7, aL = -0.7, oL = 0.9, eL = 0.4, lL = 0.95, kL = 0.95, lR = -0.7, kR = 0.6, sL = 0.26, sR = 0.3 }, "over"),
+			K(w + x + 0.6, { y = -0.5, z = 0.45, lean = 0.16, tw = 0.75, head = 0.12, aR = 2.3, oR = -0.1, eR = 0.75, wpR = 1.35, wyR = 0.9, wrR = 0.7, aL = -0.65, oL = 0.85, eL = 0.4, lL = 0.9, kL = 0.9, lR = -0.66, kR = 0.55, sL = 0.26, sR = 0.3 }, "hold"),
+			K(w + x + 1.2, stand(self), "slow"),
 		})
 	end
 

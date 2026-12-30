@@ -209,7 +209,7 @@ return function(Fx, lib, Swell)
 		end, o.wait)
 		return base
 	end
-	-- ПОЛ РАСХОДИТСЯ ПЛИТАМИ ровно по той же сети (те же g, r, turn). o: lift (высота), hang (сколько висят), out (как далеко уносит), wait, lens (0..1: насколько плиты со стороны камеры ниже), pull (точка, куда их тянет), hero (где герой: над ним плит нет)
+	-- ПОЛ РАСХОДИТСЯ ПЛИТАМИ ровно по той же сети (те же g, r, turn). o: lift (высота), hang (сколько висят), out (как далеко уносит), wait, lens (0..1: насколько плиты со стороны камеры ниже), pull (точка, куда их тянет), hero (где герой: над ним плит нет), blast (отвисели и разлетаются: скорость наружу)
 	function D.tiles(g, r, o)
 		local base = { p = g } -- плиты уже в воздухе: вместе с дном ямы они не проваливаются
 		local color, mat = kit.stuff(g)
@@ -220,7 +220,7 @@ return function(Fx, lib, Swell)
 		for i = 1, 19 do
 			local mid = Forms.mid("dusktile" .. i)
 			local c = spin * V(mid.X, 0, mid.Z) * r
-			if LOW and i > 7 and i % 2 == 0 or o.hero and V(g.X + c.X - o.hero.X, 0, g.Z + c.Z - o.hero.Z).Magnitude < 5 then
+			if LOW and i > 7 and i % 2 == 0 or o.hero and V(g.X + c.X - o.hero.X, 0, g.Z + c.Z - o.hero.Z).Magnitude < math.max(5, r * 0.42) then
 				continue
 			end
 			local h = hold("dusktile" .. i, Swell.shade(color), mat)
@@ -233,7 +233,7 @@ return function(Fx, lib, Swell)
 				h = h, c = c, y = mid.Y * r * 0.55, way = way, late = far * (o.run or 0.13) + rng:NextNumber(0, 0.03),
 				up = lift * (1.15 - 0.55 * far) * rng:NextNumber(0.7, 1.35) * (side > 0.3 and 1 - (o.lens or 0.75) * ss(0.3, 0.8, side) or 1),
 				w = (V(-way.Z, 0, way.X) * rng:NextNumber(-1.5, -0.5) + V(rng:NextNumber(-0.4, 0.4), rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.4, 0.4))) * (1 - 0.7 * ss(0.2, 0.7, side)), -- ближние к камере почти не встают: не закрывают героя
-				out = (o.out or 3) * rng:NextNumber(0.6, 1.3), hang = hang * rng:NextNumber(0.8, 1.35),
+				out = (o.out or 3) * rng:NextNumber(0.6, 1.3), blast = (o.blast or 0) * (1 - 1.25 * ss(-0.1, 0.45, side)), hang = hang * rng:NextNumber(0.8, 1.35),
 			})
 		end
 		local heat, floor = Light.card("soft_glow"), lie(g, 2) -- а жар лежит на дне
@@ -244,14 +244,13 @@ return function(Fx, lib, Swell)
 				local u = math.max(0, t - e.late)
 				local rise = 1 - (1 - math.min(1, u / 0.35)) ^ 3
 				local drop = math.max(0, u - 0.3 - e.hang)
-				local p = base.p + e.c + e.way * e.out * (rise + 0.5 * drop) + V(0, e.y + e.up * rise + 0.5 * math.sin(u * 2.4 + e.late * 60) * rise - 42 * drop * drop, 0)
+				local p = base.p + e.c + e.way * (e.out * (rise + 0.5 * drop) + e.blast * drop) + V(0, math.abs(e.blast) * 0.5 * drop + e.y + e.up * rise + 0.5 * math.sin(u * 2.4 + e.late * 60) * rise - 42 * drop * drop, 0)
 				if o.pull then
 					p = p:Lerp(o.pull, 0.35 * ss(0.15, 0.3 + e.hang, u) * (1 - ss(0, 0.2, drop)))
 				end
 				local s = r * (1 - 0.12 * rise) * (1 - ss(0.3, 0.6, drop)) + 0.01
-				if (eye() - p).Magnitude < 7 then
-					s = 0.01
-				end
+				s *= ss(o.blast and 13 or 7, o.blast and 24 or 8, (eye() - p).Magnitude) -- летит на камеру: тает, а не закрывает экран
+				s = math.max(s, 0.01)
 				local w = e.w * (0.75 * rise + 0.5 * u * rise + 2.6 * drop)
 				Forms.put(e.h, CF(p) * CFrame.fromAxisAngle(w.Magnitude > 0.001 and w.Unit or UP, w.Magnitude) * spin, V(s, s * 0.55, s))
 			end
@@ -262,7 +261,7 @@ return function(Fx, lib, Swell)
 
 	---------------------------------------------------------------------------
 	-- РАЗЛОМ НЕБА. p: нижний конец, way: куда тянется, L: длина. o: open (сколько висит нитью), life, wide, rise (за сколько нить доросла), sun
-	-- Нить растёт снизу вверх, из краёв лезут волоски, потом края расходятся. Внутри тёмное небо, полосы заката и солнце, разрубленное по той же линии: половины съезжают
+	-- Нить растёт снизу вверх, из краёв лезут волоски, потом края расходятся. Внутри слои темноты, один глубже другого, и полосы заката несутся к краям. sun = true: ещё и разрубленное солнце (владелец увидел в нём глаз и просил убрать)
 	function D.tear(p, way, L, o)
 		local open, life, wide = o.open, o.life, o.wide or 1
 		local rise = o.rise or 0.1
@@ -270,14 +269,15 @@ return function(Fx, lib, Swell)
 		local z = eye() - (p + y * L * 0.5)
 		z = (z - y * z:Dot(y)).Unit
 		local face = CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
-		local rich = not LOW and SOLID("dusktear1")
+		local meshed = SOLID("dusktear1")
+		local rich = not LOW and meshed
 		local body, rim = hold("dusktear1", VOID, NEON), hold("dusktearrim1", CREAM, NEON)
 		local hair = SOLID("duskhair1") and hold("duskhair1", CREAM, NEON) or nil
 		local thread = hold("duskvolt3", CREAM, NEON)
 		local list = { body, rim, hold("duskwisp1", EMBER, NEON, 0.1), thread }
 		local wisp = list[3]
 		local halves, inner, halo = {}, nil, nil
-		if o.sun ~= false then
+		if o.sun then
 			for i = 1, 2 do
 				halves[i] = { hold("dusksun1", SUN, NEON), rich and hold("duskband1", hex("FFE2A8"), NEON) or nil }
 				table.insert(list, halves[i][1])
@@ -289,6 +289,13 @@ return function(Fx, lib, Swell)
 			table.insert(list, inner)
 			table.insert(list, halo)
 		end
+		-- в глубине ещё один разлом, другой формы и сдвинутый вбок, и вторые полосы: края рваные и не повторяют друг друга
+		local deep, wisp2 = nil, nil
+		if rich and not o.sun then
+			deep, wisp2 = hold("dusktear2", hex("7A1534"), NEON), hold("duskwisp1", SUN, NEON, 0.15)
+			table.insert(list, deep)
+			table.insert(list, wisp2)
+		end
 		table.insert(list, hair)
 		local jolt, tick = 0, 0
 		Forms.act(life, list, function(t)
@@ -297,7 +304,7 @@ return function(Fx, lib, Swell)
 				jolt = rng:NextNumber(-1, 1)
 			end
 			local grow = ss(0, rise, t)
-			local gape = over(ss(0, 0.13, t - open)) * (1 - ss(life - 0.32, life - 0.04, t) ^ 1.4)
+			local gape = over(ss(0, 0.13, t - open)) * (1 + (o.swell or 0) * ss(open + 0.2, life - 0.2, t)) * (1 - ss(life - (o.shut or 0.32), life - 0.04, t) ^ 1.4) -- swell: пока открыт, ползёт всё шире, shut: за сколько захлопнулся
 			local tense = ss(open * 0.35, open, t)
 			local x = math.max(0.035 + 0.05 * tense * (0.5 + 0.5 * jolt), gape * (1 + 0.02 * jolt)) * wide
 			local at = CF(p + y * L * grow * 0.5) * face
@@ -323,11 +330,18 @@ return function(Fx, lib, Swell)
 			Forms.put(thread, cord and CF(p) * face or HIDE, V(l * (0.55 + 0.35 * tense) * (jolt > 0.3 and 1.15 or 1), l, l * 0.6))
 			tone(thread, CREAM)
 			local shown = gape > 0.03
-			Forms.put(body, shown and at or HIDE, V(l * x, l, l * 0.2))
+			Forms.put(body, shown and at or HIDE, V(l * x, l, l * (meshed and 0.2 or x))) -- без сеток ширину брусков считают по двум меньшим сторонам
 			if inner then
 				Forms.put(inner, shown and at * CF(0, 0, 0.08) or HIDE, V(l * x * 0.84, l * 0.8, l * 0.2))
 			end
 			Forms.put(wisp, shown and at * CF(0, 0.012 * l * math.sin(t * 3), 0.16) or HIDE, V(l * x, l, l * 0.2))
+			if deep then
+				local go = t - open
+				Forms.put(deep, shown and at * CF(l * x * 0.035 * math.sin(go * 2.2), l * 0.03, 0.12) * ANG(0, 0, PI) or HIDE, V(l * x * 0.62, l * 0.7, l * 0.2))
+				local run = go * 1.6 % 1 -- полосы вылетают из глубины к краям
+				Forms.put(wisp2, shown and at * CF(0, 0, 0.2) or HIDE, V(l * x * (0.25 + 0.75 * run), l * (0.4 + 0.6 * run), l * 0.2))
+				Forms.fade(wisp2, math.clamp(0.1 + 0.9 * run ^ 2, 0, 1))
+			end
 			local r = l * 0.082 * math.min(1.05, wide)
 			local slip = r * (0.05 + 0.25 * ss(0.12, 0.9, t - open))
 			for i, e in halves do

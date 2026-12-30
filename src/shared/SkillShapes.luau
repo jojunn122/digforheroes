@@ -483,6 +483,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local far, dive = math.clamp((target - origin).Magnitude + 5, 14, len or 24), o.dive or 0.4
 		table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = 0, m = dive, dive = true })
 		table.insert(out, { a = origin, b = origin + d * far, r = radius, d = d, t = S.HushT, m = 1 - dive })
+		table.insert(out, { a = origin + d * (far - 2), r = o.boom or radius * 1.6, d = d, t = S.HushT, m = 1 - dive, boom = true }) -- там, где он встал, шире: тот же удар, не второй
 	elseif kind == "answer" then
 		-- герой встал в стойку и ждёт, потом отвечает: удар вокруг и кольцо следом
 		local base = origin - Vector3.new(0, 2.5, 0)
@@ -493,12 +494,16 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		local far = math.clamp((target - origin).Magnitude * 1.3, 24, len or 44)
-		local n, big = 6, o.openM or 6
-		local sum = 1 + big
+		local n, big, last = 6, o.openM or 6, o.shutM or 4
+		local sum = 1 + big + last
+		local near = math.min(radius + 1, far * 0.5) -- начинается перед героем: он остаётся стоять на краю
 		table.insert(out, { a = origin, b = origin + d * far, r = 1.6, t = 0, m = 1 / sum, d = d, far = far, line = true })
 		for i = 1, n do
-			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = radius, t = S.ValleyOpen + S.ValleyRun * 0.5, m = big / sum, d = d, far = far, open = i }) -- один удар на всю длину: волна по земле бежит только на экране
+			table.insert(out, { a = origin + d * (near + (far - near) * (i - 1) / n), b = origin + d * (near + (far - near) * i / n), r = radius, t = S.ValleyOpen + S.ValleyRun * 0.5, m = big / sum, d = d, far = far, open = i }) -- один удар на всю длину: волна по земле бежит только на экране
 		end
+		-- разлом захлопнулся, и всё взрывается
+		local wide = radius * (o.shut or 1.35)
+		table.insert(out, { a = origin + d * math.max(far * 0.72, math.min(wide + 1.5, far)), r = wide, t = S.ValleyShut, m = last / sum, d = d, far = far, shut = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -534,7 +539,7 @@ end
 S.Walks = { crawl = true, maelstrom = true }
 -- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
 local TAIL = { cannon = 0.55, stomp = 0.55, crescent = 0.45, cross = 0.65, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
-	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.35, breath = 0.3, answer = 0.4, valley = 0.75 }
+	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, valley = 0.6 }
 function S.busy(kind, shapes)
 	local w = S.delay(kind)
 	if kind == "seedling" then
@@ -590,7 +595,7 @@ end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "valley" and 1.7 or kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return kind == "valley" and 2 or kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
 	return S.QuakeWind[kind] or S.TollWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
@@ -600,14 +605,15 @@ end
 -- и только потом они ломаются: так удар совпадает с тем, что видно
 S.CutT = 0.14
 -- ВРЕМЯ СКИЛЛОВ TOLM. TollWind: замах, от нажатия. Остальное после замаха. У всех одна мысль: сначала тишина, потом звон
-S.TollWind = { toll = 0.55, breath = 0.42, answer = 0.35, valley = 1.1 }
+S.TollWind = { toll = 0.8, breath = 0.62, answer = 0.5, valley = 1.55 }
 S.TollSpeed = 92 -- летящая звезда, студов в секунду
 function S.tollFly(far)
 	return far / S.TollSpeed
 end
-S.HushT = 0.34 -- Afterglow: рывок кончился, герой стоит, и только теперь линия звенит
+S.HushT = 0.42 -- Afterglow: рывок кончился, герой стоит, и только теперь линия звенит
 S.AnswerAt, S.AnswerLag = 0.75, 0.14 -- Still Blade: сколько он стоит в стойке до ответа, кольцо следом
-S.ValleyOpen, S.ValleyRun = 0.5, 0.3 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
+S.ValleyOpen, S.ValleyRun = 0.5, 0.36 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
+S.ValleyShut = 1.75 -- и когда разлом захлопнулся со взрывом
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара
