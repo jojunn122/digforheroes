@@ -737,7 +737,7 @@ return function(Fx, part, lib)
 			local m = LOW and 4 or 7
 			for i = 1, m do
 				local o = round((i + rng:NextNumber(-0.3, 0.3)) / m * TAU)
-				Dusk.bolt(g + o * 2.5 + V(0, 3, 0), ground(g + o * s.r * rng:NextNumber(0.85, 1.15) + V(0, 2, 0)), { w = 1.4, life = 0.32, wait = 0.02 * i })
+				Dusk.bolt(g + o * 2.5 + V(0, 3, 0), ground(g + o * s.r * rng:NextNumber(0.85, 1.15) + V(0, 2, 0)), { w = 1, life = 0.32, wait = 0.02 * i })
 			end
 			for i = 1, few(18) do
 				local o = round((i + rng:NextNumber(-0.3, 0.3)) / few(18) * TAU)
@@ -757,9 +757,13 @@ return function(Fx, part, lib)
 					Cine.frames(Dusk.who(c.rig), { { sec = 0.08, paper = "black" }, { sec = 0.07, paper = "white", tint = PAPER } }, g + V(0, 3, 0), g)
 				end
 				local high = math.min(34, kit.room(g + V(0, 5, 0), 34) + 5)
-				for i = 1, LOW and 3 or 5 do
-					local o = round(i / 5 * TAU + 0.4) * s.r * 0.9
-					Dusk.bolt(g + o * 0.6 + V(0, high, 0), g + o, { w = 1.8, life = 0.4, wait = 0.05 * i })
+				-- молнии уже после рисованных кадров и только сбоку и сзади: между камерой и героем они закрыли бы его
+				local lens, m2 = flatDir(eye() - g), LOW and 3 or 5
+				local from = math.atan2(lens.X, lens.Z)
+				for i = 1, m2 do
+					local a = from + PI + ((i - 0.5) / m2 - 0.5) * 3.9
+					local o = V(math.sin(a), 0, math.cos(a)) * s.r * 0.95
+					Dusk.bolt(g + o * 1.25 + V(0, high, 0), g + o, { w = 0.55, life = 0.38, wait = 0.12 + 0.05 * (i * 2 % m2) })
 				end
 				Dusk.thorns(g + V(0, 1, 0), s.r * 0.9, { life = 0.5 })
 				for i = 1, 3 do
