@@ -9,6 +9,7 @@ T = [
     "rejoin store", "rejoin nostore", "rejoin live", "gates", "TOUCH=1 gates", "relics", "TOUCH=1 relics", "heroes", "sprites", "burn",
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "TOUCH=1 tide fx", "NOMESH=1 tide fx", "tide server", "tide skin",
+    "toll server", "toll fx", "TOUCH=1 toll fx", "NOMESH=1 toll fx",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
     "fort", "TOUCH=1 fort", "NOMESH=1 fort", "NOMESH=1 TOUCH=1 fort",

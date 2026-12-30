@@ -1,0 +1,97 @@
+-- TOLM: скиллы колокола. lune run tests/toll.luau server   настоящий данж: удар по закрытому колоколу гаснет, ответ сильнее, рывок и ульта бьют вовремя
+-- lune run tests/toll.luau fx       эффекты вперёд, наискосок и вниз: нет ошибок, всё убирается, деталей на пике в меру. TOUCH=1: телефон, NOMESH=1: без сеток
+local process = require("@lune/process")
+local E = require("./env"); E.seed = 7
+local MODE = process.args[1] or "fx"
+E.touch = process.env.TOUCH ~= nil
+E.skipRigs = MODE == "server"
+local game = E.load("DigForHeroes.rbxl")
+local S, Srv = game.ReplicatedStorage.Shared, game.ServerScriptService.Server
+local V3, CF = E.env.Vector3, E.CF
+if process.env.NOMESH then E.req(S.MeshKit).load = function() end end
+local bad = 0
+local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
+local function run(t) for _ = 1, math.max(1, math.floor(t * 20 + 0.5)) do E.step(0.05) end end
+local Sh, B, Heroes = E.req(S.SkillShapes), E.req(S.Balance), E.req(S.Heroes)
+local hero = Heroes.ById.Tolm
+
+if MODE == "server" then
+	E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Tolm", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 9, blocks = 0, heroes = { Tolm = { l = 10, s = 0, r = {} } } }
+	E.run(Srv.Main); E.join()
+	E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
+	run(3)
+	local C2S, S2C = game.ReplicatedStorage.C2S, game.ReplicatedStorage.S2C
+	local bells = 0
+	E.sig(S2C, "OnClientEvent"):Connect(function(k) if k == "bell" then bells += 1 end end)
+	local made = require("./enter")(E, game, Heroes.ById.Skarn)
+	made.curse = function() end
+	run(3)
+	local log = {}
+	made.skill = function(_, shapes, dmg) table.insert(log, { t = E.now, dmg = dmg, n = #shapes, shapes = shapes }) end
+	made.maxHp, made.hp = 1e6, 1e6
+	-- остальное в зале не мешает мерить: мобы не бьют
+	made.step = function() end
+	run(40)
+	local delay = Sh.delay("answer")
+	local function answer(at)
+		run(20); log = {}
+		local hp, n = made.hp, bells
+		C2S:FireServer("skill", 3, made.center); run(0.05)
+		local t = 0.05
+		if at then run(at - t); made:hurtPlayer(100); made:hurtPlayer(100) end
+		local lost = hp - made.hp
+		run(3)
+		return lost, log, bells - n
+	end
+	local _, plain = answer()
+	check("answer: two hits, right after the wait (" .. #plain .. ")", #plain == 2 and math.abs(plain[2].t - plain[1].t - Sh.AnswerLag) < 0.11)
+	local lost, loud, rang = answer(delay + 0.3)
+	check("answer: a hit on the closed bell does no damage (" .. lost .. ")", lost == 0)
+	check("answer: the bell rings once for everybody (" .. rang .. ")", rang == 1)
+	check(string.format("answer: strikes back x%.2f", loud[1].dmg / plain[1].dmg), math.abs(loud[1].dmg / plain[1].dmg - B.Answer) < 0.01 and math.abs(loud[2].dmg / plain[2].dmg - B.Answer) < 0.01)
+	local early, l2 = answer(0.1)
+	check("answer: too early, the hit goes through (" .. early .. ")", early > 0 and math.abs(l2[1].dmg - plain[1].dmg) < 1e-6)
+	run(20)
+	local hp = made.hp; made:hurtPlayer(100)
+	check("no bell, full damage", hp - made.hp == 100)
+	-- рывок: сначала пробил дорогу, удар позже. Ульта: линия, тишина, раскрытие
+	log = {}; C2S:FireServer("skill", 2, made.center + V3.new(0, 0, -12)); run(3)
+	check("breath: the line rings later (" .. #log .. ")", #log == 2 and math.abs(log[2].t - log[1].t - Sh.HushT) < 0.11 and log[2].dmg > log[1].dmg)
+	log = {}; C2S:FireServer("skill", 4, made.center + V3.new(0, 0, -20)); run(5)
+	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 2 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
+	log = {}; run(8); C2S:FireServer("skill", 1, made.center + V3.new(0, 0, -20)); run(4)
+	check("toll: flies and rings at the end (" .. #log .. ")", #log == 5 and log[5].dmg > log[1].dmg * 2)
+else
+	E.run(Srv.Main); E.join()
+	E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
+	run(3)
+	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+	local Rig = E.req(S.Rig)
+	local top = E.touch and 380 or 1100
+	local folder = game.Workspace.Fx
+	local function seen() local n = 0; for _, q in folder:GetDescendants() do if q:IsA("BasePart") and q.Transparency < 0.98 and q.CFrame.Position.Y < 5000 then n += 1 end end; return n end
+	local feet = CF.new(0, 1000, 0)
+	for i, sk in hero.skills do
+		for _, to in { V3.new(0, -3, -26), V3.new(0, -9, -11), V3.new(0, -20, 0) } do
+			local nums = B.HeroSkills.Tolm[i]
+			local o = feet.Position + V3.new(0, 3, 0)
+			local shapes = Sh.make(sk.kind, nums.radius, o, o + to, E.Random.new(2), nums.len, nums)
+			local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+			for _, q in rig.parts do q.Parent = game.Workspace end
+			local function pose() for k, cf in rig:step(0.05, feet, 0) do rig.parts[k].CFrame = cf end end
+			local wind = Sh.delay(sk.kind)
+			local before, most = seen(), 0
+			pose()
+			Fx.blade(rig, sk.kind, shapes, wind, "Tolm", "w" .. i, true)
+			E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Tolm", "s" .. i, true)
+			if sk.kind == "answer" then E.task.delay(wind + 0.3, function() Fx.Toll.guarded(rig, V3.new(0, 1000, -20)) end) end
+			for _ = 1, 70 do pose(); E.step(0.05); most = math.max(most, seen() - before) end
+			run(4)
+			check(string.format("%s to %d,%d: at most %d parts, %d left", sk.kind, to.Y, to.Z, most, seen() - before), most > 8 and most <= top and seen() - before <= 0)
+			rig:destroy(); run(0.1)
+		end
+	end
+end
+local errs = 0; for _ in E.errors do errs += 1 end
+check("no errors", errs == 0)
+print("toll test " .. (bad == 0 and "PASS" or "FAIL"))

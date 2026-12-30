@@ -443,6 +443,7 @@ return function(Fx, part, lib)
 		when(q, function()
 			local g = c and c.base and c.base.p or ground(s.a)
 			local color, mat = kit.stuff(g)
+			local loud = c and c.answered -- его ударили: ответ громче, лишние кольца и столб света
 			local base = lie(g, 1.4)
 			local function floor(y)
 				return function()
@@ -476,16 +477,22 @@ return function(Fx, part, lib)
 				grit(g + o * 4 + V(0, rng:NextNumber(1, 6), 0), o * rng:NextNumber(40, 75), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.25, 0.45), true)
 			end
 			Forms.cracks(g, 9, s.r * 0.8, 1.2, SHADE, AMBER)
-			Light.flare(g + V(0, 3.4, 0), 9, GOLD, 0.26)
+			Light.flare(g + V(0, 3.4, 0), loud and 14 or 9, loud and CREAM or GOLD, 0.26)
+			if loud then
+				Swell.rays(g, few(16), 4, 20, 0.5, GOLD)
+				for i = 1, 3 do
+					Light.ripple(floor(1.5 + 2.4 * i), 2, s.r * (1.7 - 0.25 * i), 0.7, i == 2 and CREAM or GOLD, 0.55, { wait = 0.04 * i })
+				end
+			end
 			Fx.heroSound(heroId, "h3", g)
-			boom(g, 1.1, focus, 0.05)
+			boom(g, loud and 1.4 or 1.1, focus, 0.05)
 		end)
 	end
 	-- по закрытому колоколу ударили: стенка вспыхнула и задрожала. from: откуда били
 	function Toll.guarded(rig, from)
 		for _, c in casts do
 			if c.rig == rig and c.kind == "answer" and c.base then
-				c.ring = 1
+				c.ring, c.answered = 1, true
 				local d = from and flatDir(from - c.base.p) or V(0, 0, -1)
 				local p = c.base.p + d * 4.2 + V(0, 3.4, 0)
 				Light.flare(p, 5, CREAM, 0.22)
