@@ -236,6 +236,7 @@ local function rooted()
 	end
 	check(n == 0, n .. " plants grow through things")
 end
+local portLook
 for world = 1, 5 do
 	Scenery.set(world)
 	for _ = 1, 60 do E.step(0.1); Scenery.step(0.1, cam) end
@@ -252,6 +253,28 @@ for world = 1, 5 do
 	rooted()
 	inShaft(f, "world " .. world)
 	print("world", world, "scenery parts", count, "triangles", tris)
+	-- порт: в мире 2 страшный, в остальных обычный, и после мира 2 всё вернулось как было
+	local looks = {}
+	each({ ws.Street }, function(p)
+		if p.Name ~= "Ground" and not p:FindFirstAncestor("Vacant" .. 6) and not p:FindFirstAncestor("Vacant7") and not p:FindFirstAncestor("Vacant8") then
+			table.insert(looks, p.Name .. p.Color:ToHex() .. p.Material.Name .. string.format("%.2f", p.Transparency))
+		end
+	end)
+	table.sort(looks)
+	looks = table.concat(looks, ";")
+	if world == 1 then
+		portLook = looks
+	else
+		check((looks == portLook) == (world ~= 2), "the port looks wrong in world " .. world)
+	end
+	local crypt = f:FindFirstChild("Haunt")
+	check((crypt ~= nil) == (world == 2), "the haunted port is in the wrong world " .. world)
+	if world == 2 and not E.noMesh then
+		for _, name in { "crypthall1", "cryptcore1", "cryptroof1", "cryptlord1", "cryptsmith1", "cryptnav1", "cryptshop1", "fane1", "spire1" } do check(crypt:FindFirstChild(name) ~= nil, "no " .. name) end
+		for _, name in { "tavern2", "tavroof1", "kraken1", "stallsmith", "ship1" } do
+			for _, p in ws.Street.Swaps[name]:GetDescendants() do check(not p:IsA("BasePart") or p.Transparency == 1, name .. " is still visible") end
+		end
+	end
 	check(tris < (E.touch and 300000 or 600000), "too many triangles in world " .. world)
 	check(count < (E.noMesh and (E.touch and 3000 or 7200) or E.touch and 1900 or 2600), "too many parts in world " .. world)
 end

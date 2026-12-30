@@ -10,6 +10,7 @@ local Props = require(Shared.Props)
 local Worlds = require(Shared.Worlds)
 local MeshKit = require(Shared.MeshKit)
 local Shore = require(script.Parent.Shore)
+local Haunt = require(script.Parent.Haunt)
 
 local Scenery = { world = nil }
 local M = Enum.Material
@@ -48,6 +49,7 @@ local isles = {} -- [остров] = { папка, ключ, что в нём д
 local groups = {} -- папки окружения: глубоко в шахте и в данже их снимаем с карты, см. curtain
 local busy = false -- украшаем острова по одному
 local loading = false -- модели уже грузятся
+local crypt = false -- модели страшного порта собраны (или их не будет)
 
 local function sub(name)
 	local f = Instance.new("Folder")
@@ -345,10 +347,10 @@ function HORIZON.dunes(f, rng, breathe)
 		breathe()
 	end
 	-- дворец
-	local at = polar(home + 7, 800, -3)
+	local at = polar(home + 6, 800, -3)
 	if solid then
-		Props.put(f, "palace1", at, 1.15, { shadow = false }).Material = M.Neon -- светится сам: туман, а не камень
-		Props.put(f, "palace1rim", at, 1.15, { color = "7FB8CC", shadow = false }).Material = M.Neon
+		Props.put(f, "palace1", at, 1.6, { shadow = false }).Material = M.Neon -- светится сам: туман, а не камень
+		Props.put(f, "palace1rim", at, 1.6, { color = "7FB8CC", shadow = false }).Material = M.Neon
 	else
 		add(f, V(290, 290, 290), at * CF(0, -64, 0), "4F86A0", M.SmoothPlastic, { shape = BALL })
 		for _, q in { { -120, 20, 205 }, { -175, 13, 160 }, { 120, 19, 200 }, { 172, 14, 150 } } do
@@ -358,11 +360,11 @@ function HORIZON.dunes(f, rng, breathe)
 	end
 	-- светлый туман у подножия
 	for i = 0, FEW and 2 or 5 do
-		add(f, V(300 - i * 26, 16 + i * 9, 6), at * CF((i % 2 - 0.5) * 60, 8 + i * 4, -112 - i * 7), "A5D4E6", M.SmoothPlastic, { t = 0.8 + i * 0.025 })
+		add(f, V(560 - i * 40, 22 + i * 12, 6), at * CF((i % 2 - 0.5) * 90, 11 + i * 5, -176 - i * 9), "A5D4E6", M.SmoothPlastic, { t = 0.8 + i * 0.025 })
 	end
 	breathe()
 	-- месяц висит левее дворца, вокруг бледный ореол
-	local moon = CFrame.lookAt(Layout.at(home - 19, 900, 222), V(0, TOP, 0))
+	local moon = CFrame.lookAt(Layout.at(home - 33, 900, 236), V(0, TOP, 0))
 	local r = 52
 	if solid then
 		Props.put(f, "moon1", moon * A(0, 0, rad(20)), r, { color = "E9FAFF", shadow = false }).Material = M.Neon
@@ -407,9 +409,11 @@ function HORIZON.dunes(f, rng, breathe)
 		end
 	end
 	Props.bonemask(f, polar(home + 118, 268, -8) * A(0, 0.2, 0.12), 4.2)
+	if not FEW then
+		Props.ribs(f, polar(home + 190, 270, -4) * A(0, 0.5, 0), 4)
+	end
 	Props.bonemask(f, polar(home - 64, 282, -10) * A(0, -0.2, -0.16), 5)
 	Props.ribs(f, polar(home + 46, 262, -4) * A(0, 1, 0), 3.4)
-	Props.ribs(f, polar(home + 190, 270, -4) * A(0, 0.5, 0), 4)
 	Props.ruin(f, polar(home - 100, 250, -2), 2.6)
 	breathe()
 	-- духовные огоньки плывут над песком
@@ -842,11 +846,11 @@ local function dropDetail()
 end
 
 -- луч маяка и кольцо портала: детали сервера, но крутит их каждый у себя
-local function bindPort()
+local function bindPort(kit)
 	local street = workspace:FindFirstChild("Street")
 	local house = street and street:FindFirstChild("Lighthouse")
 	local beacon = house and house:FindFirstChild("Beacon")
-	if beacon then
+	if beacon and kit ~= "dunes" then
 		local at = CF(beacon.CFrame.Position)
 		local beams = {}
 		for _, s in { 0, 1 } do
@@ -886,6 +890,7 @@ function Scenery.set(world)
 	Scenery.world = world
 	token += 1
 	local mine = token
+	Haunt.off()
 	for _, q in isles do
 		q.fine:Destroy()
 	end
@@ -902,7 +907,7 @@ function Scenery.set(world)
 	local kit = w.props
 	local t = THEME[kit]
 	buildSea(t)
-	bindPort()
+	bindPort(kit)
 	local street = workspace:FindFirstChild("Street")
 	paint(street and street:FindFirstChild("Square"))
 	-- остальное строим частями, чтобы игра не замирала. Сначала ждём модели: без Mesh API они «готовы» сразу и пустые
@@ -920,11 +925,18 @@ function Scenery.set(world)
 		end
 		need(kit == "palms" and "MapPalmMesh" or (WANTS[kit] or WILD)[1])
 		buildShore(sub("Shore"), 0, w, t, live, breathe)
+		if kit == "dunes" then
+			Props.crypt()
+			crypt = true
+			breathe()
+		end
 		buildFlora(kit, breathe)
 		need("MapTownMesh")
 		buildCorners(kit, breathe)
 		need("MapShipMesh")
-		dressShip(sub("Ship"))
+		if kit ~= "dunes" then
+			dressShip(sub("Ship"))
+		end
 		need(kit == "dunes" and "MapWildMesh" or "MapLandMesh")
 		HORIZON[kit](sub("Horizon"), Random.new(world * 31), breathe)
 	end)
@@ -950,6 +962,12 @@ function Scenery.roof(dt, cam)
 			if p:IsA("BasePart") then
 				p.LocalTransparencyModifier = k * 0.93
 			end
+		end
+	end
+	for _, name in Haunt.folder and Haunt.ROOF or {} do
+		local p = Haunt.folder:FindFirstChild(name)
+		if p then
+			p.LocalTransparencyModifier = k * 0.93
 		end
 	end
 end
@@ -1001,6 +1019,9 @@ function Scenery.step(dt, cam)
 		slow = 0.1
 		dressIsle()
 		swapServer()
+		if crypt and Worlds.List[Scenery.world].props == "dunes" then
+			Haunt.step(workspace:FindFirstChild("Street"), folder)
+		end
 		if FEW then
 			dropDetail()
 		end

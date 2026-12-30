@@ -82,6 +82,8 @@ Props.ring = ring
 -------------------------------------------------------------------------------
 -- МОДЕЛИ. Порядок файлов это порядок загрузки: сначала то, что рядом с игроком
 local FILES = { "MapHallMesh", "MapRoofMesh", "MapKrakenMesh", "MapStallMesh", "MapShopMesh", "MapInkMesh", "MapPalmMesh", "MapCampMesh", "MapLootMesh", "MapTownMesh", "MapShipMesh", "MapSkyMesh", "MapSkiesMesh", "MapIsleMesh", "MapIslesMesh", "MapLandMesh", "MapHuecoMesh", "MapPalaceMesh", "MapWildMesh" }
+-- порт мира 2 (client/Haunt): в других мирах не грузим
+Props.CRYPT = { "MapDreadMesh", "MapCryptMesh", "MapFaneMesh", "MapCrownMesh", "MapLordMesh", "MapCultMesh", "MapMaskMesh" }
 -- обо что в модели можно удариться: невидимые бруски { размер, место } при k = 1. Сами модели проходимые
 local HARD = {
 	palm1 = { { V(1.5, 11, 1.5), CF(0.5, 4.5, 0) * A(0, 0, -0.16) } },
@@ -148,6 +150,11 @@ function Props.load(first)
 	end
 	fetch(list)
 	Props.ready = true
+end
+-- модели страшного порта. Вернёт true, если собрались
+function Props.crypt()
+	fetch(Props.CRYPT)
+	return Props.models.fane1 ~= nil
 end
 -- модели крепости мирового босса: они нужны позже остальных. Вернёт true, если собрались
 function Props.fort()

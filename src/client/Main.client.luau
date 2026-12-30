@@ -14,6 +14,7 @@ local Balance = require(Shared.Balance)
 local Treasures = require(Shared.Treasures)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
+local Dread = require(Shared.Dread)
 local Shapes = require(Shared.SkillShapes)
 local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
@@ -647,12 +648,16 @@ local function say(part, text)
 	end)
 end
 
+-- как одеты торговцы: 0 обычно, 1 страшно, но модели ещё едут, 2 страшно
+local function npcDress()
+	return Npcs.spooky(Scenery.world) and (Dread.ready() and 2 or 1) or 0
+end
 local function addNpc(key, part)
 	local npc = Npcs.ById[part:GetAttribute("Npc")]
 	if not npc or npcRigs[key] then
 		return
 	end
-	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, Npcs.SIZE) }
+	local r = { npc = npc, part = part, rig = Rig.new(Npcs.look(npc, Scenery.world), npc.colors, Npcs.SIZE), dress = npcDress() }
 	npcRigs[key] = r
 	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
@@ -666,7 +671,8 @@ local function addNpc(key, part)
 				r.rig:castSkill()
 			end
 			Fx.sound("ui")
-			say(part, npc.lines[math.random(1, #npc.lines)])
+			local lines = Npcs.spooky(Scenery.world) and npc.dread or npc.lines
+			say(part, lines[math.random(1, #lines)])
 			Ui.openNpc(npc.panel, part)
 		end)
 	end
@@ -695,7 +701,8 @@ local function stepLights(cam)
 	for _, booth in booths and booths:GetChildren() or {} do
 		local bulbs = booth:FindFirstChild("Bulbs")
 		local list = bulbs and bulbs:GetChildren() or {}
-		if list[1] and (list[1].CFrame.Position - cam.CFrame.Position).Magnitude < 180 then
+		-- в мире 2 гирлянд нет: их спрятал Haunt
+		if list[1] and list[1]:GetAttribute("Haunt") == nil and (list[1].CFrame.Position - cam.CFrame.Position).Magnitude < 180 then
 			for _, b in list do
 				local i = tonumber(b.Name) or 0
 				b.Color = LIGHTS[(i + blinkTurn) % 4 + 1]
@@ -784,6 +791,11 @@ local function stepNpcs(dt, cam)
 			r.rig:destroy()
 			npcRigs[key] = nil
 		else
+			if r.dress ~= npcDress() then -- игрок в другом мире: торговцы там одеты по-другому
+				r.dress = npcDress()
+				r.rig:destroy()
+				r.rig = Rig.new(Npcs.look(r.npc, Scenery.world), r.npc.colors, Npcs.SIZE)
+			end
 			local show = (part.CFrame.Position - cam.CFrame.Position).Magnitude < 160
 			r.rig.model.Parent = show and rigFolder or nil
 			if show then

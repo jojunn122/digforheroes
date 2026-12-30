@@ -41,6 +41,12 @@ local function eyes(s) -- откуда и куда смотрим, угол об
 		smith = { Layout.at(212, 29.5, 7), Layout.at(209, 12, 6), 62 }, -- места NPC глазами покупателя
 		navigator = { Layout.at(332, 29.5, 7), Layout.at(329, 12, 6), 62 },
 		merchant = { Layout.at(92, 29.5, 7), Layout.at(89, 12, 6), 62 },
+		f_smith = { Layout.at(212, 22, 8.6), Layout.at(210, 14, 6.4), 40 }, -- лица торговцев
+		f_navigator = { Layout.at(332, 22, 8.6), Layout.at(330, 14, 6.4), 40 },
+		f_merchant = { Layout.at(92, 22, 8.6), Layout.at(90, 14, 6.4), 40 },
+		f_inker = { Layout.at(136, 34, 7.6), Layout.at(135, 43, 5.4), 40 },
+		house = { Layout.at(352, 40, 12), Layout.at(0, 69, 24), 80 }, -- маяк издали
+		boat = { Layout.at(252, 60, 16), V3.new(0, 1010, -98), 74 }, -- корабль издали
 		hall = { Layout.at(30, 17.5, 7.6), Layout.at(212, 9, 4.2), 86 }, -- внутри
 		table = { Layout.at(268, 13, 7.4), Layout.at(75, 6, 3.4), 90 },
 		kraken = { Layout.at(76, 40, 25), Layout.at(80, 0, 26), 62 },
@@ -72,7 +78,7 @@ local cam = ws.CurrentCamera
 E.req(Shared.MeshKit).slice = 1e9 -- модели собираем сразу, а не по кадрам
 cam.CFrame = E.CF.new(0, 1030, 30)
 Scenery.set(WORLD)
-for _ = 1, 60 do E.step(0.1); Scenery.step(0.1, cam) end
+for _ = 1, 70 do E.step(0.1); Scenery.step(0.1, cam) end
 -- мелочи на островах видны только вблизи: ставим камеру туда, откуда первый вид
 local eye = eyes(WANT[1])[1]
 cam.CFrame = E.CF.new(eye.X, math.min(eye.Y, 1040), eye.Z)
@@ -83,7 +89,7 @@ local Rig, Npcs = E.req(Shared.Rig), E.req(Shared.Npcs)
 local people = Inst.new("Folder"); people.Name = "People"; people.Parent = ws
 for _, n in Npcs.All do
 	Rig.loadMesh(n.look.mesh)
-	local rig, feet = Rig.new(n.look, n.colors, Npcs.SIZE), Npcs.feet(n)
+	local rig, feet = Rig.new(Npcs.look(n, WORLD), n.colors, Npcs.SIZE), Npcs.feet(n)
 	rig.model.Parent = people
 	for _ = 1, tonumber(process.env.POSE or "40") do local cfs = rig:step(0.05, feet, 0); for i, p in rig.parts do p.CFrame = cfs[i] end end
 end

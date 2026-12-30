@@ -9,18 +9,21 @@ Npcs.List = {
 		colors = { Color3.fromHex("FF8A3D"), Color3.fromHex("FFD9A0") },
 		look = { mesh = "SmithMesh", crew = "smith", hair = "none", hc = "47627E", skin = "7FA0BC", top = "7A4A2C", bot = "3A3C48", acc = "FF8A3D" },
 		lines = { "Bring me ore and I'll forge you a relic!", "Sharp steel, sharper teeth!", "Driftwood, doubloons... I can chew through anything!" },
+		dread = { "Bring me shards... I will forge them into your bones.", "The furnace is hungry tonight.", "Hear that? The metal is still screaming." },
 	},
 	{
 		id = "navigator", hex = "4BD15F", name = "Navigator", sub = "Worlds", panel = "worlds", at = 330, color = Color3.fromHex("4BD15F"),
 		colors = { Color3.fromHex("2E8BFF"), Color3.fromHex("B5F1FF") },
 		look = { mesh = "NavigatorMesh", crew = "navigator", hair = "short", hc = "E8403A", skin = "E8403A", top = "2E4C8C", bot = "F4EBD8", acc = "FFCF33" },
 		lines = { "Squawk! Where to, captain?", "The sea is wide and the core is deep!", "Break a core and I'll chart the next world!" },
+		dread = { "The moon never moves here. I stopped counting nights.", "All paths lead down... only one leads out.", "Break the core, before the dunes learn your name." },
 	},
 	{
 		id = "merchant", hex = "FFC83D", name = "Merchant", sub = "Shop", panel = "merchant", at = 90, color = Color3.fromHex("FFC83D"),
 		colors = { Color3.fromHex("FFC83D"), Color3.fromHex("FFF6C8") },
 		look = { mesh = "MerchantMesh", crew = "merchant", hair = "short", hc = "F29A3C", skin = "FBF3E4", top = "8F1526", bot = "3B2F4A", acc = "FFC940" },
 		lines = { "Fresh potions! Shiny hats! Purr-fect prices!", "Coins for treasure, treasure for coins!", "Looking sharp? Look sharper, meow!" },
+		dread = { "Every mask had a face once. Want one, meow?", "Fair prices... your shadow would do too.", "Nine lives, and I sold eight of them." },
 	},
 }
 -- Мастер чернил: красит обводку Iron Will. Стоит не в таверне, а в своём шатре на площади (server/InkDen): r стадов от центра,
@@ -30,7 +33,20 @@ Npcs.Ink = {
 	colors = { Color3.fromHex("2BE0FF"), Color3.fromHex("FF8AD0") },
 	look = { mesh = "InkerMesh", crew = "inker", hair = "none", hc = "6E42C4", skin = "9A6BE8", top = "5A3E34", bot = "33405E", acc = "2BE0FF" },
 	lines = { "Black is only the base. Pick your glow!", "Eight arms, a million colors!", "Hold still... this ink never fades!" },
+	dread = { "This ink was dug from the dark. It remembers.", "Hold still... the last one moved.", "What color is your soul? Let me see." },
 }
+-- В мире 2 те же торговцы одеты страшнее (Dread) и говорят другое (dread)
+function Npcs.spooky(world)
+	return world == 2
+end
+function Npcs.look(npc, world)
+	if not Npcs.spooky(world) then
+		return npc.look
+	end
+	local look = table.clone(npc.look)
+	look.dread = npc.id
+	return look
+end
 -- все NPC порта: трое в таверне и мастер чернил
 Npcs.All = table.clone(Npcs.List)
 table.insert(Npcs.All, Npcs.Ink)

@@ -223,7 +223,7 @@ def face(x, y, z):
     return np.maximum(d, -1.2 - y)
 
 
-pts, faces = melt(face, (-7, -2, -6), (7, 14, 3), 0.62, 0)
+pts, faces = melt(face, (-7, -2, -6), (7, 14, 3), 0.76, 0)
 SO = [np.array(p) for p in ((-2.35, 5.9, -2.0), (2.35, 5.9, -2.0))]
 for q in faces:
     c = sum(pts[i] for i in q) / 4

@@ -84,6 +84,10 @@ return function(Rig, add)
 		if look.loot and next(look.loot) then
 			self:dress(look.loot)
 		end
+		if look.dread then
+			self.worn, self.wornHead = self.worn or {}, self.wornHead or {}
+			require(Shared.Dread).wear(self, look.dread, add, touch)
+		end
 		return self
 	end
 end
