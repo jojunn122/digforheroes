@@ -348,21 +348,22 @@ return function(spike, heart)
 		end
 	end
 	function Gear.atk2(b)
-		-- клинок-волна
-		local aqua, deep = hex("3DFFE0"), hex("1B8FA8")
+		-- белый клык вместо клинка: выгнут, по спинке зазубрины, в кости горит дух
+		local bone, soul, night = hex("F4F1E6"), hex("2FF0C8"), hex("1E2A3E")
 		local at = CF(-0.15, -0.3, 0) * TILT
-		for i = 0, 4 do
-			local x = math.sin(i * 1.5) * 0.2
-			b.put("box", V3(0.95 - i * 0.07, 0.78, 0.24), at * CF(x, -0.4 + i * 0.66, 0) * ANG(0, 0, -math.cos(i * 1.5) * 0.28), i % 2 == 0 and aqua or aqua:Lerp(deep, 0.35), M.Glass, 0.08)
-			b.put("box", V3(0.2, 0.74, 0.3), at * CF(x, -0.4 + i * 0.66, 0) * ANG(0, 0, -math.cos(i * 1.5) * 0.28), WHITE, M.Neon)
+		for i = 0, 5 do
+			local c = at * CF(3.9, -0.5, 0) * ANG(0, 0, -i * 0.15) * CF(-3.9, 0, 0)
+			b.put("box", V3(0.92 - i * 0.07, 0.68, 0.3), c, i % 2 == 0 and bone or bone:Lerp(BLACK, 0.06), M.SmoothPlastic)
+			b.put("box", V3(0.13, 0.62, 0.4), c * CF(0.12, 0, 0), soul, M.Neon)
+			if i % 2 == 1 then
+				spike(b, c * CF(-0.36 + i * 0.03, 0, 0) * ANG(0, 0, 0.95), 0.2, 0.5, 0.24, bone, M.SmoothPlastic)
+			end
 		end
-		spike(b, at * CF(0, 2.5, 0) * ANG(0, 0, 0.12), 0.36, 0.85, 0.24, aqua, M.Glass)
-		hilt(b, at, deep, hex("F4F7FF"), -0.95)
-		-- гребни волны вместо гарды и жемчужина
-		for _, s in { -1, 1 } do
-			crescent(b, at * CF(s * 0.78, -0.86, 0) * ANG(0, 0, s < 0 and 0.9 or PI - 0.9), 0.56, 0.42, 0.36, hex("8FF0FF"), M.SmoothPlastic, 6, 0.32)
-		end
-		b.put("ball", V3(0.7, 0.7, 0.7), at * CF(0, -0.92, 0.2), WHITE)
+		spike(b, at * CF(3.9, -0.5, 0) * ANG(0, 0, -0.81) * CF(-3.88, 0, 0), 0.3, 0.95, 0.28, WHITE, M.SmoothPlastic)
+		hilt(b, at, night, hex("C9D6E6"), -0.95)
+		-- гарда: месяц рогами вверх и глаз духа
+		crescent(b, at * CF(0, -0.55, 0) * ANG(0, 0, PI / 2), 0.98, 0.5, 0.46, hex("C9D6E6"), M.Metal, 8, 0.3)
+		b.put("ball", V3(0.6, 0.6, 0.6), at * CF(0, -0.98, 0.2), soul, M.Neon)
 	end
 	function Gear.atk3(b)
 		-- чёрный камень с неба вместо клинка
@@ -434,21 +435,24 @@ return function(spike, heart)
 		b.box(0, -0.98, 0.66, 0.6, 0.5, 0.14, gold, M.Metal)
 	end
 	function Gear.hp2(b)
-		-- круглый щит из раковины с жемчужиной
-		local pink, gold = hex("FFB3A6"), hex("EDB740")
-		b.disc(0, 0, 0, 4.2, 0.4, gold, M.Metal)
-		b.disc(0, 0, 0.12, 3.8, 0.4, hex("FFE8DE"), M.SmoothPlastic)
-		for i = 0, 6 do
-			local a = (i / 6 - 0.5) * 2.5
-			local len = 3 * math.cos(a * 0.62)
-			b.put("box", V3(0.42, len, 0.3), CF(0, -1.45, 0.36) * ANG(0, 0, -a) * CF(0, len / 2, 0), i % 2 == 0 and pink or pink:Lerp(WHITE, 0.5))
+		-- костяной панцирь: рёбра, наплечники с шипами и сквозная дыра в груди
+		local bone, night, glow = hex("F1EDE0"), hex("1B2436"), hex("9A5BFF")
+		b.box(0, -0.1, -0.15, 2.5, 3.1, 0.9, night, M.Fabric)
+		b.box(0, -0.45, 0.42, 0.42, 2.5, 0.5, bone, M.SmoothPlastic)
+		for i = 0, 3 do
+			for _, s in { -1, 1 } do
+				b.box(s * 0.68, -0.05 - i * 0.52, 0.42, 1.18 - i * 0.13, 0.3, 0.42, i % 2 == 0 and bone or bone:Lerp(BLACK, 0.08), M.SmoothPlastic, 0, s * 0.3, s * 0.24)
+			end
 		end
-		b.ball(0, -1.2, 0.6, 1.25, WHITE)
-		b.ball(-0.24, -0.95, 1.1, 0.3, WHITE, M.Neon)
-		for i = 0, 5 do
-			local a = i / 6 * PI * 2 + 0.52
-			b.ball(math.cos(a) * 1.98, math.sin(a) * 1.98, 0.2, 0.4, WHITE)
+		b.disc(0, 0.85, 0.35, 1.5, 0.5, hex("080A12"), M.SmoothPlastic)
+		b.disc(0, 0.85, 0.42, 0.85, 0.5, glow, M.Neon)
+		b.ring(0, 0.85, 0.5, 0.82, 10, 0.3, 0.5, WHITE, M.SmoothPlastic)
+		for _, s in { -1, 1 } do
+			b.ball(s * 1.62, 1.05, 0, 1.4, bone, M.SmoothPlastic)
+			spike(b, CF(s * 1.75, 1.45, 0.1) * ANG(0, 0, -s * 0.55), 0.32, 1.15, 0.5, WHITE, M.SmoothPlastic)
+			spike(b, CF(s * 2.05, 0.95, 0.1) * ANG(0, 0, -s * 1.35), 0.24, 0.72, 0.42, bone, M.SmoothPlastic)
 		end
+		b.box(0, -1.8, 0.1, 2.3, 0.4, 1.1, hex("9FB2C8"), M.Metal)
 	end
 	function Gear.hp3(b)
 		-- нагрудник из марсианского железа
@@ -518,15 +522,17 @@ return function(spike, heart)
 		band(b, hex("D9982A"))
 	end
 	function Gear.skill2(b)
-		local aqua = hex("3DFFE0")
-		b.box(0, 1.6, 0.05, 1.25, 1.25, 0.95, hex("1B8FA8"), M.Glass, 0, 0, PI / 4, 0.05)
-		b.box(0, 1.6, 0.1, 0.98, 0.98, 1.1, aqua, M.SmoothPlastic, 0, 0, PI / 4)
-		b.box(0, 1.6, 0.16, 0.55, 0.55, 1.15, WHITE, M.Neon, 0, 0, PI / 4)
-		band(b, hex("C9D6DE"))
-		for _, s in { -1, 1 } do
-			b.box(s * 0.78, 1.15, 0.05, 0.4, 0.62, 0.5, aqua:Lerp(hex("1BA8C9"), 0.4), M.Glass, 0, 0, -s * 0.6)
-			b.box(s * 0.95, 1.62, 0.1, 0.24, 0.3, 0.7, hex("C9D6DE"), M.Metal)
+		-- кольцо с голодным оком в костяных когтях
+		local red, bone = hex("FF3B5C"), hex("F1EDE0")
+		b.disc(0, 1.55, 0.05, 1.75, 0.5, hex("1A1020"), M.SmoothPlastic)
+		b.ball(0, 1.55, 0.35, 1.25, red, M.Neon)
+		b.box(0, 1.55, 0.95, 0.2, 0.85, 0.2, hex("1A1020"), M.SmoothPlastic)
+		band(b, hex("DCE4EC"))
+		for i = 0, 5 do
+			local a = i / 6 * PI * 2 + PI / 6
+			spike(b, CF(math.cos(a) * 0.98, 1.55 + math.sin(a) * 0.98, 0.3) * ANG(0, 0, a + PI / 2), 0.2, 0.62, 0.4, i % 2 == 0 and bone or bone:Lerp(BLACK, 0.1), M.SmoothPlastic)
 		end
+		b.ball(-0.28, 1.85, 0.82, 0.24, WHITE, M.Neon)
 	end
 	function Gear.skill3(b)
 		b.disc(0, 1.55, 0.1, 1.95, 0.5, hex("8E4A34"), M.Metal)
@@ -589,18 +595,19 @@ return function(spike, heart)
 		end
 	end
 	function Gear.luck2(b)
-		-- ракушка на шнурке
-		local pink = hex("FF9A8A")
-		b.disc(0, -1.05, 0.1, 2.35, 0.5, hex("FFE8DE"))
-		for i = 0, 6 do
-			local a = (i / 6 - 0.5) * 2.35
-			local len = 2.35 * math.cos(a)
-			b.put("box", V3(0.24, len, 0.3), CF(0, 0.05, 0.3) * ANG(0, 0, PI - a) * CF(0, len / 2, 0), i % 2 == 0 and pink or pink:Lerp(WHITE, 0.45))
-			b.put("ball", V3(0.5, 0.5, 0.5), CF(0, 0.05, 0.22) * ANG(0, 0, PI - a) * CF(0, len, 0), i % 2 == 0 and pink or hex("FFE8DE"))
+		-- маленькая маска на шнурке: пустые глаза, клыки, лунный камень во лбу
+		local bone, dark, moon = hex("F4F1E6"), hex("141B28"), hex("9AD8FF")
+		b.disc(0, -0.75, 0.15, 2.2, 0.55, bone, M.SmoothPlastic)
+		b.box(0, -1.6, 0.2, 1.25, 0.8, 0.55, bone:Lerp(BLACK, 0.05), M.SmoothPlastic)
+		for _, s in { -1, 1 } do
+			b.box(s * 0.5, -0.78, 0.45, 0.66, 0.36, 0.16, dark, M.SmoothPlastic, 0, 0, s * 0.36)
+			b.box(s * 0.5, -0.5, 0.48, 0.82, 0.18, 0.24, bone, M.SmoothPlastic, 0, 0, s * 0.36)
+			spike(b, CF(s * 0.92, 0.0, 0.1) * ANG(0, 0, -s * 0.5), 0.2, 0.7, 0.3, WHITE, M.SmoothPlastic)
+			spike(b, CF(s * 0.4, -1.92, 0.35) * ANG(0, 0, PI), 0.14, 0.5, 0.24, WHITE, M.SmoothPlastic)
 		end
-		cord(b, hex("8FD8D0"), WHITE)
-		b.box(0, 0, 0.25, 1.05, 0.42, 0.55, pink:Lerp(BLACK, 0.12))
-		b.ball(0, -0.9, 0.62, 0.6, WHITE)
+		b.box(0, -1.62, 0.5, 0.95, 0.1, 0.12, dark, M.SmoothPlastic)
+		cord(b, hex("5C6E88"), moon)
+		b.box(0, -0.2, 0.45, 0.4, 0.4, 0.3, moon, M.Neon, 0, 0, PI / 4)
 	end
 	function Gear.luck3(b)
 		-- ржавая подкова

@@ -1,65 +1,10 @@
-"""Растения и камни миров 2-5 для map_forms.py: водоросли, кораллы, раковина, кристаллы, обелиск, осколки, воронка, валуны.
+"""Камни миров 3-5 для map_forms.py (мир 2 в map_hueco.py): кристаллы, обелиск, осколки, воронка, валуны.
 Серые модели (Pale) игра красит сама: у каждого мира свой цвет."""
 from map_forms import *
 import map_ship                     # краски Pale
 
-PAINTS.update({"Kelp": ("5BE88C", "0F6A4A"), "KelpB": ("35C27A", "0B5140"), "KelpC": ("A6F56A", "2B8A4C"), "Bulb": ("F2FF9A", "B8D93C"),
-               "Night": ("5A4590", "120B24"), "NightB": ("3F2F6C", "0C0719")})
+PAINTS.update({"Night": ("5A4590", "120B24"), "NightB": ("3F2F6C", "0C0719")})
 FILE = "MapWildMesh"
-
-for n in (1, 2):                                            # водоросль: стебель змейкой, длинные листья по спирали
-    f, r = form(FILE, f"kelp{n}", reach=2.5, dim=0.8), random.Random(70 + n)
-    way = lambda t: vec(sin(t * 6.2 + n) * 1.5 - sin(n) * 1.5, -0.6 + t * 19, cos(t * 5.1 + n * 2) * 1.3 - cos(n * 2) * 1.3)
-    f.tube([way(i / 14) for i in range(15)], lambda t: 0.5 * (1 - t) + 0.13, 6, "KelpB")
-    for i in range(17):
-        t = 0.08 + i / 17 * 0.92
-        blade(f, way(t), i * 2.4 + n, r.uniform(0.35, 0.8), r.uniform(3.2, 4.6) * (1.1 - 0.4 * t), r.uniform(0.7, 1.7), 0.95 * (1.1 - 0.4 * t), ("Kelp", "KelpB", "KelpC")[i % 3], 4, 0.3)
-    for i in range(4):
-        f.ball(way(0.55 + i * 0.13) + vec(cos(i * 2.2), 0.3, sin(i * 2.2)) * 0.5, 0.42, "Bulb", 1)
-    f.ball(way(1.0) + UP * 0.5, 0.72, "Bulb", 1, sq=(1, 1.3, 1))
-
-f, r = form(FILE, "coral1", reach=2.0), random.Random(8)    # ветвистый коралл
-
-
-def grow(p, d, l, w, left):
-    q = p + d * l
-    m = (p + q) / 2 + vec(r.uniform(-1, 1), 0, r.uniform(-1, 1)) * l * 0.08
-    f.tube([p, m, q], [w, w * 0.86, w * 0.76], 5, "Pale" if left % 2 else "PaleB")
-    f.ball(q, w * (0.8 if left else 1.35), "Pale", 0)
-    if left:
-        turn = r.uniform(0, 3)
-        for i in range(3 if left > 1 else 2):
-            a = turn + i * TAU / (3 if left > 1 else 2)
-            s = unit(np.cross(d, vec(0.3, 0.1, 1)))
-            e = s * cos(a) + np.cross(d, s) * sin(a)
-            grow(q, unit(d + e * r.uniform(0.5, 0.85) + UP * 0.25), l * 0.74, w * 0.72, left - 1)
-
-
-grow(vec(0, -0.5, 0), UP, 3.0, 0.72, 3)
-f = form(FILE, "coral2", reach=2.0)                         # коралл-трубы
-r = random.Random(3)
-for i in range(9):
-    a, q = i * 2.4, 0.42 * i ** 0.62
-    h, w = r.uniform(2.6, 6.2) * (1.15 - q * 0.22), r.uniform(0.5, 0.8)
-    o = vec(cos(a) * q * 1.3, -0.4, sin(a) * q * 1.3)
-    f.lathe([(w * 0.7, 0), (w * 0.8, h * 0.5), (w, h * 0.9), (w * 1.22, h), (w * 0.9, h * 1.0), (w * 0.62, h * 0.8)], 9, ("Pale", "PaleB", "PaleC")[i % 3], at=o)
-
-f = form(FILE, "clam1", reach=2.0)                          # раковина: веер с рёбрами, приоткрыта
-
-
-def shell(open_, sgn):
-    m = rot(open_)
-
-    def fn(u, v):
-        a = mix(-1.25, 1.25, u)
-        rib = 0.12 * cos(u * TAU * 7) * v
-        R = 4.4 * v * (1 + 0.05 * cos(u * TAU * 7))
-        return vec(0, 0.7, 1.9) + m @ vec(sin(a) * R, sgn * ((1 - (v - 0.35) ** 2 * 1.9) * 1.1 * v ** 0.4 + rib) - sgn * 0.2, -cos(a) * R)
-    return fn
-
-
-for o, s in ((0.06, -1), (0.72, 1)):
-    f.sheet(shell(o, s), 28, 6, lambda u, v: "Pale" if int(u * 7 + 0.5) % 2 else "PaleB")
 
 
 def gem(f, at, az, lean, h, w, seed, tip=None):

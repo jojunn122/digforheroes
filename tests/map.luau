@@ -218,7 +218,7 @@ local function rooted()
 	local all = ws:GetDescendants()
 	for _, p in all do if p.ClassName == "MeshPart" and THINGS[p.Name] then table.insert(things, p) end end
 	for _, p in all do
-		if p.ClassName == "MeshPart" and (p.Name:match("^palm%d") or p.Name:match("^kelp%d")) then
+		if p.ClassName == "MeshPart" and (p.Name:match("^palm%d") or p.Name:match("^bare%d")) then
 			local e = E.meshes[p:GetAttribute("Mesh")]
 			local low, sum, c = math.huge, V3.zero, 0
 			for _, v in e.m.v do low = math.min(low, v.Y) end

@@ -88,8 +88,10 @@ return function(Fx)
 	end
 
 	-- мир: { clock, ambient, haze, density } из Worlds. Мировой босс даёт своё небо: ещё sun (сила солнца) и thick (насколько густо дымка закрашивает небо)
+	-- moon = 0: луны Roblox нет, у мира своя (Scenery)
 	function Day.world(sky)
 		claim()
+		Lighting:FindFirstChildOfClass("Sky").MoonAngularSize = sky.moon or 11
 		local even = Day.level(sky.ambient, EVEN, 0.35)
 		local sun = sky.sun or SUN
 		-- чем слабее солнце, тем светлее могут быть тени: вместе они не больше того же предела (0.38: сколько даёт солнце на 1 яркости)

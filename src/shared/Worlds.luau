@@ -33,16 +33,17 @@ Worlds.List = {
 			O("ruby", "Siren Emerald", "2EE59D", 42, 3.5, 14), O("diamond", "Kraken Pearl", "F4E8FF", 65, 2.5, 25) },
 	},
 	{
-		name = "Kelp World", icon = "🌿", props = "kelp",
-		ground = c("2F9E7A"), groundMat = M.Sand, core = c("2BFFC6"),
-		sky = { clock = 10, ambient = c("5FA8A0"), haze = c("3FB7A8"), density = 0.42 },
+		-- белая пустыня под вечной ночью, вид по картинке владельца
+		name = "Hueco Mundo", icon = "🌙", props = "dunes",
+		ground = c("E6EFF8"), groundMat = M.Sand, core = c("5FE0FF"),
+		sky = { clock = 0, ambient = c("A6BDD6"), haze = c("12303F"), density = 0.24, thick = 1.2, moon = 0 },
 		layers = {
-			L(0, "Sea Moss", "3FB68B", M.Grass, 0.8), L(6, "Wet Sand", "D8C48A", M.Sand), L(13, "Kelp Loam", "557F43", M.Ground),
-			L(22, "Coral Rock", "E0698A", M.Limestone), L(33, "Sponge Reef", "E0A652", M.Pebble), L(45, "Prism Stone", "3E8F96", M.Slate),
-			L(57, "Pearl Shale", "C7D6E6", M.Marble), L(70, "Abyss Clay", "1B3A4B", M.Basalt), L(84, "Glow Trench", "127A74", M.Glacier),
+			L(0, "Pale Sand", "C2D1E0", M.Sand, 0.8), L(6, "Packed Dune", "9DB1C6", M.Sandstone), L(13, "Bone Drift", "E3DCC8", M.Limestone),
+			L(22, "Mask Rubble", "7F8DA0", M.Pebble), L(33, "Petrified Forest", "5F7F86", M.Wood), L(45, "Palace Marble", "B4C8DE", M.Marble),
+			L(57, "Midnight Slate", "2B3F63", M.Slate), L(70, "Hollow Deep", "2A2440", M.Basalt), L(84, "Howling Pit", "6A2138", M.CrackedLava),
 		},
-		ores = { O("shell", "Shell", "FFE3D0", 0, 10, 2), O("pearl", "Pearl", "FFFFFF", 10, 8, 4), O("aqua", "Aquamarine", "3DFFE0", 25, 5, 8),
-			O("seacrystal", "Sea Crystal", "4D8BFF", 45, 3.5, 14), O("abyss", "Abyss Gem", "B04DFF", 68, 2.5, 25) },
+		ores = { O("shell", "Mask Shard", "F4F1E6", 0, 10, 2), O("pearl", "Moon Quartz", "9AD8FF", 10, 8, 4), O("aqua", "Spirit Crystal", "2FF0C8", 25, 5, 8),
+			O("seacrystal", "Hunger Eye", "FF3B5C", 45, 3.5, 14), O("abyss", "Black Moon", "9A5BFF", 68, 2.5, 25) },
 	},
 	{
 		name = "Mars", icon = "🔴", props = "rocks",
