@@ -19,6 +19,13 @@ B.HeroSkills = {
 		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
 		{ radius = 4.5, len = 20, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
 	},
+	-- Tolm: Common из мира 2. Четыре скилла, поэтому каждый слабее, чем у двухскилловых
+	Tolm = {
+		{ radius = 4.5, len = 40, tollM = 3, cap = 0.7, mult = 5.5, cd = 7 }, -- Sundown Star. tollM: доля удара в конце против одного куска пути
+		{ radius = 4, len = 24, dive = 0.4, mult = 4.5, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу
+		{ radius = 9, mult = 5.5, cd = 12 }, -- Still Blade
+		{ radius = 5.5, len = 44, openM = 6, cap = 1, mult = 13, cd = 36 }, -- Split Dusk
+	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
 		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком
@@ -99,6 +106,8 @@ B.HeroSkills = {
 B.Burn = { max = 2, gap = 0.4 }
 -- пока герой делает скилл, он стоит и не может увернуться: урон по нему в столько раз меньше
 B.CastGuard = 0.25
+-- Still Blade: по нему ударили, пока он в стойке, и ответ бьёт во столько раз сильнее
+B.Answer = 1.6
 -- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
 B.CrawlSpeed = 1.6
 B.ForgeSafe = 1.8

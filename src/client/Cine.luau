@@ -274,7 +274,7 @@ return function(Fx)
 	end
 
 	-- КАДР ТУШЬЮ: на миг всё становится чёрно-белым рисунком, герой белым силуэтом на чёрном. models: кого обвести (скин и оружие лежат в разных моделях), at: где он
-	local ink, inker, inkMarks, inkWall
+	local ink, inker, inkMarks, inkWall, inkFloor, inkRays
 	function Cine.ink(models, sec, at)
 		if calm() or #models == 0 then
 			return
@@ -292,6 +292,8 @@ return function(Fx)
 			inkWall = Instance.new("Part")
 			inkWall.Name, inkWall.Anchored, inkWall.CanCollide, inkWall.CanQuery, inkWall.CanTouch, inkWall.CastShadow = "Ink", true, false, false, false, false
 			inkWall.Color, inkWall.Material, inkWall.Size = Color3.new(), Enum.Material.Neon, Vector3.new(700, 700, 0.5)
+			inkFloor = inkWall:Clone()
+			inkFloor.Color, inkFloor.Size = WHITE, Vector3.new(700, 0.1, 700)
 		end
 		ink = { t0 = os.clock(), sec = sec, at = at }
 		for i, h in inkMarks do
@@ -301,20 +303,74 @@ return function(Fx)
 		end
 		inkWall.Parent = Fx.folder
 	end
+	-- КАДРЫ ТУШЬЮ ПОДРЯД, как в аниме в миг удара: чёрный лист и белый герой, потом светлый лист и чёрный герой. От краёв к удару бьют клинья.
+	-- list: { { sec, paper = "black" или "white", tint } }, at: где удар (клинья сходятся там, лист стоит за ним), low: где пол, на светлом листе он тоже светлый
+	function Cine.frames(models, list, at, low)
+		local sum = 0
+		for _, f in list do
+			sum += f.sec
+		end
+		Cine.ink(models, sum, at)
+		if ink then
+			ink.list, ink.low = list, low
+		end
+	end
+	-- какой сейчас лист: эффекты сами перекрашиваются, чтобы их было видно
+	function Cine.paper()
+		return ink and ink.paper or nil
+	end
 	local function stepInk(now)
 		if not ink then
 			return
 		end
 		local t = now - ink.t0
 		if t >= ink.sec then
-			ink, inker.Enabled, inkWall.Parent = nil, false, nil
+			ink, inker.Enabled, inkWall.Parent, inkFloor.Parent = nil, false, nil, nil
+			if inkRays then
+				Fx.Forms.give(inkRays)
+				inkRays = nil
+			end
 			for _, h in inkMarks do
 				h.Parent = nil
 			end
 			return
 		end
-		inker.Enabled, inker.Saturation, inker.Contrast, inker.Brightness = true, -1, 1, -0.55
+		local shown, left = nil, t
+		for i, f in ink.list or {} do
+			shown = f
+			if left < f.sec then
+				if ink.n ~= i then
+					ink.n, ink.turn = i, rng:NextNumber(0, 6)
+				end
+				break
+			end
+			left -= f.sec
+		end
+		local white = shown ~= nil and shown.paper == "white"
+		ink.paper = shown and shown.paper or nil
+		inker.Enabled, inker.Saturation, inker.Contrast, inker.Brightness = true, white and -0.2 or -1, white and 0.4 or 1, white and 0 or -0.55
+		inkWall.Color = white and (shown.tint or WHITE) or Color3.new()
+		inkFloor.Color = inkWall.Color
+		for _, h in inkMarks do
+			h.FillColor, h.OutlineColor = white and Color3.new() or WHITE, white and WHITE or Color3.new()
+		end
 		local cam = workspace.CurrentCamera
+		if cam and shown then
+			if not inkRays then
+				inkRays = Fx.Forms.take("duskrays1", WHITE, Enum.Material.Neon, 0)
+			end
+			Fx.Forms.paint(inkRays, white and Color3.new() or WHITE)
+			local cf = cam.CFrame
+			local deep = math.max(14, (ink.at - cf.Position):Dot(cf.LookVector) + 25)
+			local way = ink.at - cf.Position
+			local mid = cf.Position + way * (deep / math.max(1, way:Dot(cf.LookVector)))
+			local wide = deep * math.tan(math.rad(cam.FieldOfView / 2)) * 2.5
+			Fx.Forms.put(inkRays, cf.Rotation * CFrame.Angles(0, 0, ink.turn or 0) + mid, Vector3.new(wide, wide, 1))
+			inkFloor.Parent = white and ink.low and Fx.folder or nil
+			if ink.low then
+				inkFloor.CFrame = CFrame.new(ink.low + Vector3.new(0, 0.12, 0))
+			end
+		end
 		if cam then
 			-- чёрный лист стоит за героем
 			local cf = cam.CFrame

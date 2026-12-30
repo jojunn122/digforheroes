@@ -1202,6 +1202,13 @@ function on.charm(userId, ev, a)
 		Fx.Charms.play(ev, a, root)
 	end
 end
+-- по Tolm ударили, пока он в стойке
+function on.parry(userId)
+	local who = Players:GetPlayerByUserId(userId)
+	if who and rigs[who] and not Fx.Scene.active then
+		Fx.Toll.guarded(rigs[who].rig)
+	end
+end
 function on.charmHud(ev, n)
 	if ev == "refund" then
 		cds[n[1]] -= n[2]

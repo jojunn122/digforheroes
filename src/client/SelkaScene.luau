@@ -2220,7 +2220,7 @@ return function(Fx, part, FLOOR)
 			local heel, tip = (steel.CFrame * CF(0, 0, z * (n.rig.held == "iai" and 0.95 or 0.4))).Position - FLOOR, (steel.CFrame * CF(0, 0, -z)).Position - FLOOR
 			-- в ножнах светится только та часть, что уже вышла: сколько вышло, столько между кистями
 			local mouth
-			if n.rig.held == "iai" then
+			if n.rig.held == "iai" and n.rig.mouthAt then -- mouthAt считает поза: до первого её кадра его ещё нет
 				local gap = max(0.02, (n.rig.mouthAt - FLOOR - heel):Dot((tip - heel).Unit))
 				mouth = heel + (tip - heel).Unit * min(gap, (tip - heel).Magnitude)
 				tip = mouth

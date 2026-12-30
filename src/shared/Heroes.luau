@@ -42,6 +42,7 @@ Heroes.Elements = {
 	Rubber = { c("2F7BE5"), c("FFFFFF") },
 	Blade = { c("FF8A1E"), c("FFE3A6") },
 	Time = { c("12E6A8"), c("FFF3A6") },
+	Dusk = { c("FF3F72"), c("FFBE73") },
 	Quake = { c("25C7C4"), c("EFFFFC") },
 }
 
@@ -111,6 +112,11 @@ Heroes.List = {
 		look = { hair = "none", hc = "F7F7F3", skin = "DFA081", top = "F1F1EC", bot = "BBA679", acc = "EDB544",
 			titan = true, mesh = "HodrekMesh" },
 		skills = { { name = "Skybreaker", kind = "airbreak" }, { name = "Maelstrom Crown", kind = "maelstrom" }, { name = "Deepquake", kind = "tremor" }, { name = "Twin Leviathans", kind = "tsunami" } },
+	},
+	-- МИР 2, HUECO MUNDO
+	{ id = "Tolm", title = "Dusk Blade", world = 2, rarity = 1, element = "Dusk",
+		look = { mesh = "TolmMesh", crew = "tolm", hair = "none", hc = "D3D6DA", skin = "C08A62", top = "E2BE82", bot = "6A5A4A", acc = "FF3F72" },
+		skills = { { name = "Sundown Star", kind = "toll" }, { name = "Afterglow", kind = "breath" }, { name = "Still Blade", kind = "answer" }, { name = "Split Dusk", kind = "valley" } },
 	},
 }
 
