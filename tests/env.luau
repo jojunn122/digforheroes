@@ -284,6 +284,8 @@ function EM:SetPosition(i, p)
 	self.v[i] = p; self.moved[i] = p ~= self.v0[i] or nil; self.ver = (self.ver or 0) + 1
 end
 function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1 end
+-- OWNMESH=1: сетки ведёт сам запускающий (awakening/tools/film.luau)
+if not require("@lune/process").env.OWNMESH then
 roblox.implementMethod("AssetService", "CreateEditableMesh", function()
 	if E.noMesh then error("Mesh APIs are not enabled") end
 	E.meshLive += 1
@@ -299,6 +301,7 @@ roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 	local p = Inst.new("MeshPart"); p.Size = hi - lo; p:SetAttribute("Mesh", #E.meshes)
 	return p
 end)
+end
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 and not (rp.RespectCanCollide and math.abs(d.X) + math.abs(d.Z) > 0.05) then return nil end
