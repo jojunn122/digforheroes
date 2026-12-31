@@ -253,7 +253,8 @@ return function(Rig, tools)
 	end
 	-- мобы (Beast.luau)
 	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", morrow = "MorrowMesh", mate = "MateMesh",
-		grinner = "GrinnerMesh", jackal = "JackalMesh", maw = "MawMesh", longarm = "LongarmMesh", weeper = "WeeperMesh" }
+		grinner = "GrinnerMesh", jackal = "JackalMesh", maw = "MawMesh", longarm = "LongarmMesh", weeper = "WeeperMesh",
+		colossus = "ColossusMesh" }
 	-- модели всех героев собираем по одной, чтобы игра не замирала
 	task.spawn(function()
 		for _, h in Heroes.List do

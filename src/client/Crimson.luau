@@ -452,6 +452,12 @@ return function(Fx, part, kit)
 		end)
 	end
 
+	-- те же приёмы для других мировых боссов (client/Colossus). tint: их краски вместо красок Morrow, begin вернёт его собственные
+	Crimson.tools = { form = form, zap = zap, strike = strike, thorn = thorn, spike = spike, boom = boom, wave = wave, pillar = pillar, fissure = fissure, rocks = rocks, slab = slab, embers = embers, toCam = toCam, near = near }
+	function Crimson.tint(pal)
+		P = pal
+	end
+
 	---------------------------------------------------------------------------
 	-- СКИЛЛЫ. shapes: зоны, tele: через сколько секунд удар, o: см. server/Morrow
 	local CAST = {}

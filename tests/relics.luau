@@ -57,7 +57,7 @@ P.setup({
 	heal = function(_, _, part) healed += part end,
 	hud = function() end,
 })
-local function fresh() table.clear(struck); table.clear(told); return { cds = {} } end
+local function fresh() table.clear(struck); table.clear(told); return { cds = {}, mine = { world = 1 } } end
 local at = V3.new(0, 0, 0)
 -- без реликвии ничего не меняется
 local s = fresh()

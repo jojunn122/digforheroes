@@ -274,6 +274,10 @@ local function buildPortal(f)
 		t.Parent = bb
 	end
 	bb.Parent = core
+	-- боссы у миров разные: у мира 2 своя табличка на том же портале. Какая видна, решает клиент по своему миру (Main.client)
+	local two = bb:Clone()
+	two.Name, two.Enabled = "Tag2", false
+	two.Parent = core
 end
 
 -------------------------------------------------------------------------------

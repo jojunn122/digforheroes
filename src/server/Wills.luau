@@ -124,7 +124,7 @@ function Wills.use(player, s, p, id)
 		info = { stun = n.stun, ids = held }
 	elseif s.wb then
 		-- никого не задело: перезарядку не тратит
-		local held, left = o.boss():freeze(n.stun)
+		local held, left = o.boss(s):freeze(n.stun)
 		if #held == 0 then
 			return left and string.format("The boss can't be stunned for %d s more", math.ceil(left)) or "Nothing to freeze yet"
 		end

@@ -128,14 +128,15 @@ function Fortress.build(c)
 	return f
 end
 
--- портал в арке ворот ведёт домой
-function Fortress.portal(f, cf, k)
+-- портал в арке ворот ведёт домой. ink: цвета кольца и середины
+function Fortress.portal(f, cf, k, ink)
+	ink = ink or { "1FC7B6", "8FF7EE" }
 	for i = 0, 17 do
 		local a = i / 18 * PI * 2
-		local p = block(f, V(1, 2.5, 0.8) * k, cf * CF(math.cos(a) * 6.4 * k, (7.4 + math.sin(a) * 6.4) * k, 0) * A(0, 0, a), hex("1FC7B6"), M.Neon)
+		local p = block(f, V(1, 2.5, 0.8) * k, cf * CF(math.cos(a) * 6.4 * k, (7.4 + math.sin(a) * 6.4) * k, 0) * A(0, 0, a), hex(ink[1]), M.Neon)
 		p.CanCollide, p.CastShadow = false, false
 	end
-	local core = block(f, V(0.3, 12 * k, 12 * k), cf * CF(0, 7.4 * k, 0) * A(0, PI / 2, 0), hex("8FF7EE"), M.Neon)
+	local core = block(f, V(0.3, 12 * k, 12 * k), cf * CF(0, 7.4 * k, 0) * A(0, PI / 2, 0), hex(ink[2]), M.Neon)
 	core.Shape = Enum.PartType.Cylinder
 	core.Transparency, core.CanCollide, core.CastShadow = 0.5, false, false
 	core.Name = "ReturnPortal"

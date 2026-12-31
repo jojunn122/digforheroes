@@ -2,7 +2,7 @@
 -- lune run tests/boss.luau игроков сила герой реакция сид босс
 -- игроков: 1-8. сила: у каждого (или список через запятую: 50,50,900). герой: имя, список через запятую или mix (по кругу все девять).
 -- реакция: через сколько секунд бот замечает зону, или профиль игрока: good (0.25 с), mid (0.4 с, каждую седьмую зону замечает поздно), poor (0.6 с, каждую четвёртую).
--- Профили это предположение: на живых людях их не мерили. босс: morrow.
+-- Профили это предположение: на живых людях их не мерили. босс: morrow, colossus (мир 2).
 -- RING=20: кольцо, плюс столько процентов к скиллам. SIG=1: именная реликвия. WORLD=2: сколько миров открыто (для награды). BACK=25: через сколько секунд выбитый вернулся.
 -- LOOT=1: у всех три воли и вещи Morrow, волю бот включает, как только она готова.
 -- AID=0: упавших никто не поднимает. ONE=1: одна попытка, выбитые не возвращаются (видно, сколько снесли за раз). LIMIT=1200: сколько секунд ждать, PAY=1: награды, WHY=1: каждое попадание.
@@ -13,7 +13,7 @@ E.skipRigs, E.freeze = true, true
 local PROFILE = { good = { 0.25, 0 }, mid = { 0.4, 0.15 }, poor = { 0.6, 0.25 } }
 local who0 = PROFILE[process.args[4] or "mid"] or { tonumber(process.args[4]), 0 }
 local N, REACT, MISS, SEED, BOSS = tonumber(process.args[1]) or 3, who0[1], who0[2], tonumber(process.args[5]) or 1, process.args[6] or "morrow"
-local WORLD, RING, SIG, BACK = tonumber(process.env.WORLD) or 1, tonumber(process.env.RING) or 0, tonumber(process.env.SIG) or 0, tonumber(process.env.BACK) or 25
+local WORLD, RING, SIG, BACK = tonumber(process.env.WORLD) or BOSS == "colossus" and 2 or 1, tonumber(process.env.RING) or 0, tonumber(process.env.SIG) or 0, tonumber(process.env.BACK) or 25
 local LIMIT = tonumber(process.env.LIMIT) or 1200
 local AID, ONE = process.env.AID ~= "0", process.env.ONE == "1"
 E.seed = SEED
@@ -32,7 +32,7 @@ E.ears, E.everyone = {}, all
 
 local boss
 local new0 = WB.new
-WB.new = function(...) boss = new0(...); return boss end
+WB.new = function(hooks, def) local b = new0(hooks, def); if b.def.id == BOSS then boss = b end; return b end
 -- кто сколько отнял: имя скилла держим, пока он ставит удары, и во всём, что он отложил
 local src
 local later0, cast0, hurt0 = WB.later, WB.cast, WB.hurt
@@ -42,13 +42,14 @@ local hurtBy, castN, phaseHits, bigCrit = {}, {}, {}, 0
 WB.hurt = function(self, key, frac, push)
 	local pl = self.players[key]; local was = pl and pl.hp
 	local still = key.Character.Humanoid.WalkSpeed == 0
-	hurt0(self, key, frac, push)
+	local hit = hurt0(self, key, frac, push)
 	if pl and pl.hp < was then
 		local name = src or (frac == B.WB.MateFrac and "minion" or "debris")
 		hurtBy[name] = (hurtBy[name] or 0) + (was - pl.hp) / pl.max
 		if process.env.WHY then print("WHY", name, still and "in skill" or "free", self.rage and 4 or self.phase) end
 		local ph = self.rage and 4 or self.phase; phaseHits[ph] = (phaseHits[ph] or 0) + 1
 	end
+	return hit
 end
 E.run(Srv.Main)
 local function run(t) for _ = 1, math.ceil(t / 0.1) do E.step(0.1) end end
@@ -84,8 +85,8 @@ for i = 1, N do
 	E.sig(PL, "PlayerAdded"):Fire(p)
 	run(0.6)
 	local prof = Data.get(p)
-	local l = B.levelFor(H.rarity(id).base, k.power)
-	prof.rolled, prof.equipped, prof.unlocked = true, id, WORLD
+	local l = B.levelFor(H.rarity(id).base, k.power / (B.heroOld(id, boss.def.world, "power")))
+	prof.rolled, prof.equipped, prof.unlocked, prof.world = true, id, WORLD, boss.def.world
 	prof.heroes[id] = { l = l, s = 0, r = {}, sig = SIG > 0 and SIG or nil }
 	if process.env.LOOT then for _, id in { "iron", "seer", "king", "crown", "coat", "saber" } do prof.loot[id], prof.worn[id] = true, true end end
 	table.insert(bots, k)
@@ -162,7 +163,7 @@ while E.now < LIMIT and not bots[1].reward do
 			if best and (not help or mine < flat(help - pos).Magnitude) then help = at end
 		end
 		local d = flat((help or goal.pos) - pos)
-		local reach = help and 4 or goal == m and 14 or 5
+		local reach = help and 4 or goal == m and (BOSS == "colossus" and 23 or 14) or 5
 		local near = d.Magnitude > reach + 2 and pos + d.Unit * (d.Magnitude - reach) or nil
 		local stay = first(pos)
 		local danger, want = stay < 99, nil

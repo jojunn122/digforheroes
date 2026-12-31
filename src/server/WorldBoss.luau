@@ -1,5 +1,5 @@
--- Мировой босс на арене Ironclad Fortress: Morrow, the Crimson King (Balance.WBBosses; будет несколько, придут по очереди).
--- Бьют все игроки сервера вместе. Здесь сам бой, скиллы Morrow лежат в Morrow.luau.
+-- Мировые боссы (Balance.WBBosses), у каждого мира свой бой и своя арена: Morrow в Ironclad Fortress (мир 1), Morthul в белой пустыне (мир 2).
+-- Бьют все игроки сервера вместе. Здесь сам бой, скиллы лежат в Morrow.luau и Colossus.luau.
 -- Модуль не знает про Players: всё общение через hooks, поэтому бой можно прогнать в тесте ботами.
 -- hooks: pos(key) -> Vector3?, send(key, ...), push(key, Vector3), out(key), id(key) -> UserId,
 --        fall(key), rise(key): упал и встал, down(key, left): выбит с арены, left: сколько здоровья осталось у босса, доля,
@@ -12,11 +12,15 @@ local Balance = require(Shared.Balance)
 local SkillShapes = require(Shared.SkillShapes)
 local Mine = require(script.Parent.Mine)
 local Morrow = require(script.Parent.Morrow)
+local Colossus = require(script.Parent.Colossus)
 local Fortress = require(script.Parent.Fortress)
+local Wastes = require(script.Parent.Wastes)
 local Refuge = require(script.Parent.Refuge)
 
 local B = Balance.WB
 local TICK = 0.1
+-- кто ставит удары и строит арену
+local KIT = { morrow = { cast = Morrow.cast, build = Fortress.build }, colossus = { cast = Colossus.cast, build = Wastes.build } }
 
 local WB = {}
 WB.__index = WB
@@ -26,11 +30,13 @@ local function flat(v)
 end
 
 -------------------------------------------------------------------------------
-function WB.new(hooks)
+-- def: какой босс (Balance.WBBosses), без него Morrow
+function WB.new(hooks, def)
 	local self = setmetatable({}, WB)
 	self.hooks = hooks
-	self.center = B.Center
-	self.arena = Fortress.build(self.center)
+	self.def = def or Balance.WBBosses[1]
+	self.center = self.def.id == "morrow" and B.Center or self.def.center
+	self.arena = KIT[self.def.id].build(self.center)
 	self.rng = Random.new()
 	self.players = {} -- [key] = { hp, max, power, alive, down }
 	self.dmg = {} -- [key] = урон за этот бой, в долях здоровья босса: оно меняется, когда кто-то входит или уходит
@@ -42,8 +48,7 @@ function WB.new(hooks)
 	self.state, self.timer = "wait", B.First
 	self.statusAt = 0
 	self.R = B.Plaza
-	self.turn = 1 -- чья очередь прийти
-	self.def = Balance.WBBosses[1]
+	self.cool = {} -- [id скилла] = когда его снова можно: большие удары с долгим отдыхом
 	return self
 end
 
@@ -235,7 +240,7 @@ function WB:checkWipe()
 			mob.alive, self.mobs[id] = false, nil
 		end
 	end
-	self.pending, self.guardTill = {}, nil
+	self.pending, self.guardTill, m.slide = {}, nil, nil
 	self:forget()
 	-- первым ударом против новой команды снова будет главный скилл, а ярость начнётся со своей ульты
 	m.busy, m.cd, self.since, self.ultIn, self.hush = nil, 1.5, 99, 0, nil
@@ -267,7 +272,7 @@ function WB:spawnBoss()
 	self.guardTill, self.shielded, self.last, self.since = def.intro and self.time + def.intro or nil, false, nil, 99
 	self.fightTime = 0
 	self.phase, self.rage = 1, false
-	self.zones = {}
+	self.zones, self.cool = {}, {}
 	self:forget()
 	self:sendAll("wbPhase", 1, false)
 end
@@ -278,6 +283,7 @@ function WB:setPhase(phase, rage)
 		self.phase, self.rage = phase, rage
 		self:sendAll("wbPhase", phase, rage)
 		self:forget() -- в новой фазе он выберет заново
+		self.cool = {}
 		if up and self.def.guard and self.boss then
 			self:wake()
 		elseif rage then
@@ -333,13 +339,14 @@ function WB:unprotect(key, t)
 		pl.safe = math.min(pl.safe, self.time + math.max(0, t))
 	end
 end
+-- вернёт, попал ли удар
 function WB:hurt(key, frac, push)
 	local pl = self.players[key]
 	if not pl or not pl.alive or self.time < pl.safe then
-		return
+		return false
 	end
 	if self.hooks.guard and self.hooks.guard(key) then
-		return -- удар прошёл мимо: именная реликвия Selka или Seer's Will
+		return false -- удар прошёл мимо: именная реликвия Selka или Seer's Will
 	end
 	local dmg = pl.max * frac * (self.hooks.armor and self.hooks.armor(key) or 1)
 	if self.hooks.braced and self.hooks.braced(key) then
@@ -353,10 +360,12 @@ function WB:hurt(key, frac, push)
 	end
 	if pl.hp <= 0 then
 		if self:count(true) > 1 then
-			return self:fall(key, pl)
+			self:fall(key, pl)
+			return true
 		end
 		pl.alive = false
-		return self:checkWipe()
+		self:checkWipe()
+		return true
 	end
 	-- именная реликвия Bramble: семечко проросло
 	local heal = self.hooks.mend and self.hooks.mend(key, pl.hp / pl.max) or 0
@@ -364,6 +373,7 @@ function WB:hurt(key, frac, push)
 		pl.hp = math.min(pl.max, pl.hp + pl.max * heal)
 		self:tell(key, pl)
 	end
+	return true
 end
 
 -- пассивка лечит на долю здоровья
@@ -396,7 +406,7 @@ function WB:freeze(t)
 	m.free = self.time + t + Balance.Wills.king.rest
 	m.busy, m.cd = self.time + t, t + 0.8
 	m.stuns = (m.stuns or 0) + 1
-	self.pending, self.zones = {}, {}
+	self.pending, self.zones, m.slide = {}, {}, nil
 	self:forget()
 	table.insert(ids, m.id)
 	return ids, nil
@@ -479,13 +489,16 @@ end
 -------------------------------------------------------------------------------
 -- удар с предупреждением: красная зона горит tele секунд, потом урон всем, кто внутри
 -- group: общий список задетых для многоударных скиллов, чтобы один скилл бил игрока один раз
--- o: что ещё знать рисунку (client/Crimson)
-function WB:strike(shapes, tele, frac, name, kind, push, group, o)
+-- o: что ещё знать рисунку (client/Crimson, client/Colossus). quiet: рисунку не говорить, это тот же удар горит дальше.
+-- struck(key): кого задело
+function WB:strike(shapes, tele, frac, name, kind, push, group, o, struck)
 	local m = self.boss
 	if not m then
 		return
 	end
-	self:sendAll("dCast", m.id, shapes, self.def.element, kind or "smash", name or "", tele, 1, o)
+	if not (o and o.quiet) then
+		self:sendAll("dCast", m.id, shapes, self.def.element, kind or "smash", name or "", tele, 1, o)
+	end
 	table.insert(self.zones, { shapes = shapes, at = self.time + tele })
 	local fight = self.fightId
 	self:later(tele, function()
@@ -498,8 +511,19 @@ function WB:strike(shapes, tele, frac, name, kind, push, group, o)
 				if group then
 					group[key] = true
 				end
-				self:hurt(key, frac, push and push(p))
+				if self:hurt(key, frac, push and push(p)) and struck then
+					struck(key)
+				end
 			end
+		end
+	end)
+end
+-- босс сам переходит к точке to: начнёт через wait секунд, дойдёт за time. Так он шагает во время замаха
+function WB:slide(to, wait, time)
+	local m, fight = self.boss, self.fightId
+	self:later(wait, function()
+		if self.fightId == fight and m.alive then
+			m.slide = { a = m.pos, b = Vector3.new(to.X, m.pos.Y, to.Z), t0 = self.time, time = math.max(0.1, time) }
 		end
 	end)
 end
@@ -542,7 +566,7 @@ end
 
 -- сам скилл: собирает фигуры и ставит удары. Возвращает, сколько секунд он длится
 function WB:cast(i, target, tele)
-	return Morrow.cast(self, self.def.skills[i], target, tele)
+	return KIT[self.def.id].cast(self, self.def.skills[i], target, tele)
 end
 
 -- выбрать следующую атаку по фазе: какие скиллы, в кого и когда. Выбирает заранее (Balance.Wills.seer.look), чтобы Seer's Will
@@ -576,10 +600,18 @@ function WB:choose()
 			count, self.ultIn = 1, self.def.ultEvery
 		end
 	end
+	-- first: с чего начинать фазу. У кого open, у того в каждой фазе свой
+	local first = self.def.open and self.def.open[phase] or self.def.first
+	local function rests(s)
+		return s.cd and (self.cool[s.id] or 0) > self.time
+	end
 	for _ = 1, count do
 		local i
 		repeat
 			i = self.rng:NextInteger(1, many)
+			if rests(SK[i]) then
+				i = self.last
+			end
 			-- вторую свиту поверх живой не зовёт
 		until i ~= self.last and not (SK[i].id == "crew" and self.shielded) or many == 1
 		i = ult or i
@@ -590,13 +622,16 @@ function WB:choose()
 		end
 		-- главный скилл босса: первым в каждой фазе и не реже, чем раз в every ударов
 		self.since = (self.since or 0) + 1
-		if self.def.first and not ult and not leap and self.since > (self.def.every or 5) then
+		if first and not ult and not leap and self.since > (self.def.every or 5) then
 			for k = 1, many do
-				i = SK[k].id == self.def.first and k or i
+				i = SK[k].id == first and not rests(SK[k]) and k or i
 			end
 		end
-		if SK[i].id == self.def.first then
+		if SK[i].id == first then
 			self.since = 0
+		end
+		if SK[i].cd then
+			self.cool[SK[i].id] = self.time + SK[i].cd
 		end
 		self.last = i
 		local tele = math.max(B.MinTele, SK[i].tele * B.TeleMult[phase])
@@ -657,7 +692,7 @@ function WB:dream(q)
 		rng = Random.new(q.seed),
 		boss = setmetatable({}, { __index = self.boss }),
 		hooks = setmetatable({ push = none, send = none }, { __index = self.hooks }),
-		sendAll = none, spawnMob = none, shield = none,
+		sendAll = none, spawnMob = none, shield = none, slide = none,
 		later = function(_, t, fn)
 			wait += t
 			fn()
@@ -695,7 +730,6 @@ end
 function WB:win()
 	local fight = self.fightId
 	self.state, self.timer = "wait", B.Every
-	self.turn = self.turn % #Balance.WBBosses + 1
 	self.guardTill, self.shielded = nil, false
 	self.boss = nil
 	self.fightId = (self.fightId or 0) + 1
@@ -746,21 +780,17 @@ function WB:win()
 	return fight
 end
 
--- кнопка TEST в Studio: босс прямо сейчас. id: какой именно ("morrow"), без него по очереди
-function WB:spawnNow(id)
+-- кнопка TEST в Studio: босс прямо сейчас
+function WB:spawnNow()
 	if self.state == "wait" then
-		for i, b in Balance.WBBosses do
-			if b.id == id then
-				self.turn = i
-			end
-		end
-		self.def = Balance.WBBosses[self.turn]
 		self.timer = 0
 	end
 end
 
 function WB:status()
-	local portal = self.hooks.portal
+	-- таблички у боссов разные (Tag, Tag2), а портал один: какую показать, решает клиент по миру игрока
+	local portal, n = self.hooks.portal, self.hooks.tag or ""
+	portal = portal and portal:FindFirstChild("Tag" .. n) or portal
 	local label = portal and portal:FindFirstChild("Timer", true)
 	if not label then
 		return
@@ -774,10 +804,8 @@ function WB:status()
 	end
 	local title = portal:FindFirstChild("Title", true)
 	if title then
-		title.Text = Balance.WBBosses[self.state == "fight" and table.find(Balance.WBBosses, self.def) or self.turn].short:upper()
+		title.Text = self.def.short:upper()
 	end
-	portal:SetAttribute("BossIn", math.max(0, math.ceil(self.timer)))
-	portal:SetAttribute("BossUp", self.state == "fight")
 end
 
 function WB:step(dt)
@@ -807,10 +835,6 @@ function WB:step(dt)
 		end
 	end
 	if self.state == "wait" then
-		-- победители ещё стоят на площади: имя следующего меняем, когда портал откроется снова
-		if self.timer <= B.Lobby then
-			self.def = Balance.WBBosses[self.turn]
-		end
 		self.timer -= step
 		if self.timer <= 0 then
 			self.fightId = (self.fightId or 0) + 1
@@ -881,10 +905,16 @@ function WB:step(dt)
 		end
 		mob.cd -= step
 		if mob == m then
+			local near = self.def.near or 16
+			if m.slide then
+				local k = math.clamp((self.time - m.slide.t0) / m.slide.time, 0, 1)
+				m.pos = m.slide.a:Lerp(m.slide.b, k * k * (3 - 2 * k))
+				m.slide = k < 1 and m.slide or nil
+			end
 			if not m.busy or self.time >= m.busy then
 				m.busy = nil
-				if bd > 16 then
-					m.pos = self:onPlaza(m.pos + mob.dir * math.min(speed * (bd > B.Chase.from and B.Chase.k or 1) * step, bd - 16))
+				if bd > near then
+					m.pos = self:onPlaza(m.pos + mob.dir * math.min(speed * (bd > B.Chase.from and B.Chase.k or 1) * step, bd - near))
 				end
 				if m.cd <= 0 then
 					self:think()

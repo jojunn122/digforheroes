@@ -12,6 +12,7 @@ T = [
     "toll server", "toll fx", "TOUCH=1 toll fx", "NOMESH=1 toll fx",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
+    "colossus fx", "TOUCH=1 colossus fx", "NOMESH=1 colossus fx", "colossus server", "colossus live", "colossus arena", "TOUCH=1 colossus arena", "NOMESH=1 colossus arena",
     "fort", "TOUCH=1 fort", "NOMESH=1 fort", "NOMESH=1 TOUCH=1 fort",
     "mesh", "crew common", "skin", "motion", "life", "sword", "beast", "light", "aim", "TOUCH=1 aim", "dash",
     "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",

@@ -241,6 +241,9 @@ Fx.Quake = Quake
 local Toll = require(script.Parent.Toll)(Fx, part, Tide.lib) -- меч Tolm
 Fx.Fort = require(script.Parent.Fort) -- крепость мирового босса: огни, знамёна, море вокруг
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
+Fx.Wasteland = require(script.Parent.Wasteland) -- белая пустыня мирового босса мира 2
+Fx.Colossus = require(script.Parent.Colossus)(Fx, part, Blade.kit) -- мировой босс Morthul: топот, луч, кулак
+Fx.Bosses = { morrow = Fx.Crimson, colossus = Fx.Colossus } -- кто рисует босса (Balance.WBBosses, id)
 Fx.Wills = require(script.Parent.WillFx)(Fx, part) -- три воли: Iron, Seer's, King's
 Fx.Avatar = require(script.Parent.Avatar)()
 local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll }
@@ -302,6 +305,7 @@ function Fx.step(dt)
 	Quake.step(dt)
 	Toll.step(dt)
 	Fx.Crimson.step(dt)
+	Fx.Colossus.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt

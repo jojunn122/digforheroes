@@ -48,10 +48,12 @@ for i, w in Worlds.List do
 end
 check(string.format("caves of all worlds are equally bright: %.2f..%.2f", lo, hi), lo > 0.58 and hi < 0.68 and hi - lo < 0.06)
 -- арена мирового босса: четыре неба фаз и небо после победы держат тот же предел, но и не темнее ночи
-for i, sky in Fx.Crimson.SKIES do
-	Fx.Day.world(sky)
-	local v = look(0)
-	check(string.format("world boss sky %d: shade %.2f, sun %.2f, together %.2f", i, v.out, v.sun, v.out + 0.38 * v.sun), v.out + 0.38 * v.sun <= 1.05 and v.out > 0.4)
+for name, lord in Fx.Bosses do
+	for i, sky in lord.SKIES do
+		Fx.Day.world(sky)
+		local v = look(0)
+		check(string.format(name .. " sky %d: shade %.2f, sun %.2f, together %.2f", i, v.out, v.sun, v.out + 0.38 * v.sun), v.out + 0.38 * v.sun <= 1.05 and v.out > 0.4)
+	end
 end
 for name, el in Heroes.Elements do
 	Fx.Day.arena(el[1])

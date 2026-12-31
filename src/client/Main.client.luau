@@ -84,8 +84,16 @@ Fx.Day.step(0, nil, 0)
 local function ambience()
 	if state then
 		Scenery.set(state.world)
+		-- портал один, а боссы у миров разные: видна табличка своего
+		local street = workspace:FindFirstChild("Street")
+		local gate = street and street:FindFirstChild("Portal", true)
+		if gate and gate:FindFirstChild("Tag2") then
+			local second = table.find(Balance.WBBosses, Balance.wbOf(state.world)) == 2
+			gate.Tag.Enabled, gate.Tag2.Enabled = not second, second
+		end
 	end
-	local sky = dungeon and dungeon.wb and Fx.Crimson.live() and Fx.Crimson.sky() -- у Morrow небо темнеет с каждой фазой
+	local foe = dungeon and dungeon.wb and Fx.Bosses[dungeon.def.id]
+	local sky = foe and foe.live() and foe.sky() -- у мировых боссов небо темнеет с каждой фазой
 	local key = dungeon and "d" .. dungeon.bossName .. (sky and tostring(sky) or "") or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
@@ -102,7 +110,9 @@ local function ambience()
 	end
 end
 
-Fx.Crimson.onSky = ambience
+for _, b in Fx.Bosses do
+	b.onSky = ambience
+end
 
 local lamp = Instance.new("PointLight")
 lamp.Range, lamp.Brightness, lamp.Color = 38, 0.85, Color3.fromRGB(255, 243, 224)
@@ -862,10 +872,11 @@ end
 
 local function addMob(info)
 	local hero = dungeon.hero
-	local boss = info.kind == "boss" or info.kind == "morrow"
+	local lord = Fx.Bosses[info.kind] -- мировой босс
+	local boss = info.kind == "boss" or lord ~= nil
 	local look
-	if info.kind == "morrow" then
-		look = { beast = "morrow", mesh = "MorrowMesh" }
+	if lord then
+		look = { beast = info.kind, mesh = Rig.Beasts[info.kind] }
 	elseif info.kind == "mate" then
 		look = MATE
 	else
@@ -910,9 +921,9 @@ local function addMob(info)
 				Dash.stop()
 				Dash.hold(info.intro or 1)
 			end
-		elseif info.kind == "morrow" then
+		elseif lord then
 			-- выход с камерой, полоса босса придёт в конце
-			sceneOn(Fx.Crimson.enter(m, info.intro, function()
+			sceneOn(lord.enter(m, info.intro, function()
 				sceneOver()
 				fight()
 			end), info.intro)
@@ -957,8 +968,9 @@ local function dropMob(id, boom)
 			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * math.min(m.scale, 3) } }, dungeon.colors, "smash")
 		end
 		if boom then
-			if m.kind == "morrow" then
-				sceneOn(Fx.Crimson.fallen(m, sceneOver), Fx.Crimson.FallLen)
+			local lord = Fx.Bosses[m.kind]
+			if lord then
+				sceneOn(lord.fallen(m, sceneOver), lord.FallLen)
 			end
 			-- своя смерть: ещё немного видно, но в бою его уже нет
 			local left = m.rig:die()
@@ -1066,7 +1078,9 @@ local function clearDungeon()
 		end
 		downs = {}
 		Ui.fallen(nil)
-		Fx.Crimson.stop()
+		for _, b in Fx.Bosses do
+			b.stop()
+		end
 		Fx.Fort.mood(nil)
 		Ui.dungeon(false)
 		Fx.Curses.clear()
@@ -1276,7 +1290,7 @@ function on.dStart(info)
 	Ui.dungeonHp(info.hp, info.hp, true)
 	if info.wb then
 		Ui.dungeonWave({ text = "WORLD BOSS" })
-		Fx.Crimson.begin(dungeon) -- краски и небо дальше ведёт он
+		Fx.Bosses[dungeon.def.id].begin(dungeon) -- краски и небо дальше ведёт он
 	end
 	showTarget(nil)
 end
@@ -1421,19 +1435,20 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 		Fx.Wills.unsee()
 		Ui.foresee(nil)
 	end
-	if m.kind == "morrow" then
-		Fx.Crimson.warn(kind, shapes, delay, o)
+	local lord = Fx.Bosses[m.kind]
+	if lord then
+		lord.warn(kind, shapes, delay, o)
 	else
 		m.zone = Fx.warn(shapes, delay)
 	end
 	if name ~= "" then
 		Fx.text(m.pos + Vector3.new(0, 6.4 * m.scale, 0), name .. "!", Heroes.Elements[element][2], 32)
 	end
-	if m.kind == "morrow" then
+	if lord then
 		if name ~= "" then
 			Fx.sound("warn")
 		end
-		return Fx.Crimson.cast(m, kind, shapes, delay, o)
+		return lord.cast(m, kind, shapes, delay, o)
 	end
 	if #shapes == 0 then
 		return m.rig:castSkill()
@@ -1496,8 +1511,8 @@ function on.will(who, id, info)
 			m.gone, m.fly, m.lock = true, nil, nil -- начатый удар не дорисовываем
 			Fx.unwarn(m.zone)
 			m.held = os.clock() + info.stun
-			if m.kind == "morrow" then
-				Fx.Crimson.halt(m, info.stun)
+			if Fx.Bosses[m.kind] then
+				Fx.Bosses[m.kind].halt(m, info.stun)
 			elseif m.boss then
 				m.rig:show("dizzy", info.stun)
 			end
@@ -1612,7 +1627,7 @@ function on.wbPhase(phase, rage, silent)
 	dungeon.rage = rage
 	local def = dungeon.def
 	-- название фазы на экране, рёв и цвета рисует модуль босса
-	Fx.Crimson.phase(phase, rage, silent)
+	Fx.Bosses[def.id].phase(phase, rage, silent)
 	local text = rage and def.rageText or def.phases[phase]
 	Ui.dungeonWave({ text = text })
 	if dungeon.boss then
@@ -1622,10 +1637,17 @@ function on.wbPhase(phase, rage, silent)
 		Ui.toast(text, dungeon.bossColor)
 	end
 end
+-- кулак Morthul вбил кого-то в песок: видят все
+function on.wbBuried(who, t)
+	local get, rigOf = getters(who)
+	Fx.Colossus.buried(get, rigOf, t, who == player.UserId)
+end
 -- команда жива: король под куполом
 function on.wbShield(on_)
 	Ui.bossShield(on_)
-	Fx.Crimson.shield(on_)
+	if dungeon and dungeon.wb then
+		Fx.Bosses[dungeon.def.id].shield(on_)
+	end
 	if on_ then
 		Ui.toast("Defeat his crew to break the shield!", "bad")
 	end
@@ -1713,6 +1735,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Fx.Ores.step(dt, cam.CFrame.Position)
 	Scenery.step(dt, cam)
 	Fx.Fort.step(dt, cam)
+	Fx.Wasteland.step(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- солнце, тени, дымка и яркость экрана: по глубине и по тому, как ярко сейчас бьют

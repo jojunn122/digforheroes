@@ -95,6 +95,7 @@ do
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
 	EFFECTS.FxDuskDust, EFFECTS.FxDuskFire, EFFECTS.FxDuskRose, EFFECTS.FxDuskGush, EFFECTS.FxDuskWheel = true, true, true, true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
+	if HERO == "colossus" then EFFECTS.ColossusMesh = true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -103,7 +104,7 @@ local V3, CF, C3 = E.env.Vector3, E.CF, E.env.Color3
 local S = game.ReplicatedStorage.Shared
 local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
 if process.env.NOPIC then for k in E.req(S.Textures).Lib do E.req(S.Textures).Lib[k] = "" end end -- без картинок: видно одни формы
-E.req(S.Balance).WB.Center = roblox.Vector3.new(0, 1000, 0) -- крепость мирового босса стоит прямо в середине съёмки
+E.req(S.Balance).WBById.colossus.center = roblox.Vector3.new(0, 1000, 0); E.req(S.Balance).WB.Center = roblox.Vector3.new(0, 1000, 0) -- крепость мирового босса стоит прямо в середине съёмки
 local ws = game.Workspace
 local cam = ws.CurrentCamera
 cam.CFrame, cam.FieldOfView = CF.new(0, 1010, 20), 70
@@ -194,11 +195,11 @@ if Rig.Beasts[HERO] then
 	-- моб: gunner rifle saber bulwark surgeon morrow mate. Своя стихия: EL=имя
 	local soldier = Rig.Beasts[HERO] and E.req(S.Foes).List[HERO]
 	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], elite = process.env.ELITE ~= nil, [soldier and "x" or HERO] = true, hair = "none", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
-	if HERO == "morrow" then
+	if E.req(S.Balance).WBById[HERO] then
 		-- мировой босс: цвет лезвия по фазе, PHASE=1..4 (4: ярость)
-		hero = { look = { beast = HERO, mesh = "MorrowMesh" }, element = "boss", skills = {} }
+		hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO] }, element = "boss", skills = {} }
 		Heroes.Elements.boss = {}
-		for i, c in E.req(S.Balance).WBById.morrow.colors[tonumber(process.env.PHASE) or 1] do Heroes.Elements.boss[i] = C3.fromHex(c) end
+		for i, c in E.req(S.Balance).WBById[HERO].colors[tonumber(process.env.PHASE) or 1] do Heroes.Elements.boss[i] = C3.fromHex(c) end
 	end
 	if HERO == "mate" then hero.look = { beast = HERO, mesh = "MateMesh" } end
 	Rig.loadMesh(Rig.Beasts[HERO])
@@ -217,7 +218,7 @@ if E.body then
 end
 local base = V3.new(0, 1000, 0)
 local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
-local SIZE = E.body and 1 or tonumber(process.env.SIZE) or WHAT == "boss" and 6 or hero.size or 1
+local SIZE = E.body and 1 or tonumber(process.env.SIZE) or WHAT == "boss" and E.req(S.Balance).WBById[HERO].scale or hero.size or 1
 if WHAT ~= "scene" then
 	if process.env.PICK then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.pick = true end
 	if process.env.HAT then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.hat = true end
@@ -1219,31 +1220,33 @@ elseif WHAT == "aura" then
 elseif WHAT == "boss" then
 	-- мировой босс Morrow на своей площади, удары ставит настоящий сервер (server/Morrow). HALT=1.2: удар сорвала King's Will. SKILL=имя из Balance.MorrowSkills | enter | phase2 | phase3 | rage | die,
 	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close|fly (облёт), иначе глазами игрока (WALK: куда он идёт). enter и die снимает своя камера сцены. Герой для film.py: morrow
-	local Cr, Bal = Fx.Crimson, E.req(S.Balance)
+	local Cr, Bal = Fx.Bosses[HERO], E.req(S.Balance)
+	local DEF, PALE = Bal.WBById[HERO], HERO == "colossus"
+	local Decor = PALE and Fx.Wasteland or Fx.Fort
 	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
-	local skill, at = process.env.SKILL or "cleave", tonumber(process.env.PHASE) or 1
+	local skill, at = process.env.SKILL or DEF.skills[1].id, tonumber(process.env.PHASE) or 1
 	local R = Bal.WB.Plaza
 	cells[0] = {}
 	-- настоящая крепость: опору ставит сервер, всё остальное клиент. BARE=1: без неё
-	local fort = E.req(game.ServerScriptService.Server.Fortress).build(base)
+	local fort = E.req(game.ServerScriptService.Server[PALE and "Wastes" or "Fortress"]).build(base)
 	fort.Parent = ground
 	local floor = fort.Plaza
 	if not process.env.BARE then
 		fort.Parent = ws
 		E.req(S.MeshKit).slice = 1e9
 		E.req(S.Props).load()
-		Fx.Fort.now().Parent = ground
+		Decor.now().Parent = ground
 		fort.Parent = ground
 	end
 	E.groundPart = function() return floor end
 	-- выход снимаем там, где он и правда выходит: у моря
-	local start = skill == "enter" and Bal.WB.Start or -22
-	local me = base + V3.new(0, 0, start + 42)
+	local start = skill == "enter" and Bal.WB.Start or PALE and -34 or -22
+	local me = base + V3.new(0, 0, start + (PALE and (skill == "enter" and 85 or 40) or 42))
 	local d = { center = base, mobs = {}, wb = true, phase = 1 }
-	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, start), kind = "morrow", face = V3.new(0, 0, 1), scale = SIZE, boss = true }
+	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, start), kind = HERO, face = V3.new(0, 0, 1), scale = SIZE, boss = true }
 	d.mobs[1] = m
 	local wb = setmetatable({ boss = { id = 1, pos = m.pos, alive = true, max = 1e5, hp = 1e5, scale = SIZE }, center = base, R = R, phase = math.min(3, at), rage = at == 4, time = 0, fightId = 1, pending = {}, zones = {}, coming = {}, players = { me = { alive = true, hp = 100, max = 100, safe = 1e9 } }, mobs = {}, nextId = 2,
-		rng = E.Random.new(tonumber(process.env.SEED) or 3), def = Bal.WBById.morrow, state = "fight", hooks = { pos = function() return me + V3.new(0, 3, 0) end, send = function() end, push = function() end } }, WB)
+		rng = E.Random.new(tonumber(process.env.SEED) or 3), def = DEF, state = "fight", hooks = { pos = function() return me + V3.new(0, 3, 0) end, send = function() end, push = function() end } }, WB)
 	wb.sendAll = function(_, kind, a, b, c, k, name, tele, _, o)
 		if kind == "dCast" then
 			if not process.env.NOWARN then Cr.warn(k, b, tele, o) end
@@ -1283,8 +1286,9 @@ elseif WHAT == "boss" then
 			local k = math.clamp(walked / 9, 0, 1); k = k * k * (3 - 2 * k)
 			local a, r = math.rad(15 + 180 * k), 165 - 112 * k
 			e, l = base + V3.new(math.sin(a) * r, 16 + 84 * math.sin(k * math.pi) ^ 0.9 - 4 * k, -math.cos(a) * r), base + V3.new(0, 9 + 4 * k, -12)
-		elseif EYE == "side" then e, l = m.pos + V3.new(52, 20, 26), m.pos + V3.new(0, 16, 12)
+		elseif EYE == "side" then e, l = m.pos + V3.new(52, 20, 26) * (PALE and 2.3 or 1), m.pos + V3.new(0, 16, 12) * (PALE and 2.4 or 1)
 		elseif EYE == "top" then e, l = base + V3.new(0, 125, 40), base
+		elseif EYE == "close" and PALE then e, l = m.pos + V3.new(-34, 62, 88), m.pos + V3.new(0, 56, 0)
 		elseif EYE == "close" then e, l = m.pos + V3.new(-16, 20, 42), m.pos + V3.new(0, 19, 0) end
 		cam.CFrame = CF.lookAt(e, l)
 	end
@@ -1302,7 +1306,7 @@ elseif WHAT == "boss" then
 		wb.pending = keep
 		for _, q in due do q.fn() end
 	end
-	local function fortStep(dt) if not process.env.BARE then Fx.Fort.step(dt, cam); Fx.Fort.now().Parent = ground end end
+	local function fortStep(dt) if not process.env.BARE then Decor.step(dt, cam); Decor.now().Parent = ground end end
 	Cr.begin(d)
 	Cr.onSky = sky
 	sky()
@@ -1310,7 +1314,7 @@ elseif WHAT == "boss" then
 	local entry, fore = skill == "enter", nil
 	if entry then rig.model.Parent = ws end
 	Cr.phase(1, false, true)
-	Cr.enter(m, entry and Bal.WBById.morrow.intro or nil, function() end)
+	Cr.enter(m, entry and DEF.intro or nil, function() end)
 	-- прогноз видит и удар срывает герой: он стоит на месте игрока, лицом к боссу
 	local seerRig, seerAt
 	if process.env.FORE or process.env.HALT then
@@ -1334,13 +1338,22 @@ elseif WHAT == "boss" then
 				local root = { CFrame = seerAt, Parent = ws }
 				Fx.Wills.play(1, "king", { stun = 5, ids = { 1 } }, function() return root end, function() return seerRig end, { m }, true)
 			end) end
-			for i, s in Bal.MorrowSkills do
+			for i, s in DEF.skills do
 				if s.id == skill and process.env.FORE then
 					-- FORE=1.6: столько секунд до замаха Seer's Will показывает этот удар
 					fore = { left = tonumber(process.env.FORE), id = 1, n = 3, name = s.name, q = { i = i, seed = 3, target = { pos = me }, tele = math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]) } }
 					T1 = T1 or fore.left + fore.q.tele + 1
 				elseif s.id == skill then
 					local long = wb:cast(i, { pos = me }, math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]))
+					if process.env.HIT then
+						-- HIT=1 вместе с crush: кулак попал, герой в песке и видит звёзды
+						local h = Heroes.ById.Tolm
+						local r = Rig.new(h.look, Heroes.Elements[h.element], 1)
+						r.model.Parent = ws
+						mobs[99] = { rig = r, at = CF.lookAt(me, V3.new(m.pos.X, me.Y, m.pos.Z)) }
+						local root = { CFrame = CF.new(me + V3.new(0, 3, 0)), Parent = ws }
+						E.task.delay(math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]), Cr.buried, function() return root end, function() return r end, 3)
+					end
 					print("HIT " .. math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]), "long", long)
 					T1 = T1 or long + 1
 				end

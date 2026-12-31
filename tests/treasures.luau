@@ -18,7 +18,7 @@ local B, T, Heroes = E.req(S.Balance), E.req(S.Treasures), E.req(S.Heroes)
 local boss
 local WB = E.req(Srv.WorldBoss)
 local new0 = WB.new
-WB.new = function(...) boss = new0(...); return boss end
+WB.new = function(hooks, def) local b = new0(hooks, def); if b.def.id == "morrow" then boss = b end; return b end
 local PL = game:GetService("Players")
 
 E.saved = {

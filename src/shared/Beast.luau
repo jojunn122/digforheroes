@@ -8,13 +8,13 @@ return function(Rig, tools)
 	local Moves = tools.Moves
 	local MOVE = {}
 	-- сколько длится смерть, секунды
-	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, mate = 0.9, morrow = 9.8, grinner = 1.25, jackal = 1.05, maw = 1.4, longarm = 1.5, weeper = 1.3 }
+	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, mate = 0.9, morrow = 9.8, colossus = 9.8, grinner = 1.25, jackal = 1.05, maw = 1.4, longarm = 1.5, weeper = 1.3 }
 	-- кто топает: частота его шага
-	local STEP = { bulwark = 0.85, morrow = 0.62, maw = 0.8, longarm = 0.7 }
+	local STEP = { bulwark = 0.85, morrow = 0.62, colossus = 0.42, maw = 0.8, longarm = 0.7 }
 	-- у кого стихия данжа не красит свет: у пустых глаза свои
 	local HUSK = { grinner = true, jackal = true, maw = true, longarm = true, weeper = true }
 	-- не солдаты: своё тело и свои движения
-	local OWN = { mate = true, morrow = true }
+	local OWN = { mate = true, morrow = true, colossus = true }
 
 	local function ss(a, b, t)
 		local x = clamp((t - a) / (b - a), 0, 1)
@@ -35,9 +35,9 @@ return function(Rig, tools)
 		if self.lit and self.beast ~= "surgeon" and not HUSK[self.beast] then
 			-- светящееся красит стихия данжа: глаза, фитиль, очки, трещины. У врача зелье своего цвета, как его лужа
 			for _, p in self.lit.gem do
-				p.Color = (self.beast == "morrow" or self.beast == "mate") and c1 or c2
+				p.Color = (self.beast == "morrow" or self.beast == "mate" or self.beast == "colossus") and c1 or c2
 			end
-			if self.beast == "morrow" then
+			if self.beast == "morrow" or self.beast == "colossus" then
 				self.cracks = self.lit.gem
 			end
 		end
@@ -688,18 +688,20 @@ return function(Rig, tools)
 		over = function(k) local q = k - 1; return 1 + 2.7 * q ^ 3 + 1.7 * q * q end,
 	}
 	-- поза скилла в момент t (секунды от начала), w: когда удар. Вернёт позу и вес 0..1 (в конце перетекает в стойку)
-	local function actPose(list, t, w, hold)
+	-- rest: своя стойка, без неё стойка Morrow
+	local function actPose(list, t, w, hold, rest)
+		rest = rest or REST
 		local function when(q)
 			return q <= 1 and q * w or w + q - 1
 		end
 		local P, n = {}, #list
 		local last = max(when(list[n][1]), hold)
-		local prev, from = REST, 0
+		local prev, from = rest, 0
 		for i, key in list do
 			local at = when(key[1])
 			if t < at or i == n then
 				local k = EASE[key[2]](clamp((t - from) / max(0.01, at - from), 0, 1))
-				for f, v in REST do
+				for f, v in rest do
 					local a, b = prev[f] or v, key[3][f] or v
 					P[f] = a + (b - a) * k
 				end
@@ -711,9 +713,10 @@ return function(Rig, tools)
 	end
 	-- скилл Morrow: какая поза и когда удар. hop: насколько высоко прыгает (Kingfall), hold: до какой секунды держит последнюю позу
 	Rig.BossActs = ACTS -- имена поз: тест проверяет каждую
-	function Rig:perform(name, w, hop, hold)
-		if ACTS[name] then
-			self.actOn = { name = name, w = max(0.2, w), t = 0, hop = hop or 0, hold = hold or 0 }
+	-- side: 1 правой ногой, -1 левой (только колосс)
+	function Rig:perform(name, w, hop, hold, side)
+		if (self.beast == "colossus" and Rig.GiantActs or ACTS)[name] then
+			self.actOn = { name = name, w = max(0.2, w), t = 0, hop = hop or 0, hold = hold or 0, side = side or 1 }
 		end
 	end
 	-- оглушён (King's Will): упал на колено, опёрся на саблю, голова ходит. Начатый удар обрывается
@@ -727,6 +730,7 @@ return function(Rig, tools)
 		local J = self.frames[name]
 		return J and (J * CF((at or Vector3.zero) * self.scale)).Position
 	end
+	MOVE.colossus = require(script.Parent.Giant)(Rig, B, actPose, ss)
 	function MOVE.morrow(self, dt, feet, w, ph, hurt, die)
 		local s, J = self.scale, self.frames
 		local br, sw = sin(ph * 0.5), sin(ph * 0.62)

@@ -427,18 +427,47 @@ B.MorrowSkills = {
 	-- удар ярости: клинок до неба разрубает площадь по линии r, через lag рвутся обе половины, цел только разрез (scar в каждую сторону)
 	{ id = "edge", name = "Edge of the World", tele = 3.4, frac = 0.5, r = 15, lag = 1.9, scar = 10, restFrac = 0.42, from = 4 },
 }
--- какие боссы приходят через портал, по очереди. scale: рост в ростах героя, phases: названия фаз на экране, guard: сколько секунд
+-- МИР 2, MORTHUL, THE PALE COLOSSUS: башня в чёрном балахоне и белой маске. Фаза 1: топчет ногой, фаза 2: красный луч изо рта, фаза 3: кулак вбивает в песок и оглушает.
+-- cd: свой отдых скилла, секунд. foot: в скольких стадах перед ним ложится удар, slide: на сколько он может шагнуть, пока замахивается. Удары ставит server/Colossus, рисует client/Colossus
+B.ColossusSkills = {
+	{ id = "stomp", name = "Grave Stomp", tele = 2.0, frac = 0.3, r = 15, wave = 42, lag = 0.55, waveFrac = 0.16, foot = 20, slide = 34, from = 1 }, -- нога, следом кольцо
+	{ id = "march", name = "Death March", tele = 1.4, frac = 0.2, r = 13, n = { 3, 3, 4 }, step = 1.2, foot = 20, slide = 26, from = 1 }, -- топает подряд, каждый раз по игроку
+	{ id = "fault", name = "Broken Earth", tele = 1.9, frac = 0.26, r = 5, n = { 5, 5, 5 }, len = 108, foot = 18, from = 1 }, -- от ноги трещины веером, между ними целы
+	{ id = "rings", name = "Aftershock", tele = 1.9, frac = 0.22, rings = { 17, 36, 55, 74 }, lag = 1.15, foot = 20, from = 1 }, -- кольца через одно, потом остальные
+	{ id = "cero", name = "Red Zero", tele = 2.6, frac = 0.46, r = 11, len = 175, hold = 1.2, foot = 17, from = 2 }, -- луч изо рта горит hold секунд
+	{ id = "sweep", name = "Burning Horizon", tele = 1.9, frac = 0.32, r = 9, n = 13, arc = 1.25, step = 0.09, boom = 0.5, from = 2 }, -- луч чертит дугу по песку, черта взрывается
+	{ id = "hail", name = "Red Hail", tele = 1.25, frac = 0.15, r = 6.5, n = 9, step = 0.2, from = 2 }, -- шары изо рта
+	-- кулак: вбивает в песок, над головой звёзды, stun секунд не двинуться. Оглушённого он не добивает (safe секунд сверх того)
+	{ id = "crush", name = "Coffin Nail", tele = 1.9, frac = 0.3, r = 11.5, wave = 30, lag = 0.5, waveFrac = 0.12, foot = 32, slide = 30, stun = 3, safe = 1, cd = 28, from = 3 },
+	{ id = "abyss", name = "Last Zero", tele = 3.4, frac = 0.55, r = 34, len = 190, hold = 1.7, foot = 18, from = 4 }, -- ярость: луч шириной с улицу
+}
+-- какие боссы приходят через порталы: у каждого мира (world) свой. center: где его арена. scale: рост в ростах героя, phases: названия фаз на экране, guard: сколько секунд
 -- он неуязвим, пока меняет фазу, shield: какая доля урона проходит, пока жива его команда
 B.WBBosses = {
 	{
-		id = "morrow", kind = "morrow", world = 1, name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
+		id = "morrow", kind = "morrow", world = 1, center = B.WB.Center, name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
 		phases = { "I  THE CAPTAIN'S DUEL", "II  THE BLACK BLADE", "III  THE KING'S STORM" }, rageText = "NO QUARTER",
 		colors = { { "FF2A3C", "FFE0D2" }, { "FF4A16", "FFE6B8" }, { "DE0A38", "FFC8D2" }, { "FF0A1E", "FFFFFF" } }, -- по фазам, последние для ярости
 		guard = 2.8, push = 75, shield = 0.35, crewHp = 0.007, first = "aura", every = 5, leap = "fall", -- first: с этого скилла начинается фаза, и не реже чем раз в every ударов
 		ult = "edge", ultEvery = 6, -- удар ярости: первым в ней и потом раз в столько ударов
 		intro = 6.8, out = 9.5, -- сцена выхода (его не ранить, он не бьёт) и сколько ждать после победы: там сцена смерти
 	},
+	{
+		id = "colossus", kind = "colossus", world = 2, center = Vector3.new(3000, 1000, 2600), name = "Morthul, the Pale Colossus", short = "Pale Colossus", scale = 10, speed = 9, skills = B.ColossusSkills, hp = 0.95, element = "Fire",
+		phases = { "I  THE EARTH TREMBLES", "II  THE RED MOUTH", "III  THE BURIAL" }, rageText = "NOTHING REMAINS",
+		colors = { { "FF3A46", "FFF1E8" }, { "FF1E36", "FFD9D2" }, { "E00A2E", "FFC8C8" }, { "FF0A1E", "FFFFFF" } },
+		guard = 2.8, push = 75, open = { "stomp", "cero", "crush" }, every = 5, leap = "stomp", near = 24, -- open: первый удар каждой фазы, near: ближе не подходит
+		ult = "abyss", ultEvery = 6, intro = 7.4, out = 9.5,
+	},
 }
+-- чей портал стоит в порту мира: своего босса у мира нет, приходит последний из тех, что есть
+function B.wbOf(world)
+	local best = B.WBBosses[1]
+	for _, b in B.WBBosses do
+		best = b.world <= world and b or best
+	end
+	return best
+end
 B.WBById = {}
 for _, b in B.WBBosses do
 	B.WBById[b.id] = b
@@ -487,7 +516,15 @@ function B.wbLong(s, tele, phase)
 		return s.tele + 0.2
 	elseif s.id == "spiral" or s.id == "thunder" then
 		return tele + s.n * s.step
-	elseif s.id == "fall" or s.id == "cross" then
+	elseif s.id == "march" then
+		return tele + (s.n[math.min(phase, 3)] - 1) * s.step + 0.4
+	elseif s.id == "sweep" then
+		return tele + s.n * s.step + s.boom + 0.2
+	elseif s.id == "hail" then
+		return tele + s.n * s.step
+	elseif s.hold then
+		return tele + s.hold + 0.4
+	elseif s.lag then
 		return tele + s.lag + 0.2
 	end
 	return tele

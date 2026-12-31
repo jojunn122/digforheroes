@@ -332,7 +332,7 @@ else
 	local boss
 	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
 	local new0 = WB.new
-	WB.new = function(...) boss = new0(...); return boss end
+	WB.new = function(hooks, def) local b = new0(hooks, def); if b.def.id == "morrow" then boss = b end; return b end
 	E.run(game.ServerScriptService.Server.Main)
 	E.join()
 	E.skinMoves = true
@@ -385,7 +385,7 @@ else
 	check("death scene is over before the arena lets go", not Fx.Intro.active and E.player:GetAttribute("InBoss") == true)
 	run(4)
 	check("left the arena, effects stopped", not Fx.Crimson.live() and E.player:GetAttribute("InBoss") ~= true)
-	check("next boss is Morrow again", #B.WBBosses == 1 and B.WBBosses[boss.turn].id == "morrow")
+	check("Morrow will come again, world 2 has its own boss", boss.def.id == "morrow" and boss.state == "wait" and B.wbOf(1).id == "morrow" and B.wbOf(2).id == "colossus")
 end
 for e in E.errors do bad += 1; print("ERR", e) end
 print(bad == 0 and "ALL OK" or bad .. " BAD")

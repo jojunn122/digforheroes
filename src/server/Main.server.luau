@@ -144,7 +144,21 @@ end
 local WorldBoss = require(script.Parent.WorldBoss)
 local Passives = require(script.Parent.Passives)
 local Wills = require(script.Parent.Wills)
-local boss
+-- оглушён: t секунд не ходит, не бьёт и не применяет скиллы
+local function stunned(player, s, t)
+	local till = os.clock() + t
+	s.stun = till
+	s.still, s.lock = math.max(s.still or 0, till), math.max(s.lock or 0, till)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = 0
+	end
+end
+
+local bosses = {} -- мировые боссы по миру: [1] Morrow, [2] Morthul. s.wb: в чьём бою игрок
+local function bossAt(world)
+	return bosses[Balance.wbOf(world).world]
+end
 local function rootPos(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return root and root.Position
@@ -398,12 +412,7 @@ local function startDungeon(player, gate)
 		curse = function(kind, t)
 			local till = os.clock() + t
 			if kind == "stun" then
-				s.stun = till
-				s.still, s.lock = math.max(s.still or 0, till), math.max(s.lock or 0, till)
-				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-				if hum then
-					hum.WalkSpeed = 0
-				end
+				stunned(player, s, t)
 			elseif kind == "disarm" then
 				s.mute = till
 			end
@@ -448,7 +457,7 @@ local function give(p, t)
 	p.worn[t.id] = true
 end
 
-boss = WorldBoss.new({
+local bossHooks = {
 	portal = workspace.Street:FindFirstChild("Portal", true),
 	pos = rootPos,
 	send = function(player, ...)
@@ -492,6 +501,19 @@ boss = WorldBoss.new({
 	end,
 	out = function(player)
 		leaveBoss(player, sessions[player])
+	end,
+	-- вбит в песок: стоит, не бьёт и не ходит. Остальным это видно
+	stun = function(player, t)
+		local s = sessions[player]
+		if s then
+			stunned(player, s, t)
+			S2C:FireClient(player, "dCurse", "stun", t)
+			for _, other in Players:GetPlayers() do
+				if sessions[other] and sessions[other].wb == s.wb then
+					S2C:FireClient(other, "wbBuried", player.UserId, t)
+				end
+			end
+		end
 	end,
 	guard = function(player)
 		local p, s = Data.get(player), sessions[player]
@@ -562,7 +584,11 @@ boss = WorldBoss.new({
 		end
 		publish(player)
 	end,
-})
+}
+for i, def in Balance.WBBosses do
+	-- у второго босса своя табличка на портале: Tag2 (Map.buildPortal)
+	bosses[def.world] = WorldBoss.new(setmetatable({ tag = i > 1 and tostring(i) or "" }, { __index = bossHooks }), def)
+end
 local function act(player, kind, pos)
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
@@ -579,7 +605,7 @@ local function hitAt(player, s, shapes, dmg, o)
 	if s.dungeon then
 		s.dungeon:skill(shapes, dmg, nil, o and o.stun)
 	elseif s.wb then
-		boss:skill(player, shapes, dmg)
+		s.wb:skill(player, shapes, dmg)
 	else
 		local out = {}
 		if o and o.floor then
@@ -596,7 +622,7 @@ end
 Passives.setup({
 	strike = hitAt,
 	fight = function(s)
-		return s.dungeon and s.dungeon.mobs or s.wb and boss.mobs or nil
+		return s.dungeon and s.dungeon.mobs or s.wb and s.wb.mobs or nil
 	end,
 	tell = function(player, ev, ...)
 		for _, other in Players:GetPlayers() do
@@ -611,7 +637,7 @@ Passives.setup({
 		if s.dungeon then
 			s.dungeon:heal(part)
 		elseif s.wb then
-			boss:heal(player, part)
+			s.wb:heal(player, part)
 		end
 	end,
 })
@@ -627,8 +653,8 @@ Wills.setup({
 	end,
 	pos = rootPos,
 	reward = reward,
-	boss = function()
-		return boss
+	boss = function(s)
+		return s.wb
 	end,
 	-- Seer's Will: рывок от удара. Посреди своего скилла герой стоит: клиент ведёт его по точному пути, и рывок бы его сбил
 	blink = function(player, s)
@@ -641,7 +667,7 @@ Wills.setup({
 		if s.dungeon then
 			to = s.dungeon:refuge(root.CFrame)
 		elseif s.wb then
-			to = boss:refuge(root.CFrame)
+			to = s.wb:refuge(root.CFrame)
 		end
 		if not to then
 			return nil
@@ -695,7 +721,7 @@ function H.hit(player, s, p, k)
 		local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e, p.world) * Wills.power(s, p))
 		act(player, "hit")
 		if s.wb then
-			boss:melee(player, at, dmg)
+			s.wb:melee(player, at, dmg)
 		else
 			s.dungeon:melee(dmg)
 		end
@@ -726,7 +752,7 @@ end
 -- прицел не дальше, чем достаёт герой. В арене всё на высоте пола
 local function reachOf(s, root, target)
 	local origin = root.Position
-	local arenaC = s.dungeon and s.dungeon.center or s.wb and boss.center
+	local arenaC = s.dungeon and s.dungeon.center or s.wb and s.wb.center
 	local reach = arenaC and 50 or Config.Reach
 	local d = target - origin
 	if d.Magnitude > reach then
@@ -776,7 +802,7 @@ function H.skill(player, s, p, i, target)
 	local origin, arenaC
 	origin, target, arenaC = reachOf(s, root, target)
 	-- мобы рядом с целью: на них наводятся молнии тучи, об них лопаются пузыри
-	local mobs = s.dungeon and s.dungeon.mobs or s.wb and boss.mobs or {}
+	local mobs = s.dungeon and s.dungeon.mobs or s.wb and s.wb.mobs or {}
 	local aims = {}
 	for _, m in mobs do
 		table.insert(aims, m.pos)
@@ -876,7 +902,7 @@ function H.skill(player, s, p, i, target)
 			end
 		elseif inBoss then
 			if s.wb then
-				boss:skill(player, shapes, dmg, tally)
+				s.wb:skill(player, shapes, dmg, tally)
 			end
 		elseif not s.dungeon and not s.wb and p.world == world then
 			local out = {}
@@ -920,7 +946,7 @@ function H.skill(player, s, p, i, target)
 		if dungeon then
 			dungeon.safeUntil = now + safe
 		elseif inBoss then
-			boss:protect(player, safe)
+			s.wb:protect(player, safe)
 		end
 	end
 	-- на делянке огонь и лужи лежат на земле: блок под ними сломали, значит они уже ниже
@@ -1086,14 +1112,14 @@ function H.awake(player, s)
 	if sc.dungeon then
 		sc.dungeon.safeUntil = math.min(sc.dungeon.safeUntil or 0, math.max(os.clock() + 0.5, sc.short))
 	elseif sc.boss then
-		boss:unprotect(player, math.max(0.5, sc.short - os.clock()))
+		sc.boss:unprotect(player, math.max(0.5, sc.short - os.clock()))
 	end
 end
 function H.leave(player, s)
 	if s.dungeon then
 		s.dungeon:finish(false)
 	elseif s.wb then
-		boss:leave(player)
+		s.wb:leave(player)
 		leaveBoss(player, s)
 	end
 end
@@ -1101,7 +1127,8 @@ end
 -- портал к мировому боссу на площади
 function H.wb(player, s, p)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local portal = boss.hooks.portal
+	local boss = bossAt(p.world)
+	local portal = bossHooks.portal
 	if s.dungeon or s.wb or not root or not current(p) or not portal or (portal.Position - root.Position).Magnitude > 20 then
 		return
 	end
@@ -1109,7 +1136,7 @@ function H.wb(player, s, p)
 		local t = math.max(0, math.ceil(boss.timer - Balance.WB.Lobby))
 		return note(player, string.format("The portal opens in %d:%02d", t // 60, t % 60))
 	end
-	s.wb = true
+	s.wb = boss
 	player:SetAttribute("InBoss", true)
 	teleport(player, boss:entry())
 end
@@ -1383,7 +1410,7 @@ function H.test(player, s, p, what, id)
 			p.best[i] = Config.Layers
 		end
 	elseif what == "boss" then
-		boss:spawnNow(id)
+		bossAt(p.world):spawnNow()
 	elseif what == "loot" then
 		local got = {}
 		for _, t in Treasures.List do
@@ -1423,7 +1450,7 @@ local function onCharacter(player, ch)
 	local s = sessions[player]
 	if s then
 		if s.wb then
-			boss:leave(player)
+			s.wb:leave(player)
 			s.wb, s.down = nil, nil
 			player:SetAttribute("InBoss", false)
 		end
@@ -1507,8 +1534,10 @@ end
 local function onLeave(player)
 	local s = sessions[player]
 	sessions[player], looks[player] = nil, nil
-	boss:leave(player)
 	if s then
+		if s.wb then
+			s.wb:leave(player)
+		end
 		if s.dungeon then
 			s.dungeon:destroy()
 		end
@@ -1537,7 +1566,9 @@ end
 
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
-	boss:step(dt)
+	for _, b in bosses do
+		b:step(dt)
+	end
 	for _, s in sessions do
 		if s.dungeon then
 			s.dungeon:step(dt)
@@ -1565,8 +1596,8 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			if root and s.wb then
 				-- упал с арены в море: обратно на площадь
-				if root.Position.Y < boss.center.Y - 12 then
-					teleport(player, boss:entry())
+				if root.Position.Y < s.wb.center.Y - 12 then
+					teleport(player, s.wb:entry())
 				end
 			elseif root and s.dungeon then
 				-- выпал из арены данжа: обратно ко входу
