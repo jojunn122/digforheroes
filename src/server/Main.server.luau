@@ -169,7 +169,7 @@ local function sendState(player)
 		S2C:FireClient(player, "state", {
 			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
 			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
-			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn, ink = Balance.ink(p.ink),
+			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn, shards = p.shards, ink = Balance.ink(p.ink),
 		})
 	end
 end
@@ -571,6 +571,11 @@ local bossHooks = {
 				give(p, t)
 				table.insert(got, t.id)
 			end
+		end
+		-- осколок мира 2 копится: может выпасть и второй раз
+		if full and def.id == Treasures.Shard.boss and rng:NextNumber() < Balance.WB.Drop then
+			p.shards += 1
+			table.insert(got, "shard")
 		end
 		if #got > 0 then
 			S2C:FireClient(player, "loot", got)
@@ -1143,9 +1148,26 @@ end
 
 function H.equip(player, s, p, id)
 	if type(id) == "string" and p.heroes[id] and not s.dungeon and not s.wb then
+		if id ~= p.equipped then
+			Wills.off(player, s, "wake") -- пробуждён был прошлый герой
+		end
 		p.equipped = id
 		publish(player)
 	end
+end
+
+-- потратить осколок на героя: он пробуждён навсегда
+function H.awaken(player, s, p, id)
+	local e = type(id) == "string" and p.heroes[id]
+	if not e or e.woke or s.dungeon or s.wb then
+		return
+	elseif p.shards < 1 then
+		return note(player, "You need a " .. Treasures.Shard.name, "bad")
+	end
+	p.shards -= 1
+	e.woke = true
+	S2C:FireClient(player, "awaken", id)
+	publish(player)
 end
 
 -- надеть модель героя или вернуть свой скин. У каждого героя свой выбор, на силу не влияет
@@ -1288,7 +1310,7 @@ function H.world(player, s, p, w)
 	s.flyTo = nil
 	s.worldAt = os.clock() + 4
 	p.world = w
-	for _, t in Treasures.Wills do
+	for _, t in Treasures.Buttons do
 		if not Treasures.works(t, w) then
 			Wills.off(player, s, t.id)
 		end
@@ -1418,6 +1440,10 @@ function H.test(player, s, p, what, id)
 				give(p, t)
 				table.insert(got, t.id)
 			end
+		end
+		if p.world == Treasures.Shard.world then
+			p.shards += 1
+			table.insert(got, "shard")
 		end
 		if #got > 0 then
 			S2C:FireClient(player, "loot", got)

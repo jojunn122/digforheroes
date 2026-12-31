@@ -28,7 +28,7 @@ end
 
 -- во сколько раз сильнее удар. dig: по блокам (там ещё работает якорь)
 function Wills.power(s, p, dig)
-	return (Wills.on(s, "iron") and W.iron.all or 1) * (dig and 1 + Treasures.bonus(p, "dig") or 1)
+	return (Wills.on(s, "iron") and W.iron.all or 1) * (Wills.on(s, "wake") and W.wake.all or 1) * (dig and 1 + Treasures.bonus(p, "dig") or 1)
 end
 -- и ещё во сколько раз, если это босс
 function Wills.versus(s, p)
@@ -99,11 +99,14 @@ end
 -- игрок нажал кнопку воли. Возвращает текст, если не вышло
 function Wills.use(player, s, p, id)
 	local t = type(id) == "string" and Treasures.ById[id]
-	if not t or not t.will or not p.loot[id] or not p.worn[id] then
+	if not t or not t.will or not t.hero and not (p.loot[id] and p.worn[id]) then
 		return nil
 	end
 	if not Treasures.works(t, p.world) then
 		return t.name .. " only works in " .. Worlds.List[t.world].name
+	end
+	if not Treasures.ready(p, t) then
+		return "This hero is not awakened yet"
 	end
 	local w, now, at = state(s), os.clock(), o.pos(player)
 	if not at or s.down or now < (s.stun or 0) or now < (w.cd[id] or 0) then
@@ -112,6 +115,9 @@ function Wills.use(player, s, p, id)
 	local n, info = W[id], nil
 	if id == "iron" then
 		w.till.iron = now + n.time
+		info = n.time
+	elseif id == "wake" then
+		w.till.wake = now + n.time
 		info = n.time
 	elseif id == "seer" then
 		w.till.seer, w.left, w.same = now + n.time, n.n, 0

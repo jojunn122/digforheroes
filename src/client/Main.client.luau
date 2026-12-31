@@ -397,7 +397,7 @@ Ui.onSkill = skill
 
 -- воли мировых боссов: Iron, Seer's, King's. Включить можно и посреди скилла, что получилось, решает сервер
 local function will(id)
-	if not state or Ui.busy or watching() or downs[player.UserId] or not (state.worn[id] and state.loot[id]) or not Treasures.works(Treasures.ById[id], state.world) then
+	if not state or Ui.busy or watching() or downs[player.UserId] or not Treasures.ready(state, Treasures.ById[id]) then
 		return
 	end
 	if Ui.willReady(id) then
@@ -406,8 +406,12 @@ local function will(id)
 end
 Ui.onWill = will
 local WILL_KEYS = {}
-for _, t in Treasures.Wills do
-	WILL_KEYS[Enum.KeyCode[t.key]], WILL_KEYS[Enum.KeyCode[t.pad]] = t.id, t.id
+for _, t in Treasures.Buttons do
+	for _, k in { t.key, t.pad } do
+		-- у миров клавиши общие: сработает то, что есть в этом мире
+		WILL_KEYS[k] = WILL_KEYS[k] or {}
+		table.insert(WILL_KEYS[k], t.id)
+	end
 end
 function Ui.onAuto()
 	auto = not auto
@@ -437,8 +441,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true
-	elseif WILL_KEYS[input.KeyCode] then
-		will(WILL_KEYS[input.KeyCode])
+	elseif WILL_KEYS[input.KeyCode.Name] then
+		for _, id in WILL_KEYS[input.KeyCode.Name] do
+			will(id)
+		end
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
@@ -1555,6 +1561,10 @@ function on.foresee(info)
 end
 function on.willCd(id, cd, time)
 	Ui.willCd(id, cd, time)
+end
+-- осколок потрачен: герой пробуждён
+function on.awaken(id)
+	Ui.awakened(id)
 end
 -- выпали сокровища
 function on.loot(list)

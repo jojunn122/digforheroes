@@ -158,7 +158,7 @@ local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnable
 local function icon(parent, sheet, id, pos, box, dark)
 	local col, row
 	if sheet == "loot" then
-		local n = table.find(Treasures.List, Treasures.ById[id]) or 1
+		local n = table.find(Treasures.List, Treasures.ById[id]) or #Treasures.List + 1 -- осколок стоит последним
 		col, row = (n - 1) % 5 + 1, (n - 1) // 5 + 1
 	elseif sheet == "ores" then
 		col, row = Worlds.Ores[id].tier, Worlds.Ores[id].world
@@ -389,7 +389,7 @@ layoutBar(2)
 local WILL = touch and 68 or 76
 local willBar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = touch and UDim2.new(1, -296, 1, -120) or UDim2.new(1, -14, 1, -16), Size = off(WILL * 3 + 12, WILL) })
 local willBtns = {}
-for _, t in Treasures.Wills do
+for _, t in Treasures.Buttons do
 	local b = make("TextButton", { Parent = willBar, Text = "", Size = off(WILL, WILL), BackgroundColor3 = t.color:Lerp(P.bg, 0.72), AutoButtonColor = true, Visible = false }, { corner(16) })
 	local rim = stroke(3, t.color, true)
 	rim.Parent = b
@@ -406,14 +406,14 @@ end
 -- какие воли надеты: кнопки встают в ряд справа налево
 local function willShow()
 	local x = 0
-	for i = #Treasures.Wills, 1, -1 do
-		local t = Treasures.Wills[i]
+	for i = #Treasures.Buttons, 1, -1 do
+		local t = Treasures.Buttons[i]
 		local o = willBtns[t.id]
-		local on = state.worn ~= nil and state.worn[t.id] == true and state.loot[t.id] == true and Treasures.works(t, state.world)
+		local on = state.worn ~= nil and Treasures.ready(state, t)
 		o.btn.Visible = on
 		if on then
 			if not o.pic then
-				o.pic = icon(o.btn, "loot", t.id, off(8, 8), off(WILL - 16, WILL - 16))
+				o.pic = icon(o.btn, "loot", t.hero and "shard" or t.id, off(8, 8), off(WILL - 16, WILL - 16))
 			end
 			o.btn.Position = off((WILL + 6) * 2 - x, 0)
 			x += WILL + 6
@@ -612,7 +612,7 @@ local function drawHeroInfo()
 	local e = state.heroes[picked]
 	local outfit = Treasures.outfit(state)
 	local old = Balance.heroOld(picked, state.world)
-	local sig = picked .. outfit .. state.equipped .. state.world .. "/" .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
+	local sig = picked .. outfit .. state.equipped .. state.world .. "/" .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) .. (e.woke and "w" or "") .. (state.shards or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
 	if sig == infoSig then
 		return
 	end
@@ -633,6 +633,17 @@ local function drawHeroInfo()
 	label(hInfo, "💪 " .. fmt(Balance.power(h.id, e, state.world)), 22, off(144, 94), off(194, 26), hex("FF9A7A"))
 	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e, state.world) * (1 + Treasures.bonus(state, "hp"))), 20, off(144, 120), off(194, 24), P.red)
 	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
+	-- мир 2: осколок пробуждает героя навсегда
+	local V = Treasures.Shard
+	if e.woke then
+		local works = state.world == V.world
+		local c = make("Frame", { Parent = hInfo, Position = off(8, 154), Size = off(132, 28), BackgroundColor3 = V.color:Lerp(P.bg, 0.25) }, { corner(9), stroke(2, V.lit, true) })
+		label(c, works and "◆ AWAKENED" or "◆ ONLY IN WORLD 2", works and 16 or 12, off(0, 2), off(132, 24), V.lit, CENTER)
+	elseif (state.shards or 0) > 0 then
+		button(hInfo, "◆ AWAKEN  x" .. state.shards, V.color, off(8, 152), off(132, 32), 17, function()
+			Ui.askAwaken(h.id)
+		end)
+	end
 	for i, sk in h.skills do
 		if #h.skills > 3 then
 			-- четыре скилла: два столбца по два
@@ -704,7 +715,7 @@ end
 local tBody = panel("loot", "👑 TREASURES", hex("C2142E"))
 local tSig
 local function drawLoot()
-	local sig = state.world .. ":"
+	local sig = state.world .. ":" .. (state.shards or 0) .. ":"
 	for _, t in Treasures.List do
 		sig ..= (state.loot[t.id] and "1" or "0") .. (state.worn[t.id] and "1" or "0")
 	end
@@ -739,7 +750,7 @@ local function drawLoot()
 			label(c, "🎲 " .. odds .. " from " .. Balance.WBById[t.boss].short, 16, off(8, 128), off(254, 34), P.dim, CENTER)
 		end
 	end
-	local wide = math.floor(836 / #Treasures.Gear) - 8 -- карточки вещей на всю ширину окна, сколько бы их ни было
+	local wide = math.floor(836 / (#Treasures.Gear + 1)) - 8 -- карточки вещей и осколка на всю ширину окна, сколько бы их ни было
 	for i, t in Treasures.Gear do
 		local have = state.loot[t.id] == true
 		local on = state.worn[t.id] == true
@@ -749,13 +760,30 @@ local function drawLoot()
 		icon(c, "loot", t.id, off(wide / 2 - 52, 18), off(104, 104), not have)
 		label(c, t.name, 18, off(4, 122), off(wide - 8, 30), have and P.text or P.dim, CENTER)
 		local k = Balance.relicOld(Balance.WBById[t.boss].world, state.world)
-		label(c, t.text .. (k < 1 and "\n" .. math.floor(k * 100 + 0.5) .. "% strength in this world" or ""), 15, off(6, 152), off(wide - 12, 38), k < 1 and P.red or have and P.green or P.dim, CENTER)
+		label(c, t.text .. (k < 1 and "\n" .. math.floor(k * 100 + 0.5) .. "% strength here" or ""), 13, off(4, 150), off(wide - 8, 46), k < 1 and P.red or have and P.green or P.dim, CENTER)
 		if have then
 			wearButton(c, t, off(wide / 2 - 70, 198), off(140, 38))
 		else
 			label(c, "🎲 " .. odds .. "\n" .. boss, 15, off(4, 196), off(wide - 8, 42), P.dim, CENTER)
 		end
 	end
+	-- осколок мира 2: его тратят на героя
+	local t, n = Treasures.Shard, state.shards or 0
+	local c = make("Frame", { Parent = tBody, Position = off(#Treasures.Gear * (wide + 8), 186), Size = off(wide, 246), BackgroundColor3 = P.card:Lerp(t.color, n > 0 and 0.34 or 0.12) }, { corner(14), stroke(n > 0 and 5 or 3, n > 0 and t.lit or t.color, true) })
+	label(c, "WORLD 2", 13, off(0, 4), off(wide, 18), P.dim, CENTER)
+	icon(c, "loot", t.id, off(wide / 2 - 52, 18), off(104, 104), n == 0)
+	if n > 0 then
+		label(c, "x" .. n, 26, off(wide - 64, 88), off(56, 30), P.yellow, CENTER)
+	end
+	label(c, t.name, 18, off(4, 122), off(wide - 8, 30), n > 0 and t.lit or P.dim, CENTER)
+	label(c, "Awakens one hero forever\n🎲 " .. odds .. " " .. Balance.WBById[t.boss].short, 14, off(4, 152), off(wide - 8, 40), n > 0 and P.text or P.dim, CENTER)
+	local use = button(c, "", t.color, off(wide / 2 - 70, 198), off(140, 38), 17, function()
+		if (state.shards or 0) > 0 then
+			Ui.toggle("heroes")
+			Ui.toast("Pick a hero and press AWAKEN", t.lit)
+		end
+	end)
+	setBtn(use, "CHOOSE HERO", t.color, n > 0)
 end
 
 -- КУЗНИЦА
@@ -1367,7 +1395,7 @@ function Ui.treasure(list, done)
 	label(stage, "NEW TREASURE!", 34, off(0, 4), off(700, 48), P.text, CENTER)
 	label(stage, t.name:upper(), 56, off(0, 390), off(700, 62), t.lit or t.color:Lerp(P.text, 0.35), CENTER)
 	label(stage, t.text, 22, off(60, 452), off(580, 54), P.text, CENTER)
-	label(stage, t.will and (touch and "Its button is above your skills" or "Press " .. t.key .. " to use it") or "See it on your hero. Change it in Treasures", 18, off(0, 502), off(700, 24), P.dim, CENTER)
+	label(stage, t.id == "shard" and "Open HEROES, pick one and press AWAKEN" or t.will and (touch and "Its button is above your skills" or "Press " .. t.key .. " to use it") or "See it on your hero. Change it in Treasures", 18, off(0, 502), off(700, 24), P.dim, CENTER)
 	button(stage, #list > 1 and "NEXT" or "AWESOME", P.green, off(220, 532), off(260, 60), 28, function()
 		overlay.Visible = false
 		Ui.busy = false
@@ -1380,6 +1408,41 @@ function Ui.treasure(list, done)
 		end
 	end)
 	return nil
+end
+
+-- осколок один, а героев много: переспрашиваем
+function Ui.askAwaken(id)
+	local h, t = Heroes.ById[id], Treasures.Shard
+	Ui.busy = true
+	Ui.toggle(nil)
+	overlay.Visible = true
+	clear(stage)
+	for _, r in rays:GetChildren() do
+		r.BackgroundColor3 = t.color
+	end
+	local function close()
+		overlay.Visible = false
+		Ui.busy = false
+		clear(stage)
+	end
+	label(stage, "AWAKEN " .. h.id:upper() .. "?", 46, off(0, 4), off(700, 60), t.lit, CENTER)
+	portrait(stage, h.id, off(120, 84), off(230, 300), { live = true })
+	icon(stage, "loot", "shard", off(370, 124), off(220, 220))
+	label(stage, t.text, 21, off(60, 398), off(580, 60), P.text, CENTER)
+	label(stage, "Uses 1 of your " .. (state.shards or 0) .. " shards. It can't be taken back", 17, off(0, 462), off(700, 26), P.dim, CENTER)
+	button(stage, "AWAKEN", t.color, off(120, 512), off(220, 62), 28, function()
+		close()
+		send("awaken", id)
+	end)
+	button(stage, "NOT NOW", P.card2, off(360, 512), off(220, 62), 24, function()
+		close()
+		Ui.toggle("heroes")
+	end)
+end
+function Ui.awakened(id)
+	local key = touch and "Its button is above your skills" or "Press " .. Treasures.Awake.key .. " to unleash it"
+	Fx.sound("win")
+	Ui.reveal(id, "HERO AWAKENED!", key .. ". Works in " .. Worlds.List[Treasures.Shard.world].name, "AWESOME")
 end
 
 -- первый призыв

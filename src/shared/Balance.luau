@@ -236,10 +236,17 @@ function B.bonus(entry, slot, world)
 	return relic and relic.bonus / 100 * B.relicOld(relic.world, world) or 0
 end
 
+-- ПРОБУЖДЕНИЕ, механика мира 2 (слово владельца, 2026-12-31): с мирового босса падает осколок (Treasures.Shard), его тратят на героя, и герой пробуждён навсегда (entry.woke).
+-- power, hp: насколько он сильнее всегда, только в мире world. Своя кнопка (Balance.Wills.wake) усиливает ещё, ненадолго
+B.Awake = { world = 2, power = 1.3, hp = 1.3 }
+function B.awake(entry, world, kind)
+	return entry.woke and world == B.Awake.world and B.Awake[kind] or 1
+end
+
 B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
 function B.power(id, entry, world)
 	local base = Heroes.rarity(id).base
-	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk", world)) * B.heroOld(id, world)
+	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk", world)) * B.heroOld(id, world) * B.awake(entry, world, "power")
 end
 
 function B.skillDamage(id, entry, i, world)
@@ -266,7 +273,7 @@ function B.digDamage(id, entry, i, world)
 end
 
 function B.maxHp(id, entry, world)
-	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp", world)) * B.heroOld(id, world, "hp"))
+	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp", world)) * B.heroOld(id, world, "hp") * B.awake(entry, world, "hp"))
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
@@ -395,6 +402,7 @@ B.Wills = {
 	-- n ударов проходят мимо, и каждый раз героя рывком уносит в ближайшее безопасное место: blink это на сколько стадов пробуем,
 	-- ahead: каких ударов оно должно избежать, секунд вперёд. look: за сколько секунд до начала виден следующий удар босса
 	seer = { time = 20, cd = 60, n = 10, look = 1.6, blink = { 10, 15, 21, 28, 38, 50, 64 }, ahead = 1.4 },
+	wake = { time = 20, cd = 60, all = 1.6 }, -- мир 2: пробуждение героя (Balance.Awake), урон рукой и скиллами
 	king = { cd = 60, blocks = 10, r = 10, stun = 5, rest = 20 }, -- ломает до blocks видимых блоков не дальше r, вокруг все замирают на stun секунд, и мировой босс тоже. rest: столько секунд после этого мировой босс не поддаётся, иначе толпа держала бы его вечно
 }
 

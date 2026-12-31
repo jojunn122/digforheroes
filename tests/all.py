@@ -18,7 +18,7 @@ T = [
     "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",
     *(f"intro {h}" for h in HEROES), "TOUCH=1 intro Brannok", "TOUCH=1 intro Hodrek", "NOMESH=1 intro Skarn", "NOMESH=1 intro Rukko", "NOMESH=1 intro Brannok", "NOMESH=1 intro Selka",
     "outline", "wills ink", "TOUCH=1 wills ink", "NOMESH=1 wills ink", "wills seer", "wills look", "TOUCH=1 wills look", "NOMESH=1 wills look", "treasures solo", "treasures raid", "TOUCH=1 treasures raid", "NOMESH=1 treasures raid",
-    "worlds", "map", "TOUCH=1 map", "NOMESH=1 map", "NOMESH=1 TOUCH=1 map", "haunt", "TOUCH=1 haunt", "NOMESH=1 haunt",
+    "worlds", "awaken", "TOUCH=1 awaken", "NOMESH=1 awaken", "map", "TOUCH=1 map", "NOMESH=1 map", "NOMESH=1 TOUCH=1 map", "haunt", "TOUCH=1 haunt", "NOMESH=1 haunt",
 ]
 T = [f"crew {h}" for h in HEROES if h != "Hodrek"] + T  # самый долгий тест, поэтому по герою на ядро и первым
 args = sys.argv[1:]

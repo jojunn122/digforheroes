@@ -34,6 +34,8 @@ local function template()
 		deep = Config.Layers,
 		-- сокровища мировых боссов (Treasures): loot[id] = есть, worn[id] = надето
 		loot = {}, worn = {},
+		-- shards: осколки с босса мира 2, один пробуждает героя (heroes[id].woke)
+		shards = 0,
 		-- ink: цвет обводки Iron Will, шесть hex-знаков. Меняет мастер чернил
 		ink = Balance.Wills.iron.color,
 	}

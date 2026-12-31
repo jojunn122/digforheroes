@@ -34,6 +34,27 @@ for _, list in { T.Wills, T.Gear } do
 	end
 end
 
+-- МИР 2: осколок падает с Morthul (тот же шанс Drop, копится: profile.shards). Один осколок пробуждает одного героя навсегда (Balance.Awake), и у героя появляется кнопка Awaken.
+-- В List их нет: осколок это не вещь, а счёт, и надеть его нельзя
+local A = Balance.Awake
+T.Shard = { id = "shard", boss = "colossus", world = A.world, name = "Voidheart Shard", color = hex("5B2BD6"), lit = hex("CDB8FF"),
+	text = "Fuse it with a hero to awaken them forever: +" .. math.floor((A.power - 1) * 100 + 0.5) .. "% power and health in world 2, and a new button: AWAKEN" }
+T.Awake = { id = "wake", will = true, hero = true, world = A.world, boss = "colossus", name = "Awaken", key = "Z", pad = "DPadLeft", color = hex("6A35E8"), lit = hex("CDB8FF"),
+	text = "x" .. W.wake.all .. " damage for " .. W.wake.time .. " s" }
+T.ById.shard, T.ById.wake = T.Shard, T.Awake
+-- всё, у чего есть своя кнопка у скиллов
+T.Buttons = { T.Wills[1], T.Wills[2], T.Wills[3], T.Awake }
+-- есть ли у игрока эта кнопка. p: профиль или то, что от него видит клиент
+function T.ready(p, t)
+	if not T.works(t, p.world) then
+		return false
+	elseif t.hero then
+		local e = p.heroes and p.heroes[p.equipped]
+		return e ~= nil and e.woke == true
+	end
+	return p.loot ~= nil and p.loot[t.id] == true and p.worn[t.id] == true
+end
+
 -- что может выпасть с босса id
 function T.from(id)
 	local out = {}

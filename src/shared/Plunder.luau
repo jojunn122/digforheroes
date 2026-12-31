@@ -207,5 +207,59 @@ return function(spike)
 		b.ball(0, 0, 0.78, 0.56, WHITE, M.Neon)
 	end
 
+	---------------------------------------------------------------------------
+	-- МИР 2: осколок сердца пустоты. Половина тёмного гранёного шара, внутри белый жар, из скола торчат кристаллы, вокруг треснувший обод и осколки на весу
+	function Sign.shard(b)
+		local void, deep, mid, lit, core = hex("150A33"), hex("2E1470"), hex("6A35E8"), hex("B79CFF"), hex("F6F0FF")
+		b.ring(0, 0, -0.5, 2.35, 30, 0.13, 0.14, lit, M.Neon, 0.25, 0.2, 0.5, 5.1)
+		b.ring(0, 0, -0.56, 2.35, 30, 0.3, 0.12, deep, nil, 0.25, 0.2, 0.5, 5.1)
+		-- шар: скорлупа снизу и слева, гранями
+		b.put("ball", V3(3.0, 3.0, 2.5), CF(-0.12, -0.24, -0.2), void, M.Glass)
+		for i = 0, 6 do
+			local a = 2.1 + i * 0.52
+			b.put("box", V3(1.0, 1.0, 0.5), CF(math.cos(a) * 1.04 - 0.1, math.sin(a) * 1.04 - 0.2, 0.5) * ANG(-math.sin(a) * 0.62, math.cos(a) * 0.62, a), i % 2 == 0 and deep or void:Lerp(mid, 0.3), M.Glass)
+			b.put("box", V3(0.07, 0.98, 0.09), CF(math.cos(a + 0.26) * 1.12 - 0.1, math.sin(a + 0.26) * 1.12 - 0.2, 0.76) * ANG(-math.sin(a) * 0.62, math.cos(a) * 0.62, a - 1.25), lit, M.Neon)
+		end
+		-- жар внутри
+		b.put("ball", V3(1.62, 1.62, 0.9), CF(0.06, 0.02, 0.62), mid, M.Neon)
+		b.put("ball", V3(1.02, 1.02, 0.7), CF(0.08, 0.05, 0.86), lit, M.Neon)
+		b.put("ball", V3(0.54, 0.54, 0.6), CF(0.09, 0.07, 1.02), core, M.Neon)
+		for i = 0, 3 do
+			spike(b, CF(0.09, 0.07, 1.32) * ANG(0, 0, i * PI / 2 + 0.35), 0.14, i % 2 == 0 and 1.15 or 0.7, 0.08, core, M.Neon)
+		end
+		-- кристаллы из скола: вверх и вправо
+		for i, q in { { 0.42, 0.62, -0.42, 2.0, 0.42 }, { 0.98, 0.36, -0.95, 1.7, 0.36 }, { -0.12, 0.88, 0.02, 1.65, 0.34 }, { 1.12, -0.3, -1.5, 1.25, 0.3 }, { -0.72, 0.78, 0.5, 1.1, 0.26 } } do
+			local at = CF(q[1], q[2], 0.3 + 0.06 * i) * ANG(0.14, 0, q[3])
+			spike(b, at, q[5], q[4], 0.34, i % 2 == 0 and mid or hex("8452FF"), M.Glass)
+			spike(b, at * CF(0, 0.05, 0.12), q[5] * 0.42, q[4] * 0.86, 0.2, lit, M.Neon)
+		end
+		-- осколки на весу
+		for i, q in { { 1.95, 1.55, 0.8, 0.5 }, { 2.15, 0.45, 1.9, 0.36 }, { -1.55, 1.75, -0.4, 0.4 }, { 0.62, 2.62, 0.2, 0.34 }, { -2.2, -0.2, 1.1, 0.32 }, { 1.7, -1.7, 2.5, 0.4 } } do
+			local at = CF(q[1], q[2], 0.2 + 0.1 * (i % 3)) * ANG(0, 0, q[3])
+			spike(b, at, q[4] * 0.42, q[4], 0.16, i % 2 == 0 and lit or mid, i % 2 == 0 and M.Neon or M.Glass)
+			spike(b, at * ANG(0, 0, PI), q[4] * 0.42, q[4] * 0.7, 0.16, i % 2 == 0 and lit or mid, i % 2 == 0 and M.Neon or M.Glass)
+		end
+	end
+	-- маска пробуждения: ложится на пол-лица, пока действует Awaken (client/Awaken). Лицо это -Z
+	Worn.wake = { tHead = function(b)
+		local bone, shade, dark, lit = hex("F4F0FA"), hex("BDB2D6"), hex("120A24"), hex("9A6BFF")
+		local FACE = CF(0, 0.02, -0.66)
+		b.put("box", V3(0.62, 0.5, 0.16), FACE * CF(-0.33, 0.36, 0.02) * ANG(-0.16, 0.3, 0.06), bone)
+		b.put("box", V3(0.34, 0.62, 0.16), FACE * CF(-0.56, 0.0, 0.08) * ANG(0, 0.62, 0.04), bone)
+		b.put("box", V3(0.56, 0.3, 0.16), FACE * CF(-0.32, -0.3, 0.02) * ANG(0.14, 0.34, -0.1), bone)
+		b.put("box", V3(0.14, 0.62, 0.16), FACE * CF(-0.05, 0.1, -0.04) * ANG(0, 0, 0.05), shade)
+		b.put("box", V3(0.44, 0.3, 0.08), FACE * CF(-0.32, 0.06, 0.0) * ANG(0, 0.3, 0.12), dark)
+		b.put("ball", V3(0.17, 0.17, 0.12), FACE * CF(-0.31, 0.06, -0.06), lit, M.Neon)
+		for i = 0, 3 do
+			spike(b, FACE * CF(-0.12 - i * 0.13, -0.44, -0.03 + i * 0.03) * ANG(0, 0.1 * i, PI), 0.06, 0.2, 0.08, bone)
+		end
+		for i, q in { { -0.2, 0.42, 0.9, 0.16 }, { -0.46, 0.4, 0.62, 0.13 } } do
+			spike(b, FACE * CF(q[1], q[2], 0.06) * ANG(0.42, 0, 0.16 * i), q[4], q[3], 0.2, bone)
+		end
+		for i, q in { { -0.42, 0.36, 0.5, -0.5 }, { -0.5, -0.12, 0.42, 0.35 } } do
+			b.put("box", V3(0.05, q[3], 0.05), FACE * CF(q[1], q[2], i == 1 and -0.08 or 0.0) * ANG(0, 0.3 * i, q[4]), lit, M.Neon)
+		end
+	end }
+
 	return Worn, Sign
 end

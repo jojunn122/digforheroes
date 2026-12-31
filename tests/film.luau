@@ -854,7 +854,7 @@ elseif WHAT == "charm" then
 		cam.CFrame = CF.lookAt(V3.new(-15, 1010, 6), V3.new(2, 1002, -4))
 	end)
 elseif WHAT == "will" then
-	-- воля: EV=iron|seer|king|both|dodge|help. KING=mine: ломает блоки, KING=boss: среди врагов сильный, иначе только солдаты. EYE=far|side|front|near
+	-- воля: EV=iron|seer|king|both|dodge|help|wake (wake: пробуждение героя в мире 2). KING=mine: ломает блоки, KING=boss: среди врагов сильный, иначе только солдаты. EYE=far|side|front|near
 	-- both: Iron Will и сразу King's Will, потом удары
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0); root.Parent = ws
 	local ev, done = process.env.EV or "iron", {}
@@ -920,8 +920,11 @@ elseif WHAT == "ui" then
 	for i, o in W.List[2].ores do ores[o.id] = ({ 120, 14, 3, 1, 0 })[i] end
 	for i, h in Heroes.List do heroes[h.id] = { l = 12 + i, s = i % 4, r = { atk = R.List[2].id, hp = R.List[3] and R.List[3].id }, sig = i % 3 == 0 and 0 or i % 3 } end
 	heroes[HERO].sig = tonumber(process.env.SIG or 2)
-	Ui.setState({ coins = 48200, ores = ores, relics = {}, heroes = heroes, equipped = HERO, rolled = true, world = 1, unlocked = 2, best = { 100, 12 }, cleared = 7, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {}, loot = HAVE, worn = ON, ink = process.env.COLOR or E.req(S.Balance).Wills.iron.color })
+	Ui.setState({ coins = 48200, ores = ores, relics = {}, heroes = heroes, equipped = HERO, rolled = true, world = tonumber(process.env.WORLD) or 1, shards = tonumber(process.env.SHARDS) or 0, unlocked = 2, best = { 100, 12 }, cleared = 7, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {}, loot = HAVE, worn = ON, ink = process.env.COLOR or E.req(S.Balance).Wills.iron.color })
 	Ui.setDepth(37)
+	-- WORLD=2 SHARDS=1: осколок мира 2, WOKE=1: герой уже пробуждён, EYE=awaken: вопрос перед пробуждением
+	if process.env.WOKE then heroes[HERO].woke = true end
+	if EYE == "awaken" then Ui.askAwaken(HERO) end
 	if EYE == "found" then Ui.treasure({ (next(HAVE)) }) elseif EYE == "down" then
 		-- бой с мировым боссом: выбили, помощник рядом
 		Ui.dungeon(true); Ui.dungeonHp(0, 480); Ui.dungeonWave({ text = "PHASE 2 / 3" }); Ui.bossBar("MORROW, THE CRIMSON KING", 41200, 90000, C3.fromHex("E3263F")); Ui.fallen(18, 0.4, tonumber(process.env.HELP or 0))
@@ -930,7 +933,7 @@ elseif WHAT == "ui" then
 		Kit.load("MapInkMesh", E.req(S.MapInkMesh))
 		for _, k in Kit.kits.MapInkMesh or {} do Props.models[k.joint] = k end
 		Ui.toggle("ink")
-	elseif EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) else
+	elseif EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) elseif EYE ~= "awaken" then
 		if HAVE.iron then Ui.willCd("iron", 45, 12); Ui.willCd("seer", 60, 20); Ui.willLeft("seer", 7) end
 		for i, o in W.List[1].ores do if i < 5 then Ui.loot(o.id, o.name, o.color:Lerp(C3.new(1, 1, 1), 0.55), 5 - i) end end
 		Ui.charm("count", 4); Ui.charm("verse", 3)
@@ -977,6 +980,8 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 		if WHAT == "loot" then
 			-- сокровища мировых боссов: знаки воль и вещи
 			for _, t in E.req(S.Treasures).List do table.insert(list, t) end
+			table.insert(list, E.req(S.Treasures).Shard)
+			if process.env.ONLY then list = { E.req(S.Treasures).ById[process.env.ONLY] }; cols = 1 end -- ONLY=shard: одна вещь крупно
 		elseif WHAT == "gear" then
 			-- обычные реликвии: ряд это вид (как в Relics.Slots), столбик это мир
 			local R = E.req(S.Relics)
