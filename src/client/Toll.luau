@@ -427,7 +427,8 @@ return function(Fx, part, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- AFTERGLOW. Проскочил, стоит спиной к следу. По дороге висят алые нити и его силуэты. Щёлк: взмахи вспыхивают один за другим, за спиной ложится крест
+	-- AFTERGLOW, по ролику владельца (2026-12-31). На мече вспыхнула энергия, герой сжался и копит её у бока. Рванул вперёд с заряженным мечом. Встал, всё погасло на миг,
+	-- и один широкий взмах вокруг себя: чёрная окантовка, мир вспыхнул красным, перед ним рвётся белый полумесяц. На земле остаётся чёрный след
 	function READY.breath(c, shapes, wind, heroId, focus)
 		local rig = c.rig
 		-- воздух замирает: кольцо у ног сжимается, песок полосами ползёт к нему
@@ -442,13 +443,29 @@ return function(Fx, part, lib)
 		end
 		heave(c, wind, 11, 10, 4.5, 1.9)
 		stomp(c, wind * S.TollStomp.breath, focus)
-		wield(c, wind * 0.25, wind + S.HushT + 0.4, function(t)
-			return 6 + 4 * ss(wind + S.HushT - 0.12, wind + S.HushT, t)
+		local HIT = wind + S.HushT
+		wield(c, HIT - 0.05, HIT + 0.4, function(t)
+			return 5 + 5 * ss(HIT - 0.05, HIT + 0.03, t)
 		end)
-		Dusk.spark(function()
-			return alive(rig) and mouth(rig, 3.9) or nil
-		end, 4.4, wind + 0.06, { hold = wind - 0.05 })
-		Scar.shock(c.feet, 13, 3, { life = wind * 0.6, wait = wind * 0.36, high = 0.8, dir = -1 })
+		-- сначала энергия горит на вытянутом мече, потом он прячет её у бока и проносит через весь рывок
+		local coil = wind * S.TollStomp.breath
+		Scar.blaze(function(i)
+			if not alive(rig) then
+				return nil
+			end
+			return mouth(rig, 1.4 + 0.8 * i), mouth(rig, 4) - mouth(rig, 1)
+		end, 2.2, wind * 0.08, coil + 0.06)
+		Scar.blaze(function(i, t)
+			if not alive(rig) then
+				return nil
+			end
+			return mouth(rig, 0.2 + 0.55 * i) + round(t * 9 + i * 1.6) * 0.5, mouth(rig, 4) - mouth(rig, 1)
+		end, 3.4, coil, HIT - 0.07)
+		-- пока копит, от ног по земле бегут кольца
+		for i = 0, 2 do
+			Scar.shock(c.feet, 1.5, 7 + 2 * i, { life = 0.34, wait = coil + (wind - coil) * 0.3 * i, high = 0.6 })
+		end
+		Scar.shock(c.feet, 13, 3, { life = wind * 0.6, wait = wind * 0.3, high = 0.8, dir = -1 })
 		if focus then
 			Cine.night(0.66, wind + S.HushT + 1.5, NIGHT)
 			Cine.hold(-9, wind)
@@ -476,7 +493,7 @@ return function(Fx, part, lib)
 		for i = -2, 2 do
 			Scar.wisp(foot + V(0, 0.8, 0), ANG(0, i * 0.34, 0) * flatDir(d) * -rng:NextNumber(20, 32) + V(0, 3, 0), 2.4, 0.6)
 		end
-		-- ТИШИНА: за героем висит одна тонкая белая черта, её оставил клинок. Песчинки застыли в воздухе. Перед ударом она дрожит и раскаляется
+		-- за рывком тянется алый след заряженного меча и тает раньше удара. Песчинки застыли в воздухе
 		local function path()
 			if not rig or not alive(rig) then
 				return s.b
@@ -486,7 +503,7 @@ return function(Fx, part, lib)
 		end
 		local fr = look(Vector3.zero, d)
 		local a0, b0 = from, nil
-		local all, grains, info = { Light.line("solid", { bright = 1.8 }), Light.line("glow", { bright = 1.3 }) }, {}, {}
+		local all, grains, info = { Light.line("solid", { bright = 1.6 }), Light.line("glow", { bright = 1.4 }) }, {}, {}
 		for i = 1, few(14) do
 			grains[i] = hold("cobble" .. i % 3 + 1, i % 4 == 0 and RED or SAND, i % 4 == 0 and NEON or SMOOTH)
 			info[i] = { u = (i + rng:NextNumber(-0.4, 0.4)) / few(14), o = fr * V(rng:NextNumber(-1, 1) * R * 0.75, rng:NextNumber(-0.7, 0.9) * R * 0.7, 0), z = rng:NextNumber(0.2, 0.5), w = rng:NextUnitVector() }
@@ -495,18 +512,14 @@ return function(Fx, part, lib)
 		Forms.act(q + 0.55, all, function(t)
 			b0 = t < q and path() or b0 or path()
 			local len = (b0 - a0).Magnitude
-			local tense = ss(q - 0.2, q, t)
-			local open = ss(q, q + 0.3, t) -- черта разошлась: дальше светит сам раскол
-			local w = (0.16 + 0.5 * tense) * (1 - open)
-			local shake = fr.UpVector * 0.12 * tense * math.sin(t * 110)
-			-- у самой камеры черту не рисуем
-			local near = a0:Lerp(b0, math.clamp(1 - ((eye() - b0).Magnitude - 9) / math.max(1, len), 0, 0.7))
-			Light.put(all[1], near + shake, b0 - shake, w * 0.3, w, CREAM, 0.05 + open)
-			Light.put(all[2], near, b0, 1.6 + 3 * tense, 2.4 + 4 * tense, RED, math.min(1, 0.55 - 0.3 * tense + open))
+			local gone = ss(run, q * 0.95, t)
+			local near = a0:Lerp(b0, math.max(gone * 0.9, math.clamp(1 - ((eye() - b0).Magnitude - 9) / math.max(1, len), 0, 0.7)))
+			Light.put(all[1], near, b0, 0.05, 0.8 * (1 - gone), CREAM, 0.6, 0.05 + 0.95 * gone)
+			Light.put(all[2], near, b0, 1, 5 * (1 - 0.6 * gone), RED, 0.9, 0.3 + 0.7 * gone)
 			for i, h in ipairs(grains) do
 				local e = info[i]
 				local seen = ss(e.u * run, e.u * run + 0.05, t)
-				local u = math.max(0, t - q - e.u * 0.05)
+				local u = math.max(0, t - q - (1 - e.u) * 0.08)
 				local out = e.o.Magnitude > 0.05 and e.o.Unit or UP
 				local p = a0 + d * len * e.u + e.o + out * 30 * u * math.exp(-u * 2) + V(0, u > 0 and 6 * u - 34 * u * u or 0, 0)
 				local z = e.z * seen * (1 - ss(0.3, 0.52, u)) + 0.001
@@ -514,82 +527,59 @@ return function(Fx, part, lib)
 			end
 		end)
 		boom(from, 0.5, focus)
-		-- чем ближе удар, тем чаще по нитям скачут молнии
-		Dusk.arcs(q, 3, function(i, t)
-			if t < run or not b0 or rng:NextNumber() > 0.35 + t / q then
-				return nil
-			end
-			local len, u = (b0 - a0).Magnitude, rng:NextNumber(0.1, 0.75)
-			local p = a0 + d * len * u
-			return (eye() - p).Magnitude > 16 and p + rng:NextUnitVector() * R * 0.3 or nil, p + d * len * 0.2 + rng:NextUnitVector() * R * 0.6
-		end, { gap = 0.07, w = 0.9 })
-		-- УДАР: по дороге от начала до героя вспыхивают взмахи, за ним ложится огромный крест
+		-- ВЗМАХ
 		when(q, function()
 			local b = path()
 			local len = (b - a0).Magnitude
 			local B = shapes[#shapes].r
-			local away = -flatDir(eye() - b)
-			local right = V(-away.Z, 0, away.X)
 			local g = ground(b + V(0, 1, 0))
-			local side = V(-flatDir(d).Z, 0, flatDir(d).X)
+			local f = steep and c and c.dir or flatDir(d)
+			local side = V(-f.Z, 0, f.X)
+			local foot = under(rig, g)
+			local k = rig and rig.scale or 1
+			-- мир на миг красный, потом цвет плавно уходит в ночь
 			if focus then
-				Cine.hold(9, 0.9)
+				Cine.hold(10, 0.8)
+				Forms.act(0.34, {}, function(t)
+					Cine.night(0.66, 1, NIGHT:Lerp(hex("E8707C"), ss(0, 0.04, t) * (1 - ss(0.05, 0.32, t)) * 0.8))
+				end)
 			end
-			-- ЧЕРТА РАСКРЫЛАСЬ: вдоль всей дороги из земли бьёт свет
+			Scar.sweep(function()
+				return foot() + V(0, 2.7 * k, 0)
+			end, f, B * 0.98, 0.62, { tilt = 0.12 })
+			-- перед ним рвётся полумесяц. Бьёт под себя: кольцом вокруг
+			Scar.rend(foot, f, B * (steep and 0.6 or 0.86), steep and TAU * 0.94 or 2.5, steep and 4 or 11, 0.82, { wait = 0.07, band = not steep })
+			Scar.soot(foot, f, B * 0.8, 1.9)
+			-- тот же взмах догоняет дорогу рывка: земля вдоль неё раскрывается и выворачивает глыбы
 			if not steep then
-				Scar.wall(ground(a0 + V(0, 1, 0)), g - flatDir(d) * 4, R * 1.1, 0.8, { wide = 2.4, run = 0.08 })
-			end
-			-- РАЗРЕЗЫ поперёк дороги, один за другим от начала к герою, каждый под своим углом
-			local chain = LOW and 3 or 5
-			for i = 1, chain do
-				local u = (i - 0.6) / chain
-				local p = a0 + d * len * u + V(0, steep and 0 or 1.5, 0)
-				if (eye() - p).Magnitude > R * 1.3 + 7 and (p - b).Magnitude > R * 1.2 then
-					Scar.cut(look(p, d) * ANG(0.15, 0, ({ 0.8, -0.7, 2.5, -2.4, 0.5 })[i]), R * 1.7, 0.45, { wait = 0.035 * (i - 1) })
-				end
-			end
-			-- по краям дороги выворачивает глыбы, волной от начала к герою
-			if not steep then
+				Scar.wall(g - f * 4, ground(a0 + V(0, 1, 0)), R * 0.9, 0.7, { wide = 2, run = 0.12, wait = 0.05 })
 				for i = 1, LOW and 3 or 6 do
 					local spot = ground(a0 + d * len * (i - 0.3) / (LOW and 3 or 6))
 					local color, mat = kit.stuff(spot)
-					for _, k in { -1, 1 } do
-						boulder(spot + side * k * R * rng:NextNumber(0.8, 1), side * k, rng:NextNumber(3.4, 5.4), 0.5, color, mat, 0.016 * i)
+					for _, sgn in { -1, 1 } do
+						boulder(spot + side * sgn * R * rng:NextNumber(0.8, 1), side * sgn, rng:NextNumber(3.4, 5.4), 0.5, color, mat, 0.1 - 0.012 * i)
 					end
 				end
 			end
-			-- ГЛАВНЫЕ РАЗРЕЗЫ за спиной: четыре огромных, по очереди и в разные стороны, под ними земля рассечена крестом. Герой стоит перед ними, спиной к удару
-			local heart = V(b.X, g.Y, b.Z) + away * B * (steep and 0.95 or 0.8) + V(0, B * 0.62, 0)
-			local face = look(heart, away + V(0, steep and -0.35 or -0.1, 0))
-			for i, e in LOW and { 0.7, -0.65, 0.05 } or { 0.7, -0.65, 0.08, 1.2, -1.15, 0.35 } do
-				Scar.cut(face * CF(0, 0, -1.4 * i) * ANG(0, 0, e) * CF(0, rng:NextNumber(-0.2, 0.2) * B, 0), B * ({ 1.7, 1.7, 1.9, 1.4, 1.4, 1.6 })[i], 0.6, { wait = 0.05 * (i - 1), fly = away * 6, hold = 0.35 })
-			end
-			for i, e in { 0.75, -0.75 } do
-				local way = ANG(0, e, 0) * away
-				local root = V(heart.X, g.Y, heart.Z)
-				Scar.wall(root - way * B * (steep and 0.3 or 0.8), root + way * B, B * 0.7, 0.85, { wide = 2.4, wait = 0.1 + 0.06 * i, run = 0.1 })
-			end
-			strike(heart, g, 6, B * 1.05, { w = 1, life = 0.4, wait = 0.06, clear = true })
-			when(0.04, function()
+			when(0.07, function()
 				local turn = rng:NextNumber(0, 6)
-				Scar.ember(g, B * 1.1, 1.7, turn)
+				Scar.ember(foot, B * 1.05, 1.5, turn)
 				roll(g, rig, { rows = 6, high = 8.5, life = 1.1 })
 				Scar.dust(g, 5, B * 1.7, 5.5, { life = 1, tilt = 0.18 })
-				Scar.shock(g, 4, B * 1.2, { life = 0.6 })
-				Dusk.tiles(g, B * 1.1, { turn = turn, lift = steep and 4 or 9, hang = 0.28, wait = 0.06, out = 5, hero = rig and alive(rig) and g or nil })
+				Scar.shock(g, 5, B * 1.35, { life = 0.6 })
+				strike(g + f * B * 0.7 + V(0, 3, 0), g + f * B * 0.4, 5, B * 0.9, { w = 1, life = 0.36, clear = true })
+				Dusk.tiles(g, B * 1.1, { turn = turn, lift = steep and 4 or 9, hang = 0.28, out = 5, hero = rig and alive(rig) and g or nil })
 				local color, mat = kit.stuff(g)
-				Swell.rocks(g + V(0, 0.4, 0) + away * 4, color, mat, { n = few(20), r = 5, speed = 52, size = 2.9, slab = 0.35, open = true })
+				Swell.rocks(g + V(0, 0.4, 0) + f * 5, color, mat, { n = few(20), r = 5, speed = 52, size = 2.9, slab = 0.35, open = true })
+				-- белые искры разлетаются далеко вперёд и ещё светятся, когда всё погасло
+				for i = 1, few(18) do
+					local o = (f * rng:NextNumber(0.5, 1.2) + side * rng:NextNumber(-1, 1) + UP * rng:NextNumber(0.1, 0.6)).Unit
+					grit(foot() + f * B * 0.7 + V(0, 2.5, 0), o * rng:NextNumber(18, 58), rng:NextNumber(0.35, 0.7), rng:NextNumber(0.5, 1), true)
+				end
+				boom(g + f * B * 0.6, 1.9, focus)
 			end)
-			if rig and alive(rig) then
-				Light.flare(function()
-					return alive(rig) and mouth(rig, 2.4) or b
-				end, 7, RED, 0.24)
-			end
-			for i = 1, few(14) do
-				grit(heart, (rng:NextUnitVector() + away * 0.4 + UP * 0.4) * rng:NextNumber(28, 60), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.35, 0.6), true)
-			end
-			Fx.heroSound(heroId, "h2", (a0 + b) / 2)
-			boom((a0 + b) / 2, 1.7, focus)
+			Fx.heroSound(heroId, "h2", b)
+			boom(b, 0.9, focus)
 		end)
 	end
 

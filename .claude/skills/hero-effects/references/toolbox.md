@@ -105,6 +105,8 @@
 
 - `cut(cf, r, life, { wait, fly, wide, bend, flip })` тонкий разрез вдоль X у `cf`, `r` половина длины.
 - `wall(a, b, high, life, { wide, wait, rise, run, hold, rays })` из раскола от `a` до `b` бьёт свет. Вместо `a` можно функцию, которая вернёт оба места.
+- `blaze(at(i, t), size, from, till)` рваная энергия на оружии, пока герой копит. `sweep(at(), f, r, life, { tilt })` взмах вокруг себя с чёрной окантовкой, тяжёлая часть кончается в сторону `f`.
+- `rend(g(), f, r, span, size, life, { wait, band })` толстый полумесяц энергии, который рвётся на куски. `soot(место или функция, f, r, life)` чёрный след.
 - `ember(место или функция, r, life, turn)` место удара тлеет.
 
 - `S.slash(cf или fn, r, life, { sweep, thick, flat, slim, cut })` взмах кистью в три слоя: белый волос, красное тело, тёмный хвост. `cut = true`: дуга проходит через саму точку, и несколько взмахов складываются в крест. Без него они складываются в кольцо.
@@ -163,7 +165,7 @@
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |
-| Tolm | `Toll`, `Scarlet`, `Dusk`, `FxTollMesh`, `FxDuskCutMesh`, `FxDuskCoilMesh`, `FxDuskMightMesh`, `FxDuskDustMesh`, `FxDuskMesh`, `FxRiftDuskMesh` | взмах `duskslash` 1-2, полумесяц `duskmoon1`, разрез `duskfang1`, щель `duskwall1`, кольцо `duskring1`, волна `duskshock` 1-2, меч `duskblade1`, пыль `duskroll` 1-2, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, искра `duskburst1` и лучи `duskrays1`, дуга `duskarc1` с каймой |
+| Tolm | `Toll`, `Scarlet`, `Dusk`, `FxTollMesh`, `FxDuskCutMesh`, `FxDuskCoilMesh`, `FxDuskMightMesh`, `FxDuskRendMesh`, `FxDuskDustMesh`, `FxDuskMesh`, `FxRiftDuskMesh` | взмах `duskslash` 1-2, полумесяц `duskmoon1`, разрез `duskfang1`, щель `duskwall1`, рваные куски `duskrend` 1-3, дуга давления `duskband1`, кольцо `duskring1`, волна `duskshock` 1-2, меч `duskblade1`, пыль `duskroll` 1-2, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, искра `duskburst1` и лучи `duskrays1`, дуга `duskarc1` с каймой |
 | Три воли | `WillFx`, `FxWillMesh` | молнии `volt1..4` с каймой `voltrim1..4` (вдоль +Y, длина 1), дуги давления `awe1 awe2` (радиус 1), разрывы воздуха `riptear1..2` с каймой `riprim1..2` (вдоль Y, длина 1) |
 | Общий край зон | `Outline` (`src/shared`) | `trace(группы)` куски края (дуги и отрезки), `split` одиночные круги отдельно, `fill` полоски без наложений, `islands` середины островов и на каком острове каждая фигура. Рисует `solve` в `WillFx` |
 | Hodrek, ульта | `Leviathan`, `Ocean`, сцена `TsunamiScene` | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |

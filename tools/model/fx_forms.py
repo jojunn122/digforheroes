@@ -3653,3 +3653,37 @@ for i in range(3):
         seg.append((*path[j][0], *path[j + 10][0], w * 1.7, 0.04))
 scarlet("duskring1", out, seg)
 flush("FxDuskMightMesh", "удары мечом Tolm: полумесяц, чистый разрез, свет из раскола, кольцо по земле", paints=SCARLET)
+
+
+# duskrend1-3: рваный кусок энергии в плоскости XY, длинный по X (радиус 1), белая середина, алые рваные края. Из них складывается полумесяц, который потом разрывает
+def rend(name, seed, m, tall):
+    h, n = tongues(seed, m, 0.42, wild=0.4, skew=0.5, soft=1.2), 40
+    rows = []
+    for k, z, q in ((0.0, 0.20, 1.0), (0.45, 0.17, 1.0), (0.72, 0.09, 0.86), (1.0, 0.0, 0.42)):
+        row = []
+        for i in range(n):
+            a = i / n * TAU
+            r = (0.62 + (h(i / n) - 0.62) * k) * max(k, 0.002)
+            row.append((cos(a) * r, sin(a) * r * tall, z, q))
+        rows.append(row)
+    back = [[(x, y, -z, q) for x, y, z, q in row] for row in rows[-2::-1]]
+    ring = rows + back
+    tris = []
+    for a, b in zip(ring, ring[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            tris += [(a[i], b[i], b[j]), (a[i], b[j], a[j])]
+    scarlet(name, tris, [(-0.8, 0, 0, 0.8, 0, 0, tall * 0.8, 0.2), (-0.35, -tall * 0.5, 0, 0.3, tall * 0.6, 0, 0.3, 0.12)])
+
+
+rend("duskrend1", 3, 9, 0.62)
+rend("duskrend2", 8, 11, 0.5)
+rend("duskrend3", 13, 8, 0.75)
+# duskband1: дуга давления: тонкая полоса на 230 градусов, ось X, радиус 1, к концам сужается
+rows = []
+for j in range(37):
+    v = j / 36
+    a, w = (v - 0.5) * math.radians(230), 0.17 * sin(PI * min(1, 0.02 + 0.96 * v)) ** 0.7
+    rows.append([(x, cos(a) * r, sin(a) * r) for x, r in ((w, 0.985), (w, 1.0), (-w, 1.0), (-w, 0.985))])
+add("duskband1", skin(rows), simple=[(0, cos(a) , sin(a), 0, cos(a + 0.6), sin(a + 0.6), 0.3, 0.02) for a in (-1.8, -1.2, -0.6, 0.0, 0.6, 1.2)])
+flush("FxDuskRendMesh", "рваный полумесяц энергии и дуга давления Tolm", paints=SCARLET)
