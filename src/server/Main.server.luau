@@ -793,7 +793,7 @@ function H.skill(player, s, p, i, target)
 		local mine, N = s.mine, Config.Grid
 		SkillShapes.trace(shapes, function(q)
 			if arenaC then
-				if (Vector3.new(q.X - arenaC.X, 0, q.Z - arenaC.Z)).Magnitude > (s.wb and Balance.WB.Plaza or 50) then
+				if (Vector3.new(q.X - arenaC.X, 0, q.Z - arenaC.Z)).Magnitude > (s.wb and Balance.WB.Plaza or Dungeon.ARENA / 2 - 2) then
 					return true
 				end
 				for _, m in mobs do

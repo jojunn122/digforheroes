@@ -38,7 +38,8 @@ local cast0, hurt0 = Dungeon.foeCast, Dungeon.hurtPlayer
 local EDGE = Dungeon.ARENA / 2 - 1
 local function inside(q)
 	local d = V3.new(q.X - made.center.X, 0, q.Z - made.center.Z)
-	return d.Magnitude > EDGE and V3.new(made.center.X, q.Y, made.center.Z) + d.Unit * EDGE or q
+	q = d.Magnitude > EDGE and V3.new(made.center.X, q.Y, made.center.Z) + d.Unit * EDGE or q
+	return made:clear(q, 1) -- сквозь укрытия бот не ходит, как и игрок
 end
 local pilot = require("./pilot")(E, S, process.env.NODODGE and 1e9 or REACT, inside)
 local lastPhase = 1

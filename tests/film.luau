@@ -1236,9 +1236,11 @@ elseif WHAT == "boss" then
 		fort.Parent = ground
 	end
 	E.groundPart = function() return floor end
-	local me = base + V3.new(0, 0, 20)
+	-- выход снимаем там, где он и правда выходит: у моря
+	local start = skill == "enter" and Bal.WB.Start or -22
+	local me = base + V3.new(0, 0, start + 42)
 	local d = { center = base, mobs = {}, wb = true, phase = 1 }
-	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, -22), kind = "morrow", face = V3.new(0, 0, 1), scale = SIZE, boss = true }
+	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, start), kind = "morrow", face = V3.new(0, 0, 1), scale = SIZE, boss = true }
 	d.mobs[1] = m
 	local wb = setmetatable({ boss = { id = 1, pos = m.pos, alive = true, max = 1e5, hp = 1e5, scale = SIZE }, center = base, R = R, phase = math.min(3, at), rage = at == 4, time = 0, fightId = 1, pending = {}, zones = {}, coming = {}, players = { me = { alive = true, hp = 100, max = 100, safe = 1e9 } }, mobs = {}, nextId = 2,
 		rng = E.Random.new(tonumber(process.env.SEED) or 3), def = Bal.WBById.morrow, state = "fight", hooks = { pos = function() return me + V3.new(0, 3, 0) end, send = function() end, push = function() end } }, WB)

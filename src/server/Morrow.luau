@@ -14,9 +14,10 @@ local function turn(d, a)
 end
 
 function Morrow.cast(wb, s, target, tele)
-	local m, C, R = wb.boss, wb.center, wb.R
-	local from = V(m.pos.X, C.Y, m.pos.Z)
-	local to = target and target.pos or C
+	local m, P = wb.boss, wb.R -- P: радиус всей площади
+	local from = V(m.pos.X, wb.center.Y, m.pos.Z)
+	local to = target and target.pos or wb.center
+	local C, R = wb:field(to), Balance.WB.Field -- круг боя: на него ложатся большие удары
 	local dir = flat(to - from)
 	dir = dir.Magnitude > 0.1 and dir.Unit or V(0, 0, 1)
 	local id, name, phase = s.id, s.name, wb.phase
@@ -110,7 +111,7 @@ function Morrow.cast(wb, s, target, tele)
 				end
 			end
 			if #shapes > 0 then
-				hit(shapes, tele + (i - 1) * s.step, { act = i == 1, go = go, i = i })
+				hit(shapes, tele + (i - 1) * s.step, { act = i == 1, go = go, i = i, at = C })
 			end
 			gap = math.clamp(gap + wb.rng:NextInteger(-1, 1), 1, s.cols)
 		end
@@ -146,7 +147,7 @@ function Morrow.cast(wb, s, target, tele)
 			for k = 1, s.arms do
 				local g = a + way * i * 0.5 + k / s.arms * math.pi * 2
 				local p = from + V(math.cos(g), 0, math.sin(g)) * (8 + i * 6.4)
-				if flat(p - C).Magnitude < R then
+				if flat(p - wb.center).Magnitude < P then
 					table.insert(shapes, { a = p, r = s.r })
 				end
 			end
@@ -157,17 +158,17 @@ function Morrow.cast(wb, s, target, tele)
 		return tele + s.n * s.step
 	elseif id == "voyage" then
 		-- галеон входит с моря через балюстраду, идёт по игроку через всю площадь и сметает вбок. Угол не круче 35 градусов: по бокам прохода башни
-		local gate = C + V((wb.rng:NextNumber() - 0.5) * 30, 0, -R - 16)
+		local gate = wb.center + V((to.X - wb.center.X) * 0.5 + (wb.rng:NextNumber() - 0.5) * 30, 0, -P - 16)
 		local d = flat(to - gate)
 		local a = math.clamp(math.atan2(d.X, d.Z), -0.6, 0.6)
 		local go = V(math.sin(a), 0, math.cos(a))
 		local side = V(-go.Z, 0, go.X)
-		local mid = C + side * (gate - C):Dot(side)
-		hit({ { a = mid - go * (R + 10), b = mid + go * (R + 10), r = s.r } }, tele, { act = true }, nil, function(p)
+		local mid = wb.center + side * (gate - wb.center):Dot(side)
+		hit({ { a = mid - go * (P + 10), b = mid + go * (P + 10), r = s.r } }, tele, { act = true }, nil, function(p)
 			local x = (p - mid):Dot(side)
 			return side * (x < 0 and -1 or 1) * s.push + go * 20 + V(0, 38, 0)
 		end)
-		return tele + 0.5
+		return tele + 0.7
 	elseif id == "fall" then
 		-- прыгнул и упал на игрока, потом от него идёт кольцо: стой далеко или вбеги внутрь сразу после удара
 		local spot = wb:onPlaza(to)

@@ -48,8 +48,8 @@ function WB.new(hooks)
 end
 
 function WB:entry()
-	local p = self.center + Vector3.new(self.rng:NextNumber(-10, 10), 4, B.Plaza - 8)
-	return CFrame.lookAt(p, self.center + Vector3.new(0, 4, 0))
+	local p = self.center + Vector3.new(self.rng:NextNumber(-10, 10), 4, B.Start + 85)
+	return CFrame.lookAt(p, self.center + Vector3.new(0, 4, B.Start))
 end
 
 function WB:count(aliveOnly)
@@ -255,7 +255,7 @@ function WB:spawnBoss()
 	self.state = "fight"
 	self.dmg, self.stay = {}, {}
 	local def = self.def
-	self.boss = self:spawnMob(def.kind, self.center + Vector3.new(0, 0, -B.Plaza * 0.45), self:fullHp(), def.scale, def.name, def.intro)
+	self.boss = self:spawnMob(def.kind, self.center + Vector3.new(0, 0, B.Start), self:fullHp(), def.scale, def.name, def.intro)
 	self.boss.cd = 3
 	if def.intro then
 		-- выход со сценой: пока она идёт, его не ранить, и он никого не трогает
@@ -524,6 +524,16 @@ function WB:onPlaza(p)
 	return Vector3.new(self.center.X + r.X, self.center.Y, self.center.Z + r.Z)
 end
 
+-- КРУГ БОЯ радиусом B.Field между боссом и точкой to: на него ложатся большие удары. За край площади не выходит
+function WB:field(to)
+	local at = self.boss.pos
+	local d = flat(to - at)
+	at += d.Magnitude > 0.1 and d.Unit * math.min(d.Magnitude / 2, B.Field * 0.4) or Vector3.zero
+	local r = flat(at - self.center)
+	local far = B.Plaza - B.Field
+	return self.center + (r.Magnitude > far and r.Unit * far or r)
+end
+
 function WB:randomSpot(near, spread)
 	local a = self.rng:NextNumber() * math.pi * 2
 	local d = self.rng:NextNumber() * spread
@@ -544,6 +554,15 @@ function WB:choose()
 		count = self.rng:NextInteger(2, B.Combo[phase])
 	end
 	local list = self:targets()
+	-- целится в тех, кто рядом: до дальних обычный удар не достанет
+	local near = {}
+	for _, t in list do
+		if flat(t.pos - self.boss.pos).Magnitude < B.Leap then
+			table.insert(near, t)
+		end
+	end
+	local leap = #near == 0 and #list > 0
+	list = #near > 0 and near or list
 	local SK, many = self.def.skills, self.def.count[phase]
 	local t, plan = 0, {}
 	-- удар ярости: первым в ней и потом раз в ultEvery ударов, всегда один, без связки
@@ -564,9 +583,14 @@ function WB:choose()
 			-- вторую свиту поверх живой не зовёт
 		until i ~= self.last and not (SK[i].id == "crew" and self.shielded) or many == 1
 		i = ult or i
+		if leap and not ult then -- все разбежались: прыгает к ним
+			for k, s in SK do
+				i = s.id == self.def.leap and k or i
+			end
+		end
 		-- главный скилл босса: первым в каждой фазе и не реже, чем раз в every ударов
 		self.since = (self.since or 0) + 1
-		if self.def.first and not ult and self.since > (self.def.every or 5) then
+		if self.def.first and not ult and not leap and self.since > (self.def.every or 5) then
 			for k = 1, many do
 				i = SK[k].id == self.def.first and k or i
 			end
@@ -860,7 +884,7 @@ function WB:step(dt)
 			if not m.busy or self.time >= m.busy then
 				m.busy = nil
 				if bd > 16 then
-					m.pos = self:onPlaza(m.pos + mob.dir * math.min(speed * step, bd - 16))
+					m.pos = self:onPlaza(m.pos + mob.dir * math.min(speed * (bd > B.Chase.from and B.Chase.k or 1) * step, bd - 16))
 				end
 				if m.cd <= 0 then
 					self:think()

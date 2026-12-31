@@ -40,7 +40,7 @@ return function(Fx, part, kit)
 	local sin, cos, min, max, clamp = math.sin, math.cos, math.min, math.max, math.clamp
 	local ss, over = Forms.ss, Forms.over
 	local DEF = Balance.WBById.morrow
-	local R = Balance.WB.Plaza
+	local R, PLAZA = Balance.WB.Field, Balance.WB.Plaza -- круг боя и вся площадь
 	local SK = {}
 	for _, s in Balance.MorrowSkills do
 		SK[s.id] = s
@@ -701,7 +701,7 @@ return function(Fx, part, kit)
 				local a, r = i * 2.4 + 0.5, 11 + (R - 8) * math.sqrt(i / n)
 				local e = V(cos(a), 0, sin(a))
 				local p = g + e * r
-				if flat(p - S.d.center).Magnitude < R - 2 then
+				if flat(p - S.d.center).Magnitude < PLAZA - 2 then
 					local h = form("cobble" .. i % 3 + 1, color:Lerp(INK, 0.3), mat)
 					local size, high, turn = rng:NextNumber(1.4, 3.6), rng:NextNumber(4, 13), rng:NextNumber(0, 6)
 					local ring = 1
@@ -763,7 +763,7 @@ return function(Fx, part, kit)
 				local e = V(cos(a), 0, sin(a))
 				local r = inner + (sh.r - inner) * rng:NextNumber(0.35, 0.9)
 				local p = g + e * r
-				if flat(p - S.d.center).Magnitude < R - 1 then
+				if flat(p - S.d.center).Magnitude < PLAZA - 1 then
 					local late = 0.36 * (o.back and sh.r - r or r - inner) / max(1, sh.r - inner)
 					slab(p, ANG(0, -a, 0), rng:NextNumber(4, 7), (o.back and 1 or -1) * rng:NextNumber(0.5, 0.9), 0.7, late)
 					if i % 4 == 0 then
@@ -779,9 +779,9 @@ return function(Fx, part, kit)
 	function CAST.broadside(m, shapes, tele, o)
 		local go = o.go
 		local side = V(-go.Z, 0, go.X)
-		local C = S.d.center
-		local L = 118
-		local at = C - go * (R + 38)
+		local C = o.at or S.d.center -- середина круга боя
+		local L = 150
+		local at = S.d.center + side * (C - S.d.center):Dot(side) - go * Balance.WB.Berth
 		if o.act then
 			m.rig:perform("command", tele)
 			sound("w6", m.pos)
@@ -795,7 +795,7 @@ return function(Fx, part, kit)
 			end)
 		end
 		-- ядра этого ряда: дульная вспышка с дымом, дуга, взрыв
-		local fly = min(tele - 0.1, 0.62)
+		local fly = min(tele - 0.1, 0.95)
 		for i, sh in shapes do
 			local muzzle = at + V(0, 11 + Balance.WB.Water, 0) + go * 18 + side * clamp((sh.a - C):Dot(side), -L * 0.34, L * 0.34)
 			local ball, halo, tail = form("cobble1", INK, SMOOTH), Light.board("glow", { bright = 1.5, z = 1 }), Light.line("glow", { bright = 1.6 })
@@ -928,9 +928,9 @@ return function(Fx, part, kit)
 		local sh = shapes[1]
 		local go = flat(sh.b - sh.a).Unit
 		local side = V(-go.Z, 0, go.X)
-		local rot, L = CFrame.lookAt(Vector3.zero, go), 104
+		local rot, L = CFrame.lookAt(Vector3.zero, go), 116
 		local a, b = sh.a - go * 48, sh.b + go * 66
-		local t0, t1 = tele - 0.36, tele + 0.5
+		local t0, t1 = tele - 0.5, tele + 0.66
 		local len = (b - a).Magnitude
 		local function where(t)
 			local creep = 10 * ss(0.2, t0, t)
@@ -1033,7 +1033,7 @@ return function(Fx, part, kit)
 				for s = -1, 1, 2 do
 					-- до края площади, дальше стена
 					local far = 0
-					while far < R * 2 and flat(mid + d * s * (far + 6) - C).Magnitude < R + 4 do
+					while far < R * 1.4 and flat(mid + d * s * (far + 6) - C).Magnitude < PLAZA + 4 do
 						far += 6
 					end
 					if far > 12 then
@@ -1420,7 +1420,7 @@ return function(Fx, part, kit)
 			S.storm -= dt
 			if S.storm <= 0 then
 				S.storm = LOW and 1.4 or 0.6
-				local a, r = rng:NextNumber(0, TAU), R + rng:NextNumber(16, 60)
+				local a, r = rng:NextNumber(0, TAU), PLAZA + rng:NextNumber(16, 60)
 				strike(S.d.center + V(cos(a) * r, -6, sin(a) * r), rng:NextNumber(5, 9), 0.4)
 			end
 		end

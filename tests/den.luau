@@ -43,7 +43,7 @@ local function clear() for _, m in made.mobs do made.mobs[m.id] = nil; m.alive =
 local function visible() local n = 0; for _, p in ws.Fx:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 0.98 and p.CFrame.Position.Y < 5000 then n += 1 end end; return n end
 local quiet = made.time
 made.wait = 1e9 -- волны потом, сначала мобы по одному
-check("round hall: " .. #made.arena:GetDescendants() .. " parts", #made.arena:GetDescendants() < 900)
+check("round hall: " .. #made.arena:GetDescendants() .. " parts", #made.arena:GetDescendants() < 980)
 check("prison is built", made.arena:FindFirstChild("Prison") ~= nil)
 
 if MODE == "foes" then
@@ -64,6 +64,37 @@ if MODE == "foes" then
 			check(string.format("%s%s: %s x%d, hits a standing hero (%.0f hp)", elite and "elite " or "", kind, f.skill, casts, lost), ok and lost > 0)
 			check("  stays inside the hall", (m.pos - c).Magnitude < Dungeon.ARENA / 2)
 		end
+	end
+	-- УКРЫТИЯ: держат пули и рывок, внутри твёрдого никто не стоит, дорога к помосту свободна
+	do
+		local flat = function(v) return V3.new(v.X, 0, v.Z) end
+		local lane, far = 0, 0
+		for _, q in made.cover do
+			local d = flat(q.a - c)
+			if math.abs(d.X) - q.r < 20 and d.Z < 60 then lane += 1 end
+			if d.Magnitude < 50 or (d - V3.new(0, 0, -78)).Magnitude - q.r < 45 then far += 1 end
+		end
+		check(string.format("%d covers, the way to the stage, the boss place and the middle are clear", #made.cover), #made.cover >= 30 and lane == 0 and far == 0)
+		local q = made.cover[1]
+		local out = flat(q.a - c).Unit
+		for _, kind in { "rifle", "saber" } do
+			clear(); table.clear(log); lost = 0
+			local hide = flat(q.a - c) + out * (q.r + 2.5)
+			stand(hide.X, hide.Z); made.vel, made.was = V3.zero, nil
+			local m = made:spawnFoe(kind, q.a - out * (q.r + 8), false)
+			m.cd, m.speed = 0, 0; made.nextCast = 0
+			run(3, function() m.cd = seen("dFoe", kind) > 0 and 9 or m.cd; return false end)
+			check(string.format("cover stops the %s (%.0f hp)", kind, lost), seen("dFoe", kind) > 0 and lost == 0)
+		end
+		-- солдат за столбом обходит его и всё-таки бьёт
+		clear(); table.clear(log); lost = 0
+		local hide = flat(q.a - c) + out * (q.r + 2.5)
+		stand(hide.X, hide.Z)
+		local m, deep = made:spawnFoe("bulwark", q.a - out * (q.r + 14), false), 0
+		m.cd = 0
+		run(9, function() if flat(m.pos - q.a).Magnitude < q.r then deep += 1 end; return lost > 0 end)
+		check(string.format("a soldier walks around the cover (%.0f hp)", lost), lost > 0 and deep == 0)
+		stand(0, 8)
 	end
 	-- замах отменили: зоны гаснут, удар не приходит
 	clear(); table.clear(log); run(6); stand(0, 8); lost = 0
