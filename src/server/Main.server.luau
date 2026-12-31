@@ -586,6 +586,14 @@ Passives.setup({
 	hud = function(player, ev, n)
 		S2C:FireClient(player, "charmHud", ev, n)
 	end,
+	-- вылечить на долю здоровья: в данже и у мирового босса
+	heal = function(player, s, part)
+		if s.dungeon then
+			s.dungeon:heal(part)
+		elseif s.wb then
+			boss:heal(player, part)
+		end
+	end,
 })
 
 Wills.setup({

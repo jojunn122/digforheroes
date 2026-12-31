@@ -215,6 +215,38 @@ return function(Fx)
 		Fx.sound("heavy", 0.8)
 	end
 
+	-- Tolm: маска проснулась. Закатный столб из-под ног, чёрные рваные языки и огоньки, пока она не уснёт
+	function DO.awake(time, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		local pink, gold, night = hex("FF3F72"), hex("FFB35C"), hex("1A0A18")
+		ring(CF(p), 1, 13, 2.2, pink, 0.5)
+		ring(CF(p), 1, 8, 1.4, gold, 0.55, 0.07)
+		Light.flare(root.Position + V3(0, 1.4, 0), 15, pink, 0.35)
+		kit.puff(p + V3(0, 1, 0), LOW and 14 or 30, { color = night, color2 = pink, size = 1.6, size2 = 3, life = 0.8, speed = 20, up = 16 })
+		Fx.chunks(p, hex("F4EFE6"), LOW and 4 or 10, 34, nil, 0.8)
+		Fx.addShake(0.5, root.Position)
+		Fx.sound("heavy", 1.3)
+		-- пока не спит: тёмный дым и искры от плеч
+		local over = os.clock() + time
+		task.spawn(function()
+			while os.clock() < over and root.Parent do
+				local at = root.Position + V3(math.random(-10, 10) / 10, 1.4, math.random(-10, 10) / 10)
+				kit.puff(at, LOW and 2 or 4, { color = night, color2 = pink, size = 0.8, size2 = 1.6, tr = 0.25, life = 0.7, speed = 3, up = 9 })
+				task.wait(LOW and 0.24 or 0.12)
+			end
+		end)
+	end
+	-- Neva: скилл промёрз насквозь. Снежное кольцо из-под ног, осколки и иней вокруг
+	function DO.frozen(_, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		ring(CF(p), 1, 11, 1.6, hex("8FE4FF"), 0.5)
+		ring(CF(p), 1, 7, 0.9, WHITE, 0.55, 0.06)
+		Light.flare(root.Position + V3(0, 1, 0), 12, hex("8FE4FF"), 0.3)
+		kit.puff(p + V3(0, 1, 0), LOW and 12 or 26, { color = WHITE, color2 = hex("8FE4FF"), size = 0.9, life = 0.9, speed = 16, up = 6 })
+		Fx.chunks(p, hex("CFEFFF"), LOW and 3 or 8, 26, nil, 0.6)
+		Fx.sound("crunch", 1.4)
+	end
+
 	-- ev: что сработало, a: место или список, root: корень игрока, чья это реликвия
 	function Charms.play(ev, a, root)
 		local cam = workspace.CurrentCamera
