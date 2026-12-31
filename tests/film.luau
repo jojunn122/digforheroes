@@ -93,7 +93,7 @@ do
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
-	EFFECTS.FxDuskDust, EFFECTS.FxDuskFire, EFFECTS.FxDuskRose, EFFECTS.FxDuskGush, EFFECTS.FxDuskWheel = true, true, true, true, true
+	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil = true, true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end

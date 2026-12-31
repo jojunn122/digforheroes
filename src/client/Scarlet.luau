@@ -1,0 +1,290 @@
+-- АЛЫЙ ЗАКАТ: чем бьёт Tolm. Всё красное, голубой только редкой искрой, огня нет совсем (слово владельца, 2026-12-31).
+-- slash: взмах кистью в три слоя. dome: купол взрыва из закрученных лент. coil: вихрь из тёмных лент с горящим краем. shock: ударная волна мазками.
+-- aura: тот же вихрь вокруг клинка. dust: волна пыли одним телом. wisp: пыль уносит длинной мягкой полосой. Молнии, сеть и плиты лежат в Dusk.
+-- Формы: FxDuskCutMesh, FxDuskCoilMesh, FxDuskDustMesh, их пишет tools/model/fx_forms.py. Краска уже в вершинах: край белый, тело алое, хвост чёрный.
+return function(Fx, lib, Swell, Dusk)
+	local S = {}
+	local kit, Forms, Light = Fx.kit, Fx.Forms, Fx.Light
+	local lie, flatDir = lib.lie, lib.flatDir
+	local hold, ss, over = Swell.hold, Forms.ss, Forms.over
+	local tone = Dusk.tone
+	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
+	local hex = Color3.fromHex
+	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
+	local CREAM, RED, DEEP, ICE = hex("FFF1EE"), hex("FF2032"), hex("8E0A1C"), hex("8FE9FF")
+	local SAND, DUNE = hex("C79A78"), hex("9C6A58")
+	local TAU, UP, HIDE = math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
+	local LOW = kit.QUALITY < 1
+	local MESH = Forms.solid("duskroll1") -- без Mesh API формы собраны из брусков: берём только главные слои
+	-- цвет детали умножается на краску вершин: белый её не меняет, чёрный даёт тень-подложку. У брусков краски нет, поэтому красим их сами
+	local HOT, BODY, BACK = Color3.new(1, 1, 1), MESH and Color3.new(1, 1, 1) or RED, MESH and hex("5A1420") or DEEP
+	local rng = Random.new()
+	S.CREAM, S.RED, S.DEEP, S.ICE = CREAM, RED, DEEP, ICE
+
+	local function eye()
+		local cam = workspace.CurrentCamera
+		return cam and cam.CFrame.Position or V(0, 1e4, 0)
+	end
+	-- своя краска у формы; на листе туши всё, что светится, белое или чёрное
+	local function set(h, cf, size, color, tr)
+		if h then
+			Forms.put(h, cf, size)
+			tone(h, color)
+			Forms.fade(h, math.clamp(tr, 0, 1))
+		end
+	end
+	-- наклон к камере: ближний край вниз, дальний вверх. Так форма повёрнута лицом к игроку и не закрывает героя
+	function S.toward(g, a)
+		local lens = flatDir(eye() - g)
+		return CFrame.fromAxisAngle(V(lens.Z, 0, -lens.X), a)
+	end
+	local function out3(k) -- быстро вылетело, потом тормозит
+		return 1 - (1 - math.clamp(k, 0, 1)) ^ 3
+	end
+
+	---------------------------------------------------------------------------
+	-- ВОЛНА ПЕСКА от точки g: радиус r0 -> r1, гребень высотой high. o: life, wait, color, tilt (край у камеры прижат к земле, чтобы не закрыть героя)
+	function S.dust(g, r0, r1, high, o)
+		o = o or {}
+		local life = o.life or 0.8
+		local base = lie(g, life + (o.wait or 0) + 0.1)
+		local color = o.color or kit.stuff(g):Lerp(SAND, 0.4):Lerp(hex("7E3638"), 0.42)
+		local far = V(eye().X - g.X, 0, eye().Z - g.Z).Magnitude * 0.8 -- до камеры волна не докатывается: закрыла бы экран
+		r1 = math.min(r1, math.max(far, r0 * 1.5))
+		local cloud = Light.card("smoke_ring") -- мягкая пыль под волной, лежит на земле
+		local b = MESH and (not LOW or r1 > 30) and hold("duskroll2", color:Lerp(HOT, 0.3), SMOOTH) or nil
+		local turn, spin = rng:NextNumber(0, TAU), rng:NextNumber() < 0.5 and 1 or -1
+		local slope = S.toward(g, o.tilt or 0.1)
+		local a = MESH and hold("duskroll1", color, SMOOTH) or nil -- из брусков волна похожа на булыжники: там хватает мягкой пыли
+		Forms.act(life, { cloud, a, b }, function(_, k)
+			local go = out3(k)
+			local r = r0 + (r1 - r0) * go
+			local y = high / 0.3 * over(ss(0, 0.16, k)) * (1 - 0.7 * ss(0.25, 1, k))
+			local tr = 0.42 + 0.58 * ss(0.2, 0.85, k) -- сквозь пыль видно землю: плотная она лежала блином
+			local at = CF(base.p) * slope
+			local cf = at * ANG(0, turn + spin * 0.7 * go, 0)
+			if a then
+				Forms.put(a, cf, V(r, y, r))
+				Forms.fade(a, tr)
+			end
+			Light.putCard(cloud, CF(base.p + V(0, 0.6 + 0.6 * k, 0)) * ANG(0, turn, 0) * Light.FLAT, r * 2.5, r * 2.5, color, 0.62 + 0.38 * ss(0.3, 0.95, k), 1)
+			if b then -- вторая волна ниже и чуть отстаёт
+				local r2 = r * (0.66 + 0.14 * k)
+				Forms.put(b, cf * ANG(0, 1.3 + spin * 0.4 * go, 0), V(r2, y * 0.8, r2))
+				Forms.fade(b, math.min(1, tr + 0.15))
+			end
+		end, o.wait)
+	end
+	-- ПОЛОСА ПЫЛИ: из p летит по v, вытягивается, загибается вверх и тает. Вместо круглых клубов
+	function S.wisp(p, v, size, life, wait)
+		life = life or rng:NextNumber(0.5, 0.8)
+		local h = Light.line("glow", { bright = 1, le = 0 })
+		local color = rng:NextNumber() < 0.4 and DUNE or SAND
+		local side = v:Cross(UP) * rng:NextNumber(-0.12, 0.12)
+		Forms.act(life, { h }, function(_, k)
+			local a, b = out3(math.max(0, k * 1.15 - 0.22)), out3(k * 1.05)
+			local reach = v * life * 0.62
+			local function at(u)
+				return p + reach * u + side * life * u * u + V(0, size * 0.55 * u * u, 0)
+			end
+			local w = size * (0.5 + 0.8 * k)
+			Light.put(h, at(a), at(b), w * 0.45, w, color, 0.35 + 0.65 * k ^ 1.5, 0.6 + 0.4 * k)
+		end, wait)
+	end
+
+	---------------------------------------------------------------------------
+	-- ВЗМАХ КИСТЬЮ. cf: место или функция(t), дуга в плоскости XY, нос идёт по часовой. r: радиус
+	-- o: sweep (сколько радиан пролетает), wait, slim (узкий, для частых ударов), thick, glow = false. Слои: тень отстаёт, тело, белые волокна впереди
+	function S.slash(cf, r, life, o)
+		o = o or {}
+		local name = o.slim and "duskslash2" or "duskslash1"
+		local body = hold(name, BODY, NEON)
+		local hair = hold("duskarc1", CREAM, NEON)
+		local back = MESH and not (LOW and o.slim) and hold(name, BACK, NEON) or nil
+		local rim = MESH and not LOW and hold("duskarcrim1", RED, NEON) or nil
+		local glow = Light.card("soft_glow")
+		local sweep, thick, flat = o.sweep or 2.2, o.thick or 1, o.flat or 0.74 -- flat: насколько дуга сплющена, иначе она похожа на радугу
+		Forms.act(life, { body, hair, glow, back, rim }, function(t, k)
+			local at = typeof(cf) == "function" and cf(t) or cf
+			if not at then
+				return true
+			end
+			-- сорвался мгновенно, почти весь путь за первую четверть, потом долго докручивается
+			local go = 1 - (1 - math.min(1, k * 1.12)) ^ 4.5
+			local late = 1 - (1 - math.clamp(k * 1.12 - 0.05, 0, 1)) ^ 3
+			local s = r * (0.78 + 0.24 * go + 0.05 * k)
+			local thin = 1 - 0.75 * ss(0.4, 1, k)
+			if o.cut then -- разрез: дуга проходит через саму точку, а не вокруг неё. Несколько таких скрещиваются, а не складываются в кольцо
+				at *= CF(0, -s * flat * 0.62, 0)
+			end
+			set(body, at * ANG(0, 0, sweep * (0.5 - go)), V(s * 1.12, s * flat, s * 1.5 * thick * thin), BODY, ss(0.42, 0.95, k))
+			set(hair, at * ANG(0, 0, sweep * (0.5 - go) - 0.06) * CF(0, 0, -0.012 * r), V(s * 1.13, s * flat, s * 1.3 * thin) * 1.012, CREAM, 0.05 + 0.95 * ss(0.22, 0.7, k))
+			set(back, at * ANG(0, 0, sweep * (0.5 - late) + 0.1) * CF(0, 0, 0.02 * r), V(s * 1.1, s * flat, s * 1.2 * thin) * 0.96, BACK, 0.12 + 0.88 * ss(0.55, 1, k))
+			set(rim, at * ANG(0, 0, sweep * (0.5 - late) + 0.22), V(s * 1.12, s * flat, s * 1.6 * thin) * 1.05, RED, 0.15 + 0.85 * ss(0.5, 1, k))
+			Light.putCard(glow, at, s * 2.9, s * 2.9, RED, 0.72 + 0.28 * ss(0.1, 0.7, k), 1.1)
+		end, o.wait)
+	end
+
+	---------------------------------------------------------------------------
+	-- КУПОЛ ВЗРЫВА: ленты закручиваются от земли к макушке, раздуваются и ложатся. p: место на земле, r: радиус в самом большом
+	-- o: life, wait, turn (место и наклон вместо p), core = false (без белой середины)
+	function S.dome(p, r, o)
+		o = o or {}
+		local life = o.life or 0.75
+		local at = typeof(p) == "CFrame" and p or CF(p)
+		local a, b = hold("duskdome1", BODY, NEON), hold("duskdome2", HOT, NEON)
+		local glow, sun = Light.board("glow", { bright = 1.8 }), Light.board("star", { bright = 1.7 }) -- свет внутри: ленты спереди читаются тёмными на нём
+		local c = MESH and not LOW and hold("duskdome1", BACK, NEON) or nil
+		local spin = rng:NextNumber(0, TAU)
+		Forms.act(life, { a, b, glow, sun, c }, function(t, k)
+			local go = 1 - (1 - math.min(1, k * 1.5)) ^ 3.2
+			local sink = 1 - 0.6 * ss(0.42, 1, k) ^ 1.2 -- в конце оседает и растекается по земле
+			local s = r * (0.14 + 0.8 * go + 0.16 * k) * (1 + 0.03 * math.sin(t * 46) * (1 - k))
+			local flat = s * sink
+			set(a, at * ANG(0, spin + 2.6 * go + 0.5 * t, 0), V(s, flat, s), BODY, 0.04 + 0.96 * ss(0.28, 0.85, k))
+			set(b, at * ANG(0, spin - 3.4 * go - 0.8 * t, 0), V(s, flat, s) * (0.86 + 0.2 * k), HOT, ss(0.25, 0.75, k))
+			set(c, at * ANG(0, spin + 0.5 + 2 * go, 0), V(s, flat, s) * 0.9, BACK, 0.15 + 0.85 * ss(0.4, 0.95, k))
+			local mid = at * V(0, flat * 0.35, 0)
+			Light.show(glow, mid, s * 2.7, RED, 0.12 + 0.88 * ss(0.12, 0.8, k))
+			Light.show(sun, mid, r * 2.1 * (1 - ss(0, 0.42, k)) * over(ss(0, 0.07, t)) + 0.01, CREAM, o.core == false and 1 or 0.05 + 0.9 * ss(0.1, 0.42, k))
+		end, o.wait)
+	end
+
+	---------------------------------------------------------------------------
+	-- УДАРНАЯ ВОЛНА мазками. g: место на земле или CFrame (ось Y поперёк кольца), радиус r0 -> r1. o: life, wait, high (насколько стоит краем вверх), dir
+	function S.shock(g, r0, r1, o)
+		o = o or {}
+		local free = typeof(g) == "CFrame"
+		local life = o.life or 0.6
+		local base = not free and lie(g, life + (o.wait or 0) + 0.1) or nil
+		local a, b = hold("duskshock1", BODY, NEON), hold("duskshock2", HOT, NEON)
+		local c = MESH and not LOW and hold("duskshock1", BACK, NEON) or nil
+		local turn, dir = rng:NextNumber(0, TAU), o.dir or 1
+		if not free then -- до камеры волна не доезжает: ближний край закрыл бы пол-экрана
+			local far = V(eye().X - g.X, 0, eye().Z - g.Z).Magnitude * 0.72
+			r0, r1 = math.min(r0, far), math.min(r1, far)
+		end
+		Forms.act(life, { a, b, c }, function(_, k)
+			local go = 1 - (1 - k) ^ 2.8
+			local r = r0 + (r1 - r0) * go
+			local at = (free and g or CF(base.p + V(0, 0.35, 0))) * ANG(0, turn, 0)
+			local y = r * (o.high or 1) * (1 - 0.8 * ss(0.3, 1, k))
+			local shy = r1 < r0 and 1 - ss(0, 0.3, k) or 0 -- волна к середине проступает, а не выскакивает
+			set(a, at * ANG(0, dir * 1.4 * go, 0), V(r, y, r), BODY, math.max(shy, ss(0.35, 0.95, k)))
+			set(b, at * ANG(0, dir * 2.2 * go + 1, 0), V(r, y, r) * 1.05, HOT, math.max(shy, 0.05 + 0.95 * ss(0.2, 0.75, k)))
+			set(c, at * ANG(0, dir * 1.0 * go + 2, 0), V(r, y * 0.6, r) * 0.88, BACK, math.max(shy, 0.15 + 0.85 * ss(0.4, 1, k)))
+		end, o.wait)
+	end
+
+	---------------------------------------------------------------------------
+	-- ВИХРЬ: ленты вьются вверх, край горит. p: низ (место или функция(t)), r: радиус у земли, h: высота
+	-- o: life, wait, up (куда растёт, можно функцию), pull(t) (0..1: насколько раздут), thin (меньше слоёв), rise (за сколько вырос), spin
+	-- Высокий вихрь собран из ярусов: одна форма, растянутая вверх, превращалась в витую верёвку
+	function S.coil(p, r, h, o)
+		o = o or {}
+		local life = o.life or 0.9
+		local slim = MESH and h > r * 6 -- туго вокруг клинка: только тонкие ленты
+		local floors = MESH and math.clamp(math.floor(h / (r * (slim and 5 or 1.5)) + 0.5), 1, LOW and 2 or slim and 3 or 4) or 1
+		local list, info = {}, {}
+		local function layer(name, color, floor, fat, fast, turn, dim)
+			local e = { h = hold(name, color, NEON), color = color, floor = floor, fat = fat, fast = fast, turn = turn, dim = dim }
+			table.insert(list, e.h)
+			table.insert(info, e)
+		end
+		for i = 0, floors - 1 do
+			local wide = slim and 1 or ({ 1, 0.78, 1, 1.4 })[i + 1] -- у земли раструб, выше талия, наверху снова шире
+			layer(slim and "duskcoil2" or "duskcoil1", BODY, i, wide, 1 - 0.12 * i, i * 2.1, 0)
+			if not slim and not o.thin and MESH and not LOW then
+				layer("duskcoil2", HOT, i, wide * 0.82, 1.7, i * 1.3 + 2, 0.05)
+				if i < 2 then -- тёмная изнанка внутри крутится навстречу: между лентами видна глубина
+					layer("duskcoil1", BACK, i, wide * 0.7, -0.6, i + 4, 0.1)
+				end
+			end
+		end
+		if slim and not LOW then
+			layer("duskcoil2", HOT, 0, 0.7, -1.4, 2, 0.05)
+		end
+		local turn, fast = rng:NextNumber(0, TAU), o.spin or 9
+		local rise = o.rise or 0.16
+		Forms.act(life, list, function(t)
+			local at = typeof(p) == "function" and p(t) or typeof(p) == "Vector3" and p or nil
+			if not at then
+				return true
+			end
+			local up = typeof(o.up) == "function" and o.up(t) or o.up or UP
+			local face = math.abs(up.Y) > 0.98 and CF(at) or CFrame.lookAt(at, at + up) * ANG(-math.pi / 2, 0, 0)
+			local gone = ss(life - math.min(0.24, life * 0.45), life, t)
+			local tier = h / floors
+			for _, e in info do
+				-- ярусы вырастают один из другого
+				local born = over(ss(rise * 0.6 * e.floor / floors, rise * (0.6 * e.floor / floors + 0.6), t))
+				local fat = (o.pull and o.pull(t) or 1) * (0.4 + 0.6 * born) * 2 * r * e.fat * (1 + 0.45 * gone) * (1 + 0.05 * math.sin(t * 31 + turn + e.floor * 2))
+				local tall = tier * 1.3 * math.max(0.02, born) -- внахлёст: стыка не видно
+				local sway = slim and Vector3.zero or V(math.sin(t * 5 + e.floor * 1.4), 0, math.cos(t * 4.3 + e.floor * 1.7)) * r * 0.12 * e.floor
+				set(e.h, face * CF(sway.X, tier * e.floor * born, sway.Z) * ANG(0, turn + e.turn - fast * e.fast * t, 0), V(fat, tall, fat), e.color, e.dim + (1 - e.dim) * math.max(gone, 1 - ss(0, 0.06, t)))
+			end
+		end, o.wait)
+	end
+	-- тот же вихрь туго обвивает клинок. at(d): точка клинка на расстоянии d от кисти (nil: клинка уже нет), from и till: когда
+	function S.aura(at, from, till, r, h)
+		S.coil(function()
+			return at(0.8)
+		end, r, h, { wait = from, life = till - from + 0.05, thin = true, spin = 15, rise = math.min(0.3, (till - from) * 0.7), up = function()
+			local a, b = at(0.8), at(3)
+			local d = a and b and b - a or UP
+			return d.Magnitude > 0.01 and d.Unit or UP
+		end })
+	end
+
+	-- КРАСНЫЙ СИЛУЭТ: копия героя одним цветом осталась там, где он пробежал, в конце её сдувает по way. life: сколько стоит, k: 0..1 насколько яркий
+	function S.ghost(rig, life, way, k)
+		if not rig.model or not rig.model.Parent then
+			return
+		end
+		local from = {}
+		for _, p in rig.bare and rig.realBody and rig.realBody() or rig.parts do
+			if p.Transparency < 0.5 then
+				table.insert(from, p)
+			end
+		end
+		table.sort(from, function(a, b)
+			return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+		end)
+		local model, mark, list = Instance.new("Model"), Instance.new("Highlight"), {}
+		for i = 1, math.min(#from, LOW and 8 or 14) do
+			local p = from[i]:Clone()
+			for _, o in p:GetChildren() do -- у скина форма лежит в SpecialMesh: её оставляем, картинку снимаем
+				if o:IsA("SpecialMesh") then
+					o.TextureId = ""
+				else
+					o:Destroy()
+				end
+			end
+			if p:IsA("MeshPart") then
+				p.TextureID = ""
+			end
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+			p.Color, p.Material, p.Transparency = DEEP, NEON, 0.4
+			p.CFrame, p.Parent = from[i].CFrame, model
+			list[i] = { p = p, at = p.CFrame, size = p.Size, late = rng:NextNumber(0, 0.2) }
+		end
+		local tone1 = hex("4A0812"):Lerp(DEEP, k)
+		model.Parent = Fx.folder
+		-- раскраска героя внутри сетки, поэтому цвет силуэту даёт заливка
+		mark.FillColor, mark.OutlineColor, mark.FillTransparency, mark.OutlineTransparency, mark.DepthMode = tone1, RED, 0.35, 0.1, Enum.HighlightDepthMode.Occluded
+		mark.Adornee, mark.Parent = model, Fx.folder
+		Forms.act(life, { { give = function()
+			model:Destroy()
+			mark:Destroy()
+		end } }, function(_, q)
+			local gone = ss(0.5, 1, q)
+			mark.FillTransparency, mark.OutlineTransparency = 0.35 + 0.65 * gone, 0.1 + 0.9 * gone
+			for _, e in list do
+				local u = ss(0.45 + e.late, 1, q)
+				e.p.CFrame, e.p.Size = e.at + way * 6 * u * u, e.size * (1 - 0.6 * u)
+				e.p.Transparency = 0.4 + 0.6 * gone
+			end
+		end)
+	end
+	return S
+end

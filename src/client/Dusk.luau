@@ -1,7 +1,6 @@
--- ЗАКАТ РВЁТСЯ НАРУЖУ: общие приёмы ударов Tolm, по роликам владельца (2026-12-30).
--- tear: небо треснуло нитью, из неё полезли волоски молний, потом она раскрылась рваным разломом, внутри разрубленное солнце.
+-- МОЛНИИ И БИТАЯ ЗЕМЛЯ TOLM: общие приёмы его ударов, по роликам владельца (2026-12-30). Взмахи, купол, вихрь и пыль лежат в Scarlet.
 -- web и tiles: по земле бежит горящая сеть трещин, и пол расходится плитами ровно по ней. bolt, arcs: ветвистые молнии. spark: искра-ёж на острие.
--- thorns: тёмные шипы с горящим краем. arc: след клинка из волокон. frames: чёрно-белые кадры в миг удара (Cine.frames).
+-- arc: след клинка из волокон. frames: чёрно-белые кадры в миг удара (Cine.frames).
 -- Формы: FxRiftDuskMesh и FxDuskMesh, их пишет tools/model/fx_forms.py.
 return function(Fx, lib, Swell)
 	local D = {}
@@ -11,14 +10,12 @@ return function(Fx, lib, Swell)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON = Enum.Material.Neon
-	local CREAM, GOLD, ROSE = hex("FFF4EA"), hex("FFBE73"), hex("FF3F72")
-	local VOID, WINE, EMBER, SUN = hex("12040C"), hex("4C0C28"), hex("D8362F"), hex("FF9A3C")
+	local CREAM, ROSE = hex("FFF1EE"), hex("FF2032") -- белый и алый. Другого цвета у Tolm нет, голубой приходит редкой искрой через o.color
 	local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
 	local SOLID = Forms.solid
 	local rng = Random.new()
-	D.VOID, D.WINE, D.EMBER = VOID, WINE, EMBER
 
 	local function eye()
 		local cam = workspace.CurrentCamera
@@ -121,7 +118,7 @@ return function(Fx, lib, Swell)
 					end
 				end
 			end
-		end)
+		end, o.wait)
 	end
 
 	---------------------------------------------------------------------------
@@ -149,24 +146,7 @@ return function(Fx, lib, Swell)
 			Forms.put(b, CF(p) * r2, V(s, s, s) * 1.3)
 			tone(a, CREAM)
 			tone(b, ROSE)
-			Light.show(glow, p, s * 1.25, GOLD, 0.35)
-		end, o.wait)
-	end
-	-- ТЁМНЫЕ ШИПЫ с горящим краем вылетают из точки и втягиваются. o: life, wait, move(t)
-	function D.thorns(pos, r, o)
-		o = o or {}
-		local dark, rim = hold("duskthorn1", VOID, NEON), hold("duskthornrim1", ROSE, NEON)
-		local turn, life = ANG(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), o.life or 0.42
-		Forms.act(life, { dark, rim }, function(t, k)
-			local p = o.move and o.move(t) or pos
-			local s = r * over(ss(0, 0.1, t)) * (1 - ss(0.45, 1, k) ^ 1.5) + 0.01
-			if (eye() - p).Magnitude < s * 0.8 + 4 then
-				s = 0.01
-			end
-			local cf = CF(p) * turn * ANG(0, 0.5 * t, 0)
-			Forms.put(dark, cf, V(s, s, s))
-			Forms.put(rim, cf, V(s, s, s))
-			tone(rim, k < 0.2 and CREAM or ROSE)
+			Light.show(glow, p, s * 1.25, ROSE, 0.35)
 		end, o.wait)
 	end
 	-- СЛЕД КЛИНКА: дуга из волокон в плоскости XY у cf (функция или место), радиус r, метёт на sweep радиан и тает с хвоста
@@ -258,107 +238,11 @@ return function(Fx, lib, Swell)
 				local w = e.w * (0.75 * rise + 0.5 * u * rise + 2.6 * drop)
 				Forms.put(e.h, CF(p) * CFrame.fromAxisAngle(w.Magnitude > 0.001 and w.Unit or UP, w.Magnitude) * spin, V(s, s * 0.55, s))
 			end
-			Light.putCard(heat, CF(floor.p + V(0, 0.25, 0)) * Light.FLAT, r * 3, r * 3, k < 0.5 and SUN:Lerp(ROSE, k * 2) or ROSE, 0.25 + 0.75 * ss(0.15, 0.9, k), 1.4)
+			Light.putCard(heat, CF(floor.p + V(0, 0.25, 0)) * Light.FLAT, r * 3, r * 3, ROSE, 0.25 + 0.75 * ss(0.15, 0.9, k), 1.4)
 		end, o.wait)
 		return floor
 	end
 
-	---------------------------------------------------------------------------
-	-- РАЗЛОМ НЕБА. p: нижний конец, way: куда тянется, L: длина. o: open (сколько висит нитью), life, wide, rise (за сколько нить доросла), sun
-	-- Нить растёт снизу вверх, из краёв лезут волоски, потом края расходятся. Внутри слои темноты, один глубже другого, и полосы заката несутся к краям. sun = true: ещё и разрубленное солнце (владелец увидел в нём глаз и просил убрать)
-	function D.tear(p, way, L, o)
-		local open, life, wide = o.open, o.life, o.wide or 1
-		local rise = o.rise or 0.1
-		local y = way.Unit
-		local z = eye() - (p + y * L * 0.5)
-		z = (z - y * z:Dot(y)).Unit
-		local face = CFrame.fromMatrix(Vector3.zero, y:Cross(z), y, z)
-		local meshed = SOLID("dusktear1")
-		local rich = not LOW and meshed
-		local body, rim = hold("dusktear1", VOID, NEON), hold("dusktearrim1", CREAM, NEON)
-		local hair = SOLID("duskhair1") and hold("duskhair1", CREAM, NEON) or nil
-		local thread = hold("duskvolt3", CREAM, NEON)
-		local list = { body, rim, hold("duskwisp1", EMBER, NEON, 0.1), thread }
-		local wisp = list[3]
-		local halves, inner, halo = {}, nil, nil
-		if o.sun then
-			for i = 1, 2 do
-				halves[i] = { hold("dusksun1", SUN, NEON), rich and hold("duskband1", hex("FFE2A8"), NEON) or nil }
-				table.insert(list, halves[i][1])
-				table.insert(list, halves[i][2])
-			end
-		end
-		if rich then
-			inner, halo = hold("dusktear1", WINE, NEON), hold("dusktearrim1", ROSE, NEON, 0.3)
-			table.insert(list, inner)
-			table.insert(list, halo)
-		end
-		-- в глубине ещё один разлом, другой формы и сдвинутый вбок, и вторые полосы: края рваные и не повторяют друг друга
-		local deep, wisp2 = nil, nil
-		if rich and not o.sun then
-			deep, wisp2 = hold("dusktear2", hex("7A1534"), NEON), hold("duskwisp1", SUN, NEON, 0.15)
-			table.insert(list, deep)
-			table.insert(list, wisp2)
-		end
-		table.insert(list, hair)
-		local jolt, tick = 0, 0
-		Forms.act(life, list, function(t)
-			if t >= tick then
-				tick = t + 0.045
-				jolt = rng:NextNumber(-1, 1)
-			end
-			local grow = ss(0, rise, t)
-			local gape = over(ss(0, 0.13, t - open)) * (1 + (o.swell or 0) * ss(open + 0.2, life - 0.2, t)) * (1 - ss(life - (o.shut or 0.32), life - 0.04, t) ^ 1.4) -- swell: пока открыт, ползёт всё шире, shut: за сколько захлопнулся
-			local tense = ss(open * 0.35, open, t)
-			local x = math.max(0.035 + 0.05 * tense * (0.5 + 0.5 * jolt), gape * (1 + 0.02 * jolt)) * wide
-			local at = CF(p + y * L * grow * 0.5) * face
-			local l = L * grow
-			local gone = ss(life - 0.1, life, t)
-			Forms.put(rim, at * CF(0, 0, 0.3), V(l * x, l, l * 0.4 * (0.4 + 0.6 * gape)))
-			tone(rim, CREAM)
-			Forms.fade(rim, gone)
-			if halo then
-				Forms.put(halo, at * CF(0, 0, -0.25), V(l * (x * 1.1 + 0.03), l * 1.02, l * 0.5))
-				tone(halo, ROSE)
-				Forms.fade(halo, 0.3 + 0.7 * gone)
-			end
-			if hair then
-				-- волоски растут вместе с напряжением, у раскрытого разлома мигают
-				local h = math.max(0.12, x / wide) * wide
-				Forms.put(hair, at * CF(0, 0, 0.35), V(l * h * (0.9 + 0.3 * tense) * (jolt > 0 and 1 or 1.08), l * (1 + 0.012 * jolt), l * 0.5))
-				tone(hair, CREAM:Lerp(ROSE, 0.35))
-				Forms.fade(hair, t < open and 1 - tense or math.clamp((jolt > 0.55 and 0.5 or 0) + gone + 0.6 * ss(0.3, 0.7, t - open), 0, 1))
-			end
-			-- пока висит нитью, это ветвистая молния: сам край в сомкнутом виде тоньше волоса
-			local cord = t < open + 0.06 or t > life - 0.12
-			Forms.put(thread, cord and CF(p) * face or HIDE, V(l * (0.55 + 0.35 * tense) * (jolt > 0.3 and 1.15 or 1), l, l * 0.6))
-			tone(thread, CREAM)
-			local shown = gape > 0.03
-			Forms.put(body, shown and at or HIDE, V(l * x, l, l * (meshed and 0.2 or x))) -- без сеток ширину брусков считают по двум меньшим сторонам
-			if inner then
-				Forms.put(inner, shown and at * CF(0, 0, 0.08) or HIDE, V(l * x * 0.84, l * 0.8, l * 0.2))
-			end
-			Forms.put(wisp, shown and at * CF(0, 0.012 * l * math.sin(t * 3), 0.16) or HIDE, V(l * x, l, l * 0.2))
-			if deep then
-				local go = t - open
-				Forms.put(deep, shown and at * CF(l * x * 0.035 * math.sin(go * 2.2), l * 0.03, 0.12) * ANG(0, 0, PI) or HIDE, V(l * x * 0.62, l * 0.7, l * 0.2))
-				local run = go * 1.6 % 1 -- полосы вылетают из глубины к краям
-				Forms.put(wisp2, shown and at * CF(0, 0, 0.2) or HIDE, V(l * x * (0.25 + 0.75 * run), l * (0.4 + 0.6 * run), l * 0.2))
-				Forms.fade(wisp2, math.clamp(0.1 + 0.9 * run ^ 2, 0, 1))
-			end
-			local r = l * 0.082 * math.min(1.05, wide)
-			local slip = r * (0.05 + 0.25 * ss(0.12, 0.9, t - open))
-			for i, e in halves do
-				local side = i == 1 and 1 or -1
-				local c = at * CF(-side * 0.04 * r, side * slip, 0.22) * ANG(0, 0, i == 1 and 0 or PI)
-				local flat = math.min(1, gape * 1.05)
-				Forms.put(e[1], shown and c or HIDE, V(r * flat, r, 0.6))
-				if e[2] then
-					Forms.put(e[2], shown and c or HIDE, V(r * flat, r, 0.75))
-				end
-			end
-		end)
-	end
 	-- какой длины разлом влезет на экран целиком: верх не выше края с запасом
 	function D.fit(p, way, L, edge) -- edge: 1 это самый край экрана
 		local cam = workspace.CurrentCamera
@@ -374,18 +258,6 @@ return function(Fx, lib, Swell)
 			L *= 0.92
 		end
 		return math.max(L, 5)
-	end
-	-- где поставить разлом, чтобы его не закрыла скала: ближе к камере по тому же лучу и во столько же раз меньше. Возвращает место и масштаб
-	function D.clear(p, mid)
-		local e = eye()
-		local way = mid - e
-		local hit = kit.cast and kit.cast(e, way)
-		local at = typeof(hit) == "Vector3" and hit or hit and hit.Position
-		if not at then
-			return p, 1
-		end
-		local k = math.clamp(((at - e).Magnitude - 1.5) / way.Magnitude, 0.3, 1)
-		return e + (p - e) * k, k
 	end
 	return D
 end

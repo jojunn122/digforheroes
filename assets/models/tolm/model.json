@@ -27,7 +27,7 @@
     "PatinaD": ["6A263E", "2C0B1A", "metal"],
     "Hollow":  ["2C4A42", "12231F"],
     "Edge":    ["FFE9D2", "C98A6A", "edge"],
-    "Glow":    ["FF3F72", "FF3F72", "gem"]
+    "Glow":    ["FF2032", "FF2032", "gem"]
   },
   "follow": {
     "hair":   { "of": "head", "at": [0, 0, 4.6] },

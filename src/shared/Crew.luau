@@ -231,6 +231,12 @@ return function(Rig, tools)
 		x = x.Magnitude > 0.01 and x.Unit or V(1, 0, 0)
 		return CFrame.fromMatrix(a, x, y, x:Cross(y))
 	end
+	local function limbAt(a, b, right)
+		local y = (a - b).Unit
+		local z = right:Cross(y)
+		z = z.Magnitude > 0.01 and z.Unit or V(0, 0, 1)
+		return CFrame.fromMatrix(a, y:Cross(z), y, z)
+	end
 	-- кисть в точке at держит рукоять: -Z кисти вдоль dir, остальное как у предплечья
 	local function gripAt(at, dir, fore)
 		local z = -dir
@@ -257,6 +263,17 @@ return function(Rig, tools)
 			local shin = leg * CF(0, -THIGH * s, 0) * ANG(-bend, 0, 0)
 			local ankle = (shin * CF(0, -SHIN * s, 0)).Position
 			local low = ground + ANKLE * s
+			-- n: ступня стоит в точке nx, ny, nz (в ростах, от места героя), а таз и колени едут над ней. Так нога не скользит
+			local pin = math.clamp(P["n" .. side] or 0, 0, 1)
+			if pin > 0.01 and self.feetNow then
+				local spot = (self.feetNow * CF((P["nx" .. side] or 0) * s, math.max(0, P["ny" .. side] or 0) * s + ANKLE * s, (P["nz" .. side] or 0) * s)).Position
+				local knee
+				pin *= 1 - math.clamp(((leg.Position - spot).Magnitude / s - 1.75) / 0.5, 0, 1) -- герой в воздухе: нога до точки не достаёт
+				knee, ankle = reach(leg.Position, ankle:Lerp(spot, pin), THIGH * s, SHIN * s, root.LookVector + root.RightVector * x * 0.3)
+				-- считаем от «вправо», а не от «вперёд»: согнутая голень смотрит назад, и от «вперёд» она переворачивалась
+				leg, shin = limbAt(leg.Position, knee, root.RightVector), limbAt(knee, ankle, root.RightVector)
+				bend = 1
+			end
 			-- широкий выпад: ноги прямые и расставлены, ступни достают до земли, а не висят чуть выше
 			if bend < 0.05 and (P.y or 0) < 0.02 and ankle.Y > low and root.UpVector.Y > 0.9 then
 				ankle = V(ankle.X, low + math.max(0, ankle.Y - low - 0.5 * s) * 1.4 - 0.001, ankle.Z)
@@ -293,7 +310,7 @@ return function(Rig, tools)
 		end
 		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and A[2]) or nil)
 		self.lastP, J.crew = P, true
-		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
+		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, (P.bow or 0) * 0.4) * CF(0, 0.95 * s, 0)
 		legs(self, root, P)
 		-- РУКИ: локоть, кисть и то, что в ней
 		J.armL *= ANG(0, -(P.iL or 0), 0)
@@ -811,7 +828,7 @@ return function(Rig, tools)
 		self.back, self.holdArm = true, "R"
 		blades(self, { R = "handR" })
 		local z = self.blades.R[1].Size.Z / 2
-		self.trail = streak(self, self.blades.R[1], V(0, -0.1 * self.scale, z * 0.1), V(0, -0.1 * self.scale, -z), "FFF4EA", "FF3F72", 0.12)
+		self.trail = streak(self, self.blades.R[1], V(0, -0.1 * self.scale, z * 0.1), V(0, -0.1 * self.scale, -z), "FFC2C4", "FF2032", 0.12)
 	end
 	---------------------------------------------------------------------------
 	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).
