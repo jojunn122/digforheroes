@@ -123,7 +123,7 @@ Heroes.List = {
 		look = { mesh = "NevaMesh", crew = "neva", hair = "none", hc = "2B2C46", skin = "FBE3D2", top = "34406E", bot = "34406E", acc = "7FD0FF" },
 		skills = { { name = "Winter Breath", kind = "rime" }, { name = "Glass Pillar", kind = "pillar" }, { name = "Crystal Waltz", kind = "waltz" }, { name = "Silent Snowfall", kind = "whiteout" } },
 	},
-	{ id = "Korrag", title = "Ruin Blade", world = 2, rarity = 4, element = "Stone",
+	{ id = "Korrag", title = "Ruin Blade", world = 2, rarity = 2, element = "Stone",
 		look = { mesh = "KorragMesh", crew = "korrag", hair = "none", hc = "9C9DA2", skin = "C98F68", top = "5B4236", bot = "5B4236", acc = "5CFFC0" },
 		skills = { { name = "Wall Breaker", kind = "breaker" }, { name = "Groundsplitter", kind = "sunder" }, { name = "Uproot", kind = "uproot" }, { name = "Warpath", kind = "warpath" } },
 	},

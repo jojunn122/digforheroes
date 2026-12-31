@@ -34,12 +34,12 @@ B.HeroSkills = {
 		{ radius = 14, mult = 10.5, cd = 12 }, -- Crystal Waltz
 		{ radius = 17, shut = 1.3, cap = 1, mult = 28, cd = 36 }, -- Silent Snowfall, микро-ульта. shut: радиус последнего взрыва долей radius
 	},
-	-- Korrag: Epic из мира 2, base 11 против 5 у Common, поэтому mult как у Rukko. Огромный меч, бьёт тяжело и редко
+	-- Korrag: Rare из мира 2, base 6.5 против 5 у Common. Огромный меч, бьёт тяжело и редко, ломает больше всех в своей редкости
 	Korrag = {
-		{ radius = 6.5, len = 34, boom = 13, dive = 0.3, mult = 7.5, cd = 7 }, -- Wall Breaker. boom: радиус удара плечом, dive: доля, которой он пробивает дорогу
-		{ radius = 7.5, len = 40, slam = 12, slamM = 3, cap = 0.8, mult = 16, cd = 13 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
-		{ radius = 15, len = 46, waveM = 0.5, mult = 13, cd = 18 }, -- Uproot. waveM: доля волны земли, что летит дальше
-		{ radius = 14, len = 62, lastM = 6, last = 1.45, cap = 1, mult = 26, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
+		{ radius = 7, len = 36, boom = 15, dive = 0.3, mult = 11, cd = 7 }, -- Wall Breaker. boom: радиус удара плечом, dive: доля, которой он пробивает дорогу
+		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 20, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
+		{ radius = 17, len = 52, waveM = 0.55, mult = 21, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
+		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 40, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {

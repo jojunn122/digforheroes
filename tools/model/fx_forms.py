@@ -3940,7 +3940,7 @@ flush("FxRimeColdMesh", "холод Neva: звезда, кольца, росче
 
 
 # ============================================================= МЕЧ Korrag: великанский клинок, кольца, каменные зубы. Край белый, тело нефритовое, глубина тёмно-зелёная
-JADE = {"One": PAINTS["One"], "Hot": ("FFFFFF", "9CF5DC"), "Cool": ("9CF5DC", "0B4F4A")}
+JADE = {"One": PAINTS["One"], "Hot": ("FFFFFF", "9CF5DC"), "Cool": ("9CF5DC", "13756A")}
 
 
 def flamelet(base, way, l, w, hot=0.95):
@@ -3963,14 +3963,15 @@ for k, (z, a, b) in enumerate(prof):
     rows.append([(x, y, -z, h) for x, y, h in half] + [(0, b, -z, 1.0)] + [(-x, y, -z, h) for x, y, h in half[:0:-1]])
 scarlet("ruinblade1", skin(rows), [(0, 0, 0, 0, -0.01, -0.86, 0.05, 0.22), (0, -0.01, -0.86, 0, -0.06, -1, 0.04, 0.12)])
 shockring("ruinring1", 14, 15, 0.075, 0.24)
-moon("ruinmoon1", 17, 1.5, 1.3, 0.3, 2)
+brushcut("ruinmoon1", 17, 1.5, 0.42, 20, 0.7)
+moon("ruinedge1", 5, 1.35, 1.3, 0.11, 0)
 rnd, tris, seg = random.Random(23), [], []
 for i in range(13):
     y = 1 - (i + 0.5) / 13 * 1.3
     a, k = i * 2.39996, (1 - y * y) ** 0.5
     d = (cos(a) * k, y, sin(a) * k)
     l = 1.0 if i % 4 == 1 else rnd.uniform(0.4, 0.7)
-    tris += flamelet((0, 0, 0), d, l, rnd.uniform(0.05, 0.09), 0.7)
+    tris += flamelet((0, 0, 0), d, l, rnd.uniform(0.022, 0.05), 0.75)
     seg.append((0, 0, 0, d[0] * l, d[1] * l, d[2] * l, 0.08, 0.05))
 scarlet("ruinstar1", tris, seg[:8])
 flush("FxRuinMesh", "меч Korrag: великанский клинок, кольцо, взмах, вспышка", paints=JADE)
