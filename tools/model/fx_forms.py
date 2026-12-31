@@ -3940,7 +3940,7 @@ flush("FxRimeColdMesh", "холод Neva: звезда, кольца, росче
 
 
 # ============================================================= МЕЧ Korrag: великанский клинок, кольца, каменные зубы. Край белый, тело нефритовое, глубина тёмно-зелёная
-JADE = {"One": PAINTS["One"], "Hot": ("FFFFFF", "9CF5DC"), "Cool": ("9CF5DC", "13756A")}
+AMBER = {"One": PAINTS["One"], "Hot": ("FFF8E0", "DDA01C"), "Cool": ("DDA01C", "6E4702")}
 
 
 def flamelet(base, way, l, w, hot=0.95):
@@ -3974,7 +3974,7 @@ for i in range(13):
     tris += flamelet((0, 0, 0), d, l, rnd.uniform(0.022, 0.05), 0.75)
     seg.append((0, 0, 0, d[0] * l, d[1] * l, d[2] * l, 0.08, 0.05))
 scarlet("ruinstar1", tris, seg[:8])
-flush("FxRuinMesh", "меч Korrag: великанский клинок, кольцо, взмах, вспышка", paints=JADE)
+flush("FxRuinMesh", "меч Korrag: великанский клинок, кольцо, взмах, вспышка", paints=AMBER)
 
 
 # ruintooth1-3: каменный зуб: рваная скала, крашенная кодом в цвет блока, вершина загнута в -Z. herdcrack1-3: светящиеся жилы той же скалы

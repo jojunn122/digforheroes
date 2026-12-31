@@ -915,7 +915,7 @@ return function(Rig, tools)
 		self.back, self.holdArm = true, "R"
 		blades(self, { R = "handR" })
 		local z = self.blades.R[1].Size.Z / 2
-		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "E8FFF4", "2FD39A", 0.16)
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "FFF1CC", "C98A04", 0.16)
 	end
 	---------------------------------------------------------------------------
 	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).

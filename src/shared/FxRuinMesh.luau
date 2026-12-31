@@ -12,8 +12,8 @@ bones = {
 grain = 12,
 -- краска: свет и тень
 paints = {
-	{ "9CF5DC", "13756A" }, -- Cool
-	{ "FFFFFF", "9CF5DC" }, -- Hot
+	{ "DDA01C", "6E4702" }, -- Cool
+	{ "FFF8E0", "DDA01C" }, -- Hot
 	{ "FFFFFF", "FFFFFF" }, -- One
 },
 pieces = {

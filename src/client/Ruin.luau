@@ -1,7 +1,7 @@
 -- МЕЧ KORRAG. Общая мысль: сначала вес, потом удар, потом земля догоняет. Всё от огромного меча.
 -- breaker: рывок плечом, земля выворачивается веером. sunder: рубит двумя руками сверху вниз, к цели один за другим лезут каменные зубы.
 -- uproot: меч на миг вырастает в великанский и вырывает землю снизу вверх, она волной летит вперёд. warpath: три взмаха, каждый летит по дороге огромным полумесяцем, потом падает великанский клинок.
--- Цвет: белый край, нефрит, тёмная зелень. Он уже в вершинах форм (FxRuinMesh, FxRuinRockMesh, пишет tools/model/fx_forms.py), камень красим в цвет блока.
+-- Цвет: белый край, тёмно-жёлтый (янтарь), бурая охра. Он уже в вершинах форм (FxRuinMesh, FxRuinRockMesh, пишет tools/model/fx_forms.py), камень красим в цвет блока.
 -- Время берём из SkillShapes (Break*, Tooth*, Wave*, Path*), позы в Dances. Колокол и баранов владелец забраковал (2026-12-31).
 return function(Fx, lib)
 	local Ruin = {}
@@ -12,15 +12,15 @@ return function(Fx, lib)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
-	local WHITE, PALE, JADE, DEEP, NIGHT = Color3.new(1, 1, 1), hex("D8FFEE"), hex("7FEBCF"), hex("1C8F7C"), hex("051A1E")
+	local WHITE, PALE, AMBER, DEEP, NIGHT = Color3.new(1, 1, 1), hex("FFE39A"), hex("CF9208"), hex("7A5204"), hex("1A1003")
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
 	local rng = Random.new()
-	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell, { "F2FFFB", "5FE6C8", "0A3B38" }) -- молнии, сеть трещин и плиты в своём цвете
+	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell, { "FFF0C0", "C98A04", "332002" }) -- молнии, сеть трещин и плиты в своём цвете
 	local casts = {}
 
 	local function body() -- без Mesh API у форм нет своей краски
-		return Forms.solid("ruinblade1") and WHITE or JADE
+		return Forms.solid("ruinblade1") and WHITE or AMBER
 	end
 	local function few(n)
 		return LOW and math.ceil(n * 0.45) or n
@@ -52,14 +52,14 @@ return function(Fx, lib)
 	local function boom(p, k, focus)
 		Fx.addShake(0.45 * k, p)
 		Fx.addGlow(0.18 * k, p)
-		kit.light(p + V(0, 3, 0), JADE, 34, 5 * k, 0.6)
+		kit.light(p + V(0, 3, 0), AMBER, 34, 5 * k, 0.6)
 		if focus then
 			Cine.punch(3.4 * k)
 		end
 	end
 	local function flash(k)
 		Forms.act(0.4, {}, function(t)
-			Cine.night(k, 1, NIGHT:Lerp(hex("2E8C8A"), ss(0, 0.04, t) * (1 - ss(0.06, 0.38, t)) * 0.42))
+			Cine.night(k, 1, NIGHT:Lerp(hex("80590A"), ss(0, 0.04, t) * (1 - ss(0.06, 0.38, t)) * 0.42))
 		end)
 	end
 
@@ -73,7 +73,7 @@ return function(Fx, lib)
 			local far, thin = s * (0.5 + 0.5 * out3(k * 5)), (1 - ss(0.12, 1, k)) ^ 1.3
 			Forms.put(a, CF(p) * r, V(far, far, far) * (0.3 + 0.7 * thin))
 			Forms.fade(a, ss(0.4, 1, k))
-			Light.show(glow, p, s * 1.6 * (1 - 0.4 * k), JADE, 0.35 + 0.65 * ss(0.1, 0.9, k))
+			Light.show(glow, p, s * 1.6 * (1 - 0.4 * k), AMBER, 0.35 + 0.65 * ss(0.1, 0.9, k))
 		end, wait)
 	end
 	-- КОЛЬЦО по земле или в любой плоскости. at: место, функция или CFrame
@@ -98,7 +98,7 @@ return function(Fx, lib)
 			Forms.fade(a, math.max(r1 < r0 and 1 - ss(0, 0.3, k) or 0, ss(0.35, 1, k)))
 		end, o.wait)
 	end
-	-- ПЫЛЬ полосой: летит по v, вытягивается и тает. lit: нефритовый дым вместо песка
+	-- ПЫЛЬ полосой: летит по v, вытягивается и тает. lit: янтарный дым вместо песка
 	local function dust(p, v, size, life, o)
 		o = o or {}
 		local h = Light.line("glow", { bright = 1, le = o.lit and 0.7 or 0 })
@@ -124,7 +124,7 @@ return function(Fx, lib)
 		local stand = o.stand or 0.8
 		local n = rng:NextInteger(1, 3)
 		local color, mat = kit.stuff(p)
-		local h, lit = hold("ruintooth" .. n, Swell.shade(color), mat), hold("ruincrack" .. n, JADE, NEON)
+		local h, lit = hold("ruintooth" .. n, Swell.shade(color), mat), hold("ruincrack" .. n, AMBER, NEON)
 		local base = lie(p, (o.wait or 0) + stand + 0.2)
 		local face = look(Vector3.zero, way) * ANG(-(o.tilt or 0.25), rng:NextNumber(-0.35, 0.35), rng:NextNumber(-0.1, 0.1))
 		local wide = tall * (o.wide or 0.95) * rng:NextNumber(0.9, 1.15)
@@ -139,7 +139,7 @@ return function(Fx, lib)
 			Forms.put(h, cf, size)
 			Forms.put(lit, cf, size)
 			local hot = math.max(1 - ss(0, 0.35, t), ss(stand - 0.2, stand, t))
-			Forms.paint(lit, JADE:Lerp(WHITE, hot))
+			Forms.paint(lit, AMBER:Lerp(WHITE, hot))
 			Forms.fade(lit, 0.35 * (1 - hot))
 		end, o.wait)
 		when((o.wait or 0) + stand, function()
@@ -213,14 +213,14 @@ return function(Fx, lib)
 			local thin = (1 - ss(0.15, 1, k)) * (0.9 + 0.1 * math.sin(t * 60))
 			local a, b = base.p, base.p + lean * up
 			Light.put(core, a, b, wide * 0.75 * thin, wide * 0.12 * thin, WHITE, 0, 0.6)
-			Light.put(glow, a, b, wide * 3.4 * thin, wide * 1.4 * thin, JADE, 0.05 + 0.4 * k, 0.95)
+			Light.put(glow, a, b, wide * 3.4 * thin, wide * 1.4 * thin, AMBER, 0.05 + 0.4 * k, 0.95)
 			Light.put(wisp, a, a + lean * up * 0.5, wide * 6.5 * thin, wide * 3, DEEP, 0.55 + 0.4 * k, 1)
 		end, wait)
 		when(wait or 0, function()
 			local color, mat = kit.stuff(p)
 			for i = 1, few(3) do
 				Forms.fling("cobble" .. i, p, lean * rng:NextNumber(30, 60) + rng:NextUnitVector() * 9, rng:NextNumber(0.8, 1.9), Swell.shade(color), { mat = mat, g = 70, life = 1 })
-				Forms.fling("needle", p + V(0, 1, 0), lean * rng:NextNumber(40, 80) + rng:NextUnitVector() * 10, V(0.22, 0.22, 2.4), i == 1 and WHITE or JADE, { mat = NEON, g = 40, life = 0.5, spin = 0.001 })
+				Forms.fling("needle", p + V(0, 1, 0), lean * rng:NextNumber(40, 80) + rng:NextUnitVector() * 10, V(0.22, 0.22, 2.4), i == 1 and WHITE or AMBER, { mat = NEON, g = 40, life = 0.5, spin = 0.001 })
 			end
 		end)
 	end
@@ -260,7 +260,7 @@ return function(Fx, lib)
 			local z = 4.4 * rig.scale * (1 + ((big or 1) - 1) * over(ss(0.15, 0.7, k)))
 			local p, q = (h * CF(0, 0, -0.5 * rig.scale)).Position, (h * CF(0, 0, -z)).Position
 			Light.put(core, p, q, 0.3 * seen, 0.05, WHITE, 0.3, 0.05)
-			Light.put(glow, p, q, 1.6 * seen, (1 + 0.25 * z) * seen, JADE, 0.6, 0.45 + 0.1 * math.sin(t * 38))
+			Light.put(glow, p, q, 1.6 * seen, (1 + 0.25 * z) * seen, AMBER, 0.6, 0.45 + 0.1 * math.sin(t * 38))
 			Forms.put(shell, h * CF(0, 0, -0.4 * rig.scale), V(z * 1.15, z * 1.25, z))
 			Forms.fade(shell, 1 - (big and big > 1.2 and 0.92 or 0.45) * seen)
 		end, from)
@@ -310,7 +310,7 @@ return function(Fx, lib)
 			local z = r * (0.45 + 0.55 * over(ss(0, 0.5, u))) * (1 + 0.15 * q)
 			local p = a:Lerp(b, u)
 			local near = 1 - ss(z * 0.5, z * 1.1, (eye() - p).Magnitude)
-			Light.show(list[1], p, z * 2.4, JADE, 0.45 + 0.55 * math.max(q, near))
+			Light.show(list[1], p, z * 2.4, AMBER, 0.45 + 0.55 * math.max(q, near))
 			for i = 2, #list do
 				local lag = math.max(0, i - 3)
 				Forms.put(list[i], CF(p - d * lag * r * 0.16) * face * ANG(0, 0, 0.1) * CF(0, -z * 0.5, 0), V(z, z * 0.85, z * 1.6 * (1 - 0.8 * q)) * (i == 2 and 1.05 or 1 - 0.07 * lag))
@@ -367,7 +367,7 @@ return function(Fx, lib)
 			local h = Light.hoop("solid", { bright = 1.3 })
 			Forms.act(T + 0.1, { h }, function(t, k)
 				local p = a + d * (math.min(1, t / T) * ((b - a).Magnitude - 2) + 3 - 1.7 * i) + V(0, 0.5, 0)
-				Light.putHoop(h, CF(p) * look(Vector3.zero, d) * ANG(PI / 2, 0, 0), (1.2 + 1.5 * i) * ss(0, 0.3, k), 0.35, i % 2 == 0 and PALE or JADE, 0.3 + 0.13 * i + 0.4 * ss(0.8, 1, k))
+				Light.putHoop(h, CF(p) * look(Vector3.zero, d) * ANG(PI / 2, 0, 0), (1.2 + 1.5 * i) * ss(0, 0.3, k), 0.35, i % 2 == 0 and PALE or AMBER, 0.3 + 0.13 * i + 0.4 * ss(0.8, 1, k))
 			end)
 		end
 		local tail = Light.line("glow", { bright = 1.2 })
@@ -399,7 +399,7 @@ return function(Fx, lib)
 				flash(0.62)
 			end
 			star(b + d * 2, W * 1.5, 0.4)
-			Light.flare(b + d * 2, 18, JADE, 0.35)
+			Light.flare(b + d * 2, 18, AMBER, 0.35)
 			for i = 0, LOW and 1 or 2 do -- сжатый воздух кольцами вперёд
 				ring(CF(b + d * (2 + 5 * i)) * look(Vector3.zero, d) * ANG(PI / 2, 0, 0), 2, W * (0.95 - 0.2 * i), { life = 0.45, wait = 0.05 * i, high = 0.7 })
 			end
@@ -457,7 +457,7 @@ return function(Fx, lib)
 			Cine.hold(12, 0.9)
 		end
 		star(g + V(0, 1, 0), W * 1.6, 0.4)
-		Light.flare(g + V(0, 2, 0), 18, JADE, 0.35)
+		Light.flare(g + V(0, 2, 0), 18, AMBER, 0.35)
 		-- вертикальный разрез: дуга сверху вниз и светящаяся щель до самой цели
 		local k0 = rig and rig.scale or 1
 		swipe(CF(foot + V(0, 4 * k0, 0) + f * 2.5 * k0) * CFrame.fromMatrix(Vector3.zero, f, UP) * ANG(0, 0, 0.2), 9 * k0, 0.42, { sweep = 2.6 })
@@ -468,7 +468,7 @@ return function(Fx, lib)
 				local p = e0.p + V(0, 0.35, 0)
 				local x = p:Lerp(e1.p + V(0, 0.35, 0), out3(t / 0.3))
 				Light.put(slit, p, x, 1.3 * (1 - q), 0.5 * (1 - q), PALE, ss(0.5, 1, q))
-				Light.put(halo, p, x, 5 * (1 - 0.6 * q), 2.5, JADE, 0.35 + 0.65 * q)
+				Light.put(halo, p, x, 5 * (1 - 0.6 * q), 2.5, AMBER, 0.35 + 0.65 * q)
 			end)
 		end
 		for i = 0, 2 do
@@ -552,7 +552,7 @@ return function(Fx, lib)
 			when(wind * (0.4 + 0.055 * i), function()
 				if alive(rig) then
 					local p = ground(tip(rig) + V(0, 2, 0))
-					Forms.fling("needle", p + V(0, 0.3, 0), flatDir(p - c.feet) * rng:NextNumber(10, 24) + V(rng:NextNumber(-4, 4), rng:NextNumber(6, 16), rng:NextNumber(-4, 4)), V(0.16, 0.16, 1.5), i % 2 == 0 and WHITE or JADE, { mat = NEON, g = 30, life = 0.4, spin = 0.001 })
+					Forms.fling("needle", p + V(0, 0.3, 0), flatDir(p - c.feet) * rng:NextNumber(10, 24) + V(rng:NextNumber(-4, 4), rng:NextNumber(6, 16), rng:NextNumber(-4, 4)), V(0.16, 0.16, 1.5), i % 2 == 0 and WHITE or AMBER, { mat = NEON, g = 30, life = 0.4, spin = 0.001 })
 					dust(p + V(0, 0.8, 0), flatDir(p - c.feet) * 9 + V(0, 5, 0), 2.6, 0.55)
 				end
 			end)
@@ -578,7 +578,7 @@ return function(Fx, lib)
 		-- дуга меча снизу вверх, почти стоя
 		swipe(look(foot + V(0, 4 * k0, 0) + f * 2.6 * k0, f) * ANG(0.1, 0, 1.2), 13 * k0, 0.5, { sweep = 3.6 })
 		star(foot + f * 6 + V(0, 3, 0), W * 1.3, 0.42)
-		Light.flare(foot + f * 6 + V(0, 3, 0), 20, JADE, 0.35)
+		Light.flare(foot + f * 6 + V(0, 3, 0), 20, AMBER, 0.35)
 		ring(foot, 3, W * 1.2, { life = 0.6, high = 2 })
 		local color, mat = kit.stuff(foot + f * 4)
 		roll(foot + f * 4, rig, { rows = 6, high = 11, speed = 56, life = 1.2 })
@@ -610,7 +610,7 @@ return function(Fx, lib)
 				Forms.put(a2, CF(mid - apart * split) * ANG(-0.2 * t, 2.2, 0.8 * t), V(0.62, 0.95, 0.8) * s0)
 				local seen = ss(0.1, 0.17, t) * (1 - ss(0.3, 0.62, t))
 				Light.put(cutline, mid - tilt * z * 1.5, mid + tilt * z * 1.5, 0.05, 1.1 * seen, WHITE, 1 - seen)
-				Light.put(halo, mid - tilt * z * 1.3, mid + tilt * z * 1.3, 2, 5 * seen, JADE, 1 - 0.7 * seen)
+				Light.put(halo, mid - tilt * z * 1.3, mid + tilt * z * 1.3, 2, 5 * seen, AMBER, 1 - 0.7 * seen)
 			end)
 		end
 		boom(foot + f * 5, 2.2, focus)
@@ -680,7 +680,7 @@ return function(Fx, lib)
 				local o = round(i / #lines * TAU + t * 0.8)
 				local near = ss(0.2, 0.8, o:Dot(lens))
 				local high = (9 + 7 * (i * 0.618 % 1)) * (0.8 + 0.3 * math.sin(t * 17 + i * 2)) * seen * (1 - 0.75 * near)
-				Light.put(h, p + o * 4, p + o * 4.8 + V(0, high + 0.1, 0), 2.2 * seen, 0.2, i % 3 == 0 and PALE or JADE, 1 - 0.55 * seen, 1)
+				Light.put(h, p + o * 4, p + o * 4.8 + V(0, high + 0.1, 0), 2.2 * seen, 0.2, i % 3 == 0 and PALE or AMBER, 1 - 0.55 * seen, 1)
 			end
 		end)
 		for i = 0, LOW and 1 or 2 do
@@ -767,7 +767,7 @@ return function(Fx, lib)
 			local p = spot + V(0, size * (1.55 - 0.72 * drop) + 0.6 * math.exp(-u * 9) * math.sin(u * 70), 0)
 			Forms.put(giant, look(p, -UP) * ANG(0, 0, 0.35), V(size * 1.5, size * 1.35, size))
 			Forms.fade(giant, 1 - 0.92 * born * (1 - ss(0.2, 0.74, u)))
-			Light.show(halo, p - V(0, size * 0.5, 0), size * 1.1, JADE, 1 - 0.4 * born * (1 - ss(0.1, 0.7, u)))
+			Light.show(halo, p - V(0, size * 0.5, 0), size * 1.1, AMBER, 1 - 0.4 * born * (1 - ss(0.1, 0.7, u)))
 		end, S.PathRow[3])
 		-- ПОСЛЕДНИЙ УДАР: он обрушился вместе с великанским клинком, земля встаёт дыбом кольцом
 		when(T, function()
@@ -783,7 +783,7 @@ return function(Fx, lib)
 			local me = here()
 			star(me + f * 5 + V(0, 1, 0), 13, 0.4)
 			star(g + V(0, 6, 0), W * 1.7, 0.55, 0.04)
-			Light.flare(g + V(0, 7, 0), 30, JADE, 0.4)
+			Light.flare(g + V(0, 7, 0), 30, AMBER, 0.4)
 			for i = 0, 2 do
 				ring(steep and here or g, 4, W * (0.9 + 0.35 * i), { life = 0.65 + 0.12 * i, wait = 0.08 * i, high = 2.2 - 0.4 * i, dir = i % 2 == 0 and 1 or -1 })
 			end

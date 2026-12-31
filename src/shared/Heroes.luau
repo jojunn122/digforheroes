@@ -44,7 +44,7 @@ Heroes.Elements = {
 	Time = { c("12E6A8"), c("FFF3A6") },
 	Dusk = { c("FF2032"), c("FF6E7C") },
 	Quake = { c("25C7C4"), c("EFFFFC") },
-	Stone = { c("2FD39A"), c("E8FFF4") },
+	Stone = { c("C98A04"), c("FFF3D6") },
 }
 
 -- world: в каком мире герой выпадает (призыв и данжи)
@@ -124,7 +124,7 @@ Heroes.List = {
 		skills = { { name = "Winter Breath", kind = "rime" }, { name = "Glass Pillar", kind = "pillar" }, { name = "Crystal Waltz", kind = "waltz" }, { name = "Silent Snowfall", kind = "whiteout" } },
 	},
 	{ id = "Korrag", title = "Ruin Blade", world = 2, rarity = 2, element = "Stone",
-		look = { mesh = "KorragMesh", crew = "korrag", hair = "none", hc = "9C9DA2", skin = "C98F68", top = "5B4236", bot = "5B4236", acc = "5CFFC0" },
+		look = { mesh = "KorragMesh", crew = "korrag", hair = "none", hc = "9C9DA2", skin = "C98F68", top = "5B4236", bot = "5B4236", acc = "F0B02A" },
 		skills = { { name = "Wall Breaker", kind = "breaker" }, { name = "Groundsplitter", kind = "sunder" }, { name = "Uproot", kind = "uproot" }, { name = "Warpath", kind = "warpath" } },
 	},
 }

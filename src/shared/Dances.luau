@@ -197,7 +197,7 @@ return function(Rig, tools)
 
 	---------------------------------------------------------------------------
 	-- KORRAG (Epic, мир 2): громила с огромным мечом. Вес меча водит его, а не он меч: сначала оседает, потом таз, корпус, руки, и последним клинок. После удара его протаскивает дальше
-	local JADE1, JADE2 = "F0FFF8", "2FD39A"
+	local AMBER1, AMBER2 = "FFF0C8", "C98A04"
 	-- Wall Breaker: роет землю ногой, сжимается, меч сзади. Рванул левым плечом вперёд. Удар: распрямился через плечо и встал
 	function DANCES.breaker(w, tip, self)
 		local h = w + S.BreakHit
@@ -222,7 +222,7 @@ return function(Rig, tools)
 	-- Groundsplitter: меч через низ назад, круг над головой, повис на нём в прыжке и обрушился двумя руками. Долго держит, плечи ходят, вырывает меч из земли
 	function DANCES.sunder(w, _, self)
 		return heavy(self, {
-			hit = w, free = w + 0.6, hits = { { w, 0.13, 2.4 } }, steps = { { w * 0.34, "R", 1.4 }, { w, "L", 2.6 } }, cam = { { w, 6 } }, smear = { { w - 0.08, w + 0.05, "blade", JADE1, JADE2 } },
+			hit = w, free = w + 0.6, hits = { { w, 0.13, 2.4 } }, steps = { { w * 0.34, "R", 1.4 }, { w, "L", 2.6 } }, cam = { { w, 6 } }, smear = { { w - 0.08, w + 0.05, "blade", AMBER1, AMBER2 } },
 		}, {
 			{ w * 0.18, { nL = 1, nR = 1, y = -0.4, lean = 0.36, tw = -0.65, hy = 0.3, aR = -0.4, oR = 0.6, eR = 0.2, wpR = -0.4, wyR = -2.4, aL = 0.7, oL = 0.4, eL = 1.0, uR = -0.06 } },
 			{ w * 0.36, { y = -0.55, z = 0.3, sx = 0.08, lean = 0.3, tw = -0.95, yaw = -0.2, nzR = 1.0, nxR = 0.95, aR = 0.4, oR = 1.2, eR = 0.15, wpR = 0.1, wyR = -1.9, two = 0.2, aL = 1.1, eL = 0.9 } },
@@ -239,7 +239,7 @@ return function(Rig, tools)
 	-- Uproot: утащил меч далеко за спину, присел под него, волочёт по земле и вырывает снизу вверх. Меч тяжелее его: проворачивает целый оборот и падает на землю
 	function DANCES.uproot(w, _, self)
 		return heavy(self, {
-			hit = w, free = w + 0.72, hits = { { w, 0.12, 2.3 }, { w + 0.52, 0.06, 1.2 } }, steps = { { w * 0.4, "R", 1.6 }, { w - 0.06, "L", 2.2 }, { w + 0.42, "R", 1.8 } }, cam = { { w, 7 } }, smear = { { w - 0.08, w + 0.18, "blade", JADE1, JADE2 } },
+			hit = w, free = w + 0.72, hits = { { w, 0.12, 2.3 }, { w + 0.52, 0.06, 1.2 } }, steps = { { w * 0.4, "R", 1.6 }, { w - 0.06, "L", 2.2 }, { w + 0.42, "R", 1.8 } }, cam = { { w, 7 } }, smear = { { w - 0.08, w + 0.18, "blade", AMBER1, AMBER2 } },
 		}, {
 			{ w * 0.2, { nL = 1, nR = 1, y = -0.3, sx = 0.12, lean = 0.22, tw = -0.55, hy = 0.3, aR = -0.3, oR = 0.75, eR = 0.15, wpR = -0.4, wyR = -2.2, aL = 0.8, oL = 0.3, eL = 0.9 } },
 			{ w * 0.42, { y = -0.72, z = 0.6, sx = 0.2, lean = 0.42, tw = -1.2, yaw = -0.35, bow = -0.12, hy = 0.75, head = 0.15, nzR = 1.35, nxR = 1.0, aR = -0.6, oR = 0.95, eR = 0.05, wpR = -0.42, wyR = -2.7, aL = 1.3, oL = 0.15, eL = 0.4, uR = -0.08 } },
@@ -260,7 +260,7 @@ return function(Rig, tools)
 		local a, b, c, e = w + S.PathRow[1], w + S.PathRow[2], w + S.PathRow[3], w + S.PathEnd
 		return heavy(self, {
 			hit = e, from = c + 0.16, free = e + 0.45, hits = { { a, 0.06, 1.6 }, { b, 0.06, 1.8 }, { c, 0.06, 2 }, { e, 0.14, 2.8 } }, steps = { { w * 0.4, "R", 1.6 }, { a, "L", 1.8 }, { b, "R", 1.8 }, { c, "L", 2 }, { e, "L", 2.8 } }, cam = { { a, 4 }, { b, 4 }, { c, 5 }, { e, 8 } },
-			smear = { { a - 0.07, a + 0.1, "blade", JADE1, JADE2 }, { b - 0.07, b + 0.1, "blade", JADE1, JADE2 }, { c - 0.07, c + 0.1, "blade", JADE1, JADE2 }, { e - 0.09, e + 0.04, "blade", JADE1, JADE2 } },
+			smear = { { a - 0.07, a + 0.1, "blade", AMBER1, AMBER2 }, { b - 0.07, b + 0.1, "blade", AMBER1, AMBER2 }, { c - 0.07, c + 0.1, "blade", AMBER1, AMBER2 }, { e - 0.09, e + 0.04, "blade", AMBER1, AMBER2 } },
 		}, {
 			{ w * 0.22, { nL = 1, nR = 1, y = -0.2, lean = 0.1, tw = -0.15, aR = 0.8, oR = 0.2, eR = 0.9, wpR = 0.6, wyR = 0, two = 0.8, uL = 0.1, uR = 0.1 } },
 			{ w * 0.48, { y = -0.45, z = 0.1, lean = 0.22, head = -0.1, nxL = -0.95, nxR = 0.98, aR = 1.15, oR = 0, eR = 0.95, wpR = 1.35, two = 1, uL = 0.02, uR = 0.02 } },
