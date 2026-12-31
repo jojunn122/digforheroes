@@ -7,7 +7,7 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.pat
 exe = os.path.join(os.environ.get("BIN", tempfile.gettempdir()), "awfilm"); src = os.path.join(here, "film.c")
 if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src): subprocess.check_call(["gcc", "-O3", "-march=native", "-ffast-math", "-fno-finite-math-only", "-fopenmp", "-w", "-o", exe, src, "-lm"])
 if not a.reuse:
-    env = dict(os.environ, OWNMESH="1", FPS=a.fps); env.update({"TIMES": a.times} if a.times else {})
+    env = dict(os.environ, FPS=a.fps); env.update({} if "GAME" in env else {"OWNMESH": "1"}); env.update({"TIMES": a.times} if a.times else {})
     subprocess.check_call(["lune", "run", os.path.join(here, "film.luau"), a.place, tmp], env=env, cwd=root)
 tex = os.path.join(tmp, "tex")
 with open(tex, "wb") as f:

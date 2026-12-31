@@ -19,7 +19,7 @@ return function(Fx, part)
 	local DIRECTORS = {
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
 		moonfall = require(script.Parent.SelkaScene)(Fx, part, FLOOR),
-		reckon = require(script.Parent.RageScene)(Fx, part, FLOOR),
+		reckon = require(script.Parent.ReckonScene)(Fx, part, FLOOR, require(script.Parent.RageScene)(Fx, part, FLOOR)),
 		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
 	}
 	local gui
@@ -110,6 +110,10 @@ return function(Fx, part)
 		local cam = workspace.CurrentCamera
 		local sk = o.hero.skills[o.i]
 		local D = DIRECTORS[sk.kind]
+		D = D.pick and D.pick() or D -- у ульты бывает запасная сцена, пока главная не загружена
+		if D.model then -- режиссёр снимает саму модель героя, даже если игрок ходит в своём скине
+			o.ch, o.size = nil, o.hero.size
+		end
 		-- декорации строятся один раз и потом ждут вне мира. Сетки доспели уже после первой ульты: строим заново, красивее
 		if D.stage and D.stale and D.stale() then
 			D.stage:Destroy()

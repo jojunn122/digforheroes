@@ -5,7 +5,7 @@ local luau = require("@lune/luau")
 local E = { now = 0, errors = {}, log = {} }
 local Inst, V3 = roblox.Instance, roblox.Vector3
 local RCF = roblox.CFrame
-local CF = { new = RCF.new, Angles = RCF.Angles, fromAxisAngle = RCF.fromAxisAngle, lookAt = function(a, b, up)
+local CF = { new = RCF.new, identity = RCF.new(0, 0, 0), Angles = RCF.Angles, fromAxisAngle = RCF.fromAxisAngle, lookAt = function(a, b, up)
 	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
 	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
 end, fromMatrix = function(a, x, y, z)
@@ -283,9 +283,41 @@ function EM:SetPosition(i, p)
 	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or {}
 	self.v[i] = p; self.moved[i] = p ~= self.v0[i] or nil; self.ver = (self.ver or 0) + 1
 end
+-- пачками (BatchAdd и остальные): номера нормалей начинаются с миллиона, цветов с двух, граней с четырёх, чтобы вид был понятен по номеру
+function EM:BatchAdd(kind, list, alpha)
+	need(not self.dead, "destroyed")
+	local out = table.create(#list)
+	if kind == "Face" then
+		need(#self.f + #list <= 20000, "too many triangles")
+		for i, f in list do need(#f == 3 and f[1] ~= f[2] and f[2] ~= f[3] and f[1] ~= f[3] and self.v[f[1]] and self.v[f[2]] and self.v[f[3]], "bad face"); table.insert(self.f, f); out[i] = 4e6 + #self.f end
+		return out
+	end
+	local t = kind == "Vertex" and self.v or kind == "Normal" and self.n or kind == "Color" and self.c or error("bad kind")
+	local base = kind == "Vertex" and 0 or kind == "Normal" and 1e6 or 2e6
+	need(kind ~= "Vertex" or #t + #list <= 60000, "too many vertices"); need(kind ~= "Color" or alpha and #alpha == #list, "no alphas")
+	for i, q in list do
+		need(typeof(q) == (kind == "Color" and "Color3" or "Vector3") and (kind == "Color" or q == q), "bad value")
+		need(kind ~= "Normal" or math.abs(q.Magnitude - 1) < 0.02, "bad normal"); table.insert(t, q); out[i] = base + #t
+	end
+	return out
+end
+function EM:BatchSetFaceAttributes(ids, list)
+	need(#ids == #list, "length")
+	local color = list[1][1] >= 2e6
+	for i, id in ids do local f, q = self.f[id - 4e6], list[i]; need(f and #q == 3, "bad face"); if color then f.c = { q[1] - 2e6, q[2] - 2e6, q[3] - 2e6 } else f.n = { q[1] - 1e6, q[2] - 1e6, q[3] - 1e6 } end end
+end
+function EM:BatchSetValues(ids, list)
+	need(not self.dead, "destroyed"); need(#ids == #list, "length")
+	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or { true }
+	for i, id in ids do local q = list[i]; need(id < 1e6 and q == q, "bad position"); self.v[id] = q end
+	self.ver = (self.ver or 0) + 1
+end
 function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1 end
 -- OWNMESH=1: сетки ведёт сам запускающий (awakening/tools/film.luau)
 if not require("@lune/process").env.OWNMESH then
+roblox.implementMethod("HttpService", "JSONDecode", function(_, s) return require("@lune/serde").decode("json", s) end)
+roblox.implementMethod("ParticleEmitter", "Clear", function(e) if E.clear then E.clear(e) end end)
+implProp("BasePart", "LocalTransparencyModifier", 0)
 roblox.implementMethod("AssetService", "CreateEditableMesh", function()
 	if E.noMesh then error("Mesh APIs are not enabled") end
 	E.meshLive += 1
@@ -398,7 +430,7 @@ function E.load(path)
 	end
 	env.buffer, env.Content = buffer, { fromObject = function(m) return { mesh = m } end }
 	-- в этой версии Lune такого перечисления может не быть
-	env.Enum = setmetatable({ CreateContentResult = { Success = "Success" } }, { __index = roblox.Enum })
+	env.Enum = setmetatable({ CreateContentResult = { Success = "Success" }, MeshAttribute = { Vertex = "Vertex", Normal = "Normal", Color = "Color", UV = "UV", Face = "Face" } }, { __index = roblox.Enum })
 	E.env = env; E.req = req
 	local uis = game:GetService("UserInputService"); uis.TouchEnabled = E.touch or false; uis.MouseEnabled = not E.touch
 	game:GetService("Workspace").CurrentCamera.ViewportSize = E.view or roblox.Vector2.new(1280, 720)

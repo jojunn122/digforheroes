@@ -86,6 +86,7 @@ return function(Fx, part, lib)
 
 	---------------------------------------------------------------------------
 	-- ВСЁ, ЧТО НА ГЕРОЕ. o.double: копия скина игрока (её красим тоже). o.calm: в мире, без пасти и трещин на лице
+	-- o.pure: только глаза, пасть и красный цвет. Огонь рисует Blaze
 	function Rage.wake(rig, o)
 		o = o or {}
 		local W, all, s = {}, {}, rig.scale
@@ -100,29 +101,22 @@ return function(Fx, part, lib)
 		local eyes, wisps, flames, soots = {}, {}, {}, {}
 		for i = 1, 2 do
 			eyes[i] = { own(hold("rageeye1", CREAM, NEON, 1)), own(hold("rageeye1", RED, NEON, 1)), own(Light.board("glow", { bright = 1.6, z = 0.5 })) }
-			for k = 1, LOW and 1 or 2 do
+			for k = 1, o.pure and 0 or LOW and 1 or 2 do
 				table.insert(wisps, { h = own(hold("ragewisp1", hot("ragewisp1"), NEON, 1)), side = i == 1 and -1 or 1, k = k })
 			end
 		end
 		local mouth, upper, lower = own(hold("ragemouth1", hex("2A0508"), SMOOTH, 1)), own(hold("rageteeth1", hex("E9DED2"), SMOOTH, 1)), own(hold("rageteeth1", hex("D8CABC"), SMOOTH, 1))
 		local throat = own(Light.board("glow", { bright = 1.3, z = 0.3 }))
-		local cracks = own(hold("ragecracks1", RED, NEON, 1))
-		local stone, glow = hex("B4A6A4"), hex("FF3A22")
-		local armor = {} -- { сустав, форма, сияние, когда растёт }
-		for i, e in { { "armL", "ragepadL", 0 }, { "armR", "ragepadR", 0.09 }, { "foreL", "ragearm1", 0.17 }, { "foreR", "ragearm1", 0.25 } } do
-			armor[i] = { j = e[1], at = e[3], h = own(hold(e[2], stone, SLATE, 1)), g = own(hold(e[2] .. "glow", glow, NEON, 1)) }
-		end
-		local crown = own(hold("ragecrown1", stone, SLATE, 1))
 		-- пламя на мече: каждый язык рождается на клинке, поднимается, вытягивается и тает, за ним следующий
-		for i = 1, LOW and 9 or 16 do
+		for i = 1, o.pure and 0 or LOW and 9 or 16 do
 			flames[i] = { h = own(hold("rageflame" .. i % 3 + 1, hot("rageflame1"), NEON, 1)), u = 0.06 + 0.92 * ((i * 0.618) % 1), ph = (i * 0.382) % 1, z = 0.7 + 0.6 * ((i * 0.271) % 1) }
 		end
-		for i = 1, LOW and 1 or 4 do -- чёрные языки сзади: от них пламя глубже
+		for i = 1, o.pure and 0 or LOW and 1 or 4 do -- чёрные языки сзади: от них пламя глубже
 			soots[i] = { h = own(hold("rageflame" .. (i + 1) % 3 + 1, INK, SMOOTH, 1)), u = 0.3 + 0.66 * ((i * 0.618) % 1), ph = (i * 0.47) % 1, z = 1.05 }
 		end
 		-- чёрно-алые языки с плеч и головы
 		local aura = {}
-		for i = 1, LOW and 3 or 8 do
+		for i = 1, o.pure and 0 or LOW and 3 or 8 do
 			aura[i] = { h = own(hold("rageflame" .. i % 3 + 1, i % 2 == 0 and INK or hot("rageflame1"), i % 2 == 0 and SMOOTH or NEON, 1)), a = i / (LOW and 3 or 8) * TAU, ph = (i * 0.618) % 1 }
 		end
 		local vein, heat = own(Light.line("solid", { bright = 1.6, z = 0.15 })), own(Light.line("glow", { bright = 1.3 }))
@@ -131,7 +125,7 @@ return function(Fx, part, lib)
 		if o.double then
 			for _, p in o.double.parts do
 				if p.Transparency < 1 then
-					table.insert(skins, { p, p.Color, p.Color:Lerp(hex("6A1418"), 0.72) }) -- одежду ещё видно
+					table.insert(skins, { p, p.Color, p.Color:Lerp(hex("8E1218"), 0.8) }) -- одежду ещё видно
 				end
 			end
 		end
@@ -146,9 +140,11 @@ return function(Fx, part, lib)
 				if p.Material == SMOOTH and p.Transparency < 1 then
 					local j = rig.joints[i]
 					local flesh = j:find("arm") or j:find("fore") or j:find("fist") or j == "torso" or j == "head"
-					table.insert(skins, { p, p.Color, flesh and hex("AE4A44") or hex("8A6E70") })
+					table.insert(skins, { p, p.Color, flesh and hex("D23A34") or hex("A8343A") })
 				elseif p.Material == NEON and p.Transparency < 1 then
 					table.insert(skins, { p, p.Color, RED }) -- камни и руны на мече
+				elseif p.Material == Enum.Material.Metal and p.Transparency < 1 and rig.joints[i] ~= "handR" then
+					table.insert(skins, { p, p.Color, hex("9A3438") }) -- железо брони
 				end
 			end
 		end
@@ -213,36 +209,14 @@ return function(Fx, part, lib)
 			set(lower, jaw * CF(0, (-0.12 * open - 0.05 - 0.15 * open) * s, -0.05 * s) * ANG(0, 0, PI), V(0.42, 0.3, 0.5) * s, shown)
 			Light.show(throat, jaw.Position, 0.8 * open * s, RED, 1 - 0.35 * open * lit)
 
-			-- ТЕЛО: краснеет, по груди бегут раскалённые трещины
+			-- ТЕЛО: вся модель становится красной (слово владельца: просто перекрасить). Каменной брони, рогов и трещин больше нет
 			local body = ss(T.burst + 0.1, T.proud, t) * gone
 			W.tint(body)
-			local pulse = 0.82 + 0.18 * sin(t * 5.2)
-			local crack = ss(T.shape, T.armor + 0.35, t) * gone
-			set(cracks, torso * CF(0, (bare and 0 or -0.05) * s, (bare and -0.55 or -0.735) * s), V(1.15 * crack, 1.25 * crack, 1) * s + Vector3.one * 0.01, crack > 0.02 and 0.05 + 0.3 * (1 - pulse) or 1)
-			-- БРОНЯ: плиты по очереди выскакивают из тела и встают на место
-			for _, e in armor do
-				local a = T.armor + e.at
-				local k = over(ss(a, a + 0.3, t)) * gone
-				local cf = at(e.j)
-				if cf and k > 0.01 then
-					local shiver = 0.012 * (1 - ss(a + 0.3, a + 0.8, t)) * sin(t * 90)
-					local flip = e.j == "foreR" and ANG(0, 0.6, 0) or CF()
-					set(e.h, cf * CF(shiver * s, 0, 0) * flip, V(k, k, k) * s * (bare and 1.36 or 1.06), 0)
-					set(e.g, cf * flip, V(k, k, k) * s * (0.98 + 0.03 * pulse) * (bare and 1.36 or 1.06), 0)
-					Forms.paint(e.g, glow:Lerp(CREAM, 0.8 * (1 - ss(a + 0.1, a + 0.7, t))):Lerp(DEEP, 0.35 * (1 - pulse)))
-				else
-					set(e.h, HIDE, Vector3.one, 1)
-					set(e.g, HIDE, Vector3.one, 1)
-				end
-			end
-			local horns = over(ss(T.armor + 0.3, T.armor + 0.68, t)) * gone
-			set(crown, head * CF(0, (bare and -0.02 or 0) * s, 0), V(1, horns, 1) * s * (bare and 1.2 or 1.04) + Vector3.one * 0.01, horns > 0.02 and 0 or 1)
-
 			-- МЕЧ ГОРИТ
 			local burn = ss(T.proud - 0.45, T.proud + 0.1, t) * (1 - ss(T.hit + 0.05, T.hit + 0.35, t))
 			local rich = burn * (1 + 0.55 * ss(T.lift, T.held, t))
 			local a, b = W.blade(0), W.blade(1)
-			if a and b then
+			if a and b and not o.pure then
 				local now = b
 				if last and dt and dt > 0 then
 					swift = swift:Lerp((now - last) / dt, 1 - math.exp(-18 * dt))
@@ -476,6 +450,8 @@ return function(Fx, part, lib)
 		end)
 	end
 
+	-- сюда заглядывает тест: в этот миг сцена ударила
+	function Rage.struck() end
 	-- ГЛАВНЫЙ УДАР. g: куда вошёл меч, R: насколько широко
 	function Rage.strike(g, R, o)
 		o = o or {}
@@ -667,8 +643,8 @@ return function(Fx, part, lib)
 			return
 		end
 		warm = true
-		local list = { rageflame1 = 6, rageflame2 = 9, rageflame3 = 9, ragewisp1 = 4, ragespikes1 = 2, ragespikes2 = 2, rageveil1 = 2, ragehoop1 = 5, ragehoop2 = 2, ragering1 = 1, rageorb1 = 2, rageeye1 = 4, ragemouth1 = 1, rageteeth1 = 2, ragecracks1 = 1,
-			ragepadL = 1, ragepadR = 1, ragearm1 = 2, ragepadLglow = 1, ragepadRglow = 1, ragearm1glow = 2, ragecrown1 = 1, needle = 40, cobble1 = 16, cobble2 = 16, cobble3 = 10, flag1 = 8, flag2 = 8, flag3 = 8, lick1 = 6, lick2 = 6, lick3 = 6, duskvolt1 = 4, duskvolt2 = 4, duskvolt3 = 4, duskvolt4 = 4 }
+		local list = { rageflame1 = 6, rageflame2 = 9, rageflame3 = 9, ragewisp1 = 4, ragespikes1 = 2, ragespikes2 = 2, rageveil1 = 2, ragehoop1 = 5, ragehoop2 = 2, ragering1 = 1, rageorb1 = 2, rageeye1 = 4, ragemouth1 = 1, rageteeth1 = 2,
+			needle = 40, cobble1 = 16, cobble2 = 16, cobble3 = 10, flag1 = 8, flag2 = 8, flag3 = 8, lick1 = 6, lick2 = 6, lick3 = 6, duskvolt1 = 4, duskvolt2 = 4, duskvolt3 = 4, duskvolt4 = 4 }
 		for name, n in list do
 			local got = {}
 			for i = 1, few(n) do

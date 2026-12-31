@@ -35,7 +35,7 @@ if process.args[1] == "live" then
 	press("Q")
 	while E.now - t0 < 9.85 do E.step(1 / 30) end
 	check(string.format("blocks break with the sword: at %.2f s, %d blocks", broke or -1, count), broke and math.abs(broke - T.hit) < 0.25 and count > 60)
-	while E.now - t0 < 10.6 do E.step(1 / 30) end
+	while E.now - t0 < T.all + 0.6 do E.step(1 / 30) end
 	check("the scene is over, the hero is free", not Fx.Scene.active and hum.WalkSpeed == B.WalkSpeed)
 	press("G")
 	for _ = 1, 10 do E.step(0.05) end
@@ -66,8 +66,8 @@ local cam = game.Workspace.CurrentCamera
 -- одна катсцена с частотой fps. Возвращает: сколько шла, когда ударила, худший рывок камеры, секунд работы скриптов на кадр
 local function play(fps, skip)
 	local struck, ended, t, jump, last, was, spent, peak = nil, false, 0, 0, nil, nil, 0, 0
-	local strike = Fx.Rage.strike
-	Fx.Rage.strike = function(...) struck = t; return strike(...) end
+	local strike = Fx.Rage.struck
+	Fx.Rage.struck = function(...) struck = t; return strike(...) end
 	Fx.Scene.play({ hero = hero, i = i, wind = Shapes.delay("reckon"), ch = ch, size = hero.size, onEnd = function() ended = true end })
 	while Fx.Scene.active and t < 20 do
 		t += 1 / fps
@@ -87,7 +87,7 @@ local function play(fps, skip)
 		if fps == 60 and t % 0.25 < 1 / fps then peak = math.max(peak, seen()) end
 		if skip and t > skip then Fx.Scene.skip() end
 	end
-	Fx.Rage.strike = strike
+	Fx.Rage.struck = strike
 	return t, struck, jump, spent / (t * fps), peak, ended
 end
 play(60, 1) -- первая строит декорации
@@ -106,14 +106,14 @@ for _, at in { 0.6, 2.2, 4, 7, 9.1 } do
 end
 -- пропал целый ворох кадров перед ударом: сцена не растягивается, удар всё равно виден
 do
-	local n, strike = 0, Fx.Rage.strike
-	Fx.Rage.strike = function(...) n += 1; return strike(...) end
+	local n, strike = 0, Fx.Rage.struck
+	Fx.Rage.struck = function(...) n += 1; return strike(...) end
 	Fx.Scene.play({ hero = hero, i = i, wind = 1, ch = ch, size = hero.size })
 	for _ = 1, 8 * 60 do E.step(1 / 60); Fx.step(1 / 60) end
 	E.step(1.3); Fx.step(1.3)
 	check("a 1.3 s freeze before the hit: the hit is still there, once", n == 1)
 	for _ = 1, 120 do E.step(0.05); Fx.step(0.05) end
-	Fx.Rage.strike = strike
+	Fx.Rage.struck = strike
 	check("and the scene is over in time", not Fx.Scene.active)
 end
 -- ПЛАВНОСТЬ ТЕЛА на 240 кадрах: ни один сустав не прокручивается за кадр

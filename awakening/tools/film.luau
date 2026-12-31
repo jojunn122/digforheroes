@@ -9,8 +9,12 @@ local OUT = process.args[2]
 local V3, CF = roblox.Vector3, E.CF
 if process.env.TOUCH then E.touch = true end
 
+-- GAME=1: снимаем катсцену Red Reckoning в самой игре (сетки ведёт tests/env.luau)
+local GAME = process.env.GAME ~= nil
+local meshes, bits, modi, trans = {}, {}, {}, {}
+local tris, verts, count = 0, 0, 0
+if not GAME then
 -- сетка: все проверки, на которых ругался бы Roblox
-local meshes = {}
 local EM = {}; EM.__index = EM
 local function need(ok, why) if not ok then error("EditableMesh: " .. why, 3) end end
 function EM:BatchAdd(kind, list, alpha)
@@ -51,7 +55,6 @@ function EM:SetVertexBoneWeights(v, w) need(self.vb[v] and #w == #self.vb[v], "w
 function EM:Destroy() need(not self.dead, "twice"); self.dead = true; E.meshLive -= 1 end
 roblox.implementMethod("AssetService", "CreateEditableMesh", function() E.meshLive += 1; return setmetatable({ v = {}, n = {}, c = {}, f = {}, vn = {}, vc = {}, nf = 0, bones = {}, names = {}, vb = {}, vw = {} }, EM) end)
 roblox.implementMethod("AssetService", "CreateDataModelContentAsync", function(_, c) return "Success", { mesh = c.mesh, baked = true } end)
-local tris, verts, count = 0, 0, 0
 roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 	local m = c.mesh
 	need(m and not m.dead and m.nf > 0, "empty")
@@ -63,14 +66,12 @@ roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 	local part = roblox.Instance.new("MeshPart"); part.Size = hi - lo; part:SetAttribute("Mesh", #meshes); part.HasSkinnedMesh = process.env.MANUAL == nil and #m.bones > 0
 	return part
 end)
-local trans = {}
 roblox.implementProperty("Bone", "Transform", function(i) return trans[E.idOf(i)] or CF.new(0, 0, 0) end, function(i, v) trans[E.idOf(i)] = v end)
 roblox.implementMethod("HttpService", "JSONDecode", function(_, s) return serde.decode("json", s) end)
-local bits, trail = {}, {}
 roblox.implementMethod("ParticleEmitter", "Clear", function(e) for i = #bits, 1, -1 do if bits[i].id == E.idOf(e) then table.remove(bits, i) end end end)
-local modi = {}
 roblox.implementProperty("BasePart", "LocalTransparencyModifier", function(i) return modi[E.idOf(i)] or 0 end, function(i, v) modi[E.idOf(i)] = v end)
 
+end
 local rng = E.Random.new(7)
 local names = { "bloom_sheet", "bolt_beam", "bolt_sheet", "burst", "dirt", "flame", "jet", "smoke", "soft_glow" }
 local IDS = { ["86228427108925"] = 0, ["104802176074132"] = 1, ["75032925288666"] = 2, ["76298472910276"] = 3, ["80726160372195"] = 4, ["115487616549922"] = 5 }
@@ -87,7 +88,7 @@ E.emit = function(e, n)
 			off = V3.new(math.cos(g) * s.X / 2, off.Y, math.sin(g) * s.Z / 2); dir = cf:VectorToWorldSpace(V3.new(math.cos(g), 0.12, math.sin(g)).Unit)
 		end
 		table.insert(bits, { id = E.idOf(e), e = e, at = cf * off, rel = off, v = dir * range(sp), life = range(e.Lifetime), t = 0, rot = math.rad(range(e.Rotation)), spin = math.rad(range(e.RotSpeed)), acc = e.Acceleration, drag = e.Drag, lock = e.LockedToPart,
-			sq = e.Size.Keypoints, tq = e.Transparency.Keypoints, cq = e.Color.Keypoints, le = e.LightEmission, li = e.LightInfluence, br = e.Brightness, z = e.ZOffset, tex = IDS[e.Texture:match("%d+$")] or error("no texture"), grid = e.FlipbookLayout.Name == "Grid4x4" })
+			sq = e.Size.Keypoints, tq = e.Transparency.Keypoints, cq = e.Color.Keypoints, le = e.LightEmission, li = e.LightInfluence, br = e.Brightness, z = e.ZOffset, tex = IDS[e.Texture:match("%d+$")] or 5, grid = e.FlipbookLayout.Name == "Grid4x4" })
 	end
 end
 local function seq(k, t)
@@ -103,24 +104,62 @@ end
 
 local started = os.clock()
 local game = E.load(process.args[1])
+local ws, Lt = game:GetService("Workspace"), game:GetService("Lighting")
+local stage, gui, cam, key, tick
+local extra = {}
+if GAME then
+	E.clear = function(e) for i = #bits, 1, -1 do if bits[i].id == E.idOf(e) then table.remove(bits, i) end end end
+	E.join()
+	local Fx = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx)
+	local hero, Sh = E.req(game.ReplicatedStorage.Shared.Heroes).ById.Korrag, E.req(game.ReplicatedStorage.Shared.SkillShapes)
+	for _ = 1, 120 do E.step(0.05) end
+	Fx.Scene.prepare(hero)
+	local n = 0
+	while not Fx.Scene.directors.reckon.ready() do E.step(1 / 60); Fx.step(1 / 60); n += 1; if n > 9000 or next(E.errors) then for m in E.errors do print("ERR", m) end; error("not ready") end end
+	print(string.format("сцена готова за %.1f с, живых сеток %d", os.clock() - started, E.meshLive))
+	cam = ws.CurrentCamera
+	function key() Fx.Scene.play({ hero = hero, i = 5, wind = Sh.delay("reckon"), size = hero.size }); stage = ws.Stage; extra = { ws.Fx } end
+	function tick(dt) E.step(dt); Fx.step(dt) end
+	-- из сеток tests/env.luau: у каждого угла своя нормаль и цвет, поэтому вершины неподвижных сеток разъединяем
+	for k, e in E.meshes do
+		local m = e.m
+		local q = { v = m.v, n = m.n, c = m.c, f = m.f, vn = {}, vc = {}, nf = #m.f, bones = {}, src = m }
+		if not m.dead and #m.v % 60 * 32 >= 0 and m.f[1].n and m.n[2] == nil then
+			for _, f in m.f do for a = 1, 3 do q.vn[f[a]] = 1; q.vc[f[a]] = f.c and f.c[a] end end
+		else
+			q.v, q.f = {}, {}
+			for i, f in m.f do
+				local z = {}
+				for a = 1, 3 do table.insert(q.v, m.v[f[a]]); z[a] = #q.v; q.vc[#q.v] = f.c and f.c[a]; q.vn[#q.v] = f.n and f.n[a] end
+				if not (f.n and m.n[f.n[1]]) then
+					local g = (q.v[z[2]] - q.v[z[1]]):Cross(q.v[z[3]] - q.v[z[1]]); table.insert(q.n == m.n and table.clone(m.n) or q.n, V3.yAxis)
+					if q.n == m.n then q.n = {}; for w, x in m.n do q.n[w] = x or V3.yAxis end end
+					table.insert(q.n, g.Magnitude > 1e-9 and g.Unit or V3.yAxis); for a = 1, 3 do q.vn[z[a]] = #q.n end
+				end
+				q.f[i] = z
+			end
+			if #q.c == 0 then q.c = { roblox.Color3.new(1, 1, 1) } end
+		end
+		meshes[k] = { m = q, mid = e.mid, size = e.size }
+	end
+else
 E.env.Enum = setmetatable({ CreateContentResult = { Success = "Success" }, MeshAttribute = { Vertex = "Vertex", Normal = "Normal", Color = "Color", UV = "UV", Face = "Face" } }, { __index = roblox.Enum })
 E.env.CFrame = setmetatable({ identity = E.CF.new(0, 0, 0) }, { __index = function(_, k) return E.CF[k] or roblox.CFrame[k] end })
 E.join()
 task = E.task
 local main = game:GetService("StarterPlayer").StarterPlayerScripts.Main
 E.task.spawn(function() E.run(main) end)
-local ws = game:GetService("Workspace")
 local wait_ = 0
 while not (ws:FindFirstChild("Stage") and ws.Stage:GetAttribute("Ready")) do E.step(1 / 60); wait_ += 1; if wait_ > 6000 or next(E.errors) then error("not ready") end end
 print(string.format("собрано за %.1f с: сеток %d, треугольников %d, вершин %d, живых EditableMesh %d", os.clock() - started, count, tris, verts, E.meshLive))
-local gui = E.player.PlayerGui.Awakening
+gui = E.player.PlayerGui.Awakening
 if gui:FindFirstChildOfClass("TextLabel") then for _, o in gui:GetChildren() do if o:IsA("TextLabel") then print("надпись:", o.Text) end end end
-local cam = ws.CurrentCamera
-local stage = ws.Stage
-local Lt = game:GetService("Lighting")
+cam = ws.CurrentCamera
+stage = ws.Stage
 local rs, uis = game:GetService("RunService"), game:GetService("UserInputService")
-local function key(k) E.sig(uis, "InputBegan"):Fire({ KeyCode = roblox.Enum.KeyCode[k], UserInputType = roblox.Enum.UserInputType.Keyboard }, false) end
-local function tick(dt) E.step(dt) end
+function key(k) E.sig(uis, "InputBegan"):Fire({ KeyCode = roblox.Enum.KeyCode[k], UserInputType = roblox.Enum.UserInputType.Keyboard }, false) end
+function tick(dt) E.step(dt) end
+end
 local function check() local bad = 0; for m in E.errors do bad += 1; print("ERR", m) end; if bad > 0 then process.exit(1) end end
 
 if process.env.TEST then
@@ -160,19 +199,30 @@ end
 local MAT = { Neon = 1, Metal = 2, Fabric = 3 }
 local chunks, frame, peak = {}, 0, { 0, 0, 0 }
 local buf = buffer.create(40e6)
+local function veil(o)
+	if not GAME then return modi[E.idOf(o)] or 0 end
+	local ok, k = pcall(function() return o.LocalTransparencyModifier end); return ok and k or 0
+end
 local function record(t)
 	local at = 0
 	local function w(...) for _, q in { ... } do buffer.writef32(buf, at, q); at += 4 end end
 	local v = cam.CFrame
 	local p0, R, U, L = v.Position, v.RightVector, v.UpVector, v.LookVector
-	local tone, bloom, blur = Lt:FindFirstChildOfClass("ColorCorrectionEffect"), Lt:FindFirstChildOfClass("BloomEffect"), Lt:FindFirstChildOfClass("BlurEffect")
+	local tone, bloom, blur = Lt:FindFirstChildOfClass("ColorCorrectionEffect"), Lt:FindFirstChild("CineStage") or Lt:FindFirstChildOfClass("BloomEffect"), Lt:FindFirstChildOfClass("BlurEffect")
+	local flash = 0
+	if GAME then
+		tone, blur = { Brightness = 0, Contrast = 0.08, Saturation = 0.04, TintColor = roblox.Color3.new(1, 1, 1) }, { Size = 0 }
+		local g = E.player.PlayerGui:FindFirstChild("Scene"); for _, f in g and g:GetChildren() or {} do if f.ZIndex == 6 and f.ClassName == "Frame" then flash = 1 - f.BackgroundTransparency end end
+	end
 	local parts, lamps, dyn = {}, {}, {}
-	for _, o in stage:GetChildren() do
-		if o.ClassName == "MeshPart" and o.Transparency < 0.985 and (modi[E.idOf(o)] or 0) < 0.985 then table.insert(parts, o); local id = o:GetAttribute("Mesh"); local e = meshes[id]; if e.m.ver and e.ver ~= e.m.ver then e.ver = e.m.ver; if not table.find(dyn, id) then table.insert(dyn, id) end end end
+	local all = GAME and stage:GetDescendants() or stage:GetChildren()
+	for _, r in extra do for _, o in r:GetDescendants() do table.insert(all, o) end end
+	for _, o in all do
+		if o.ClassName == "MeshPart" and o.Transparency < 0.985 and veil(o) < 0.985 and o:GetAttribute("Mesh") then table.insert(parts, o); local id = o:GetAttribute("Mesh"); local e = meshes[id]; local ver = (e.m.src or e.m).ver; if ver and e.ver ~= ver then e.ver = ver; if not table.find(dyn, id) then table.insert(dyn, id) end end end
 		if o.Name == "Lamp" then for _, l in o:GetChildren() do if l.Brightness > 0.02 then table.insert(lamps, { o, l }) end end end
 	end
 	local a, od = Lt.Ambient, Lt.OutdoorAmbient
-	w(p0.X, p0.Y, p0.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Lt.Brightness, Lt.ClockTime, a.R + od.R, a.G + od.G, a.B + od.B, tone.Brightness, tone.Contrast, tone.Saturation, tone.TintColor.R, tone.TintColor.G, tone.TintColor.B, bloom.Intensity, blur.Size, 1 - gui.Cover.BackgroundTransparency, #dyn, #parts, #bits, #lamps)
+	w(p0.X, p0.Y, p0.Z, R.X, R.Y, R.Z, U.X, U.Y, U.Z, L.X, L.Y, L.Z, cam.FieldOfView, Lt.Brightness, Lt.ClockTime, a.R + od.R, a.G + od.G, a.B + od.B, tone.Brightness + 0.6 * flash, tone.Contrast, tone.Saturation, tone.TintColor.R, tone.TintColor.G, tone.TintColor.B, bloom.Intensity, blur.Size, GAME and 0 or 1 - gui.Cover.BackgroundTransparency, #dyn, #parts, #bits, #lamps)
 	for _, id in dyn do
 		local m, mid = meshes[id].m, meshes[id].mid
 		w(id - 1, #m.v, m.wayN and 1 or 0)

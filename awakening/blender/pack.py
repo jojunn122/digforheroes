@@ -1,23 +1,31 @@
 # Готовые сетки rbx/*.bin + небо и паутина -> куски base64 для Roblox (StringValue не длиннее 200 000 знаков)
 import numpy as np, struct, os, json, base64, glob, sys
 from scipy.spatial import Voronoi
-SC=3.2; I='rbx/'; OUT='/home/user/digforheroes/awakening/data/'
+SC=3.2; I='rbx/'; OUT='/home/user/digforheroes/awakening/data/'; GAME='game' in sys.argv
+if GAME: OUT='/home/user/digforheroes/assets/reckon/'
 def read(f):
     b=open(f,'rb').read(); nv,nf,nb,nm=struct.unpack_from('<IIII',b,0); at=16+24; head=b[16:40]; mid=np.frombuffer(b,'<f4',3,16); half=np.frombuffer(b,'<f4',3,28)
     P=np.frombuffer(b,'<i2',nv*3,at).reshape(-1,3)/32767*half+mid; at+=nv*6; N=np.frombuffer(b,'i1',nv*3,at).reshape(-1,3)/127; at+=nv*3; C=np.frombuffer(b,'u1',nv*3,at).reshape(-1,3)/255; at+=nv*3; F=np.frombuffer(b,'<u2',nf*3,at).reshape(-1,3); at+=nf*6; return P,N,C,F,b[at:],nb,nm
 def enc(P,N,C,F,tail=b'',nb=0,nm=0):
     mn,mx=P.min(0),P.max(0); mid=(mn+mx)/2; half=np.maximum((mx-mn)/2,1e-3); seq=len(F)*3==len(P) and (F.ravel()==np.arange(len(P))).all()
     N=N/np.maximum(1e-9,np.linalg.norm(N,axis=1,keepdims=True)); assert len(F)<=20000 and len(P)<=60000,(len(F),len(P))
-    return struct.pack('<IIII',len(P),len(F)|(1<<31 if seq else 0),nb,nm)+struct.pack('<6f',*mid,*half)+np.round((P-mid)/half*32767).astype('<i2').tobytes()+np.round(N*127).astype('i1').tobytes()+np.clip(np.round(C*255),0,255).astype('u1').tobytes()+(b'' if seq else F.astype('<u2').tobytes())+tail
+    fn=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]]); fn/=np.maximum(1e-12,np.linalg.norm(fn,axis=1,keepdims=True)); flat=GAME and seq and not nb and np.median((np.repeat(fn,3,0)*N).sum(1))>.99 and ((np.repeat(fn,3,0)*N).sum(1)>.97).mean()>.98
+    return struct.pack('<IIII',len(P),len(F)|(1<<31 if seq else 0)|(1<<30 if flat else 0),nb,nm)+struct.pack('<6f',*mid,*half)+np.round((P-mid)/half*32767).astype('<i2').tobytes()+(b'' if flat else np.round(N*127).astype('i1').tobytes())+np.clip(np.round(C*255),0,255).astype('u1').tobytes()+(b'' if seq else F.astype('<u2').tobytes())+tail
 D={}; HAND=1.5
 for f in sorted(glob.glob(I+'*.bin')):
     n=os.path.basename(f)[:-4]
     if n in('track','land'): continue
+    if GAME and not n.startswith(('far','rocks','tower','mv','deb')): continue
     P,N,C,F,t,nb,nm=read(f)
     if n=='cracks': # на пальцах трещин нет: там они сливались в пятно; цвет краснее
         C=C*[1,.42,.45]; F=F[(np.abs(P[F][...,0]).max(1)<HAND)]
     D[n]=enc(P,N,C,F,t,nb,nm)
 # клинок: мельче и с выщербинами, царапинами и светлой кромкой
+if GAME: # дальняя земля мелкими кусками: игра собирает их по одному, без рывков
+    lands=[]
+    for n in [n for n in D if n.startswith('far')]:
+        P,N,C,F,*_=read(I+n+'.bin'); del D[n]
+        for a in range(0,len(F),4500): G=F[a:a+4500]; q=G.ravel(); lands.append(f'{n}_{a}'); D[lands[-1]]=enc(P[q],N[q],C[q],np.arange(len(q)).reshape(-1,3))
 P,N,C,F,*_=read(I+'blade.bin'); Q=P[F]; NN=N[F]
 for _ in range(3): m=(Q+np.roll(Q,-1,1))/2; mn=(NN+np.roll(NN,-1,1))/2; Q=np.concatenate([np.stack([Q[:,0],m[:,0],m[:,2]],1),np.stack([m[:,0],Q[:,1],m[:,1]],1),np.stack([m[:,2],m[:,1],Q[:,2]],1),m]); NN=np.concatenate([np.stack([NN[:,0],mn[:,0],mn[:,2]],1),np.stack([mn[:,0],NN[:,1],mn[:,1]],1),np.stack([mn[:,2],mn[:,1],NN[:,2]],1),mn])
 print('клинок',len(Q)); B_=dict(Q=Q.reshape(-1,3),N=NN.reshape(-1,3))
@@ -84,7 +92,10 @@ def flat(name,gr,n,colf,z=0.):
     V,F=field(lambda X,Y:web(X,Y,gr),-3.4,3.4,n,None); P=np.stack([V[:,0],V[:,1],np.full(len(V),z)],1); F=np.concatenate([F,F[:,::-1]]) ; print(name,len(V),len(F)); D[name]=enc(P,np.tile([0,0,-1.],(len(P),1)),colf(V),F)
 flat('web',0,112,lambda V:np.tile([.03,.008,.012],(len(V),1))); flat('webglow',.5,60,lambda V:(lambda r:np.stack([np.ones_like(r),.12+.25*np.exp(-r),.14+.2*np.exp(-r)],1))(np.hypot(V[:,0],V[:,1])))
 # ---------- движение и числа сцены
-D['track']=open(I+'track.bin','rb').read(); s=json.load(open(I+'show.json')); s['rig']=json.load(open(I+'rig.json')); D['show']=json.dumps(s,separators=(',',':')).encode()
+s=json.load(open(I+'show.json'))
+if GAME: s={k:s[k] for k in('plates','debris','bolts','face','hit','scale')}; s['lands']=['land0','land1','rocks0','tower0']+lands; del D['blade']
+else: D['track']=open(I+'track.bin','rb').read(); s['rig']=json.load(open(I+'rig.json'))
+D['show']=json.dumps(s,separators=(',',':')).encode()
 idx={};blob=b''
 for k,v in D.items(): idx[k]=[len(blob),len(v)]; blob+=v+b'\0'*(-len(v)%4)
 h=json.dumps(idx,separators=(',',':')).encode(); blob=struct.pack('<II',len(h),len(blob))+h+blob
