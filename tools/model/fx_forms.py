@@ -3690,7 +3690,7 @@ flush("FxDuskRendMesh", "рваный полумесяц энергии и ду�
 
 
 # ============================================================= ЛЁД Neva: белый край, голубое тело, синяя глубина. Грани разной яркости, поэтому лёд похож на стекло без настоящего стекла
-RIME = {"One": PAINTS["One"], "Hot": ("FFFFFF", "62CCFF"), "Cool": ("62CCFF", "1536B8")}
+RIME = {"One": PAINTS["One"], "Hot": ("FFFFFF", "46A6FF"), "Cool": ("46A6FF", "061A78")}
 
 
 def icicles(seed, parts, glow=1.0):
@@ -3716,20 +3716,86 @@ def icicles(seed, parts, glow=1.0):
     return tris, seg
 
 
-def ice(name, seed, parts, white=True, glow=1.0):
-    """кристалл и его белый двойник name + 'w': двойник проступает за миг до того, как лёд лопнет"""
-    tris, seg = icicles(seed, parts, glow)
-    scarlet(name, tris, seg)
+def marble(p, k=1.0):
+    """прожилки внутри льда: светлые жилы по тёмно-синему, 0..1"""
+    x, y, z = (c * k for c in p)
+    a = sin(9 * x + 4.1 * y + 2.3 * sin(7 * z + 3 * y)) + 0.6 * sin(17 * z - 7 * y + 2 * sin(11 * x))
+    return max(0.0, 1 - abs(a)) ** 1.6
+
+
+def facet(q, lit, edge, rim=0.1):
+    """грань с тонкой светлой кромкой и мраморной серединой. q: углы, lit(точка) -> жар внутри, edge: жар кромки"""
+    n = len(q)
+    c = tuple(sum(p[i] for p in q) / n for i in range(3))
+    inn = [tuple(p[i] + (c[i] - p[i]) * rim for i in range(3)) for p in q]
+    out = []
+    for i in range(n):
+        j = (i + 1) % n
+        g = edge[i] if isinstance(edge, (list, tuple)) else edge        # у каждого ребра своя яркость
+        a, b, d, e = (*q[i], g), (*q[j], g), (*inn[j], lit(inn[j])), (*inn[i], lit(inn[i]))
+        out += [(a, b, d), (a, d, e), (e, d, (*c, lit(c)))]
+    return out
+
+
+def crag(seed, parts, glow=1.0, fine=1):
+    """рваные глыбы льда по роликам владельца: длинное остриё, сколы, светлые рёбра разной силы, внутри прожилки. parts как у icicles, первая самая подробная"""
+    rnd, tris = random.Random(seed), []
+    for num, (x, z, h, r, lx, lz) in enumerate(parts):
+        big = num < fine
+        n, ys = (6, ((-0.14, 0.66), (0.0, 0.92), (0.14, 1.1), (0.31, 1.0), (0.48, 0.84), (0.66, 0.57), (0.83, 0.31))) if big else (5, ((-0.14, 0.7), (0.05, 1.05), (0.36, 0.9), (0.68, 0.5)))
+        turn, rows = rnd.uniform(0, 1), []
+        for y, k in ys:
+            ox, oz, tw = rnd.uniform(-0.1, 0.1) * r, rnd.uniform(-0.1, 0.1) * r, rnd.uniform(-0.12, 0.12)
+            row = []
+            for i in range(n):
+                a, w = turn + tw + i / n * TAU, r * k * rnd.uniform(0.8, 1.18)
+                v = (y + (rnd.uniform(-0.05, 0.05) if y > 0.05 else 0)) * h
+                row.append((x + lx * v + ox + cos(a) * w, v, z + lz * v + oz + sin(a) * w))
+            rows.append(row)
+        tip = (x + lx * h + rnd.uniform(-0.2, 0.2) * r, h, z + lz * h + rnd.uniform(-0.2, 0.2) * r)
+        body = []
+        for i in range(n):
+            j = (i + 1) % n
+            tone = rnd.uniform(-0.1, 0.14)
+            lit = lambda p: min(0.93, max(0.0, glow * (0.03 + tone + 0.66 * max(0, p[1] / h) ** 2.3 + 0.5 * marble(p, 1.0 / max(0.4, h)))))
+            for a, b in zip(rows, rows[1:]):
+                t2 = rnd.uniform(-0.08, 0.1)
+                dim = lambda p: min(0.95, max(0.0, lit(p) + t2))
+                q = [a[i], b[i], b[j], a[j]]
+                up = max(0, sum(p[1] for p in q) / 4 / h)
+                edge = min(1.0, rnd.choice((0.38, 0.55, 0.72, 0.9)) + 0.35 * up)
+                cross = lambda: rnd.choice((0.1, 0.18, 0.3, 0.62)) + 0.3 * up
+                body += facet(q, dim, [edge, cross(), edge * rnd.uniform(0.7, 1), cross()], 0.08) if big else [((*q[0], dim(q[0])), (*q[1], edge), (*q[2], dim(q[2]))), ((*q[0], dim(q[0])), (*q[2], dim(q[2])), (*q[3], dim(q[3])))]
+            a = rows[-1]
+            body.append(((*a[i], 0.8), (*tip, 1.0), (*a[j], 0.62)))
+        tris += solid(body)
+        if big:                                                         # сколы торчат из бока вперёд, как у льдины
+            for _ in range(6):
+                k, i = rnd.randrange(1, 5), rnd.randrange(n)
+                b, c = rows[k][i], rows[k][(i + 1) % n]
+                o = unit3((b[0] - x - lx * b[1], 0, b[2] - z - lz * b[1]))
+                l = r * rnd.uniform(0.9, 1.7)
+                t = (b[0] + o[0] * l * 0.45 + lx * l, b[1] + l * 1.25, b[2] + o[2] * l * 0.45 + lz * l)
+                m = tuple((b[i2] + c[i2]) / 2 - o[i2] * r * 0.25 for i2 in range(3))
+                d = (b[0], b[1] - r * 0.5, b[2])
+                tris += solid([((*b, 0.3), (*t, 0.95), (*m, 0.2)), ((*m, 0.2), (*t, 0.95), (*d, 0.12)), ((*d, 0.12), (*t, 0.95), (*b, 0.3)), ((*b, 0.3), (*m, 0.2), (*d, 0.12))])
+    return tris
+
+
+def ice(name, seed, parts, white=True, glow=1.0, fine=1):
+    """кристалл и его белый двойник name + 'w' (простой, чуть толще): проступает за миг до того, как лёд лопнет"""
+    hull, seg = icicles(seed, [(x, z, h * 1.01, r * 1.16, lx, lz) for x, z, h, r, lx, lz in parts])
+    scarlet(name, crag(seed, parts, glow, fine), seg)
     if white:
-        add(name + "w", [tuple(p[:3] for p in t) for t in tris], simple=seg[:2])
+        add(name + "w", [tuple(p[:3] for p in t) for t in hull], simple=seg[:2])
 
 
 # rimegem1-3: кристалл высотой 1 с двумя-тремя маленькими у подножия. rimetower1: столб до неба
-ice("rimegem1", 3, [(0, 0, 1, 0.15, 0.02, 0), (0.15, 0.06, 0.5, 0.08, 0.42, 0.1), (-0.13, 0.08, 0.36, 0.07, -0.5, 0.2), (0.02, -0.14, 0.42, 0.075, 0.05, -0.45)])
-ice("rimegem2", 8, [(0, 0, 1, 0.12, -0.03, 0.02), (-0.11, -0.04, 0.68, 0.085, -0.22, -0.05), (0.12, 0.02, 0.4, 0.07, 0.5, 0.1)])
-ice("rimegem3", 14, [(0, 0, 1, 0.19, 0, 0.03), (0.19, -0.04, 0.44, 0.1, 0.35, -0.1), (-0.05, 0.19, 0.34, 0.09, -0.1, 0.5)])
+ice("rimegem1", 3, [(0, 0, 1, 0.125, 0.02, 0), (0.13, 0.05, 0.42, 0.055, 0.5, 0.1), (-0.11, 0.07, 0.3, 0.05, -0.6, 0.2), (0.02, -0.12, 0.36, 0.055, 0.05, -0.5)])
+ice("rimegem2", 8, [(0, 0, 1, 0.1, -0.03, 0.02), (-0.1, -0.04, 0.62, 0.066, -0.24, -0.05), (0.11, 0.02, 0.34, 0.05, 0.55, 0.1)])
+ice("rimegem3", 14, [(0, 0, 1, 0.155, 0, 0.03), (0.16, -0.04, 0.4, 0.07, 0.4, -0.1), (-0.05, 0.16, 0.3, 0.065, -0.1, 0.55)])
 ice("rimetower1", 21, [(0, 0, 1, 0.105, 0.0, 0.0), (0.1, 0.03, 0.72, 0.07, 0.05, 0.02), (-0.09, 0.05, 0.6, 0.075, -0.06, 0.04), (0.03, -0.1, 0.5, 0.07, 0.03, -0.09), (-0.05, -0.09, 0.8, 0.055, -0.02, -0.03),
-                       (0.17, -0.06, 0.3, 0.06, 0.3, -0.12), (-0.18, -0.03, 0.26, 0.06, -0.34, 0), (0.04, 0.18, 0.24, 0.06, 0.1, 0.38)], glow=0.72)
+                       (0.17, -0.06, 0.3, 0.06, 0.3, -0.12), (-0.18, -0.03, 0.26, 0.06, -0.34, 0), (0.04, 0.18, 0.24, 0.06, 0.1, 0.38)], glow=0.85, fine=5)
 # rimeshard1-3: осколок, острый с обоих концов, грани разной яркости
 for k, (seed, w, t) in enumerate(((2, 0.42, 0.2), (7, 0.3, 0.26), (11, 0.55, 0.13)), 1):
     rnd, n, tris = random.Random(seed), 5, []
@@ -3737,10 +3803,12 @@ for k, (seed, w, t) in enumerate(((2, 0.42, 0.2), (7, 0.3, 0.26), (11, 0.55, 0.1
     up, low = (rnd.uniform(-0.1, 0.1), 1.0, 0), (rnd.uniform(-0.1, 0.1), -0.75, 0)
     for i in range(n):
         j, f = (i + 1) % n, rnd.uniform(0.15, 0.95)
-        tris += [((*mid[i], f), (*up, min(1, f + 0.35)), (*mid[j], f * 0.8)), ((*mid[j], f * 0.8), (*low, max(0, f - 0.35)), (*mid[i], f))]
-    scarlet(f"rimeshard{k}", tris, [(0, -0.6, 0, 0, 0.9, 0, w * 1.2, t * 1.6)])
+        g_ = lambda p, f=f: min(0.9, 0.06 + 0.4 * f + 0.4 * marble(p, 1.3))
+        tris += facet([mid[i], up, mid[j]], g_, 0.55 + 0.45 * f, 0.13) + facet([mid[j], low, mid[i]], g_, 0.4 + 0.5 * f, 0.13)
+    scarlet(f"rimeshard{k}", solid(tris), [(0, -0.6, 0, 0, 0.9, 0, w * 1.2, t * 1.6)])
 
 
+flush("FxRimeIceMesh", "лёд Neva: кристаллы, столб, осколки", paints=RIME)
 # rimedome1: купол из граней, радиус 1. rimedome2: светлая сетка по его рёбрам. Половина икосаэдра, разбитая один раз и смятая
 def dome():
     g = (1 + 5 ** 0.5) / 2
@@ -3772,7 +3840,8 @@ for q in faces:
     nx = [(q[1][(i + 1) % 3] - q[0][(i + 1) % 3]) * (q[2][(i + 2) % 3] - q[0][(i + 2) % 3]) - (q[1][(i + 2) % 3] - q[0][(i + 2) % 3]) * (q[2][(i + 1) % 3] - q[0][(i + 1) % 3]) for i in range(3)]
     if sum(nx[i] * q[0][i] for i in range(3)) < 0:
         b, c = c, b
-    tris += [(a, b, c), (a, c, b)]                                      # видно и изнутри
+    pane = facet([a[:3], b[:3], c[:3]], lambda p, f=f: min(0.85, 0.4 * f + 0.35 * marble(p, 0.8) + 0.3 * (1 - max(0, p[1])) ** 3), 0.8, 0.07)
+    tris += pane + [(p, r_, q_) for p, q_, r_ in pane]                # видно и изнутри
     for i in range(3):
         edges.add(tuple(sorted((tuple(round(c, 4) for c in q[i]), tuple(round(c, 4) for c in q[(i + 1) % 3])))))
 scarlet("rimedome1", tris, [(cos(a) * 0.95, 0, sin(a) * 0.95, cos(a) * 0.55, 0.8, sin(a) * 0.55, 0.12, 0.05) for a in (i / 8 * TAU for i in range(8))])
@@ -3783,7 +3852,28 @@ for a, b in sorted(edges):
     path = [(tuple(a[i] + (b[i] - a[i]) * k / 4 for i in range(3)), w, o) for k in range(5)]
     bars += band(path, lambda v: 0.011 + 0.012 * abs(2 * v - 1) ** 2, lambda v: 0.008, lambda v: 1.0, tip=0)
 add("rimedome2", [tuple(p[:3] for p in t) for t in bars], simple=[(cos(a) * 1.0, 0, sin(a) * 1.0, cos(a) * 0.6, 0.78, sin(a) * 0.6, 0.025, 0.025) for a in (i / 8 * TAU + 0.4 for i in range(8))])
-flush("FxRimeIceMesh", "лёд Neva: кристаллы, столб, осколки, купол", paints=RIME)
+# rimefloor1: корка льда на земле, радиус 1. Битые плиты кольцами от середины, наружу острые языки, между плитами светлые трещины
+rnd, tris, seg = random.Random(33), [], []
+N, RR = 20, (0.0, 0.17, 0.36, 0.57, 0.78)
+pt = [[(RR[k] * (1 + (rnd.uniform(-0.12, 0.12) if k else 0)), (i + (0.5 if k % 2 else 0) + rnd.uniform(-0.28, 0.28)) / N * TAU) for i in range(N)] for k in range(5)]
+P2 = lambda q, y: (cos(q[1]) * q[0], y, sin(q[1]) * q[0])
+for k in range(5):
+    for i in range(N):
+        if k < 2 and i % 2:
+            continue
+        step = 2 if k < 2 else 1
+        j, y, t = (i + step) % N, 0.012 + rnd.uniform(0, 0.016), rnd.uniform(-0.05, 0.16)
+        lit = lambda p, t=t: min(0.95, 0.02 + t + 0.6 * marble(p, 1.1) + 0.16 * (p[0] ** 2 + p[2] ** 2) ** 0.5)
+        if k < 4:
+            q = [P2(pt[k][i], y), P2(pt[k][j], y), P2(pt[k + 1][j], y), P2(pt[k + 1][i], y)] if k else [P2(pt[1][j], y), P2(pt[1][i], y), (0, y, 0)]
+        else:                                                           # края языками
+            a = (pt[4][i][1] + (pt[4][j][1] if j > i else pt[4][j][1] + TAU)) / 2 + rnd.uniform(-0.08, 0.08)
+            q = [P2(pt[4][i], y), P2(pt[4][j], y), (cos(a) * rnd.uniform(0.86, 1.06), 0.004, sin(a) * rnd.uniform(0.86, 1.06))]
+        up = facet(q, lit, [rnd.choice((0.2, 0.45, 0.7, 1.0)) for _ in q], 0.055)
+        nrm = sum((t3[1][2] - t3[0][2]) * (t3[2][0] - t3[0][0]) - (t3[1][0] - t3[0][0]) * (t3[2][2] - t3[0][2]) for t3 in up)
+        tris += up if nrm > 0 else [(a_, c_, b_) for a_, b_, c_ in up]
+scarlet("rimefloor1", tris, [(0, 0.01, 0, cos(i / 9 * TAU) * 0.92, 0.01, sin(i / 9 * TAU) * 0.92, 0.2, 0.01) for i in range(9)])
+flush("FxRimeDomeMesh", "купол и ледяная корка Neva", paints=RIME)
 
 # rimestar1: вспышка-звезда: острые клинья разной длины во все стороны, внизу короче. Радиус 1
 rnd, tris, seg = random.Random(12), [], []
@@ -3794,7 +3884,7 @@ for i in range(17):
     l = (1.0 if i % 4 == 1 else rnd.uniform(0.42, 0.74)) * (0.6 if y < -0.15 else 1)
     s = unit3((-d[2], 0.001, d[0]))
     u = (d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0])
-    w, p = rnd.uniform(0.05, 0.095), lambda r, x, y_: tuple(d[c] * r + s[c] * x + u[c] * y_ for c in range(3))
+    w, p = rnd.uniform(0.026, 0.06), lambda r, x, y_: tuple(d[c] * r + s[c] * x + u[c] * y_ for c in range(3))
     base = [p(0.12, w, 0), p(0.12, 0, w * 0.5), p(0.12, -w, 0), p(0.12, 0, -w * 0.5)]
     for j in range(4):
         tris.append(((*base[j], 1.0), (*p(l, 0, 0), 0.62), (*base[(j + 1) % 4], 1.0)))
@@ -3817,26 +3907,6 @@ for i in range(11):
     out += band(path, lambda v, w=w: w * (1 - v) ** 0.7 * min(1, 0.2 + 6 * v), lambda v, w=w: w * 0.25, lambda v: 1.9 - 0.7 * v, tip=0)
     seg.append((*path[0][0], *path[-1][0], w * 1.4, 0.01))
 scarlet("rimestreak1", out, seg)
-# rimecurl1-2: завиток холода: от земли вверх и в кольцо, как морозный узор. Плоскость XY, высота около 1
-for k, (seed, turns, tall) in enumerate(((3, 1.35, 0.66), (6, 1.0, 0.76)), 1):
-    path = []
-    for j in range(31):
-        v = j / 30
-        a = PI + turns * TAU * max(0, v - 0.35) / 0.65
-        r = 0.27 * (1 - 0.72 * max(0, v - 0.35) / 0.65)
-        c = (0.27, tall)
-        if v < 0.35:
-            q = v / 0.35
-            p = (0.10 * sin(q * PI) * (1 - q) - 0.0, tall * q)
-        else:
-            p = (c[0] + cos(a) * r, c[1] - sin(a) * r)
-        path.append(p)
-    line = []
-    for j, p in enumerate(path):
-        a, b = path[max(0, j - 1)], path[min(30, j + 1)]
-        t = unit3((b[0] - a[0], b[1] - a[1], 0))
-        line.append(((p[0], p[1], 0), (-t[1], t[0], 0), (0, 0, 1)))
-    scarlet(f"rimecurl{k}", band(line, lambda v: 0.034 * sin(PI * min(1, 0.03 + 0.95 * v)) ** 1.2, lambda v: 0.012, lambda v: 0.5 + 0.5 * v, tip=0.1, rag=0.1, seed=seed), [(*line[j][0], *line[j + 6][0], 0.1, 0.04) for j in range(0, 30, 6)])
 # rimeflake1: большая снежинка, плоскость XY, радиус 1. rimeflake2: простая, для снега
 def flake(name, arms, w):
     out, seg = [], []
@@ -3866,4 +3936,4 @@ for i in range(3):
     seg += [(*path[j][0], *path[j + 7][0], 0.08, 0.04) for j in range(0, 42, 7)]
 scarlet("rimecoil1", out, seg)
 moon("rimemoon1", 6, 1.5, 1.35, 0.24, 2)
-flush("FxRimeColdMesh", "холод Neva: звезда, кольца, росчерки, завитки, снежинки, спираль, взмах", paints={"One": PAINTS["One"], "Hot": ("FFFFFF", "A6E6FF"), "Cool": ("A6E6FF", "3A8CFF")})
+flush("FxRimeColdMesh", "холод Neva: звезда, кольца, росчерки, снежинки, спираль, взмах", paints={"One": PAINTS["One"], "Hot": ("FFFFFF", "A6E6FF"), "Cool": ("A6E6FF", "3A8CFF")})

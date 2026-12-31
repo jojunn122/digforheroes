@@ -14,7 +14,8 @@ return function(Fx, lib)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
-	local WHITE, PALE, COLD, BLUE, NIGHT = Color3.new(1, 1, 1), hex("CFEEFF"), hex("5CC8FF"), hex("2F7BFF"), hex("071536")
+	local WHITE, PALE, COLD, BLUE, NIGHT = Color3.new(1, 1, 1), hex("CFEEFF"), hex("5CC8FF"), hex("2F7BFF"), hex("04102E")
+	local VIOLET = hex("8E7BFF") -- редкая искра, как в ролике
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
 	local rng = Random.new()
@@ -62,7 +63,7 @@ return function(Fx, lib)
 	-- мир на миг стал голубым и ушёл обратно в ночь
 	local function flash(k)
 		Forms.act(0.4, {}, function(t)
-			Cine.night(k, 1, NIGHT:Lerp(hex("86BEFF"), ss(0, 0.04, t) * (1 - ss(0.06, 0.38, t)) * 0.75))
+			Cine.night(k, 1, NIGHT:Lerp(hex("2C6CE8"), ss(0, 0.04, t) * (1 - ss(0.06, 0.38, t)) * 0.7))
 		end)
 	end
 
@@ -129,34 +130,89 @@ return function(Fx, lib)
 			Forms.fade(a, ss(0.45, 1, k))
 		end, o.wait)
 	end
-	-- ИНЕЙ на земле: морозный узор расползается и остаётся лежать, падает вместе с полом
+	-- ЛЕДЯНАЯ КОРКА: битые плиты разбегаются от середины, под ними синий свет. Лежит на полу и падает вместе с ним, в конце истончается
 	local function frost(g, r, life, o)
 		o = o or {}
 		local fn = typeof(g) == "function" and g
 		local base = not fn and lie(g, life + (o.wait or 0) + 0.1)
-		local a, b = Light.card("frost"), Light.card("soft_glow")
+		local b = Light.card("soft_glow")
+		local a = Forms.solid("rimefloor1") and hold("rimefloor1", WHITE, NEON, 1) or Light.card("frost")
 		local turn = rng:NextNumber(0, TAU)
 		Forms.act(life, { a, b }, function(t, k)
 			local go = out3(t / (o.run or 0.35))
 			local p = fn and fn() or base.p
-			Light.putCard(b, CF(p + V(0, 0.18, 0)) * Light.FLAT, r * 2.8 * go, r * 2.8 * go, BLUE, 0.45 + 0.55 * ss(0.55, 1, k), 0.9)
-			Light.putCard(a, CF(p + V(0, 0.26, 0)) * ANG(0, turn, 0) * Light.FLAT, r * 2.1 * go, r * 2.1 * go, PALE, 0.3 + 0.7 * ss(0.45, 1, k), 1.2)
+			Light.putCard(b, CF(p + V(0, 0.18, 0)) * Light.FLAT, r * 3 * go, r * 3 * go, BLUE, 0.4 + 0.6 * ss(0.5, 1, k), 0.9)
+			local at = CF(p + V(0, 0.2, 0)) * ANG(0, turn, 0)
+			if a.k then
+				Forms.put(a, at, V(r * go, 8, r * go))
+				Forms.fade(a, 0.22 + 0.78 * ss(0.45, 1, k))
+			else
+				Light.putCard(a, at * Light.FLAT, r * 2.1 * go, r * 2.1 * go, PALE, 0.3 + 0.7 * ss(0.45, 1, k), 1.2)
+			end
 		end, o.wait)
 	end
-	-- ЗАВИТОК холода: вырастает из земли, закручивается и тает. out: в какую сторону завиток
+	-- СВЕТЯЩАЯСЯ НИТЬ: тонкая дуга огибает место, поднимается и гаснет с хвоста. out: от середины, size: размах
 	local function curl(p, out, size, life, wait)
-		local h = hold("rimecurl" .. rng:NextInteger(1, 2), ice(), NEON)
-		local flip = rng:NextNumber() < 0.5 and -1 or 1
-		Forms.act(life, { h }, function(t, k)
-			local z = flatDir(eye() - p)
-			local x = V(z.Z, 0, -z.X) * flip
-			if x:Dot(out) < 0 and flip then
-				x, z = -x, -z
+		local h = Light.line("solid", { bright = 1.6, n = 10, z = 0.2 })
+		local way = (V(-out.Z, 0, out.X) * (rng:NextNumber() < 0.5 and -1 or 1) + out * 0.3).Unit
+		local color = rng:NextNumber() < 0.3 and VIOLET or rng:NextNumber() < 0.5 and WHITE or COLD
+		local up = size * rng:NextNumber(0.3, 0.9)
+		Forms.act(life, { h }, function(_, k)
+			local function at(u)
+				return p + way * size * 1.5 * (u - 0.3) - out * size * (u - 0.4) ^ 2 * 1.6 + V(0, 0.4 + up * u * u, 0)
 			end
-			local s = size * (0.3 + 0.7 * out3(t / 0.22)) * (1 + 0.2 * k)
-			Forms.put(h, CFrame.fromMatrix(p + out * 3 * k + V(0, 2.5 * k * k, 0), x, UP, z) * ANG(0, 0, -0.25 * k), V(s, s, s * (1 - 0.8 * k)))
-			Forms.fade(h, 0.3 + 0.7 * ss(0.25, 0.9, k))
+			local a, b = out3(math.max(0, k * 1.25 - 0.3)), out3(k * 1.3)
+			local m = (b - a) / 3
+			local va, vb = at(a + 0.01) - at(a), at(b) - at(b - 0.01)
+			Light.put(h, at(a), at(b), 0.02, 0.05 * size * (1 - k), color, 0.7, 0.05 + 0.95 * k * k, at(a) + va * 100 * m, at(b) - vb * 100 * m)
 		end, wait)
+	end
+	-- ХОЛОДНАЯ ДЫМКА: стелется по земле вокруг c и расползается. r: до какого радиуса. Не клубами, а низким туманом
+	local function haze(c, r, life, o)
+		o = o or {}
+		local fn = typeof(c) == "function" and c or function()
+			return c
+		end
+		local n = few(o.n or 9)
+		local list, info = {}, {}
+		for i = 1, n do
+			list[i] = i % 2 == 0 and Light.card("ghost_wisp") or Light.board("glow", { bright = 0.8, le = 0.6 })
+			info[i] = { d = round(i * 2.4 + rng:NextNumber(0, 0.5)), r = rng:NextNumber(0.35, 0.8), z = rng:NextNumber(0.75, 1.25), w = rng:NextNumber(-0.3, 0.3), y = rng:NextNumber(0.6, 2.2) }
+		end
+		local ring_ = Light.card("smoke_ring")
+		list[n + 1] = ring_
+		Forms.act(life, list, function(t, k)
+			local at = fn()
+			local go = out3(k * 1.2)
+			local tr = 1 - ss(0, 0.12, k) * (1 - ss(0.35, 1, k)) * (o.thick or 0.62)
+			for i, e in info do
+				local h = list[i]
+				local p = at + e.d * r * e.r * (0.35 + 0.65 * go) + V(0, e.y + 1.5 * k, 0)
+				local near = ss(6, 16, (eye() - p).Magnitude)
+				local z = r * 0.62 * e.z * (0.6 + 0.5 * go)
+				if h.p then
+					local look_ = flatDir(eye() - p)
+					Light.putCard(h, CF(p + V(0, z * 0.18, 0)) * look(Vector3.zero, -look_) * ANG(0, 0, e.w * (1 + k)), z * 1.7, z * 0.8, hex("A9D2FF"), 1 - (1 - tr) * near, 1.1)
+				else
+					Light.show(h, p, z * 0.7, hex("4F8EF2"), 1 - (1 - tr) * 0.75 * near, 0, 2.6)
+				end
+			end
+			Light.putCard(ring_, CF(at + V(0, 0.7, 0)) * ANG(0, t * 0.4, 0) * Light.FLAT, r * 2.4 * (0.4 + 0.6 * go), r * 2.4 * (0.4 + 0.6 * go), hex("8FC2FF"), 1 - (1 - tr) * 0.9, 0.8)
+		end, o.wait)
+	end
+	-- БЛЁСТКИ: на льду тут и там вспыхивают маленькие звёзды. at(): где
+	local function twinkle(at, n, life, size, wait)
+		for i = 1, few(n) do
+			local h = Light.board("star", { bright = 2, z = 1 })
+			local p, turn = nil, rng:NextNumber(-0.2, 0.2)
+			Forms.act(rng:NextNumber(0.16, 0.3), { h }, function(_, k)
+				p = p or at()
+				if not p then
+					return true
+				end
+				Light.show(h, p, size * math.sin(k * PI) * (1 + i % 3 * 0.4), i % 4 == 0 and hex("C9C2FF") or WHITE, 0, turn + k * 0.3)
+			end, (wait or 0) + life * (i - rng:NextNumber()) / few(n))
+		end
 	end
 	-- ДЫХАНИЕ: полоса белого холода летит по v и тает
 	local function mist(p, v, size, life, wait)
@@ -224,12 +280,15 @@ return function(Fx, lib)
 		local white = Forms.solid(name) and hold(name .. "w", WHITE, NEON, 1) or nil
 		local base = lie(p, wait + stand + 0.15)
 		local shake = rng:NextNumber(0, 6)
+		local function cf0()
+			return CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
+		end
 		local list = { h }
 		table.insert(list, glow)
 		table.insert(list, white)
 		Forms.act(stand, list, function(t)
 			local up = over(ss(0, 0.17, t))
-			local hot = math.max(1 - ss(0, 0.22, t), ss(stand - 0.16, stand - 0.01, t)) -- родился белым и перед смертью побелел
+			local hot = math.max(0.75 * (1 - ss(0, 0.16, t)), 0.85 * ss(stand - 0.13, stand - 0.01, t)) -- родился белым и перед смертью побелел
 			local j = 0.03 * ss(stand - 0.2, stand, t) * math.sin(t * 90 + shake)
 			local cf = CFrame.fromMatrix(base.p - y * tall * 0.05, x, y, x:Cross(y)) * turn * ANG(j, 0, j)
 			local size = V(wide * (0.55 + 0.45 * up), tall * math.max(0.02, up), wide * (0.55 + 0.45 * up))
@@ -245,24 +304,49 @@ return function(Fx, lib)
 				Light.show(glow, base.p + y * tall * 0.4, tall * 1.5, COLD, 0.72 - 0.3 * hot)
 			end
 		end, wait)
+		if tall > 4 then -- на острие и рёбрах вспыхивают блёстки
+			twinkle(function()
+				return base.p + y * tall * rng:NextNumber(0.35, 0.98)
+			end, tall > 16 and 7 or 2, stand * 0.75, math.min(3, 0.8 + tall * 0.1), wait + 0.15)
+		end
+		-- РАСКОЛ: глыба распалась на куски во всю свою толщину, они на миг зависли на местах и только потом разлетаются
 		when(wait + stand, function()
-			local n = o.shards or 3
 			local tint = ice()
-			for i = 1, few(n) do -- разлетается по всей длине, а не из одной точки
-				if near > 0.5 then
-					break -- на камеру не летит
+			local n = few(o.shards or 3)
+			local fat = wide * 0.17
+			for i = 1, n do
+				local u = (i - 0.4) / n
+				local thick = fat * (1.15 - 0.75 * u) * (o.chunk and o.chunk < 1 and 0.72 or 1)
+				local p = base.p + y * tall * u + rng:NextUnitVector() * thick * 0.45
+				local size = V(thick * 2.1, math.max(thick * 1.3, tall / n * 0.62), thick * 2.6) * rng:NextNumber(0.85, 1.15)
+				local v = (out * rng:NextNumber(0.5, 1.2) * (1 - 1.6 * near) + UP * rng:NextNumber(0.35, 1) + rng:NextUnitVector() * 0.6) * (o.speed or 26)
+				Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p, v, size, tint, { mat = NEON, g = 60, hang = tall > 16 and 0.05 or 0.09, life = rng:NextNumber(0.75, 1.15), spin = 6, floor = base.p.Y + 0.2, cf = cf0() * ANG(rng:NextNumber(-0.3, 0.3), i * 2, rng:NextNumber(-0.3, 0.3)) })
+				if not LOW and near < 0.5 then -- и мелкая крошка между ними
+					local z = thick * rng:NextNumber(0.5, 0.9)
+					Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p, v * 1.3 + rng:NextUnitVector() * 10, V(z, z * 1.8, z), tint, { mat = NEON, g = 50, hang = 0.04, life = rng:NextNumber(0.5, 0.9), spin = 14, floor = base.p.Y + 0.2 })
 				end
-				local u = (i - 0.3) / few(n)
-				local z = tall * rng:NextNumber(0.1, 0.22) * (o.chunk or 1)
-				Forms.fling("rimeshard" .. rng:NextInteger(1, 3), base.p + y * tall * u, (out * rng:NextNumber(0.5, 1.3) * (1 - 0.8 * near) + UP * rng:NextNumber(0.5, 1.2) + rng:NextUnitVector() * 0.6) * (o.speed or 26), V(z, z * 1.5, z), tint, { mat = NEON, g = 58, life = rng:NextNumber(0.6, 1.1), spin = 10, floor = base.p.Y + 0.2 })
 			end
 			if not LOW then
 				mist(base.p + y * tall * 0.4, (out + UP * 0.5) * 14, tall * 0.3, 0.6)
 			end
 		end)
 	end
+	-- СИНИЙ СВЕТ ото льда на блоки вокруг: разгорелся, дрожит, перед расколом вспыхнул
+	local lit_ = -1
+	local function shine(p, range, wait, stand)
+		when(wait, function()
+			if os.clock() < lit_ then
+				return -- кольца идут подряд: лампа одна
+			end
+			lit_ = os.clock() + 0.3
+			Swell.lamp(stand + 0.35, range, hex("4C9DFF"), function(t)
+				return p, (3.4 + 0.2 * math.sin(t * 13) + 2.4 * ss(stand - 0.15, stand, t)) * ss(0, 0.12, t) * (1 - ss(stand + 0.05, stand + 0.33, t))
+			end)
+		end)
+	end
 	-- ЦВЕТОК из кристаллов вокруг c: n штук на радиусе r. skip(d): не ставить в эту сторону
 	local function bloom(c, n, r, tall, o)
+		shine(c + V(0, 3 + tall * 0.3, 0), 26 + r * 1.6, o.wait or 0, o.stand)
 		local turn = o.turn or rng:NextNumber(0, TAU)
 		n = LOW and math.max(4, math.ceil(n * 0.6)) or n
 		for i = 1, n do
@@ -379,7 +463,7 @@ return function(Fx, lib)
 			Light.show(core, p, s * 1.2, COLD, 0.3)
 		end)
 		if focus then
-			Cine.night(0.56, wind + 1.9, NIGHT)
+			Cine.night(0.68, wind + 1.9, NIGHT)
 			Cine.hold(-7, wind)
 		end
 	end
@@ -496,6 +580,10 @@ return function(Fx, lib)
 			ring(body or g, W * 0.4, W * 1.35, { life = 0.65, high = 1.4 })
 			streaks(body or g, W * 1.6, 0.7)
 			frost(body or g, W * 1.15, 2.2)
+			haze(body or g, W * 1.7, 2)
+			twinkle(function()
+				return here() + V(rng:NextNumber(-1, 1), rng:NextNumber(0.3, 1.1), rng:NextNumber(-1, 1)).Unit * W
+			end, 9, stand, 2.2, 0.1)
 			if near then
 				bloom(g, 9, W * 0.98, W * 0.62, { stand = stand + 0.12, tilt = 0.85, shards = 3 })
 				roll(g, rig, { rows = 5, high = 7, life = 1.1 })
@@ -557,7 +645,7 @@ return function(Fx, lib)
 			return g + V(0, 1, 0)
 		end, wind + S.PillarUp, 18, R * 1.6)
 		if focus then
-			Cine.night(0.56, wind + S.PillarBreak + 0.8, NIGHT)
+			Cine.night(0.7, wind + S.PillarBreak + 0.8, NIGHT)
 			Cine.hold(-6, wind)
 		end
 	end
@@ -582,7 +670,7 @@ return function(Fx, lib)
 			local tall = LOW and math.min(sky, 36) or sky
 			local stand = B - T
 			if focus then
-				flash(0.56)
+				flash(0.7)
 			end
 			star(g + V(0, 3, 0) - lens * (close and 5 or 0), R * 2.4, 0.45)
 			Light.flare(g + V(0, 5, 0), 20, COLD, 0.4)
@@ -618,6 +706,7 @@ return function(Fx, lib)
 			end })
 			ring(here or g, R * 0.3, R * 1.7, { life = 0.65, high = 1.8 })
 			frost(here or g, R * 1.4, 2.2)
+			haze(here or g, R * 2.1, 2.3)
 			roll(g, rig, { rows = 5, high = 8, speed = 52, life = 1.1 })
 			local color, mat = kit.stuff(g)
 			Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(18), r = R * 0.6, speed = 54, size = 3, up = { 0.8, 2 }, open = true })
@@ -628,7 +717,7 @@ return function(Fx, lib)
 		when(B, function()
 			local mid = g + V(0, 9, 0) - (close and lens * R or Vector3.zero)
 			if focus then
-				flash(0.5)
+				flash(0.7)
 			end
 			star(mid, R * 2.6, 0.45)
 			star(mid + V(0, 12, 0), R * 1.5, 0.35, { wait = 0.05 })
@@ -679,7 +768,7 @@ return function(Fx, lib)
 		end
 		frost(c.feet, 9, wind + 0.4, { run = wind })
 		if focus then
-			Cine.night(0.58, wind + S.WaltzBreak + 0.7, NIGHT)
+			Cine.night(0.7, wind + S.WaltzBreak + 0.7, NIGHT)
 			Cine.hold(-6, wind)
 		end
 	end
@@ -689,7 +778,7 @@ return function(Fx, lib)
 		local here, B = under(rig, g), S.WaltzBreak
 		local turn = rng:NextNumber(0, TAU)
 		if focus then
-			flash(0.58)
+			flash(0.7)
 			Cine.hold(11, B + 0.5)
 		end
 		star(function()
@@ -701,6 +790,7 @@ return function(Fx, lib)
 		streaks(here, R * 1.45, 0.9, { turn = turn })
 		streaks(here, R * 0.9, 0.7, { turn = turn + 1.3, wait = 0.07 })
 		frost(here, R * 1.2, 2.3)
+		haze(here, R * 1.8, B + 1.4, { n = 11 })
 		-- цветок: крупные снаружи, мелкие между ними ближе
 		bloom(g, 10, R * 0.62, R * 0.72, { stand = B, tilt = 0.82, turn = turn, shards = 5, speed = 32, wide = 1.05 })
 		bloom(g, 8, R * 0.86, R * 0.4, { stand = B - 0.05, tilt = 1.0, turn = turn + 0.3, shards = 2, wait = 0.07, wide = 1.1 })
@@ -730,7 +820,7 @@ return function(Fx, lib)
 		when(B, function()
 			local p = here()
 			if focus then
-				flash(0.5)
+				flash(0.7)
 			end
 			star(p + V(0, 3, 0), R * 1.25, 0.36)
 			ring(here, R * 0.6, R * 1.65, { life = 0.6, high = 1.5 })
@@ -773,7 +863,7 @@ return function(Fx, lib)
 			ring(c.feet, 14 - 2 * i, 3, { life = wind * 0.45, wait = wind * (0.12 + 0.24 * i), dir = -1, high = 0.8 })
 		end
 		if focus then
-			Cine.night(0.68, wind + S.SnowBreak + 1.1, NIGHT)
+			Cine.night(0.78, wind + S.SnowBreak + 1.1, NIGHT)
 			Cine.hold(-9, wind)
 		end
 	end
@@ -792,6 +882,7 @@ return function(Fx, lib)
 			return here() + V(0, 1.5, 0)
 		end, 11, 0.4)
 		frost(here, R * 1.25, B + 1.2, { run = S.SnowRing[3] + 0.15 })
+		haze(here, R * 1.7, B + 0.9, { n = 13, thick = 0.7 })
 		-- ТРИ КОЛЬЦА, каждое шире и выше
 		local rows = { { 7, 0.36, 6, 0.8 }, { 10, 0.62, 10, 0.62 }, { 13, 0.92, 15, 0.42 } }
 		for i, e in rows do
@@ -824,7 +915,7 @@ return function(Fx, lib)
 			local p = here()
 			local back = -lens
 			if focus then
-				flash(0.68)
+				flash(0.78)
 				Cine.hold(17, 0.9)
 			end
 			-- взмах, от которого всё рассыпалось
