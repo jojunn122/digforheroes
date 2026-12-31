@@ -1,4 +1,4 @@
--- МОБЫ ДАНЖА, солдаты флота: кто выходит, чем бьёт и насколько силён. Модели: assets/models/<ключ>, движение: Beast.luau,
+-- МОБЫ ДАНЖА: солдаты флота, а в мире 2 пустые в масках (Foes.Cast). Кто выходит, чем бьёт и насколько силён. Модели: assets/models/<ключ>, движение: Beast.luau,
 -- поведение: server/Dungeon, эффекты: client/FoesFx. Каждый скилл слабый, но мешает: вместе они не дают стоять на месте.
 -- curse: чем ещё плох удар этого солдата, если попал (Foes.Curse ниже).
 -- hp: доля от здоровья мобов данжа (Balance.dungeonHp), dmg: урон при силе мира 1, speed: стадов в секунду.
@@ -21,7 +21,30 @@ Foes.List = {
 	-- врач: лужа зелья тормозит, а яд жжёт ещё несколько секунд после неё. Раз в несколько секунд лечит остальных. Его бить первым
 	surgeon = { name = "Fleet Surgeon", mesh = "SurgeonMesh", curse = "poison", skill = "Toxic Flask", hp = 1.1, dmg = 3, speed = 11, near = 17, far = 27, reach = 34, wind = 0.85, cd = 4.2,
 		r = 6, life = 4.5, tick = 0.5, slow = 0.5, heal = 0.12, healR = 30, healCd = 5, scale = 1.3 },
+
+	-- ПУСТЫЕ В МАСКАХ, мир 2 (четверо по картинке владельца, пятый свой; удары придуманы здесь). Каждый стоит на месте одного солдата и примерно равен ему по силе
+	-- ухмыляющийся: втягивает воздух и выплёвывает луч изо рта через ползала. Луч широкий и один: шаг вбок. Укрытие его держит. Попал: скиллы заперты
+	grinner = { name = "Grin Howler", mesh = "GrinnerMesh", curse = "disarm", skill = "Hollow Howl", hp = 1.15, dmg = 9, speed = 10, near = 14, far = 25, reach = 34, wind = 1.0, cd = 3.1,
+		r = 2.6, len = 46, scale = 1.35 },
+	-- шакал: три пролёта зигзагом через игрока, каждый режет когтями и травит. После третьего стоит и дышит
+	jackal = { name = "Jackal Stalker", mesh = "JackalMesh", curse = "poison", skill = "Triple Fang", hp = 1.1, dmg = 5, speed = 18, near = 9, far = 18, reach = 25, wind = 0.7, cd = 3.2,
+		r = 2.1, side = 8, over = 8, n = 3, go = 0.15, step = 0.3, tired = 1.0, scale = 1.25 },
+	-- утроба: прыгает брюхом туда, где игрок будет, потом по полу идёт волна. Круг видно с начала. Попал: оглушён. Щита нет, зато очень толстый
+	maw = { name = "Hollow Maw", mesh = "MawMesh", curse = "stun", skill = "Belly Quake", hp = 3.3, dmg = 9, speed = 9, near = 6, far = 13, reach = 24, wind = 1.25, cd = 3.8,
+		r = 7.5, ring = 13, ringT = 0.45, go = 0.55, scale = 1.5 },
+	-- долгорукий: вгоняет руки в пол, и под игроком одна за другой вырастают три ладони, каждая целится заново. Стоять нельзя, беги не сворачивая тоже нельзя. Попал: бежишь медленнее
+	longarm = { name = "Long Reach", mesh = "LongarmMesh", curse = "chain", skill = "Grave Grasp", hp = 1.4, dmg = 7, speed = 8, near = 15, far = 26, reach = 36, wind = 0.95, cd = 3.6,
+		r = 4.6, n = 3, step = 0.6, scale = 1.7 },
+	-- плакальщик: слёзы падают вокруг игрока, на их месте чёрные лужи: тормозят и жгут. Лечит остальных, его бить первым. Попал: темно в глазах
+	weeper = { name = "Hollow Weeper", mesh = "WeeperMesh", curse = "soot", skill = "Requiem Tears", hp = 1.0, dmg = 3.4, speed = 11, near = 17, far = 27, reach = 34, wind = 0.95, cd = 4.4,
+		r = 4.8, n = 3, step = 0.2, life = 4.2, tick = 0.5, slow = 0.55, heal = 0.12, healR = 30, healCd = 5, scale = 1.35 },
 }
+-- кто выходит вместо солдат в этом мире
+Foes.Cast = { [2] = { rifle = "grinner", saber = "jackal", bulwark = "maw", gunner = "longarm", surgeon = "weeper" } }
+function Foes.of(kind, world)
+	local cast = Foes.Cast[world]
+	return cast and cast[kind] or kind
+end
 
 -- ПОРЧА: у каждого солдата своя, вешается, когда его удар попал. time: сколько секунд, rest: столько потом такую же повесить нельзя
 -- (иначе несколько солдат держали бы игрока без конца). Без rest порча продлевается каждым попаданием. Вид на экране: client/Curses
@@ -33,8 +56,8 @@ Foes.Curse = {
 	disarm = { name = "DISARMED", time = 2, rest = 4 }, -- скиллы заперты, кулаком бить можно
 }
 
--- элита: крупнее, крепче и бьёт чаще. n: сколько снарядов вместо одного (gunner, surgeon), пуль (rifle), выпадов подряд (saber)
-Foes.Elite = { hp = 1.8, dmg = 1.2, cd = 0.75, scale = 1.25, n = { gunner = 3, rifle = 5, saber = 2, surgeon = 3 } }
+-- элита: крупнее, крепче и бьёт чаще. n: сколько снарядов вместо одного (gunner, surgeon), пуль (rifle), выпадов подряд (saber), лучей, пролётов, ладоней и слёз у пустых. Утроба прыгает дважды
+Foes.Elite = { hp = 1.8, dmg = 1.2, cd = 0.75, scale = 1.25, n = { gunner = 3, rifle = 5, saber = 2, surgeon = 3, grinner = 3, jackal = 5, longarm = 5, weeper = 5 } }
 -- сколько мобов могут замахиваться одновременно и пауза между замахами: иначе красным залит весь пол
 Foes.Crowd = { max = 3, gap = 0.45, easy = 1 }
 -- после первого, лёгкого данжа сложность растёт за три следующих: столько от обычных урона и здоровья врагов. Ключ: сколько данжей уже пройдено
@@ -55,11 +78,11 @@ function Foes.wave(i, rarity, world, easy, rng)
 	local list = (easy and EASY or WAVES)[i]
 	local out = {}
 	for _, kind in list[rng:NextInteger(1, #list)] do
-		table.insert(out, { kind = kind })
+		table.insert(out, { kind = Foes.of(kind, world) })
 	end
 	if not easy then
 		if world >= 3 then
-			table.insert(out, { kind = ({ "saber", "rifle", "gunner" })[i] })
+			table.insert(out, { kind = Foes.of(({ "saber", "rifle", "gunner" })[i], world) })
 		end
 		local elite = i == 3 and math.min(2, rarity // 2) or i == 2 and rarity >= 4 and 1 or 0
 		for k = 1, elite do

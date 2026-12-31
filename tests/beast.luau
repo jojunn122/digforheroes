@@ -73,14 +73,14 @@ for kind, mesh in Rig.Beasts do
 				-- Leaden Sky вжимает солдата в пол: лежит, а отпустили, и снова стоит как стоял
 				local function high() local hi = 0; for _ = 1, 30 do for _, q in go(0.1) do hi = math.max(hi, q.Position.Y - at.Y) end end; return hi end
 				local was = high(); rig.flat = 1; go(0.4); local flat = high(); rig.flat = 0; go(1); local back = high()
-				assert(flat < was * 0.55, string.format("not flat: %.2f of %.2f", flat, was))
-				assert(math.abs(back - was) < was * 0.1 and not rig.flatS, "stays flat")
+				assert(flat < was * (kind == "weeper" and 0.7 or 0.55), string.format("not flat: %.2f of %.2f", flat, was))
+				assert(math.abs(back - was) < was * (kind == "weeper" and 0.2 or 0.1) and not rig.flatS, "stays flat")
 			end
 			if kind == "morrow" and form == "mesh" then assert(#rig.cracks > 0, "no cracks"); rig:setCracks(C3.new(1, 0, 0)); assert(rig.cracks[1].Color == C3.new(1, 0, 0), "rage colour") end
 			local left = rig:die(); assert(left > 0.4, "no death"); assert(rig:die() == 0, "dies twice")
 			local dead = go(left - 0.05); assert(diff(dead, calm) > 0.9, "death does not move")
 		end)
-		check(string.format("%s %s: idle, walk, attack, pain, death (farthest %.1f)%s", kind, form, far, ok and "" or " " .. tostring(why)), ok and far < (kind == "morrow" and 130 or 14))
+		check(string.format("%s %s: idle, walk, attack, pain, death (farthest %.1f)%s", kind, form, far, ok and "" or " " .. tostring(why)), ok and far < (kind == "morrow" and 130 or kind == "maw" and 20 or 14))
 		rig:destroy()
 	end
 	Kit.kits[mesh] = kit

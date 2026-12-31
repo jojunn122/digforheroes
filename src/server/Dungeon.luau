@@ -713,14 +713,93 @@ function SKILL.surgeon(self, m, f, target)
 		shapes[i] = { a = self:clampTo(target + (i > 1 and Vector3.new(math.cos(a), 0, math.sin(a)) * 9 or Vector3.zero)), r = f.r, t = 0 }
 	end
 	self:foeCast(m, "surgeon", shapes, f.wind, m.dmg)
-	self:later(f.wind, function()
-		if m.alive then
-			for _, s in shapes do
+	self:puddles(m, f, shapes)
+	return f.wind + 0.4
+end
+-- на месте каждого круга остаётся лужа. t у круга: насколько позже первого он ударит
+function Dungeon:puddles(m, f, shapes)
+	for _, s in shapes do
+		local stuns = m.stuns
+		self:later(f.wind + (s.t or 0), function()
+			if m.alive and m.stuns == stuns then
 				table.insert(self.pools, { a = s.a, r = s.r, till = self.time + f.life, tick = 0, dmg = m.dmg, foe = f, by = m })
 			end
-		end
-	end)
-	return f.wind + 0.4
+		end)
+	end
+end
+
+-- ПУСТЫЕ (мир 2). Ухмыляющийся: один широкий луч, у элиты следом ещё два по бокам
+function SKILL.grinner(self, m, f, target)
+	local d = flat(target - m.pos)
+	d = d.Magnitude > 0.1 and d.Unit or m.dir
+	local shapes = {}
+	for i = 1, m.elite and Foes.Elite.n.grinner or 1 do
+		local dir = CFrame.Angles(0, ({ 0, 0.42, -0.42 })[i], 0) * d
+		shapes[i] = { a = m.pos + dir * 2, b = self:cut(m.pos + dir * 2, m.pos + dir * f.len), r = f.r, t = i == 1 and 0 or 0.55 }
+	end
+	self:foeCast(m, "grinner", shapes, f.wind, m.dmg)
+	return f.wind + (m.elite and 1.25 or 0.75)
+end
+-- шакал: зигзаг через игрока. Сначала мимо сбоку, потом поперёк через него, потом насквозь
+function SKILL.jackal(self, m, f, target)
+	local d = flat(target - m.pos)
+	d = d.Magnitude > 0.1 and d.Unit or m.dir
+	local side = Vector3.new(-d.Z, 0, d.X) * (self.rng:NextNumber() < 0.5 and 1 or -1)
+	local shapes, from = {}, m.pos
+	for i = 1, m.elite and Foes.Elite.n.jackal or f.n do
+		local way = i % 2 == 1 and 1 or -1
+		-- точки по обе стороны игрока: каждая следующая чуть дальше за ним
+		local to = target + side * way * f.side + d * (i * 3.5 - 6)
+		to = self:clear(self:cut(from, self:clampTo(to), m.scale), m.scale)
+		shapes[i] = { a = from, b = to, r = f.r, t = (i - 1) * f.step }
+		self:glide(m, to, f.wind + (i - 1) * f.step, f.go)
+		from = to
+	end
+	self:foeCast(m, "jackal", shapes, f.wind, m.dmg)
+	return f.wind + #shapes * f.step + f.tired
+end
+-- утроба: прыгнул и упал брюхом, потом кольцо. Элита отскакивает и падает ещё раз
+function SKILL.maw(self, m, f, target, again)
+	local d = flat(target - m.pos)
+	local to = self:clear(self:clampTo(m.pos + (d.Magnitude > 0.1 and d.Unit or m.dir) * math.min(d.Magnitude, f.reach + 4), 8), m.scale * 1.3)
+	self:foeCast(m, "maw", { { a = to, r = f.r, t = 0 }, { a = to, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg)
+	self:glide(m, to, f.wind - f.go, f.go)
+	if m.elite and not again then
+		self:later(f.wind + f.ringT + 0.2, function()
+			local root = self:root()
+			if m.alive and root and self.time >= (m.pinned or 0) then
+				m.busy = self.time + SKILL.maw(self, m, f, self:ahead(root.Position, f.wind * self:lead()), true)
+			end
+		end)
+	end
+	return f.wind + f.ringT + 0.7
+end
+-- долгорукий: ладони растут из пола одна за другой, каждая там, где игрок будет к её времени
+function SKILL.longarm(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.longarm or f.n
+	local stuns = m.stuns
+	self:foeCast(m, "longarm", { { a = self:clampTo(target), r = f.r } }, f.wind, m.dmg, { n = 1 })
+	for i = 2, n do
+		self:later((i - 1) * f.step, function()
+			local root = self:root()
+			if m.alive and m.stuns == stuns and self.time >= (m.pinned or 0) and root then
+				self:foeCast(m, "longarm", { { a = self:ahead(root.Position, f.wind * self:lead()), r = f.r } }, f.wind, m.dmg, { n = i })
+			end
+		end)
+	end
+	return f.wind + (n - 1) * f.step + 0.7
+end
+-- плакальщик: первая слеза под ноги, остальные вокруг. Каждая оставляет лужу
+function SKILL.weeper(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.weeper or f.n
+	local turn, shapes = self.rng:NextNumber() * 6.28, {}
+	for i = 1, n do
+		local a = turn + i / (n - 1) * math.pi * 2
+		shapes[i] = { a = self:clampTo(target + (i > 1 and Vector3.new(math.cos(a), 0, math.sin(a)) * 10 or Vector3.zero)), r = f.r, t = (i - 1) * f.step }
+	end
+	self:foeCast(m, "weeper", shapes, f.wind, m.dmg)
+	self:puddles(m, f, shapes)
+	return f.wind + n * f.step + 0.4
 end
 
 -- точка внутри арены
@@ -986,7 +1065,7 @@ function Dungeon:bossRoar(m)
 	if not self.o.easy then
 		for i, kind in B.adds[m.phase - 1] do
 			local side = i == 1 and -1 or 1
-			self:spawnFoe(kind, self:clampTo(self:middle() + Vector3.new(side * 34, 0, -10), 8), false, B.addHp)
+			self:spawnFoe(Foes.of(kind, self.o.worldIdx), self:clampTo(self:middle() + Vector3.new(side * 34, 0, -10), 8), false, B.addHp)
 		end
 	end
 	m.cd, m.chain = 0.5, 0

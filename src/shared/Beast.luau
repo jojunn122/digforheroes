@@ -1,4 +1,4 @@
--- МОБЫ: солдаты флота в данже (gunner, rifle, saber, bulwark, surgeon; числа и скиллы в Foes.luau), матрос из команды Morrow и он сам, Morrow, the Crimson King. Модели: assets/models/<имя>, правила те же, что у героев.
+-- МОБЫ: пустые в масках из мира 2 (grinner, jackal, maw, longarm, weeper) и солдаты флота в данже (gunner, rifle, saber, bulwark, surgeon; числа и скиллы в Foes.luau), матрос из команды Morrow и он сам, Morrow, the Crimson King. Модели: assets/models/<имя>, правила те же, что у героев.
 -- Каждому своё движение: стойка, шаг, удар, боль и смерть. Размеры, скорость и урон считает сервер, здесь только вид.
 -- look.beast: кто это. Сетка не готова: то же движение у старого тела из деталей (Rig.new).
 -- P в JOINTS-позе: как у героев (a, o, l, lean, tw, head, y, z, roll, flip), плюс свои суставы зверя.
@@ -8,9 +8,11 @@ return function(Rig, tools)
 	local Moves = tools.Moves
 	local MOVE = {}
 	-- сколько длится смерть, секунды
-	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, mate = 0.9, morrow = 9.8 }
+	local DIE = { gunner = 1.05, rifle = 0.95, saber = 1.15, bulwark = 1.2, surgeon = 1.05, mate = 0.9, morrow = 9.8, grinner = 1.25, jackal = 1.05, maw = 1.4, longarm = 1.5, weeper = 1.3 }
 	-- кто топает: частота его шага
-	local STEP = { bulwark = 0.85, morrow = 0.62 }
+	local STEP = { bulwark = 0.85, morrow = 0.62, maw = 0.8, longarm = 0.7 }
+	-- у кого стихия данжа не красит свет: у пустых глаза свои
+	local HUSK = { grinner = true, jackal = true, maw = true, longarm = true, weeper = true }
 	-- не солдаты: своё тело и свои движения
 	local OWN = { mate = true, morrow = true }
 
@@ -30,7 +32,7 @@ return function(Rig, tools)
 		self.beast = look.beast
 		self.soldier = not OWN[look.beast]
 		self.tint = { c1, c2 }
-		if self.lit and self.beast ~= "surgeon" then
+		if self.lit and self.beast ~= "surgeon" and not HUSK[self.beast] then
 			-- светящееся красит стихия данжа: глаза, фитиль, очки, трещины. У врача зелье своего цвета, как его лужа
 			for _, p in self.lit.gem do
 				p.Color = (self.beast == "morrow" or self.beast == "mate") and c1 or c2
@@ -48,6 +50,12 @@ return function(Rig, tools)
 			self.sizes[i] = { p.Size, self.offsets[i] }
 		end
 		self.sway = { x = 0, v = 0 }
+		if self.beast == "weeper" then
+			-- ног у него нет: под балахоном пусто
+			for _, j in { "legL", "legR", "shinL", "shinR", "footL", "footR" } do
+				self:hide(j, true)
+			end
+		end
 		-- накидка и эполеты только у элиты
 		if self.spots.rank and not look.elite then
 			self:hide("rank", true)
@@ -160,19 +168,36 @@ return function(Rig, tools)
 		out.roll = (out.roll or 0) + 0.05 * sin(self.phase * 46) * u * want -- пол под ним дрожит
 		return out
 	end
+	-- ПУСТЫЕ: скелет тот же, а сложены иначе. wide, up: насколько дальше и выше плечи, arm: во сколько раз длиннее рука, head: сдвиг головы (вправо, вверх, назад)
+	local BUILD = {
+		grinner = { wide = 0.18, up = 0.05, arm = 1.12, head = V(0, 0, -0.22) },
+		jackal = { wide = -0.2, up = 0, arm = 1.05, head = V(0, 0, -0.05) },
+		maw = { wide = 0.42, up = -0.02, arm = 1.3, head = V(0, -0.12, -0.5) },
+		longarm = { wide = 0.06, up = 0.1, arm = 1.85, head = V(0, 0.02, -0.2) },
+		weeper = { wide = -0.16, up = 0, arm = 1.1, head = V(0, 0, -0.1) },
+	}
 	local function troop(self, feet, P, dt)
 		if dt and (self.flatS or (self.flat or 0) > 0) then
 			P = pressed(self, P, dt)
 		end
 		body(self, feet, P)
 		local s, J, root = self.scale, self.frames, self.frames.root
+		local long, husk = 1, BUILD[self.beast]
+		if husk then
+			long = husk.arm
+			J.head *= CF(husk.head * s)
+			for _, side in { "L", "R" } do
+				local x = side == "L" and -1 or 1
+				J["arm" .. side] = J.torso * CF((1.4 + husk.wide) * x * s, (0.6 + husk.up) * s, 0) * ANG(P["a" .. side] or 0, 0, x * (P["o" .. side] or 0))
+			end
+		end
 		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
 		B.legs(self, root, P)
 		for _, side in { "L", "R" } do
 			local x = side == "L" and -1 or 1
 			J["arm" .. side] *= ANG(0, x * (P["i" .. side] or 0), 0)
-			local fore = J["arm" .. side] * CF(0, -B.ELBOW * s, 0) * ANG(max(0, P["e" .. side] or 0), 0, 0)
-			J["fore" .. side], J["fist" .. side] = fore, fore * CF(0, -B.WRIST * s, 0)
+			local fore = J["arm" .. side] * CF(0, -B.ELBOW * long * s, 0) * ANG(max(0, P["e" .. side] or 0), 0, 0)
+			J["fore" .. side], J["fist" .. side] = fore, fore * CF(0, -B.WRIST * long * s, 0) * ANG(P["h" .. side] or 0, 0, 0)
 		end
 		-- отдача: оружие назад и вверх, гаснет за четверть секунды
 		local kick = self.kickT and max(0, 1 - self.kickT / 0.26) ^ 2 or 0
@@ -180,9 +205,13 @@ return function(Rig, tools)
 		local gun = CF(spot) * root.Rotation * ANG(0, P.gt or 0, 0) * ANG((P.gp or 0) + 0.3 * kick, 0, 0) * ANG(0, 0, P.gr or 0)
 		J.gun = gun
 		if not P.drop then
-			for side, at in HANDS[self.beast] do
+			for side, at in HANDS[self.beast] or {} do
 				hold(self, side, (gun * CF(at * s)).Position, gun.LookVector)
 			end
+		end
+		if husk then
+			self:spot("cap", J.head)
+			return
 		end
 		self:spot("cap", J.head, ANG(0.05 * sin(self.phase * 1.3), 0, 0.03 * sin(self.phase * 0.9)))
 	end
@@ -351,6 +380,173 @@ return function(Rig, tools)
 		if die then
 			fallen(self, feet, die, -1)
 		end
+	end
+
+	---------------------------------------------------------------------------
+	-- ПУСТЫЕ В МАСКАХ (мир 2, картинка владельца 2026-12-31). Оружия нет: бьют телом. Умирая, теряют маску: она слетает и падает на пол.
+	-- frames.gun: откуда вылетает удар (рот, пасть, кисть), туда смотрит Rig:muzzle
+	local function husk(self, feet, P, dt, die, fall)
+		troop(self, feet, P, not die and dt)
+		if die then
+			tumble(self, feet, "cap", die, fall or V(0.8, 6, -3.4), 0.42, ANG(-PI / 2 + 0.25, 0.5, 0), 2.4)
+		end
+	end
+	local function heart(ph, k) -- вдох глубже выдоха
+		return sin(ph * k) * 0.7 + sin(ph * k * 2) * 0.18
+	end
+
+	-- GRIN HOWLER: стоит вразвалку, плечи ходят, голову то и дело склоняет набок. Скилл: втянул воздух, выгнулся назад, руки в стороны, и выплюнул луч изо рта, его самого отталкивает.
+	-- Смерть: схватился за маску, рухнул на колени и лицом вниз
+	function MOVE.grinner(self, dt, feet, w, ph, hurt, die)
+		local a, b, k = acting(self, 0.6)
+		local br = heart(ph, 1.1)
+		local tic = max(0, sin(ph * 0.37)) ^ 14 * (1 - max(a, b)) -- резко дёрнул головой
+		local P = march(ph * 1.05, w, 0.95, 0.07)
+		mix(P, {
+			{ 1, { lean = 0.16 + 0.1 * w, y = -0.1 + 0.03 * br, tw = 0.1 * sin(ph * 0.55), head = 0.14 + 0.03 * br, tilt = 0.16 * sin(ph * 0.41) + 0.4 * tic, lL = 0.16 * (1 - w), lR = -0.16 * (1 - w), kL = 0.22, kR = 0.18, sL = 0.12, sR = 0.12,
+				aL = 0.2 + 0.05 * br - 0.55 * sin(ph * 1.05) * w, aR = 0.24 - 0.05 * br + 0.55 * sin(ph * 1.05) * w, oL = 0.34 + 0.05 * br, oR = 0.36 + 0.05 * br, eL = 0.62, eR = 0.58, iL = 0.3, iR = 0.3, hL = 0.2, hR = 0.2 } },
+			{ a, { y = -0.16, z = 0.42, lean = -0.62, head = 0.56, tilt = 0, lL = 0.5, lR = -0.4, kL = 0.4, kR = 0.6, aL = -0.7, aR = -0.7, oL = 0.7, oR = 0.7, eL = 0.9, eR = 0.9 } },
+			{ b, { y = -0.36, z = 0.18, lean = 0.5, head = -0.02, lL = 0.62, lR = -0.6, kL = 0.7, kR = 0.3, aL = -0.95, aR = -0.95, oL = 0.62, oR = 0.62, eL = -0.2, eR = -0.2 } },
+			{ hurt, { z = 0.45, lean = -0.45, tw = 0.35, head = 0.35, tilt = 0.3 } },
+		})
+		P.roll += 0.03 * sin(ph * 36) * k
+		P.head += 0.025 * sin(ph * 41) * b
+		if die then
+			local grab, sit, u = ss(0, 0.22, die), ss(0.25, 0.55, die), ss(0.6, 0.9, die)
+			P = { y = -0.85 * sit - 0.62 * u, z = 0.3 * grab - 1.4 * u, lean = -0.45 * grab * (1 - u) + 0.2 * u, flip = -1.36 * u, head = 0.5 * grab * (1 - u) - 0.2 * u, tilt = 0.12 * sin(die * 30) * grab * (1 - sit), kL = 1.8 * sit * (1 - 0.7 * u), kR = 1.6 * sit * (1 - 0.7 * u), lL = 0.3 * sit * (1 - u), lR = 0.2 * sit * (1 - u), sL = 0.2, sR = 0.2,
+				aL = 1.7 * grab + 0.7 * u, aR = 1.7 * grab + 0.5 * u, oL = 0.1 + 0.7 * u, oR = 0.1 + 0.8 * u, iL = 0.6 * grab * (1 - u), iR = 0.6 * grab * (1 - u), eL = 1.6 * grab * (1 - 0.7 * u), eR = 1.6 * grab * (1 - 0.6 * u) }
+		end
+		husk(self, feet, P, dt, die)
+		local J, s = self.frames, self.scale
+		J.gun = J.head * CF(0, -0.56 * s, -0.55 * s)
+	end
+
+	-- JACKAL STALKER: стоит, скрестив руки, только хвост и ткань живые. Бежит, вытянувшись вперёд, руки назад. Скилл: распахнул руки, припал на когти и три раза режет зигзагом, руки меняются.
+	-- Смерть: последний оборот и падает на бок
+	function MOVE.jackal(self, dt, feet, w, ph, hurt, die)
+		local a, b, k = acting(self, 0.95)
+		local t = self.actT and self.actT - self.actW or -1
+		local br = heart(ph, 1.2)
+		local busy = min(1, max(a, b, w * 1.3, hurt))
+		local calm = 1 - busy
+		local P = march(ph * 1.35, w, 1.15, 0.03)
+		mix(P, {
+			{ 1, { lean = 0.04 + 0.42 * w, y = -0.04 + 0.02 * br, tw = -0.14 * calm, head = 0.02 + 0.2 * w + 0.04 * sin(ph * 0.7), tilt = 0.06 * sin(ph * 0.5), sL = 0.08, sR = 0.08, kL = 0.08, kR = 0.08, lL = 0.1 * calm, lR = -0.12 * calm } },
+			-- руки скрещены на груди
+			{ calm, { aL = 0.72 + 0.03 * br, oL = -0.06, iL = 1.2, eL = 1.72, aR = 0.5 + 0.03 * br, oR = -0.06, iR = 1.2, eR = 1.78 } },
+			{ w * (1 - max(a, b)), { aL = -1.0 + 0.1 * sin(ph * 2.7), aR = -1.0 - 0.1 * sin(ph * 2.7), oL = 0.3, oR = 0.3, eL = 0.3, eR = 0.3 } },
+			{ a, { y = -0.72, z = 0.5, lean = 0.72, tw = -0.3, head = 0.5, lL = 1.15, lR = -0.7, kL = 1.4, kR = 0.9, sL = 0.12, sR = 0.2, aL = -0.7, aR = -0.8, oL = 1.0, oR = 1.05, eL = 0.5, eR = 0.5, hL = -0.4, hR = -0.4 } },
+			{ hurt, { z = 0.55, lean = -0.5, tw = 0.35, head = 0.35, aL = 0.4, aR = 0.3, oL = 0.7, oR = 0.8, eL = 0.8, eR = 0.8 } },
+		})
+		if b > 0 then
+			-- три пролёта: бьёт то правая лапа, то левая
+			local n = clamp(math.floor(t / 0.3), 0, 9)
+			local q = ss(0.02, 0.13, t - n * 0.3)
+			local x = n % 2 == 0 and 1 or -1
+			local sw = (q * 2 - 1) * x
+			mix(P, { { b, { y = -0.42, z = -0.3, lean = 0.86, tw = 0.85 * sw, head = 0.62, lL = 0.95 * x, lR = -0.95 * x, kL = x > 0 and 0.6 or 0.9, kR = x > 0 and 0.9 or 0.6, aR = x > 0 and 0.4 + 1.5 * q or -0.7, aL = x < 0 and 0.4 + 1.5 * q or -0.7,
+				oR = x > 0 and 1.25 - 1.7 * q or 0.6, oL = x < 0 and 1.25 - 1.7 * q or 0.6, eL = 0.3, eR = 0.3, roll = 0.2 * sw } } })
+		end
+		P.lean += 0.03 * sin(ph * 40) * k
+		if die then
+			local u, spin = ss(0.3, 0.68, die), ss(0, 0.55, die)
+			P = { yaw = -PI * 2 * spin, y = 0.35 * sin(min(1, die / 0.4) * PI) - 1.55 * u, roll = 1.45 * u, lean = 0.3 * (1 - u), head = -0.3 * u, tilt = 0.3 * u, aL = 0.6, aR = 0.7, oL = 1.2 * spin - 0.5 * u, oR = 1.1 * spin, eL = 0.5 + 0.6 * u, eR = 0.6, lL = 0.7 * u, lR = 0.2 * u, kL = 1.1 * u, kR = 0.6 * u, sL = 0.1, sR = 0.2 }
+		end
+		husk(self, feet, P, dt, die, V(-1.6, 6, -2.6))
+		self.frames.gun = self.frames.fistR
+	end
+
+	-- HOLLOW MAW: гора, опирается на кулаки, пасть в животе жуёт сама по себе. Скилл: присел, прыгнул выше головы и рухнул брюхом на игрока. Смерть: пасть раскрылась во всю ширь, качнулся и упал на спину
+	local LEAP = 0.55 -- столько секунд он в воздухе, как в Foes.List.maw.go
+	function MOVE.maw(self, dt, feet, w, ph, hurt, die)
+		local a, _, k = acting(self, 0.4)
+		local t, W = self.actT, self.actW or 0
+		local br = heart(ph, 0.8)
+		local sw = sin(ph * 0.8)
+		local fly, land = 0, 0
+		if t then
+			fly = t > W - LEAP and t < W and (t - W + LEAP) / LEAP or 0
+			land = ss(W - 0.04, W + 0.03, t) * (1 - ss(W + 0.35, W + 0.8, t))
+			a = ss(0, (W - LEAP) * 0.8, t) * (1 - ss(W - LEAP - 0.03, W - LEAP + 0.08, t))
+		end
+		local air = fly > 0 and sin(min(1, fly * 1.15) * PI * 0.87) or 0
+		local chew = 0.12 + 0.1 * max(0, sin(ph * 1.9)) + 0.34 * a + 0.75 * air
+		local P = march(ph * 0.8, w, 0.6, 0.1)
+		mix(P, {
+			{ 1, { lean = 0.3 + 0.04 * br, y = -0.24 + 0.03 * br, head = 0.12, tilt = 0.08 * sin(ph * 0.45), lL = 0.2, lR = 0.1, kL = 0.5, kR = 0.5, sL = 0.2, sR = 0.2,
+				aL = 0.42 - 0.4 * sw * w, aR = 0.42 + 0.4 * sw * w, oL = 0.3 + 0.04 * br, oR = 0.3 + 0.04 * br, eL = 0.3, eR = 0.3, iL = 0.2, iR = 0.2 } },
+			{ a, { y = -0.62, z = 0.35, lean = 0.32, head = 0.25, lL = 0.5, lR = 0.4, kL = 0.9, kR = 0.9, aL = -1.5, aR = -1.5, oL = 0.35, oR = 0.35, eL = 0.4, eR = 0.4 } },
+			{ air, { lean = -0.5, head = 0.3, lL = 0.7, lR = 0.55, kL = 0.9, kR = 0.9, aL = 1.9, aR = 1.9, oL = 0.5, oR = 0.5 } },
+			{ land, { y = -0.7, z = -0.5, lean = 0.95, head = 0.55, lL = 0.95, lR = 0.9, kL = 1.0, kR = 1.0, sL = 0.35, sR = 0.35, aL = 0.75, aR = 0.75, oL = 0.7, oR = 0.7 } },
+			{ hurt, { z = 0.2, lean = -0.25, head = 0.25 } },
+		})
+		P.y += 5.2 * air
+		P.roll += 0.03 * sin(ph * 34) * k * (fly > 0 and 0 or 1)
+		if die then
+			local open, u, rock = ss(0, 0.25, die), ss(0.4, 0.8, die), 1 - ss(0.8, 1.2, die)
+			chew = 1.1 * open
+			P = { y = 0.1 * open - 1.35 * u + 0.12 * abs(sin((die - 0.8) * 11)) * (die > 0.8 and rock or 0), z = -0.2 * open + 1.7 * u, lean = 0.3 - 0.5 * open, flip = PI / 2 * u, head = 0.4 * open - 0.6 * u, roll = 0.07 * sin(die * 26) * open * (1 - u), aL = 0.4 + 0.9 * open, aR = 0.4 + 0.9 * open, oL = 0.4 + 0.8 * u, oR = 0.4 + 0.8 * u, eL = 0.7 * (1 - u), eR = 0.7 * (1 - u), lL = 0.5 * u * rock, lR = 0.3 * u * rock, kL = 0.5, kR = 0.4, sL = 0.25, sR = 0.25 }
+		end
+		husk(self, feet, P, dt, die, V(0.6, 8, -4))
+		local J, s = self.frames, self.scale
+		self:spot("jaw", J.torso, ANG(-chew, 0, 0), V(0, -0.1 * chew, 0))
+		J.gun = J.torso * CF(0, -0.35 * s, -1.15 * s)
+	end
+
+	-- LONG REACH: великан сутулится, руки качаются до земли. Скилл: вскинул обе руки и вогнал в пол по плечи, под игроком одна за другой вырастают ладони. Держит, пока бьёт. Смерть: ноги подломились, сел и завалился вперёд
+	function MOVE.longarm(self, dt, feet, w, ph, hurt, die)
+		local a, b, k = acting(self, 1.5)
+		local br = heart(ph, 0.8)
+		local sw = sin(ph * 0.7)
+		local P = march(ph * 0.7, w, 0.85, 0.08)
+		mix(P, {
+			{ 1, { lean = 0.3 + 0.08 * w + 0.03 * br, y = -0.06 + 0.03 * br, tw = 0.08 * sin(ph * 0.4), head = 0.26, tilt = 0.1 * sin(ph * 0.33), kL = 0.16, kR = 0.16, lL = 0.12 * (1 - w), lR = -0.1 * (1 - w),
+				aL = 0.32 + 0.1 * sin(ph * 0.6) - 0.6 * sw * w, aR = 0.32 - 0.1 * sin(ph * 0.6) + 0.6 * sw * w, oL = 0.16 + 0.03 * br, oR = 0.16 + 0.03 * br, eL = 0.22, eR = 0.22, hL = 0.15, hR = 0.15 } },
+			{ a, { y = 0.12, z = 0.3, lean = -0.62, head = 0.34, lL = 0.42, lR = -0.36, kR = 0.3, aL = 2.5, aR = 2.5, oL = 0.18, oR = 0.18, eL = 0.5, eR = 0.5, hL = -0.5, hR = -0.5 } },
+			{ b, { y = -0.72, z = -0.2, lean = 0.72, head = 0.62, lL = 0.95, lR = -0.4, kL = 1.25, kR = 1.0, aL = 0.62 + 0.05 * sin(ph * 23), aR = 0.62 + 0.05 * sin(ph * 23 + 2), oL = 0.22, oR = 0.22, eL = -0.2, eR = -0.2 } },
+			{ hurt, { z = 0.35, lean = -0.35, tw = 0.3, head = 0.3 } },
+		})
+		P.roll += 0.02 * sin(ph * 32) * (k + 0.5 * b)
+		if die then
+			local sway, sit, u = ss(0, 0.3, die), ss(0.3, 0.62, die), ss(0.75, 1.08, die)
+			P = { y = -0.95 * sit - 0.5 * u, z = 0.35 * sway - 1.3 * u, lean = 0.3 - 0.75 * sway * (1 - u), flip = -1.36 * u, head = 0.3 + 0.4 * sway * (1 - u), roll = 0.12 * sin(die * 13) * sway * (1 - sit), kL = 1.9 * sit * (1 - 0.7 * u), kR = 1.8 * sit * (1 - 0.7 * u), lL = 0.35 * sit * (1 - u), lR = 0.25 * sit * (1 - u), sL = 0.2, sR = 0.2, aL = 0.3 + 2.3 * u, aR = 0.3 + 2.1 * u, oL = 0.25 + 0.3 * sway, oR = 0.25 + 0.4 * sway, eL = 0.3, eR = 0.4 }
+		end
+		husk(self, feet, P, dt, die, V(-1, 5, -3.6))
+		self.frames.gun = self.frames.fistR
+	end
+
+	-- HOLLOW WEEPER: парит, ног не видно, руки сложены у груди, голова склонена, нимб медленно ходит туда-сюда. Скилл: раскинул руки, взлетел, нимб закрутился, и слёзы ушли на игрока.
+	-- Лечит (rig:heal): поднял руки к небу. Смерть: балахон опадает, как пустой, маска остаётся последней
+	function MOVE.weeper(self, dt, feet, w, ph, hurt, die)
+		local a, b, k = acting(self, 0.6)
+		local h = self.healT and ss(0, 0.16, self.healT) * (1 - ss(0.5, 0.85, self.healT)) or 0
+		local br = heart(ph, 0.9)
+		local calm = 1 - max(a, b, h)
+		local P = {
+			y = 0.62 + 0.16 * sin(ph * 0.9), lean = 0.06 + 0.3 * w, tw = 0.08 * sin(ph * 0.5), roll = 0.04 * sin(ph * 0.7), head = -0.22, tilt = 0.22 + 0.05 * sin(ph * 0.6),
+			-- ноги поджаты под балахон
+			lL = 0.5, lR = 0.5, kL = 1.5, kR = 1.5, sL = 0, sR = 0, z = 0,
+			aL = 0, aR = 0, oL = 0, oR = 0, eL = 0, eR = 0, iL = 0, iR = 0, hL = 0, hR = 0,
+		}
+		mix(P, {
+			{ calm, { aL = 0.85 + 0.05 * br, aR = 0.8 + 0.05 * br, oL = 0.02, oR = 0.02, iL = 0.6, iR = 0.6, eL = 1.5, eR = 1.55, hL = -0.3, hR = -0.3 } },
+			{ a, { y = 0.75, lean = -0.4, head = 0.5, tilt = -0.2, aL = 0.5, aR = 0.5, oL = 1.35, oR = 1.35, eL = 0.4, eR = 0.4, hL = -0.8, hR = -0.8 } },
+			{ b, { y = 0.35, z = -0.3, lean = 0.3, head = 0.26, tilt = -0.2, aL = 1.75, aR = 1.75, oL = 0.32, oR = 0.32, eL = 0.05, eR = 0.05, hL = 0.5, hR = 0.5 } },
+			{ h, { y = 0.55, lean = -0.3, head = 0.55, tilt = -0.2, aL = 2.6, aR = 2.6, oL = 0.45, oR = 0.45, eL = 0.35, eR = 0.35 } },
+			{ hurt, { z = 0.6, lean = -0.5, tw = 0.35, head = 0.4 } },
+		})
+		P.roll += 0.03 * sin(ph * 35) * k
+		if die then
+			local up, u = ss(0, 0.3, die), ss(0.35, 0.95, die)
+			P = { y = 0.62 + 0.5 * up - 2.5 * u, yaw = 1.6 * u, lean = -0.5 * up + 0.8 * u, head = 0.6 * up - 0.9 * u, tilt = 0.3 * u, lL = 0.6, lR = 0.6, kL = 1.7, kR = 1.7, aL = 1.2 * up + 1.5 * u, aR = 1.2 * up + 1.3 * u, oL = 1.1 * up - 0.4 * u, oR = 1.1 * up - 0.3 * u, eL = 0.3, eR = 0.4 }
+		end
+		husk(self, feet, P, dt, die, V(0.3, 2.5, -1.6))
+		local J, s = self.frames, self.scale
+		-- нимб отстаёт от тела и крутится, когда колдует
+		self.haloA = (self.haloA or 0) + (dt or 0) * (0.25 + 7 * max(a, b) + 4 * h)
+		local d = die and ss(0.2, 0.8, die) or 0
+		self:spot("halo", J.torso, ANG(0.1 * sin(ph * 0.8) - 1.2 * d, 0, 0.14 * sin(ph * 0.45) + self.haloA), V(0, 0.08 * sin(ph * 1.1 + 1) + 0.35 * max(a, h) - 1.6 * d, 0.1))
+		J.gun = J.torso * CF(0, 0.35 * s, -1.2 * s)
 	end
 
 	-- МАТРОС из команды Morrow: сгорбленный, подпрыгивает с ноги на ногу. Удар: взмах тесаком сверху. Смерть: опрокинулся и дёрнул ногами. Узел банданы качается сам
@@ -649,7 +845,7 @@ return function(Rig, tools)
 		if STEP[self.beast] and Rig.onBeat then
 			local now = sin(self.phase * STEP[self.beast])
 			if self.walkW > 0.5 and was * now < 0 then
-				Rig.onBeat(self, "step", self.beast == "bulwark" and 0.7 or 1.3, now > 0 and "R" or "L")
+				Rig.onBeat(self, "step", self.beast == "bulwark" and 0.7 or self.beast == "maw" and 0.8 or self.beast == "longarm" and 0.8 or 1.3, now > 0 and "R" or "L")
 			end
 			self.stamp = now
 		end

@@ -1,7 +1,7 @@
 -- СЛОЖНОСТЬ ДАНЖА: бот дерётся много раз подряд, печатает, как часто победил, за сколько секунд и от чего терял здоровье. Только сервер, поэтому быстро.
 -- lune run tests/duel.luau Герой сила Босс глубина боёв реакция
 -- сила: во сколько раз герой сильнее рекомендованной силы (1: ровно она). реакция: через сколько секунд бот замечает красную зону.
--- EASY=1: первый данж игрока, EASE=0.72: доля силы врагов в следующих (Foes.Ramp). LEVEL=5: уровень героя вместо силы. WORLD=3: мир. NODODGE=1: не уворачивается.
+-- OLD=1: в мире 2 солдаты вместо пустых. EASY=1: первый данж игрока, EASE=0.72: доля силы врагов в следующих (Foes.Ramp). LEVEL=5: уровень героя вместо силы. WORLD=3: мир. NODODGE=1: не уворачивается.
 local process = require("@lune/process")
 local E = require("./env")
 E.skipRigs = true
@@ -19,6 +19,7 @@ for _ = 1, 30 do E.step(0.1) end
 local V3, CF = E.env.Vector3, E.CF
 local Dungeon, B, H = E.req(Srv.Dungeon), E.req(S.Balance), E.req(S.Heroes)
 local root, hum, C2S = E.player.Character.HumanoidRootPart, E.player.Character.Humanoid, game.ReplicatedStorage.C2S
+if process.env.OLD then E.req(S.Foes).Cast = {} end -- OLD=1: в мире 2 прежние солдаты, чтобы сравнить с пустыми
 local boss = assert(H.ById[BOSS], "no boss " .. BOSS)
 -- один раз прокапываемся до входа, дальше перезапускаем тот же данж
 local new0 = Dungeon.new
