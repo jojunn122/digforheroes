@@ -59,7 +59,7 @@ return function(Fx, lib, Swell)
 	function D.bolt(a, b, o)
 		o = o or {}
 		local n = rng:NextInteger(1, 4)
-		local core, rim = hold("duskvolt" .. n, CREAM, NEON), SOLID("duskvolt1") and hold("duskvoltrim" .. n, o.color or ROSE, NEON) or nil
+		local core, rim = hold("duskvolt" .. n, CREAM, NEON), not LOW and SOLID("duskvolt1") and hold("duskvoltrim" .. n, o.color or ROSE, NEON) or nil
 		local life, l = o.life or 0.26, (b - a).Magnitude
 		local flip, tick, wide = rng:NextNumber() < 0.5, 0, 1
 		Forms.act(life, { core, rim }, function(t, k)
@@ -70,7 +70,7 @@ return function(Fx, lib, Swell)
 			local thin = (o.w or 1) * (1 - 0.7 * k * k)
 			local cf = facing(a, b, flip)
 			Forms.put(core, cf, V(l * wide * thin, l, l * 0.7 * thin))
-			tone(core, CREAM)
+			tone(core, rim and CREAM or (o.color or ROSE):Lerp(CREAM, 0.4)) -- на телефоне каймы нет: цвет держит сама молния
 			local seen = k > 0.35 and k < 0.45 and 0.9 or ss(0.55, 1, k)
 			Forms.fade(core, seen)
 			if rim then
@@ -106,7 +106,7 @@ return function(Fx, lib, Swell)
 					local l = (e.b - e.a).Magnitude
 					local cf, size = facing(e.a, e.b, e.flip), V(l * e.wide * (o.w or 1), l, l * 0.7 * (o.w or 1))
 					Forms.put(e.core, cf, size)
-					tone(e.core, CREAM)
+					tone(e.core, e.rim and CREAM or (o.color or ROSE):Lerp(CREAM, 0.4))
 					if e.rim then
 						Forms.put(e.rim, cf, size)
 						tone(e.rim, o.color or ROSE)

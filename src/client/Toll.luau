@@ -636,7 +636,8 @@ return function(Fx, part, lib)
 				local down = (-UP + lean):Lerp(o * 0.8 + side * 0.6, flat).Unit
 				local y = (side - down * side:Dot(down)).Unit
 				local grip = base.p + o * (r0 + (R * 1.05 - r0) * q) + V(0, (l * 0.86 + fall * fall * 16 * k) * (1 - flat) + 3 * flat, 0)
-				local near = (eye() - grip).Magnitude < 7 and 0 or 1 - (1 - flat) * ss(0.72, 0.93, o:Dot(flatDir(eye() - base.p))) -- у самой камеры и прямо перед героем клинок гаснет: его видно
+				local face = o:Dot(flatDir(eye() - base.p))
+				local near = (eye() - grip).Magnitude < 7 and 0 or 1 - (1 - flat) * ss(0.72, 0.93, face) - flat * ss(0.15, 0.6, face) -- у самой камеры и прямо перед героем клинок гаснет: его видно
 				tops[i] = grip - down * 0.6
 				sets[i](grip, down, y, l, (1 - fall) * (1 - q ^ 2) * near, math.max(tense * 0.6, c.ring) * (1 - flat))
 			end
@@ -646,9 +647,7 @@ return function(Fx, part, lib)
 				return
 			end
 			Fx.heroSound(heroId, "g3", base.p)
-			Light.ripple(function()
-				return CF(base.p + V(0, 0.3, 0))
-			end, r0, r0 * 2, 0.5, RED, 0.4)
+			Scar.shock(base.p, r0 * 0.4, r0 * 1.7, { life = 0.5, high = 0.8 })
 			-- вбил меч: пол просел, песок сдуло волной
 			Scar.dust(base.p, 2.5, r0 * 2.3, 3.6, { life = 0.85, tilt = 0.12 })
 			roll(base.p, rig, { rows = 2, high = 2.8, speed = 40, life = 0.7 })
@@ -663,7 +662,7 @@ return function(Fx, part, lib)
 				local p = base.p + c.dir * r0 * 0.86 + V(0, 3.5 * k, 0)
 				local beat = math.abs(math.sin(t * 9))
 				Light.show(dot, p, (1.3 + 0.5 * beat) * k * seen + 0.01, RED, 1 - seen)
-				Light.putHoop(halo, across(p, c.dir), (0.8 + 1.1 * ((t * 2.4) % 1)) * k + 0.05 * math.sin(t * 85), 0.1 * seen + 0.01, CREAM, 1 - seen * (1 - (t * 2.4) % 1))
+				Light.putHoop(halo, across(p, c.dir), (0.8 + 1.1 * ((t * 2.4) % 1)) * k + 0.05 * math.sin(t * 85), 0.1 * seen + 0.01, RED, 1 - seen * (1 - (t * 2.4) % 1))
 			end)
 		end)
 		-- тишина: пыль вокруг повисла, тонкое кольцо дрожит на полу
@@ -695,7 +694,7 @@ return function(Fx, part, lib)
 			if out > 0 then
 				Light.off(ring)
 			else
-				Light.putHoop(ring, CF(base.p + V(0, 0.3, 0)), r0 * (1.75 - 0.6 * tense) + 0.1 * math.sin(t * 80) * tense, 0.06 + 0.16 * tense, tense > 0.8 and CREAM or RED, 0.7 - 0.6 * tense)
+				Light.putHoop(ring, CF(base.p + V(0, 0.3, 0)), r0 * (1.75 - 0.6 * tense) + 0.1 * math.sin(t * 80) * tense, 0.06 + 0.12 * tense, RED, 0.7 - 0.55 * tense)
 			end
 		end, wind * 0.6)
 		if focus then
@@ -712,17 +711,10 @@ return function(Fx, part, lib)
 			local loud = c and c.answered -- его ударили: ответ громче, вторая стена огня и столбы за спиной
 			local base = lie(g, 1.4)
 			local lens = flatDir(eye() - g)
-			local function floor(y)
-				return function()
-					return CF(base.p + V(0, y, 0))
-				end
-			end
 			-- КРУГОВОЙ УДАР: волна мазками по земле, следом вторая навстречу. Выше пояса взмахов между камерой и героем нет, поэтому он виден
 			Scar.shock(g, 4, s.r * 1.08, { life = 0.62, high = 1.6 })
 			Scar.shock(g, 2, wave.r, { life = 0.7, wait = S.AnswerLag, high = 2, dir = -1 })
 			Scar.dust(g, s.r * 0.5, wave.r * 1.15, 6, { life = 1.05, tilt = 0.2 })
-			Light.ripple(floor(0.35), 2, wave.r * 1.15, 1.1, RED, 0.6)
-			Light.ripple(floor(0.45), 1, s.r * 1.1, 0.6, CREAM, 0.45, { wait = 0.05 })
 			-- три взмаха лежат почти плашмя на разной высоте и докручиваются, как его тело
 			for i = 1, LOW and 2 or 3 do
 				local tip = CFrame.fromAxisAngle(V(lens.Z, 0, -lens.X), 0.16) -- край у камеры ниже: лицо открыто
@@ -982,8 +974,8 @@ return function(Fx, part, lib)
 					Light.off(list[N + i])
 				else
 					local p, q = spine(a) + V(0, 0.25, 0), spine(b) + V(0, 0.25, 0)
-					local w = (0.7 - 0.4 * hush + 0.06 * math.sin(t * 120 + i) * hush) * (1 - gone)
-					Light.put(list[i], p, q, w, w, CREAM, 0.05)
+					local w = (0.7 - 0.4 * hush + 0.06 * math.sin(t * 120 + i) * hush) * (1 - gone) * (steep and 0.55 or 1)
+					Light.put(list[i], p, q, w, w, RED:Lerp(CREAM, 0.7 * (1 - ss(0.05, 0.3, t)) + 0.4 * ss(T - 0.1, T, t) * (1 - gone)), 0.05)
 					Light.put(list[N + i], p, q, 6 * (1 - hush * 0.6), 6 * (1 - hush * 0.6), RED, 0.35 + 0.3 * hush)
 				end
 			end
