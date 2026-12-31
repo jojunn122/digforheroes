@@ -3682,3 +3682,67 @@ def halo(k, seed, m, thick):
 halo(1, 6, 13, 0.05)
 halo(2, 15, 9, 0.032)
 flush("FxDuskWheelMesh", "колесо звезды Tolm и закрученное небо над столбом", paints=FLAME)
+
+
+# ============================================================= ЛУЧ MORTHUL (по видео владельца, 2026-12-31): сноп рваных клинков из одной точки
+# Ось луча -Z, длина 1, радиус на конце 1. raydark: тёмная оболочка, rayred: рваные красные полосы, rayhot: белый жар по середине, raystar: звезда у пасти
+def blade(rnd, a, r1, u0, u1, wide, jag, bend, n=9, thick=0.3):
+    """один клинок: от оси наружу под углом a. Рваный край: ширина прыгает от ряда к ряду"""
+    c, s = cos(a), sin(a)
+    rows, mid = [], []
+    for i in range(n + 1):
+        v = i / n
+        u = u0 + (u1 - u0) * v
+        r = r1 * (0.03 + 0.97 * u ** 0.72) + bend * sin(PI * v) * 0.12
+        q = sin(PI * min(1, max(0, v * 0.985 + 0.008))) ** 0.5 * (0.5 + 0.5 * u)
+        wl, wr = (wide * q * (1 - jag * rnd.random() * (1 if (i + k) % 2 else 0.25)) + 0.0008 for k in (0, 1))
+        th = wide * q * thick + 0.0006
+        x, y = c * r, s * r
+        rows.append([(x + s * wl, y - c * wl, -u), (x + c * th, y + s * th, -u), (x - s * wr, y + c * wr, -u), (x - c * th, y - s * th, -u)])
+        mid.append((x, y, -u))
+    return skin(rows), (*mid[1], *mid[-2], wide * 1.1, wide * 0.35)
+
+
+def sheaf(name, seed, n, r, wide, start, end, jag, bend=1.0, bare=8, thick=0.3, nseg=9):
+    rnd, tris, seg = random.Random(seed), [], []
+    for i in range(n):
+        a = TAU * (i + rnd.uniform(-0.35, 0.35)) / n
+        t, q = blade(rnd, a, rnd.uniform(*r), rnd.uniform(*start), rnd.uniform(*end), wide * rnd.uniform(0.5, 1.45), jag, rnd.uniform(-bend, bend), nseg, thick)
+        tris += t
+        if i % max(1, round(n / bare)) == 0:
+            seg.append(q)
+    add(name, tris, simple=seg)
+
+
+for k in (1, 2):
+    sheaf(f"raydark{k}", 40 + k, 10, (0.72, 1.0), 0.12, (0, 0.05), (0.8, 1.0), 0.45, bare=7, thick=0.16)
+for k in (1, 2, 3):
+    sheaf(f"rayred{k}", 50 + k, 24, (0.34, 1.06), 0.1, (0, 0.42), (0.55, 1.0), 0.75, bare=9)
+for k in (1, 2, 3):
+    sheaf(f"rayhot{k}", 60 + k, 7, (0.02, 0.5), 0.16, (0.0, 0.45), (0.6, 1.0), 0.3, bend=0.5, bare=4, thick=0.5, nseg=10)
+
+
+# звезда у пасти: рваные клинки во все стороны, кроме прямо вперёд. Радиус 1
+def raystar(k, seed, n):
+    rnd, tris, seg = random.Random(seed), [], []
+    for i in range(n):
+        a, z = TAU * (i + rnd.uniform(-0.3, 0.3)) / n, rnd.uniform(-0.5, 0.75)
+        far, w = rnd.uniform(0.45, 1.0), rnd.uniform(0.035, 0.085)
+        d = (cos(a) * math.sqrt(1 - z * z), sin(a) * math.sqrt(1 - z * z), z)
+        t = (-sin(a), cos(a), 0)
+        o = (d[1] * t[2] - d[2] * t[1], d[2] * t[0] - d[0] * t[2], d[0] * t[1] - d[1] * t[0])
+        rows = []
+        for j in range(8):
+            v = j / 7
+            q = w * sin(PI * min(1, 0.04 + v * 0.95)) ** 0.8 * (1 - 0.6 * rnd.random() * (j % 2)) + 0.0008
+            m = [c * far * (0.06 + 0.94 * v) for c in d]
+            rows.append([tuple(m[x] + t[x] * q for x in range(3)), tuple(m[x] + o[x] * q * 0.4 for x in range(3)), tuple(m[x] - t[x] * q for x in range(3)), tuple(m[x] - o[x] * q * 0.4 for x in range(3))])
+        tris += skin(rows)
+        if i % 2 == 0:
+            seg.append((d[0] * 0.08, d[1] * 0.08, d[2] * 0.08, d[0] * far, d[1] * far, d[2] * far, w * 1.4, w * 0.5))
+    add(f"raystar{k}", tris, simple=seg)
+
+
+raystar(1, 5, 17)
+raystar(2, 12, 13)
+flush("FxRayMesh", "луч Morthul: сноп рваных клинков, белый жар и звезда у пасти")

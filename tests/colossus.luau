@@ -109,7 +109,11 @@ if MODE == "fx" then
 	local on = Co.enter(m, DEF.intro, over)
 	go(0.3)
 	check(string.format("enter: camera belongs to the scene, he is under the sand (%.0f)", top()), on and Fx.Intro.active and top() < 2)
-	go(DEF.intro - 0.7, true)
+	go(2.8, true)
+	local palms = {}
+	for _, k in { "fistL", "fistR" } do table.insert(palms, rig.frames[k].Position.Y - 1000) end
+	check(string.format("enter: both palms lie on the sand while he climbs out (%.1f, %.1f)", palms[1], palms[2]), math.abs(palms[1] - 2) < 1.5 and math.abs(palms[2] - 2) < 1.5)
+	go(DEF.intro - 3.5, true)
 	check(string.format("enter: he stands tall (%.0f studs)", top()), ends == 0 and top() > 75)
 	go(0.6)
 	check("enter: ends once before the boss may strike, camera is back, peak " .. peak, ends == 1 and not skipped and back() and peak <= LIMIT)

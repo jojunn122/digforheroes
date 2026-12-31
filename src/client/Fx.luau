@@ -243,6 +243,8 @@ Fx.Fort = require(script.Parent.Fort) -- крепость мирового бо�
 Fx.Awaken = require(script.Parent.Awaken)(Fx, part) -- пробуждение героя, механика мира 2
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
 Fx.Wasteland = require(script.Parent.Wasteland) -- белая пустыня мирового босса мира 2
+Fx.Dust = require(script.Parent.Dust)(Fx, part) -- настоящая пыль для больших ударов
+Fx.Ray = require(script.Parent.Ray)(Fx, part) -- тяжёлый луч по видео владельца
 Fx.Colossus = require(script.Parent.Colossus)(Fx, part, Blade.kit) -- мировой босс Morthul: топот, луч, кулак
 Fx.Bosses = { morrow = Fx.Crimson, colossus = Fx.Colossus } -- кто рисует босса (Balance.WBBosses, id)
 Fx.Wills = require(script.Parent.WillFx)(Fx, part) -- три воли: Iron, Seer's, King's

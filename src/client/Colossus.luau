@@ -9,13 +9,14 @@ local Balance = require(Shared.Balance)
 return function(Fx, part, kit)
 	local Colossus = {}
 	local Light, Cine, Forms, T = Fx.Light, Fx.Cine, Fx.Forms, Fx.Crimson.tools
+	local Dust, Ray = Fx.Dust, Fx.Ray
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local rng = Random.new()
 	local LOW = kit.QUALITY < 1
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local BALL, CYL = Enum.PartType.Ball, Enum.PartType.Cylinder
-	local WHITE, INK, SAND = Color3.new(1, 1, 1), hex("0C0609"), hex("D9D6E4")
+	local WHITE, INK = Color3.new(1, 1, 1), hex("0C0609")
 	local DUST, DUST2 = hex("DAD6E2"), hex("8F8A9E")
 	local HIDE, UP = CF(0, 1e4, 0), V(0, 1, 0)
 	local PI, TAU = math.pi, math.pi * 2
@@ -89,30 +90,10 @@ return function(Fx, part, kit)
 		Debris:AddItem(p, life + 0.5)
 		return p
 	end
-	local function tube(p, a, b, w)
-		local d = b - a
-		p.Size = V(max(0.1, d.Magnitude), max(0.05, w), max(0.05, w))
-		p.CFrame = CFrame.lookAt((a + b) / 2, b, math.abs(d.Unit.Y) > 0.97 and V(1, 0, 0) or UP) * ANG(0, PI / 2, 0)
-	end
-
-	-- пыль кольцом от точки
-	local function dust(pos, r, n, k)
-		n = LOW and math.ceil(n * 0.4) or n
-		for i = 1, n do
-			local a = i / n * TAU + rng:NextNumber(-0.2, 0.2)
-			local d = V(cos(a), 0, sin(a))
-			Forms.puff(pos + d * r * rng:NextNumber(0.5, 0.9) + V(0, 2, 0), d * r * rng:NextNumber(1.4, 2.4) * k, r * rng:NextNumber(0.45, 0.75), SAND:Lerp(DUST2, rng:NextNumber(0, 0.4)), { life = rng:NextNumber(0.9, 1.5), up = 5, drag = 3 })
-		end
-		kit.puff(pos + V(0, 3, 0), 14 * k, { texture = kit.PUFF, color = DUST, color2 = DUST2, size = r * 0.4, size2 = r * 0.9, tr = 0.45, life = 1.6, speed = r * 1.6, up = 4 })
-	end
 	-- СТЕНА ПЕСКА едет кольцом от r0 до r1
 	local function wall(pos, r0, r1, tall, life, wait)
-		local turn = rng:NextNumber(0, 6)
-		Forms.blow("surge", { core = WHITE, color = SAND, edge = DUST2, edgeTr = 0, life = life, cut = { 0.55, 0.8 }, wait = wait, at = function(k)
-			local r = r0 + (r1 - r0) * (1 - (1 - min(1, k * 1.2)) ^ 1.7)
-			return CF(pos + V(0, 0.1, 0)) * ANG(0, turn + k * 0.4, 0), V(r, tall * min(1, k * 7) * (1 - 0.4 * k), r)
-		end })
-		Light.ripple(CF(pos + V(0, 1, 0)), r0, r1, 1.8, P.glow, life, { wait = wait })
+		Dust.roll(pos, r0, r1, tall * 0.8, life + 0.35, wait)
+		Light.ripple(CF(pos + V(0, 1, 0)), r0, r1, 1.6, P.glow, life, { wait = wait })
 	end
 	-- УДАР ВЕСОМ: яма, песок стеной, глыбы, плиты дыбом. k: сила
 	local function slam(pos, r, k, o)
@@ -120,12 +101,11 @@ return function(Fx, part, kit)
 		local stone, mat = kit.stuff(pos)
 		Forms.stay("crater1", pos + V(0, 0.1, 0), ANG(0, rng:NextNumber(0, 6), 0), V(r * 1.05, r * 0.5, r * 1.05), stone:Lerp(INK, 0.22), o.stay or 3.2, { mat = mat, grow = 0.08 })
 		Forms.cracks(pos, LOW and 7 or 12, r * 2.1, 2.6, INK, P.glow)
-		-- песок взлетает короной, внутри красный свет
-		Forms.blow("crown", { core = P.core, color = SAND, edge = DUST2, edgeTr = 0, life = 0.62, at = function(q)
-			local g = over(min(1, q * 3.2))
-			return CF(pos), V(r * (0.6 + 0.4 * g + 0.4 * q), r * 1.15 * (o.tall or 1) * g, r * (0.6 + 0.4 * g + 0.4 * q))
-		end })
-		Light.ripple(CF(pos + V(0, 1, 0)), r * 0.4, r * 2, 2.4 * k, P.core, 0.42)
+		-- пылюка: столб вверх, кольцо во все стороны, волна по полу
+		Dust.column(pos, r * 1.7 * (o.tall or 1), k)
+		Dust.ring(pos, r, k)
+		Dust.roll(pos, r * 0.5, r * 1.9, r * 0.32, 0.95)
+		Light.ripple(CF(pos + V(0, 1, 0)), r * 0.4, r * 2, 0.9 * k, P.glow, 0.42)
 		Light.flare(pos + V(0, 4, 0), r * 3 * k, P.glow, 0.24)
 		kit.light(pos + V(0, 6, 0), P.glow, r * 5, 4 * k, 0.45)
 		T.rocks(pos, r * 0.8, math.floor(16 * k), 46 + 16 * k, 2.4 + 1.2 * k)
@@ -134,7 +114,6 @@ return function(Fx, part, kit)
 			local a = i / n * TAU + rng:NextNumber(-0.15, 0.15)
 			T.slab(pos + V(cos(a), 0, sin(a)) * r * rng:NextNumber(0.9, 1.1), ANG(0, -a, 0), r * rng:NextNumber(0.35, 0.55), -rng:NextNumber(0.6, 1), rng:NextNumber(1.5, 2.3), 0)
 		end
-		dust(pos, r, 12, k)
 		feel(pos, k)
 	end
 	-- откуда упадёт: тёмное пятно и кольцо сжимаются к точке удара
@@ -200,11 +179,12 @@ return function(Fx, part, kit)
 			slam(o.at, 13, 1.1)
 			for i, s in shapes do
 				T.fissure(s.a, s.b, s.r * 0.8, { run = 0.22, life = 1.5, thin = #shapes > 5, tall = 1.5, open = i == (#shapes + 1) / 2 })
-				-- вдоль трещины встаёт песок
-				local d = (s.b - s.a)
+				-- вдоль трещины бьёт пыль
+				local d = s.b - s.a
 				for q = 1, LOW and 2 or 5 do
 					when(0.05 + 0.04 * q, function()
-						Forms.puff(s.a + d * (q - 0.5) / (LOW and 2 or 5), V(0, 24, 0), rng:NextNumber(10, 15), SAND, { life = 1.1, up = 6 })
+						local p = s.a + d * (q - 0.5) / (LOW and 2 or 5)
+						Dust.plume(p, UP, 5, { size = 9, speed = 34, life = 1.9, spread = 20 })
 					end)
 				end
 			end
@@ -245,188 +225,123 @@ return function(Fx, part, kit)
 		end)
 	end
 
-	-- СИЛА В ПАСТИ: шар растёт, в него бегут нити света и чёрные разряды, по песку к нему тянется ветер
+	-- СИЛА В ПАСТИ: искра растёт в красный шар с белым кольцом и схлопывается (client/Ray)
 	local function gather(m, size, life)
-		local core, shell, dark = solid(BALL, P.core, life), solid(BALL, P.glow, life, 0.45), solid(BALL, INK, life, 0.35)
-		dark.Material = SMOOTH
-		local glow, star, long = Light.board("glow", { bright = 1.6, z = 3 }), Light.board("star", { bright = 1.8, z = 4 }), Light.board("glow", { bright = 1.8, z = 4 })
-		local n, list, seeds = LOW and 5 or 14, { glow, star, long }, {}
-		for i = 1, n do
-			list[3 + i] = Light.line("glow", { bright = 1.6 })
-			seeds[i] = { d = rng:NextUnitVector(), t = i / n }
-		end
-		Forms.act(life, list, function(t, k)
-			if dead(m) then
-				core:Destroy(); shell:Destroy(); dark:Destroy()
-				return true
-			end
-			local p, q = mouth(m), 0.12 + 0.88 * k ^ 1.5
-			local s = size * q * (1 + 0.06 * sin(t * 40))
-			core.Size, core.CFrame = Vector3.one * s, CF(p)
-			shell.Size, shell.CFrame = Vector3.one * s * 1.32, CF(p)
-			dark.Size, dark.CFrame = Vector3.one * s * 1.5 * (1 - 0.3 * (t * 2.2 % 1)), CF(p)
-			dark.Transparency = 0.55 + 0.45 * (t * 2.2 % 1)
-			Light.show(glow, p, size * (1 + 3 * q), P.glow, 0.3)
-			Light.show(star, p, size * 3.4 * k * k, P.core, 0.05, t * 1.3)
-			Light.show(long, p, size * 0.5 * k, P.core, 0.2, 0, 14)
-			for i, e in seeds do
-				local u = (t * 1.6 + e.t) % 1
-				local far = size * 4.5 * (1 - u)
-				Light.put(list[3 + i], p + e.d * far, p + e.d * (far + size * 1.5 * sin(u * PI)), 0.4, size * 0.16, i % 3 == 0 and P.core or P.glow, 0.1, 0.8)
-			end
-			if k >= 1 then
-				core:Destroy(); shell:Destroy(); dark:Destroy()
-			end
-		end)
-		for i = 1, LOW and 4 or 12 do
-			when(life * (0.2 + 0.75 * i / (LOW and 4 or 12)), function()
-				if not dead(m) then
-					local p, d = mouth(m), rng:NextUnitVector()
-					T.zap(p + d * size * 0.7, p + (d + rng:NextUnitVector() * 0.6).Unit * size * rng:NextNumber(1.8, 3), 2 + size * 0.1, 0.2)
-				end
-			end)
-		end
+		Ray.gather(function()
+			return mouth(m)
+		end, size, life, { alive = function()
+			return S ~= nil and not dead(m)
+		end })
 	end
-	-- ЛУЧ из пасти в точку aim(t). w: толщина у земли, thin: во сколько раз уже у пасти
+	-- ЛУЧ из пасти в точку aim(t). w: радиус у цели
 	local function ray(m, w, life, aim, o)
 		o = o or {}
-		local white, red, veil = solid(CYL, WHITE:Lerp(P.core, 0.3), life), solid(CYL, P.glow, life, 0.55), solid(CYL, P.glow, life, 0.8)
-		local halo, spot, tip = Light.line("glow", { bright = 1.6 }), Light.board("glow", { bright = 1.6, z = 4 }), Light.board("star", { bright = 1.8, z = 6 })
-		local all = { white, red, veil }
-		-- чёрные ленты вьются вокруг луча
-		local list, bands = { halo, spot, tip }, LOW and 2 or 5
-		for i = 1, bands do
-			list[3 + i] = Light.line("solid", { bright = 1, le = 0, z = 2 })
-		end
-		local arcIn = 0
-		Forms.act(life, list, function(t, k, dt)
-			if dead(m) then
-				for _, p in all do
-					p:Destroy()
-				end
-				return true
-			end
-			local a, b = mouth(m), aim(t)
-			local q = over(min(1, t / 0.12)) * (1 - ss(0.82, 1, k)) * (1 + 0.07 * sin(t * 57))
+		local own = S
+		Ray.blast({ life = life, w = w, grow = o.grow, star = o.star, floor = m.pos.Y, from = function()
+			return mouth(m)
+		end, aim = function(t)
+			local b = aim(t)
 			m.rig.gaze = b
-			tube(white, a, b, w * 0.56 * q)
-			tube(red, a, b, w * 0.8 * q)
-			tube(veil, a, b, w * 1.1 * q * (1 + 0.08 * sin(t * 31)))
-			Light.put(halo, a, b, w * 2.4 * q, w * 3 * q, P.glow, 0.45, 0.45)
-			Light.show(spot, a, w * 3.4 * q, P.glow, 0.25)
-			Light.show(tip, a, w * 4 * q, P.core, 0, t * 2)
-			local d = b - a
-			local right = d:Cross(UP)
-			right = right.Magnitude > 0.1 and right.Unit or V(1, 0, 0)
-			local up = right:Cross(d.Unit)
-			for i = 1, bands do
-				local g = t * 17 + i / bands * TAU
-				local u0 = (t * 3 + i / bands) % 1
-				local u1 = min(1, u0 + 0.22)
-				local function at(u)
-					local e = g + u * 14
-					return a + d * u + (right * cos(e) + up * sin(e)) * w * 0.52 * q
-				end
-				Light.put(list[3 + i], at(u0), at(u1), w * 0.12 * q, w * 0.05 * q, INK, 0, 0.3, at(u0 + 0.075), at(u0 + 0.15))
-			end
-			arcIn -= dt
-			if arcIn <= 0 then
-				arcIn = LOW and 0.16 or 0.06
-				local p = a + d * rng:NextNumber(0.05, 0.9)
-				T.zap(p, p + (rng:NextUnitVector() * 2 + d.Unit).Unit * w * rng:NextNumber(1, 1.8), 1.6 + w * 0.08, 0.16)
-			end
-			if o.hit then
-				o.hit(t, b, dt)
-			end
-			if k >= 1 then
-				for _, p in all do
-					p:Destroy()
-				end
-			end
-		end)
+			return b
+		end, alive = function()
+			return S == own and not dead(m)
+		end, hit = o.hit })
 	end
-	-- RED ZERO и LAST ZERO: накопил, выстрелил, полоса на земле горит, пока идёт луч
+	-- RED ZERO и LAST ZERO: упёрся ладонями в песок, накопил, чёрно-белый миг, и тяжёлый луч. Пока он идёт, экран трясёт, полоса на земле рвётся
 	local function zero(m, shapes, tele, o, id)
 		local s, big = shapes[1], id == "abyss"
-		local size, w = big and 15 or 9, big and 30 or 15
+		local size, w = big and 18 or 12, big and 46 or 26
 		local d = s.b - s.a
 		local len, dir = d.Magnitude, d.Unit
+		local side = V(-dir.Z, 0, dir.X)
 		local a, b = ground(s.a - dir * s.r * 0.6), ground(s.b)
-		m.lock = { till = os.clock() + tele + o.hold + 0.3, face = dir } -- уже прицелился
-		m.rig.gaze = a + dir * 30
-		m.rig:perform("cero", tele, nil, tele + o.hold + 0.25)
+		m.lock = { till = os.clock() + tele + o.hold + 0.6, face = dir } -- уже прицелился
+		m.rig.gaze = a + dir * 60 + UP * 14
+		m.rig:perform("cero", tele, nil, tele + o.hold + 0.6)
 		sound(big and "abyssload" or "load", mouth(m))
-		Cine.night(big and 0.62 or 0.42, tele + o.hold, P.night)
+		Cine.night(big and 0.85 or 0.75, tele + o.hold + 0.3, P.night)
 		Cine.hold(big and 12 or 7, tele + o.hold * 0.5)
 		gather(m, size, tele)
-		-- по песку к нему бежит свет вдоль всей полосы: видно, куда ударит
+		-- по песку бежит свет вдоль всей полосы: видно, куда ударит. Земля мелко дрожит, пыль ползёт к нему
 		for i = -1, 1, 2 do
-			local side = V(-dir.Z, 0, dir.X) * i * s.r
 			local line = Light.line("solid", { bright = 1.6 })
 			Forms.act(tele, { line }, function(t, k)
-				local from = a + side + V(0, 0.8, 0)
+				local from = a + side * i * s.r + V(0, 0.8, 0)
 				Light.put(line, from, from + dir * len * min(1, k * 2.4), 0.5 + 0.7 * k, 0.5 + 0.7 * k, P.glow, 0.15 + 0.15 * sin(t * (14 + 26 * k)))
 			end)
 		end
-		when(tele - 0.12, function()
-			-- вдох: всё стихло, белая вспышка
-			Light.flare(mouth(m), size * 9, P.core, 0.3)
-			Cine.dim(0.4, 0.14, INK)
-		end)
+		for i = 1, LOW and 3 or 9 do
+			when(tele * (0.2 + 0.07 * i), function()
+				local p = a + dir * rng:NextNumber(10, 60) + side * rng:NextNumber(-22, 22)
+				Dust.plume(p + UP, -dir, 2, { size = 6, speed = 34, life = 1, spread = 12, tr = 0.4 })
+				Fx.addShake(0.1 + 0.03 * i, eye())
+			end)
+		end
 		when(tele - 0.03, function()
 			if dead(m) then
 				return
 			end
-			local run, hold = big and 0.34 or 0.24, o.hold
+			local hold, own = o.hold, S
 			sound(big and "abyss" or "cero", a)
-			feel(a + dir * 20, big and 1.7 or 1.3)
-			Light.ripple(function()
-				return CFrame.lookAt(mouth(m), a) * ANG(PI / 2, 0, 0)
-			end, size, size * 7, 3, P.core, 0.4)
-			-- полоса: полукруглый вал света лежит на земле, за ним встаёт огонь
-			local bar, hot = solid(CYL, P.glow, hold, 0.6), solid(CYL, WHITE:Lerp(P.core, 0.4), hold, 0.05)
-			local floor = Light.line("glow", { bright = 1.6 })
-			Forms.act(hold, { floor }, function(t, k)
-				local far = a + dir * len * min(1, t / run)
-				local q = over(min(1, t / 0.14)) * (1 - ss(0.8, 1, k)) * (1 + 0.05 * sin(t * 43))
-				tube(bar, a, far, s.r * 2 * q)
-				tube(hot, a, far, s.r * 1.15 * q)
-				Light.put(floor, a + UP * 2, far + UP * 2, s.r * 5 * q, s.r * 4 * q, P.glow, 0.45, 0.6)
-				if k >= 1 then
-					bar:Destroy()
-					hot:Destroy()
-				end
-			end)
-			local next_ = 0
+			local close = T.near(mouth(m), 190)
+			-- миг удара тушью: чёрный лист, потом светлый
+			if close > 0.15 then
+				Cine.frames({ m.rig.model }, { { sec = 0.07, paper = "black" }, { sec = 0.06, paper = "white" }, { sec = 0.05, paper = "black" } }, mouth(m), a)
+			end
+			Cine.punch(12)
+			-- тяжёлая тряска, пока луч бьёт: длинные волны и мелкая дрожь поверх
+			Cine.quake((big and 2.6 or 1.9) * max(0.25, close), hold + 0.5)
+			Fx.addShake(1.2, eye())
+			m.rig.shock = 1
 			ray(m, w, hold, function(t)
-				return a + dir * len * (0.12 + 0.88 * min(1, t / run)) + UP * 3
-			end, { hit = function(t, at)
-				if t >= next_ and t < hold - 0.15 then
-					next_ = t + (LOW and 0.2 or 0.1)
-					local u = t < run and t / run or rng:NextNumber()
-					local p = a + dir * len * u
-					T.boom(p + V(-dir.Z, 0, dir.X) * rng:NextNumber(-0.6, 0.6) * s.r, s.r * rng:NextNumber(0.9, 1.3), big and 1 or 0.8, { rocks = LOW and 2 or 5, tall = 1.5 })
-					Fx.addShake(0.3, eye())
-				end
+				-- у самой земли ведёт чуть вправо и влево: луч живой
+				return b + UP * w * 0.35 + side * 3 * sin(t * 5)
+			end, { grow = 0.1, star = size * 1.5, hit = function(t, at, dt)
+				Fx.addShake(big and 0.85 or 0.65, eye())
+				Fx.addGlow(0.25, eye())
 			end })
-			-- края полосы: песок отбрасывает в обе стороны
-			local n = LOW and 5 or big and 14 or 11
+			when(hold, function()
+				m.rig.shock = nil
+			end)
+			Light.ripple(function()
+				return CFrame.lookAt(mouth(m), b) * ANG(PI / 2, 0, 0)
+			end, size, size * 8, 3, P.core, 0.4)
+			-- земля под лучом: полоса рвётся от него и до края, пыль бьёт в стороны стеной
+			local n = LOW and 5 or big and 13 or 11
 			for i = 1, n do
-				when(run * i / n, function()
+				when(0.02 + 0.2 * i / n, function()
 					local p = a + dir * len * (i - 0.5) / n
 					for q = -1, 1, 2 do
-						local side = V(-dir.Z, 0, dir.X) * q
-						Forms.puff(p + side * s.r, side * 40 + UP * 16, rng:NextNumber(11, 16), SAND:Lerp(P.glow, 0.12), { life = 1.2, up = 6 })
-						T.slab(p + side * s.r * 1.05, CFrame.lookAt(Vector3.zero, dir), rng:NextNumber(6, 10), q * rng:NextNumber(0.5, 0.9), hold + 0.9, 0)
+						local out = side * q
+						Dust.plume(p + out * s.r * 0.8 + UP * 2, (out + UP * 0.35 + dir * 0.4).Unit, 6, { size = 10, speed = 62, life = 2.1, spread = 16, ink = P.glow, mix = 0.18 })
+						T.slab(p + out * s.r * 1.05, CFrame.lookAt(Vector3.zero, dir), rng:NextNumber(7, 12), q * rng:NextNumber(0.5, 0.9), hold + 0.9, 0)
 					end
+					T.rocks(p, s.r, LOW and 2 or 5, 52, big and 4 or 2.8)
+				end)
+			end
+			-- и рвётся снова и снова, пока он не погас
+			local beats = math.floor(hold / 0.13)
+			for i = 1, beats do
+				when(0.2 + 0.13 * i, function()
+					if S ~= own then
+						return
+					end
+					local p = a + dir * len * rng:NextNumber(0.02, 0.85) + side * s.r * rng:NextNumber(-0.7, 0.7)
+					if i % (LOW and 3 or 1) == 0 then
+						T.boom(p, s.r * rng:NextNumber(0.7, 1.05), 0.8, { rocks = LOW and 1 or 3, tall = 1.3 })
+					end
+					Dust.plume(p + UP * 2, (UP + side * rng:NextNumber(-0.7, 0.7) + dir * 0.4).Unit, 5, { size = 10, speed = 48, life = 1.9, spread = 24, ink = P.glow, mix = 0.18 })
 				end)
 			end
 		end)
-		-- след: чёрная выжженная полоса с жаром внутри
-		when(tele + o.hold * 0.8, function()
+		-- след: чёрная выжженная полоса с жаром внутри, над ней висит пыль
+		when(tele + o.hold * 0.85, function()
 			sound("burn", a)
-			T.fissure(a, b, s.r * 0.55, { run = 0.05, life = 2.2, thin = true, flat = true })
-			kit.puff(a + dir * len * 0.3 + UP * 5, 16, { texture = kit.PUFF, color = hex("5A3A44"), color2 = INK, size = 12, size2 = 26, tr = 0.5, life = 2, speed = 18, up = 14 })
+			T.fissure(a, b, s.r * 0.55, { run = 0.05, life = 2.6, thin = true, flat = true })
+			for i = 1, LOW and 3 or 9 do
+				local p = a + dir * len * (i - 0.5) / (LOW and 3 or 9)
+				Dust.plume(p + UP * 2, UP, 4, { size = 10, speed = 13, life = 2.8, spread = 40, area = V(s.r, 1, s.r), color = hex("6E5A66"), tr = 0.3 })
+			end
 		end)
 	end
 	function CAST.cero(m, shapes, tele, o)
@@ -453,8 +368,13 @@ return function(Fx, part, kit)
 		end
 		when(draw, function()
 			sound("cero", spots[1], 1.35)
+			Cine.quake(0.8 * max(0.2, T.near(spots[1], 160)), tele - draw + 0.4)
+			m.rig.shock = 0.5
+			when(long + 0.1, function()
+				m.rig.shock = nil
+			end)
 			local seen = 0
-			ray(m, 7, long + 0.1, function(t)
+			ray(m, 8, long + 0.1, function(t)
 				return ground(along(t))
 			end, { hit = function(t, at)
 				Fx.addShake(0.12, at)
@@ -474,6 +394,9 @@ return function(Fx, part, kit)
 				if i % 2 == 1 or not LOW then
 					T.boom(p, s.r * 1.25, 1.1, { rocks = LOW and 1 or 3, tall = 1.9, spikes = i % 3 == 0 and 2 or 0 })
 				end
+			end
+			for i = 1, n, LOW and 4 or 2 do
+				Dust.plume(spots[i] + UP * 2, UP, 6, { size = 10, speed = 42, life = 2, spread = 26, ink = P.glow, mix = 0.15 })
 			end
 			feel(spots[(n + 1) // 2], 1.2)
 		end)
@@ -518,7 +441,7 @@ return function(Fx, part, kit)
 			sound("pop", spot)
 			T.boom(spot, shapes[1].r * 1.3, 0.85, { rocks = 4, tall = 1.4, spikes = LOW and 0 or 2 })
 			Forms.cracks(spot, 6, 9, 1.6, INK, P.glow)
-			dust(spot, 6, 4, 0.6)
+			Dust.ring(spot, 6, 0.6)
 		end)
 	end
 	-- COFFIN NAIL: кулак с неба. Яма, песок до небес, по земле бежит стена
@@ -624,7 +547,7 @@ return function(Fx, part, kit)
 		when(t - 0.3, function()
 			local p = get()
 			if p then
-				dust(ground(p.Position), 5, 6, 0.7)
+				Dust.ring(ground(p.Position), 4, 0.6)
 				T.rocks(ground(p.Position), 3, 6, 22, 1)
 			end
 		end)
@@ -685,7 +608,7 @@ return function(Fx, part, kit)
 		local g = ground(m.pos)
 		sound("roar", m.pos)
 		wall(g, 14, 62 * k, 20, 0.9)
-		dust(g, 26, 14, 1.2)
+		Dust.ring(g, 24, 1.1)
 		for i = 0, 3 do
 			Light.ripple(function()
 				return CF(mouth(m)) * CFrame.lookAt(Vector3.zero, m.face) * ANG(PI / 2 + 0.25, 0, 0)
@@ -782,26 +705,30 @@ return function(Fx, part, kit)
 			when(0.05 + i * (LOW and 0.27 or 0.1), function()
 				local a = rng:NextNumber(0, TAU)
 				local r = rng:NextNumber(4, 20)
-				Forms.puff(g + V(cos(a) * r, 0.5, sin(a) * r), UP * rng:NextNumber(10, 24), rng:NextNumber(6, 12), SAND, { life = 1, up = 3 })
+				Dust.plume(g + V(cos(a) * r, 1, sin(a) * r), UP, 4, { size = 8, speed = rng:NextNumber(14, 30), life = 1.5, spread = 26 })
 				Fx.addShake(0.14, g)
 			end)
 		end
 		Forms.cracks(g, 10, 30, 4.4, INK, P.glow)
 		-- рука
-		local hand = W(12, 0, 5)
+		local hand = W(-14, 0, 6) -- правая: он смотрит на нас, значит у нас слева
 		when(SLAP * 0.56, function()
 			sound("burst", hand)
 			slam(hand, 10, 1, { stay = 4.5, tall = 1.5 })
 		end)
-		when(SLAP - 0.03, function()
-			local p = ground(point(m, "fistR", V(0, -1.2, -0.2)))
-			sound("stomp", p)
-			slam(p, 13, 1.35, { stay = 4 })
-		end)
+		-- ладони по очереди: правая, потом левая. Место то же, что у позы (Giant, enter: px 2.0, pz 1.7)
+		for q, at in { { SLAP * 0.78, W(-20, 0, 21) }, { SLAP, W(20, 0, 21) } } do
+			when(at[1] - 0.03, function()
+				sound("stomp", at[2])
+				slam(at[2], 11 + 2 * q, 1.05 + 0.2 * q, { stay = 4, tall = 0.6 })
+			end)
+		end
 		-- встаёт: с балахона льётся песок
 		when(SLAP + 0.5, function()
 			sound("rise", g)
-			slam(g, 24, 1.3, { stay = 4, tall = 0.7 })
+			Dust.roll(g, 14, 58, 9, 1.4)
+			T.rocks(g, 20, 14, 44, 3)
+			feel(g, 1)
 			for i = 1, n * 2 do
 				when(i * 0.085, function()
 					if dead(m) then
@@ -810,7 +737,7 @@ return function(Fx, part, kit)
 					local a = rng:NextNumber(0, TAU)
 					local p = point(m, i % 2 == 0 and "chest" or "waist", V(cos(a) * 0.8, rng:NextNumber(0, 1.4), sin(a) * 0.7))
 					kit.puff(p, 5, { texture = kit.PUFF, color = DUST, color2 = DUST2, size = 5, size2 = 11, tr = 0.35, life = 1.3, speed = 6, up = -38 })
-					Forms.puff(g + V(cos(a) * 15, 1, sin(a) * 15), V(cos(a), 0.4, sin(a)) * 26, rng:NextNumber(9, 14), SAND, { life = 1.1, up = 3 })
+					Dust.plume(g + V(cos(a) * 14, 2, sin(a) * 14), V(cos(a), 0.35, sin(a)).Unit, 5, { size = 10, speed = 34, life = 1.8, spread = 22 })
 					Fx.addShake(0.12, g)
 				end)
 			end
@@ -823,13 +750,12 @@ return function(Fx, part, kit)
 		return reel(W, {
 			len = Colossus.EnterLen, words = { "MORTHUL", "THE PALE COLOSSUS" }, name = { SLAP + 3.2, Colossus.EnterLen - 0.1 }, onEnd = onEnd,
 			keys = {
-				{ 0, 34, 7, 58, 4, 4, 2, 58 },
-				{ 1.25, 28, 6, 46, 9, 8, 4, 54 },
-				{ 1.9, 30, 6, 50, 11, 16, 5, 60 },
-				{ 2.4, 32, 7, 58, 12, 10, 12, 62 },
-				{ 2.85, 34, 8, 62, 8, 10, 6, 60 },
-				{ 2.9, -26, 4, 74, 0, 26, 0, 66, cut = true },
-				{ 4.7, -30, 5, 84, 0, 62, 0, 76 },
+				{ 0, 30, 9, 74, -6, 5, 4, 56 },
+				{ 1.25, 24, 8, 66, -8, 9, 6, 54 },
+				{ 1.7, 22, 8, 68, -8, 20, 6, 62 },
+				{ 2.4, 20, 9, 74, 0, 14, 10, 62 },
+				{ 3.3, 16, 9, 80, 0, 18, 6, 60 },
+				{ 4.7, -26, 6, 104, 0, 52, 0, 70 },
 				{ 4.75, 16, 66, 46, 0, 74, 0, 58, cut = true },
 				{ 5.5, 9, 70, 40, 0, 76, 0, 50 },
 				{ 5.55, 14, 10, 112, 0, 54, 0, 66, cut = true },
@@ -898,14 +824,14 @@ return function(Fx, part, kit)
 			when(2.6 + i * (LOW and 0.5 or 0.17), function()
 				local a = rng:NextNumber(0, TAU)
 				local r = rng:NextNumber(9, 18)
-				Forms.puff(g + V(cos(a) * r, 1, sin(a) * r), V(cos(a) * 12, 10, sin(a) * 12), rng:NextNumber(9, 15), SAND, { life = 1.3, up = 4 })
+				Dust.plume(g + V(cos(a) * r, 2, sin(a) * r), V(cos(a), 0.6, sin(a)).Unit, 5, { size = 10, speed = 22, life = 2, spread = 26 })
 				T.embers(g + V(cos(a) * r * 0.6, rng:NextNumber(6, 40), sin(a) * r * 0.6), 4, 6, 2.2, 1.5)
 				Fx.addShake(0.08, g)
 			end)
 		end
 		when(7.0, function()
 			sound("stomp", g, 0.8)
-			dust(g, 22, 12, 1)
+			Dust.ring(g, 18, 0.9)
 			Light.ripple(CF(g + UP), 6, 90, 2.4, hex("E9FAFF"), 1.3)
 		end)
 		return reel(W, {
@@ -915,8 +841,8 @@ return function(Fx, part, kit)
 				{ 1.2, 20, 38, 86, 0, 44, 0, 56 },
 				{ 1.25, -34, 8, 82, 0, 44, 0, 68, cut = true },
 				{ 2.9, -30, 9, 76, 0, 36, 0, 64 },
-				{ 2.95, 13, 34, 62, 3, 52, 0, 58, cut = true },
-				{ 4.6, 8, 24, 66, 4, 46, 0, 58 },
+				{ 2.95, 26, 30, 104, 0, 40, 4, 60, cut = true },
+				{ 4.6, 16, 20, 88, 0, 46, 0, 58 },
 				{ 4.65, 30, 9, 104, 0, 34, 0, 62, cut = true },
 				{ 7.6, 24, 11, 96, 0, 12, 0, 58 },
 			},

@@ -442,7 +442,7 @@ B.ColossusSkills = {
 	{ id = "march", name = "Death March", tele = 1.4, frac = 0.2, r = 13, n = { 3, 3, 4 }, step = 1.2, foot = 20, slide = 26, from = 1 }, -- топает подряд, каждый раз по игроку
 	{ id = "fault", name = "Broken Earth", tele = 1.9, frac = 0.26, r = 5, n = { 5, 5, 5 }, len = 108, foot = 18, from = 1 }, -- от ноги трещины веером, между ними целы
 	{ id = "rings", name = "Aftershock", tele = 1.9, frac = 0.22, rings = { 17, 36, 55, 74 }, lag = 1.15, foot = 20, from = 1 }, -- кольца через одно, потом остальные
-	{ id = "cero", name = "Red Zero", tele = 2.6, frac = 0.46, r = 11, len = 175, hold = 1.2, foot = 17, from = 2 }, -- луч изо рта горит hold секунд
+	{ id = "cero", name = "Red Zero", tele = 2.6, frac = 0.46, r = 13, len = 175, hold = 1.2, foot = 17, from = 2 }, -- луч изо рта горит hold секунд
 	{ id = "sweep", name = "Burning Horizon", tele = 1.9, frac = 0.32, r = 9, n = 13, arc = 1.25, step = 0.09, boom = 0.5, from = 2 }, -- луч чертит дугу по песку, черта взрывается
 	{ id = "hail", name = "Red Hail", tele = 1.25, frac = 0.15, r = 6.5, n = 9, step = 0.2, from = 2 }, -- шары изо рта
 	-- кулак: вбивает в песок, над головой звёзды, stun секунд не двинуться. Оглушённого он не добивает (safe секунд сверх того)
