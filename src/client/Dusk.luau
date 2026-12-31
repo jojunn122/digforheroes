@@ -33,6 +33,7 @@ return function(Fx, lib, Swell)
 			Forms.paint(h, want)
 		end
 	end
+	D.tone = tone
 	-- поставить форму вдоль a -> b (её +Y), лицом к камере. flip: зеркально
 	local function facing(a, b, flip)
 		local y = b - a
@@ -220,6 +221,9 @@ return function(Fx, lib, Swell)
 		for i = 1, 19 do
 			local mid = Forms.mid("dusktile" .. i)
 			local c = spin * V(mid.X, 0, mid.Z) * r
+			if o.hero and c.Magnitude > 0.1 and c.Unit:Dot(lens) > 0.3 then
+				continue -- между камерой и героем пол цел: плиты закрыли бы ему ноги
+			end
 			if LOW and i > 7 and i % 2 == 0 or o.hero and V(g.X + c.X - o.hero.X, 0, g.Z + c.Z - o.hero.Z).Magnitude < math.max(5, r * 0.42) then
 				continue
 			end

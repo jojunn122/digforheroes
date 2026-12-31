@@ -496,14 +496,18 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local far = math.clamp((target - origin).Magnitude * 1.3, 24, len or 44)
 		local n, big, last = 6, o.openM or 6, o.shutM or 4
 		local sum = 1 + big + last
-		local near = math.min(radius + 1, far * 0.5) -- начинается перед героем: он остаётся стоять на краю
+		-- начинается перед героем, и он остаётся стоять на краю. Бьёт под себя: яма прямо под ним
+		local level = Vector3.new(d.X, 0, d.Z).Magnitude > 0.6
+		local near = level and math.min(radius + 6, far * 0.8) or math.min(radius + 1, far * 0.5)
 		table.insert(out, { a = origin, b = origin + d * far, r = 1.6, t = 0, m = 1 / sum, d = d, far = far, line = true })
 		for i = 1, n do
 			table.insert(out, { a = origin + d * (near + (far - near) * (i - 1) / n), b = origin + d * (near + (far - near) * i / n), r = radius, t = S.ValleyOpen + S.ValleyRun * 0.5, m = big / sum, d = d, far = far, open = i }) -- один удар на всю длину: волна по земле бежит только на экране
 		end
 		-- разлом захлопнулся, и всё взрывается
 		local wide = radius * (o.shut or 1.35)
-		table.insert(out, { a = origin + d * math.max(far * 0.72, math.min(wide + 1.5, far)), r = wide, t = S.ValleyShut, m = last / sum, d = d, far = far, shut = true })
+		local top = origin + d * math.max(far * 0.72, level and wide + 5 or math.min(wide + 1.5, far))
+		-- взрыв сидит в земле, а не над ней: вырывает вглубь. top: где его видно
+		table.insert(out, { a = top - Vector3.new(0, level and wide * 0.42 or 0, 0), top = top, r = wide, t = S.ValleyShut, m = last / sum, d = d, far = far, shut = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -605,15 +609,17 @@ end
 -- и только потом они ломаются: так удар совпадает с тем, что видно
 S.CutT = 0.14
 -- ВРЕМЯ СКИЛЛОВ TOLM. TollWind: замах, от нажатия. Остальное после замаха. У всех одна мысль: сначала тишина, потом звон
-S.TollWind = { toll = 0.8, breath = 0.62, answer = 0.5, valley = 1.55 }
-S.TollSpeed = 92 -- летящая звезда, студов в секунду
+S.TollWind = { toll = 0.92, breath = 0.74, answer = 0.62, valley = 1.32 }
+S.TollStomp = { toll = 0.5, breath = 0.5, answer = 0.36, valley = 0.62 } -- доля замаха, на которой он топнул (у valley доля от прыжка)
+S.TollSpeed = 88 -- летящее колесо, студов в секунду
 function S.tollFly(far)
 	return far / S.TollSpeed
 end
 S.HushT = 0.42 -- Afterglow: рывок кончился, герой стоит, и только теперь линия звенит
 S.AnswerAt, S.AnswerLag = 0.75, 0.14 -- Still Blade: сколько он стоит в стойке до ответа, кольцо следом
-S.ValleyOpen, S.ValleyRun = 0.5, 0.36 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
-S.ValleyShut = 1.75 -- и когда разлом захлопнулся со взрывом
+S.ValleyOpen, S.ValleyRun = 0.38, 0.28 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
+S.ValleyShut = 1.4 -- и когда столб пламени взорвался
+S.ValleyJump = 0.36 -- доля замаха, на которой он оттолкнулся от земли
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара

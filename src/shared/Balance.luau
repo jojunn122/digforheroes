@@ -25,7 +25,7 @@ B.HeroSkills = {
 		{ radius = 6, len = 28, boom = 11, dive = 0.35, mult = 6, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу, boom: радиус удара там, где он встал
 		{ radius = 13, mult = 7, cd = 12 }, -- Still Blade
 		-- микро-ульта: радиус как у ульт. openM: доля раскрытия земли, shutM: доля взрыва, когда разлом захлопнулся (против тонкой линии), shut: его радиус долей radius
-		{ radius = 13, len = 56, openM = 7, shutM = 5, shut = 1.35, cap = 1, mult = 22, cd = 36 }, -- Split Dusk
+		{ radius = 16, len = 60, openM = 7, shutM = 5, shut = 1.35, cap = 1, mult = 22, cd = 36 }, -- Split Dusk
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {

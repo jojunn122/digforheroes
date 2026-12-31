@@ -1,14 +1,16 @@
--- МЕЧ TOLM. Общая мысль всех четырёх ударов: клинок уже прошёл, а мир понимает это на миг позже.
--- toll: летит звезда из трёх разрезов и крутится, как сверло. breath: проскочил, в воздухе висят тонкие порезы, потом вспыхивают все разом.
--- answer: вокруг втыкаются клинки, он ждёт и отвечает круговым ударом. valley: клинок до неба, тонкая линия, тишина, земля раскрывается.
--- Время берём из SkillShapes (Toll*, HushT, Answer*, Valley*), позы в Dances. Формы: FxTollMesh (saber, sabercore, tollcut, page, pagerim).
--- Разлом, молнии, сеть трещин, плиты пола и искра общие для всех четырёх: Dusk.luau.
+-- МЕЧ TOLM. Общая мысль всех четырёх ударов: клинок уже прошёл, а мир понимает это на миг позже, и след вспыхивает закатным пламенем.
+-- toll: летит огненное колесо и раскрывается розой. breath: проскочил, висят закрученные нити, потом вспыхивает дорога и за спиной раскрываются крылья пламени.
+-- answer: вокруг втыкаются клинки, он ждёт и отвечает стеной огня по кругу. valley: огненный меч до неба, тишина, из земли встаёт пламя, столб, взрыв.
+-- Шипов, чёрных разрезов в небе и пыли комками тут нет: их владелец забраковал (2026-12-30).
+-- Время берём из SkillShapes (Toll*, HushT, Answer*, Valley*), позы в Dances. Формы: FxTollMesh (saber, sabercore, tollcut, page, pagerim), пламя и песок в Ember.luau.
+-- Молнии, сеть трещин, плиты пола и искра общие для всех четырёх: Dusk.luau.
 return function(Fx, part, lib)
 	local Toll = {}
 	local kit, Forms, Light, Cine, Drop = Fx.kit, Fx.Forms, Fx.Light, Fx.Cine, Fx.Drop
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local Swell = Fx.Swell
-	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell) -- разлом неба, молнии, сеть трещин, плиты, искра
+	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell) -- молнии, сеть трещин, плиты, искра
+	local Ember = require(script.Parent.Ember)(Fx, lib, Swell, Dusk) -- закатное пламя и пыль
 	local ground, flatDir, alive, lie = lib.ground, lib.flatDir, lib.alive, lib.lie
 	local hold, when, ss, over = Swell.hold, Swell.when, Forms.ss, Forms.over
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
@@ -56,46 +58,6 @@ return function(Fx, part, lib)
 			Forms.fade(a, 1 - (0.42 + 0.3 * (hot or 0)) * seen)
 			Forms.fade(b, 1 - (0.8 + 0.2 * (hot or 0)) * seen)
 		end
-	end
-	-- один разрез: линза с серединой в p, вдоль u, глубиной вдоль y
-	local function slit(h, p, u, y, thick, deep, long)
-		Forms.put(h, CFrame.fromMatrix(p + u * long / 2, y:Cross(u), y, u), V(thick, deep, long))
-	end
-	-- один рваный разлом: середина в p, вдоль u, лицом против d, wide: во сколько раз шире обычного
-	local function gash(body, rim, p, u, d, long, wide)
-		local z = -(d - u * d:Dot(u)).Unit
-		local cf = CFrame.fromMatrix(p, u:Cross(z), u, z)
-		Forms.put(body, wide < 0.3 and HIDE or cf, V(long * wide, long, long * 0.3)) -- сомкнулся: тёмное убираем, иначе остаются чёрные палки
-		Forms.put(rim, cf * CF(0, 0, 0.06), V(long * wide, long, long * 0.45))
-	end
-	-- ЗВЕЗДА: три рваных разлома разной длины вспыхнули поперёк d, раскрылись и схлопнулись в нить
-	local ARMS = { { 0.35, 1.2 }, { 1.4, 0.85 }, { 2.45, 1 } } -- угол и длина разрезов звезды
-	local function star(p, d, long, life, turn, fat) -- fat: насколько толстые разрезы, 1 как обычно
-		local list = {}
-		for i = 1, 3 do
-			list[i * 2 - 1], list[i * 2] = hold("dusktear2", Dusk.VOID, NEON), hold("dusktearrim2", i == 2 and GOLD or CREAM, NEON)
-		end
-		local cf = look(p, d)
-		Forms.act(life, list, function(t, k)
-			local open = over(ss(0, 0.07, t)) * (1 - ss(0.25, 0.95, k))
-			for i, arm in ARMS do
-				local a = (turn or 0) + arm[1]
-				local u = cf.RightVector * math.cos(a) + cf.UpVector * math.sin(a)
-				local l = long * arm[2] * (0.7 + 0.5 * ss(0, 0.6, k))
-				gash(list[i * 2 - 1], list[i * 2], p - d * 0.12 * i, u, d, l, (0.06 + 0.95 * open) * (fat or 1))
-				Forms.fade(list[i * 2], ss(0.6, 1, k))
-			end
-		end)
-	end
-	-- воздух треснул, как стекло. Без сеток эти трещины собираются из сотни брусков: там их нет, хватает разломов
-	local function glass(cf, r, o)
-		if Forms.solid("webA1") then
-			Fx.Rift.star(cf, r, o)
-		end
-	end
-	-- песчаная пыль веером
-	local function sand(p, v, size, life, wait)
-		Forms.puff(p, v, size, rng:NextNumber() < 0.4 and DUNE or SAND, { life = life or rng:NextNumber(0.6, 1), tr = 0.12, up = 1.2, wait = wait })
 	end
 	-- крупинки: светятся или из земли
 	local function grit(p, v, size, life, lit)
@@ -167,19 +129,39 @@ return function(Fx, part, lib)
 			end,
 		})
 	end
+	-- ТОПНУЛ посреди замаха: пол просел, песок сдуло кольцом
+	local function stomp(c, at, focus)
+		when(at, function()
+			if alive(c.rig) then
+				Ember.dust(c.feet, 2, 11, 2.4, { life = 0.6 })
+				roll(c.feet, c.rig, { rows = 2, high = 1.8, speed = 38, life = 0.55 })
+				boom(c.feet, 0.5, focus)
+			end
+		end)
+	end
+	-- ПЛАМЯ НА КЛИНКЕ с from до till: r и h в ростах героя
+	local function torch(rig, from, till, r, h)
+		Ember.gush(function()
+			return alive(rig) and mouth(rig, 0.7) or nil
+		end, r * rig.scale, h * rig.scale, { wait = from, life = till - from + 0.06, blade = true, up = function()
+			local d = mouth(rig, 3) - mouth(rig, 1)
+			return d.Magnitude > 0.01 and d.Unit or UP
+		end })
+	end
 	local READY, FIRE = {}, {}
 
 	---------------------------------------------------------------------------
-	-- SUNDOWN STAR
+	-- SUNDOWN STAR. Меч волоком за спину, рывок снизу вверх: с клинка срывается огненное колесо из пяти лепестков, катится по воздуху,
+	-- поджигает за собой дорогу и раскрывается взрывом-розой
 	function READY.toll(c, shapes, wind, heroId, focus)
 		local rig = c.rig
 		-- искры с земли тянет к лезвию, пока он заносит меч
-		local n = few(16)
+		local n = few(14)
 		local list, info = {}, {}
 		for i = 1, n do
 			list[i] = hold("needle", i % 3 == 0 and CREAM or GOLD, NEON)
 			local a = i * 2.4
-			info[i] = { p = c.feet + round(a) * rng:NextNumber(3, 8) + V(0, rng:NextNumber(0.2, 1.2), 0), at = rng:NextNumber(0, 0.45), a = a }
+			info[i] = { p = c.feet + round(a) * rng:NextNumber(3, 9) + V(0, rng:NextNumber(0.2, 1.2), 0), at = rng:NextNumber(0, 0.45), a = a }
 		end
 		Forms.act(wind, list, function(_, k)
 			if not alive(rig) then
@@ -196,45 +178,29 @@ return function(Fx, part, lib)
 				Forms.put(h, d.Magnitude > 0.05 and look(p, d.Unit) or CF(p), V(w, w, 0.5 + 2.4 * u))
 			end
 		end)
-		heave(c, wind, 9, 9, 5)
+		heave(c, wind, 11, 11, 6, 1.9)
 		gleam(rig, wind * 0.62, wind * 0.3)
-		-- на острие растёт искра, по клинку скачут разряды
-		Dusk.spark(function()
-			return alive(rig) and mouth(rig, 3.6) or nil
-		end, 4.6, wind + 0.1, { hold = wind - 0.04 })
+		stomp(c, wind * S.TollStomp.toll, focus)
+		torch(rig, wind * 0.42, wind, 1, 5.6)
 		-- меч волочится по полу: из-под острия бьют искры и остаётся борозда
 		for i = 1, few(9) do
-			when(wind * (0.12 + 0.075 * i), function()
+			when(wind * (0.3 + 0.06 * i), function()
 				if alive(rig) then
 					local p = ground(mouth(rig, 3.2))
 					grit(p + V(0, 0.2, 0), (flatDir(p - c.feet) + V(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0.5, 1.2), rng:NextNumber(-0.5, 0.5))) * rng:NextNumber(10, 20), 0.4, 0.4, true)
-					if i % 3 == 0 then
-						sand(p + V(0, 0.3, 0), flatDir(p - c.feet) * 7, 1.6, 0.5)
-					end
 				end
 			end)
 		end
 		Dusk.arcs(wind, 2, function(_, t)
-			if not alive(rig) or t < wind * 0.3 then
+			if not alive(rig) or t < wind * 0.4 then
 				return nil
 			end
 			local a, b = rng:NextNumber(0.6, 1.8), rng:NextNumber(2.6, 4.4)
-			return mouth(rig, a), mouth(rig, b) + rng:NextUnitVector() * 1.3
-		end, { gap = 0.06, w = 1.5 })
-		-- лезвие разгорается от рукояти к острию
-		local edge, halo = Light.line("solid", { bright = 1.7 }), Light.line("glow", { bright = 1.2 })
-		Forms.act(wind - 0.02, { edge, halo }, function(t, k)
-			if not alive(rig) then
-				return true
-			end
-			local a, b = mouth(rig, 0.9), mouth(rig, 0.9 + 3.3 * ss(0.1, 0.8, k))
-			local w = (0.1 + 0.16 * k + 0.05 * math.sin(t * 70) * k) * rig.scale
-			Light.put(edge, a, b, w, 0.02, CREAM, 0.7 - 0.6 * k)
-			Light.put(halo, a, b, 1.8 * k * rig.scale + 0.02, 0.5 * k + 0.02, ROSE, 0.75 - 0.5 * k)
-		end)
+			return mouth(rig, a), mouth(rig, b) + rng:NextUnitVector() * 1.5
+		end, { gap = 0.07, w = 1.2 })
 		if focus then
-			Cine.night(0.56, wind + 1.15, NIGHT)
-			Cine.hold(-4, wind)
+			Cine.night(0.58, wind + 1.15, NIGHT)
+			Cine.hold(-8, wind)
 		end
 	end
 	function FIRE.toll(shapes, c, heroId, focus)
@@ -242,71 +208,42 @@ return function(Fx, part, lib)
 		local a, d, far, R = s.a, s.d, s.far, s.r
 		local fly = S.tollFly(far)
 		local steep = d.Y < -0.75
-		-- почти вровень с полом звезда идёт чуть выше, чтобы не тонуть в нём
-		local lift = V(0, steep and 0 or 1.6 * (1 - math.min(1, math.abs(d.Y) * 1.6)), 0)
+		-- почти вровень с полом колесо идёт чуть выше, чтобы не тонуть в нём
+		local lift = V(0, steep and 0 or 2.4 * (1 - math.min(1, math.abs(d.Y) * 1.6)), 0)
 		local start = c and alive(c.rig) and mouth(c.rig, 3) or a
 		local function at(u)
 			return (a + d * (steep and 1 or 3)):Lerp(last.a, u) + lift
 		end
-		-- ЗВЕЗДА ЛЕТИТ: впереди три рваных разлома с горящим краем, за ними золотой и розовый слои отстают и докручиваются, поэтому хвост закручен, как сверло
-		local long = R * 3.7
+		-- КОЛЕСО: три слоя лепестков, задние больше, темнее и отстают, поэтому видно, как оно вкручивается в воздух
+		local size = R * 1.95
 		local frame = look(Vector3.zero, d)
-		local layers = LOW and { { ROSE, 0.022, 14, 5, 0.45, 1 } } or { { GOLD, 0.02, 10, 3.2, 0.4, 0.98 }, { ROSE, 0.045, 14, 5.5, 0.6, 1 } }
-		local list = {}
-		for _, e in layers do
-			for _ = 1, 3 do
-				table.insert(list, hold("tollcut1", e[1], NEON, e[5]))
-			end
-		end
-		local first = #list
-		for i = 1, 3 do
-			table.insert(list, hold("dusktear2", Dusk.VOID, NEON))
-			table.insert(list, hold("dusktearrim2", i == 2 and GOLD or CREAM, NEON))
-		end
-		local function arm(i, t) -- куда смотрит разрез в этот миг
-			local a = ARMS[i][1] + 6.5 * math.min(t, fly)
-			return frame.RightVector * math.cos(a) + frame.UpVector * math.sin(a)
-		end
 		local function spot(t)
 			local p = at(math.clamp(t / fly, 0, 1))
 			return p:Lerp(start, (1 - ss(0, 0.06, t)) * 0.8)
 		end
-		Forms.act(fly + 0.06, list, function(t)
-			local grow = 0.3 + 0.7 * over(ss(0, 0.12, t))
-			local out = 1 - ss(fly, fly + 0.06, t)
-			for k, e in layers do
-				local t2 = math.max(0, t - e[2])
-				local p = spot(t2) - d * 0.4 * (k - 1)
-				for i = 1, 3 do
-					slit(list[k * 3 - 3 + i], p, arm(i, t2), d, e[3], e[4] * grow, long * ARMS[i][2] * e[6] * grow * out + 0.01)
-				end
-			end
-			for i = 1, 3 do
-				gash(list[first + i * 2 - 1], list[first + i * 2], spot(t) + d * 0.1 * i, arm(i, t), d, long * ARMS[i][2] * grow * out + 0.01, 1.35 + 0.2 * math.sin(t * 70 + i))
-			end
-		end)
-		-- за ней скачут разряды, а воздух позади трескается, как стекло, и осыпается
-		Dusk.arcs(fly, 3, function(i, t)
-			local o = arm(i, t + rng:NextNumber(0, 0.2)) * long * rng:NextNumber(0.3, 0.62)
-			return spot(t) + o * 0.3, spot(math.max(0, t - rng:NextNumber(0.06, 0.14))) + o
-		end, { gap = 0.05, w = 1.3 })
-		for i, u in LOW and { 0.5 } or { 0.34, 0.68 } do
-			when(fly * u, function()
-				local p = at(u)
-				if (eye() - p).Magnitude > 15 then
-					glass(across(p, d), R * 1.7, { life = 0.55, snap = 0.3, panes = 5, push = d * 10, tint = ROSE, quick = true })
-				end
-			end)
+		local layers = { { hold("duskwheel1", Ember.WARM, NEON), 1, 0, 0 }, { hold("duskwheel2", Ember.HOT, NEON), 0.72, 0.6, -0.5 } }
+		if not LOW then
+			table.insert(layers, { hold("duskwheel1", Ember.COLD, NEON), 1.16, -0.45, 1.5 })
 		end
-		-- сквозь звезду тянется луч: видно, откуда она прилетела
-		local ray, halo = Light.line("solid", { bright = 1.7 }), Light.line("glow", { bright = 1.3 })
-		Forms.act(fly + 0.3, { ray, halo }, function(t)
-			local a, b = start:Lerp(at(1), ss(0.05, fly + 0.22, t)), spot(t)
-			local w = 1 - ss(fly, fly + 0.3, t)
-			Light.put(ray, a, b, 0.04, 0.5 * w + 0.01, CREAM, 0.7, 0.05)
-			Light.put(halo, a, b, 1.5 * w + 0.01, R * 1.5 * w + 0.01, ROSE, 0.85, 0.25)
+		local list = { Light.board("glow", { bright = 1.6, z = 0.6 }) }
+		for _, e in layers do
+			table.insert(list, e[1])
+		end
+		Forms.act(fly + 0.06, list, function(t)
+			local grow = (0.25 + 0.75 * over(ss(0, 0.12, t))) * (1 - ss(fly, fly + 0.06, t)) + 0.01
+			local p = spot(t)
+			Light.show(list[1], p, size * 1.5 * grow, GOLD, 0.35)
+			for i, e in layers do
+				local z = size * e[2] * grow * (1 + 0.05 * math.sin(t * 60 + i))
+				Forms.put(e[1], CF(p - d * e[4]) * frame * ANG(0, 0, -(17 + 3 * i) * t + e[3]), V(z, z, z * 1.6))
+				Dusk.tone(e[1], i == 3 and Ember.COLD or i == 1 and Ember.WARM or Ember.HOT)
+			end
 		end)
-		-- за ним по земле остаются две борозды, по бокам летит пыль
+		-- за колесом тянется закрученный хвост пламени
+		Ember.gush(function(t)
+			return spot(t + 0.05) - d * 1.5
+		end, R * 0.62, math.min(20, far * 0.5), { blade = true, up = -d, wait = 0.05, life = fly + 0.12, thin = LOW })
+		-- за ним по земле бежит огонь: две полосы, пламя встаёт по очереди с двух сторон, с блоков срывает камни
 		local n = LOW and 4 or 8
 		local was
 		for i = 1, n do
@@ -314,53 +251,48 @@ return function(Fx, part, lib)
 			local p = at(u)
 			when(fly * u, function()
 				local g = ground(p)
-				if math.abs(g.Y - p.Y) > R + 5 then
+				if math.abs(g.Y - p.Y) > R + 6 then
 					was = nil
 					return
 				end
-				local side = V(-d.Z, 0, d.X)
+				local side = V(-flatDir(d).Z, 0, flatDir(d).X)
 				local color, mat = kit.stuff(g)
 				if was and not steep and math.abs(was.Y - g.Y) < 4 then
 					local a, b = lie(was, 1.3), lie(g, 1.3)
 					for _, k in { -1, 1 } do
-						local rut, hot = Light.line("solid", { bright = 1, le = 0 }), Light.line("solid", { bright = 1.4 })
-						local o = side * k * R * 0.42 + V(0, 0.2, 0)
-						Forms.act(1.3, { rut, hot }, function(_, q)
-							Light.put(rut, a.p + o, b.p + o, 0.75 * (1 - q * q), 0.75 * (1 - q * q), SHADE, 0.1 + 0.9 * q ^ 3)
-							Light.put(hot, a.p + o, b.p + o, 0.22 * (1 - q), 0.22 * (1 - q), ROSE, math.min(1, q * 2))
+						local hot = Light.line("solid", { bright = 1.5 })
+						local o = side * k * R * 0.42 + V(0, 0.25, 0)
+						Forms.act(0.9, { hot }, function(_, q)
+							Light.put(hot, a.p + o, b.p + o, 0.6 * (1 - q), 0.6 * (1 - q), q < 0.3 and CREAM or ROSE, math.min(1, q * 1.4))
 						end)
 					end
 				end
 				was = g
-				for _, k in { -1, 1 } do
-					if steep then
-						sand(g + side * k * R * 0.9 + V(0, 0.4, 0), side * k * 20, 1.2, 0.45) -- бьёт под себя: пыль сразу уходит от героя
-					else
-						sand(g + side * k * R * 0.7 + V(0, 0.5, 0), side * k * 11 + flatDir(d) * 8, 2.2 + 1.2 * u, 0.75)
-					end
-					if not LOW then
-						Forms.fling("cobble" .. rng:NextInteger(1, 3), g + side * k * R * 0.5, side * k * rng:NextNumber(6, 12) + V(0, rng:NextNumber(14, 26), 0), rng:NextNumber(0.5, 1.1), Swell.shade(color), { mat = mat, floor = g.Y + 0.2 })
-					end
+				local k = i % 2 == 0 and 1 or -1
+				if not steep then
+					Ember.gush(g + side * k * R * 0.95 - V(0, 0.6, 0), 2.6 + 1.2 * u, 7 + 5 * u, { life = 0.45, thin = true, blade = true })
+				end
+				if not LOW then
+					Forms.fling("cobble" .. rng:NextInteger(1, 3), g + side * k * R * 0.5, side * k * rng:NextNumber(6, 12) + V(0, rng:NextNumber(16, 30), 0), rng:NextNumber(0.7, 1.5), Swell.shade(color), { mat = mat, floor = g.Y + 0.2 })
 				end
 			end)
 		end
 		for i = 1, few(10) do
 			local o = round(i * 2.4) * R * 0.8
-			local side = look(Vector3.zero, d)
-			grit(start + side * V(o.X, o.Z, 0), d * rng:NextNumber(80, 150), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.18, 0.32), true)
+			grit(start + frame * V(o.X, o.Z, 0), d * rng:NextNumber(80, 150), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.18, 0.32), true)
 		end
+		-- взмах: след клинка снизу вверх, песок сдуло назад
 		if c and alive(c.rig) then
-			Light.flare(start, 5.5, GOLD, 0.2)
-			Dusk.arc(look(start + d * 1.2, d) * ANG(0, 0, 0.5), 5.2 * c.rig.scale, 0.3, { sweep = 2.4 })
-			for i = -2, 2 do
-				sand(c.feet + V(0, 0.4, 0), ANG(0, i * 0.5, 0) * flatDir(d) * -13, steep and 1.3 or 2.2, 0.7)
-			end
+			Light.flare(start, 6.5, GOLD, 0.2)
+			Dusk.arc(look(start + d * 1.2, d) * ANG(0, 0, 0.5), 6.4 * c.rig.scale, 0.32, { sweep = 2.6 })
+			Ember.dust(c.feet, 2.5, 15, 3.4, { life = 0.75 })
+			roll(c.feet, c.rig, { rows = 2, high = 2.4, speed = 44, life = 0.6 })
 		end
-		boom(a, 0.8, focus)
+		boom(a, 0.9, focus)
 		if focus then
-			Cine.hold(7, fly + 0.6) -- звезда большая: обзор шире
+			Cine.hold(8, fly + 0.65) -- колесо большое: обзор шире
 		end
-		-- ЗВЕЗДА ВПЕЧАТАЛАСЬ: раскрылась на весь удар, за ней вторая, повёрнутая
+		-- ВЗРЫВ: колесо раскрылось розой, из середины бьёт столб, по земле расходятся песок и блоки
 		when(fly + 0.02, function()
 			local p = at(1)
 			-- удар ушёл в землю: рисуем его там, где он вошёл, иначе всё останется под блоками
@@ -371,65 +303,69 @@ return function(Fx, part, lib)
 			end
 			local g = steep and V(p.X, top, p.Z) or ground(p)
 			local near = math.abs(g.Y - p.Y) < R * 2.2
-			local color, mat = kit.stuff(g)
-			Light.flare(p, 11, GOLD, 0.28)
-			star(p, d, last.r * 2.9, 0.42, 6.5 * fly)
-			Dusk.spark(p - d * 0.6, 17, 0.42)
-			Dusk.thorns(steep and p - flatDir(eye() - p) * 6 or p - d * 0.4, last.r * 1.35, { life = 0.45, wait = 0.05 })
-			glass(across(p - d * 1.2, d), last.r * 1.7, { life = 0.95, snap = 0.3, panes = 14, push = d * -12, tint = ROSE, floor = near and g.Y or nil })
-			Light.ripple(across(p, d), R * 0.7, last.r * 1.7, 0.5, ROSE, 0.42)
-			if near then
+			local back = -flatDir(eye() - p)
+			local W = last.r
+			Light.flare(p, 15, GOLD, 0.3)
+			if not near then -- попал в воздухе: цветок смотрит навстречу герою
+				Ember.bloom(CF(p) * Ember.lay(-d), W * 1.4, { life = 0.75 })
+			else
+				local color, mat = kit.stuff(g)
+				local heart = steep and g + back * W * 1.05 or g -- бьёт под себя: огонь встаёт за героем
+				Ember.bloom(CF(heart) * Ember.toward(heart, 0.45), W * (steep and 1 or 1.7), { life = 0.85 })
+				Ember.gush(heart - V(0, 1, 0), W * 0.45, 21, { life = 0.55 })
+				Ember.dust(g, R, W * 2.3, 5, { life = 0.95, tilt = 0.16 })
 				local base = lie(g, 1.2)
 				Light.ripple(function()
-					return CF(base.p + V(0, 0.35, 0))
-				end, R * 0.5, last.r * 1.5, 0.6, ROSE, 0.55)
+					return CF(base.p + V(0, 0.4, 0))
+				end, R * 0.5, W * 1.9, 0.8, GOLD, 0.6)
 				-- второй такт: по земле пробежала горящая сеть, и пол разлетается плитами ровно по ней
 				local turn = rng:NextNumber(0, 6)
-				Dusk.web(g, last.r * 1.3, { life = 0.22, run = 0.09, turn = turn })
-				roll(g, c and c.rig, { rows = 4, high = 5.5 })
-				Dusk.tiles(g, last.r * 1.3, { turn = turn, lift = steep and 4 or 10, hang = 0.22, wait = 0.08, out = steep and 5 or 3, hero = steep and c and c.feet or nil })
+				Dusk.web(g, W * 1.3, { life = 0.22, run = 0.09, turn = turn })
+				roll(g, c and c.rig, { rows = 4, high = 6.5 })
+				Dusk.tiles(g, W * 1.3, { turn = turn, lift = steep and 4 or 11, hang = 0.24, wait = 0.08, out = steep and 5 or 3, hero = steep and c and c.feet or nil })
+				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(14), r = R, speed = 44, size = 2.5, slab = 0.35, open = true })
+				-- кругом вырываются столбы поменьше
 				for i = 1, LOW and 2 or 4 do
-					local o = round(i * TAU / 4 + turn) * last.r * rng:NextNumber(1, 1.7)
-					Dusk.bolt(p, ground(g + o + V(0, 2, 0)), { w = 1.4, life = 0.3, wait = 0.03 * i })
-				end
-				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(14), r = R, speed = 40, size = 2.1, slab = 0.35, open = true })
-				for i = 1, few(9) do
-					local o = round(i / few(9) * TAU)
-					sand(g + o * R * (steep and 1 or 0.7) + V(0, 0.8, 0), o * (steep and 24 or 17), steep and 1.8 or 3.4, steep and 0.6 or 0.95)
+					local o = round(i * TAU / 4 + turn)
+					if o:Dot(back) > -0.3 then
+						Ember.gush(g + o * W * rng:NextNumber(1.1, 1.45) - V(0, 1, 0), rng:NextNumber(3, 4), rng:NextNumber(11, 16), { life = 0.45, wait = 0.05 + 0.03 * i, thin = true })
+					end
 				end
 			end
-			for i = 1, few(12) do
-				grit(p, (rng:NextUnitVector() + d * 0.4) * rng:NextNumber(26, 58), rng:NextNumber(0.3, 0.55), rng:NextNumber(0.3, 0.5), true)
+			for i = 1, few(14) do
+				grit(p, (rng:NextUnitVector() + d * 0.4 + UP * 0.4) * rng:NextNumber(30, 64), rng:NextNumber(0.35, 0.65), rng:NextNumber(0.35, 0.6), true)
 			end
 			Fx.heroSound(heroId, "h1", p)
-			boom(p, 1.6, focus, 0.06)
+			boom(p, 1.7, focus, 0.06)
 		end)
 	end
 
 	---------------------------------------------------------------------------
-	-- AFTERGLOW
+	-- AFTERGLOW. Проскочил, стоит спиной к следу. По дороге висят закрученные закатные нити. Щёлк: дорога вспыхивает, а за спиной раскрываются огненные крылья
 	function READY.breath(c, shapes, wind, heroId, focus)
 		local rig = c.rig
-		-- воздух замирает: кольцо у ног сжимается, пыль ползёт к нему
+		-- воздух замирает: кольцо у ног сжимается, песок полосами ползёт к нему
 		local base = lie(c.feet, wind + 0.1)
 		local ring = Light.hoop("solid", { bright = 1.4 })
 		Forms.act(wind, { ring }, function(_, k)
-			Light.putHoop(ring, CF(base.p + V(0, 0.3, 0)), 7.5 * (1 - k * k) + 0.6, 0.12 + 0.2 * k, k > 0.8 and CREAM or ROSE, 0.75 - 0.7 * k)
+			Light.putHoop(ring, CF(base.p + V(0, 0.3, 0)), 9.5 * (1 - k * k) + 0.6, 0.12 + 0.26 * k, k > 0.8 and CREAM or ROSE, 0.75 - 0.7 * k)
 		end)
-		for i = 1, few(7) do
-			local o = round(i / few(7) * TAU)
-			sand(c.feet + o * 6 + V(0, 0.4, 0), o * -10, 1.6, 0.5, 0.05)
+		for i = 1, few(8) do
+			local o = round(i / few(8) * TAU)
+			Ember.wisp(c.feet + o * 10 + V(0, 0.5, 0), ANG(0, 0.7, 0) * o * -17, 1.5, wind * 0.75, 0.03 * i)
 		end
-		heave(c, wind, 9, 8, 3.5)
+		heave(c, wind, 11, 10, 4.5, 1.9)
+		stomp(c, wind * S.TollStomp.breath, focus)
+		torch(rig, wind * 0.4, wind, 1, 5.4)
 		Dusk.arcs(wind, 2, function(_, t)
-			if not alive(rig) or t < wind * 0.35 then
+			if not alive(rig) or t < wind * 0.4 then
 				return nil
 			end
-			return mouth(rig, rng:NextNumber(0.6, 1.6)), mouth(rig, rng:NextNumber(2.6, 4.2)) + rng:NextUnitVector() * 1.4
-		end, { gap = 0.06, w = 1.2 })
+			return mouth(rig, rng:NextNumber(0.6, 1.6)), mouth(rig, rng:NextNumber(2.6, 4.2)) + rng:NextUnitVector() * 1.5
+		end, { gap = 0.07, w = 1.1 })
 		if focus then
-			Cine.night(0.58, wind + S.HushT + 0.95, NIGHT)
-			Cine.hold(-5, wind)
+			Cine.night(0.6, wind + S.HushT + 0.95, NIGHT)
+			Cine.hold(-9, wind)
 		end
 	end
 	function FIRE.breath(shapes, c, heroId, focus)
@@ -439,41 +375,17 @@ return function(Fx, part, lib)
 		local run = math.max(0.08, (s.b - s.a).Magnitude / 140)
 		local q = S.HushT
 		local steep = d.Y < -0.6
-		-- пыль веером назад из-под ног
+		-- рванулся: песок сдуло волной и полосами назад
 		local foot = c and c.feet or ground(from)
-		for i = -3, 3 do
-			sand(foot + V(0, 0.5, 0), ANG(0, i * 0.32, 0) * flatDir(d) * -rng:NextNumber(14, 24) * (steep and 1.6 or 1), steep and 1.4 or 2.6, steep and 0.5 or 0.8)
+		Ember.dust(foot, 2.5, 17, 4, { life = 0.8 })
+		roll(foot, rig, { rows = 2, high = 2.4, speed = 44, life = 0.6 })
+		for i = -2, 2 do
+			Ember.wisp(foot + V(0, 0.8, 0), ANG(0, i * 0.34, 0) * flatDir(d) * -rng:NextNumber(20, 32) + V(0, 3, 0), 2.4, 0.6)
 		end
 		if (eye() - from).Magnitude > 16 then
-			Light.ripple(across(from, d), 1, R * 0.9, 0.18, CREAM, 0.24)
+			Light.ripple(across(from, d), 1, R * 0.9, 0.24, CREAM, 0.24)
 		end
-		-- песочные силуэты стоят там, где он пробежал, и осыпаются вместе с ударом
-		for i = 0, 2 do
-			when(0.012 + run * 0.42 * i, function()
-				if not rig or not alive(rig) then
-					return
-				end
-				for _, b in rig:body() do
-					if b.Size.X * b.Size.Y * b.Size.Z < (LOW and 0.4 or 0.14) * rig.scale ^ 3 then
-						continue
-					end
-					local g = kit.shade(b, i == 1 and SAND or DUNE, 0.35 + 0.1 * i)
-					g.Material = SMOOTH
-					local at, size, drift = g.CFrame, g.Size, rng:NextNumber(0.6, 1.4)
-					local left = q - 0.012 - run * 0.42 * i
-					Forms.act(left + 0.3, { { give = function()
-						g:Destroy()
-					end } }, function(t)
-						local u = ss(left, left + 0.28, t)
-						if u > 0 then
-							g.CFrame, g.Size = at + V(0, -2.4 * drift * u * u, 0), size * (1 - 0.8 * u)
-							g.Transparency = 0.35 + 0.65 * u
-						end
-					end)
-				end
-			end)
-		end
-		-- ТИШИНА: тёмная нить по пути и песчинки, которые висят и не падают
+		-- ТИШИНА: вдоль дороги висят две закрученные нити, песчинки застыли в воздухе. Перед ударом нити стягиваются и разгораются
 		local function path()
 			if not rig or not alive(rig) then
 				return s.b
@@ -481,30 +393,40 @@ return function(Fx, part, lib)
 			local far = (rig.frames.root * V(0, 3 * rig.scale, 0) - from):Dot(d)
 			return far > 4 and from + d * far or s.b
 		end
-		local dark, thread = hold("tollcut1", SHADE, SMOOTH), Light.line("solid", { bright = 1.5 })
-		local grains, info = {}, {}
+		local fr = look(Vector3.zero, d)
+		local a0, b0 = from, nil
+		local M = LOW and 5 or 7
+		local all, grains, info = {}, {}, {}
+		for i = 1, M * 2 do
+			all[i] = Light.line("solid", { bright = 1.5, n = 6 })
+		end
 		for i = 1, few(12) do
 			grains[i] = hold("cobble" .. i % 3 + 1, i % 4 == 0 and GOLD or SAND, i % 4 == 0 and NEON or SMOOTH)
-			local side = look(Vector3.zero, d)
-			info[i] = { u = (i + rng:NextNumber(-0.4, 0.4)) / few(12), o = side * V(rng:NextNumber(-1, 1) * R * 0.75, rng:NextNumber(-0.7, 0.9) * R * 0.7, 0), z = rng:NextNumber(0.16, 0.42), w = rng:NextUnitVector() }
+			info[i] = { u = (i + rng:NextNumber(-0.4, 0.4)) / few(12), o = fr * V(rng:NextNumber(-1, 1) * R * 0.75, rng:NextNumber(-0.7, 0.9) * R * 0.7, 0), z = rng:NextNumber(0.2, 0.5), w = rng:NextUnitVector() }
+			table.insert(all, grains[i])
 		end
-		local all = { dark, thread }
-		for _, h in grains do
-			table.insert(all, h)
-		end
-		local a0, b0 = from, nil
 		Forms.act(q + 0.55, all, function(t)
 			b0 = t < q and path() or b0 or path()
 			local len = (b0 - a0).Magnitude
-			local go = math.min(1, t / run)
-			local calm = t < q
-			if calm then
-				local tense = ss(q - 0.14, q, t)
-				Forms.put(dark, look(a0, d), V(1.2, 0.5 + 0.5 * tense + 0.12 * math.sin(t * 90) * tense, len * go))
-				Light.put(thread, a0, a0 + d * len * go, 0.05, 0.05 + 0.1 * tense, CREAM, 0.8, 0.25 * (1 - tense))
-			else
-				Forms.put(dark, HIDE, Vector3.one)
-				Light.off(thread)
+			local tense = ss(q - 0.16, q, t)
+			local wide = R * (0.62 - 0.4 * tense)
+			local function coil(j, u)
+				local a = j * PI + u * 7.5 + t * 2.4 + 2.2 * tense
+				return a0 + d * len * u + fr * V(math.cos(a), math.sin(a) * 0.8, 0) * wide
+			end
+			for j = 0, 1 do
+				for i = 1, M do
+					local h = all[j * M + i]
+					local u0, u1 = (i - 1) / M, i / M
+					local pa, pd = coil(j, u0), coil(j, u1)
+					if t >= q or t < u1 * run or (eye() - pd).Magnitude < 15 then
+						Light.off(h)
+					else
+						local pb, pc = coil(j, u0 + (u1 - u0) / 3), coil(j, u0 + (u1 - u0) * 2 / 3)
+						local w = 0.16 + 0.3 * tense
+						Light.put(h, pa, pd, w * (0.4 + 0.6 * u0), w * (0.4 + 0.6 * u1), j == 0 and CREAM or ROSE, 0.25 - 0.2 * tense, 0.25 - 0.2 * tense, (pa * -5 + pb * 18 - pc * 9 + pd * 2) / 6, (pa * 2 - pb * 9 + pc * 18 - pd * 5) / 6)
+					end
+				end
 			end
 			for i, h in ipairs(grains) do
 				local e = info[i]
@@ -516,157 +438,81 @@ return function(Fx, part, lib)
 				Forms.put(h, CF(p) * ANG(e.w.X * 6 + u * 9, e.w.Y * 6, u * 7), Vector3.one * z)
 			end
 		end)
-		-- тонкие порезы повисли вдоль дороги, пока их почти не видно
-		local web, hair = {}, {}
-		local M = LOW and 4 or 9
-		local fr = look(Vector3.zero, d)
-		for i = 1, M do
-			local a = i * 2.4 + rng:NextNumber(-0.3, 0.3)
-			local x = (fr.RightVector * math.cos(a) + fr.UpVector * math.sin(a) * 0.75 + d * rng:NextNumber(-0.7, 0.7)).Unit
-			local y = (d - x * d:Dot(x)).Unit
-			web[i] = { u = (i - 0.4) / M, x = x, y = y, l = R * rng:NextNumber(1.7, 3.1), o = fr * V(rng:NextNumber(-0.25, 0.25) * R, rng:NextNumber(-0.1, 0.35) * R, 0) }
-			hair[i] = Light.line("solid", { bright = 1.2 })
-		end
-		Forms.act(q, hair, function(t)
-			local len = ((b0 or s.b) - a0).Magnitude
-			for i, e in ipairs(web) do
-				local go = ss(e.u * run + 0.03, e.u * run + 0.12, t)
-				local p = a0 + d * len * e.u + e.o
-				if go < 0.02 or (eye() - p).Magnitude < 19 then
-					Light.off(hair[i])
-				else
-					Light.put(hair[i], p - e.x * e.l * 0.5, p - e.x * e.l * (0.5 - go), 0.03, 0.09, i % 2 == 0 and CREAM or ROSE, 0.55 - 0.35 * ss(q - 0.12, q, t))
-				end
-			end
-		end)
-		boom(from, 0.4, focus)
-		-- воздух на его пути треснул, как стекло, и держится, пока он стоит спиной. Вместе с ударом вылетает осколками
-		for _, u in LOW and { 0.85 } or { 0.5, 0.95 } do
-			local p = from + d * (s.b - s.a).Magnitude * u + V(0, steep and 0 or 0.6, 0)
-			if (eye() - p).Magnitude > 13 then
-				glass(across(p, d), R * 1.75, { life = q + 0.45, snap = q / (q + 0.45), panes = LOW and 14 or 11, push = d * 14, tint = ROSE, wait = run * u, quick = true })
-			end
-		end
-		Dusk.arcs(q, 3, function(i, t)
-			if t < run or not b0 then
-				return nil
-			end
-			local len = (b0 - a0).Magnitude
-			local u = rng:NextNumber(0.15, 0.75)
-			return a0 + d * len * u, a0 + d * len * math.min(1, u + rng:NextNumber(0.15, 0.4)) + rng:NextUnitVector() * R * 0.6
-		end, { gap = 0.07, w = 0.9 })
-		-- УДАР: все порезы вспыхнули разом
+		boom(from, 0.5, focus)
+		-- УДАР: дорога вспыхнула от начала до героя, за ним раскрылись крылья
 		when(q, function()
 			local b = path()
 			local len = (b - a0).Magnitude
-			local across_ = look(a0 - d * 1.5, d)
-			-- сердце: узкая белая линза, она вспыхнула и схлопнулась в нить
-			local core, shell = hold("tollcut1", CREAM, NEON), hold("tollcut1", GOLD, NEON, 0.6)
-			Forms.act(0.4, { core, shell }, function(t)
-				local open = over(ss(0, 0.06, t)) * (1 - ss(0.08, 0.36, t))
-				Forms.put(core, across_, V(3 + 6 * open, 0.2 + R * 0.4 * open, len + 5))
-				Forms.put(shell, across_, V(4 + 14 * open, 0.25 + R * 0.8 * open, len + 7))
-				Forms.fade(shell, 0.55 + 0.45 * ss(0.05, 0.34, t))
-			end)
-			-- вдоль дороги из разрезов бьют молнии и лезут тёмные шипы
-			for i = 1, LOW and 3 or 5 do
-				local u = (i - 0.5) / 5
-				local p = a0 + d * len * u
-				if (eye() - p).Magnitude > 20 then
-					local o = (fr.RightVector * (i % 2 == 0 and 1 or -1) + fr.UpVector * 0.5) * R * 1.7
-					Dusk.bolt(p, ground(p + o + d * 3), { w = 1.4, life = 0.3, wait = 0.015 * i })
-				end
+			local B = shapes[#shapes].r
+			local away = -flatDir(eye() - b)
+			local right = V(-away.Z, 0, away.X)
+			local g = ground(b + V(0, 1, 0))
+			local side = V(-flatDir(d).Z, 0, flatDir(d).X)
+			if focus then
+				Cine.hold(9, 0.9)
 			end
-			-- второй такт: вдоль дороги с двух сторон встают плиты, а там, где он встал, раскрывается звезда
+			-- по обе стороны дороги встают плиты, волной от начала к герою
 			if not steep then
-				local out = V(-flatDir(d).Z, 0, flatDir(d).X)
 				local rows = LOW and 3 or 5
 				for i = 1, rows do
-					local g = ground(a0 + d * len * (i - 0.3) / rows)
-					local color, mat = kit.stuff(g)
-					local base = lie(g, 1.6)
+					local at = 0.018 * (i - 1)
+					local spot = ground(a0 + d * len * (i - 0.3) / rows)
+					local color, mat = kit.stuff(spot)
+					local base = lie(spot, 1.6)
 					for _, k in { -1, 1 } do
 						local id = (i + k) % 3 + 1
 						local slab, rim = hold("page" .. id, color, mat), hold("pagerim" .. id, k > 0 and GOLD or ROSE, NEON)
-						local size = V(rng:NextNumber(7, 10.5), 7, len / rows * 1.1)
-						local face = CFrame.fromMatrix(Vector3.zero, out * k, UP, (out * k):Cross(UP))
+						local size = V(rng:NextNumber(8, 12), 7.5, len / rows * 1.1)
+						local face = CFrame.fromMatrix(Vector3.zero, side * k, UP, (side * k):Cross(UP))
 						local top = rng:NextNumber(0.6, 0.95)
 						Forms.act(1.3, { slab, rim }, function(t)
 							local open2, fall = over(ss(0, 0.13, t)), ss(0.65, 1.2, t) ^ 2
-							local cf = CF(base.p + out * k * (R * 0.75 + 0.6 * open2) + V(0, -0.3 - 5 * fall, 0)) * face * ANG(0, 0, top * open2 + 0.5 * fall)
+							local cf = CF(base.p + side * k * (R * 0.85 + 0.6 * open2) + V(0, -0.3 - 5 * fall, 0)) * face * ANG(0, 0, top * open2 + 0.5 * fall)
 							if (eye() - cf * V(size.X * 0.5, 0, 0)).Magnitude < 11 then
 								cf = HIDE
 							end
 							Forms.put(slab, cf, size * (1 - 0.35 * fall))
 							Forms.put(rim, cf, size * (1 - 0.35 * fall))
 							Forms.fade(rim, ss(0.5, 1.1, t))
-						end, 0.02 * (rows - i))
+						end, at)
 					end
 				end
 			end
-			-- ГЛАВНОЕ: мир за его спиной рассечён наискосок. Пять огромных разрезов ложатся один за другим, средний самый большой, потом всё осыпается стеклом
-			local B = shapes[#shapes].r
-			local away = -flatDir(eye() - b)
-			local right = V(-away.Z, 0, away.X)
-			local g = ground(b + V(0, 1, 0))
-			local mid = V(b.X, math.max(b.Y, g.Y), b.Z) + away * 9 + V(0, 5, 0)
-			local lay = (right * 0.86 + UP * 0.5).Unit
-			local off = (UP * 0.86 - right * 0.5).Unit
-			if focus then
-				Cine.hold(8, 0.85)
+			-- КРЫЛЬЯ: два больших и два поменьше, вырываются из-за спины вдаль и расходятся в стороны
+			local heart = V(b.X, math.max(b.Y, g.Y + 2.5), b.Z) + away * 3.5
+			local rise = steep and 0.75 or 0.3
+			for i, e in LOW and { { -1, 1, 0 }, { 1, 1, 0 } } or { { -1, 1, 0 }, { 1, 1, 0 }, { -1, 0.7, 0.05 }, { 1, 0.7, 0.05 } } do
+				local big = e[2]
+				Ember.gush(heart + right * e[1] * 1.5, B * 0.5 * big, B * 2.9 * big, { blade = true, life = 0.72 - e[3], wait = e[3], thin = LOW, up = function(t)
+					local open = over(ss(0, 0.24, t)) + 0.12 * t
+					local lift = big == 1 and rise or rise + 0.62
+					return (away * (1.15 - 0.95 * open) + right * e[1] * open + UP * (lift + 0.12 * math.sin(t * 9 + i))).Unit
+				end })
 			end
-			for i, e in LOW and { { 0, 1, 0 }, { 1, 0.62, 0.05 }, { -1, 0.7, 0.09 } } or { { 0, 1, 0 }, { 1, 0.72, 0.04 }, { -1, 0.8, 0.08 }, { 2, 0.45, 0.12 }, { -2, 0.5, 0.15 } } do
-				local body, rim = hold("dusktear" .. i % 2 + 1, Dusk.VOID, NEON), hold("dusktearrim" .. i % 2 + 1, i == 1 and CREAM or i % 2 == 0 and ROSE or GOLD, NEON)
-				local p = mid + off * e[1] * 5.2 + lay * (e[1] * 4) + away * math.abs(e[1]) * 1.2
-				local long = B * 4.9 * e[2]
-				local flip = i % 2 == 0 and -1 or 1
-				Forms.act(0.62 - e[3] * 0.6, { body, rim }, function(t, k)
-					local go = 1 - (1 - math.min(1, t / 0.07)) ^ 3 -- клинок прошёл из угла в угол
-					local open = over(ss(0.03, 0.14, t)) * (1 - ss(0.55, 0.97, k) ^ 1.3)
-					gash(body, rim, p - lay * flip * long * 0.5 * (1 - go), lay * flip, -away, long * go + 0.01, 0.04 + (i == 1 and 0.85 or 0.6) * open)
-				end, e[3])
+			-- вместе с крыльями в стороны уходят два полумесяца от клинка
+			for i = 1, LOW and 1 or 2 do
+				Dusk.arc(CF(heart + V(0, 0.6 * i - 1.4, 0)) * ANG(PI / 2 + 0.16, 0, 0) * ANG(0, 0, math.atan2(away.X, away.Z) + i * PI), B * (1.5 + 0.25 * i), 0.42, { sweep = 3.4, wait = 0.04 * i, color = i == 1 and ROSE or GOLD })
 			end
-			when(0.05, function()
-				Dusk.spark(mid, 17, 0.45)
-				Dusk.arcs(0.42, 4, function()
-					return mid + lay * B * rng:NextNumber(-1.8, 1.8), mid + lay * B * rng:NextNumber(-1.4, 1.4) + off * rng:NextNumber(-10, 10)
-				end, { gap = 0.07, w = 0.6 })
+			when(0.04, function()
 				local turn = rng:NextNumber(0, 6)
-				Dusk.web(g, B * 1.25, { life = 0.18, run = 0.07, turn = turn })
-				roll(g, rig, { rows = 4, high = 5 })
-				Dusk.tiles(g, B * 1.25, { turn = turn, lift = steep and 4 or 8, hang = 0.28, wait = 0.06, out = 4, hero = rig and alive(rig) and g or nil })
-			end)
-			when(0.4, function()
-				glass(CFrame.lookAt(mid, mid - away) * ANG(-PI / 2, 0, 0), B * 1.5, { life = 0.7, snap = 0.12, panes = 14, push = away * -9 + V(0, -6, 0), tint = ROSE, quick = true })
-			end)
-			-- паутина разрезов по всей дороге: каждый раскрылся и схлопнулся в нить
-			for i, e in ipairs(web) do
-				local a, b2 = hold("dusktear2", Dusk.VOID, NEON), hold("dusktearrim2", i % 3 == 0 and GOLD or i % 3 == 1 and CREAM or ROSE, NEON)
-				local p = a0 + d * len * e.u + e.o
-				local size = (eye() - p).Magnitude < 25 and 0.01 or 1 -- у самой камеры закрыл бы экран
-				Forms.act(0.4, { a, b2 }, function(t)
-					local o2 = over(ss(0, 0.07, t)) * (1 - ss(0.12, 0.38, t))
-					local l = e.l * 0.75 * size * (0.95 + 0.5 * ss(0, 0.4, t))
-					gash(a, b2, p, e.x, d, l, 0.05 + 1.15 * o2)
-					Forms.fade(b2, ss(0.26, 0.38, t))
-				end, 0.012 * i)
-			end
-			local side = V(-flatDir(d).Z, 0, flatDir(d).X)
-			for i = 1, LOW and 2 or 4 do
-				local g = ground(a0 + d * len * (i - 0.5) / (LOW and 2 or 4))
+				Dusk.web(g, B * 1.3, { life = 0.18, run = 0.07, turn = turn })
+				roll(g, rig, { rows = 5, high = 6.5 })
+				Ember.dust(g, 5, B * 2.4, 5.5, { life = 1, tilt = 0.18 })
+				Dusk.tiles(g, B * 1.3, { turn = turn, lift = steep and 4 or 9, hang = 0.28, wait = 0.06, out = 5, hero = rig and alive(rig) and g or nil })
+				Light.ripple(CF(g + V(0, 0.5, 0)), 3, B * 2, 0.7, GOLD, 0.6)
 				local color, mat = kit.stuff(g)
-				for _, k in { -1, 1 } do
-					sand(g + side * k * 1.4 + V(0, 0.6, 0), side * k * rng:NextNumber(14, 22) * (steep and 1.5 or 1) + V(0, 3, 0), steep and 1.3 or 2.7, steep and 0.5 or 0.85, 0.02 * i)
-					Forms.fling("flag" .. rng:NextInteger(1, 3), g + side * k * 1.6, side * k * rng:NextNumber(9, 17) + V(0, rng:NextNumber(12, 24), 0), V(1.6, 0.6, 1.4) * rng:NextNumber(0.6, 1.2), Swell.shade(color), { mat = mat, floor = g.Y + 0.2, life = 1.1 })
-				end
-			end
+				Swell.rocks(g + V(0, 0.4, 0) + away * 4, color, mat, { n = few(14), r = 5, speed = 42, size = 2.3, slab = 0.35, open = true })
+			end)
 			if rig and alive(rig) then
 				Light.flare(function()
 					return alive(rig) and mouth(rig, 2.4) or b
-				end, 6, GOLD, 0.24)
+				end, 7, GOLD, 0.24)
+			end
+			for i = 1, few(14) do
+				grit(heart, (rng:NextUnitVector() + away * 0.4 + UP * 0.4) * rng:NextNumber(28, 60), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.35, 0.6), true)
 			end
 			Fx.heroSound(heroId, "h2", (a0 + b) / 2)
-			boom((a0 + b) / 2, 1.6, focus, 0.06)
+			boom((a0 + b) / 2, 1.7, focus, 0.06)
 		end)
 	end
 
@@ -679,6 +525,8 @@ return function(Fx, part, lib)
 		local r0, l0 = 6.6 * k, 13 * k
 		local over_ = wind + S.AnswerAt
 		local R = shapes[1].r
+		heave(c, over_, 12, 12, 5, 1.8)
+		stomp(c, wind * S.TollStomp.answer, focus)
 		-- клинки падают с неба и втыкаются вокруг него. В ответе ложатся плашмя и уходят наружу одним оборотом
 		local M = LOW and 5 or 8
 		local all, sets = {}, {}
@@ -734,12 +582,11 @@ return function(Fx, part, lib)
 			Fx.heroSound(heroId, "g3", base.p)
 			Light.ripple(function()
 				return CF(base.p + V(0, 0.3, 0))
-			end, r0, r0 * 1.5, 0.3, ROSE, 0.4)
-			for i = 1, few(10) do
-				local o = round(i / few(10) * TAU)
-				sand(base.p + o * r0 + V(0, 0.4, 0), o * 9, 1.8, 0.7)
-			end
-			Fx.addShake(0.25, base.p)
+			end, r0, r0 * 2, 0.5, ROSE, 0.4)
+			-- вбил меч: пол просел, песок сдуло волной
+			Ember.dust(base.p, 2.5, r0 * 2.3, 3.6, { life = 0.85, tilt = 0.12 })
+			roll(base.p, rig, { rows = 2, high = 2.8, speed = 40, life = 0.7 })
+			boom(base.p, 0.8, focus)
 			-- одна золотая точка перед ним и дрожащий круг вокруг неё: он ждёт удара
 			local dot, halo = Light.board("star", { bright = 1.6 }), Light.hoop("solid", { bright = 1.5 })
 			Forms.act(S.AnswerAt, { dot, halo }, function(t, q)
@@ -787,7 +634,7 @@ return function(Fx, part, lib)
 		end, wind * 0.6)
 		if focus then
 			Cine.night(0.6, over_ + 1.05, NIGHT)
-			Cine.hold(-5, over_ - 0.02)
+			Cine.hold(-9, over_ - 0.02)
 		end
 	end
 	function FIRE.answer(shapes, c, heroId, focus)
@@ -796,40 +643,44 @@ return function(Fx, part, lib)
 		when(q, function()
 			local g = c and c.base and c.base.p or ground(s.a)
 			local color, mat = kit.stuff(g)
-			local loud = c and c.answered -- его ударили: ответ громче, лишние кольца и столб света
+			local loud = c and c.answered -- его ударили: ответ громче, вторая стена огня и столбы за спиной
 			local base = lie(g, 1.4)
+			local lens = flatDir(eye() - g)
 			local function floor(y)
 				return function()
 					return CF(base.p + V(0, y, 0))
 				end
 			end
-			-- круговой удар: кольца по полу и два пояса в воздухе
-			Light.ripple(floor(0.35), 2, wave.r * 1.05, 1, GOLD, 0.6)
-			Light.ripple(floor(0.45), 1, s.r * 1.1, 0.5, CREAM, 0.45, { wait = 0.05 })
-			Light.ripple(floor(0.4), 2, wave.r * 0.95, 0.7, ROSE, 0.6, { wait = S.AnswerLag })
-			-- круговой удар клинком: два следа из волокон на разной высоте
+			-- СТЕНА ОГНЯ: раскрутилась от клинка и расходится кольцом. Край у камеры прижат к земле, поэтому герой виден
+			Ember.crown(g, 5, s.r * 1.12, loud and 13 or 10, { life = 0.72, tilt = 0.4 })
+			if not LOW or loud then
+				Ember.crown(g, 3, s.r * 0.72, loud and 17 or 12, { life = 0.6, tilt = 0.5, n = 2, dir = -1, color = Ember.HOT, wait = 0.05 })
+			end
+			Ember.dust(g, s.r * 0.5, wave.r * 1.35, 6, { life = 1.05, tilt = 0.2 })
+			Light.ripple(floor(0.35), 2, wave.r * 1.15, 1.1, GOLD, 0.6)
+			Light.ripple(floor(0.45), 1, s.r * 1.1, 0.6, CREAM, 0.45, { wait = 0.05 })
+			-- круговой удар клинком: два следа на разной высоте
 			for i = 1, LOW and 1 or 2 do
 				Dusk.arc(function()
 					return CF(base.p + V(0, 1.4 + 2.2 * i, 0)) * ANG(PI / 2 + 0.12 * (i * 2 - 3), 0, 0) * ANG(0, 0, i * PI)
-				end, s.r * (1.12 - 0.12 * i), 0.42, { sweep = 5, wait = 0.03 * i - 0.03, color = i == 1 and ROSE or GOLD })
+				end, s.r * (1.15 - 0.12 * i), 0.42, { sweep = 5, wait = 0.03 * i - 0.03, color = i == 1 and ROSE or GOLD })
 			end
-			-- пол вокруг раскрывается, как бутон: большие плиты встают по кругу и падают наружу. Со стороны камеры их нет
-			local lens2 = flatDir(eye() - g)
+			-- пол вокруг раскрывается, как бутон: большие плиты встают за героем и падают наружу. Перед ним пусто: ноги видно
 			local petals = LOW and 7 or 11
 			for i = 1, petals do
 				local o = round((i + 0.3 * (i % 2)) / petals * TAU)
-				if o:Dot(lens2) > 0.42 then
+				if o:Dot(lens) > -0.05 then
 					continue
 				end
-				local pg = ground(g + o * s.r * 0.8 + V(0, 2, 0))
+				local pg = ground(g + o * s.r * 0.85 + V(0, 2, 0))
 				if math.abs(pg.Y - g.Y) > 9 then
 					pg = V(pg.X, g.Y, pg.Z)
 				end
 				local id = i % 3 + 1
 				local slab, rim = hold("page" .. id, color, mat), hold("pagerim" .. id, i % 2 == 0 and GOLD or ROSE, NEON)
-				local size = V(rng:NextNumber(10, 14.5) * (loud and 1.2 or 1), 8, TAU * s.r * 0.8 / petals * 1.25)
+				local size = V(rng:NextNumber(11, 16) * (loud and 1.25 or 1), 8.5, TAU * s.r * 0.8 / petals * 1.25)
 				local face = CFrame.fromMatrix(Vector3.zero, o, UP, o:Cross(UP))
-				local top = rng:NextNumber(0.85, 1.15)
+				local top = rng:NextNumber(0.8, 1.1)
 				Forms.act(1.45, { slab, rim }, function(t)
 					local up, fall = over(ss(0, 0.16, t)), ss(0.62, 1.35, t) ^ 2
 					local cf = CF(pg + o * (1.5 * up + 3 * fall) + V(0, -0.4 - 6 * fall, 0)) * face * ANG(0, 0, top * up - 0.75 * fall + 0.02 * math.sin(t * 60) * math.exp(-t * 6))
@@ -838,51 +689,43 @@ return function(Fx, part, lib)
 					Forms.fade(rim, ss(0.45, 1.1, t))
 				end, 0.05 + 0.02 * (i % 3))
 			end
-			roll(g, c and c.rig, { rows = LOW and 4 or 5, high = loud and 8 or 6, speed = 52, life = 1 })
+			roll(g, c and c.rig, { rows = LOW and 4 or 5, high = loud and 9 or 7, speed = 52, life = 1 })
 			if focus then
-				Cine.hold(8, 0.9)
+				Cine.hold(9, 0.9)
 			end
 			-- пол разлетается плитами по горящей сети, плиты висят и только потом падают
-			Dusk.tiles(g, s.r * 0.95, { turn = c and c.turn, lift = loud and 13 or 10, hang = loud and 0.45 or 0.28, run = 0.16, out = 4, hero = g })
-			Dusk.spark(g + V(0, 3.2, 0), loud and 21 or 15, 0.42)
-			local m = LOW and 4 or 7
-			for i = 1, m do
-				local o = round((i + rng:NextNumber(-0.3, 0.3)) / m * TAU)
-				Dusk.bolt(g + o * 2.5 + V(0, 3, 0), ground(g + o * s.r * rng:NextNumber(0.85, 1.15) + V(0, 2, 0)), { w = 1, life = 0.32, wait = 0.02 * i })
+			Dusk.tiles(g, s.r * 1.05, { turn = c and c.turn, lift = loud and 14 or 11, hang = loud and 0.45 or 0.28, run = 0.16, out = 4, hero = g })
+			for i = 1, few(5) do
+				local o = round(i / few(5) * TAU + 0.4)
+				if o:Dot(lens) < 0.3 then
+					Ember.wisp(g + o * 6 + V(0, 1, 0), o * rng:NextNumber(26, 38) + V(0, 12, 0), 3.4, 0.8)
+				end
 			end
-			for i = 1, few(18) do
-				local o = round((i + rng:NextNumber(-0.3, 0.3)) / few(18) * TAU)
-				local lens = flatDir(eye() - g)
-				sand(g + o * 5 + V(0, 0.8, 0), o * rng:NextNumber(24, 34), o:Dot(lens) > 0.5 and 1.8 or 3.6, 1)
-			end
-			Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(18), r = 5, speed = 23, size = 1.1, slab = 0.25, open = true })
+			Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(20), r = 5, speed = 28, size = 1.8, slab = 0.3, open = true })
 			for i = 1, few(20) do
 				local o = round(i * 2.4)
-				grit(g + o * 4 + V(0, rng:NextNumber(1, 6), 0), o * rng:NextNumber(40, 75), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.25, 0.45), true)
+				grit(g + o * 4 + V(0, rng:NextNumber(1, 6), 0), o * rng:NextNumber(40, 75), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.25, 0.5), true)
 			end
-			Swell.rays(g, few(10), s.r * 0.7, 14, 0.45, GOLD)
-			Light.flare(g + V(0, 3.4, 0), loud and 14 or 9, loud and CREAM or GOLD, 0.26)
+			Light.flare(g + V(0, 3.4, 0), loud and 16 or 10, loud and CREAM or GOLD, 0.26)
 			if loud then
-				-- по нему успели ударить: кадр тушью, и с неба по кругу бьют молнии
+				-- по нему успели ударить: кадр тушью, и за спиной полукругом встают столбы пламени
 				if focus and c.rig then
 					Cine.frames(Dusk.who(c.rig), { { sec = 0.08, paper = "black" }, { sec = 0.07, paper = "white", tint = PAPER } }, g + V(0, 3, 0), g)
 				end
+				local m2 = LOW and 3 or 5
+				local from = math.atan2(-lens.X, -lens.Z)
 				local high = math.min(34, kit.room(g + V(0, 5, 0), 34) + 5)
-				-- молнии уже после рисованных кадров и только сбоку и сзади: между камерой и героем они закрыли бы его
-				local lens, m2 = flatDir(eye() - g), LOW and 3 or 5
-				local from = math.atan2(lens.X, lens.Z)
 				for i = 1, m2 do
-					local a = from + PI + ((i - 0.5) / m2 - 0.5) * 3.9
-					local o = V(math.sin(a), 0, math.cos(a)) * s.r * 0.95
-					Dusk.bolt(g + o * 1.25 + V(0, high, 0), g + o, { w = 0.55, life = 0.38, wait = 0.12 + 0.05 * (i * 2 % m2) })
+					local a = from + ((i - 0.5) / m2 - 0.5) * 3.2
+					local o = V(math.sin(a), 0, math.cos(a))
+					Ember.gush(g + o * s.r * 1.02 - V(0, 1, 0), 5, high * (i % 2 == 0 and 0.75 or 1), { life = 0.7, wait = 0.12 + 0.04 * (i * 2 % m2), thin = i % 2 == 0 })
 				end
-				Dusk.thorns(g + V(0, 1, 0), s.r * 0.9, { life = 0.5 })
 				for i = 1, 3 do
 					Light.ripple(floor(1.5 + 2.4 * i), 2, s.r * (1.7 - 0.25 * i), 0.7, i == 2 and CREAM or GOLD, 0.55, { wait = 0.04 * i })
 				end
 			end
 			Fx.heroSound(heroId, "h3", g)
-			boom(g, loud and 2.1 or 1.7, focus, 0.06)
+			boom(g, loud and 2.2 or 1.8, focus, 0.06)
 		end)
 	end
 	-- по нему ударили, пока он в стойке: клинки вспыхнули и задрожали. from: откуда били
@@ -916,53 +759,65 @@ return function(Fx, part, lib)
 	end
 
 	---------------------------------------------------------------------------
-	-- SPLIT DUSK
+	-- SPLIT DUSK. Меч из пламени до неба рухнул, по земле бежит черта. Тишина. Земля раскрывается, и из неё стеной встаёт закатное пламя.
+	-- Огонь сходится в один столб, небо над ним закручивается. Герой вырывает меч: столб сжался в нить и расцвёл взрывом на всю делянку
 	function READY.valley(c, shapes, wind, heroId, focus)
 		local rig, k = c.rig, math.clamp(c.rig.scale, 1, 2.2)
 		local feet = c.feet
+		local s, R = shapes[1], shapes[2].r
+		local jump = wind * S.ValleyJump
 		-- из рук до неба вырастает клинок и вместе с замахом рушится вперёд
-		local tall = math.min(kit.room(feet + V(0, 6, 0), 40) + 4, 30 * k)
-		tall = math.max(9 * k, Dusk.fit(feet + V(0, 11 * k, 0), UP, tall, 0.95)) -- остриё с искрой видно на экране
-		heave(c, wind, 20, 17, 11, 2.6)
-		-- присел: пол под ним просел волной. Оттолкнулся: пыль и кольцо остались внизу
-		when(wind * 0.33, function()
+		local tall = math.min(kit.room(feet + V(0, 6, 0), 46) + 4, 36 * k)
+		tall = math.max(9 * k, Dusk.fit(feet + V(0, 11 * k, 0), UP, tall, 1.05))
+		heave(c, wind, 22, 19, 13, 3)
+		-- топнул: пол под ним просел волной. Оттолкнулся: пыль разошлась одним валом, за ним вверх потянулись полосы
+		stomp(c, jump * S.TollStomp.valley, focus)
+		when(jump, function()
 			if not alive(rig) then
 				return
 			end
-			for i = 1, few(12) do
-				local o = round(i / few(12) * TAU)
-				sand(feet + o * 2 + V(0, 0.5, 0), o * rng:NextNumber(18, 28), 2.6, 0.7)
+			Ember.dust(feet, 3, 24, 5.5, { life = 0.95 })
+			for i = 1, few(6) do
+				local o = round(i / few(6) * TAU + 0.5)
+				Ember.wisp(feet + o * 2.5, UP * rng:NextNumber(13, 20) + o * 5, 2.4, 0.7, 0.02 * i)
 			end
 			local at = lie(feet, 1)
 			Light.ripple(function()
 				return CF(at.p + V(0, 0.3, 0))
-			end, 2, 15, 0.45, CREAM, 0.5)
-			boom(feet, 0.6, focus)
+			end, 2, 19, 0.6, CREAM, 0.5)
+			boom(feet, 0.8, focus)
 		end)
 		local list, set = saber(0.55)
 		local f0 = c.dir
+		local function lean(t) -- куда смотрит клинок: стоит в небо, перед ударом отходит назад, потом падает
+			local a = -0.26 * ss(wind * 0.55, wind * 0.9, t) + (PI / 2 + 0.3) * math.clamp((t - (wind - 0.12)) / 0.12, 0, 1) ^ 1.7
+			return UP * math.cos(a) + f0 * math.sin(a), UP * math.sin(a) - f0 * math.cos(a)
+		end
+		local function born(t)
+			return over(ss(wind * 0.38, wind * 0.72, t))
+		end
 		Forms.act(wind + 0.24, list, function(t)
 			if not alive(rig) then
 				return true
 			end
-			local born = over(ss(wind * 0.35, wind * 0.72, t))
-			local a = -0.18 * ss(wind * 0.5, wind * 0.9, t) + (PI / 2 + 0.22) * math.clamp((t - (wind - 0.12)) / 0.12, 0, 1) ^ 1.6
-			local d2, y = UP * math.cos(a) + f0 * math.sin(a), UP * math.sin(a) - f0 * math.cos(a)
+			local d2, y = lean(t)
 			local hot = 0.5 + 0.5 * math.sin(t * 40) * ss(wind * 0.7, wind, t)
-			set(mouth(rig, 0.4) + d2 * 1.6 * k, d2, y, tall * born + 0.01, math.min(1, born) * (1 - ss(wind + 0.04, wind + 0.24, t)), hot)
+			set(mouth(rig, 0.4) + d2 * 1.6 * k, d2, y, tall * born(t) + 0.01, math.min(1, born(t)) * (1 - ss(wind + 0.04, wind + 0.24, t)), hot)
 		end)
+		-- вокруг клинка вьётся пламя: меч стал огненным столбом
+		local begin = wind * 0.42
+		Ember.gush(function(t)
+			return alive(rig) and mouth(rig, 0.4) + lean(t + begin) * 2 * k or nil
+		end, 2.3 * k, tall * 1.02, { wait = begin, life = wind - begin + 0.12, blade = true, up = function(t)
+			return (lean(t + begin))
+		end })
 		gleam(rig, wind * 0.72, wind * 0.2)
 		-- на острие зажглась искра, из неё в небо и в землю бьют молнии
 		local function crown(t)
-			local born = over(ss(wind * 0.35, wind * 0.72, t))
-			local a = -0.18 * ss(wind * 0.5, wind * 0.9, t)
-			return mouth(rig, 0.4) + (UP * math.cos(a) + f0 * math.sin(a)) * tall * born
+			return mouth(rig, 0.4) + lean(math.min(t, wind - 0.13)) * tall * born(t)
 		end
-		Dusk.spark(function(t)
-			return alive(rig) and t < wind - 0.08 and crown(t) or nil
-		end, 10, wind + 0.2, { hold = wind - 0.02 })
 		local sky = math.min(26, kit.room(feet + V(0, 6, 0), 60) - tall + 6)
-		Dusk.arcs(wind - 0.1, 5, function(i, t)
+		Dusk.arcs(wind - 0.1, 4, function(i, t)
 			if not alive(rig) or t < wind * 0.5 then
 				return nil
 			end
@@ -970,68 +825,52 @@ return function(Fx, part, lib)
 			if i % 2 == 0 and sky > 6 then
 				return top + V(rng:NextNumber(-16, 16), sky, rng:NextNumber(-16, 16)), top
 			end
-			local o = round(rng:NextNumber(0, TAU)) * rng:NextNumber(7, 13)
-			return top, flatDir(eye() - feet):Dot(o.Unit) < 0.5 and feet + o or nil
-		end, { gap = 0.08, w = 0.55 })
-		-- по краям будущей долины ползут две трещины: видно, куда отходить. Бьёт под себя: их нет
-		local s, R = shapes[1], shapes[2].r
+			local o = round(rng:NextNumber(0, TAU)) * rng:NextNumber(9, 15)
+			return top, flatDir(eye() - feet):Dot(o.Unit) < 0.3 and feet + o or nil
+		end, { gap = 0.09, w = 0.5 })
+		-- по краям будущей долины ползут две горящие черты: видно, куда отходить. Бьёт под себя: их нет
 		local flat = s.far * V(s.d.X, 0, s.d.Z).Magnitude
 		if flat > 14 then
 			local parts = LOW and 3 or 5
 			local side = V(-c.dir.Z, 0, c.dir.X)
 			for _, sgn in { -1, 1 } do
-				local rows, pts = {}, {}
+				local use, pts = {}, {}
 				for i = 0, parts do
 					local u = i / parts
-					local p = feet + c.dir * (3 + (flat - 3) * u) + side * sgn * R * (0.75 + 0.3 * u) + side * rng:NextNumber(-0.7, 0.7)
+					local p = feet + c.dir * (3 + (flat - 3) * u) + side * sgn * R * (0.7 + 0.25 * u) + side * rng:NextNumber(-0.7, 0.7)
 					local y = feet.Y + u * s.far * s.d.Y
 					pts[i] = (kit.ground(V(p.X, math.max(y, feet.Y - 20) + 7, p.Z), 26) or p) + V(0, 0.25, 0)
-					rows[i + 1] = i > 0 and Light.line("solid", { bright = 1.3 }) or nil
+					use[i + 1] = i > 0 and Light.line("solid", { bright = 1.3 }) or nil
 				end
-				local use = {}
+				local lines = {}
 				for i = 1, parts do
-					use[i] = rows[i + 1]
+					lines[i] = use[i + 1]
 				end
-				local begin = wind * 0.33
-				Forms.act(wind + S.ValleyOpen - begin, use, function(t)
+				Forms.act(wind + S.ValleyOpen - jump, lines, function(t)
 					local run = ss(0, wind * 0.3, t) * parts
-					local out = 1 - ss(wind + S.ValleyOpen - begin - 0.12, wind + S.ValleyOpen - begin, t)
+					local out = 1 - ss(wind + S.ValleyOpen - jump - 0.12, wind + S.ValleyOpen - jump, t)
 					for i = 1, parts do
 						local q = math.clamp(run - i + 1, 0, 1)
 						if q < 0.02 then
-							Light.off(use[i])
+							Light.off(lines[i])
 						else
-							Light.put(use[i], pts[i - 1], pts[i - 1]:Lerp(pts[i], q), 0.2 * out, 0.2 * out * (1 - 0.6 * q), ROSE, 0.25 + 0.15 * math.sin(t * 22 + i))
+							Light.put(lines[i], pts[i - 1], pts[i - 1]:Lerp(pts[i], q), 0.24 * out, 0.24 * out * (1 - 0.6 * q), ROSE, 0.25 + 0.15 * math.sin(t * 22 + i))
 						end
 					end
-				end, begin)
+				end, jump)
 			end
 		end
-		-- песок поднимается с земли столбиками
-		local n = few(12)
-		local lines, info = {}, {}
-		for i = 1, n do
-			lines[i] = hold("needle", i % 3 == 0 and CREAM or (i % 3 == 1 and GOLD or SAND), NEON)
-			info[i] = { p = feet + round(i * 2.4) * rng:NextNumber(3.2, 11), at = rng:NextNumber(0, 0.5), v = rng:NextNumber(7, 14), l = rng:NextNumber(1, 2.6) }
-		end
-		Forms.act(wind, lines, function(t, q)
-			for i, h in ipairs(lines) do
-				local e = info[i]
-				local u = math.max(0, t - e.at)
-				local w = 0.13 * ss(0, 0.1, u) * (1 - ss(0.86, 1, q))
-				Forms.put(h, look(e.p + V(0, u * e.v, 0), UP), V(w, w, e.l))
-			end
-		end)
+		-- песок со всей округи полосами тянется к герою
 		for i = 1, few(8) do
-			local o = round(i / few(8) * TAU)
-			sand(feet + o * 7 + V(0, 0.4, 0), o * -6 + V(0, 2, 0), 2, 0.9, 0.1 + 0.05 * i)
+			local o = round(i / few(8) * TAU + 0.3)
+			Ember.wisp(feet + o * 13 + V(0, 0.5, 0), ANG(0, 0.5, 0) * o * -19 + V(0, 2, 0), 1.7, 0.6, 0.03 + 0.05 * i)
 		end
 		if focus then
-			Cine.night(0.66, wind + S.ValleyShut + 1.3, NIGHT) -- темно, пока открыт разлом: на светлом небе он теряется
-			-- присел: камера ближе, видно, как он сжался. Взлетел: отъезжает за ним
-			Cine.hold(-9, wind * 0.5)
-			when(wind * 0.5, function()
-				Cine.hold(1, wind * 0.5 - 0.02)
+			Cine.night(0.68, wind + S.ValleyShut + 1.2, NIGHT)
+			-- присел: камера вплотную, видно, как он сжался. Взлетел: отъезжает за ним
+			Cine.hold(-13, jump)
+			when(jump, function()
+				Cine.hold(3, wind - jump - 0.02)
 			end)
 		end
 	end
@@ -1044,7 +883,7 @@ return function(Fx, part, lib)
 		end
 		local side = V(-f.Z, 0, f.X)
 		local feet = c and c.feet or ground(s.a)
-		local T, RUN = S.ValleyOpen, S.ValleyRun
+		local T, RUN, SHUT = S.ValleyOpen, S.ValleyRun, S.ValleyShut
 		-- где идёт линия: вперёд от ног до конца удара. Бьёт вниз: через точку под прицелом, вокруг героя
 		local flatLen = far * V(d.X, 0, d.Z).Magnitude
 		local steep = flatLen < 14
@@ -1052,7 +891,7 @@ return function(Fx, part, lib)
 		if steep then
 			from, len = -9, 24
 		end
-		local N = LOW and 6 or 10
+		local N = LOW and 6 or 9
 		local step = len / N
 		local spots = {}
 		for i = 1, N do
@@ -1071,6 +910,7 @@ return function(Fx, part, lib)
 			local want = feet + f * (from + len * u)
 			return V(want.X, p.Y, want.Z)
 		end
+		local back = -flatDir(eye() - feet) -- от камеры вдаль
 		-- ЛИНИЯ: пробежала и осталась. До раскрытия больше ничего не происходит
 		local list = {}
 		for i = 1, N do
@@ -1088,131 +928,87 @@ return function(Fx, part, lib)
 					Light.off(list[N + i])
 				else
 					local p, q = spine(a) + V(0, 0.25, 0), spine(b) + V(0, 0.25, 0)
-					local w = (0.5 - 0.26 * hush + 0.05 * math.sin(t * 120 + i) * hush) * (1 - gone)
+					local w = (0.7 - 0.4 * hush + 0.06 * math.sin(t * 120 + i) * hush) * (1 - gone)
 					Light.put(list[i], p, q, w, w, CREAM, 0.05)
-					Light.put(list[N + i], p, q, 4.5 * (1 - hush * 0.6), 4.5 * (1 - hush * 0.6), ROSE, 0.35 + 0.3 * hush)
+					Light.put(list[N + i], p, q, 6 * (1 - hush * 0.6), 6 * (1 - hush * 0.6), ROSE, 0.35 + 0.3 * hush)
 				end
 			end
 		end)
-		local tip = spine(0) + V(0, 0.6, 0) -- сюда вошёл клинок
-		Light.flare(tip, 7, GOLD, 0.22)
-		for i = 1, few(8) do
-			sand(tip, ANG(0, i / few(8) * TAU, 0) * f * 9, 1.8, 0.6)
+		-- рухнул с неба: земля под ним просела и пошла волной, пыль катится двумя валами
+		local tip = steep and feet + f * 3 + V(0, 0.6, 0) or spine(0) + V(0, 0.6, 0) -- сюда вошёл клинок
+		Light.flare(tip, 10, GOLD, 0.24)
+		if not steep then -- огненный клинок лёг во всю длину будущей долины и погас
+			Ember.gush(feet + f * 4 + V(0, 1.2, 0), 4.2, flatLen * 0.95, { blade = true, up = (f + UP * math.clamp(d.Y, -0.6, 0)).Unit, life = 0.34 })
 		end
-		-- рухнул с неба: земля под ним просела и пошла волной, разлетелась пыль
-		roll(feet, rig, { rows = 3, high = 3.5, speed = 40, life = 0.7 })
-		Dusk.spark(tip, 14, 0.34)
-		Light.ripple(CF(feet + V(0, 0.4, 0)), 3, 20, 0.45, CREAM, 0.6)
-		for i = 1, few(14) do
-			local o = round(i / few(14) * TAU)
-			sand(feet + o * 3 + V(0, 0.6, 0), o * rng:NextNumber(24, 36), 3, 0.8)
-		end
-		boom(tip, 1.3, focus, 0.05)
+		Ember.dust(feet, 4, 34, 6, { life = 1, tilt = 0.16 })
+		Ember.dust(feet, 2, 17, 3.5, { life = 0.7, wait = 0.07 })
+		roll(feet, rig, { rows = 4, high = 5, speed = 46, life = 0.8 })
+		Light.ripple(CF(feet + V(0, 0.4, 0)), 3, 26, 0.5, CREAM, 0.8)
+		boom(tip, 1.5, focus, 0.06)
 		if focus then
-			Cine.hold(-4, T - 0.04)
-			when(T, function()
-				Cine.hold(12, S.ValleyShut - T + 0.7) -- обзор шире: разлом и вся яма видны целиком
+			Cine.hold(-10, T - 0.06) -- вплотную: он навалился на меч и поворачивает его
+			when(T - 0.04, function()
+				Cine.hold(13, SHUT - T - 0.46) -- земля раскрылась: видно всю яму и столб
+			end)
+			when(SHUT - 0.44, function()
+				Cine.hold(-6, 0.42) -- упёрся и тянет: снова ближе к герою
+			end)
+			when(SHUT, function()
+				Cine.hold(14, 0.85) -- взрыв: шире некуда
 			end)
 		end
-		-- перед самым раскрытием по шву от героя вдаль пробегает тень
-		local shadow = Light.line("solid", { bright = 1, le = 0, z = 0.35 })
-		Forms.act(T, { shadow }, function(t)
-			local go = ss(T * 0.45, T * 0.98, t)
-			if go < 0.03 then
-				return Light.off(shadow)
-			end
-			local a, b = spine(math.max(0, go - 0.35)), spine(go)
-			Light.put(shadow, a + V(0, 0.3, 0), b + V(0, 0.3, 0), 0.2, 1.5, SHADE, 0.6, 0.05)
-		end)
-		for i = 1, LOW and 1 or 3 do
-			local e = spots[math.clamp(math.floor(N * (0.2 + 0.28 * i)), 1, N)]
-			local rock = hold("flag" .. i, Swell.shade(e.color), e.mat)
-			local k = i % 2 == 0 and 1 or -1
-			Forms.act(T + 0.7, { rock }, function(t)
-				local u = math.max(0, t - T - RUN * e.far)
-				local p = e.base.p + side * k * (2 + 26 * u) + V(0, 0.2 + 2.2 * ss(0.1, T, t) + 26 * u - 44 * u * u, 0)
-				Forms.put(rock, CF(p) * ANG(0.3 * t + 9 * u, i + 0.5 * t, 0.4 * t + 6 * u), V(1.7, 0.6, 1.4) * ss(0.08, 0.2, t) * (1 - ss(0.5, 0.7, u)) + Vector3.one * 0.001)
-			end)
-		end
-		-- песчинки над линией замерли
-		local n = few(10)
-		local grains, info = {}, {}
-		for i = 1, n do
-			grains[i] = hold("cobble" .. i % 3 + 1, i % 4 == 0 and GOLD or SAND, i % 4 == 0 and NEON or SMOOTH)
-			info[i] = { u = (i - 0.5) / n, x = rng:NextNumber(-4, 4), y = rng:NextNumber(0.8, 5), z = rng:NextNumber(0.15, 0.42) }
-		end
-		Forms.act(T + 0.8, grains, function(t)
-			for i, h in ipairs(grains) do
-				local e = info[i]
-				local u = math.max(0, t - T - RUN * e.u)
-				local p = spine(e.u) + side * (e.x + (e.x > 0 and 34 or -34) * u) + V(0, e.y * ss(0, 0.16, t) + 16 * u - 30 * u * u, 0)
-				Forms.put(h, CF(p) * ANG(i + u * 8, i * 2, u * 5), Vector3.one * (e.z * ss(0.02, 0.12, t) * (1 - ss(0.25, 0.5, u)) + 0.001))
-			end
-		end)
-
-		-- НЕБО РВЁТСЯ: линия добежала до конца и полезла вверх. Висит светящейся нитью, из неё растут волоски, на миг всё становится рисунком тушью, и она раскрывается
-		local back = -flatDir(eye() - feet)
-		local root = steep and feet + back * 9 or spine(1)
-		local right = V(-back.Z, 0, back.X)
-		local way = (UP + right * (steep and 0.5 or 0.62)).Unit
-		local L = math.max(16, Dusk.fit(root, way, math.min(kit.room(root + V(0, 5, 0), 60) + 5, steep and 36 or 60), 1.35))
-		local shift
-		root, shift = Dusk.clear(root - way * L * 0.06, root + way * L * 0.5)
-		L *= shift
-		local heart = root + way * L * 0.5
-		local SHUT = S.ValleyShut
-		Dusk.tear(root, way, L, { open = T, life = SHUT + 0.05, wide = 1.7, rise = 0.16, swell = 0.35, shut = 0.16 })
-		-- за главным небо рвётся ещё в двух местах: каждый следующий ниже и дальше
-		for i, e in LOW and { { -1, 0.62, 0.1 } } or { { -1, 0.66, 0.08 }, { 1, 0.5, 0.18 } } do
-			local lean = (UP + right * (e[1] > 0 and 1.15 or -0.35)).Unit
-			local p = root + right * e[1] * L * (e[1] > 0 and 0.5 or 0.36) + back * 5
-			Dusk.tear(p, lean, L * e[2], { open = T + e[3], life = SHUT + 0.02 * i, wide = 1.35, rise = 0.2, swell = 0.3, shut = 0.18 })
-		end
+		-- пара рисованных кадров прямо перед раскрытием
 		if focus and rig then
-			when(T - 0.2, function()
+			when(T - 0.17, function()
 				if alive(rig) then
-					Cine.frames(Dusk.who(rig), { { sec = 0.1, paper = "black" }, { sec = 0.1, paper = "white", tint = PAPER } }, heart, feet)
+					Cine.frames(Dusk.who(rig), { { sec = 0.08, paper = "black" }, { sec = 0.08, paper = "white", tint = PAPER } }, spine(steep and 0.5 or 1) + V(0, 10, 0), feet)
 				end
 			end)
 		end
-		Swell.lamp(SHUT + 0.4, 60, GOLD, function(t)
-			return root + way * L * 0.3 - back * 4, Fx.lux(2.1 * ss(T, T + 0.08, t) * (1 - ss(SHUT, SHUT + 0.35, t)))
-		end)
-		-- там, где в землю вошёл нижний конец, по ней ползёт горящая сеть
+		-- там, где встанет столб, по земле ползёт горящая сеть
+		local last = shapes[#shapes]
+		local W = last.r
 		local low = steep and feet + f * 2 or spots[N].base.p
 		local turn = rng:NextNumber(0, 6)
-		local wideWeb = R * (steep and 1.35 or 1.5)
-		Dusk.web(low, wideWeb, { life = T + RUN, run = T * 0.8, turn = turn, wait = 0.06, base = { p = low }, hot = function(t)
+		local wideWeb = steep and R * 1.2 or R * 1.4
+		Dusk.web(low, wideWeb, { life = T + RUN, run = T * 0.8, turn = turn, wait = 0.04, base = { p = low }, hot = function(t)
 			return 0.3 + 0.7 * ss(0.1, T, t)
 		end })
-		-- раскрылась: круг света, искра, осколки неба летят на нас
-		when(T, function()
-			Dusk.spark(heart, 22 * shift, 0.45)
-			Light.ripple(CFrame.lookAt(heart, eye()) * ANG(PI / 2, 0, 0), L * 0.12, L * 0.62, 0.5, CREAM, 0.4)
-			glass(CFrame.lookAt(heart + back * 1.5, eye()) * ANG(-PI / 2, 0, 0), L * 0.62, { life = 0.9, snap = 0.32, panes = 16, push = back * -16 + V(0, -4, 0), tint = ROSE })
-		end)
-		-- пока он открыт, из него бьют молнии по земле
-		when(T, function()
-			Dusk.arcs(SHUT - T, 5, function(i, t)
-				local u = rng:NextNumber(0.15, 0.85)
-				local a = root + way * L * u + right * rng:NextNumber(-0.06, 0.06) * L
-				if i % 3 == 0 then
-					return a, a + (right * (rng:NextNumber() < 0.5 and -1 or 1) + UP * rng:NextNumber(-0.4, 0.7)).Unit * L * rng:NextNumber(0.3, 0.55)
-				end
-				return a, spine(rng:NextNumber(0.35, 1)) + side * rng:NextNumber(-1, 1) * R * 1.3
-			end, { gap = 0.1, w = 0.5 })
-		end)
+		-- середина столба: на земле под последним ударом. Бьёт под себя: столб встаёт за героем, если смотреть с экрана
+		local core
+		if steep then
+			core = V(feet.X, feet.Y, feet.Z) + back * 15
+		else
+			local q = last.top
+			local g = ground(V(q.X, math.max(q.Y, feet.Y - 20) + 5, q.Z))
+			core = V(q.X, math.max(g.Y, feet.Y + math.min(0, d.Y * far * 0.55)), q.Z)
+		end
+		local high = math.min(kit.room(core + V(0, 5, 0), 90) + 5, 90)
+		local seen = Dusk.fit(core, UP, high, 0.86) -- до этой высоты столб виден на экране: сюда ставим закрученное небо
 
-		-- ЗЕМЛЯ РАСКРЫВАЕТСЯ: плиты с двух сторон встают, как страницы, посередине остаётся пустая линия
+		-- ЗЕМЛЯ РАСКРЫВАЕТСЯ: плиты с двух сторон встают, как страницы, а из шва стеной поднимается пламя
 		local wide = 17 -- плита длиной в три блока
 		for i, e in spots do
 			local at = T + RUN * e.far
-			local might = steep and 1.1 or 0.8 + 0.95 * math.sin(PI * math.clamp(0.08 + 0.72 * e.far, 0, 1)) -- ближние ниже, самые высокие за серединой
+			local might = steep and 1 or 0.85 + 0.9 * math.sin(PI * math.clamp(0.08 + 0.72 * e.far, 0, 1)) -- ближние ниже, самые высокие за серединой
 			local crest = not steep and i == N -- последняя пара
 			when(at, function()
 				local p = e.base.p
-				if e.hero < 9 or steep and (p - feet):Dot(back) < -1 then
+				if e.hero < 9 or steep and (p - feet):Dot(back) < 3 then
 					return -- под самим героем земля цела, а бьёт вниз: плиты между ним и камерой закрыли бы его
+				end
+				local top = V(p.X, math.max(p.Y, feet.Y + math.min(0, s.far * d.Y * e.far)), p.Z) -- край ямы: вместе с дном плита не проваливается
+				local held = SHUT - at -- стоят, пока горит столб, и рушатся вместе с ним
+				-- пламя: растёт столбами по очереди от героя вдаль, потом стекается в один
+				local leave = held - 0.52
+				local off = side * (i % 2 == 0 and 1 or -1) * R * 0.22
+				Ember.gush(function(t)
+					return (top + off - V(0, 1.5, 0)):Lerp(core - V(0, 1.5, 0), 0.97 * ss(leave, leave + 0.46, t) ^ 1.8)
+				end, R * (0.26 + 0.1 * might), 15 + 15 * might, { life = held, thin = LOW or i % 2 == 0, pull = function(t)
+					return 1 - 0.55 * ss(leave, leave + 0.46, t)
+				end })
+				if crest or not LOW or i % 2 == 0 then
+					Ember.dust(top, 3, R * 1.5, 4 + 2 * might, { life = 0.8, tilt = 0.16 })
 				end
 				for q, k in { -1, 1 } do
 					local id = (i + q) % 3 + 1
@@ -1222,49 +1018,22 @@ return function(Fx, part, lib)
 					local out = crest and (side * k + f * 0.75).Unit or side * k -- гребень в конце раздваивается наружу
 					local face = CFrame.fromMatrix(Vector3.zero, out, UP, out:Cross(UP))
 					local wob = rng:NextNumber(0, 6)
-					local glow = Light.line("glow", { bright = 1.4 })
-					local rim_ = { p = V(p.X, math.max(p.Y, feet.Y + math.min(0, s.far * d.Y * e.far)), p.Z) } -- край ямы: вместе с дном плита не проваливается
-					local held = SHUT - at -- стоят, пока открыт разлом, и рушатся вместе с ним
-					Forms.act(held + 0.75, { slab, rim, glow }, function(t)
+					Forms.act(held + 0.75, { slab, rim }, function(t)
 						local open = over(ss(0, 0.17, t))
 						local fall = ss(held, held + 0.6, t) ^ 2
 						local a = tall * open + 0.025 * math.sin(t * 60 + wob) * math.exp(-t * 6) + 0.55 * fall
-						local cf = CF(rim_.p + side * k * (R * 0.62 + 1.5 * open + 5 * fall) + V(0, -0.4 * open - 7 * fall, 0)) * face * ANG(0, 0, a)
-						if (eye() - cf * V(size.X * 0.5, 0, 0)).Magnitude < 9 then
+						local cf = CF(top + side * k * (R * 0.62 + 1.5 * open + 5 * fall) + V(0, -0.4 * open - 7 * fall, 0)) * face * ANG(0, 0, a)
+						if (eye() - cf * V(size.X * 0.5, 0, 0)).Magnitude < 10 then
 							cf = HIDE -- плита встала прямо у камеры: закрыла бы весь экран
 						end
 						Forms.put(slab, cf, size * (1 - 0.35 * fall))
-						Forms.put(rim, cf, V(size.X, size.Y, size.Z) * (1 - 0.35 * fall))
-						-- верхний край плиты горит, пока она стоит: по нему читается вся лестница страниц
-						local lit = 1 - ss(0.25, 0.9, t)
-						if lit > 0.01 and cf ~= HIDE then
-							local x = size.X * 0.93
-							Light.put(glow, cf * V(x, 0, -size.Z * 0.42), cf * V(x, 0, size.Z * 0.42), 1.5 * lit * open + 0.02, 1.5 * lit * open + 0.02, k > 0 and GOLD or ROSE, 0.15 + 0.85 * (1 - lit))
-						else
-							Light.off(glow)
-						end
+						Forms.put(rim, cf, size * (1 - 0.35 * fall))
 						Forms.fade(rim, ss(held, held + 0.5, t))
 					end)
-					-- за плитами уходит песчаный вал и летят камни
-					for _ = 1, LOW and 1 or 2 do
-						sand(p + side * k * wide * rng:NextNumber(0.7, 1.2) + f * rng:NextNumber(-0.6, 0.6) * step + V(0, rng:NextNumber(0.4, 2), 0), side * k * rng:NextNumber(10, 34) + f * rng:NextNumber(-7, 7) + V(0, rng:NextNumber(2, 11), 0), rng:NextNumber(1.1, 2.9), rng:NextNumber(0.6, 1.1), rng:NextNumber(0.04, 0.14))
-					end
 					if not LOW or i % 2 == 0 then
-						Forms.fling("cobble" .. rng:NextInteger(1, 3), p + side * k * 3, side * k * rng:NextNumber(12, 24) + V(0, rng:NextNumber(20, 38), 0), rng:NextNumber(0.8, 1.9), Swell.shade(e.color), { mat = e.mat, floor = p.Y + 0.2, life = 1.4 })
-						Forms.fling("flag" .. rng:NextInteger(1, 3), p + side * k * 2, side * k * rng:NextNumber(8, 16) + V(0, rng:NextNumber(24, 40), 0), V(2, 0.8, 1.7) * rng:NextNumber(0.6, 1.1), Swell.shade(e.color), { mat = e.mat, floor = p.Y + 0.2, life = 1.4 })
+						Forms.fling("cobble" .. rng:NextInteger(1, 3), p + side * k * 3, side * k * rng:NextNumber(14, 28) + V(0, rng:NextNumber(24, 44), 0), rng:NextNumber(1, 2.4), Swell.shade(e.color), { mat = e.mat, floor = p.Y + 0.2, life = 1.4 })
+						Forms.fling("flag" .. rng:NextInteger(1, 3), p + side * k * 2, side * k * rng:NextNumber(10, 20) + V(0, rng:NextNumber(28, 46), 0), V(2.6, 1, 2.2) * rng:NextNumber(0.6, 1.1), Swell.shade(e.color), { mat = e.mat, floor = p.Y + 0.2, life = 1.4 })
 					end
-				end
-				local seam = Light.line("glow", { bright = 1.7 })
-				Forms.act(SHUT - at + 0.5, { seam }, function(t)
-					local k = over(ss(0, 0.16, t)) * (1 - ss(SHUT - at, SHUT - at + 0.45, t))
-					Light.put(seam, e.base.p - f * step * 0.75 + V(0, 0.5, 0), e.base.p + f * step * 0.75 + V(0, 0.5, 0), 15 * k + 0.05, 15 * k + 0.05, i % 2 == 0 and ROSE or GOLD, 0.15 + 0.3 * ss(0.3, 1, t))
-				end)
-				-- в каждую вторую пару бьёт молния из разлома
-				if i % 2 == 0 then
-					Dusk.bolt(root + way * L * rng:NextNumber(0.3, 0.7), e.base.p, { w = 0.6, life = 0.24 })
-				end
-				if i % 4 == 0 then
-					Light.ripple(across(p + V(0, 2.5, 0), f), 2.5, R * (1.5 + 0.5 * e.far), 0.5, i % 8 == 0 and CREAM or GOLD, 0.4)
 				end
 				Fx.addShake(0.3, p)
 			end)
@@ -1272,84 +1041,82 @@ return function(Fx, part, lib)
 		when(T, function()
 			Fx.heroSound(heroId, "h4", spine(0.4))
 			boom(spine(0.35), 1.7, focus, 0.05)
-			roll(spine(steep and 0.4 or 0.6), rig, { rows = 5, high = 6, speed = 58, life = 0.95 })
-			if steep then
-				Swell.rays(feet + f * 3, few(12), 4, 16, 0.5, GOLD)
-			end
+			roll(spine(steep and 0.4 or 0.6), rig, { rows = 5, high = 7, speed = 58, life = 0.95 })
 		end)
-		-- земля раскрылась до конца: пол вырывает плитами, и их тянет к разлому. Висят, пока он открыт
+		Swell.lamp(SHUT + 0.5, 60, GOLD, function(t)
+			return core + V(0, 12, 0) - back * 6, Fx.lux(2.2 * ss(T, T + 0.1, t) * (1 - ss(SHUT + 0.1, SHUT + 0.45, t)))
+		end)
+		-- СТОЛБ: всё пламя сходится сюда, он растёт выше экрана, небо над ним закручивается, камни уносит по спирали
 		when(T + RUN, function()
 			local left = SHUT - T - RUN
-			Dusk.tiles(low, wideWeb, { turn = turn, lift = steep and 6 or 13, hang = left - 0.3, run = 0.14, out = 4, pull = not steep and heart or nil, lens = steep and 0.9 or 0.5, hero = steep and feet or nil, blast = 55 })
-			-- камни и пыль со всей ямы летят в него всё быстрее
-			for i = 1, few(26) do
+			Ember.gush(core - V(0, 2, 0), W * (steep and 0.34 or 0.5), math.max(30, seen * 1.75), { life = left + 0.1, pull = function(t)
+				return (0.3 + 0.7 * ss(0, left - 0.24, t)) * (1 - 0.9 * ss(left - 0.17, left - 0.03, t)) -- разросся и перед самым взрывом сжался в нить
+			end })
+			Ember.halo(core + V(0, seen * 0.66, 0), W * (steep and 0.9 or 1.45), { life = left })
+			Dusk.tiles(low, wideWeb, { turn = turn, lift = steep and 6 or 15, hang = left - 0.3, run = 0.14, out = 4, pull = not steep and core + V(0, 9, 0) or nil, lens = steep and 0.9 or 0.5, hero = steep and feet or nil, blast = 55 })
+			for i = 1, few(24) do
 				local h = hold((i % 3 == 0 and "flag" or "cobble") .. i % 3 + 1, Swell.shade(spots[i % N + 1].color), spots[i % N + 1].mat)
-				local from_ = spine(rng:NextNumber(0.1, 1)) + side * rng:NextNumber(-1, 1) * R * 1.1
-				local to_ = root + way * L * rng:NextNumber(0.25, 0.75)
-				local late, z, bend = rng:NextNumber(0, 0.45), rng:NextNumber(0.8, 2.2), rng:NextNumber(-7, 7)
+				local a, r = i * 2.4, W * rng:NextNumber(0.7, 1.5)
+				local late, z = rng:NextNumber(0, 0.3), rng:NextNumber(1, 2.8)
 				Forms.act(left, { h }, function(t)
 					local u = math.clamp((t - late) / (left - late), 0, 1)
-					local p = from_:Lerp(to_, u ^ 2.2) + right * bend * math.sin(u * PI) + V(0, 3 * math.sin(u * PI), 0)
-					local size = z * ss(0, 0.12, u) * (1 - ss(0.82, 1, u)) + 0.001
-					Forms.put(h, (eye() - p).Magnitude < 8 and HIDE or CF(p) * ANG(i + t * 5, i * 2, t * 4), V(1.1, 0.7, 1) * size)
+					local o = round(a + 3.4 * u ^ 1.4) * r * (1 - 0.72 * u)
+					local p = core + o + V(0, seen * 0.85 * u ^ 1.6, 0)
+					local size = z * ss(0, 0.12, u) * (1 - ss(0.85, 1, u)) + 0.001
+					Forms.put(h, (eye() - p).Magnitude < 9 and HIDE or CF(p) * ANG(i + t * 5, i * 2, t * 4), V(1.1, 0.7, 1) * size)
 				end)
 			end
+			Dusk.arcs(left - 0.1, 3, function()
+				local o = round(rng:NextNumber(0, TAU)) * W * rng:NextNumber(0.5, 1.2)
+				return core + V(0, seen * rng:NextNumber(0.4, 0.9), 0), o:Dot(back) > -4 and core + o or nil
+			end, { gap = 0.1, w = 0.5 })
 			if focus then
 				Cine.punch(3)
 			end
 		end)
-		-- РАЗЛОМ ЗАХЛОПНУЛСЯ: герой вырвал меч из земли, и всё, что в нём было, вышло одним взрывом
+		-- ВЗРЫВ: герой вырвал меч, нить расцвела огромной розой, валы пыли, света и блоков расходятся по всей делянке
 		when(SHUT, function()
-			local last = shapes[#shapes]
-			local W = last.r
-			local p = steep and feet + back * 11 + V(0, 10, 0) or V(last.a.X, math.max(last.a.Y, feet.Y + math.min(0, d.Y * far * 0.4)), last.a.Z) + V(0, 6, 0)
-			local g = steep and low or ground(p)
-			local rim_ = V(g.X, math.max(g.Y, p.Y - 7), g.Z) -- край ямы
 			local color, mat = spots[N].color, spots[N].mat
 			if focus and rig and alive(rig) then
-				Cine.frames(Dusk.who(rig), { { sec = 0.08, paper = "black" } }, p, feet)
+				Cine.frames(Dusk.who(rig), { { sec = 0.07, paper = "black" } }, core + V(0, 8, 0), feet)
 			end
-			-- огромный разрез от края до края и поперёк него второй, из точки лезут шипы
-			for i = 1, 2 do
-				local body, rim = hold("dusktear" .. i, Dusk.VOID, NEON), hold("dusktearrim" .. i, i == 1 and CREAM or GOLD, NEON)
-				local lay = i == 1 and (right * 0.97 + UP * 0.22).Unit or (UP * 0.9 - right * 0.45).Unit
-				Forms.act(0.75, { body, rim }, function(t, q)
-					local go = 1 - (1 - math.min(1, t / 0.08)) ^ 3
-					gash(body, rim, p + back * i, lay, -back, W * (i == 1 and 5 or 2.9) * go + 0.01, 0.04 + 0.7 * over(ss(0, 0.12, t)) * (1 - ss(0.45, 0.98, q) ^ 1.3))
-				end, 0.05 * (i - 1))
+			Ember.bloom(CF(core) * Ember.toward(core, 0.35), W * (steep and 0.95 or 1.4), { life = 1.05 })
+			Ember.gush(core, W * 0.34, seen * 1.5, { life = 0.62 })
+			-- следом вокруг взрыва по кругу вырываются столбы: бой виден через всю делянку
+			local pillars = LOW and 4 or 8
+			for i = 1, pillars do
+				local o = round(i / pillars * TAU + turn)
+				if o:Dot(back) > (steep and 0.2 or -0.55) then
+					local far2 = W * rng:NextNumber(1.15, 1.6)
+					Ember.gush(core + o * far2 - V(0, 1.5, 0), rng:NextNumber(5, 7), rng:NextNumber(18, 30), { life = 0.62, wait = 0.1 + 0.025 * i, thin = i % 2 == 0 })
+				end
 			end
-			Dusk.spark(p, 34, 0.55)
-			Dusk.thorns(p + back * 2, W * (steep and 1.1 or 1.5), { life = 0.6, wait = 0.04 })
-			glass(CFrame.lookAt(p + back * 2, eye()) * ANG(-PI / 2, 0, 0), W * 1.7, { life = 1, snap = 0.22, panes = 18, push = back * -20 + V(0, -3, 0), tint = ROSE })
-			Light.flare(p, 26, GOLD, 0.34)
-			-- по всей делянке катится вал, за ним кольца света и пыль
-			roll(rim_, rig, { rows = 6, high = 9, speed = 62, life = 1.15 })
+			Light.flare(core + V(0, 8, 0), 30, GOLD, 0.36)
+			roll(core, rig, { rows = 6, high = 10, speed = 64, life = 1.15 })
+			Ember.dust(core, W * 0.7, W * 2.6, 11, { life = 1.25 })
+			Ember.dust(core, W * 0.4, W * 1.7, 7, { life = 1, wait = 0.12 })
 			for i = 1, 3 do
-				Light.ripple(CF(rim_ + V(0, 0.5, 0)), 4, W * (1.6 + 0.9 * i), 0.55 + 0.2 * i, i == 2 and CREAM or i == 1 and GOLD or ROSE, 0.9, { wait = 0.06 * (i - 1) })
+				Light.ripple(CF(core + V(0, 0.5, 0)), 4, W * (1.6 + 0.9 * i), 0.55 + 0.2 * i, i == 2 and CREAM or i == 1 and GOLD or ROSE, 0.9, { wait = 0.06 * (i - 1) })
 			end
-			for i = 1, LOW and 4 or 7 do
-				local o = round(i / 7 * TAU + turn) * W * rng:NextNumber(0.8, 1.5)
-				Dusk.bolt(p, ground(rim_ + o + V(0, 3, 0)), { w = 0.7, life = 0.36, wait = 0.025 * i })
+			Swell.rocks(core + V(0, 1, 0), color, mat, { n = few(26), r = W * 0.7, speed = 60, size = 3.6, slab = 0.4, open = true })
+			for i = 1, few(9) do -- полосы пыли и огня уходят в небо
+				local o = round(i / few(9) * TAU + turn)
+				if o:Dot(back) > -0.4 then
+					Ember.wisp(core + o * W * 0.5 + V(0, 3, 0), o * rng:NextNumber(26, 44) + V(0, rng:NextNumber(24, 40), 0), 5, 1, 0.02 * i)
+				end
 			end
-			Swell.rocks(rim_ + V(0, 1, 0), color, mat, { n = few(26), r = W * 0.8, speed = 56, size = 3, slab = 0.4, open = true })
-			Swell.rays(rim_, few(14), W * 0.8, 26, 0.8, GOLD)
-			for i = 1, few(11) do
-				local o = round(i / few(11) * TAU)
-				local near = o:Dot(flatDir(eye() - rim_)) > 0.5
-				sand(rim_ + o * W * 0.6 + V(0, 1.5, 0), o * rng:NextNumber(34, 50) + V(0, 5, 0), near and 1.2 or 4, 0.75, 0.02 * (i % 4))
+			for i = 1, few(24) do
+				grit(core + V(0, 8, 0), (rng:NextUnitVector() + back * 0.3 + UP * 0.5) * rng:NextNumber(40, 90), rng:NextNumber(0.5, 0.9), rng:NextNumber(0.4, 0.8), true)
 			end
-			for i = 1, few(22) do
-				grit(p, (rng:NextUnitVector() - back * 0.3 + UP * 0.4) * rng:NextNumber(40, 90), rng:NextNumber(0.5, 0.9), rng:NextNumber(0.4, 0.8), true)
-			end
-			Fx.heroSound(heroId, "h1", p)
-			boom(p, 2.6, focus, 0.07)
-			-- тихий хвост: сверху ещё секунду сыплется песок
+			Fx.heroSound(heroId, "h1", core)
+			boom(core, 2.8, focus, 0.07)
+			-- тихий хвост: сверху ещё секунду сыплются угли
 			for i = 1, few(16) do
 				when(0.3 + 0.05 * i, function()
 					local u = rng:NextNumber(0.05, 1)
-					local at = spine(u) + side * rng:NextNumber(-10, 10) + V(0, rng:NextNumber(11, 18), 0)
+					local at = spine(u) + side * rng:NextNumber(-14, 14) + V(0, rng:NextNumber(11, 20), 0)
 					if (eye() - at).Magnitude > 9 then
-						grit(at, V(rng:NextNumber(-2, 2), -4, rng:NextNumber(-2, 2)), rng:NextNumber(0.3, 0.6), 0.9, i % 3 == 0)
+						grit(at, V(rng:NextNumber(-2, 2), -4, rng:NextNumber(-2, 2)), rng:NextNumber(0.3, 0.6), 0.9, i % 3 ~= 0)
 					end
 				end)
 			end
