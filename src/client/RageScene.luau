@@ -27,7 +27,7 @@ return function(Fx, part, FLOOR)
 	end
 	-- вспышки: взрыв силы и удар. Белым экран не заливаем: видно, что происходит
 	function D.white(t)
-		return math.max(0.42 * math.exp(-math.max(0, t - T.burst) * 14) * (t >= T.burst and 1 or 0), 0.6 * math.exp(-math.max(0, t - T.hit) * 13) * (t >= T.hit and 1 or 0))
+		return math.max(0.36 * math.exp(-math.max(0, t - T.burst) * 14) * (t >= T.burst and 1 or 0), 0.5 * math.exp(-math.max(0, t - T.hit) * 13) * (t >= T.hit and 1 or 0))
 	end
 	function D.prepare()
 		Fx.Rage.prepare()
@@ -154,13 +154,13 @@ return function(Fx, part, FLOOR)
 			end },
 			{ T.lift, function() Fx.heroSound(id, "lift5", FLOOR) end },
 			{ T.coil, function() Fx.heroSound(id, "coil5", FLOOR) end },
-			{ T.hit - 0.13, function() Fx.Rage.arc(n.rig, 0.42) end },
+			{ T.hit - 0.09, function() Fx.Rage.arc(n.rig, 0.4) end },
 			{ T.hit, function()
 				local tip = n.wake.blade(0.9) or FLOOR
 				local g = V(tip.X, FLOOR.Y, tip.Z)
 				n.at = g
 				n.rig.gust = 2
-				Fx.Rage.strike(g, 15, { color = EARTH:Lerp(Color3.new(), 0.35), high = 120, dust = hex("5E5557") })
+				Fx.Rage.strike(g, 13, { color = EARTH:Lerp(Color3.new(), 0.35), high = 120, dust = hex("5E5557") })
 				Fx.heroSound(id, "h5", g)
 				Cine.quake(1.6, 1)
 				Fx.fadeLoop(n.loop or {}, 0.7)
@@ -199,6 +199,7 @@ return function(Fx, part, FLOOR)
 		Cine.dawn()
 	end
 	D.dance = "reckon"
+	D.glare = hex("FF9C92") -- вспышка тёплая, а не серая
 	D.out = Color3.new() -- сцена уходит в чёрное, а не в белое
 
 	function D.step(n, t, _, dt)
@@ -226,7 +227,7 @@ return function(Fx, part, FLOOR)
 			c.a += c.go * dt
 			c.hot *= math.exp(-2.6 * dt)
 			local p = FLOOR + V(cos(c.a) * c.far, c.y, sin(c.a) * c.far)
-			local red = math.min(1, c.hot + 0.16 * power + 0.35 * blast)
+			local red = math.min(1, c.hot + 0.36 * power + 0.4 * blast)
 			Light.putCard(c.h, CFrame.lookAt(p, V(cam.X, p.Y - 20, cam.Z)), c.w, c.tall, c.tone:Lerp(hex("A01C28"), red), 0.42, 1)
 		end
 		-- ИСКРЫ в воздухе: медленно плывут всю сцену, чем больше силы, тем их больше
@@ -264,9 +265,9 @@ return function(Fx, part, FLOOR)
 		{ 8.25, 6.2, -24, 3.1, -0.1, 4.95, 0, 50, -0.03 },
 		{ 8.55, 7.6, -36, 2.7, 0, 4.4, -0.2, 50, -0.01 },
 		{ 8.85, 12.5, -50, 2.2, 0, 3.6, -1, 53, 0.01 },
-		{ 9.05, 17.5, -55, 2.1, 0, 3.4, -2.6, 57, 0 },
-		{ 9.35, 22.5, -56, 2.9, 0, 4.4, -3.2, 58, 0 },
-		{ 10, 25.5, -58, 4.0, 0, 4.6, -3.2, 56, 0 },
+		{ 9.05, 15.5, -55, 1.9, 0, 3.4, -2.8, 57, 0 },
+		{ 9.35, 18.5, -56, 2.5, 0, 4.3, -3.4, 58, 0 },
+		{ 10, 21, -58, 3.4, 0, 4.5, -3.4, 56, 0 },
 	}
 	-- гладкая кривая через все точки без перелёта: скорость камеры нигде не рвётся
 	local function smooth(rows, col, x)
