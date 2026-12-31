@@ -241,11 +241,13 @@ Fx.Quake = Quake
 local Toll = require(script.Parent.Toll)(Fx, part, Tide.lib) -- меч Tolm
 local Rime = require(script.Parent.Rime)(Fx, Tide.lib) -- лёд Neva
 local Ruin = require(script.Parent.Ruin)(Fx, Tide.lib) -- меч Korrag
+local Rage = require(script.Parent.Rage)(Fx, part, Tide.lib) -- его пробуждение (G)
+Fx.Rage = Rage
 Fx.Fort = require(script.Parent.Fort) -- крепость мирового босса: огни, знамёна, море вокруг
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
 Fx.Wills = require(script.Parent.WillFx)(Fx, part) -- три воли: Iron, Seer's, King's
 Fx.Avatar = require(script.Parent.Avatar)()
-local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll, rime = Rime, ruin = Ruin }
+local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll, rime = Rime, ruin = Ruin, rage = Rage }
 Fx.Bonfire = Bonfire
 Fx.Magma = Magma
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
@@ -305,6 +307,7 @@ function Fx.step(dt)
 	Toll.step(dt)
 	Rime.step()
 	Ruin.step()
+	Rage.step()
 	Fx.Crimson.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]

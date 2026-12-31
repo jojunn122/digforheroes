@@ -125,10 +125,15 @@ Heroes.List = {
 	},
 	{ id = "Korrag", title = "Ruin Blade", world = 2, rarity = 2, element = "Stone",
 		look = { mesh = "KorragMesh", crew = "korrag", hair = "none", hc = "9C9DA2", skin = "C98F68", top = "5B4236", bot = "5B4236", acc = "F0B02A" },
-		skills = { { name = "Wall Breaker", kind = "breaker" }, { name = "Groundsplitter", kind = "sunder" }, { name = "Uproot", kind = "uproot" }, { name = "Warpath", kind = "warpath" } },
+		skills = { { name = "Wall Breaker", kind = "breaker" }, { name = "Groundsplitter", kind = "sunder" }, { name = "Uproot", kind = "uproot" }, { name = "Warpath", kind = "warpath" }, { name = "Red Reckoning", kind = "reckon", awake = true } },
 	},
 }
 
+-- пробуждение (awake, кнопка G) есть только у игрока: босс данжа бьёт обычными скиллами
+function Heroes.fight(hero)
+	local n = #hero.skills
+	return n > 0 and hero.skills[n].awake and n - 1 or n
+end
 Heroes.ById = {}
 for i, h in Heroes.List do
 	h.index = i

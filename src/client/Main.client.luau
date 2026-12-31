@@ -64,8 +64,8 @@ local rigs = {} -- [player] = { rig, hero }
 local downs = {} -- [UserId] = до какого времени выбитый в бою с мировым боссом ждёт помощи
 local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
-local cds = { 0, 0, 0, 0 }
-local cdLen = { 1, 1, 1, 1 }
+local cds = { 0, 0, 0, 0, 0 }
+local cdLen = { 1, 1, 1, 1, 1 }
 local lockUntil = 0 -- Molten Crawl и долгие удары (Shapes.Finale): пока идут, другие скиллы ждут (как на сервере)
 
 local function rootOf(p)
@@ -421,6 +421,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			Fx.Scene.skip()
 		else
 			skill(4)
+		end
+	elseif input.KeyCode == Enum.KeyCode.G or input.KeyCode == Enum.KeyCode.DPadDown then
+		-- пробуждение: пятая кнопка, есть не у всех
+		if Fx.Scene.active then
+			Fx.Scene.skip()
+		else
+			skill(5)
 		end
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true

@@ -95,7 +95,7 @@ do
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
 	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil, EFFECTS.FxDuskMight, EFFECTS.FxDuskRend = true, true, true, true, true
 	EFFECTS.FxRimeIce, EFFECTS.FxRimeCold, EFFECTS.FxRimeDome = true, true, true
-	EFFECTS.FxRuin, EFFECTS.FxRuinRock = true, true
+	EFFECTS.FxRuin, EFFECTS.FxRuinRock, EFFECTS.FxRage, EFFECTS.FxRageStone, EFFECTS.FxRageLand, EFFECTS.FxRageRing = true, true, true, true, true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
@@ -507,7 +507,11 @@ local function record()
 			elseif face == "Back" then a, b, c, d = V3.new(-x, y, z), V3.new(-x, -y, z), V3.new(x, -y, z), V3.new(x, y, z) end
 			local n = face == "Top" and cf.UpVector or face == "Front" and cf.LookVector or -cf.LookVector
 			if a and n:Dot(eye - cf.Position) > 0 then
-				quad(cf * a, cf * b, cf * c, cf * d, flip and 1 or 0, 0, flip and 0 or 1, 1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
+				-- один кадр из листа 1024 (клуб дыма) или вся картинка
+				local u0, v0, u1, v1 = flip and 1 or 0, 0, flip and 0 or 1, 1
+				local o, z2 = im.ImageRectOffset, im.ImageRectSize
+				if z2.X ~= 0 and math.abs(z2.X) < 512 then u0, v0, u1, v1 = o.X / 1024, o.Y / 1024, (o.X + z2.X) / 1024, (o.Y + z2.Y) / 1024 end
+				quad(cf * a, cf * b, cf * c, cf * d, u0, v0, u1, v1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
 			end
 		end
 	end

@@ -413,10 +413,28 @@ return function(Rig, tools)
 				local bend = (J["fore" .. side].Position - sh):Lerp(root.RightVector * x * 0.9 - root.UpVector * 0.7 - root.LookVector * 0.2, side == "L" and tw or 0)
 				local elbow, hand = reach(sh, at, ELBOW * s, (WRIST + GRIP) * s, bend)
 				local front = J["fore" .. side].LookVector:Lerp(root.LookVector * 0.6 + root.UpVector * 0.4 - root.RightVector * x * 0.4, side == "L" and tw or 0)
-				J["arm" .. side], J["fore" .. side] = boneAt(sh, elbow, front), boneAt(elbow, hand, front)
-				local fist = J["fore" .. side] * CF(0, -WRIST * s, 0)
+				-- вторая рука ложится на рукоять плавно: локоть переезжает в новое место, а не прыгает
+				local ease = math.min(1, tw / 0.3)
+				ease = ease * ease * (3 - 2 * ease)
+				J["arm" .. side], J["fore" .. side] = J["arm" .. side]:Lerp(boneAt(sh, elbow, front), ease), J["fore" .. side]:Lerp(boneAt(elbow, hand, front), ease)
+				local fist = (J["fist" .. side].Rotation + (J["fore" .. side] * CF(0, -WRIST * s, 0)).Position):Lerp(J["fore" .. side] * CF(0, -WRIST * s, 0), ease)
 				J["fist" .. side] = fist:Lerp(gripAt(fist.Position, dir, J["fore" .. side]), tw)
 			end
+		end
+		-- keys.steady: кисть с оружием не прокручивается рывком, когда клинок проходит вдоль предплечья. Отстаёт на четыре сотых секунды
+		if d and d.keys.steady then
+			for _, side in { "L", "R" } do
+				local now = root.Rotation:Inverse() * J["fist" .. side].Rotation
+				local was = self.palms and self.palms[side]
+				if was then
+					now = was:Lerp(now, 1 - math.exp(-24 * dt))
+				end
+				self.palms = self.palms or {}
+				self.palms[side] = now
+				J["fist" .. side] = CF(J["fist" .. side].Position) * root.Rotation * now
+			end
+		else
+			self.palms = nil
 		end
 		-- G: где вещи на самом деле. У модели это её суставы, у скина игрока настоящие кисти, корпус и голова
 		local G = J

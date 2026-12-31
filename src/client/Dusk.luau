@@ -193,10 +193,11 @@ return function(Fx, lib, Swell, ink) -- ink: { светлый, основной,
 		end, o.wait)
 		return base
 	end
-	-- ПОЛ РАСХОДИТСЯ ПЛИТАМИ ровно по той же сети (те же g, r, turn). o: lift (высота), hang (сколько висят), out (как далеко уносит), wait, lens (0..1: насколько плиты со стороны камеры ниже), pull (точка, куда их тянет), hero (где герой: над ним плит нет), blast (отвисели и разлетаются: скорость наружу)
+	-- ПОЛ РАСХОДИТСЯ ПЛИТАМИ ровно по той же сети (те же g, r, turn). o: color, lift (высота), hang (сколько висят), out (как далеко уносит), wait, lens (0..1: насколько плиты со стороны камеры ниже), pull (точка, куда их тянет), hero (где герой: над ним плит нет), blast (отвисели и разлетаются: скорость наружу)
 	function D.tiles(g, r, o)
 		local base = { p = g } -- плиты уже в воздухе: вместе с дном ямы они не проваливаются
 		local color, mat = kit.stuff(g)
+		color = o.color or color
 		local lift, hang = o.lift or 5, o.hang or 0.3
 		local list, info = {}, {}
 		local spin = ANG(0, o.turn or 0, 0)

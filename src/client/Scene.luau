@@ -19,6 +19,7 @@ return function(Fx, part)
 	local DIRECTORS = {
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
 		moonfall = require(script.Parent.SelkaScene)(Fx, part, FLOOR),
+		reckon = require(script.Parent.RageScene)(Fx, part, FLOOR),
 		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
 	}
 	local gui
@@ -270,7 +271,7 @@ return function(Fx, part)
 		end
 		local white = math.max(1 - ss(0, 0.12, t), D.white(t, w), ss(stop - 0.16, stop, t))
 		gui.white.BackgroundTransparency = 1 - white
-		gui.white.BackgroundColor3 = t < 0.3 and D.from or PALE
+		gui.white.BackgroundColor3 = t < 0.3 and D.from or D.out and t > stop - 0.17 and D.out or PALE
 		-- название влетает большим и вбивается на место
 		local a, z = D.titleAt(w)
 		local on = t > a and t < z
@@ -310,5 +311,6 @@ return function(Fx, part)
 		end
 	end
 	Scene.FLOOR = FLOOR
+	Scene.directors = DIRECTORS -- для tools/model/reckon.py: оттуда берут камеру
 	return Scene
 end

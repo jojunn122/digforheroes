@@ -23,6 +23,10 @@ KITS.FxRimeIce = require(Shared.FxRimeIceMesh)
 KITS.FxRimeDome = require(Shared.FxRimeDomeMesh)
 KITS.FxRuin = require(Shared.FxRuinMesh)
 KITS.FxRuinRock = require(Shared.FxRuinRockMesh)
+KITS.FxRage = require(Shared.FxRageMesh)
+KITS.FxRageRing = require(Shared.FxRageRingMesh)
+KITS.FxRageStone = require(Shared.FxRageStoneMesh)
+KITS.FxRageLand = require(Shared.FxRageLandMesh)
 KITS.FxRimeCold = require(Shared.FxRimeColdMesh)
 local BONES = {}
 for _, data in KITS do

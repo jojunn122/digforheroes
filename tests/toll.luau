@@ -109,7 +109,7 @@ else
 			Fx.blade(rig, sk.kind, shapes, wind, WHO, "w" .. i, true)
 			E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, WHO, "s" .. i, true)
 			if sk.kind == "answer" then E.task.delay(wind + 0.3, function() Fx.Toll.guarded(rig, V3.new(0, 1000, -20)) end) end
-			for _ = 1, 70 do pose(); E.step(0.05); most = math.max(most, seen() - before) end
+			for _ = 1, sk.kind == "reckon" and 215 or 70 do pose(); E.step(0.05); most = math.max(most, seen() - before) end
 			run(4)
 			check(string.format("%s to %d,%d: at most %d parts, %d left", sk.kind, to.Y, to.Z, most, seen() - before), most > 8 and most <= top and seen() - before <= 0)
 			rig:destroy(); run(0.1)

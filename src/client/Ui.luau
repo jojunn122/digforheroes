@@ -273,7 +273,7 @@ local boostAt = 0 -- когда пришло состояние: от него �
 -- Снизу: скиллы
 local bar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -170, 1, -16) or UDim2.new(0.5, 0, 1, -16), Size = off(touch and 330 or 440, 96) })
 local skillBtns = {}
-local KEYS = { "Q", "E", "R", "F" }
+local KEYS = { "Q", "E", "R", "F", "G" }
 local function skillButton(i, x)
 	local b = button(bar, "", P.card, off(x, 0), off(104, 96), 18, function()
 		Ui.onSkill(i)
@@ -292,6 +292,11 @@ skillButton(1, 0)
 skillButton(2, 112)
 skillButton(3, 224)
 skillButton(4, 336)
+skillButton(5, 448) -- пробуждение
+if touch then
+	local fifth = skillBtns[5].b
+	fifth.Position = off(0, -104) -- на телефоне в ряд не влезет: стоит над первой
+end
 -- ЗНАЧОК ПАССИВКИ слева от скиллов: картинка именной реликвии и её счёт. Виден, только если реликвия выкована
 local charm = make("Frame", { Parent = bar, Position = off(-84, 12), Size = off(74, 84), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1, Visible = false }, { corner(14) })
 local charmStroke = stroke(3, nil, true)
@@ -380,8 +385,8 @@ local function layoutBar(n)
 		return
 	end
 	barN = n
-	local x = n * 112
-	skillBtns[3].b.Visible, skillBtns[4].b.Visible = n > 2, n > 3
+	local x = (touch and math.min(n, 4) or n) * 112
+	skillBtns[3].b.Visible, skillBtns[4].b.Visible, skillBtns[5].b.Visible = n > 2, n > 3, n > 4
 	bar.Size = off(x + (touch and 106 or 216), 96)
 	autoBtn.Position = off(x, 0)
 	upBtn.Position = touch and off(x, -84) or off(x + 106, 0)
@@ -634,6 +639,11 @@ local function drawHeroInfo()
 	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
 	for i, sk in h.skills do
 		if #h.skills > 3 then
+			if #h.skills > 4 then
+				-- пять: два столбца, пробуждение отдельной строкой
+				label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, 13, off(12 + (i - 1) % 2 * 160, 176 + (i - 1) // 2 * 19), off(i == 5 and 310 or 158, 18), i == 5 and hex("FF6A72") or P.text)
+				continue
+			end
 			-- четыре скилла: два столбца по два
 			label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, 14, off(12 + (i - 1) % 2 * 160, i > 2 and 210 or 186), off(158, 20), P.text)
 			continue

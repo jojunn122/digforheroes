@@ -18,7 +18,7 @@ for _ = 1, 60 do E.step(0.05) end
 E.floorY = 1000
 local bad = 0
 local TWIST, SPEED, HOLD, SNAP = 35, 4, 0.06, 80
-local SCENES = { forge = true, moonfall = true, tsunami = true } -- катсцены не переделывались
+local SCENES = { forge = true, moonfall = true, tsunami = true, reckon = true } -- катсцены не переделывались
 local JOINTS = { "torso", "head", "armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR" }
 local DT = 1 / 60
 local poses = {}

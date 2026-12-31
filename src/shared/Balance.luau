@@ -40,6 +40,7 @@ B.HeroSkills = {
 		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 20, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
 		{ radius = 17, len = 52, waveM = 0.55, mult = 21, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
 		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 40, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
+		{ radius = 31, len = 26, lastM = 4, cap = 0.9, mult = 78, cd = 90 }, -- Red Reckoning (G), катсцена 10 секунд. radius: последняя волна, lastM: доля самого удара против одной волны
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
@@ -132,7 +133,7 @@ B.MoonSafe = 2.2
 B.TremorSafe = 0.2
 B.TsunamiSafe = 2.4
 -- сколько секунд после последнего удара герой неуязвим (для скиллов из SkillShapes.Finale)
-B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe }
+B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe, reckon = 1.1 }
 -- катсцена длиннее удара: столько секунд после последнего удара герой неуязвим, пока она идёт. Пропустил её: остаётся SafeAfter
 B.SceneSafe = { moonfall = 10.8 }
 

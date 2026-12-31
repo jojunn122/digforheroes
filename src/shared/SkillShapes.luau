@@ -12,7 +12,7 @@ S.Anim = { cannon = "rubber", stomp = "rubber", crescent = "gale", cross = "gale
 	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
 	toll = "toll", breath = "toll", answer = "toll", valley = "toll",
 	rime = "rime", pillar = "rime", waltz = "rime", whiteout = "rime",
-	breaker = "ruin", sunder = "ruin", uproot = "ruin", warpath = "ruin" }
+	breaker = "ruin", sunder = "ruin", uproot = "ruin", warpath = "ruin", reckon = "rage" }
 -- бьют вокруг героя, целиться не нужно (на телефоне срабатывают с первого нажатия). Carnival Cyclone и Molten Crawl едут к прицелу, поэтому их тут нет
 S.Around = { spikes = true, wail = true, skyfall = true, maelstrom = true, tremor = true, answer = true, waltz = true, whiteout = true }
 local LATE = 0.3 -- lunge: щелчок трости через столько после рывка
@@ -551,6 +551,15 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		local wide = radius * (o.last or 1.4)
 		table.insert(out, { a = origin + d * (far * 0.6) - Vector3.new(0, wide * 0.3, 0), r = wide, t = S.PathEnd, m = big / (3 + big), d = d, far = far, last = true })
+	elseif kind == "reckon" then
+		-- ПРОБУЖДЕНИЕ: удар мечом в землю, потом её рвёт ещё дважды, каждый раз шире
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local at = origin + d * math.min((target - origin).Magnitude, len or 26) - Vector3.new(0, radius * 0.2, 0)
+		local big = o.lastM or 4
+		table.insert(out, { a = at, r = radius * 0.7, t = S.RageHit, m = big / (big + 2), d = d, rage = 1 })
+		table.insert(out, { a = at, r = radius * 0.86, t = S.RageHit + S.RageGap, m = 1 / (big + 2), d = d, rage = 2 })
+		table.insert(out, { a = at, r = radius, t = S.RageHit + S.RageGap * 2, m = 1 / (big + 2), d = d, rage = 3 })
 	elseif kind == "rime" then
 		-- заряд холода летит с острия меча по линии и раскрывается ледяным куполом
 		local d = target - origin
@@ -703,11 +712,15 @@ S.PillarUp, S.PillarBreak = 0.26, 1.0
 S.WaltzBreak = 0.8
 S.SnowRing, S.SnowBreak = { 0.08, 0.34, 0.6 }, 1.65
 -- ВРЕМЯ СКИЛЛОВ KORRAG (после замаха). Он тяжёлый: сначала вес, потом удар, потом земля догоняет
-S.RuinWind = { breaker = 0.6, sunder = 0.9, uproot = 0.95, warpath = 1.15 }
+S.RuinWind = { breaker = 0.6, sunder = 0.9, uproot = 0.95, warpath = 1.15, reckon = 1 }
 S.BreakHit = 0.24 -- за сколько добегает до удара плечом
 S.ToothGap = 0.075 -- каменные зубы лезут друг за другом
 S.WaveGap = 0.14 -- волна земли летит дальше
 S.PathRow, S.PathEnd = { 0.55, 0.85, 1.15 }, 1.75 -- три взмаха и добивание
+-- ПРОБУЖДЕНИЕ KORRAG (G), ролик владельца: 10 секунд, 240 кадров по 24. Секунды от нажатия, кадр ролика это секунда * 24
+S.Rage = { eye = 0.9, roar = 1.5, burst = 2.05, shape = 2.5, armor = 2.75, proud = 3.35, lift = 5, held = 6.6, coil = 8.35, hit = 9, all = 10 }
+S.RageHit = S.Rage.hit - S.RuinWind.reckon -- то же после замаха: столько считает сервер
+S.RageGap = 0.14 -- земля рвётся дальше
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара
@@ -856,7 +869,7 @@ function S.tsuSway(T)
 	return k * math.sin(u * 2.7), k * 0.6 * math.sin(u * 2.1 + 1)
 end
 -- когда случается последний удар долгого скилла (секунды после замаха): до этого герой стоит и неуязвим
-S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = S.StompAt[3], tsunami = S.TsuHit }
+S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = S.StompAt[3], tsunami = S.TsuHit, reckon = S.RageHit + S.RageGap * 2 }
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns
 
 -- ВРЕМЯ СКИЛЛОВ BRAMBLE (секунды после замаха)
