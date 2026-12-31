@@ -15,7 +15,7 @@ return function(Fx, part, lib)
 	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell) -- молнии, сеть трещин, плиты, искра
 	local Scar = require(script.Parent.Scarlet)(Fx, lib, Swell, Dusk) -- взмахи, купол, вихрь, ударная волна, пыль
 	local ground, flatDir, alive, lie = lib.ground, lib.flatDir, lib.alive, lib.lie
-	local hold, when, ss, over = Swell.hold, Swell.when, Forms.ss, Forms.over
+	local hold, when, roll, ss, over = Swell.hold, Swell.when, Swell.roll, Forms.ss, Forms.over
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
@@ -118,21 +118,6 @@ return function(Fx, part, lib)
 				Forms.put(h, CF(p) * ANG(e.w.X * (0.6 * t + 7 * u), e.w.Y * 6, e.w.Z * (0.8 * t + 6 * u)), V(1.15, 0.55, 1) * z)
 			end
 		end)
-	end
-	-- ВОЛНА ПО НАСТОЯЩИМ БЛОКАМ: катится от места удара, блоки встают и ложатся. rows: на сколько блоков, high: высота в студах
-	local function roll(g, rig, o)
-		local lens = flatDir(eye() - g)
-		local high, speed = o.high or 5, o.speed or 46
-		Swell.run({
-			at = g, rows = LOW and math.max(2, o.rows - 1) or o.rows, life = o.life or 0.95, rig = rig, tall = high * 1.6, calm = 1.4, deep = 44, quick = true, clear = true, pale = 0.35, rim = 0.4,
-			move = function(col, t)
-				local x = col.far - speed * t
-				local w = x > 0 and 4 or 8
-				local low = 1 - 0.85 * ss(0.1, 0.8, col.out:Dot(lens))
-				local y = high * (0.75 + 0.5 * col.n) * math.exp(-(x / w) ^ 2) * low * (1 - 0.45 * ss(0, (o.rows + 0.5) * 6, col.far)) * (1 - ss(0.75, 1, t / (o.life or 0.95)))
-				return y, -0.05 * y * (x > 0 and 1 or -0.6)
-			end,
-		})
 	end
 	-- ТОПНУЛ посреди замаха: пол просел, песок сдуло кольцом
 	local function stomp(c, at, focus)

@@ -10,9 +10,10 @@ S.Anim = { cannon = "rubber", stomp = "rubber", crescent = "gale", cross = "gale
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
 	needles = "tide", shoal = "tide", leaden = "tide", moonfall = "tide",
 	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
-	toll = "toll", breath = "toll", answer = "toll", valley = "toll" }
+	toll = "toll", breath = "toll", answer = "toll", valley = "toll",
+	rime = "rime", pillar = "rime", waltz = "rime", whiteout = "rime" }
 -- бьют вокруг героя, целиться не нужно (на телефоне срабатывают с первого нажатия). Carnival Cyclone и Molten Crawl едут к прицелу, поэтому их тут нет
-S.Around = { spikes = true, wail = true, skyfall = true, maelstrom = true, tremor = true, answer = true }
+S.Around = { spikes = true, wail = true, skyfall = true, maelstrom = true, tremor = true, answer = true, waltz = true, whiteout = true }
 local LATE = 0.3 -- lunge: щелчок трости через столько после рывка
 
 local function flat(v)
@@ -512,6 +513,35 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local deep = radius * (o.push or 1.4)
 		local mid = level and origin:Lerp(top, 0.5) or top
 		table.insert(out, { a = mid - Vector3.new(0, deep * (level and 0.4 or 0.3), 0), top = mid, r = deep, t = S.ValleyPush, m = push / sum, d = d, far = far, push = true })
+	elseif kind == "rime" then
+		-- заряд холода летит с острия меча по линии и раскрывается ледяным куполом
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local far = math.clamp((target - origin).Magnitude * 1.12, 14, len or 40)
+		local n, big, fly = 3, o.tollM or 4, far / S.RimeSpeed
+		for i = 1, n do
+			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = radius, t = fly * i / n, m = 1 / (n + big), d = d, far = far })
+		end
+		table.insert(out, { a = origin + d * far, r = o.boom or radius * 2, t = fly + 0.04, m = big / (n + big), boom = true, d = d, far = far })
+	elseif kind == "pillar" then
+		-- круг на земле у цели, из него встаёт столб льда, потом столб лопается
+		local d = target - origin
+		local far = len or 34
+		local c = d.Magnitude > far and origin + d.Unit * far or target
+		table.insert(out, { a = c, b = c - Vector3.new(0, radius * 0.7, 0), r = radius, t = S.PillarUp, m = 0.55, from = origin })
+		table.insert(out, { a = c - Vector3.new(0, radius * 0.4, 0), r = radius * 1.3, t = S.PillarBreak, m = 0.45, broke = true })
+	elseif kind == "waltz" then
+		-- вонзила меч: вокруг раскрылся ледяной цветок, потом он лопнул
+		local c = origin - Vector3.new(0, 2.5, 0)
+		table.insert(out, { a = c, r = radius, t = 0, m = 0.55 })
+		table.insert(out, { a = c, r = radius * 1.25, t = S.WaltzBreak, m = 0.45, broke = true })
+	elseif kind == "whiteout" then
+		-- иней расходится тремя кольцами, тишина, и всё замёрзшее лопается
+		local c = origin - Vector3.new(0, 3, 0)
+		for i, k in { 0.5, 0.78, 1 } do
+			table.insert(out, { a = c, r = radius * k, t = S.SnowRing[i], m = 0.08, ring = i })
+		end
+		table.insert(out, { a = c - Vector3.new(0, radius * 0.3, 0), r = radius * (o.shut or 1.3), t = S.SnowBreak, m = 0.76, broke = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -539,7 +569,7 @@ end
 -- ДВИЖЕНИЕ ГЕРОЯ ВО ВРЕМЯ СКИЛЛА. Одни числа для сервера (не даёт ходить) и клиента (двигает героя)
 
 -- на сколько стадов от героя достаёт удар: дальше прицел не уходит
-S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, bubbles = true, toll = true, breath = true, valley = true } -- летят и рубят по линии: дальность не режем
+S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, bubbles = true, toll = true, breath = true, valley = true, rime = true } -- летят и рубят по линии: дальность не режем
 function S.reach(sk)
 	return S.Line[sk.kind] and 1e3 or sk.len or Config.Reach
 end
@@ -547,7 +577,7 @@ end
 S.Walks = { crawl = true, maelstrom = true }
 -- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
 local TAIL = { cannon = 0.55, stomp = 0.55, crescent = 0.45, cross = 0.65, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
-	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, valley = 0.6 }
+	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, valley = 0.6, rime = 0.45, pillar = 0.4, waltz = 0.45, whiteout = 0.6 }
 function S.busy(kind, shapes)
 	local w = S.delay(kind)
 	if kind == "seedling" then
@@ -598,15 +628,15 @@ end
 
 function S.delay(kind)
 	-- время замаха: пока тянутся руки или нога, пока наливается светом меч
-	return S.QuakeWind[kind] or S.TollWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.5 or kind == "spikes" and 0.65 or kind == "wail" and 0.9 or kind == "crescent" and 0.55 or kind == "cross" and 0.45 or kind == "meteor" and 0.55 or kind == "cannon" and 0.6 or kind == "stomp" and 0.7 or 0.12
+	return S.QuakeWind[kind] or S.TollWind[kind] or S.RimeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "slag" and 0.6 or kind == "crawl" and 0.35 or kind == "rain" and 0.55 or kind == "forge" and S.ForgeWind or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or kind == "seedling" and 0.45 or kind == "harbor" and 0.95 or kind == "pips" and 0.6 or kind == "bubbles" and 0.35 or kind == "cloud" and 0.5 or kind == "skyfall" and 0.7 or kind == "lunge" and 0.5 or kind == "spikes" and 0.65 or kind == "wail" and 0.9 or kind == "crescent" and 0.55 or kind == "cross" and 0.45 or kind == "meteor" and 0.55 or kind == "cannon" and 0.6 or kind == "stomp" and 0.7 or 0.12
 end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return kind == "valley" and 2 or kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return (kind == "valley" or kind == "whiteout") and 2 or kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
-	return S.QuakeWind[kind] or S.TollWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
+	return S.QuakeWind[kind] or S.TollWind[kind] or S.RimeWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
 end
 
 -- Gale Crescent (Tazo): сервер бьёт через CutT после замаха. Клинок выходит из ножен, полумесяц долетает до блоков,
@@ -625,6 +655,12 @@ S.ValleyOpen, S.ValleyRun = 0.38, 0.28 -- Split Dusk: тишина после л
 S.ValleyShut = 1.4 -- и когда столб пламени взорвался
 S.ValleyStab, S.ValleyPush = S.ValleyShut + 0.62, S.ValleyShut + 0.98 -- вогнал меч в землю, потом вжал его: второй толчок
 S.ValleyJump = 0.36 -- доля замаха, на которой он оттолкнулся от земли
+-- ВРЕМЯ СКИЛЛОВ NEVA (после замаха). У всех одно: заморозила, миг тишины, лёд лопнул
+S.RimeWind = { rime = 0.7, pillar = 0.72, waltz = 0.86, whiteout = 1.3 }
+S.RimeSpeed = 78 -- летящий заряд, студов в секунду
+S.PillarUp, S.PillarBreak = 0.26, 1.0
+S.WaltzBreak = 0.8
+S.SnowRing, S.SnowBreak = { 0.08, 0.34, 0.6 }, 1.65
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
 S.WaveLag = 0.12 -- кольцо огня бежит позже удара

@@ -27,6 +27,13 @@ B.HeroSkills = {
 		-- микро-ульта: радиус как у ульт. openM: доля раскрытия земли, shutM: доля взрыва, когда разлом захлопнулся (против тонкой линии), shut: его радиус долей radius
 		{ radius = 16, len = 60, openM = 7, shutM = 5, shut = 1.35, pushM = 5, push = 1.45, cap = 1, mult = 30, cd = 36 }, -- Split Dusk. pushM и push: доля и радиус второго толчка, когда он вжал меч в землю
 	},
+	-- Neva: Common из мира 2, лёд. Бьёт дважды: заморозила, потом лёд лопнул
+	Neva = {
+		{ radius = 5.5, len = 40, boom = 12.5, tollM = 4, cap = 0.85, mult = 8.5, cd = 7 }, -- Winter Breath. boom: радиус ледяного купола в конце
+		{ radius = 10, len = 36, mult = 8.5, cd = 10 }, -- Glass Pillar
+		{ radius = 14, mult = 10.5, cd = 12 }, -- Crystal Waltz
+		{ radius = 17, shut = 1.3, cap = 1, mult = 28, cd = 36 }, -- Silent Snowfall, микро-ульта. shut: радиус последнего взрыва долей radius
+	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
 		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком

@@ -836,6 +836,46 @@ return function(Rig, tools)
 		self.trail = streak(self, self.blades.R[1], V(0, -0.1 * self.scale, z * 0.1), V(0, -0.1 * self.scale, -z), "FFC2C4", "FF2032", 0.12)
 	end
 	---------------------------------------------------------------------------
+	-- NEVA, Frost Dancer: лёгкая и ровная, спина прямая, меч остриём вниз сбоку. ЛКМ: два коротких танцевальных разреза с разворотом
+	GRIPS.neva = { rest = "R" }
+	IDLE.neva = function(_, ph)
+		local b, sw = math.sin(ph * 0.8), math.sin(ph * 0.4)
+		return {
+			y = -0.02 + 0.02 * b, lean = -0.03 + 0.01 * b, head = 0.02 + 0.02 * b, tw = -0.12 + 0.02 * sw, roll = 0.01 * sw, sL = 0.05, sR = 0.08, lL = 0.12, lR = -0.08, kR = 0.05,
+			aL = 0.12 + 0.02 * b, oL = 0.2, eL = 0.55, iL = 0.45, aR = 0.05 + 0.02 * b, oR = 0.3, eR = 0.25, wpR = -0.95 - 0.02 * b, wyR = -0.45, wrR = -0.2,
+		}
+	end
+	WALK.neva = function(_, w, ph, sw)
+		-- бежит почти не касаясь земли, меч летит за ней
+		w.lean, w.tw, w.head, w.y = 0.22, 0.1 * sw, -0.02, math.abs(math.cos(ph)) * 0.14 - 0.06
+		w.aR, w.oR, w.eR = -0.55 + 0.1 * sw, 0.5, 0.2
+		w.wpR, w.wyR, w.wrR = -0.1, -2.6 + 0.08 * sw, -0.3
+		w.aL, w.oL, w.eL = -sw * 0.5 - 0.2, 0.4, 0.5
+		return w
+	end
+	JAB.neva = function(_, side)
+		if side > 0 then
+			return {
+				K(0, { y = 0.02, lean = -0.08, tw = -0.8, head = 0.02, aR = 1.9, oR = 0.95, eR = 0.7, wpR = 0.7, wyR = -1.4, wrR = -0.6, aL = 1.0, oL = 0.3, eL = 0.6, lL = 0.3, lR = -0.25, sL = 0.08, sR = 0.14 }),
+				K(0.07, { y = -0.14, z = -0.18, lean = 0.18, tw = 0.35, head = -0.04, aR = 1.4, oR = 0, eR = 0, wpR = 0, wyR = 0.3, wrR = -1.0, aL = -0.5, oL = 0.9, eL = 0.3, lL = 0.55, kL = 0.15, lR = -0.5, sL = 0.08, sR = 0.14 }),
+				K(0.14, { y = -0.16, z = -0.2, lean = 0.2, tw = 0.85, head = -0.04, aR = 1.05, oR = -0.5, eR = 0.15, wpR = -0.15, wyR = 1.5, wrR = -1.2, aL = -0.8, oL = 1.1, eL = 0.2, lL = 0.58, kL = 0.15, lR = -0.55, sL = 0.08, sR = 0.14 }),
+				K(0.25, { y = -0.08, lean = 0.12, tw = 0.75, head = 0, aR = 0.95, oR = -0.45, eR = 0.4, wpR = -0.1, wyR = 1.7, wrR = -1.1, aL = -0.6, oL = 0.95, eL = 0.35, lL = 0.45, lR = -0.4, sL = 0.08, sR = 0.14 }),
+			}
+		end
+		return {
+			K(0, { y = -0.12, lean = 0.14, tw = 0.85, head = -0.02, aR = 0.95, oR = -0.5, eR = 0.45, wpR = -0.1, wyR = 1.8, wrR = 1.2, aL = 0.2, oL = 0.4, eL = 0.8, lL = 0.4, lR = -0.35, sL = 0.08, sR = 0.14 }),
+			K(0.07, { y = -0.08, z = -0.12, lean = 0.06, tw = -0.05, head = 0.02, aR = 1.5, oR = 0.15, eR = 0, wpR = 0.12, wyR = 0, wrR = 1.4, aL = -0.3, oL = 0.8, eL = 0.4, lL = 0.45, lR = -0.4, sL = 0.08, sR = 0.14 }),
+			K(0.14, { y = 0.02, lean = -0.12, tw = -0.85, head = 0.08, aR = 1.95, oR = 0.95, eR = 0.05, wpR = 0.65, wyR = -1.4, wrR = 1.5, aL = -0.7, oL = 1.0, eL = 0.25, lL = 0.35, lR = -0.35, sL = 0.08, sR = 0.16 }),
+			K(0.25, { y = 0, lean = -0.08, tw = -0.75, head = 0.06, aR = 1.85, oR = 0.9, eR = 0.35, wpR = 0.75, wyR = -1.4, wrR = 1.2, aL = -0.4, oL = 0.7, eL = 0.5, lL = 0.28, lR = -0.28, sL = 0.08, sR = 0.14 }),
+		}
+	end
+	MAKE.neva = function(self)
+		self.back, self.holdArm = true, "R"
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "FFFFFF", "5CC8FF", 0.14)
+	end
+	---------------------------------------------------------------------------
 	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).
 	IDLE.brannok = function(self, ph)
 		local b = math.sin(ph * 0.7)

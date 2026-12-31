@@ -196,6 +196,100 @@ return function(Rig, tools)
 	end
 
 	---------------------------------------------------------------------------
+	-- NEVA (Common, мир 2): танцовщица. Спина прямая, движения длинные и круглые, шаги лёгкие, в конце каждого удара она замирает
+	local STEP = { nxL = -0.58, nyL = 0, nzL = -0.18, nxR = 0.62, nyR = 0, nzR = 0.16 }
+	local function grace(self, o, list, back)
+		local P = with(stand(self), STEP)
+		P.nL, P.nR = 0, 0
+		o.silk, o.anime, o.chain, o.tool, o.alive = true, true, "arm", "blade", 0.7
+		o.smear = o.smear or {}
+		o[1] = K(0, P)
+		for i, e in ipairs(list) do
+			P = with(P, e[2])
+			o[i + 1] = K(e[1], P, e[3])
+		end
+		table.insert(o, K(back[1], with(stand(self, back[2]), STEP), "slow"))
+		return o
+	end
+	local ICE1, ICE2 = "FFFFFF", "5CC8FF"
+	-- Winter Breath: собрала холод у бедра, левая рука целится. Длинный выпад, укол, левая ладонь раскрыта над клинком: толкает холод вслед
+	function DANCES.rime(w, _, self)
+		return grace(self, {
+			hit = w, free = w + 0.42, hits = { { w, 0.12, 1.2 } }, steps = { { w - 0.02, "L", 1.3 } }, cam = { { w, 3 } }, smear = { { w - 0.05, w + 0.1, "blade", ICE1, ICE2 } },
+		}, {
+			{ w * 0.25, { nL = 1, nR = 1, y = 0.02, lean = -0.06, tw = -0.35, hy = 0.2, aR = 0.5, oR = 0.75, eR = 0.8, wpR = 0.5, wyR = -0.9, wrR = 0, aL = 1.1, oL = 0.35, eL = 0.5, iL = 0 } },
+			{ w * 0.55, { y = -0.28, z = 0.25, lean = 0.04, tw = -0.95, yaw = -0.2, bow = 0.08, hy = 0.7, nyR = 0.12, nzR = 0.7, aR = -0.45, oR = 0.6, eR = 1.25, wpR = 0.12, wyR = -0.1, aL = 1.5, oL = 0.05, eL = 0.12 } },
+			{ w * 0.86, { y = -0.52, z = 0.42, lean = 0.12, tw = -1.2, yaw = -0.3, bow = 0.12, hy = 0.9, nyR = 0, nzR = 0.95, aR = -0.62, eR = 1.45, wpR = 0.04, wyR = 0.02, aL = 1.55 } },
+			{ w, { y = -0.62, z = -0.6, lean = 0.36, tw = 0.85, yaw = 0.15, bow = -0.05, hy = -0.4, head = 0.12, nzL = -1.45, nyR = 0.12, nzR = 0.85, aR = 1.5, oR = -0.2, eR = 0, wpR = 0.02, wyR = 0.05, aL = 1.75, oL = 0.75, eL = 0.15 }, "snap" },
+			{ w + 0.12, { y = -0.66, z = -0.66, lean = 0.4, tw = 0.95 }, "hold" },
+			{ w + 0.36, { y = -0.58, z = -0.58, lean = 0.34, tw = 0.85, aR = 1.46, aL = 1.2, oL = 1.05 } },
+			{ w + 0.6, { y = -0.22, z = -0.25, lean = 0.1, tw = 0.2, yaw = 0, hy = -0.1, nzL = -0.7, nyL = 0.12, nyR = 0, nzR = 0.3, aR = 0.9, oR = 0.35, eR = 0.2, wpR = -0.4, wyR = -0.6, aL = -0.2, oL = 0.5, eL = 0.4 } },
+		}, { w + 0.92 })
+	end
+	-- Glass Pillar: присела и очертила мечом круг по земле, плавно выпрямилась, меч ушёл в небо, и столб встал за ним. Потом резко опустила руку: столб лопнул
+	function DANCES.pillar(w, _, self)
+		local u, b = w + S.PillarUp, w + S.PillarBreak
+		return grace(self, {
+			hit = u, free = b + 0.3, hits = { { u, 0.1, 1 }, { b, 0.08, 1 } }, steps = { { w * 0.3, "R", 0.8 } }, cam = { { u, 3 }, { b, 3 } }, smear = { { w * 0.4, w, "blade", ICE1, ICE2 }, { u - 0.06, u + 0.08, "blade", ICE1, ICE2 } },
+		}, {
+			{ w * 0.3, { nL = 1, nR = 1, y = -0.6, lean = 0.42, tw = -0.85, hy = 0.5, head = -0.1, nzR = 0.7, nzL = -0.4, aR = 0.45, oR = 1.05, eR = 0.05, wpR = -0.5, wyR = -1.7, wrR = -0.5, aL = 0.4, oL = 0.9, eL = 0.3 } },
+			{ w * 0.62, { y = -0.76, lean = 0.55, tw = 0.0, hy = 0, aR = 0.95, oR = 0.2, wpR = -0.42, wyR = -0.1, aL = -0.2, oL = 1.0 } },
+			{ w * 0.92, { y = -0.7, lean = 0.45, tw = 0.95, hy = -0.5, aR = 0.8, oR = -0.5, eR = 0.15, wpR = -0.4, wyR = 1.4, aL = -0.6, oL = 0.9 } },
+			{ w + 0.12, { y = -0.56, lean = 0.26, tw = 1.0, head = 0.05, aR = 0.7, eR = 0.4, wpR = -0.35, wyR = 1.5 } },
+			{ u, { y = 0.12, lean = -0.2, tw = -0.3, bow = 0.08, hy = 0.1, head = 0.35, nzL = -0.5, nzR = 0.4, nyR = 0.1, aR = 2.95, oR = 0.05, eR = 0.05, wpR = 1.5, wyR = 0, wrR = 0, aL = -0.4, oL = 1.15, eL = 0.15, uR = 0.2 }, "snap" },
+			{ u + 0.12, { y = 0.16, lean = -0.26, head = 0.42 }, "hold" },
+			{ b - 0.2, { y = 0.1, lean = -0.22, tw = -0.45, aR = 2.85, aL = -0.3 } },
+			{ b, { y = -0.36, lean = 0.2, tw = 0.55, bow = -0.06, hy = -0.2, head = 0.1, nyR = 0, aR = 0.75, oR = 0.75, eR = 0, wpR = -0.5, wyR = -0.9, wrR = 0.3, aL = 0.3, oL = 1.1, eL = 0.2, uR = 0 }, "snap" },
+			{ b + 0.14, { y = -0.4, lean = 0.22, tw = 0.62 }, "hold" },
+			{ b + 0.4, { y = -0.12, lean = 0.05, tw = 0.1, hy = 0, head = 0.02, nzL = -0.18, nzR = 0.16, aR = 0.3, oR = 0.45, eR = 0.2, wpR = -0.8, wyR = -0.6, aL = 0.15, oL = 0.4, eL = 0.5 } },
+		}, { b + 0.7 })
+	end
+	-- Crystal Waltz: два лёгких оборота на носках с вытянутым мечом, прыжок, и меч вонзился в землю: вокруг раскрылся ледяной цветок. Встала, раскинула руки: цветок лопнул
+	function DANCES.waltz(w, _, self)
+		local b, full = w + S.WaltzBreak, { yaw = TAU * 2 }
+		return grace(self, {
+			hit = w, from = w * 0.78, -- до него кружилась: это отдельное действие
+			free = b + 0.35, hits = { { w, 0.12, 1.5 }, { b, 0.1, 1.2 } }, steps = { { w, "L", 1.6 } }, cam = { { w, 4 }, { b, 4 } }, smear = { { w * 0.2, w * 0.75, "blade", ICE1, ICE2 }, { w - 0.06, w + 0.03, "blade", ICE1, ICE2 } },
+		}, {
+			{ w * 0.16, { y = -0.25, lean = 0.08, tw = -0.7, yaw = -0.35, hy = 0.4, aR = 1.0, oR = 0.9, eR = 0.3, wpR = 0, wyR = -1.2, wrR = 0, aL = 1.1, oL = 0.2, eL = 0.7, lL = 0.3, lR = -0.25, kL = 0.4, kR = 0.4 } },
+			{ w * 0.34, { y = 0.25, lean = -0.05, tw = -0.3, yaw = PI * 1.3, hy = 0, aR = 1.45, oR = 1.2, eR = 0, wpR = 0.05, wyR = -1.35, aL = 1.4, oL = 1.2, eL = 0.1, lL = 0.1, kL = 0.05, lR = 0.55, kR = 1.5, fL = 0.6, sR = 0.25 } },
+			{ w * 0.56, { y = 0.75, yaw = PI * 2.9, aR = 1.9, oR = 0.8, wpR = 0.6, wyR = -0.8, aL = 1.9, oL = 0.9, lL = 0.2, kL = 0.5, lR = -0.3, kR = 1.1 } },
+			{ w * 0.7, { y = 1.45, lean = -0.2, tw = 0, yaw = TAU * 2, head = 0.1, aR = 2.8, oR = -0.05, eR = 0.5, wpR = -0.9, wyR = 0, aL = 2.6, oL = 0.05, eL = 0.6, two = 0.8, lL = 0.7, kL = 1.4, lR = -0.4, kR = 1.3, fL = 0.3 } },
+			{ w * 0.88, { y = 1.5, lean = -0.26 } }, -- зависла в верхней точке
+			{ w, { nL = 1, nR = 1, nxL = -0.55, nzL = -0.75, nxR = 0.55, nzR = 0.85, nyR = 0.08, y = -0.72, lean = 0.42, head = -0.25, aR = 1.02, oR = -0.05, eR = 0.75, wpR = -1.2, wyR = 0.05, aL = 1.0, oL = 0, eL = 0.8, lL = 1.25, kL = 1.5, lR = -0.4, kR = 1.6 }, "snap" },
+			{ w + 0.12, { y = -0.82, lean = 0.5, head = -0.35 }, "hold" },
+			{ b - 0.28, { y = -0.76, lean = 0.42, head = -0.2 } },
+			{ b - 0.1, { y = -0.5, lean = 0.25, tw = -0.3, two = 0.1, aR = 0.8, eR = 0.8, wpR = -0.9, wyR = -0.2, aL = 0.9, oL = 0.1, eL = 1.2 } },
+			{ b, { y = 0.1, lean = -0.2, tw = -0.55, bow = 0.06, head = 0.28, two = 0, nyR = 0.1, nzL = -0.3, nzR = 0.4, aR = 1.3, oR = 1.35, eR = 0, wpR = 0.35, wyR = -1.4, aL = 1.3, oL = 1.35, eL = 0.05 }, "snap" },
+			{ b + 0.14, { y = 0.14, lean = -0.25, head = 0.34 }, "hold" },
+			{ b + 0.42, { y = -0.04, lean = -0.05, tw = -0.25, head = 0.05, nyR = 0, nzL = -0.18, nzR = 0.16, aR = 0.5, oR = 0.7, eR = 0.15, wpR = -0.4, wyR = -0.9, aL = 0.5, oL = 0.7, eL = 0.3 } },
+		}, { b + 0.75, full })
+	end
+	-- Silent Snowfall: медленно подняла меч перед лицом, обвела им вокруг себя и коснулась остриём земли. Иней расходится, она не шевелится.
+	-- Поднялась, отвернулась, плавно ведёт меч к бедру. Щелчок: всё замёрзшее взорвалось у неё за спиной
+	function DANCES.whiteout(w, _, self)
+		local b = w + S.SnowBreak
+		return grace(self, {
+			hit = w, free = b + 0.5, hits = { { w, 0.1, 0.8 }, { b, 0.14, 2 } }, steps = { { w, "L", 1 }, { b, "R", 1.4 } }, cam = { { w, 2 }, { b, 6 } }, smear = { { w * 0.62, w + 0.03, "blade", ICE1, ICE2 }, { b - 0.06, b + 0.05, "blade", ICE1, ICE2 } },
+		}, {
+			{ w * 0.2, { nL = 1, nR = 1, y = 0.02, lean = -0.05, tw = -0.1, aR = 0.9, oR = 0.15, eR = 1.2, iR = 0.2, wpR = 1.0, wyR = 0, wrR = 0, aL = 0.9, oL = 0.1, eL = 1.2, iL = 0.4, head = 0.05 } },
+			{ w * 0.45, { y = 0.06, lean = -0.1, tw = 0.05, head = 0.14, aR = 1.35, oR = -0.05, eR = 1.25, wpR = 1.55, two = 0.5, uL = 0.08, uR = 0.08 } },
+			{ w * 0.66, { y = 0.1, lean = -0.18, tw = -0.6, yaw = -0.3, bow = 0.1, head = 0.25, aR = 2.3, oR = 0.8, eR = 0.3, wpR = 1.1, wyR = -1.0, two = 0, aL = 0.6, oL = 1.1, eL = 0.3, nyR = 0.1, nzR = 0.5 } },
+			{ w * 0.86, { y = -0.2, lean = 0.12, tw = -0.95, yaw = -0.2, hy = 0.4, aR = 1.3, oR = 1.25, eR = 0.05, wpR = -0.1, wyR = -1.6, aL = 0.3, oL = 1.2 } },
+			{ w, { y = -0.74, z = -0.2, lean = 0.5, tw = 0.5, yaw = 0, bow = -0.05, hy = -0.2, head = -0.05, nzL = -1.0, nyR = 0.06, nzR = 0.8, aR = 1.15, oR = 0, eR = 0.05, wpR = -0.62, wyR = 0.1, aL = -0.7, oL = 1.0, eL = 0.2 }, "snap" },
+			{ w + 0.14, { y = -0.78, lean = 0.52 }, "hold" },
+			{ w + 0.5, { y = -0.72, lean = 0.46, tw = 0.42 } },
+			{ w + 0.85, { y = -0.25, z = -0.1, lean = 0.1, tw = 0.1, yaw = 0.8, head = 0.02, nyR = 0.15, nzR = 0.4, nzL = -0.6, aR = 1.2, oR = 0.7, eR = 0.1, wpR = 0, wyR = -0.9, aL = 0.2, oL = 0.6, eL = 0.5 } },
+			{ w + 1.2, { y = 0.02, z = 0, lean = -0.06, tw = -0.25, yaw = 2.2, nyR = 0, nxR = 0.35, nzR = 0.35, nxL = -0.4, nzL = -0.3, aR = 1.25, oR = 0.5, eR = 0.5, wpR = 0.1, wyR = -0.2, aL = 0.7, oL = 0.2, eL = 1.0 } },
+			{ b - 0.12, { y = 0, lean = -0.04, tw = -0.55, yaw = 2.7, hy = 0.3, aR = 1.35, oR = 0.2, eR = 0.9, wpR = 0.25, wyR = 0.6, aL = 0.35, oL = 0.15, eL = 1.1, iL = 0.4 } },
+			{ b, { y = -0.3, lean = 0.12, tw = 0.35, yaw = 2.9, hy = -0.3, head = -0.12, aR = 0.35, oR = 0.75, eR = 0.05, wpR = -0.75, wyR = -1.2, wrR = 0.4, aL = 0.2, oL = 0.3, eL = 0.6 }, "snap" },
+			{ b + 0.2, { y = -0.34, lean = 0.14, tw = 0.4 }, "hold" },
+			{ b + 0.6, { y = -0.2, lean = 0.05, tw = 0.2, yaw = 2.6, head = 0.02 } },
+			{ b + 0.95, { nL = 0, nR = 0, y = -0.04, lean = 0, tw = 0, yaw = 0.9, hy = 0, aR = 0.15, oR = 0.4, eR = 0.25, wpR = -0.9, wyR = -0.6, lL = 0.15, lR = -0.12 } },
+		}, { b + 1.25 })
+	end
+
+	---------------------------------------------------------------------------
 	-- RUKKO (Epic): бьёт только ногами. Опорная ступня вкручивается, колено к груди, таз переворачивается, нога хлещет
 	-- Falling Bonfire: сжался и скрутился, сальто клубком, раскрылся вниз головой с ногой в небе, завис и рухнул пяткой
 	function DANCES.bonfire(w, _, self)
