@@ -11,6 +11,7 @@ T = [
     "tide fx", "TOUCH=1 tide fx", "NOMESH=1 tide fx", "tide server", "tide skin",
     "toll server", "toll fx", "TOUCH=1 toll fx", "NOMESH=1 toll fx",
     "toll server Neva", "toll fx Neva", "TOUCH=1 toll fx Neva", "NOMESH=1 toll fx Neva",
+    "toll server Korrag", "toll fx Korrag", "TOUCH=1 toll fx Korrag", "NOMESH=1 toll fx Korrag",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
     "fort", "TOUCH=1 fort", "NOMESH=1 fort", "NOMESH=1 TOUCH=1 fort",

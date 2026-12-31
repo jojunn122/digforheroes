@@ -876,6 +876,48 @@ return function(Rig, tools)
 		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "FFFFFF", "5CC8FF", 0.14)
 	end
 	---------------------------------------------------------------------------
+	-- KORRAG, Ruin Blade: гора мышц. Тяжёлый меч тянет правую руку вниз. ЛКМ: размашистые удары всем корпусом
+	GRIPS.korrag = { rest = "R" }
+	IDLE.korrag = function(_, ph)
+		local b, sw = math.sin(ph * 0.7), math.sin(ph * 0.35)
+		return {
+			y = -0.12 + 0.03 * b, lean = 0.12 - 0.03 * b, head = -0.08 + 0.03 * b, tw = -0.18 + 0.03 * sw, roll = 0.02 * sw, sL = 0.22, sR = 0.24, lL = 0.22, lR = -0.18, kL = 0.12, kR = 0.1,
+			aL = 0.2 + 0.03 * b, oL = 0.42, eL = 0.75, iL = 0.35, aR = -0.12 + 0.02 * b, oR = 0.42, eR = 0.3, wpR = -0.5 - 0.02 * b, wyR = -1.9, wrR = 0,
+		}
+	end
+	WALK.korrag = function(_, w, ph, sw)
+		-- бежит тяжело, меч волочится сзади и подпрыгивает
+		w.lean, w.tw, w.head, w.y = 0.42, -0.12 + 0.16 * sw, -0.2, math.abs(math.cos(ph)) * 0.12 - 0.16
+		w.aR, w.oR, w.eR = -0.7 + 0.1 * sw, 0.42, 0.2
+		w.wpR, w.wyR, w.wrR = -0.22 + 0.1 * math.abs(math.cos(ph)), -2.65 + 0.1 * sw, 0
+		w.aL, w.oL, w.eL = -sw * 0.7, 0.35, 1.2
+		return w
+	end
+	JAB.korrag = function(_, side)
+		if side > 0 then
+			-- меч по дуге справа налево, таз тянет за собой всё тело
+			return {
+				K(0, { y = -0.16, lean = 0.12, tw = -1.0, head = 0, aR = 1.2, oR = 1.25, eR = 0.5, wpR = 0.35, wyR = -1.7, wrR = -1.3, aL = 0.9, oL = 0.4, eL = 0.8, lL = 0.35, lR = -0.4, kR = 0.4, sL = 0.2, sR = 0.26 }),
+				K(0.08, { y = -0.36, z = -0.22, lean = 0.34, tw = 0.35, head = -0.1, aR = 1.3, oR = 0.05, eR = 0.05, wpR = -0.1, wyR = 0.2, wrR = -1.4, aL = -0.3, oL = 0.9, eL = 0.6, lL = 0.7, kL = 0.3, lR = -0.6, sL = 0.2, sR = 0.26 }),
+				K(0.16, { y = -0.4, z = -0.24, lean = 0.36, tw = 1.0, head = -0.1, aR = 1.0, oR = -0.5, eR = 0.2, wpR = -0.2, wyR = 1.5, wrR = -1.4, aL = -0.7, oL = 1.0, eL = 0.5, lL = 0.72, kL = 0.3, lR = -0.64, sL = 0.2, sR = 0.26 }),
+				K(0.28, { y = -0.3, lean = 0.26, tw = 0.85, head = -0.05, aR = 0.9, oR = -0.45, eR = 0.5, wpR = -0.15, wyR = 1.7, wrR = -1.2, aL = -0.5, oL = 0.9, eL = 0.6, lL = 0.55, kL = 0.2, lR = -0.45, sL = 0.2, sR = 0.26 }),
+			}
+		end
+		-- через плечо вниз
+		return {
+			K(0, { y = 0.04, lean = -0.24, tw = 0.5, head = 0.1, aR = 2.6, oR = 0.1, eR = 0.9, wpR = 2.1, wyR = 0.2, wrR = 0, aL = 1.4, oL = 0.2, eL = 1.2, lL = 0.4, lR = -0.4, sL = 0.2, sR = 0.26 }),
+			K(0.08, { y = -0.42, z = -0.2, lean = 0.56, tw = -0.1, head = -0.16, aR = 1.3, oR = 0.1, eR = 0.05, wpR = -0.35, wyR = 0, wrR = 0, aL = 0.1, oL = 0.7, eL = 0.8, lL = 0.8, kL = 0.4, lR = -0.6, sL = 0.2, sR = 0.26 }),
+			K(0.16, { y = -0.5, z = -0.22, lean = 0.66, tw = -0.45, head = -0.2, aR = 0.8, oR = 0.15, eR = 0.1, wpR = -0.8, wyR = -0.1, wrR = 0, aL = -0.4, oL = 0.8, eL = 0.7, lL = 0.85, kL = 0.45, lR = -0.64, sL = 0.2, sR = 0.26 }),
+			K(0.28, { y = -0.34, lean = 0.44, tw = -0.4, head = -0.1, aR = 0.6, oR = 0.25, eR = 0.3, wpR = -0.7, wyR = -0.5, wrR = 0, aL = -0.2, oL = 0.6, eL = 0.8, lL = 0.6, kL = 0.3, lR = -0.45, sL = 0.2, sR = 0.26 }),
+		}
+	end
+	MAKE.korrag = function(self)
+		self.back, self.holdArm = true, "R"
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "E8FFF4", "2FD39A", 0.16)
+	end
+	---------------------------------------------------------------------------
 	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).
 	IDLE.brannok = function(self, ph)
 		local b = math.sin(ph * 0.7)

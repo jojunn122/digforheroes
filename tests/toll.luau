@@ -33,6 +33,16 @@ if MODE == "server" then
 	-- остальное в зале не мешает мерить: мобы не бьют
 	made.step = function() end
 	run(40)
+	if WHO == "Korrag" then -- тяжёлый меч: сначала удар, потом земля догоняет
+		for i, e in { { "breaker", 2, Sh.BreakHit }, { "sunder", 6, Sh.ToothGap * 5 }, { "uproot", 4, Sh.WaveGap * 3 }, { "warpath", 4, Sh.PathEnd - Sh.PathRow[1] } } do
+			log = {}; C2S:FireServer("skill", i, made.center + V3.new(0, 0, -20)); run(5)
+			check(string.format("%s: %d hits", e[1], #log), #log == e[2])
+			if #log == e[2] then check(e[1] .. ": the ground follows in time", math.abs(log[#log].t - log[1].t - e[3]) < 0.11) end
+			run(20)
+		end
+		print("toll test " .. (bad == 0 and "PASS" or "FAIL"))
+		return
+	end
 	if WHO == "Neva" then -- каждый скилл: заморозила, пауза, лёд лопнул
 		for i, e in { { "rime", 4 }, { "pillar", 2, Sh.PillarBreak - Sh.PillarUp }, { "waltz", 2, Sh.WaltzBreak }, { "whiteout", 4, Sh.SnowBreak - Sh.SnowRing[1] } } do
 			log = {}; C2S:FireServer("skill", i, made.center + V3.new(0, 0, -20)); run(5)

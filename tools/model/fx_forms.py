@@ -3937,3 +3937,62 @@ for i in range(3):
 scarlet("rimecoil1", out, seg)
 moon("rimemoon1", 6, 1.5, 1.35, 0.24, 2)
 flush("FxRimeColdMesh", "холод Neva: звезда, кольца, росчерки, снежинки, спираль, взмах", paints={"One": PAINTS["One"], "Hot": ("FFFFFF", "A6E6FF"), "Cool": ("A6E6FF", "3A8CFF")})
+
+
+# ============================================================= МЕЧ Korrag: великанский клинок, кольца, каменные зубы. Край белый, тело нефритовое, глубина тёмно-зелёная
+JADE = {"One": PAINTS["One"], "Hot": ("FFFFFF", "9CF5DC"), "Cool": ("9CF5DC", "0B4F4A")}
+
+
+def flamelet(base, way, l, w, hot=0.95):
+    """язык огня: гранёный клин от base по way"""
+    d = unit3(way)
+    s = unit3((d[2], 0.0001, -d[0])) if abs(d[1]) < 0.95 else (1, 0, 0)
+    u = (d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0])
+    at = lambda k, x, y: tuple(base[i] + d[i] * l * k + s[i] * w * x + u[i] * w * y for i in range(3))
+    rows = [[(*at(k, x * f, y * f), h) for x, y in ((1, 0), (0, 0.6), (-1, 0), (0, -0.6))] for k, f, h in ((0, 0.7, 0.3), (0.35, 1.0, 0.55), (0.75, 0.5, 0.8), (1.0, 0.02, hot))]
+    return skin(rows)
+
+
+# ruinblade1: призрачный великанский меч: от гарды в нуле до обломанного острия в -Z=1, ширина по Y (лезвие вниз), толщина по X. Зазубрины по лезвию, светлая кромка
+prof = [(0.0, 0.05, -0.05), (0.03, 0.085, -0.10), (0.14, 0.09, -0.115), (0.2, 0.09, -0.095), (0.27, 0.095, -0.125), (0.42, 0.1, -0.135), (0.47, 0.1, -0.11), (0.55, 0.1, -0.142), (0.68, 0.105, -0.15), (0.73, 0.105, -0.125), (0.82, 0.105, -0.155), (0.9, 0.06, -0.14), (1.0, -0.05, -0.09)]
+rows = []
+for k, (z, a, b) in enumerate(prof):
+    t, m = 0.022 * (1 - 0.6 * z), (a + b) / 2
+    q = 0.12 + 0.16 * (k % 3 == 1) + 0.25 * z ** 3
+    half = [(0, a, 0.62), (t, a * 0.6 + m * 0.4, q), (t, m, q + 0.12), (t * 0.8, b * 0.6 + m * 0.4, q + 0.3)]
+    rows.append([(x, y, -z, h) for x, y, h in half] + [(0, b, -z, 1.0)] + [(-x, y, -z, h) for x, y, h in half[:0:-1]])
+scarlet("ruinblade1", skin(rows), [(0, 0, 0, 0, -0.01, -0.86, 0.05, 0.22), (0, -0.01, -0.86, 0, -0.06, -1, 0.04, 0.12)])
+shockring("ruinring1", 14, 15, 0.075, 0.24)
+moon("ruinmoon1", 17, 1.5, 1.3, 0.3, 2)
+rnd, tris, seg = random.Random(23), [], []
+for i in range(13):
+    y = 1 - (i + 0.5) / 13 * 1.3
+    a, k = i * 2.39996, (1 - y * y) ** 0.5
+    d = (cos(a) * k, y, sin(a) * k)
+    l = 1.0 if i % 4 == 1 else rnd.uniform(0.4, 0.7)
+    tris += flamelet((0, 0, 0), d, l, rnd.uniform(0.05, 0.09), 0.7)
+    seg.append((0, 0, 0, d[0] * l, d[1] * l, d[2] * l, 0.08, 0.05))
+scarlet("ruinstar1", tris, seg[:8])
+flush("FxRuinMesh", "меч Korrag: великанский клинок, кольцо, взмах, вспышка", paints=JADE)
+
+
+# ruintooth1-3: каменный зуб: рваная скала, крашенная кодом в цвет блока, вершина загнута в -Z. herdcrack1-3: светящиеся жилы той же скалы
+for k in range(1, 4):
+    rnd, n = random.Random(40 + k), 7
+    rows = []
+    for y, r in ((-0.15, 0.34), (0.05, 0.33), (0.3, 0.27), (0.55, 0.2), (0.78, 0.12), (1.0, 0.03)):
+        off = -0.26 * max(0, y) ** 2
+        rows.append([(cos(i / n * TAU) * r * rnd.uniform(0.75, 1.2), y + rnd.uniform(-0.05, 0.05) * (0 < y < 0.9), off + sin(i / n * TAU) * r * rnd.uniform(0.75, 1.2)) for i in range(n)])
+    add(f"ruintooth{k}", skin(rows), simple=[(0, 0, 0, 0, 0.5, -0.07, 0.5, 0.5), (0, 0.5, -0.07, 0, 1, -0.26, 0.24, 0.24)])
+    glow, seg = [], []
+    for i in range(0, n, 2):
+        path = []
+        for j in range(5):
+            p = rows[j][(i + (j + k) % 2) % n]
+            c = (sum(q[0] for q in rows[j]) / n, sum(q[2] for q in rows[j]) / n)
+            o = unit3((p[0] - c[0], 0, p[2] - c[1]))
+            path.append(((p[0] + o[0] * 0.012, p[1], p[2] + o[2] * 0.012), (-o[2], 0, o[0]), o))
+        glow += band(path, lambda v: 0.026 * (1 - 0.6 * v), lambda v: 0.014, lambda v: 1, tip=0.1)
+        seg.append((*path[0][0], *path[4][0], 0.05, 0.05))
+    add(f"ruincrack{k}", [tuple(p[:3] for p in t) for t in glow], simple=seg[:2])
+flush("FxRuinRockMesh", "каменные зубы Korrag и светящиеся жилы на них")
