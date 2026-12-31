@@ -99,12 +99,13 @@
 - `tint` в `star`, `panes`, `floor`, а ещё в `Swell.rays` и `seams`: свой цвет вместо белого.
 - Кромка вдали рябит точками: её убираем, когда она тоньше пикселя.
 
-## Красный вихрь, взмахи, волна: `Scarlet`
+## Разрезы, взмахи, свет из раскола: `Scarlet`
 
 Сделано для Tolm (`src/client/Scarlet.luau`, образец вызова в `Toll.luau`). Подключение: `require(script.Parent.Scarlet)(Fx, lib, Swell, Dusk)`. У всех есть `life` и `wait`.
 
-- `whirl({ p, up, live, wait, life })` -> `b`: один вихрь на весь скилл. `b.go(w, { p, up, r, h, crown, tall, ring, body, seen, spin, heat })` плавно везёт к новым числам, `b.fired = true` удар случился, `b.close(w)` растаял.
-- `jet(p, r, h, life, wait)` малый смерч из земли. `ember(место или функция, r, life, turn)` воронка тлеет.
+- `cut(cf, r, life, { wait, fly, wide, bend, flip })` тонкий разрез вдоль X у `cf`, `r` половина длины.
+- `wall(a, b, high, life, { wide, wait, rise, run, hold, rays })` из раскола от `a` до `b` бьёт свет. Вместо `a` можно функцию, которая вернёт оба места.
+- `ember(место или функция, r, life, turn)` место удара тлеет.
 
 - `S.slash(cf или fn, r, life, { sweep, thick, flat, slim, cut })` взмах кистью в три слоя: белый волос, красное тело, тёмный хвост. `cut = true`: дуга проходит через саму точку, и несколько взмахов складываются в крест. Без него они складываются в кольцо.
 - `S.shock(g, r0, r1, { high, dir, free })` ударная волна мазками. `r1 < r0`: стягивается к середине. `g` точкой: лежит на земле и не доезжает до камеры, `g` как `CFrame`: стоит в воздухе под любым наклоном.
@@ -114,7 +115,6 @@
 
 Грабли:
 
-- Высокий вихрь из одной растянутой формы выглядит как леденец, если витков мало: в `duskstorm1` 2.6 оборота и полотнища тонкие.
 - Силуэт одной заливкой читается красным кругом: нужен контур (`Highlight`), тогда видны руки и ноги.
 - Плоские круги на полу у красного героя смотрятся мишенью: бери `S.shock`.
 - Меч из кольца, вставший между героем и камерой, закрывает его: ближние делай прозрачными (`near` в `Toll.luau`).
@@ -163,7 +163,7 @@
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |
-| Tolm | `Toll`, `Scarlet`, `Dusk`, `FxTollMesh`, `FxDuskCutMesh`, `FxDuskCoilMesh`, `FxDuskMightMesh`, `FxDuskBowlMesh`, `FxDuskDustMesh`, `FxDuskMesh`, `FxRiftDuskMesh` | взмах `duskslash` 1-2, полумесяц `duskmoon1`, воронка `duskbowl1`, торнадо `duskstorm1`, ленты `duskcoil2`, кольцо `duskring1`, волна `duskshock` 1-2, меч `duskblade1`, пыль `duskroll` 1-2, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, искра `duskburst1` и лучи `duskrays1`, дуга `duskarc1` с каймой |
+| Tolm | `Toll`, `Scarlet`, `Dusk`, `FxTollMesh`, `FxDuskCutMesh`, `FxDuskCoilMesh`, `FxDuskMightMesh`, `FxDuskDustMesh`, `FxDuskMesh`, `FxRiftDuskMesh` | взмах `duskslash` 1-2, полумесяц `duskmoon1`, разрез `duskfang1`, щель `duskwall1`, кольцо `duskring1`, волна `duskshock` 1-2, меч `duskblade1`, пыль `duskroll` 1-2, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, искра `duskburst1` и лучи `duskrays1`, дуга `duskarc1` с каймой |
 | Три воли | `WillFx`, `FxWillMesh` | молнии `volt1..4` с каймой `voltrim1..4` (вдоль +Y, длина 1), дуги давления `awe1 awe2` (радиус 1), разрывы воздуха `riptear1..2` с каймой `riprim1..2` (вдоль Y, длина 1) |
 | Общий край зон | `Outline` (`src/shared`) | `trace(группы)` куски края (дуги и отрезки), `split` одиночные круги отдельно, `fill` полоски без наложений, `islands` середины островов и на каком острове каждая фигура. Рисует `solve` в `WillFx` |
 | Hodrek, ульта | `Leviathan`, `Ocean`, сцена `TsunamiScene` | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |

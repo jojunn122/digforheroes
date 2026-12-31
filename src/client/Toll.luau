@@ -1,7 +1,8 @@
 -- МЕЧ TOLM. Общая мысль всех четырёх ударов: клинок уже прошёл, а мир понимает это на миг позже, и след вспыхивает
--- toll: летит звезда из трёх алых взмахов и раскрывается куполом. breath: проскочил, висят закрученные нити, потом по дороге один за другим вспыхивают взмахи.
--- answer: вокруг втыкаются клинки, он ждёт и отвечает круговым ударом. valley: меч до неба, он ложится по земле, встаёт торнадо и раскрывается взрывом.
--- ОДНО ДВИЖЕНИЕ (владелец, 2026-12-31: «одним цельным кадром, как готовое видео»): у каждого скилла один живой вихрь c.whirl (Scarlet.whirl) от замаха до конца.
+-- toll: с меча срывается огромный полумесяц, пашет землю и рассекает место удара крестом. breath: проскочил, за ним висит тонкая черта, потом она раскрывается и всё вдоль неё рассечено.
+-- answer: вокруг втыкаются клинки, он ждёт и рубит кругом мечом во весь радиус. valley: меч до неба раскалывает землю, из раскола бьёт свет, он вырывает меч и добивает.
+-- ВСЁ ОТ МЕЧА (владелец, 2026-12-31: «нормальная скилл-атака, а не воздухан»): разрезы, гигантский клинок и раскол земли. Вихрей нет.
+-- ОДНО ДВИЖЕНИЕ (он же: «одним цельным кадром»): клинок из света (wield) горит на мече от замаха до конца удара, следующая часть начинается раньше, чем погасла прошлая.
 -- Стоп-кадров и рисованных кадров тушью у Tolm нет: они рвали движение.
 -- Только красный, голубой редкой искрой, огня нет (владелец, 2026-12-31). Шипов, чёрных разрезов в небе и пыли комками тоже нет: забраковал 2026-12-30.
 -- Время берём из SkillShapes (Toll*, HushT, Answer*, Valley*), позы в Dances. Формы: FxTollMesh (saber, sabercore, tollcut), взмахи, купол, вихрь и песок в Scarlet.luau.
@@ -143,38 +144,31 @@ return function(Fx, part, lib)
 			end
 		end)
 	end
-	-- ВИХРЬ НА КЛИНКЕ: рождается в замахе и живёт до конца скилла. from: когда, till: когда удар
-	local function wrap(c, from, till, r, h)
+	-- КЛИНОК ИЗ СВЕТА поверх меча: разгорается в замахе, растёт и бьёт вместе с рукой. from: когда, till: когда погас, long(t): длина в ростах
+	local function wield(c, from, till, long, wide)
 		local rig = c.rig
-		c.whirl = Scar.whirl({ life = till + 5, wait = till + 0.6, live = function()
-			return alive(rig)
-		end, p = function()
-			return alive(rig) and mouth(rig, 0.8) or nil
-		end, up = function()
-			return alive(rig) and mouth(rig, 3) - mouth(rig, 0.8) or nil
-		end })
-		when(from, function()
-			c.whirl.go(5, { seen = 1, r = r * rig.scale, h = h * rig.scale, spin = 20 })
-		end)
-		Dusk.arcs(till - from, 3, function(i)
+		local list, set = saber(wide or 0.8)
+		Forms.act(till - from, list, function(t)
+			local h = rig.frames.handR
+			if not alive(rig) or not h then
+				return true
+			end
+			local seen = ss(0, 0.16, t) * (1 - ss(till - from - 0.22, till - from, t))
+			local l = long(t + from) * rig.scale * (0.35 + 0.65 * ss(0, 0.3, t))
+			set((h * CF(0, 0, 0.12 * l)).Position, h.LookVector, h.UpVector, l, seen * 0.92, 0.6 + 0.4 * math.sin(t * 38))
+		end, from)
+		Dusk.arcs(math.min(till, from + 0.6) - from, 2, function(i)
 			if not alive(rig) then
 				return nil
 			end
-			local o = rng:NextUnitVector() * (1.2 + 0.4 * i)
-			return mouth(rig, rng:NextNumber(0.6, 1.8)), mouth(rig, rng:NextNumber(2.8, 4.6)) + o
-		end, { gap = 0.055, w = 1.4, wait = from })
+			return mouth(rig, rng:NextNumber(0.6, 1.8)), mouth(rig, rng:NextNumber(2.8, 5)) + rng:NextUnitVector() * (1 + 0.4 * i)
+		end, { gap = 0.055, w = 1.2, wait = from })
 	end
 	-- где герой стоит сейчас: пол под ним мог провалиться, водоворот опускается вместе с ним
 	local function under(rig, p)
 		return function()
 			return rig and alive(rig) and rig.feetAt or p
 		end
-	end
-	-- вихрь скилла к моменту удара: тот же самый. Чужой герой мог не показать замах, тогда новый
-	local function take(c, p)
-		local b = c and c.whirl or Scar.whirl({ p = p, life = 6 })
-		b.fired = true
-		return b
 	end
 	-- МОЛНИИ в землю вокруг p. n: сколько, r: до какого радиуса. Между камерой и героем их нет. Каждая пятая голубая и тоньше
 	local function strike(p, g, n, r, o)
@@ -233,7 +227,9 @@ return function(Fx, part, lib)
 		heave(c, wind, 11, 11, 6, 1.9)
 		gleam(rig, wind * 0.62, wind * 0.3)
 		stomp(c, wind * S.TollStomp.toll, focus)
-		wrap(c, wind * 0.3, wind, 1.5, 7.5)
+		wield(c, wind * 0.28, wind + 0.42, function(t)
+			return 6 + 3.5 * ss(wind * 0.6, wind, t)
+		end)
 		-- меч волочится по полу: из-под острия бьют искры и остаётся борозда
 		for i = 1, few(9) do
 			when(wind * (0.3 + 0.06 * i), function()
@@ -264,52 +260,46 @@ return function(Fx, part, lib)
 		local function at(u)
 			return (a + d * (steep and 1 or 3)):Lerp(last.a, u) + lift
 		end
-		-- ЗВЕЗДА: три цельных полумесяца крутятся вокруг белой середины. Долетели и не пропали: то же колесо ложится, раздувается на весь удар и докручивается
-		local size = R * 1.15
-		local frame = look(Vector3.zero, d)
+		-- ПОЛУМЕСЯЦ сорвался с клинка: лежит наискосок горбом вперёд, растёт на лету. Долетел и не пропал: проходит насквозь, расходится на всю ширину удара и тает
 		local W = last.r
+		local tilt = steep and 0 or 0.42
+		local frame = look(Vector3.zero, d) * ANG(-PI / 2, 0, 0) * ANG(0, tilt, 0) -- +Y летит вперёд
 		local function spot(t)
 			local p = at(math.clamp(t / fly, 0, 1))
 			return p:Lerp(start, (1 - ss(0, 0.1, t)) * 0.8)
 		end
-		local whirl = take(c, start)
-		whirl.go(26, { p = function()
-			return spot(whirl.clock or 0) - d * 0.8
-		end })
-		whirl.go(12, { up = -d, r = R * 0.95, h = math.min(20, far * 0.5), seen = 1, heat = 0.6 })
-		local heart, lay = at(1), frame -- куда ляжет колесо после удара
-		local list = { Light.board("glow", { bright = 1.6, z = 0.6 }), Light.board("star", { bright = 1.7, z = 0.8 }) }
-		local mesh = Forms.solid("duskmoon1")
+		local size = R * 1.75
+		local mesh = Forms.solid("duskfang1")
+		local list = { Light.board("glow", { bright = 1.6, z = 0.6 }) }
 		local blades = {}
-		for i = 1, LOW and 3 or 6 do
-			blades[i] = hold("duskmoon1", not mesh and RED or i > 3 and hex("6A1420") or Color3.new(1, 1, 1), NEON)
+		for i = 1, (LOW or not mesh) and 2 or 4 do -- первый сам полумесяц, за ним его темнеющие следы
+			blades[i] = hold("duskfang1", not mesh and RED or i == 1 and Color3.new(1, 1, 1) or hex("8A1626"), NEON)
 			table.insert(list, blades[i])
 		end
-		local spun, LAST = 0, 0.85 -- сколько оно ещё крутится после удара
-		Forms.act(fly + LAST, list, function(t, _, dt)
-			whirl.clock = t
+		local LAST = 0.34
+		Forms.act(fly + LAST, list, function(t)
 			local q = math.max(0, t - fly)
-			local open = 1 - (1 - math.min(1, q / 0.5)) ^ 3
-			local gone = ss(0.25, LAST, q)
-			local grow = 0.25 + 0.75 * over(ss(0, 0.16, t))
-			local z = (size + (W * 0.98 - size) * open) * grow
-			local p = spot(t):Lerp(heart, ss(0, 0.12, q))
-			local turn = frame:Lerp(lay, ss(0, 0.3, q))
-			spun += dt * (22 - 15 * open)
-			Light.show(list[1], p, z * 3.2, RED, 0.3 + 0.7 * gone)
-			Light.show(list[2], p - d * 0.6, size * (1.5 + 2.4 * over(ss(0, 0.12, q))) * grow * (1 - ss(0.1, 0.5, q)) + 0.01, CREAM, 0.05)
+			local k = q / LAST
+			local z = (size * (0.45 + 0.55 * over(ss(0, 0.2, t))) + (W * 1.05 - size) * ss(0, 0.5, k))
+			local p = spot(t) + d * W * 0.5 * (1 - (1 - k) ^ 2) * (steep and 0 or 1)
+			Light.show(list[1], p, z * 3, RED, 0.35 + 0.65 * k)
 			for i, h in blades do
-				local dark = i > 3
-				Forms.put(h, CF(p) * turn * CF(0, 0, dark and 0.9 or 0) * ANG(0, 0, -spun + (i % 3) * TAU / 3 + (dark and 0.35 or 0)) * CF(z * 0.36 * (1 - open), z * 0.1 * (1 - open), 0), V(z, z, z * 1.5 * (1 - 0.5 * open)) * (dark and 1.1 or 1))
-				Forms.fade(h, gone)
+				local lag = i - 1
+				local e = z * (1 - 0.07 * lag)
+				Forms.put(h, CF(p - d * lag * R * (0.3 + 0.5 * k)) * frame * CF(0, -e * 0.62, 0), V(e, e * 0.8, e * 1.5 * (1 - 0.8 * k)))
+				Forms.fade(h, math.min(1, lag * 0.2 + ss(0.45, 1, k)))
 			end
 		end)
 		Dusk.arcs(fly, 3, function(i, t)
-			local a = -21 * t + i * TAU / 3
-			local o = (frame.RightVector * math.cos(a) + frame.UpVector * math.sin(a)) * size * rng:NextNumber(0.9, 1.5)
-			return spot(t) + o * 0.2, spot(math.max(0, t - rng:NextNumber(0.03, 0.1))) + o
+			local o = frame.RightVector * (i - 2) * size * rng:NextNumber(0.6, 1)
+			return spot(t) + o, spot(math.max(0, t - rng:NextNumber(0.06, 0.14))) + o * 0.7
 		end, { gap = 0.045, w = 1 })
-		-- под ней по земле остаются две горящие борозды, со звезды в них бьют молнии, с блоков срывает камни
+		-- земля под ним рассечена: из борозды до самого удара бьёт свет
+		if not steep and math.abs(d.Y) < 0.45 and c then
+			local g0 = c.feet + flatDir(d) * 5
+			Scar.wall(g0, ground(at(1)), 3.2, fly + 0.6, { wide = 1.3, run = fly * 1.6, hold = 0.45 })
+		end
+		-- по краям остаются две горящие черты, с полумесяца в них бьют молнии, с блоков срывает камни
 		local n = LOW and 4 or 8
 		local was
 		for i = 1, n do
@@ -352,16 +342,16 @@ return function(Fx, part, lib)
 			Light.flare(start, 6.5, RED, 0.2)
 			-- взмах снизу вверх: плоскость почти стоит, поэтому со спины видна вся дуга
 			local k = c.rig.scale
-			Scar.slash(look(c.feet + V(0, 3.4 * k, 0) + flatDir(d) * 2.4 * k, d) * ANG(0.1, 0, 1.15), 6.6 * k, 0.5, { sweep = 3.4 })
-						Scar.shock(c.feet, 2, 12, { life = 0.5, high = 1 })
+			Scar.slash(look(c.feet + V(0, 3.4 * k, 0) + flatDir(d) * 2.4 * k, d) * ANG(0.1, 0, 1.15), 6.6 * k, 0.4, { sweep = 3.4 })
+			Scar.shock(c.feet, 2, 12, { life = 0.5, high = 1 })
 			Scar.dust(c.feet, 2.5, 15, 3.4, { life = 0.75 })
 			roll(c.feet, c.rig, { rows = 2, high = 2.4, speed = 44, life = 0.6 })
 		end
 		boom(a, 0.9, focus)
 		if focus then
-			Cine.hold(8, fly + 0.65) -- колесо большое: обзор шире
+			Cine.hold(8, fly + 0.65) -- полумесяц большой: обзор шире
 		end
-		-- ВЗРЫВ: звезда раскрылась куполом, крест из двух взмахов, волна по земле, из середины бьют молнии. Рисунок не шире самого удара
+		-- УДАР: место рассечено крестом, из земли по обоим разрезам бьёт свет, волна по земле, из середины бьют молнии. Рисунок не шире самого удара
 		when(fly + 0.02, function()
 			local p = at(1)
 			-- удар ушёл в землю: рисуем его там, где он вошёл, иначе всё останется под блоками
@@ -376,29 +366,37 @@ return function(Fx, part, lib)
 			Light.flare(p, 15, RED, 0.45)
 			local lens = eye() - p
 			lens = lens.Magnitude > 1 and lens.Unit or -d
-			if not near then -- попал в воздухе: колесо раскрылось, вихрь лопнул вокруг него
-				lay = look(Vector3.zero, -lens)
-				whirl.go(12, { p = p, r = W * 0.8, h = W * 0.8, crown = W, tall = W * 0.9 })
+			if not near then -- попал в воздухе: крест смотрит на игрока
+				for i, e in { 0.75, -0.75 } do
+					Scar.cut(look(p, -lens) * ANG(0, 0, e), W * 0.95, 0.6, { wait = 0.05 * (i - 1) })
+				end
 				Scar.shock(across(p, d), R * 0.6, W * 1.1, { life = 0.6, high = 0.8 })
 			else
 				local color, mat = kit.stuff(g)
 				-- чем ближе к герою, тем дальше за него встаёт купол: иначе ленты закрыли бы его
 				local feet = c and c.feet or a
 				local close = 1 - ss(W * 0.6, W * 1.5, V(g.X - feet.X, 0, g.Z - feet.Z).Magnitude)
-				heart = g + back * W * 1.1 * close
-				heart = V(heart.X, math.max(heart.Y, math.min(p.Y, top + 1)), heart.Z) -- не ниже края ямы, иначе половина купола под блоками
-				-- ТОТ ЖЕ ВИХРЬ встаёт из полёта торчком, растёт и раскрывается короной на весь удар, потом оседает и тает
-				local wide = 1 - 0.2 * close
-				lay = CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis) * ANG(0.12, 0, 0)
-				local foot = heart
-				heart += V(0, 2.2, 0)
-				whirl.go(20, { p = steep and under(c and c.rig, foot) or foot })
-				whirl.go(13, steep and { up = UP, r = R, h = 4, body = 0, crown = W * 1.1, tall = 5, ring = W * 0.9, spin = 14, heat = 0.85 } or { up = UP, r = W * 0.85 * wide, h = W * 1.35, crown = W * 1.2 * wide, tall = W * 0.6, ring = W * 1.05, spin = 15, heat = 0.85 })
-				when(0.32, function()
-					whirl.go(5, steep and { crown = W * 1.3, tall = 3, spin = 8 } or { r = W * 1.05 * wide, h = W * 0.8, crown = W * 1.35 * wide, tall = W * 0.35, spin = 8 })
-					whirl.close(4.2)
-				end)
-				local mid = heart + V(0, W * 0.34, 0)
+				local heart = g + back * W * 1.0 * close
+				heart = V(heart.X, math.max(heart.Y, math.min(p.Y, top + 1)), heart.Z) -- не ниже края ямы
+				local mid = heart + V(0, W * 0.4, 0)
+				-- два разреза крестом по земле, над ними два в воздухе: один пришёл с полумесяцем, второй следом
+				local f0 = flatDir(d)
+				for i, e in steep and { 0.5, 1.55, 2.6 } or { 0.72, -0.72 } do
+					local way = ANG(0, e, 0) * f0
+					local tall = W * (steep and 0.35 or 0.85)
+					if steep then -- бьёт под себя: лучи идут от героя наружу, он сам виден
+						local u = under(c and c.rig, g)
+						for _, sgn in { -1, 1 } do
+							Scar.wall(function()
+								return u() + way * sgn * 3.5, u() + way * sgn * W
+							end, nil, tall, 0.8, { wide = 1.8, wait = 0.04 * i })
+						end
+					else
+						Scar.wall(heart - way * W, heart + way * W, tall, 0.85, { wide = 2.6, run = 0.09, wait = 0.06 * (i - 1) })
+						Scar.cut(look(mid - f0 * i, f0) * ANG(0.2, 0, i == 1 and 0.6 or -0.6), W * 1.5, 0.6, { wide = 1.3, wait = 0.06 * (i - 1), fly = f0 * 7 })
+						Scar.cut(look(mid + f0 * i * 2, f0) * ANG(0.2, 0, i == 1 and 0.12 or -1.15) * CF(0, W * (i == 1 and -0.3 or 0.25), 0), W * 1.25, 0.5, { wait = 0.14 + 0.06 * i, fly = f0 * 7 })
+					end
+				end
 				strike(mid + V(0, 1.5, 0), g, 7, W * 1.05, { w = 1.1, life = 0.4, wait = 0.05, clear = close > 0.2 })
 				Scar.shock(g, R * 0.5, W * 1.15, { life = 0.62 })
 				Scar.dust(g, R, W * 1.6, 5, { life = 0.95, tilt = 0.16 })
@@ -419,9 +417,6 @@ return function(Fx, part, lib)
 					local p1, p2 = g + round(a1) * W * 0.8, g + round(a1 + rng:NextNumber(0.7, 1.6)) * W * rng:NextNumber(0.5, 0.95)
 					return p1 + V(0, 0.8, 0), p2 + V(0, rng:NextNumber(1, 4), 0)
 				end, { gap = 0.07, w = 0.9 })
-			end
-			if not near then
-				whirl.close(5)
 			end
 			for i = 1, few(14) do
 				grit(p, (rng:NextUnitVector() + d * 0.4 + UP * 0.4) * rng:NextNumber(30, 64), rng:NextNumber(0.35, 0.65), rng:NextNumber(0.35, 0.6), true)
@@ -447,7 +442,9 @@ return function(Fx, part, lib)
 		end
 		heave(c, wind, 11, 10, 4.5, 1.9)
 		stomp(c, wind * S.TollStomp.breath, focus)
-		wrap(c, wind * 0.28, wind, 1.5, 7)
+		wield(c, wind * 0.25, wind + S.HushT + 0.4, function(t)
+			return 6 + 4 * ss(wind + S.HushT - 0.12, wind + S.HushT, t)
+		end)
 		Dusk.spark(function()
 			return alive(rig) and mouth(rig, 3.9) or nil
 		end, 4.4, wind + 0.06, { hold = wind - 0.05 })
@@ -479,7 +476,7 @@ return function(Fx, part, lib)
 		for i = -2, 2 do
 			Scar.wisp(foot + V(0, 0.8, 0), ANG(0, i * 0.34, 0) * flatDir(d) * -rng:NextNumber(20, 32) + V(0, 3, 0), 2.4, 0.6)
 		end
-		-- ТИШИНА: вдоль дороги висят две закрученные нити, песчинки застыли в воздухе. Перед ударом нити стягиваются и разгораются
+		-- ТИШИНА: за героем висит одна тонкая белая черта, её оставил клинок. Песчинки застыли в воздухе. Перед ударом она дрожит и раскаляется
 		local function path()
 			if not rig or not alive(rig) then
 				return s.b
@@ -489,39 +486,23 @@ return function(Fx, part, lib)
 		end
 		local fr = look(Vector3.zero, d)
 		local a0, b0 = from, nil
-		local M = LOW and 5 or 7
-		local all, grains, info = {}, {}, {}
-		for i = 1, M * 2 do
-			all[i] = Light.line("solid", { bright = 1.5, n = 6 })
-		end
-		for i = 1, few(12) do
+		local all, grains, info = { Light.line("solid", { bright = 1.8 }), Light.line("glow", { bright = 1.3 }) }, {}, {}
+		for i = 1, few(14) do
 			grains[i] = hold("cobble" .. i % 3 + 1, i % 4 == 0 and RED or SAND, i % 4 == 0 and NEON or SMOOTH)
-			info[i] = { u = (i + rng:NextNumber(-0.4, 0.4)) / few(12), o = fr * V(rng:NextNumber(-1, 1) * R * 0.75, rng:NextNumber(-0.7, 0.9) * R * 0.7, 0), z = rng:NextNumber(0.2, 0.5), w = rng:NextUnitVector() }
+			info[i] = { u = (i + rng:NextNumber(-0.4, 0.4)) / few(14), o = fr * V(rng:NextNumber(-1, 1) * R * 0.75, rng:NextNumber(-0.7, 0.9) * R * 0.7, 0), z = rng:NextNumber(0.2, 0.5), w = rng:NextUnitVector() }
 			table.insert(all, grains[i])
 		end
 		Forms.act(q + 0.55, all, function(t)
 			b0 = t < q and path() or b0 or path()
 			local len = (b0 - a0).Magnitude
-			local tense = ss(q - 0.16, q, t)
-			local wide = R * (0.62 - 0.4 * tense)
-			local function coil(j, u)
-				local a = j * PI + u * 7.5 + t * 2.4 + 2.2 * tense
-				return a0 + d * len * u + fr * V(math.cos(a), math.sin(a) * 0.8, 0) * wide
-			end
-			for j = 0, 1 do
-				for i = 1, M do
-					local h = all[j * M + i]
-					local u0, u1 = (i - 1) / M, i / M
-					local pa, pd = coil(j, u0), coil(j, u1)
-					if t >= q or t < u1 * run or (eye() - pd).Magnitude < 26 then
-						Light.off(h)
-					else
-						local pb, pc = coil(j, u0 + (u1 - u0) / 3), coil(j, u0 + (u1 - u0) * 2 / 3)
-						local w = 0.1 + 0.26 * tense
-						Light.put(h, pa, pd, w * (0.4 + 0.6 * u0), w * (0.4 + 0.6 * u1), j == 0 and CREAM or RED, 0.25 - 0.2 * tense, 0.25 - 0.2 * tense, (pa * -5 + pb * 18 - pc * 9 + pd * 2) / 6, (pa * 2 - pb * 9 + pc * 18 - pd * 5) / 6)
-					end
-				end
-			end
+			local tense = ss(q - 0.2, q, t)
+			local open = ss(q, q + 0.3, t) -- черта разошлась: дальше светит сам раскол
+			local w = (0.16 + 0.5 * tense) * (1 - open)
+			local shake = fr.UpVector * 0.12 * tense * math.sin(t * 110)
+			-- у самой камеры черту не рисуем
+			local near = a0:Lerp(b0, math.clamp(1 - ((eye() - b0).Magnitude - 9) / math.max(1, len), 0, 0.7))
+			Light.put(all[1], near + shake, b0 - shake, w * 0.3, w, CREAM, 0.05 + open)
+			Light.put(all[2], near, b0, 1.6 + 3 * tense, 2.4 + 4 * tense, RED, math.min(1, 0.55 - 0.3 * tense + open))
 			for i, h in ipairs(grains) do
 				local e = info[i]
 				local seen = ss(e.u * run, e.u * run + 0.05, t)
@@ -531,15 +512,6 @@ return function(Fx, part, lib)
 				local z = e.z * seen * (1 - ss(0.3, 0.52, u)) + 0.001
 				Forms.put(h, CF(p) * ANG(e.w.X * 6 + u * 9, e.w.Y * 6, u * 7), Vector3.one * z)
 			end
-		end)
-		-- ВИХРЬ С КЛИНКА вытянулся за героем вдоль дороги, перед ударом сжался туже, а в удар встал у него за спиной и раскрылся
-		local whirl = take(c, from)
-		whirl.go(30, { p = function()
-			return path() - d * 1.5
-		end })
-		whirl.go(9, { up = -d, r = R * 0.55, h = math.min(16, (s.b - s.a).Magnitude * 0.7), seen = 0.85, spin = 12 })
-		when(q - 0.2, function()
-			whirl.go(12, { r = R * 0.3, spin = 26, seen = 1, heat = 0.9 })
 		end)
 		boom(from, 0.5, focus)
 		-- чем ближе удар, тем чаще по нитям скачут молнии
@@ -563,17 +535,17 @@ return function(Fx, part, lib)
 			if focus then
 				Cine.hold(9, 0.9)
 			end
-			-- ЦЕПЬ ВЗМАХОВ: каждый наклонён по-своему, следующий на 0.025 с позже. У самой камеры их нет
-			local chain = LOW and 2 or 3
+			-- ЧЕРТА РАСКРЫЛАСЬ: вдоль всей дороги из земли бьёт свет
+			if not steep then
+				Scar.wall(ground(a0 + V(0, 1, 0)), g - flatDir(d) * 4, R * 1.1, 0.8, { wide = 2.4, run = 0.08 })
+			end
+			-- РАЗРЕЗЫ поперёк дороги, один за другим от начала к герою, каждый под своим углом
+			local chain = LOW and 3 or 5
 			for i = 1, chain do
-				local u = (i - 0.5) / chain
-				local p = a0 + d * len * u + V(0, steep and 0 or 0.8, 0)
-				if (eye() - p).Magnitude > R * 1.7 + 8 and (p - b).Magnitude > R * 1.8 then
-					local a = ({ 0.75, -0.6, 2.4, 0.1, -2.3 })[i]
-					Scar.slash(look(p, d) * ANG(0.5, i % 2 == 0 and 0.6 or -0.6, a), R * 1.15, 0.6, { sweep = i % 2 == 0 and 1.2 or 1.4, slim = true, flat = 0.42, wait = 0.05 * (i - 1), cut = true })
-					if not steep then
-						Dusk.bolt(p, ground(p + side * (i % 2 == 0 and 1 or -1) * R + V(0, 2, 0)), { w = 1.1, life = 0.3, wait = 0.025 * i, color = i == 3 and ICE or RED })
-					end
+				local u = (i - 0.6) / chain
+				local p = a0 + d * len * u + V(0, steep and 0 or 1.5, 0)
+				if (eye() - p).Magnitude > R * 1.3 + 7 and (p - b).Magnitude > R * 1.2 then
+					Scar.cut(look(p, d) * ANG(0.15, 0, ({ 0.8, -0.7, 2.5, -2.4, 0.5 })[i]), R * 1.7, 0.45, { wait = 0.035 * (i - 1) })
 				end
 			end
 			-- по краям дороги выворачивает глыбы, волной от начала к герою
@@ -586,21 +558,16 @@ return function(Fx, part, lib)
 					end
 				end
 			end
-			-- ТОРНАДО за спиной из того же вихря, и поперёк него два огромных взмаха. Дальше героя от камеры: он чёрный на красном свету
-			local far2 = B * (steep and 0.95 or 0.8)
-			local foot = V(b.X, g.Y, b.Z) + away * far2
-			local heart = foot + V(0, B * (steep and 0.8 or 0.75), 0)
-			whirl.go(16, { p = foot })
-			-- вихрь не встаёт столбом, а уносится дальше по дороге, наискосок вверх: его удар продолжает рывок
-			local way = steep and UP or (flatDir(d) * 0.8 + UP * 0.62).Unit
-			whirl.go(12, { up = way, r = B * 0.85, h = B * 2.3, crown = B * 1.15, tall = B * 0.5, ring = B * 1.1, spin = 17 })
-			when(0.36, function()
-				whirl.go(5, { r = B * 1.15, h = B * 2.7, crown = B * 1.3, tall = B * 0.35, spin = 9 })
-				whirl.close(4)
-			end)
-			-- вокруг вихря, вслед за его витками, проносятся два огромных взмаха
-			for i = 1, 2 do
-				Scar.slash(look(heart + way * B * (0.55 * i - 0.5), way) * ANG(0, i == 1 and 0.25 or -0.25, i * PI), B * (0.95 + 0.25 * i), 0.8, { sweep = 5, wait = 0.06 * (i - 1), flat = 1 })
+			-- ГЛАВНЫЕ РАЗРЕЗЫ за спиной: четыре огромных, по очереди и в разные стороны, под ними земля рассечена крестом. Герой стоит перед ними, спиной к удару
+			local heart = V(b.X, g.Y, b.Z) + away * B * (steep and 0.95 or 0.8) + V(0, B * 0.62, 0)
+			local face = look(heart, away + V(0, steep and -0.35 or -0.1, 0))
+			for i, e in LOW and { 0.7, -0.65, 0.05 } or { 0.7, -0.65, 0.08, 1.2, -1.15, 0.35 } do
+				Scar.cut(face * CF(0, 0, -1.4 * i) * ANG(0, 0, e) * CF(0, rng:NextNumber(-0.2, 0.2) * B, 0), B * ({ 1.7, 1.7, 1.9, 1.4, 1.4, 1.6 })[i], 0.6, { wait = 0.05 * (i - 1), fly = away * 6, hold = 0.35 })
+			end
+			for i, e in { 0.75, -0.75 } do
+				local way = ANG(0, e, 0) * away
+				local root = V(heart.X, g.Y, heart.Z)
+				Scar.wall(root - way * B * (steep and 0.3 or 0.8), root + way * B, B * 0.7, 0.85, { wide = 2.4, wait = 0.1 + 0.06 * i, run = 0.1 })
 			end
 			strike(heart, g, 6, B * 1.05, { w = 1, life = 0.4, wait = 0.06, clear = true })
 			when(0.04, function()
@@ -650,18 +617,10 @@ return function(Fx, part, lib)
 		local tops = {} -- верх каждого клинка: между ними скачут разряды
 		-- из-под ног к клинкам ползёт горящая сеть: чем ближе ответ, тем она горячее. Пол потом разлетится ровно по ней
 		c.turn = rng:NextNumber(0, 6)
-		wrap(c, 0.02, over_, 1.4, 6.5)
-		when(wind - 0.03, function() -- меч вошёл в землю: вихрь с клинка стёк вокруг него и ходит низким кругом, всё быстрее
-			if not alive(rig) then
-				return
-			end
-			c.whirl.go(9, { p = base.p - V(0, 0.4, 0), up = UP, body = 0, r = r0 * 0.9, h = 3 * k, crown = r0 * 1.25, tall = 2 * k, spin = 6, seen = 1 })
-			when(S.AnswerAt * 0.5, function()
-				if not c.whirl.fired then
-					c.whirl.go(6, { spin = 15, tall = 3.4 * k, crown = r0 * 1.1 })
-				end
-			end)
-		end)
+		-- меч горит всю стойку, а в ответе вырастает во весь радиус: этим клинком он и рубит кругом
+		wield(c, wind * 0.4, over_ + 0.5, function(t)
+			return 5.5 + (R * 1.02 / rig.scale - 5.5) * ss(over_ - 0.14, over_ + 0.03, t)
+		end, 0.55)
 		Dusk.web(c.feet, R * 0.95, { red = true, life = over_ - wind * 0.5, run = S.AnswerAt * 0.8, turn = c.turn, wait = wind * 0.5, base = base, hot = function(t)
 			return math.max(c.ring, 0.25 + 0.75 * ss(0.1, over_ - wind * 0.5, t))
 		end })
@@ -771,27 +730,25 @@ return function(Fx, part, lib)
 			Scar.shock(g, 4, s.r * 1.08, { life = 0.62, high = 1.6 })
 			Scar.shock(g, 2, wave.r, { life = 0.7, wait = S.AnswerLag, high = 2, dir = -1 })
 			Scar.dust(g, s.r * 0.5, wave.r * 1.15, 6, { life = 1.05, tilt = 0.2 })
-			-- тот же вихрь распахнулся от героя во все стороны: внутри чисто, видно, как он крутится
-			local whirl = take(c, g)
-			whirl.go(14, { p = under(c and c.rig, g) })
-			whirl.go(11, { up = (UP - lens * 0.16).Unit, body = 0, r = s.r, h = 5, crown = s.r * 1.3, tall = 4.5, ring = s.r * 1.1, spin = 13, seen = 1, heat = 0.7 })
-			when(0.34, function()
-				whirl.go(5, { crown = wave.r, tall = 3.5, ring = wave.r, spin = 7 })
-				whirl.close(4)
-			end)
-			-- два взмаха лежат почти плашмя и докручиваются вместе с его телом
+			local root = under(c and c.rig, g)
+			-- за клинком по кругу идёт его след: два полумесяца почти плашмя, второй ниже и чуть позже
 			for i = 1, 2 do
 				local tip = CFrame.fromAxisAngle(V(lens.Z, 0, -lens.X), 0.16) -- край у камеры ниже: лицо открыто
 				Scar.slash(function()
-					return CF(under(c and c.rig, base.p)() + V(0, 0.4 + 1.6 * i, 0)) * tip * ANG(-PI / 2, 0, 0) * ANG(0, 0, i * PI + math.atan2(lens.X, lens.Z))
-				end, s.r * (1.05 - 0.12 * i), 0.8, { sweep = 5.4, wait = 0.05 * (i - 1), flat = 1 })
+					return CF(root() + V(0, 3.4 - 1.5 * i, 0)) * tip * ANG(-PI / 2, 0, 0) * ANG(0, 0, i * PI + math.atan2(lens.X, lens.Z))
+				end, s.r * (1.1 - 0.16 * i), 0.62, { sweep = 6.4, wait = 0.05 * (i - 1), flat = 1, thick = 0.7 })
 			end
-			-- там, где стояли клинки, за спиной полукругом встают столбы
-			local jets = LOW and 3 or 6
-			for i = 1, jets do
-				local a = math.atan2(-lens.X, -lens.Z) + ((i - 0.5) / jets - 0.5) * 3.5
-				local o = V(math.sin(a), 0, math.cos(a)) * s.r * 0.92
-				Scar.jet(ground(g + o + V(0, 3, 0)), 4.2, (loud and 26 or 18) * (0.8 + 0.3 * (i % 2)), 1, 0.1 + 0.04 * math.abs(i - jets / 2))
+			-- клинки кольца прорезали землю от него наружу: из каждого раскола бьёт свет, по кругу, вслед за мечом. Ближе к камере ниже
+			local M = LOW and 6 or 10
+			local a0 = math.atan2(-lens.X, -lens.Z)
+			for i = 1, M do
+				local a = a0 + (i - 0.5) / M * TAU
+				local o = V(math.sin(a), 0, math.cos(a))
+				local low = ss(0, 0.8, o:Dot(lens))
+				Scar.wall(function()
+					local p = root()
+					return p + o * s.r * 0.38, p + o * s.r * (1.1 + 0.25 * (i % 2))
+				end, nil, (loud and 13 or 9.5) * (1 - 0.8 * low), 0.85, { wide = 2, wait = 0.022 * i, run = 0.12, rays = 2 })
 			end
 			-- за спиной полукругом выворачивает глыбы. Перед ним пусто: ноги видно
 			local petals = LOW and 7 or 13
@@ -906,29 +863,38 @@ return function(Fx, part, lib)
 		local function born(t)
 			return over(ss(wind * 0.48, wind * 0.76, t))
 		end
-		Forms.act(wind + 0.24, list, function(t)
+		-- ОДИН КЛИНОК ДО КОНЦА: вырос до неба, рухнул и остался в земле во всю длину раскола. Герой поворачивает его, потом вырывает вверх, и только тогда он гаснет
+		local GO = wind + S.ValleyShut
+		local reach = math.max(10 * k, s.far * V(s.d.X, 0, s.d.Z).Magnitude)
+		local sunk = -0.24 + math.clamp(-s.d.Y, 0, 1) -- наскосок клинок уходит вниз вместе с ударом
+		local under_ = s.far * V(s.d.X, 0, s.d.Z).Magnitude < 14
+		Forms.act(GO + 0.62, list, function(t)
 			if not alive(rig) then
 				return true
 			end
-			local d2, y = lean(t)
+			local d2, y = lean(math.min(t, wind))
+			local l, seen = tall * born(t) + 0.01, math.min(1, born(t))
+			if t > wind then
+				local rest = under_ and (f0 * 0.25 - UP).Unit or (f0 - UP * sunk).Unit
+				local stay = ss(wind, wind + 0.08, t)
+				local up = math.clamp((t - GO) / 0.16, 0, 1) ^ 1.4 -- вырвал: клинок взлетает из земли в небо
+				d2 = d2:Lerp(rest, stay)
+				d2 = d2.Unit
+				local a = up * (PI / 2 + 0.55)
+				local flat = under_ and f0 or d2
+				if up > 0 then
+					d2 = (flat * math.cos(a) + UP * math.sin(a)).Unit
+				end
+				y = (UP - d2 * UP:Dot(d2))
+				y = y.Magnitude > 0.05 and y.Unit or -f0
+				-- повернул меч, как ключ: клинок лёг плашмя, и земля под ним разошлась
+				local turn = ss(wind + S.ValleyOpen - 0.12, wind + S.ValleyOpen + 0.06, t) * PI / 2
+				y = y * math.cos(turn) + d2:Cross(y) * math.sin(turn)
+				l = (tall + ((under_ and 9 * k or reach) - tall) * stay) * (1 + 0.15 * up)
+				seen = 1 - ss(GO + 0.22, GO + 0.6, t)
+			end
 			local hot = 0.5 + 0.5 * math.sin(t * 40) * ss(wind * 0.7, wind, t)
-			set(mouth(rig, 0.4) + d2 * 1.6 * k, d2, y, tall * born(t) + 0.01, math.min(1, born(t)) * (1 - ss(wind + 0.04, wind + 0.24, t)), hot)
-		end)
-		-- клинок обвивает вихрь. Это он потом ляжет по земле, встанет торнадо и взорвётся
-		c.whirl = Scar.whirl({ life = wind + 5.5, wait = wind + 0.6, live = function()
-			return alive(rig)
-		end, p = function(t)
-			return alive(rig) and mouth(rig, 0.4) + lean(t) * 2 * k or nil
-		end, up = function(t)
-			return (lean(t))
-		end })
-		c.whirl.go(40, { up = function(t)
-			return (lean(t))
-		end, p = function(t)
-			return alive(rig) and mouth(rig, 0.4) + lean(t) * 2 * k or nil
-		end })
-		when(wind * 0.36, function()
-			c.whirl.go(4.5, { seen = 1, r = 3.4 * k, h = tall, spin = 15 })
+			set(mouth(rig, 0.4) + d2 * (t > wind and 0.3 or 1.6) * k, d2, y, l, seen, hot)
 		end)
 		gleam(rig, wind * 0.72, wind * 0.2)
 		-- на острие зажглась искра, из неё в небо и в землю бьют молнии
@@ -1105,42 +1071,25 @@ return function(Fx, part, lib)
 		local high = math.min(kit.room(core + V(0, 5, 0), 90) + 5, 90)
 		local seen = Dusk.fit(core, UP, high, 0.86) -- до этой высоты столб виден на экране: сюда ставим закрученное небо
 
-		-- ОДИН ВИХРЬ ДО КОНЦА: лёг вслед за клинком вдоль черты, крутится всю тишину, поднимается торнадо, растёт и раскрывается взрывом
-		local whirl = take(c, tip)
-		local clock = 0
-		Forms.act(SHUT + 0.5, {}, function(t)
-			clock = t
-		end)
+		-- СВЕТ ИЗ РАСКОЛА вдоль всего клинка: сначала тонкая щель, герой повернул меч, и стена света встала от него до конца линии. Держится, пока меч не вырван
 		if steep then
-			-- бьёт под себя: герой стоит в середине водоворота, сверху видно и его, и витки
-			whirl.go(9, { p = under(rig, feet), up = UP, r = 3.5, h = 5, body = 0, crown = R * 0.6, tall = 2.5, spin = 14 })
+			for i = 1, LOW and 5 or 8 do -- бьёт под себя: трещины со светом расходятся от героя
+				local o = round(i / (LOW and 5 or 8) * TAU + turn)
+				local at = under(rig, feet)
+				Scar.wall(function()
+					return at() + o * 3.2, at() + o * R * (0.9 + 0.25 * (i % 2))
+				end, nil, 5, SHUT - T + 0.5, { wide = 1.9, wait = T - 0.06 + 0.02 * i, rise = 0.3, run = 0.3, hold = 0.7 })
+			end
 		else
-			whirl.go(12, { p = function()
-				return tip:Lerp(core - V(0, 1, 0), ss(T - 0.12, T + RUN + 0.1, clock))
-			end, up = function()
-				local a = ss(T - 0.16, T + RUN, clock) * PI / 2
-				return (f + UP * 0.1) * math.cos(a) + UP * math.sin(a)
-			end, r = 3.2, h = flatLen * 0.8, spin = 18, seen = 1, heat = 0.5 })
+			Scar.wall(function()
+				return spine(0.06), spine(1)
+			end, nil, 7, T + 0.2, { wide = 2, rise = 0.3, run = 0.12, hold = 0.8 })
+			Scar.wall(function()
+				return spine(0.1), spine(1)
+			end, nil, math.min(19, seen * 0.8), SHUT - T + 0.55, { wide = 4.2, wait = T - 0.06, rise = RUN + 0.12, run = RUN, hold = 0.72 })
 		end
-		local deep = steep and { crown = W * 0.95, tall = 7, ring = W * 0.7, spin = 13 } or nil
-		when(T - 0.12, function() -- поднимается и толстеет на ходу
-			whirl.go(5.5, deep or { r = W * 0.5, h = math.max(28, seen * 1.15), spin = 13, ring = W * 0.8, heat = 0.7, seen = 1 })
-		end)
-		when(T + RUN + 0.12, function() -- разросся во всю силу, у земли встаёт первая корона
-			whirl.go(4, deep or { r = W * 0.85, h = math.max(32, seen * 1.45), crown = W * 1.1, tall = W * 0.4, ring = W * 1.1, spin = 15 })
-		end)
-		when(SHUT - 0.26, function() -- герой тянет меч: вихрь набирает воздух, сжимается и раскаляется, но не пропадает
-			whirl.go(11, steep and { crown = W * 0.6, tall = 4, spin = 24, heat = 1 } or { r = W * 0.42, crown = W * 0.45, spin = 27, heat = 1 })
-		end)
-		when(SHUT, function() -- и распахивается на всю делянку
-			whirl.go(9, { r = W * 1.15, h = seen * 1.5, crown = W * 1.5, tall = steep and 9 or W * 0.7, ring = W * 1.35, spin = 17 })
-			when(0.45, function()
-				whirl.go(3.6, { r = W * 1.5, h = seen * 0.9, crown = W * 1.8, tall = steep and 5 or W * 0.45, spin = 8 })
-				whirl.close(3)
-			end)
-		end)
 
-		-- ЗЕМЛЯ РАСКРЫВАЕТСЯ: с двух сторон выворачивает глыбы, а из шва бьют молнии и встают вихри
+		-- ЗЕМЛЯ РАСКРЫВАЕТСЯ: с двух сторон выворачивает глыбы, а из шва бьют молнии
 		for i, e in spots do
 			local at = T + RUN * e.far
 			local might = steep and 1 or 0.85 + 0.9 * math.sin(PI * math.clamp(0.08 + 0.72 * e.far, 0, 1)) -- ближние ниже, самые высокие за серединой
@@ -1152,11 +1101,7 @@ return function(Fx, part, lib)
 				end
 				local top = V(p.X, math.max(p.Y, feet.Y + math.min(0, s.far * d.Y * e.far)), p.Z) -- край ямы: вместе с дном плита не проваливается
 				local held = SHUT - at -- стоят, пока горит столб, и рушатся вместе с ним
-				-- столбы встают один за другим от героя вдаль, вслед за вихрем. Между ними из шва в небо бьют молнии
-				local off = side * (i % 2 == 0 and 1 or -1) * R * 0.22
-				if i % 2 == 0 or i == N or not LOW and Forms.solid("duskstorm1") then
-					Scar.jet(top + off - V(0, 1, 0), R * (0.2 + 0.1 * might), 12 + 12 * might, 1.1)
-				end
+				-- из шва в небо бьют молнии
 				for q = 1, LOW and 1 or 2 do
 					local o = side * rng:NextNumber(-1, 1) * R * 0.8
 					Dusk.bolt(top + V(0, 0.5, 0), top + o + UP * (14 + 12 * might) + f * rng:NextNumber(-3, 3), { w = 0.7, life = 0.42, wait = 0.05 * q, color = i % 4 == 1 and q == 2 and ICE or RED })
@@ -1187,7 +1132,7 @@ return function(Fx, part, lib)
 		Swell.lamp(SHUT + 0.5, 60, RED, function(t)
 			return core + V(0, 12, 0) - back * 6, Fx.lux(2.2 * ss(T, T + 0.1, t) * (1 - ss(SHUT + 0.1, SHUT + 0.45, t)))
 		end)
-		-- торнадо набрало силу: по земле к нему стягиваются волны, камни уносит по спирали
+		-- раскол набирает силу: волны стягиваются к его концу, камни поднимает в воздух
 		when(T + RUN, function()
 			local left = SHUT - T - RUN
 			for i = 0, LOW and 1 or 2 do -- волны к середине
@@ -1200,8 +1145,8 @@ return function(Fx, part, lib)
 				local late, z = rng:NextNumber(0, 0.3), rng:NextNumber(1, 2.8)
 				Forms.act(left, { h }, function(t)
 					local u = math.clamp((t - late) / (left - late), 0, 1)
-					local o = round(a + 3.4 * u ^ 1.4) * r * (1 - 0.72 * u)
-					local p = core + o + V(0, seen * 0.85 * u ^ 1.6, 0)
+					local o = round(a + 0.5 * u) * r * (1 - 0.2 * u)
+					local p = core + o + V(0, math.min(22, seen * 0.6) * u ^ 1.6, 0)
 					local size = z * ss(0, 0.12, u) * (1 - ss(0.85, 1, u)) + 0.001
 					Forms.put(h, (eye() - p).Magnitude < 9 and HIDE or CF(p) * ANG(i + t * 5, i * 2, t * 4), V(1.1, 0.7, 1) * size)
 				end)
@@ -1214,20 +1159,31 @@ return function(Fx, part, lib)
 				Cine.punch(3)
 			end
 		end)
-		-- ВЗРЫВ: герой вырвал меч, торнадо распахнулось короной, валы пыли, света и блоков расходятся по всей делянке
+		-- ВЗРЫВ: герой вырвал меч, и конец раскола рассечён крест-накрест, валы пыли, света и блоков расходятся по всей делянке
 		when(SHUT, function()
 			local color, mat = spots[N].color, spots[N].mat
 			local lens = -back
 			local mid = core + V(0, W * 0.5, 0)
-			for i = 1, 3 do -- вокруг торнадо по его виткам проносятся огромные взмахи, каждый выше прошлого
-				Scar.slash(look(core + V(0, W * (0.25 + 0.4 * i), 0), UP + lens * (i % 2 == 0 and 0.3 or -0.2)) * ANG(0, 0, i * 2.2), W * (0.95 + 0.12 * i) * (steep and 0.8 or 1), 1, { sweep = 5.2, wait = 0.09 * (i - 1), flat = 1 })
+			-- три расщелины через место удара: из них бьёт свет, выше всего посередине
+			local n3 = LOW and 2 or 3
+			for i = 1, n3 do
+				local way = ANG(0, (i - 0.5) / n3 * PI, 0) * f
+				if steep then
+					local at = under(rig, feet)
+					for _, sgn in { -1, 1 } do
+						Scar.wall(function()
+							return at() + way * sgn * 3.5, at() + way * sgn * W * 1.1
+						end, nil, 9, 1.1, { wide = 3, wait = 0.04 * i, run = 0.12 })
+					end
+				else
+					Scar.wall(core - way * W * 1.1, core + way * W * 1.1, W * (0.95 + 0.2 * (i % 2)), 1.25, { wide = 4.5, wait = 0.05 * (i - 1), run = 0.12 })
+				end
+			end
+			-- огромные разрезы: первый снизу вверх, за вырванным мечом, остальные крестом
+			for i, e in LOW and { 1.45, 0.6, -0.6, 0.05 } or { 1.45, 0.6, -0.6, 0.06, 1.05, -1.1, 0.32, -0.3 } do
+				Scar.cut(look(core + V(0, W * (steep and 0.55 or 0.7), 0) + lens * (4 - 1.4 * i) + (steep and back * W * 0.6 or Vector3.zero), back - V(0, 0.15, 0)) * ANG(0, 0, e) * CF(0, (i > 3 and rng:NextNumber(-0.3, 0.3) or 0) * W, 0), W * (steep and 1.2 or 1.8) * (i > 4 and 0.85 or 1), 0.8, { wide = i == 1 and 1.5 or 1, wait = 0.06 * (i - 1), fly = back * 8, hold = 0.35 })
 			end
 			Scar.ember(steep and ground(feet + V(0, 1, 0)) or low, wideWeb, 2.2, turn)
-			local jets = (LOW or not Forms.solid("duskstorm1")) and 3 or 7 -- по краю воронки встают столбы
-			for i = 1, jets do
-				local a = math.atan2(back.X, back.Z) + ((i - 0.5) / jets - 0.5) * (steep and 2.6 or 4.2)
-				Scar.jet(ground(core + V(math.sin(a), 0, math.cos(a)) * W * 1.05 + V(0, 6, 0)), 6, 30 * (0.75 + 0.35 * (i % 2)), 1.3, 0.12 + 0.05 * math.abs(i - (jets + 1) / 2))
-			end
 			strike(mid, core, 9, W * 1.15, { w = 1, life = 0.5, wait = 0.05, clear = steep })
 			local sky = math.min(46, kit.room(core + V(0, 5, 0), 60))
 			for i = 1, LOW and 3 or 6 do

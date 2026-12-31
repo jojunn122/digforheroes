@@ -1,9 +1,9 @@
 -- АЛЫЙ ЗАКАТ: чем бьёт Tolm. Всё красное, голубой только редкой искрой, огня нет совсем (слово владельца, 2026-12-31).
 -- slash: взмах цельным полумесяцем. shock: ударная волна мазками.
 -- dust: волна пыли одним телом. wisp: пыль уносит длинной мягкой полосой. Молнии, сеть и плиты лежат в Dusk.
--- whirl: ОДИН живой вихрь на весь скилл: рождается на клинке, летит, встаёт, крутится и сам раскрывается взрывом. Между частями скилла нет стыков.
--- jet: столб из земли. ember: воронка тлеет после удара.
--- Формы: FxDuskMightMesh (торнадо полотнищами, удар по земле), FxDuskBowlMesh (полумесяц, воронка), FxDuskCutMesh, FxDuskCoilMesh, FxDuskDustMesh, их пишет tools/model/fx_forms.py. Краска уже в вершинах: край белый, тело алое, хвост чёрный.
+-- cut: чистый разрез. wall: из раскола в земле стеной бьёт свет. ember: место удара тлеет.
+-- Ветра, смерчей и водоворотов у него нет: он мечник, а не маг воздуха (слово владельца, 2026-12-31).
+-- Формы: FxDuskMightMesh (полумесяц, разрез, свет из раскола, кольцо), FxDuskCutMesh, FxDuskCoilMesh (клинок из света), FxDuskDustMesh, их пишет tools/model/fx_forms.py. Краска уже в вершинах: край белый, тело алое, хвост чёрный.
 return function(Fx, lib, Swell, Dusk)
 	local S = {}
 	local kit, Forms, Light = Fx.kit, Fx.Forms, Fx.Light
@@ -147,6 +147,9 @@ return function(Fx, lib, Swell, Dusk)
 			local at = (free and g or CF(base.p + V(0, 0.35, 0))) * ANG(0, turn, 0)
 			local y = r * (o.high or 1) * (1 - 0.8 * ss(0.3, 1, k))
 			local shy = r1 < r0 and 1 - ss(0, 0.3, k) or 0 -- волна к середине проступает, а не выскакивает
+			local look = eye() - at.Position
+			local gap = V(V(look.X, 0, look.Z).Magnitude - r, look.Y, 0).Magnitude
+			shy = math.max(shy, 1 - ss(4, 9, gap)) -- кольцо прошло у самой камеры: тает, а не закрывает экран
 			set(a, at * ANG(0, dir * 1.4 * go, 0), V(r, y, r), BODY, math.max(shy, ss(0.35, 0.95, k)))
 			set(b, at * ANG(0, dir * 2.2 * go + 1, 0), V(r, y, r) * 1.05, HOT, math.max(shy, 0.05 + 0.95 * ss(0.2, 0.75, k)))
 			set(c, at * ANG(0, dir * 1.0 * go + 2, 0), V(r, y * 0.6, r) * 0.88, BACK, math.max(shy, 0.15 + 0.85 * ss(0.4, 1, k)))
@@ -154,121 +157,91 @@ return function(Fx, lib, Swell, Dusk)
 	end
 
 	---------------------------------------------------------------------------
-	-- ОДИН ВИХРЬ НА ВЕСЬ СКИЛЛ. Ничего не исчезает и не появляется заново: у вихря есть место, наклон, ширина, высота и воронка у земли,
-	-- и каждое число плавно едет к новой цели, как на пружине без перелёта. Поэтому замах, полёт, торнадо и взрыв это одно движение.
-	-- b.go(w, { ... }): куда ехать, w: как резко (4 лениво, 12 быстро, 30 почти сразу). Цели: p (место или функция), up (или функция), r (радиус), h (высота),
-	-- crown и tall (радиус и высота воронки), body (0..1: насколько виден сам столб, 0: одна воронка), ring (кольцо по земле), seen (0..1), spin (оборотов: радиан в секунду), heat (свет внутри)
-	-- b.close(w): растаял и убрался. o.live(): пока правда, вихрь живёт; если его бросили до удара, он тает сам
-	function S.whirl(o)
-		local b = { fired = false }
-		local val = { p = V(0, 0, 0), up = UP, r = 0.1, h = 0.1, crown = 0.1, tall = 0.1, ring = 0.1, seen = 0, body = 1, spin = 12, heat = 0.4 }
-		local vel, goal, rate = {}, {}, {}
-		for f, v in val do
-			vel[f], goal[f], rate[f] = v * 0, v, 10
-		end
-		function b.go(w, list)
-			for f, v in list do
-				if val[f] then
-					goal[f], rate[f] = v, w
-				end
+	-- ЧИСТЫЙ РАЗРЕЗ: тонкий, оба конца острые, середина белая, по краям алый. Почти прямой. cf: середина, режет вдоль X, чуть выгнут в +Y
+	-- Клинок пролетел от одного конца к другому за миг, потом хвост догоняет нос: видно, куда рубили. Из лучей, поэтому с ребра он не пропадает
+	-- r: половина длины, o: wait, fly (скорость, куда несёт), wide (толщина, 1 обычная), bend (насколько выгнут), flip (рубит справа налево)
+	function S.cut(cf, r, life, o)
+		o = o or {}
+		local list, FAT = {}, r * 0.085 * (o.wide or 1)
+		local kinds = { { "glow", RED, 5.2, 0.35, 1.3 }, { "solid", RED, 1.7, 0.05, 1.4 }, { "solid", CREAM, 0.85, 0, 2 } }
+		for i, e in kinds do -- каждый слой из двух половин: от середины к концам сходит на нет
+			for j = 0, 1 do
+				list[i * 2 - 1 + j] = Light.line(e[1], { bright = e[5], n = 6, z = 0.1 * i })
 			end
 		end
-		function b.close(w)
-			b.over = true
-			b.go(w, { seen = 0 })
-		end
-		b.val = val
-		b.go(40, o)
-		local first = true
-		local parts = {
-			{ hold("duskstorm1", BODY, NEON), "storm", 1, 1, 1, 0, 0, BODY },
-			{ hold("duskbowl1", BODY, NEON), "crown", 1, 1, 0.8, 0, 0, BODY },
-			{ hold("duskring1", BODY, NEON), "ring", 1, 1, 0.8, 0, 0, BODY },
-		}
-		if MESH then
-			table.insert(parts, { hold("duskcoil2", HOT, NEON), "storm", 0.92, 1.1, 1.8, 1, 0.05, HOT })
-			table.insert(parts, { hold("duskstorm1", BODY, NEON), "storm", 1.22, 0.62, 0.8, 2.6, 0, BODY })
-		end
-		if MESH and not LOW then
-			table.insert(parts, { hold("duskstorm1", BACK, NEON), "storm", 0.72, 0.97, 0.6, 4, 0.05, BACK })
-			table.insert(parts, { hold("duskbowl1", BACK, NEON), "crown", 0.86, 0.7, 0.5, 0.6, 0.05, BACK })
-			table.insert(parts, { hold("duskbowl1", HOT, NEON), "crown", 0.72, 1.5, 1.15, 2, 0, HOT })
-		end
-		local list = {}
-		for i, e in parts do
-			list[i] = e[1]
-		end
-		local glow = Light.board("glow", { bright = 1.6 })
-		table.insert(list, glow)
-		local ang, turn, right = 0, rng:NextNumber(0, TAU), Vector3.xAxis
-		Forms.act(o.life or 9, list, function(t, _, dt)
-			if not b.fired and not b.over and (o.live and not o.live() or t > (o.wait or 3)) then
-				b.close(9)
+		local bend, dir = r * (o.bend or 0.2), o.flip and -1 or o.flip == nil and rng:NextNumber() < 0.5 and -1 or 1
+		Forms.act(life, list, function(t, k)
+			local at = cf + (o.fly or Vector3.zero) * t * (1 - 0.45 * k)
+			local u1 = -1 + 2 * out3(t / 0.085)
+			local u0 = -1 + 1.5 * ss(0.4, 1, k) ^ 1.3
+			if u1 - u0 < 0.05 then
+				u1 = u0 + 0.05
 			end
-			for f, to in goal do
-				if typeof(to) == "function" then
-					to = to(t)
-				end
-				if to then
-					if first then
-						val[f] = (f == "p" or f == "up") and to or val[f]
-					end
-					-- точный шаг пружины: не зависит от частоты кадров
-					local w, x = rate[f], val[f] - to
-					local a = vel[f] + x * w
-					local e = math.exp(-w * dt)
-					val[f], vel[f] = to + (x + a * dt) * e, (vel[f] - a * (w * dt)) * e
+			local function p(u)
+				return at * V(dir * u * r, -bend * u * u, 0)
+			end
+			local um = (u0 + u1) / 2
+			local slope = function(u) -- касательная
+				return at:VectorToWorldSpace(V(dir * r, -2 * bend * u, 0))
+			end
+			local thin = (1 - 0.92 * ss(0.25, 0.9, k)) * FAT
+			local shy = 1 - ss(r * 0.35, r * 0.8, (eye() - at.Position).Magnitude) -- у самой камеры не слепит
+			for i, e in kinds do
+				local w = thin * e[3]
+				for j, q in { u0, u1 } do
+					local h = (q - um) / 3
+					local tr = math.max(shy, e[4] + (1 - e[4]) * ss(0.6, 1, k))
+					Light.put(list[i * 2 - 2 + j], p(um), p(q), w, 0.02, e[2], tr, tr, p(um) + slope(um) * h, p(q) - slope(q) * h)
 				end
 			end
-			first = false
-			if b.over and val.seen < 0.02 then
+		end, o.wait)
+	end
+	-- СВЕТ ИЗ РАСКОЛА: разрез в земле от a до b разошёлся, и из него стеной бьёт красный свет, потом щель закрывается.
+	-- a, b: места или функция(t), которая вернёт оба. high: высота. o: wait, wide (ширина щели), rise (за сколько поднялась), hold (доля жизни во весь рост), run (растёт от a к b за столько секунд), seen
+	function S.wall(a, b, high, life, o)
+		o = o or {}
+		local fn = typeof(a) == "function" and a
+		local w1 = hold("duskwall1", HOT, NEON)
+		local w2 = MESH and not LOW and hold("duskwall1", BACK, NEON) or nil
+		local line = Light.line("glow", { bright = 1.4 })
+		-- сама стена это столбы мягкого света по всей длине, твёрдая только раскалённая щель: сплошная стена похожа на палатку
+		local rays, SHAFT = {}, o.rays or LOW and 3 or 5
+		for i = 1, SHAFT do
+			rays[i] = { Light.line("glow", { bright = 1.6 }), rng:NextNumber(0.7, 1.2), rng:NextNumber(0, 6) }
+		end
+		local wide, rise, run = o.wide or 1.6, o.rise or 0.1, o.run or 0.05
+		local list = { w1, line }
+		for i, e in rays do
+			list[i + 2] = e[1]
+		end
+		table.insert(list, w2)
+		Forms.act(life, list, function(t, k)
+			local p, q = a, b
+			if fn then
+				p, q = fn(t)
+			end
+			if not p then
 				return true
 			end
-			local seen = math.clamp(val.seen, 0, 1)
-			ang += val.spin * dt
-			local up = val.up.Magnitude > 0.05 and val.up.Unit or UP
-			local at = val.p
-			-- ось «вправо» тянем за собой: вихрь наклоняется без рывка вокруг себя
-			local x = right - up * right:Dot(up)
-			right = x.Magnitude > 0.05 and x.Unit or up:Cross(Vector3.zAxis).Unit
-			local face = CFrame.fromMatrix(at, right, up, right:Cross(up))
-			local stand = ss(0.7, 1, up.Y)
-			local room = math.max(4, (eye() - at).Magnitude * 0.85) -- воронка до камеры не доходит
-			for i, e in parts do
-				local h, kind = e[1], e[2]
-				local dim = 1 - seen * (1 - e[7])
-				local spin = ANG(0, turn + e[6] - ang * e[5], 0)
-				if kind == "storm" then
-					dim = 1 - (1 - dim) * math.clamp(val.body, 0, 1)
-					local r, y = 2 * val.r * e[3], val.h * e[4]
-					local breath = 1 + 0.05 * math.sin(t * 13 + i * 2)
-					local sway = ANG(0.05 * stand * math.sin(t * 2.3 + i), 0, 0.05 * stand * math.cos(t * 1.9 + i))
-					set(h, r < 0.3 and HIDE or face * sway * spin, V(r * breath, y, r * breath), e[8], dim)
-				elseif kind == "crown" then
-					local r = math.min(val.crown, room) * e[3]
-					set(h, r < 0.5 and HIDE or face * spin, V(r, val.tall * e[4], r), e[8], dim)
-				else
-					local r = math.min(val.ring, room)
-					set(h, r < 0.5 and HIDE or CF(at + V(0, 0.4, 0)) * spin, V(r, r * 0.9, r), e[8], dim)
-				end
+			q = p:Lerp(q, math.max(0.02, out3(t / run)))
+			local way = q - p
+			local len = math.max(0.1, way.Magnitude)
+			local cf = CFrame.lookAt(p, p + way)
+			local shut = ss(o.hold or 0.35, 1, k)
+			local y = high * over(ss(0, rise, t)) * (1 - shut) * (1 + 0.05 * math.sin(t * 43))
+			local x = wide * (0.3 + 0.7 * ss(0, rise * 1.5, t)) * (1 - 0.85 * shut)
+			local slit = math.max(0.05, math.min(y * 0.07, x * 0.4))
+			set(w1, cf, V(x, slit, len), HOT, ss(0.86, 1, k))
+			set(w2, cf, V(x * 1.9, slit * 0.6, len * 0.97), BACK, 0.3 + 0.7 * ss(0.6, 1, k))
+			for i, e in rays do
+				local u = (i - 0.5) / SHAFT
+				local foot = p + way * u
+				local tall = y * math.sin(math.pi * (0.12 + 0.76 * u)) * e[2] * (1 + 0.08 * math.sin(t * 31 + e[3])) + 0.05
+				local fat = math.max(len / SHAFT * 1.7, 2.2) * (0.5 + 0.5 * (1 - shut))
+				Light.put(e[1], foot - V(0, 0.4, 0), foot + V(0, tall * 1.5, 0), fat, fat * 0.7, RED:Lerp(CREAM, 0.25), 0.05 + 0.95 * ss(0.55, 1, k), 1)
 			end
-			Light.show(glow, at + up * val.h * 0.4, math.max(val.r * 3.4, val.crown * 2.4) + 0.01, RED, 1 - seen * val.heat * (0.3 + 0.7 * math.clamp(val.body, 0, 1))) -- одна воронка: герой стоит в середине, свет его не закрывает
-		end)
-		return b
-	end
-	-- МАЛЫЙ СМЕРЧ из земли: вырос, крутится, раздаётся вширь и тает. Одним движением, без вспышек
-	function S.jet(p, r, h, life, wait)
-		local base = lie(p, life + (wait or 0) + 0.1)
-		local a = hold("duskstorm1", BODY, NEON)
-		local b = MESH and not LOW and hold("duskstorm1", BACK, NEON) or nil
-		local turn = rng:NextNumber(0, TAU)
-		Forms.act(life, { a, b }, function(t, k)
-			local up = out3(k * 1.9)
-			local y = h * up * (1 - 0.25 * ss(0.5, 1, k))
-			local x = 2 * r * (0.35 + 0.65 * up + 0.5 * k * k)
-			set(a, CF(base.p) * ANG(0, turn - 13 * t, 0), V(x, y, x), BODY, ss(0.45, 1, k))
-			set(b, CF(base.p) * ANG(0, turn + 2 - 8 * t, 0), V(x * 0.75, y * 0.97, x * 0.75), BACK, 0.05 + 0.95 * ss(0.5, 1, k))
-		end, wait)
+			Light.put(line, p + V(0, 0.3, 0), q + V(0, 0.3, 0), 7 * (1 - 0.7 * shut), 7 * (1 - 0.7 * shut), RED, 0.35 + 0.65 * k)
+		end, o.wait)
 	end
 	-- ВОРОНКА ТЛЕЕТ: сеть трещин остывает от алого к почти чёрному, над ней гаснет свет
 	-- g: место или функция (герой проваливается вместе с полом: сеть едет под ним)

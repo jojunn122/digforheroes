@@ -3550,32 +3550,6 @@ shockring("duskshock2", 8, 15, 0.026, 0.46)
 flush("FxDuskCutMesh", "взмахи кистью и ударные волны Tolm: край белый, тело алое, хвост чёрный", paints=SCARLET)
 
 
-# duskcoil2: тонкие ленты вихря поднимаются винтом, край горит. Радиус у земли около 0.4, высота 1
-def coil(name, seed, m, turns, wide, prof, n=34):
-    rnd, out, seg = random.Random(seed), [], []
-    for i in range(m):
-        a0, k = (i + rnd.uniform(-0.2, 0.2)) / m * TAU, rnd.uniform(0.75, 1.15)
-        y0, y1 = rnd.uniform(0, 0.16), rnd.uniform(0.8, 1.0)
-        pts = []
-        for j in range(n + 1):
-            v = j / n
-            y = y0 + (y1 - y0) * v
-            a, r = a0 + turns * TAU * v ** 0.85, prof(y) * (1 + 0.05 * sin(9 * v + i))
-            pts.append((sin(a) * r, y, cos(a) * r))
-        path = []
-        for j, p in enumerate(pts):
-            u = unit3(tuple(pts[min(n, j + 1)][q] - pts[max(0, j - 1)][q] for q in range(3)))
-            o = unit3((p[0], 0, p[2]))
-            path.append((p, unit3(cross3(u, o)) if cross3(u, o)[1] > 0 else unit3(tuple(-c for c in cross3(u, o))), o))
-        out += band(path, lambda v, k=k: wide * k * (sin(PI * min(1, 0.05 + 0.95 * v)) ** 0.6) * (1.25 - 0.5 * v), lambda v, k=k: wide * k * 0.14, lambda v: 0.98 - 0.4 * abs(2 * v - 0.7), tip=0.05, rag=0.22, seed=i)
-        for j in (2, 10, 18):
-            seg.append((*pts[j], *pts[min(n, j + 8)], wide * 1.7, wide * 0.4))
-    scarlet(name, out, seg)
-
-
-coil("duskcoil2", 11, 4, 1.5, 0.020, lambda y: 0.16 + 0.22 * (1 - y) ** 3.2 + 0.08 * y ** 2.2, n=34)
-
-
 # duskblade1: клинок из света. Ось Z, от навершия в нуле до острия в -1, ширина по Y, толщина по X. Лезвие белое, скос алый, доля почти чёрная, по середине тлеет жила
 def blade(name, seed):
     rnd = random.Random(seed)
@@ -3611,7 +3585,7 @@ def blade(name, seed):
 
 
 blade("duskblade1", 3)
-flush("FxDuskCoilMesh", "тонкие ленты вихря и клинок из света Tolm", paints=SCARLET)
+flush("FxDuskCoilMesh", "клинок из света Tolm", paints=SCARLET)
 
 
 # ============================================================= МОЩЬ Tolm (2026-12-31, владелец: «мало мощи»): сплошные широкие тела вместо пучков ниток
@@ -3640,70 +3614,28 @@ def moon(name, seed, back, front, fat, tails):
 moon("duskmoon1", 4, 1.45, 1.3, 0.42, 3)
 
 
-# duskbowl1: воронка у подножия вихря: ленты разбегаются по спирали от середины к краю и приподнимаются, как вода в водовороте. Радиус 1, высота 1.
-# Середина до 0.3 пустая: там видно героя. Лепестками её делать нельзя: выходит цветок
-def bowl(name, seed, m, wide, turns, n=16):
-    rnd, out, seg = random.Random(seed), [], []
-    for i in range(m):
-        a0, k = (i + rnd.uniform(-0.3, 0.3)) / m * TAU, rnd.uniform(0.55, 1.35)
-        r0, r1, top = rnd.uniform(0.28, 0.5), rnd.uniform(0.82, 1.0), rnd.uniform(0.45, 1.0)
-        pts = []
-        for j in range(n + 1):
-            v = j / n
-            r, a = r0 + (r1 - r0) * v, a0 + turns * rnd.uniform(0.999, 1.001) * v ** 0.9
-            pts.append((sin(a) * r, 0.04 + 0.9 * top * max(0, (r - 0.25) / 0.75) ** 1.7, cos(a) * r))
-        path = []
-        for j, p in enumerate(pts):
-            u = unit3(tuple(pts[min(n, j + 1)][q] - pts[max(0, j - 1)][q] for q in range(3)))
-            o = unit3((p[0], 0.9 * math.hypot(p[0], p[2]), p[2]))
-            w = unit3(tuple(o[q] - u[q] * sum(o[c] * u[c] for c in range(3)) for q in range(3)))
-            path.append((p, w, unit3(cross3(u, w))))
-        out += band(path, lambda v, k=k: wide * k * sin(PI * min(1, 0.03 + 0.96 * v)) ** 0.8, lambda v, k=k: 0.012 * k, lambda v: 0.42 + 0.55 * v ** 0.8, tip=0, rag=0.3, seed=i)
-        for j in (1, 6, 11):
-            seg.append((*pts[j], *pts[min(n, j + 5)], wide * k * 1.5, 0.03))
-    scarlet(name, out, seg)
-
-
-bowl("duskbowl1", 7, 17, 0.075, 2.1)
-flush("FxDuskBowlMesh", "мощь Tolm: цельный полумесяц и воронка", paints=SCARLET)
-
-
-# duskstorm1: торнадо полотнищами: у земли узкое, кверху раскрывается. Много пологих витков разной ширины внахлёст, между ними просветы
-def storm(name, seed, m, wide, prof, turns, n=19):
-    rnd, out, seg = random.Random(seed), [], []
-    for i in range(m):
-        k = rnd.uniform(0.55, 1.4)
-        y0 = 0.9 * (i / m) ** 0.9
-        long = rnd.uniform(0.24, 0.40)
-        y1, a0 = y0 + long, i * 2.39996 + rnd.uniform(-0.3, 0.3)
-        pts = []
-        for j in range(n + 1):
-            v = j / n
-            y = y0 + (y1 - y0) * v
-            a, r = a0 + turns * TAU * long * v, prof(y) * (0.93 + 0.14 * v + 0.05 * sin(5 * v + i * 1.9))
-            pts.append((sin(a) * r, y, cos(a) * r))
-        path = []
-        for j, p in enumerate(pts):
-            u, o = unit3(tuple(pts[min(n, j + 1)][q] - pts[max(0, j - 1)][q] for q in range(3))), unit3((p[0], 0.1, p[2]))
-            w = unit3(cross3(u, o))
-            path.append((p, w if w[1] > 0 else tuple(-c for c in w), o))
-        z = wide * k * (0.7 + 0.6 * y0) * (1 if y0 < 0.6 else 1 - 1.5 * (y0 - 0.6))
-        out += band(path, lambda v, z=z: z * sin(PI * min(1, 0.03 + 0.96 * v)) ** 0.7, lambda v, k=k: 0.0045 * k, lambda v, hot=(1.0, 0.62, 0.85, 0.4)[i % 4]: hot * (1 - 0.45 * abs(2 * v - 1.2)), tip=0, rag=0.45, seed=i)
-        for j in (1, 7, 12):
-            seg.append((*pts[j], *pts[min(n, j + 7)], z * 1.6, 0.03))
-    for i in range(12):                                    # тонкие раскалённые нити поверх полотнищ: видно, как быстро крутится
-        y0, long, a0 = rnd.uniform(0, 0.8), rnd.uniform(0.12, 0.24), rnd.uniform(0, TAU)
-        path = []
-        for j in range(15):
-            v = j / 14
-            y, a = y0 + long * v, a0 + turns * 1.2 * TAU * long * v
-            r = prof(y) * 1.07 + 0.012
-            path.append(((sin(a) * r, y, cos(a) * r), (0, 1, 0), (sin(a), 0, cos(a))))
-        out += band(path, lambda v, y0=y0: (0.006 + 0.008 * y0) * sin(PI * v) ** 0.7, lambda v: 0.004, lambda v: 1.0, tip=0)
-    scarlet(name, out, seg)
-
-
-storm("duskstorm1", 21, 17, 0.048, lambda y: 0.14 + 0.07 * (1 - y) ** 5 + 0.34 * y ** 1.5, 2.6)
+# duskfang1: чистый разрез. Полумесяц радиуса 1 в плоскости XY, горбом в +Y, оба конца острые. Снаружи белое лезвие, внутрь темнеет. За ним две тонкие дуги
+out, seg = [], []
+for r0, w0, spread, hot in ((1.0, 0.17, 1.38, 1.0), (0.70, 0.022, 1.05, 0.75), (0.60, 0.013, 0.8, 0.5)):
+    path, n = [], 32 if w0 > 0.1 else 16
+    for j in range(n + 1):
+        a = -spread + 2 * spread * j / n
+        w = w0 * max(0.0, cos(a / spread * PI / 2)) ** 0.8
+        path.append(((sin(a) * (r0 - w), cos(a) * (r0 - w), 0), (sin(a), cos(a), 0), (0, 0, 1)))
+    wide = lambda v, w0=w0: w0 * max(0.0, sin(PI * v)) ** 0.8
+    out += band(path, wide, lambda v, wide=wide: 0.12 * wide(v) + 0.002, lambda v, hot=hot: hot, tip=0)
+    if w0 > 0.1:
+        seg = [(*path[j][0], *path[j + 8][0], w, 0.05) for j, w in ((0, 0.16), (8, 0.32), (16, 0.32), (24, 0.16))]
+scarlet("duskfang1", out, seg)
+# duskwall1: свет из разреза в земле. Стена вдоль -Z от 0 до 1, высота 1 в середине, к концам сходит на нет, низ уходит под пол. Ширина по X
+rows = []
+for j in range(29):
+    u = j / 28
+    h = sin(PI * min(1, 0.012 + 0.976 * u)) ** 0.7
+    h *= 1 + 0.05 * sin(u * 37) + 0.04 * sin(u * 61 + 1)
+    half = [(0.5, -0.12, 1.0), (0.46, 0.10 * h, 1.0), (0.34, 0.34 * h, 0.72), (0.20, 0.66 * h, 0.40), (0.0, h, 0.10)]
+    rows.append([(x * (0.25 + 0.75 * h), y, -u, q) for x, y, q in half] + [(-x * (0.25 + 0.75 * h), y, -u, q) for x, y, q in half[-2::-1]])
+scarlet("duskwall1", skin(rows), [(0, 0.22, -i / 4, 0, 0.22, -(i + 1) / 4, 0.08, 0.75 * sin(PI * (i + 0.5) / 4)) for i in range(4)])
 
 
 # duskring1: удар по земле: три цельных полумесяца плашмя друг за другом, край снаружи приподнят. Радиус 1
@@ -3720,4 +3652,4 @@ for i in range(3):
     for j in (4, 12):
         seg.append((*path[j][0], *path[j + 10][0], w * 1.7, 0.04))
 scarlet("duskring1", out, seg)
-flush("FxDuskMightMesh", "мощь Tolm: торнадо полотнищами и удар по земле", paints=SCARLET)
+flush("FxDuskMightMesh", "удары мечом Tolm: полумесяц, чистый разрез, свет из раскола, кольцо по земле", paints=SCARLET)
