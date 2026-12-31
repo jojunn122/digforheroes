@@ -14,6 +14,11 @@ KITS.FxWill = require(Shared.FxWillMesh)
 KITS.FxToll = require(Shared.FxTollMesh)
 KITS.FxRiftDusk = require(Shared.FxRiftDuskMesh)
 KITS.FxDusk = require(Shared.FxDuskMesh)
+KITS.FxDuskDust = require(Shared.FxDuskDustMesh)
+KITS.FxDuskFire = require(Shared.FxDuskFireMesh)
+KITS.FxDuskRose = require(Shared.FxDuskRoseMesh)
+KITS.FxDuskGush = require(Shared.FxDuskGushMesh)
+KITS.FxDuskWheel = require(Shared.FxDuskWheelMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do

@@ -19,12 +19,13 @@ B.HeroSkills = {
 		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
 		{ radius = 4.5, len = 20, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
 	},
-	-- Tolm: Common из мира 2. Четыре скилла, поэтому каждый слабее, чем у двухскилловых
+	-- Tolm: Common из мира 2. Всё крупнее, чем в мире 1: так просил владелец (2026-12-30)
 	Tolm = {
-		{ radius = 4.5, len = 40, tollM = 3, cap = 0.7, mult = 5.5, cd = 7 }, -- Sundown Star. tollM: доля удара в конце против одного куска пути
-		{ radius = 4, len = 24, dive = 0.4, mult = 4.5, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу
-		{ radius = 9, mult = 5.5, cd = 12 }, -- Still Blade
-		{ radius = 5.5, len = 44, openM = 6, cap = 1, mult = 13, cd = 36 }, -- Split Dusk
+		{ radius = 6, len = 42, boom = 12, tollM = 3, cap = 0.75, mult = 7, cd = 7 }, -- Sundown Star. boom: радиус взрыва в конце, tollM: его доля против одного куска пути
+		{ radius = 6, len = 28, boom = 11, dive = 0.35, mult = 6, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу, boom: радиус удара там, где он встал
+		{ radius = 13, mult = 7, cd = 12 }, -- Still Blade
+		-- микро-ульта: радиус как у ульт. openM: доля раскрытия земли, shutM: доля взрыва, когда разлом захлопнулся (против тонкой линии), shut: его радиус долей radius
+		{ radius = 16, len = 60, openM = 7, shutM = 5, shut = 1.35, cap = 1, mult = 22, cd = 36 }, -- Split Dusk
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
