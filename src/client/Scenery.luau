@@ -379,7 +379,7 @@ function HORIZON.dunes(f, rng, breathe)
 	end
 	-- тучи: длинные тёмные полосы, плывут очень медленно
 	local list = {}
-	for i = 1, FEW and 8 or 22 do
+	for i = 1, FEW and 5 or 22 do
 		local c = polar(i * 137.5, rng:NextNumber(760, 1100), rng:NextNumber(150, 420))
 		local w, h = rng:NextNumber(300, 520), rng:NextNumber(26, 60)
 		local tone = i % 3 == 0 and "34637A" or i % 3 == 1 and "214A60" or "152D3C"

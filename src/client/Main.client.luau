@@ -827,7 +827,8 @@ end
 -- Данж
 -- матрос из команды Morrow
 local MATE = { beast = "mate", mesh = "MateMesh" }
-local FoeList, Boss = require(Shared.Foes).List, require(Shared.Foes).Boss
+local Foes = require(Shared.Foes)
+local FoeList, Boss = Foes.List, Foes.Boss
 -- запасное тело, пока сетки нет, лежит в самой модели. elite: видны накидка и эполеты
 local function mobLook(kind, elite)
 	return { beast = kind, mesh = FoeList[kind].mesh, elite = elite }
@@ -1249,7 +1250,7 @@ function on.dStart(info)
 		dungeon.stage = Fx.Intro.hall(hero, colors, function()
 			for _, a in workspace.Arenas:GetChildren() do
 				local core = a:FindFirstChild("Prison") and a.Prison:FindFirstChild("Core")
-				if core and (core.CFrame.Position - center).Magnitude < 80 then
+				if core and (core.CFrame.Position - center - Foes.Cell).Magnitude < 20 then
 					return a
 				end
 			end

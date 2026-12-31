@@ -886,7 +886,9 @@ local KITS = {
 				Props.bare(f, s.cf, 1.75, rng, few)
 				Props.crystal(fine, s.cf * CF(5, 0, -4.4), 0.42, rng, "CFE9FF", "8FCBFF")
 			end
-			Props.rocks(fine, s.cf * CF(-7.4, 0, 2.4), 0.7, rng, "A9BACB")
+			if not few then
+				Props.rocks(fine, s.cf * CF(-7.4, 0, 2.4), 0.7, rng, "A9BACB")
+			end
 		elseif s.mid then
 			Props.bare(f, s.cf, rng:NextNumber(0.95, 1.35), rng, few)
 			Props.rocks(fine, s.cf * CF(3.6, 0, -1.4), 0.55, rng, "B7C6D6")

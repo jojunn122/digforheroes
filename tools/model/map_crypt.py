@@ -665,7 +665,7 @@ for i, (r2, y) in enumerate(((15, 0.8), (13, 1.6), (11, 2.4))):       # те ж�
     f.lathe([(r2, y - 1.2), (r2, y - 0.12), (r2 - 0.15, y)], 26, lambda a, b, i=i: ("Lime2", "Nite", "Lime2B")[i] if b % 5 else "Lime2B")
 MID = 15.6
 P = lambda t, r2, z=0.0: vec(cos(t) * r2, MID + sin(t) * r2, z)
-n = 40
+n = 30
 q = random.Random(21)
 wob = [q.uniform(-0.5, 0.9) for _ in range(n)]              # рваный чёрный край: толстое кольцо неровной кожи
 rows = []
@@ -677,7 +677,7 @@ for i in range(30):                                         # зубы в два
     t = i / 30 * TAU
     long_ = 2.2 + 2.6 * abs(sin(t)) ** 3 + (0.9 if i % 2 else 0)
     z = -1.5 if i % 2 else 0.3
-    f.tube(smooth([P(t, 11.6, z), P(t + 0.02, 10.6, z - 0.4), P(t + 0.05, 11.2 - long_, z - 0.9)], 4), lambda u: 0.72 * (1 - u) + 0.02, 6, BONES[i % 2])
+    f.tube(smooth([P(t, 11.6, z), P(t + 0.02, 10.6, z - 0.4), P(t + 0.05, 11.2 - long_, z - 0.9)], 3), lambda u: 0.72 * (1 - u) + 0.02, 5, BONES[i % 2])
 for i in range(14):                                         # наружу торчат рёбра-шипы
     t = 0.12 * pi + i / 13 * 0.76 * pi
     horn(f, [P(t, 14.6, 0), P(t + 0.05 * (6.5 - i) / 6.5, 17.4, 0.4), P(t + 0.1 * (6.5 - i) / 6.5, 19.6 + 1.6 * (i % 2), -0.6)], 0.85, n=6, seg=5)

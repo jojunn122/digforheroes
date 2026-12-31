@@ -62,7 +62,7 @@ for i, SKIP in { false, true } do
 		peak = math.max(peak, visible())
 		shown = shown or gui.box.Visible and gui.title.Text == id:upper()
 		local p = cam.CFrame.Position - made.center
-		out = out or p.Magnitude > 60 or p.Y < 0.5 or p ~= p
+		out = out or p.Magnitude > E.req(Srv.Dungeon).ARENA / 2 + 4 or p.Y < 0.5 or p ~= p
 		if t >= stop then Fx.Intro.skip() end
 		return false
 	end)
