@@ -11,6 +11,7 @@ return function(Fx, lib, Swell)
 	local hex = Color3.fromHex
 	local NEON = Enum.Material.Neon
 	local CREAM, ROSE = hex("FFF1EE"), hex("FF2032") -- белый и алый. Другого цвета у Tolm нет, голубой приходит редкой искрой через o.color
+	local EMBER = hex("5C0612") -- остывшая трещина
 	local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
@@ -183,10 +184,12 @@ return function(Fx, lib, Swell)
 				local on = ss((i - 1) * run / 3, i * run / 3 + 0.03, t)
 				local s = r * (0.55 + 0.45 * on)
 				Forms.put(list[i], on <= 0.02 and HIDE or at, V(s, r * 0.9, s))
-				tone(list[i], i == 3 and ROSE or CREAM:Lerp(ROSE, 0.75 * (1 - hot)))
-				Forms.fade(list[i], math.clamp(0.55 * (1 - hot) + (rng:NextNumber() < 0.06 and 0.35 or 0), 0, 1))
+				-- red: сеть сама алая, белым пробегает только волна, которая её зажгла
+				local wave = math.exp(-((t - i * run / 3) / 0.09) ^ 2)
+				tone(list[i], o.red and EMBER:Lerp(ROSE, hot):Lerp(CREAM, 0.7 * wave) or i == 3 and ROSE or CREAM:Lerp(ROSE, 0.75 * (1 - hot)))
+				Forms.fade(list[i], math.clamp(0.55 * (1 - hot) + ss(o.life - 0.35, o.life, t), 0, 1))
 			end
-			Light.putCard(heat, CF(base.p + V(0, 0.2, 0)) * Light.FLAT, r * 2.6, r * 2.6, ROSE, 1 - 0.55 * hot * ss(0, run, t), 1.2)
+			Light.putCard(heat, CF(base.p + V(0, 0.2, 0)) * Light.FLAT, r * 2.6, r * 2.6, ROSE, 1 - (o.red and 0.75 or 0.55) * hot * ss(0, run, t), 1.2)
 		end, o.wait)
 		return base
 	end

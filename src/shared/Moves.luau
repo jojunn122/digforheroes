@@ -87,6 +87,7 @@ return function(Rig)
 		end
 		return sum
 	end
+	local SLOW = { two = true, nL = true, nR = true, nxL = true, nyL = true, nzL = true, nxR = true, nyR = true, nzR = true, kL = true, kR = true, lL = true, lR = true, sL = true, sR = true, fL = true, fR = true }
 	function Moves.sample(keys, t, fields)
 		local n, out = #keys, {}
 		local lead = LEAD[keys.chain]
@@ -105,9 +106,12 @@ return function(Rig)
 				near = min(near, math.abs(t - h[1]))
 			end
 			-- у самого удара почти не сглаживаем, дальше всё шире. Начало и конец не трогаем: там стойка
-			local wide = min(0.012 + 0.09 * clamp(near / 0.22, 0, 1), max(0, t) + 0.004, max(0, keys[n][1] - t) + 0.004)
+			local free = min(max(0, t), max(0, keys[n][1] - t)) + 0.004
+			local wide = min(0.02 + 0.105 * clamp(near / 0.24, 0, 1), free)
+			-- доли «ступня стоит» и «вторая рука на рукояти» и сам шаг меняются только плавно: скачок доли перебрасывал ногу или руку за один кадр
+			local slow = min(max(wide, 0.085), free)
 			for _, f in fields do
-				out[f] = keys.used[f] and silk(keys, n, f, t + (lead and lead[GROUP[f]] or 0) * min(1, t / 0.12), wide) or 0
+				out[f] = keys.used[f] and silk(keys, n, f, t + (lead and lead[GROUP[f]] or 0) * min(1, t / 0.12), SLOW[f] and slow or wide) or 0
 			end
 			local a = (keys.alive or 1) * min(1, t / 0.2, max(0, keys[n][1] - t) / 0.3)
 			local strain = 0
@@ -123,8 +127,8 @@ return function(Rig)
 			out.head += 0.016 * a * sin(t * 4.1 + 1.9)
 			out.uL += 0.012 * a * sin(t * 4.1 + 0.3)
 			out.uR += 0.012 * a * sin(t * 4.1 + 0.3)
-			out.tw += 0.006 * strain * sin(t * 83)
-			out.aR += 0.008 * strain * sin(t * 97 + 1)
+			out.tw += 0.003 * strain * sin(t * 83)
+			out.aR += 0.004 * strain * sin(t * 97 + 1)
 		else
 			for _, f in fields do
 				out[f] = at(keys, n, f, lead and t + (lead[GROUP[f]] or 0) or t)
@@ -134,7 +138,7 @@ return function(Rig)
 			local u = t - h[1]
 			if u >= 0 and u < h[2] + 0.12 then
 				-- удар отдаётся в теле: мелкая быстрая дрожь, гаснет
-				local k = (h[3] or 1) * (1 - u / (h[2] + 0.12)) ^ 2
+				local k = (h[3] or 1) * (1 - u / (h[2] + 0.12)) ^ 2 * (keys.silk and 0.3 or 1) -- у плавных танцев дрожь едва заметна
 				out.z += 0.05 * k * sin(u * 170)
 				out.roll += 0.02 * k * sin(u * 150 + 1)
 				out.lean += 0.025 * k * sin(u * 190)

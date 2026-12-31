@@ -268,7 +268,8 @@ return function(Rig, tools)
 			if pin > 0.01 and self.feetNow then
 				local spot = (self.feetNow * CF((P["nx" .. side] or 0) * s, math.max(0, P["ny" .. side] or 0) * s + ANKLE * s, (P["nz" .. side] or 0) * s)).Position
 				local knee
-				pin *= 1 - math.clamp(((leg.Position - spot).Magnitude / s - 1.75) / 0.5, 0, 1) -- герой в воздухе: нога до точки не достаёт
+				local loose = math.clamp(((leg.Position - spot).Magnitude / s - 1.7) / 0.8, 0, 1)
+				pin *= 1 - loose * loose * (3 - 2 * loose) -- герой в воздухе: нога до точки не достаёт
 				knee, ankle = reach(leg.Position, ankle:Lerp(spot, pin), THIGH * s, SHIN * s, root.LookVector + root.RightVector * x * 0.3)
 				-- считаем от «вправо», а не от «вперёд»: согнутая голень смотрит назад, и от «вперёд» она переворачивалась
 				leg, shin = limbAt(leg.Position, knee, root.RightVector), limbAt(knee, ankle, root.RightVector)
@@ -281,8 +282,12 @@ return function(Rig, tools)
 			if ankle.Y < low then
 				local knee
 				knee, ankle = reach(leg.Position, V(ankle.X, low, ankle.Z), THIGH * s, SHIN * s, root.LookVector + root.RightVector * x * 0.2)
-				leg = boneAt(leg.Position, knee, root.LookVector)
-				shin = boneAt(knee, ankle, root.LookVector)
+				if self.dancing and self.dancing.keys.silk then -- в глубоком приседе бедро смотрит вперёд, и от «вперёд» оно переворачивалось за один кадр
+					leg, shin = limbAt(leg.Position, knee, root.RightVector), limbAt(knee, ankle, root.RightVector)
+				else
+					leg = boneAt(leg.Position, knee, root.LookVector)
+					shin = boneAt(knee, ankle, root.LookVector)
+				end
 			end
 			local flat = 1 - math.clamp((ankle.Y - low) / (0.4 * s), 0, 1)
 			local up = shin.UpVector:Lerp(UP, flat)

@@ -1924,14 +1924,30 @@ function Rig:dancerStep(dt, feet, speed)
 		if pin > 0.01 then
 			local x = side == "L" and -1 or 1
 			local to = root:PointToObjectSpace((feet * CF((P["nx" .. side] or 0) * s, math.max(0, P["ny" .. side] or 0) * s, (P["nz" .. side] or 0) * s)).Position) / s - V(0.5 * x, 2, 0)
-			pin *= 1 - math.clamp((to.Magnitude - 2.05) / 0.5, 0, 1) -- герой ещё в воздухе: нога до точки не достаёт и не тянется к ней
-			local far = math.clamp(to.Magnitude, 0.5, 1.995)
+			local loose = math.clamp((to.Magnitude - 2) / 0.9, 0, 1)
+			pin *= 1 - loose * loose * (3 - 2 * loose) -- герой ещё в воздухе: нога до точки не достаёт и не тянется к ней
+			local far = math.max(to.Magnitude, 0.5)
+			if far > 1.86 then -- нога выпрямляется мягко: у самой прямой ноги колено иначе щёлкает
+				far = 1.86 + 0.12 * (1 - math.exp((1.86 - far) / 0.12))
+			end
 			local bend = PI - math.acos(math.clamp((1 + 1 - far * far) / 2, -1, 1))
 			local out = math.atan2(to.X * x, math.max(0.2, -to.Y))
 			P["l" .. side] = (P["l" .. side] or 0) * (1 - pin) + (math.atan2(-to.Z, math.max(0.1, math.sqrt(to.X * to.X + to.Y * to.Y))) + bend / 2) * pin
 			P["k" .. side] = (P["k" .. side] or 0) * (1 - pin) + bend * pin
 			P["s" .. side] = (P["s" .. side] or 0) * (1 - pin) + out * pin
 		end
+	end
+	-- плавный танец (silk): бедро и колено догоняют позу за пару кадров, а не прыгают, когда ступня встала или оторвалась
+	if self.dancing and self.dancing.keys.silk then
+		local soft, a = self.legSoft or {}, 1 - math.exp(-dt * 42)
+		for _, f in { "lL", "lR", "kL", "kR", "sL", "sR" } do
+			local want = P[f] or 0
+			soft[f] = (soft[f] or want) + (want - (soft[f] or want)) * a
+			P[f] = soft[f]
+		end
+		self.legSoft = soft
+	else
+		self.legSoft = nil
 	end
 	J.legL = root * CF(-0.5 * s, 2 * s, 0) * CFrame.Angles(P.lL or 0, 0, -(P.sL or 0))
 	J.legR = root * CF(0.5 * s, 2 * s, 0) * CFrame.Angles(P.lR or 0, 0, P.sR or 0)
