@@ -219,20 +219,31 @@ function B.orePrice(ore)
 end
 
 -- entry = { l = уровень, s = звёзды, r = { atk = "atk1", ... } }
-function B.bonus(entry, slot)
+-- СТАРОЕ В НОВОМ МИРЕ (слово владельца, 2026-12-31): героя и реликвии можно взять с собой, но там они намного слабее, качать надо героев и реликвии этого мира.
+-- Во сколько раз слабее за каждый мир позади: power: сила героя, hp: его здоровье, relic: бонус обычной реликвии и вещи мирового босса.
+-- Назад, в прошлый мир, всё работает в полную силу. У мира ещё нет своих героев: своими считаются герои ближайшего мира раньше
+B.Old = { power = 0.2, hp = 0.6, relic = 0.5 }
+-- world везде ниже: в каком мире игрок сейчас. nil: без поправки
+function B.heroOld(id, world, kind)
+	return B.Old[kind or "power"] ^ (world and math.max(0, Heroes.home(world) - Heroes.ById[id].world) or 0)
+end
+function B.relicOld(from, world)
+	return B.Old.relic ^ (world and math.max(0, world - from) or 0)
+end
+function B.bonus(entry, slot, world)
 	local id = entry.r and entry.r[slot]
 	local relic = id and Relics.ById[id]
-	return relic and relic.bonus / 100 or 0
+	return relic and relic.bonus / 100 * B.relicOld(relic.world, world) or 0
 end
 
 B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
-function B.power(id, entry)
+function B.power(id, entry, world)
 	local base = Heroes.rarity(id).base
-	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk"))
+	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk", world)) * B.heroOld(id, world)
 end
 
-function B.skillDamage(id, entry, i)
-	return B.power(id, entry) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill"))
+function B.skillDamage(id, entry, i, world)
+	return B.power(id, entry, world) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill", world))
 end
 
 -- УДАРЫ ПО БЛОКАМ. У редких героев скиллы огромные и ломают десятки блоков за раз, а порода мягкая, поэтому по породе они бьют слабее (доля урона по редкости).
@@ -247,15 +258,15 @@ B.StarDig = 0.25
 local function digStars(entry)
 	return (1 + B.StarPower * B.StarDig * entry.s) / (1 + B.StarPower * entry.s)
 end
-function B.handDamage(id, entry)
-	return B.power(id, entry) * (B.HandHero[id] or B.Hand[Heroes.ById[id].rarity]) * digStars(entry)
+function B.handDamage(id, entry, world)
+	return B.power(id, entry, world) * (B.HandHero[id] or B.Hand[Heroes.ById[id].rarity]) * digStars(entry)
 end
-function B.digDamage(id, entry, i)
-	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity]) * digStars(entry)
+function B.digDamage(id, entry, i, world)
+	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity]) * digStars(entry)
 end
 
-function B.maxHp(id, entry)
-	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
+function B.maxHp(id, entry, world)
+	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp", world)) * B.heroOld(id, world, "hp"))
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
@@ -420,7 +431,7 @@ B.MorrowSkills = {
 -- он неуязвим, пока меняет фазу, shield: какая доля урона проходит, пока жива его команда
 B.WBBosses = {
 	{
-		id = "morrow", kind = "morrow", name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
+		id = "morrow", kind = "morrow", world = 1, name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
 		phases = { "I  THE CAPTAIN'S DUEL", "II  THE BLACK BLADE", "III  THE KING'S STORM" }, rageText = "NO QUARTER",
 		colors = { { "FF2A3C", "FFE0D2" }, { "FF4A16", "FFE6B8" }, { "DE0A38", "FFC8D2" }, { "FF0A1E", "FFFFFF" } }, -- по фазам, последние для ярости
 		guard = 2.8, push = 75, shield = 0.35, crewHp = 0.007, first = "aura", every = 5, leap = "fall", -- first: с этого скилла начинается фаза, и не реже чем раз в every ударов

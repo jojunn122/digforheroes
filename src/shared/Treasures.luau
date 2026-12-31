@@ -1,4 +1,5 @@
--- СОКРОВИЩА МИРОВЫХ БОССОВ: три воли и вещи. Воли падают с любого босса, вещи только со своего (шанс Balance.WB.Drop на каждое).
+-- СОКРОВИЩА МИРОВЫХ БОССОВ: три воли и вещи. Воли и вещи падают со своего босса (шанс Balance.WB.Drop на каждое).
+-- ВОЛИ ЭТО МЕХАНИКА МИРА 1 и работают только в нём (слово владельца, 2026-12-31): у каждого мира своя особенность. Вещи берутся с собой, но в новых мирах слабеют (Balance.Old.relic).
 -- Воля включается своей кнопкой, числа в Balance.Wills. Вещь надевается на персонажа и даёт один бонус stat, модели в Plunder.
 -- В профиле: loot[id] = есть, worn[id] = надето. В одном месте (slot) одна вещь, воли надеваются все три сразу.
 local Balance = require(script.Parent.Balance)
@@ -24,7 +25,7 @@ T.Gear = {
 }
 T.List, T.ById = {}, {}
 for _, w in T.Wills do
-	w.will = true
+	w.will, w.boss, w.world = true, "morrow", 1
 end
 for _, list in { T.Wills, T.Gear } do
 	for _, t in list do
@@ -37,19 +38,24 @@ end
 function T.from(id)
 	local out = {}
 	for _, t in T.List do
-		if t.will or t.boss == id then
+		if t.boss == id then
 			table.insert(out, t)
 		end
 	end
 	return out
 end
 
--- бонус надетых вещей, доля. p: профиль с loot и worn
+-- работает ли вещь или воля в этом мире
+function T.works(t, world)
+	return not t.will or t.world == world
+end
+
+-- бонус надетых вещей, доля. p: профиль с loot, worn и world
 function T.bonus(p, stat)
 	local sum = 0
 	for _, t in T.Gear do
 		if t.stat == stat and p.worn[t.id] and p.loot[t.id] then
-			sum += t.v
+			sum += t.v * Balance.relicOld(Balance.WBById[t.boss].world, p.world)
 		end
 	end
 	return sum

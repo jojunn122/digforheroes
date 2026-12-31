@@ -6,6 +6,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Config = require(Shared.Config)
 local Treasures = require(Shared.Treasures)
+local Worlds = require(Shared.Worlds)
 
 local Wills = {}
 local W = Balance.Wills
@@ -100,6 +101,9 @@ function Wills.use(player, s, p, id)
 	local t = type(id) == "string" and Treasures.ById[id]
 	if not t or not t.will or not p.loot[id] or not p.worn[id] then
 		return nil
+	end
+	if not Treasures.works(t, p.world) then
+		return t.name .. " only works in " .. Worlds.List[t.world].name
 	end
 	local w, now, at = state(s), os.clock(), o.pos(player)
 	if not at or s.down or now < (s.stun or 0) or now < (w.cd[id] or 0) then

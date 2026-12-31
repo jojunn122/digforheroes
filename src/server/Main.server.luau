@@ -209,6 +209,23 @@ local function grant(player, id)
 	return "coins", bonus
 end
 
+-- НОВЫЙ МИР, НОВЫЙ ГЕРОЙ: старые герои тут слабы, поэтому первый раз в мире со своими героями игрок сразу получает одного из них, как в начале игры.
+-- Приходит как из данжа: 60% уровня самого прокачанного
+local function welcome(player, p)
+	if not p.rolled or Heroes.home(p.world) ~= p.world or p.world == 1 then
+		return
+	end
+	for id in p.heroes do
+		if Heroes.ById[id].world == p.world then
+			return
+		end
+	end
+	local hero = Heroes.roll(rng, 1, nil, p.world)
+	grant(player, hero.id)
+	p.equipped = hero.id
+	S2C:FireClient(player, "recruit", hero.id)
+end
+
 -- в данже был не тот герой, которым играешь: каждый третий такой данж даёт своему герою звезду.
 -- Возвращает строку для экрана победы или nil
 local function pity(p, id)
@@ -244,7 +261,7 @@ local function reward(player, broken)
 	local p, s = Data.get(player), sessions[player]
 	local id, hero = current(p)
 	Passives.broke(player, s, id, hero, broken)
-	local mult = (1 + Balance.bonus(hero, "luck"))
+	local mult = (1 + Balance.bonus(hero, "luck", p.world))
 	local coins, show, coreBroken, deepest = 0, {}, false, 0
 	for _, b in broken do
 		local c = b.c
@@ -348,7 +365,7 @@ local function startDungeon(player, gate)
 	s.gate = gate
 	s.dungeon = Dungeon.new({
 		player = player, slot = s.slot, hero = gate.hero, worldIdx = p.world, easy = p.cleared == 0, ease = Foes.Ramp[p.cleared],
-		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e) * (1 + Treasures.bonus(p, "hp")),
+		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e, p.world) * (1 + Treasures.bonus(p, "hp")),
 		send = function(...)
 			S2C:FireClient(player, ...)
 		end,
@@ -510,12 +527,12 @@ boss = WorldBoss.new({
 	maxHp = function(player)
 		local p = Data.get(player)
 		local id, e = current(p)
-		return id and Balance.maxHp(id, e) * (1 + Treasures.bonus(p, "hp")) or 100
+		return id and Balance.maxHp(id, e, p.world) * (1 + Treasures.bonus(p, "hp")) or 100
 	end,
 	power = function(player)
 		local p = Data.get(player)
 		local id, e = current(p)
-		return id and Balance.power(id, e) or 0
+		return id and Balance.power(id, e, p.world) or 0
 	end,
 	-- full: дрался, а не ударил раз и ушёл. Только ему может выпасть сокровище
 	reward = function(player, share, n, survived, def, full)
@@ -646,8 +663,9 @@ local function near(player, s, id)
 	return root ~= nil and not s.dungeon and not s.wb and Mine.nearNpc(id, root.Position, Balance.NpcRange)
 end
 
-function H.ready(player, s)
+function H.ready(player, s, p)
 	s.ready = true
+	welcome(player, p)
 	sendState(player)
 end
 
@@ -674,7 +692,7 @@ function H.hit(player, s, p, k)
 	s.hitAt = now + Config.HitCooldown * 0.85
 	local at = rootPos(player)
 	if s.wb or s.dungeon then
-		local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e) * Wills.power(s, p))
+		local dmg, after = Passives.hit(player, s, id, e, Balance.power(id, e, p.world) * Wills.power(s, p))
 		act(player, "hit")
 		if s.wb then
 			boss:melee(player, at, dmg)
@@ -696,7 +714,7 @@ function H.hit(player, s, p, k)
 		return
 	end
 	act(player, "hit", pos)
-	local dmg, after = Passives.hit(player, s, id, e, Balance.handDamage(id, e) * Wills.power(s, p, true))
+	local dmg, after = Passives.hit(player, s, id, e, Balance.handDamage(id, e, p.world) * Wills.power(s, p, true))
 	local out = {}
 	s.mine:damage(c, dmg, out)
 	reward(player, out)
@@ -827,7 +845,7 @@ function H.skill(player, s, p, i, target)
 	end
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
 	-- по блокам скиллы редких героев бьют слабее, чем по мобам (Balance.Dig)
-	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i) or Balance.digDamage(id, e, i)
+	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i, p.world) or Balance.digDamage(id, e, i, p.world)
 	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss)
 	-- стойка держит от конца замаха до самого ответа
 	local poise
@@ -1243,9 +1261,18 @@ function H.world(player, s, p, w)
 	s.flyTo = nil
 	s.worldAt = os.clock() + 4
 	p.world = w
+	for _, t in Treasures.Wills do
+		if not Treasures.works(t, w) then
+			Wills.off(player, s, t.id)
+		end
+	end
 	s.mine:setWorld(w)
 	teleport(player, s.mine:spawnCFrame())
+	welcome(player, p)
 	publish(player)
+	if p.rolled and Balance.heroOld(p.equipped, w) < 1 then
+		note(player, p.equipped .. " is weak in this world. Play a hero from " .. Worlds.List[Heroes.home(w)].name, "bad")
+	end
 end
 
 function H.lift(player, s, p, i)

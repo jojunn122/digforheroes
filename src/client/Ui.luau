@@ -409,7 +409,7 @@ local function willShow()
 	for i = #Treasures.Wills, 1, -1 do
 		local t = Treasures.Wills[i]
 		local o = willBtns[t.id]
-		local on = state.worn ~= nil and state.worn[t.id] == true and state.loot[t.id] == true
+		local on = state.worn ~= nil and state.worn[t.id] == true and state.loot[t.id] == true and Treasures.works(t, state.world)
 		o.btn.Visible = on
 		if on then
 			if not o.pic then
@@ -611,7 +611,8 @@ local function drawHeroInfo()
 	local h = Heroes.ById[picked]
 	local e = state.heroes[picked]
 	local outfit = Treasures.outfit(state)
-	local sig = picked .. outfit .. state.equipped .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
+	local old = Balance.heroOld(picked, state.world)
+	local sig = picked .. outfit .. state.equipped .. state.world .. "/" .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
 	if sig == infoSig then
 		return
 	end
@@ -622,13 +623,15 @@ local function drawHeroInfo()
 	entered = e and h.id or entered
 	label(hInfo, e and h.id or "???", 30, off(144, 10), off(194, 34))
 	label(hInfo, rar.name, 20, off(144, 44), off(194, 24), rar.color)
-	label(hInfo, h.title, 17, off(144, 68), off(194, 22), P.dim)
+	-- герой из прошлого мира: сразу видно, что здесь он слабый
+	local weak = e ~= nil and old < 1
+	label(hInfo, weak and "⚠ OLD WORLD: " .. math.floor(old * 100 + 0.5) .. "% POWER" or h.title, weak and 15 or 17, off(144, 68), off(194, 22), weak and P.red or P.dim)
 	if not e then
 		label(hInfo, "Find a " .. rar.name .. " dungeon underground and beat the boss to free this hero!", 22, off(20, 210), off(302, 120), P.dim, CENTER)
 		return
 	end
-	label(hInfo, "💪 " .. fmt(Balance.power(h.id, e)), 22, off(144, 94), off(194, 26), hex("FF9A7A"))
-	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e) * (1 + Treasures.bonus(state, "hp"))), 20, off(144, 120), off(194, 24), P.red)
+	label(hInfo, "💪 " .. fmt(Balance.power(h.id, e, state.world)), 22, off(144, 94), off(194, 26), hex("FF9A7A"))
+	label(hInfo, "❤️ " .. fmt(Balance.maxHp(h.id, e, state.world) * (1 + Treasures.bonus(state, "hp"))), 20, off(144, 120), off(194, 24), P.red)
 	label(hInfo, "Lv " .. e.l .. "/" .. Balance.levelCap(state.unlocked) .. "  " .. (string.rep("★", e.s) .. string.rep("☆", Config.MaxStars - e.s)), 18, off(144, 146), off(194, 24), P.yellow)
 	for i, sk in h.skills do
 		if #h.skills > 3 then
@@ -650,7 +653,8 @@ local function drawHeroInfo()
 		end)
 		-- пустое место: тёмный силуэт первой реликвии этого вида
 		icon(b, "gear", r and r.id or slot .. 1, off(5, 1), off(44, 42), r == nil)
-		label(b, r and "+" .. r.bonus .. "%" or "empty", r and r.bonus >= 100 and 13 or 15, off(0, 42), off(54, 20), r and P.yellow or P.dim, CENTER)
+		local k = r and Balance.relicOld(r.world, state.world) or 1 -- реликвия прошлого мира здесь слабее
+		label(b, r and "+" .. math.floor(r.bonus * k + 0.5) .. "%" or "empty", r and r.bonus * k >= 100 and 13 or 15, off(0, 42), off(54, 20), r and (k < 1 and P.red or P.yellow) or P.dim, CENTER)
 	end
 	-- именная реликвия: крупнее остальных, нажатие рассказывает про пассивку
 	local d, lv = Relics.Sig[h.id], e.sig or 0
@@ -700,7 +704,7 @@ end
 local tBody = panel("loot", "👑 TREASURES", hex("C2142E"))
 local tSig
 local function drawLoot()
-	local sig = ""
+	local sig = state.world .. ":"
 	for _, t in Treasures.List do
 		sig ..= (state.loot[t.id] and "1" or "0") .. (state.worn[t.id] and "1" or "0")
 	end
@@ -728,10 +732,11 @@ local function drawLoot()
 			label(c, "🎨 Color: Ink Master", 14, off(12, 104), off(180, 22), t.lit)
 		end
 		if have then
-			label(c, touch and "Button above skills" or "Press " .. t.key, 16, off(12, 128), off(130, 34), P.yellow)
+			local works = Treasures.works(t, state.world)
+			label(c, not works and "Only in " .. Worlds.List[t.world].name or touch and "Button above skills" or "Press " .. t.key, works and 16 or 15, off(12, 128), off(130, 34), works and P.yellow or P.red)
 			wearButton(c, t, off(146, 124), off(114, 40))
 		else
-			label(c, "🎲 " .. odds .. " from any World Boss", 16, off(8, 128), off(254, 34), P.dim, CENTER)
+			label(c, "🎲 " .. odds .. " from " .. Balance.WBById[t.boss].short, 16, off(8, 128), off(254, 34), P.dim, CENTER)
 		end
 	end
 	local wide = math.floor(836 / #Treasures.Gear) - 8 -- карточки вещей на всю ширину окна, сколько бы их ни было
@@ -743,7 +748,8 @@ local function drawLoot()
 		label(c, Treasures.SlotName[t.slot], 13, off(0, 4), off(wide, 18), P.dim, CENTER)
 		icon(c, "loot", t.id, off(wide / 2 - 52, 18), off(104, 104), not have)
 		label(c, t.name, 18, off(4, 122), off(wide - 8, 30), have and P.text or P.dim, CENTER)
-		label(c, t.text, 15, off(6, 152), off(wide - 12, 38), have and P.green or P.dim, CENTER)
+		local k = Balance.relicOld(Balance.WBById[t.boss].world, state.world)
+		label(c, t.text .. (k < 1 and "\n" .. math.floor(k * 100 + 0.5) .. "% strength in this world" or ""), 15, off(6, 152), off(wide - 12, 38), k < 1 and P.red or have and P.green or P.dim, CENTER)
 		if have then
 			wearButton(c, t, off(wide / 2 - 70, 198), off(140, 38))
 		else
@@ -1153,7 +1159,7 @@ local function drawInk()
 	inkFist()
 	inkPose(os.clock())
 	local have = state.loot.iron == true
-	ink.note.Text = have and "Only the look. Your Iron Will power stays the same" or "Iron Will drops from any World Boss. Your ink will wait for it"
+	ink.note.Text = have and "Only the look. Your Iron Will power stays the same" or "Iron Will drops from the Crimson King. Your ink will wait for it"
 	ink.note.TextColor3 = have and P.dim or P.yellow
 	if inkSig ~= state.ink then
 		inkSig = state.ink
@@ -1195,6 +1201,9 @@ local function nextGoal()
 		end
 		return "⛏️ Dig deeper! Press " .. table.concat(KEYS, ", ", 1, #Heroes.ById[state.equipped].skills) .. " for hero skills"
 	end
+	if Balance.heroOld(state.equipped, state.world) < 1 then
+		return "🦸 " .. state.equipped .. " is weak here! Play a hero from " .. Worlds.List[Heroes.home(state.world)].name
+	end
 	if e.l < 5 and state.coins >= Balance.levelCost(state.equipped, e.l) then
 		return "🦸 Open Heroes and LEVEL UP!"
 	end
@@ -1220,7 +1229,7 @@ function Ui.render()
 	hLoot.Text = "👑 TREASURES  " .. got .. " / " .. #Treasures.List
 	local e = state.heroes[state.equipped]
 	if e then
-		powerText.Text = fmt(Balance.power(state.equipped, e))
+		powerText.Text = fmt(Balance.power(state.equipped, e, state.world))
 		layoutBar(#Heroes.ById[state.equipped].skills)
 		charmShow(state.equipped, e.sig or 0)
 		for i, sk in Heroes.ById[state.equipped].skills do
@@ -1414,6 +1423,17 @@ function Ui.playRoll(id)
 		names[i] = sk.name
 	end
 	Ui.reveal(id, "YOUR FIRST HERO!", "Skills: " .. table.concat(names, ", "), "START DIGGING")
+end
+
+-- первый вход в мир со своими героями: один из них приходит сразу, старые здесь слабы
+function Ui.recruit(id)
+	while Ui.busy do
+		task.wait(0.2)
+	end
+	Ui.busy = true
+	Ui.toggle(nil)
+	overlay.Visible = true
+	Ui.reveal(id, "NEW WORLD, NEW HERO!", "Old heroes and relics are weak here. Level up heroes of " .. Worlds.List[state.world].name, "AWESOME")
 end
 
 function Ui.worldClear(w)

@@ -156,6 +156,11 @@ function Heroes.ofWorld(world)
 	return Heroes.List
 end
 
+-- из какого мира герои этого мира: сам мир, а если своих ещё нет, ближайший раньше
+function Heroes.home(world)
+	return Heroes.ofWorld(world)[1].world
+end
+
 -- случайный герой мира: шанс зависит от редкости, но только среди тех редкостей, что есть в этом мире
 function Heroes.roll(rng, luck, maxRarity, world)
 	local w = Heroes.weights(luck)

@@ -387,7 +387,7 @@ Ui.onSkill = skill
 
 -- воли мировых боссов: Iron, Seer's, King's. Включить можно и посреди скилла, что получилось, решает сервер
 local function will(id)
-	if not state or Ui.busy or watching() or downs[player.UserId] or not (state.worn[id] and state.loot[id]) then
+	if not state or Ui.busy or watching() or downs[player.UserId] or not (state.worn[id] and state.loot[id]) or not Treasures.works(Treasures.ById[id], state.world) then
 		return
 	end
 	if Ui.willReady(id) then
@@ -1108,6 +1108,10 @@ function on.rolled(id)
 	Ui.playRoll(id)
 	rolling = false
 end
+-- первый раз в новом мире: подарили героя этого мира
+function on.recruit(id)
+	task.delay(0.6, Ui.recruit, id)
+end
 function on.note(text, color)
 	Ui.toast(text, color)
 	if color == "good" and text:sub(1, 7) == "Bought " then
@@ -1675,7 +1679,7 @@ local function checkGate(root)
 	local k = near:GetAttribute("k")
 	local y = math.floor(k / (Config.Grid * Config.Grid))
 	local e = state.heroes[state.equipped]
-	Ui.showGate(near, { rarity = near:GetAttribute("rarity"), power = Balance.power(state.equipped, e), need = Balance.recommendedFor(state.world, y, near:GetAttribute("rank")) }, function(what)
+	Ui.showGate(near, { rarity = near:GetAttribute("rarity"), power = Balance.power(state.equipped, e, state.world), need = Balance.recommendedFor(state.world, y, near:GetAttribute("rank")) }, function(what)
 		if what == "enter" then
 			send("gate", k)
 		elseif what == "skip" then

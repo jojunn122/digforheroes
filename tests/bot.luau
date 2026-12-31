@@ -143,13 +143,13 @@ while E.now < LIMIT do
 		nextThink = E.now + (LIVE and LIVE.think or 1)
 		if click("AWESOME") then run(0.3) end
 		if not inD then
-			local pw, need = B.power(s.equipped, s.heroes[s.equipped]), 0
+			local pw, need = B.power(s.equipped, s.heroes[s.equipped], s.world), 0
 			for _, l in gui:GetDescendants() do if l:IsA("TextLabel") and l.Text:find("Recommended") and vis(l) then local n, u = l.Text:match("Recommended ([%d%.]+)(%a*)"); need = tonumber(n) * (({ K = 1e3, M = 1e6 })[u] or 1) end end
 			if (pw < need * 0.45 or lost >= 2 and pw < need * 1.1) and click("BREAK IT") then lost = 0; run(0.4) elseif need > 0 and click("ENTER") then run(0.4) end
 			if click("FLY THERE") then run(1); if not autoOn then Ui.onAuto() end end
 			local eq = s.equipped
 			local bestId, bp = eq, 0
-			for id, e in s.heroes do local p = H.rarity(id).base * (1 + B.StarPower * e.s) * (id == eq and 1.7 or 1); if p > bp then bestId, bp = id, p end end
+			for id, e in s.heroes do local p = H.rarity(id).base * (1 + B.StarPower * e.s) * (id == eq and 1.7 or 1) * B.heroOld(id, s.world); if p > bp then bestId, bp = id, p end end
 			if bestId ~= eq then S.C2S:FireServer("equip", bestId) end
 			S.C2S:FireServer("level", bestId, "max"); S.C2S:FireServer("best", bestId)
 			-- крафт только у Кузнеца: бот подходит к нему на миг и возвращается
@@ -180,7 +180,7 @@ while E.now < LIMIT do
 			lastLog = d
 			local e = s.heroes[s.equipped]
 			local nh = 0; for _ in s.heroes do nh += 1 end
-			print(string.format("%5.0fs W%d %3dm  %s L%d *%d  power %.3g  blockhp %.3g  coins %.3g heroes %d cleared %d", E.now, s.world, s.best[s.world], s.equipped, e.l, e.s, B.power(s.equipped, e), B.blockHp(s.world, s.best[s.world]), s.coins, nh, s.cleared))
+			print(string.format("%5.0fs W%d %3dm  %s L%d *%d  power %.3g  blockhp %.3g  coins %.3g heroes %d cleared %d", E.now, s.world, s.best[s.world], s.equipped, e.l, e.s, B.power(s.equipped, e, s.world), B.blockHp(s.world, s.best[s.world]), s.coins, nh, s.cleared))
 		end
 	end
 end

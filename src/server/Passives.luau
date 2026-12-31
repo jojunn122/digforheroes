@@ -286,7 +286,7 @@ function Passives.tick(player, s, id, e, at)
 	end
 	c.at = now + 1
 	o.tell(player, "heat", at)
-	o.strike(player, s, { { a = at, r = o.fight(s) and 14 or Config.Cell + 1 } }, Balance.power(id, e) * v / 100, { stand = at })
+	o.strike(player, s, { { a = at, r = o.fight(s) and 14 or Config.Cell + 1 } }, Balance.power(id, e, s.mine.world) * v / 100, { stand = at })
 end
 
 return Passives
