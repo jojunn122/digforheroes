@@ -426,8 +426,9 @@ function E.step(dt)
 		local pos = root.CFrame.Position
 		if pos.Y < 1300 and pl then
 			local h = ws:Raycast(pos, V3.new(0, -200, 0), { FilterDescendantsInstances = { pl.Blocks } })
-			-- E.deep: под ногами пустая шахта, а блоки внизу сервер ещё прячет: падаем дальше, как в игре
-			local floor = h and h.Position.Y + 3 or E.deep and pos.Y > E.deep and -1e9 or pos.Y
+			-- E.deep: под ногами вырытая шахта, а блоки внизу сервер ещё прячет: падаем дальше, как в игре, пока не увидим дно
+			if h then E.deep = nil end
+			local floor = h and h.Position.Y + 3 or E.deep and -1e9 or pos.Y
 			root.CFrame = root.CFrame.Rotation + V3.new(pos.X, math.max(floor, pos.Y - 50 * dt), pos.Z)
 		end
 		if not E.camFixed then ws.CurrentCamera.CFrame = CF.lookAt(root.CFrame.Position + V3.new(0, 14, 12), root.CFrame.Position) end

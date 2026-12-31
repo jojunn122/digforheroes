@@ -19,7 +19,6 @@ local LIVE = process.args[5] == "live" and {
 	walk = 30, -- дорога к Кузнецу и обратно
 } or nil
 E.skipRigs = true
-E.deep = -2500 -- шахта глубиной 600 блоков
 E.seed = tonumber(process.args[4]) or 0
 local game = E.load("DigForHeroes.rbxl")
 if process.args[6] then
@@ -136,7 +135,8 @@ while E.now < LIMIT do
 		end
 		if root.CFrame.Position.Y > 1001 then -- наверху: встаёт над своей шахтой и падает в неё
 			local o, at = game.Workspace.Plots.Plot1:GetAttribute("Origin"), root.CFrame.Position
-			if math.abs(at.X - o.X) > 1 or math.abs(at.Z - o.Z) > 1 then root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end
+			if math.abs(at.X - o.X) > 1 or math.abs(at.Z - o.Z) > 1 or at.Y < 1005 and not E.deep then root.CFrame = CF.new(o.X, o.Y + 6, o.Z) end
+			if s and s.best[s.world] > 40 then E.deep = true end -- шахта глубже, чем видно сверху
 		end
 	end
 	if E.now > nextThink then

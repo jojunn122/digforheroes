@@ -25,7 +25,7 @@ local new0 = Dungeon.new
 local made, opts = require("./enter")(E, game, boss)
 
 local need = B.recommendedFor(WORLD, DEEP, boss.rarity)
-local level = tonumber(process.env.LEVEL) or math.max(1, B.levelFor(H.rarity(HERO).base, need * RATIO)))
+local level = tonumber(process.env.LEVEL) or math.max(1, B.levelFor(H.rarity(HERO).base, need * RATIO))
 local p = E.req(Srv.Data).get(E.player)
 local e = { l = level, s = 0, r = {} }
 p.equipped, p.heroes[HERO] = HERO, e
