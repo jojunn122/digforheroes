@@ -98,19 +98,19 @@ return function(Fx, lib, Swell, Dusk)
 		end
 	end
 	-- ВЗРЫВ-РОЗА: бутон раскрывается, лепестки ложатся наружу и докручиваются. cf: где и куда смотрит (ось Y), r: радиус в раскрытом виде
-	-- o: life, wait, hero (чей-то удар рядом с героем: ближние к камере лепестки ниже)
+	-- o: life, wait, small (бутон поменьше вокруг главного взрыва: без серединки и свечения)
 	function E.bloom(cf, r, o)
 		o = o or {}
 		local life = o.life or 0.75
 		local a, ar = pair("duskbloom", 1, COLD, GOLD)
 		local b, br = pair("duskbloom", 2, WARM, CREAM)
 		local c, cr = nil, nil
-		if not LOW and MESH then
+		if not LOW and MESH and not o.small then
 			c, cr = pair("duskbloom", 2, HOT, CREAM)
 		end
-		local glow = Light.board("glow", { bright = 1.7, z = 0.5 })
+		local glow = not o.small and Light.board("glow", { bright = 1.7, z = 0.5 }) or nil
 		local turn = rng:NextNumber(0, TAU)
-		Forms.act(life, { a, b, glow, ar, br, c, cr }, function(_, k)
+		Forms.act(life, { a, b, ar, br, c, cr, glow }, function(_, k)
 			local go = over(math.min(1, k / 0.34))
 			local open = ss(0.02, 0.6, k)
 			local gone = ss(0.5, 1, k)
@@ -132,7 +132,9 @@ return function(Fx, lib, Swell, Dusk)
 				set(cr, core, sc, CREAM, ss(0.4, 0.8, k))
 			end
 			local p = (at * CF(0, 0.3 * r, 0)).Position
-			Light.show(glow, p, r * (1.4 + 1.2 * go), GOLD:Lerp(ROSE, ss(0.1, 0.6, k)), 0.25 + 0.75 * ss(0.05, 0.75, k))
+			if glow then
+				Light.show(glow, p, r * (1.4 + 1.2 * go), GOLD:Lerp(ROSE, ss(0.1, 0.6, k)), 0.25 + 0.75 * ss(0.05, 0.75, k))
+			end
 		end, o.wait)
 	end
 

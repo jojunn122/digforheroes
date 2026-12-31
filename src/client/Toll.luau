@@ -17,7 +17,7 @@ return function(Fx, part, lib)
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
 	local CREAM, GOLD, ROSE = hex("FFF4EA"), hex("FFBE73"), hex("FF3F72")
-	local SAND, DUNE, SHADE, NIGHT = hex("E3C48C"), hex("B08C54"), hex("260B18"), hex("1C0E1C")
+	local SAND, NIGHT = hex("E3C48C"), hex("1C0E1C")
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local PAPER = hex("CF7F52") -- светлый лист туши: тёплый, а не белый, чтобы не резал глаза в тёмной шахте
 	local LOW = kit.QUALITY < 1
@@ -310,9 +310,12 @@ return function(Fx, part, lib)
 				Ember.bloom(CF(p) * Ember.lay(-d), W * 1.4, { life = 0.75 })
 			else
 				local color, mat = kit.stuff(g)
-				local heart = steep and g + back * W * 1.05 or g -- бьёт под себя: огонь встаёт за героем
-				Ember.bloom(CF(heart) * Ember.toward(heart, 0.45), W * (steep and 1 or 1.7), { life = 0.85 })
-				Ember.gush(heart - V(0, 1, 0), W * 0.45, 21, { life = 0.55 })
+				-- чем ближе к герою, тем дальше за него встаёт огонь: иначе лепестки закрыли бы его
+				local feet = c and c.feet or a
+				local close = 1 - ss(W * 0.6, W * 1.5, V(g.X - feet.X, 0, g.Z - feet.Z).Magnitude)
+				local heart = g + back * W * 1.5 * close
+				Ember.bloom(CF(heart) * Ember.toward(heart, 0.45), W * (1.9 - 0.3 * close), { life = 0.9 })
+				Ember.bloom(CF(heart + V(0, W * 0.55, 0)) * Ember.toward(heart, 0.25), W * 0.95, { life = 0.8, wait = 0.06, small = true }) -- второй ярус
 				Ember.dust(g, R, W * 2.3, 5, { life = 0.95, tilt = 0.16 })
 				local base = lie(g, 1.2)
 				Light.ripple(function()
@@ -324,11 +327,11 @@ return function(Fx, part, lib)
 				roll(g, c and c.rig, { rows = 4, high = 6.5 })
 				Dusk.tiles(g, W * 1.3, { turn = turn, lift = steep and 4 or 11, hang = 0.24, wait = 0.08, out = steep and 5 or 3, hero = steep and c and c.feet or nil })
 				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(14), r = R, speed = 44, size = 2.5, slab = 0.35, open = true })
-				-- кругом вырываются столбы поменьше
+				-- кругом раскрываются бутоны поменьше: тонкие языки издалека читались как шипы
 				for i = 1, LOW and 2 or 4 do
 					local o = round(i * TAU / 4 + turn)
 					if o:Dot(back) > -0.3 then
-						Ember.gush(g + o * W * rng:NextNumber(1.1, 1.45) - V(0, 1, 0), rng:NextNumber(3, 4), rng:NextNumber(11, 16), { life = 0.45, wait = 0.05 + 0.03 * i, thin = true })
+						Ember.bloom(CF(heart + o * W * rng:NextNumber(1.7, 2.1)) * Ember.lay(UP + o * 0.5), W * rng:NextNumber(0.5, 0.75), { life = 0.6, wait = 0.06 + 0.04 * i, small = true })
 					end
 				end
 			end
@@ -1088,7 +1091,7 @@ return function(Fx, part, lib)
 				local o = round(i / pillars * TAU + turn)
 				if o:Dot(back) > (steep and 0.2 or -0.55) then
 					local far2 = W * rng:NextNumber(1.15, 1.6)
-					Ember.gush(core + o * far2 - V(0, 1.5, 0), rng:NextNumber(5, 7), rng:NextNumber(18, 30), { life = 0.62, wait = 0.1 + 0.025 * i, thin = i % 2 == 0 })
+					Ember.bloom(CF(core + o * far2) * Ember.lay(UP + o * 0.55), rng:NextNumber(8, 12), { life = 0.72, wait = 0.1 + 0.035 * i, small = true })
 				end
 			end
 			Light.flare(core + V(0, 8, 0), 30, GOLD, 0.36)

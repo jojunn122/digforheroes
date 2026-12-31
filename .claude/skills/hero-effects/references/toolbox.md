@@ -99,6 +99,26 @@
 - `tint` в `star`, `panes`, `floor`, а ещё в `Swell.rays` и `seams`: свой цвет вместо белого.
 - Кромка вдали рябит точками: её убираем, когда она тоньше пикселя.
 
+## Пламя и песок: `Ember`
+
+Сделано для Tolm (`src/client/Ember.luau`, образец вызова в `Toll.luau`). Подключение: `require(script.Parent.Ember)(Fx, lib, Swell, Dusk)`. У всех есть `life` и `wait`.
+
+- `E.dust(g, r0, r1, high, { color, tilt })` волна песка: гладкий подол и мягкая пыль под ним. Вместо круглых клубов.
+- `E.bloom(cf, r, { small })` взрыв-роза: бутон раскрывается широкими лепестками. `small`: бутон поменьше вокруг главного. Второй ярус: ещё одна роза выше и через 0.06 с.
+- `E.crown(g, r0, r1, h, { n, dir, color, tilt })` стена огня кольцом, `E.halo(p, r, { spin, tilt })` закрученное кольцами небо.
+- `E.gush(p или fn(t), r, h, { blade, thin, up, pull })` столб. С `blade` пламя на клинке, хвост и крыло: `up` задаёт, куда смотрит. `p` вернул `nil`: погасло.
+- `E.wisp(p, v, size, life)` полоса пыли, `E.toward(g, угол)` наклон к камере: ближний край уходит в землю и не закрывает героя, `E.lay(d)` верх формы смотрит по `d`.
+- В `Toll.luau`: `stomp` топнул на замахе, `torch` пламя на клинке.
+
+Грабли:
+
+- Пламя одним цветом это розовая клякса. Жар лежит в вершинах: `flush(..., paints=FLAME)`, корень светлый, кончик винный. Цвет детали его только подкрашивает.
+- Тонкий язык меньше 5 студов в радиусе издалека читается как шип: ставь бутон `E.bloom(..., { small = true })`. Светлая кромка у тонких языков тоже выходит иголкой.
+- Взрыв рядом с героем закрывает его лепестками. Чем он ближе, тем дальше за героя сдвигай (`close` в `FIRE.toll`), а не уменьшай.
+- Пыль-картинку клади плашмя (`Light.FLAT`): наклонённую режет земля.
+- Пламя, которое гаснет, не сжимай сильно по ширине: остаются тонкие палки. Пусть тает.
+- Имена функций в `fx_forms.py` тоже должны быть разные: вторая `swirl` молча заменила бы первую.
+
 ## Разлом, молнии, рисованный кадр: `Dusk` и `Cine.frames`
 
 Приёмы из роликов владельца, сделаны для Tolm (`src/client/Dusk.luau`, образец вызова в `Toll.luau`). Подключение: `require(script.Parent.Dusk)(Fx, lib, Swell)`.
@@ -143,7 +163,7 @@
 | Rukko, старое | `Bonfire`, `FxFireMesh` | `lick wheel fleur sash corona veil prom plasma ball` |
 | Brannok, старое | `Magma`, `FxMagmaMesh` | `crust skull maw face hump lard paw bank vein vent lake` |
 | Hodrek | `Sky`, `Twister`, `Deep`, `Swell`, `Rift`, `FxTwisterMesh`, `FxRiftMesh`, `FxWebAMesh`, `FxWebBMesh` | шар Q из обычных деталей: `orb()` в `Sky`, кубики блоков `cube1`; мазки ветра `gust1..4` с тёмным краем `gustrim1..4` и прозрачные полосы воздуха `mist1..2`; трещины `rib seam web`, куски стекла `glass pane` |
-| Tolm | `Toll`, `Dusk`, `FxTollMesh`, `FxRiftDuskMesh`, `FxDuskMesh` | разлом `dusktear` 1-2 с краем, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, шипы `duskthorn1`, искра `duskburst1`, дуга `duskarc1` |
+| Tolm | `Toll`, `Ember`, `Dusk`, `FxTollMesh`, `FxDuskDustMesh`, `FxDuskFireMesh`, `FxDuskRoseMesh`, `FxDuskGushMesh`, `FxDuskWheelMesh`, `FxDuskMesh`, `FxRiftDuskMesh` | песок `duskroll` 1-2, стена `duskcrown` 1-2, роза `duskbloom` 1-2, столб `duskgush` 1-2, пламя клинка `duskflame` 1-2 (у всех край `...rim`), колесо `duskwheel` 1-2, кольца неба `duskhalo` 1-2, разлом `dusktear` 1-2 с краем, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, шипы `duskthorn1` (владелец забраковал), искра `duskburst1`, дуга `duskarc1` |
 | Три воли | `WillFx`, `FxWillMesh` | молнии `volt1..4` с каймой `voltrim1..4` (вдоль +Y, длина 1), дуги давления `awe1 awe2` (радиус 1), разрывы воздуха `riptear1..2` с каймой `riprim1..2` (вдоль Y, длина 1) |
 | Общий край зон | `Outline` (`src/shared`) | `trace(группы)` куски края (дуги и отрезки), `split` одиночные круги отдельно, `fill` полоски без наложений, `islands` середины островов и на каком острове каждая фигура. Рисует `solve` в `WillFx` |
 | Hodrek, ульта | `Leviathan`, `Ocean`, сцена `TsunamiScene` | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |
