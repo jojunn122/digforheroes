@@ -478,7 +478,19 @@ function Ore.godshard(b, c)
 	b.ring(0, 2.3, 0.7, 0.72, 10, 0.2, 0.22, lit, M.Neon, 0.75, 0)
 end
 
-local Relic, Gear = require(script.Parent.Regalia)(spike, heart)
+-- рог из трёх частей, гнётся на bend
+local function horn(b, cf, k, bend, color)
+	for i = 0, 2 do
+		local w, l = (0.52 - i * 0.13) * k, 0.72 * k
+		if i == 2 then
+			spike(b, cf, w * 0.5, l * 1.25, w * 0.8, color:Lerp(WHITE, 0.3), M.SmoothPlastic)
+		else
+			b.put("box", V3(w, l * 1.1, w), cf * CF(0, l / 2, 0), color:Lerp(BLACK, 0.07 * i))
+		end
+		cf = cf * CF(0, l * 0.95, 0) * ANG(0, 0, bend)
+	end
+end
+local Relic, Gear = require(script.Parent.Regalia)(spike, heart, nil, horn)
 
 -- края модели спереди: левый, правый, нижний, верхний
 function Trinkets.bounds(list)

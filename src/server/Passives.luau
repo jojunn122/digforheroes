@@ -8,7 +8,7 @@ local Balance = require(Shared.Balance)
 
 local Passives = {}
 local rng = Random.new()
--- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil
+-- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil. o.heal(player, s, доля): вылечить
 local o
 function Passives.setup(hooks)
 	o = hooks
@@ -95,12 +95,36 @@ function Passives.hit(player, s, id, e, dmg)
 				o.strike(player, s, shapes, dmg * 2)
 			end
 		end
+	elseif id == "Tolm" then
+		return dmg * Passives.mask(player, s, id, v, 1)
 	elseif id == "Rukko" and now < c.at then
 		return dmg * (1 + v / 100), function(at)
 			o.tell(player, "burn", at)
 		end
 	end
 	return dmg
+end
+
+-- TOLM, маска. Каждый удар кормит её (рука 1, скилл 3). Наелась: просыпается на time секунд, весь урон сильнее, а каждый удар в бою лечит.
+-- Пока не спит, не ест: накормить снова можно, когда уснула. Возвращает, во сколько раз сильнее удар
+Passives.Mask = { full = 10, time = 8, heal = 0.03 }
+function Passives.mask(player, s, id, v, food)
+	local c, now, K = state(s, id), os.clock(), Passives.Mask
+	if now < c.at then
+		if o.fight(s) then
+			o.heal(player, s, K.heal)
+		end
+		return 1 + v / 100
+	end
+	c.n = math.min(K.full, c.n + food)
+	if c.n < K.full then
+		o.hud(player, "hunger", c.n)
+		return 1
+	end
+	c.n, c.at = 0, now + K.time
+	o.hud(player, "awake", K.time)
+	o.tell(player, "awake", K.time)
+	return 1 + v / 100
 end
 
 -- разгон Tazo действует и на скиллы
@@ -122,6 +146,16 @@ function Passives.skill(player, s, id, e, i, wind)
 	local c, now = state(s, id), os.clock()
 	if id == "Tazo" then
 		return Passives.flow(s, id, v)
+	elseif id == "Tolm" then
+		return Passives.mask(player, s, id, v, 3)
+	elseif id == "Neva" then
+		-- каждый третий скилл промёрз насквозь: бьёт сильнее
+		c.n = c.n % 3 + 1
+		o.hud(player, "chill", c.n)
+		if c.n == 3 then
+			o.tell(player, "frozen")
+			return 1 + v / 100
+		end
 	elseif id == "Rukko" then
 		c.at = now + wind + 4
 		o.hud(player, "hot", wind + 4)

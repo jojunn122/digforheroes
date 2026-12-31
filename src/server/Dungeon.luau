@@ -286,6 +286,14 @@ function Dungeon:hurtPlayer(dmg, soft)
 	return true
 end
 
+-- вылечить на долю здоровья
+function Dungeon:heal(part)
+	if not self.done and self.hp > 0 then
+		self.hp = math.min(self.maxHp, self.hp + self.maxHp * part)
+		self.o.send("dHp", self.hp, self.maxHp)
+	end
+end
+
 -- порча солдата m на игрока: числа в Foes.Curse
 function Dungeon:curse(kind, m)
 	local c = Foes.Curse[kind]
