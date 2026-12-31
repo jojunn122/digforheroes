@@ -58,8 +58,9 @@ if MODE == "server" then
 	log = {}; C2S:FireServer("skill", 2, made.center + V3.new(0, 0, -12)); run(3)
 	check("breath: the cuts flash later (" .. #log .. ")", #log == 2 and math.abs(log[2].t - log[1].t - Sh.HushT) < 0.11 and log[2].dmg > log[1].dmg)
 	log = {}; C2S:FireServer("skill", 4, made.center + V3.new(0, 0, -20)); run(5)
-	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 3 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
+	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 4 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
 	check("valley: the rift slams shut and explodes", log[3] and math.abs(log[3].t - log[1].t - Sh.ValleyShut) < 0.11 and log[3].dmg > log[1].dmg * 4)
+	check("valley: presses the sword into the ground, second blast", log[4] and math.abs(log[4].t - log[1].t - Sh.ValleyPush) < 0.11 and log[4].dmg > log[1].dmg * 4)
 	log = {}; run(8); C2S:FireServer("skill", 1, made.center + V3.new(0, 0, -20)); run(4)
 	check("toll: flies and bursts at the end (" .. #log .. ")", #log == 5 and log[5].dmg > log[1].dmg * 2)
 else

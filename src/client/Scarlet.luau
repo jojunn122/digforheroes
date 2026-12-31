@@ -281,6 +281,9 @@ return function(Fx, lib, Swell, Dusk)
 				local o2 = f * math.cos(a) + side * math.sin(a)
 				local p = c + o2 * (far + 10 * apart * e.way) + V(0, 1.2 * size * 0.3 + 3 * e.up * apart - 3 * apart * apart, 0)
 				local z = size * e.fat * (0.4 + 0.6 * over(ss(0.012 * i, 0.012 * i + 0.09, t))) * (1 - 0.94 * ss(0.16, i % 3 == 2 and 0.5 or 0.95, k) ^ 0.6) * (1 + 0.07 * math.sin(t * 34 + i * 2))
+				if o.clear then -- кольцом вокруг героя: между ним и камерой только мелочь
+					z *= 1 - 0.85 * ss(-0.15, 0.5, o2:Dot(flatDir(eye() - c)))
+				end
 				z *= ss(4, 8, (eye() - p).Magnitude) -- у самой камеры не слепит
 				local along = side * math.cos(a) - f * math.sin(a)
 				local cf = facing(p, along) * ANG(0, 0, e.w * (0.25 + 1.2 * apart))

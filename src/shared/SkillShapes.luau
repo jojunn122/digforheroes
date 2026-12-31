@@ -494,8 +494,8 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
 		local far = math.clamp((target - origin).Magnitude * 1.3, 24, len or 44)
-		local n, big, last = 6, o.openM or 6, o.shutM or 4
-		local sum = 1 + big + last
+		local n, big, last, push = 6, o.openM or 6, o.shutM or 4, o.pushM or 4
+		local sum = 1 + big + last + push
 		-- начинается перед героем, и он остаётся стоять на краю. Бьёт под себя: яма прямо под ним
 		local level = Vector3.new(d.X, 0, d.Z).Magnitude > 0.6
 		local near = level and math.min(radius + 6, far * 0.8) or math.min(radius + 1, far * 0.5)
@@ -508,6 +508,10 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local top = origin + d * math.max(far * 0.72, level and wide + 5 or math.min(wide + 1.5, far))
 		-- взрыв сидит в земле, а не над ней: вырывает вглубь. top: где его видно
 		table.insert(out, { a = top - Vector3.new(0, level and wide * 0.42 or 0, 0), top = top, r = wide, t = S.ValleyShut, m = last / sum, d = d, far = far, shut = true })
+		-- добивает: вогнал меч в землю и вжал его. Толчок между ним и концом раскола, глубже прошлого: рвёт и то, что уцелело вокруг
+		local deep = radius * (o.push or 1.4)
+		local mid = level and origin:Lerp(top, 0.5) or top
+		table.insert(out, { a = mid - Vector3.new(0, deep * (level and 0.4 or 0.3), 0), top = mid, r = deep, t = S.ValleyPush, m = push / sum, d = d, far = far, push = true })
 	elseif kind == "drill" then
 		table.insert(out, { a = target, b = target - Vector3.new(0, radius * 3.6, 0), r = radius * 0.5 })
 	elseif kind == "storm" then
@@ -619,6 +623,7 @@ S.HushT = 0.42 -- Afterglow: рывок кончился, герой стоит,
 S.AnswerAt, S.AnswerLag = 0.75, 0.14 -- Still Blade: сколько он стоит в стойке до ответа, кольцо следом
 S.ValleyOpen, S.ValleyRun = 0.38, 0.28 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
 S.ValleyShut = 1.4 -- и когда столб пламени взорвался
+S.ValleyStab, S.ValleyPush = S.ValleyShut + 0.62, S.ValleyShut + 0.98 -- вогнал меч в землю, потом вжал его: второй толчок
 S.ValleyJump = 0.36 -- доля замаха, на которой он оттолкнулся от земли
 -- ВРЕМЯ СКИЛЛОВ RUKKO (секунды после замаха). Их видит клиент, по ним же бьёт сервер
 S.FlipUp, S.FlipDown = 0.42, 0.16 -- сальто вверх, падение пяткой
