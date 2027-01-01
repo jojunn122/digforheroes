@@ -1480,7 +1480,14 @@ else
 	end
 	-- AIR=высота: прыгнул с уступа на столько стадов выше и бьёт в полёте
 	local AIR = tonumber(process.env.AIR)
-	local function flight(t) local h = math.max(0, AIR + 45 * t - 98 * t * t); rig.inAir = h > 0; return base.Y + h end
+	local airV, airH, airT = 45, AIR, -1 / 3 -- подлетел, завис до удара (client/Dash float), упал
+	local function flight(t)
+		while airT < t - 1e-6 do
+			airV -= 196 / 60
+			if airT >= 0 and airT < wind + 0.12 then airV = math.max(airV, -1.2) * math.exp(-9 / 60) end
+			airH += airV / 60; airT += 1 / 60
+		end
+		local h = math.max(0, airH); rig.inAir = h > 0; return base.Y + h end
 	if AIR then for q = -20, 0 do feet = CF.new(base.X, flight(q / 60), base.Z) * feet.Rotation; tick(1 / 60) end end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)

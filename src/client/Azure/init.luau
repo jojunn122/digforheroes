@@ -79,7 +79,7 @@ return function(Fx, lib)
 	function Azure.ready(c, shapes, wind, focus)
 		Azure.warm()
 		local rig = c.rig
-		local air = (rig.airW or 0) > 0.4
+		local air = (rig.airW or 0) > 0.4 or rig.inAir == true
 		c.at, c.wind, c.seed, c.air = clock, wind, rng:NextInteger(1, 900), air
 		table.insert(casts, c)
 		if not air then

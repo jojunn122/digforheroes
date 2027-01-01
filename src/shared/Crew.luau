@@ -500,7 +500,7 @@ return function(Rig, tools)
 		local mine = d and d.keys.clip
 		if mine and (not c or c.keys ~= d.keys) then
 			-- удар в воздухе другой: всё тело летит к цели
-			c = { keys = d.keys, name = (self.airW or 0) > 0.4 and "Air" or "Ground", pitch = mine.pitch or 0, fade = 1 }
+			c = { keys = d.keys, name = ((self.airW or 0) > 0.4 or self.inAir) and "Air" or "Ground", pitch = mine.pitch or 0, fade = 1 }
 			self.clip = c
 		end
 		if not c then

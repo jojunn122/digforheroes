@@ -12,7 +12,7 @@ return function(skip)
 	-- skip(): что лучи не замечают (персонажи, модели, эффекты)
 	local Dash = {}
 	local go -- текущий рывок
-	local busyTill = 0
+	local busyTill, hoverTill = 0, 0
 	local held = false
 
 	local function flat(v)
@@ -60,8 +60,21 @@ return function(skip)
 			root.CFrame = CFrame.lookAt(root.CFrame.Position, root.CFrame.Position + d)
 		end
 	end
+	-- ЗАВИС: скилл начат в прыжке (S.Hangs), и герой держится в воздухе ещё t секунд, пока меч не ударит. Потом падает как обычно
+	function Dash.hover(t)
+		hoverTill = os.clock() + t
+	end
+	function Dash.hovering()
+		return os.clock() < hoverTill
+	end
+	-- взлёт и разбег гаснут мягко, дальше он чуть оседает: в воздухе он висит, а не прибит
+	local function float(root, dt)
+		local v = root.AssemblyLinearVelocity
+		local k = math.exp(-9 * dt)
+		root.AssemblyLinearVelocity = V(v.X * k, math.max(v.Y, -1.2) * k, v.Z * k)
+	end
 	function Dash.free()
-		busyTill = 0
+		busyTill, hoverTill = 0, 0
 	end
 	function Dash.busy()
 		return os.clock() < busyTill
@@ -88,6 +101,9 @@ return function(skip)
 	function Dash.step(root, hum, dt)
 		if hum then
 			stay(hum)
+		end
+		if root and os.clock() < hoverTill then
+			float(root, dt)
 		end
 		if not go or not root or os.clock() < go.at then
 			return
