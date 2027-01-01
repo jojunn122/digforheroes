@@ -59,6 +59,15 @@ Sounds.Lib = {
 	sheath = "rbxassetid://9119748925", -- Sword Slide Into Scabbard 2, меч в ножны (Pro Sound Effects)
 }
 
+-- СВОИ звуки игры: посчитаны с нуля (tools/sound_azure.py, файлы в assets/sounds). Загрузи файл в Roblox и впиши сюда номер
+-- строкой "rbxassetid://123456". Пока номера нет, играет сборка из Lib, и ничего не молчит
+Sounds.Own = {
+	azureCharge = nil, -- azure_charge.ogg: заряд на мече Tolm
+	azureSwing = nil, -- azure_swing.ogg: удар и отрыв полумесяца
+	azureFly = nil, -- azure_fly.ogg: полёт, по кругу
+	azureBlast = nil, -- azure_blast.ogg: удар в конце
+}
+
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
 local function s(id, speed, vol, len)
 	return { id = id, speed = speed, vol = vol, len = len }
@@ -324,8 +333,14 @@ Sounds.Hero = {
 		summon = { s("quake", 0.6, 0.8), s("wave", 0.7, 0.5, 1.6), s("icecrack", 0.8, 0.5, 0.9), s("clang", 0.6, 0.45) },
 	},
 	Tolm = { -- меч: тихо, потом острый рез и тяжёлый удар по земле
-		w1 = { s("scrape", 0.5, 0.5, 0.6), s("sand", 1.1, 0.4, 0.6) },
-		s1 = { s("sharp", 0.8, 0.6), s("swoosh", 0.55, 0.7) },
+		-- Тихо и низко нарочно: громкое и звонкое владельцу било по ушам (2027-01-01)
+		-- Azure Slash: w1 заряд, k1 разряды на мече (каждый выше прежнего), s1 удар и отрыв, f1 полёт по кругу, b1 взрыв, t1 разряды в воронке
+		w1 = { s("hum", 0.7, 0.35, 0.55), s("breath", 0.6, 0.2, 0.6) },
+		k1 = s("zap2", 0.5, 0.1, 0.3),
+		s1 = { s("thunder", 0.9, 0.2, 0.7), s("zap2", 0.45, 0.16), s("swish", 0.45, 0.35), s("quake", 0.7, 0.35) },
+		f1 = { s("crackle", 1.3, 0.2), s("hum", 1.1, 0.2) },
+		b1 = { s("thunder", 0.6, 0.35), s("zap2", 0.38, 0.18), s("quake", 0.5, 0.45), s("rock", 0.55, 0.25, 1.6) },
+		t1 = s("zap2", 0.6, 0.08, 0.35),
 		h1 = { s("clang", 0.32, 0.9), s("bass", 0.6, 0.6), s("quake", 0.8, 0.55) },
 		w2 = s("breath", 1.5, 0.45, 0.4),
 		s2 = { s("swish", 0.8, 0.8), s("sand", 1.4, 0.35, 0.5) },
@@ -396,6 +411,21 @@ Sounds.Hero = {
 		summon = { s("icecrack", 0.9, 0.6, 1.5), s("howl", 0.6, 0.25, 2.2) },
 	},
 }
+
+-- свой звук вписан: он играет вместо сборки, а мелкие разряды k1 и t1 уже внутри него
+function Sounds.adopt()
+	local own, set = Sounds.Own, Sounds.Hero.Tolm
+	for key, d in { w1 = { "azureCharge", 0.8, "k1" }, s1 = { "azureSwing", 1 }, f1 = { "azureFly", 0.55 }, b1 = { "azureBlast", 1.1, "t1" } } do
+		local id = own[d[1]]
+		if id then
+			set[key] = s(id, 1, d[2])
+			if d[3] then
+				set[d[3]] = nil
+			end
+		end
+	end
+end
+Sounds.adopt()
 
 -- номер для записи: имя из Lib или сам номер
 function Sounds.id(d)

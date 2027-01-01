@@ -94,6 +94,13 @@ return function(Fx, lib)
 		local air = (rig.airW or 0) > 0.4 or rig.inAir == true
 		c.at, c.wind, c.seed, c.air = clock, wind, rng:NextInteger(1, 900), air
 		table.insert(casts, c)
+		for i, at in { 0.3, 0.52, 0.7, 0.84 } do -- разряды на мече всё чаще и выше, перед самым ударом тихо
+			Swell.when(wind * at, function()
+				if alive(rig) then
+					Fx.heroSound(c.heroId, "k1", c.feet, 0.8 + 0.2 * i)
+				end
+			end)
+		end
 		if not air then
 			lib.heave(c, wind, 9, 10, 5, 1.7)
 			for i, at in { 0.24, 0.68 } do -- отшагнул и осел под мечом, потом шаг в удар
@@ -148,7 +155,9 @@ return function(Fx, lib)
 				return from:Lerp(goal, math.min(1, t / fly)), 5
 			end)
 		end
+		local hiss = Fx.heroLoop(heroId, "f1", from) -- полёт трещит, пока не долетел
 		Swell.when(fly + 0.02, function()
+			Fx.fadeLoop(hiss, 0.12)
 			local top = c and c.feet and c.feet.Y or s.a.Y - 3
 			local g = ground(goal)
 			local near = math.abs(g.Y - goal.Y) < W * 0.8
@@ -173,7 +182,12 @@ return function(Fx, lib)
 				local r1, r2 = W * rng:NextNumber(0.4, 0.9), W * rng:NextNumber(0.4, 0.9)
 				return ground(g + V(math.cos(a) * r1, 0, math.sin(a) * r1)) + V(0, 0.8, 0), ground(g + V(math.cos(b) * r2, 0, math.sin(b) * r2)) + V(0, rng:NextNumber(1, 4), 0)
 			end, { gap = 0.07, w = 0.9 })
-			Fx.heroSound(heroId, "h1", heart)
+			Fx.heroSound(heroId, "b1", heart)
+			for i, at in { 0.28, 0.5, 0.8 } do -- и разряды по воронке, всё тише к концу
+				Swell.when(at, function()
+					Fx.heroSound(heroId, "t1", heart, 1.2 - 0.18 * i)
+				end)
+			end
 			light(heart, 2.4, focus)
 		end)
 	end
