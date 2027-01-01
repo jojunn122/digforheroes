@@ -102,7 +102,7 @@ function Fx.load(show, parent, breathe)
 	particles("ring", "puff", { box = V3(7, 0.4, 7), at = CFrame.new(0, 0.5, 0), Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface, Color = warm, Transparency = soft, Size = seq({ { 0, 1.2 }, { 0.3, 3.6 }, { 1, 6 } }), Lifetime = range(0.9, 2), Speed = range(5, 12), Drag = 2.6, Acceleration = V3(0, 0.8, 0), Rotation = range(0, 360), RotSpeed = range(-40, 40), LightInfluence = 0.7, LightEmission = 0.05 })
 	particles("dust", "puff", { box = V3(5, 0.4, 5), at = CFrame.new(0, 0.4, 1), Color = grey, Transparency = seq({ { 0, 1 }, { 0.2, 0.72 }, { 0.6, 0.82 }, { 1, 1 } }), Size = seq({ { 0, 2 }, { 1, 5.5 } }), Lifetime = range(1.4, 2.8), Speed = range(1, 3), SpreadAngle = Vector2.new(75, 75), Drag = 1, Rotation = range(0, 360), RotSpeed = range(-20, 20), LightInfluence = 0.8 })
 	particles("boom", "puff", { box = V3(4, 1, 4), at = CFrame.new(hit + V3(0, 0.6, 0)), Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 150, 110)), ColorSequenceKeypoint.new(0.12, Color3.fromRGB(104, 82, 80)), ColorSequenceKeypoint.new(1, Color3.fromRGB(38, 40, 44)) }), Transparency = seq({ { 0, 0.6 }, { 0.1, 0.25 }, { 0.5, 0.5 }, { 1, 1 } }), Size = seq({ { 0, 1.1 }, { 0.2, 3 }, { 1, 5.6 } }), Lifetime = range(1.1, 2.4), Speed = range(6, 26), SpreadAngle = Vector2.new(48, 48), Drag = 2.8, Acceleration = V3(0, 1.6, 0), Rotation = range(0, 360), RotSpeed = range(-35, 35), LightInfluence = 0.75 })
-	particles("low", "puff", { box = V3(9, 0.5, 9), at = CFrame.new(hit + V3(0, 0.8, 0)), Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface, Color = grey, Transparency = seq({ { 0, 0.75 }, { 0.1, 0.3 }, { 0.5, 0.55 }, { 1, 1 } }), Size = seq({ { 0, 1.8 }, { 0.3, 4.4 }, { 1, 7 } }), Lifetime = range(1.2, 2.2), Speed = range(8, 20), Drag = 3, Acceleration = V3(0, 1, 0), Rotation = range(0, 360), RotSpeed = range(-30, 30), LightInfluence = 0.8 })
+	particles("low", "puff", { box = V3(9, 0.5, 9), at = CFrame.new(hit + V3(0, 0.8, 0)), Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface, Color = grey, Transparency = seq({ { 0, 0.8 }, { 0.1, 0.42 }, { 0.5, 0.72 }, { 1, 1 } }), Size = seq({ { 0, 1.8 }, { 0.3, 4.4 }, { 1, 7 } }), Lifetime = range(1.2, 2.2), Speed = range(8, 20), Drag = 3, Acceleration = V3(0, 1, 0), Rotation = range(0, 360), RotSpeed = range(-30, 30), LightInfluence = 0.8 })
 	-- дымный столб: поднимается из воронки и расползается шапкой
 	particles("plume", "puff", { box = V3(2.6, 1, 2.6), at = CFrame.new(hit + V3(0, 1, 0)), Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 92, 72)), ColorSequenceKeypoint.new(0.2, Color3.fromRGB(92, 76, 76)), ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 35, 40)) }), Transparency = seq({ { 0, 0.6 }, { 0.1, 0.08 }, { 0.6, 0.35 }, { 1, 1 } }), Size = seq({ { 0, 2 }, { 0.3, 5.5 }, { 1, 10 } }), Lifetime = range(1.4, 2.4), Speed = range(8, 24), SpreadAngle = Vector2.new(11, 11), Drag = 1.3, Acceleration = V3(0, 1.5, 0), Rotation = range(0, 360), RotSpeed = range(-45, 45), LightInfluence = 0.6 })
 	particles("fire", "burst", { box = V3(11, 1, 11), at = CFrame.new(hit + V3(0, 1, 0)), Color = ColorSequence.new(C3(1, 0.9, 0.86), C3(0.8, 0.66, 0.62)), Transparency = seq({ { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } }), Size = seq({ { 0, 0.9 }, { 0.3, 2.4 }, { 1, 3.4 } }), RotSpeed = range(-90, 90), Lifetime = range(0.45, 0.95), Speed = range(3, 10), SpreadAngle = Vector2.new(80, 80), Drag = 3, Rotation = range(0, 360), LightEmission = 0.35, LightInfluence = 0, Brightness = 1.3, ZOffset = 2.5 })
@@ -784,23 +784,23 @@ local EVENTS = {
 		puff("fire", 80)
 	end },
 	{ 9.03, function()
-		puff("boom", 90)
+		puff("boom", 46)
 		puff("plume", 44)
-		puff("low", 90)
+		puff("low", 48)
 	end },
 	{ 9.14, function()
 		puff("flash", 3, hit + V3(0, 3, 0))
 		puff("jet", 2)
 		puff("dirt", 6)
 		puff("fire", 70)
-		puff("boom", 40)
+		puff("boom", 16)
 	end },
 	{ 9.28, function()
 		puff("flash", 3, hit + V3(0, 4, 0))
 		puff("jet", 2)
 		puff("dirt", 6)
 		puff("fire", 60)
-		puff("low", 30)
+		puff("low", 12)
 	end },
 }
 local next_ = 1
@@ -829,9 +829,9 @@ function Fx.step(t, dt, camera, live, pace)
 			flow("dust", 16 * (1 - smooth(3.2, 4.6, t)), dt)
 		end
 		if t > 9.3 then
-			flow("boom", 40 * (1 - smooth(10.4, 11.3, t)), dt)
-			flow("plume", 60 * (1 - smooth(10.4, 11.3, t)), dt)
-			flow("low", 55 * (1 - smooth(10.2, 11.2, t)), dt)
+			flow("boom", 12 * (1 - smooth(9.7, 10.2, t)), dt)
+			flow("plume", 42 * (1 - smooth(10.3, 11.1, t)), dt)
+			flow("low", 12 * (1 - smooth(9.7, 10.2, t)), dt)
 			flow("fire", 60 * (1 - smooth(10, 10.9, t)), dt)
 		end
 		if Track.face(t, 6) > 0.1 then
