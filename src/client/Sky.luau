@@ -568,7 +568,7 @@ return function(Fx, kit, lib, Swell, Rift)
 		end
 
 		-------------------------------------------------------------------------
-		-- ЗЕМЛЯ: перед шаром блоки прижимает, по бокам встаёт борозда, в конце воронка и две волны
+		-- ЗЕМЛЯ: перед шаром блоки прижимает, по бокам встаёт борозда, в конце воронка
 		local lip = math.max(C * 1.3, 0.62 * H + C * 0.55)
 		local LAST = over + 0.95
 		local p0 = pose(0)
@@ -588,12 +588,6 @@ return function(Fx, kit, lib, Swell, Rift)
 						local r = V(e.at.X, 0, e.at.Z) - L0
 						local s, w = r:Dot(run), math.abs(r:Dot(flank))
 						on = 0.9 * math.exp(-((s - ball - 2) / 7) ^ 2 - (w / 11) ^ 2)
-					end
-					for q = 0, 1 do
-						local u = t - HIT - q * (AGAIN - HIT)
-						if u > 0 then
-							on = math.max(on, (0.95 - 0.2 * q) * math.exp(-((e.far - 74 * u) / 7) ^ 2) * (1 - ss(14, 34, e.far)))
-						end
 					end
 					return on
 				end },
@@ -635,18 +629,6 @@ return function(Fx, kit, lib, Swell, Rift)
 						local up = Forms.over(math.min(1, math.max(0, u - 0.02) / 0.16)) + 0.4 * Forms.over(math.clamp((u - (AGAIN - HIT)) / 0.16, 0, 1))
 						y += rim * up * (P.drop and 3.4 or 8.5) * (0.75 + 0.6 * col.n) * near
 						tilt += col.ray * rim * math.min(1, up) * (P.drop and 0 or 0.3 + 0.22 * col.n) * near
-						-- и две волны наружу
-						for q = 0, 1 do
-							local x = col.far - lip - 48 * (u - q * (AGAIN - HIT))
-							if x < 12 and x > -20 and u > q * (AGAIN - HIT) then
-								local w = x > 0 and 4.6 or 7.5
-								local e = (q == 0 and 9 or 7.5) * math.exp(-(x / w) ^ 2) * (1 - ss(24, 40, col.far)) * ss(lip, lip + 4, col.far) * near
-								y += e
-								tilt += col.ray * e * 2 * x / (w * w) * 0.2
-							end
-						end
-						-- после взрыва всё ещё дрожит и затихает
-						y += 0.7 * math.exp(-math.max(0, u) * 3.2) * math.abs(math.sin(t * 46 + col.n * 50)) * (1 - ss(22, 36, col.far)) * ss(0, 0.1, u)
 					end
 					if P.drop and col.p then
 						-- шар вдавливает блоки, которых касается: верх столба не выше его низа. Соседи съезжают воронкой, чтобы не закрывать его. У дальних открылся бок, поэтому и они встают столбами

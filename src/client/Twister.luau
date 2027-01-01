@@ -491,24 +491,6 @@ return function(Fx, kit, lib, Swell, Rift)
 				end
 			end)
 		end
-		-- ЗЕМЛЯ вокруг ходит воронкой: два гребня бегут по кругу вместе с вихрем, блоки клонит внутрь
-		when(wind - 0.1, function()
-			if over() then
-				return
-			end
-			local function arms(d, far)
-				return math.max(0, math.cos(2 * (math.atan2(-d.X, -d.Z) - turn * 0.55) + far * 0.2))
-			end
-			Swell.run({ at = g, rows = LOW and 3 or 5, from = 5, life = fin.t + 0.08, rig = rig, calm = 1.8, clear = true, pale = 0.4, seams = { tint = BLUE, n = LOW and 6 or 24, keep = 0, charge = function(e)
-				return 0.75 * arms(flatDir(e.at - V(g.X, 0, g.Z)), e.far) ^ 3 * pow * math.exp(-((e.far - R) / 7) ^ 2)
-			end }, move = function(col)
-				local side = 1 - 0.75 * ss(0.1, 0.8, col.out:Dot(lens))
-				local wave = arms(col.out, col.far) ^ 2 * math.exp(-((col.far - R - 3) / 8) ^ 2)
-				local beatUp = pulse * math.exp(-((col.far - R) / 5) ^ 2)
-				local y = ((1.4 + 5.6 * col.n) * wave + 1.6 * beatUp * col.n) * pow * side
-				return y, -0.05 * y
-			end })
-		end)
 
 		-------------------------------------------------------------------------
 		-- ПОСЛЕДНИЙ УДАР
@@ -578,18 +560,8 @@ return function(Fx, kit, lib, Swell, Rift)
 			when(0.2, function()
 				Fx.heroSound(heroId, "r2", at)
 			end)
-			-- торнадо больше нет. От ямы наружу уходят две волны по самой земле, дно остаётся ломаным и садится на место.
+			-- торнадо больше нет. Волн по блокам после него нет: владелец просил убрать (2027-01-01)
 			-- Каменных зубцов и глыб, которые появлялись и пропадали, нет: владелец просил убрать (2026-12-24)
-			Swell.run({ at = at, rows = LOW and 4 or 7, life = 2.2, rig = rig, tall = S.Cell * 3, calm = 1.25, clear = true, pale = 0.4, rim = 0.4, move = function(col, tt)
-				local x = col.far - 6 - 46 * tt
-				local x2 = x + 10 -- вторая идёт следом, пониже
-				local bump = (math.exp(-(x / 4.5) ^ 2) * 8.5 + math.exp(-(x2 / 4) ^ 2) * 4.5) * (1 - col.far / 56)
-				local late = tt - (col.far - 6) / 46
-				local sit = 1 - ss(0.9 + 0.5 * col.n, 1.6 + 0.4 * col.n, tt)
-				local bowl = 1 - ss(6, wide + 3, col.far)
-				local rough = bowl * (late > 0 and Forms.over(math.min(1, late / 0.24)) or 0) * sit
-				return bump + (1.7 * col.n - 0.9) * rough, 0.02 * bump * (x > 0 and 1 or -1) + (col.n - 0.5) * 0.4 * rough
-			end })
 			-- земля лопнула от середины ямы наружу, а воздух за спиной героя раскололся, как стекло
 			Rift.floor(at, wide * 1.5, { n = LOW and 10 or 14, life = 1.8, wide = 0.75, hole = 0.3, tint = BLUE })
 			do

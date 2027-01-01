@@ -10,7 +10,7 @@ return function(Fx, lib, mood)
 	local kit, Forms, Light, Cine, Swell = Fx.kit, Fx.Forms, Fx.Light, Fx.Cine, Fx.Swell
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local ground, flatDir, alive, lie = lib.ground, lib.flatDir, lib.alive, lib.lie
-	local hold, when, roll, ss, over = Swell.hold, Swell.when, Swell.roll, Forms.ss, Forms.over
+	local hold, when, ss, over = Swell.hold, Swell.when, Forms.ss, Forms.over
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
@@ -464,7 +464,6 @@ return function(Fx, lib, mood)
 		local foot = c and c.feet or ground(a)
 		local f = flatDir(d)
 		-- оттолкнулся: воронка и пыль назад
-		roll(foot, rig, { rows = 2, high = 3, speed = 46, life = 0.6 })
 		skirt(foot, 9, 22, 3)
 		ring(foot, 2, 11, { life = 0.5 })
 		for i = -2, 2 do
@@ -526,7 +525,6 @@ return function(Fx, lib, mood)
 					tooth(math.abs(p.Y - low.Y) > 9 and V(p.X, low.Y, p.Z) or p, o, rng:NextNumber(5, 9), { tilt = -0.45, stand = 0.65, wait = 0.015 * i })
 				end
 			end
-			roll(low, rig, { rows = 5, high = 9, speed = 58, life = 1.1 })
 			Swell.rocks(low + V(0, 1, 0), color, mat, { n = few(24), r = 4, speed = 58, size = 3.4, slab = 0.3, open = true })
 			skirt(low, 12, 30, 4.5, { r = W * 0.4, lit = true })
 			quake(low, W * 0.95, { hero = c and rig and alive(rig) and rig.feetAt or foot, lift = 7, shafts = 5, high = 15 })
@@ -587,7 +585,6 @@ return function(Fx, lib, mood)
 			ring(spot, 2, W * (1.1 + 0.35 * i), { life = 0.6 + 0.1 * i, wait = 0.1 * i, high = 1.8 - 0.4 * i, dir = i % 2 == 0 and 1 or -1 })
 		end
 		local color, mat = kit.stuff(g)
-		roll(g, rig, { rows = 6, high = 10, speed = 54, life = 1.2 })
 		Swell.rocks(g + V(0, 1, 0), color, mat, { n = few(24), r = 3, speed = 54, size = 3.4, slab = 0.3, up = { 0.8, 2 }, open = true })
 		skirt(g, 13, 30, 4.5, { r = 4, lit = true })
 		quake(g, W * 0.95, { hero = foot, lift = 10, shafts = 5 })
@@ -693,7 +690,6 @@ return function(Fx, lib, mood)
 		Light.flare(foot + f * 6 + V(0, 3, 0), 20, AMBER, 0.35)
 		ring(foot, 3, W * 1.2, { life = 0.6, high = 2 })
 		local color, mat = kit.stuff(foot + f * 4)
-		roll(foot + f * 4, rig, { rows = 6, high = 11, speed = 56, life = 1.2 })
 		-- пласт земли вырвало целиком: огромные глыбы летят по дуге вперёд, дрожа, и тают вдали
 		local n = LOW and 7 or 15
 		for i = 1, n do
@@ -765,7 +761,6 @@ return function(Fx, lib, mood)
 		when(0.5, function()
 			if rig and alive(rig) then
 				local g = ground(tip(rig) + V(0, 3, 0))
-				roll(g, rig, { rows = 2, high = 3, speed = 44, life = 0.55 })
 				ring(g, 1.5, 8, { life = 0.4 })
 				skirt(g, 7, 16, 2.8)
 				boom(g, 0.6, focus)
@@ -852,7 +847,6 @@ return function(Fx, lib, mood)
 					end)
 				end
 				local mid = steep and me or ground(me + f * far * 0.4 + V(0, 5, 0))
-				roll(mid, rig, { rows = 5, high = 5 + 1.5 * i, speed = 66, life = 0.9 })
 				local color, mat = kit.stuff(mid)
 				Swell.rocks(mid + V(0, 1, 0), color, mat, { n = few(12), r = R * 0.5, speed = 44, size = 2.8, open = true })
 				Fx.heroSound(heroId, "g4", me)
@@ -908,7 +902,6 @@ return function(Fx, lib, mood)
 				end
 			end
 			local color, mat = kit.stuff(g)
-			roll(g, rig, { rows = 8, high = 16, speed = 68, life = 1.5 })
 			Swell.rocks(g + V(0, 1, 0), color, mat, { n = few(34), r = W * 0.4, speed = 72, size = 4.6, slab = 0.4, open = true })
 			skirt(g, 16, 46, 7, { r = W * 0.3, lit = true, life = 1 })
 			quake(g, W * 0.95, { hero = me, lift = 16, shafts = 10, high = 38, bolts = 9, life = 1.7, blast = 50 })

@@ -250,45 +250,6 @@ return function(Fx, kit, lib, Swell)
 		return base
 	end
 
-	-- ШРАМЫ: столб Swell встал, и по его грани сверху вниз бежит трещина, светит и остывает. Сверху, потому что растущая вверх похожа на дерево. pick(col) -> сила 0..1 или nil. toward: грань к этой точке
-	function Rift.scars(cols, g, o)
-		local lens = lib.flatDir(eye() - g)
-		local marks, list = {}, {}
-		for _, col in cols do
-			if #marks >= (LOW and math.ceil(o.n * 0.4) or o.n) then
-				break
-			end
-			local on = o.pick(col, lens)
-			if on and on > 0 then
-				local d = V(g.X - col.x, 0, g.Z - col.z)
-				local face = math.abs(d.X) > math.abs(d.Z) and V(math.sign(d.X), 0, 0) or V(0, 0, math.sign(d.Z))
-				local e = ray(#marks + 1, list)
-				e.col, e.n, e.on, e.side = col, face, on, rng:NextNumber(-1.4, 1.4)
-				e.late, e.low = (o.late and o.late(col) or 0) + rng:NextNumber(0, 0.08), rng:NextNumber(5.5, 9)
-				e.lean = rng:NextNumber(-0.22, 0.22)
-				table.insert(marks, e)
-			end
-		end
-		Forms.act(o.life, list, function(t, k)
-			for _, e in marks do
-				local q = e.col.q
-				local grow = out3((t - e.late) / 0.16)
-				if not q or t < e.late or (e.col.y or 0) < 1.5 then
-					lay(e, CF(), 0, 0)
-					continue
-				end
-				local top = q.CFrame * CF(0, q.Size.Y / 2, 0)
-				local side = V(e.n.Z, 0, -e.n.X)
-				local foot = top * (e.n * (3 + 0.05) + side * e.side + V(0, -math.min(e.low, e.col.y + 1.2), 0))
-				local head = top * (e.n * (3 + 0.05) + side * (e.side + e.lean * 7) + V(0, 0.02, 0))
-				local n = top:VectorToWorldSpace(e.n)
-				local shut = ss(o.hold or 0.35, 1, k)
-				lay(e, CFrame.lookAt(head, foot, n), (head - foot).Magnitude * grow, 1.05 * e.on * (1 + 1.2 * math.exp(-(t - e.late) * 16)) * (1 - shut))
-				cool(e, k * 1.4)
-			end
-		end, o.wait)
-	end
-
 	---------------------------------------------------------------------------
 	-- ТРЕЩИНЫ НА НОГЕ: белые нити зигзагом бегут от бедра к ступне по настоящей ноге скина (R15 и R6) или по ноге модели. side: "L" или "R", from: когда побежали, hit: когда удар (от сейчас)
 	local NAMES = { L = { ["Left Leg"] = 1, LeftUpperLeg = 1, LeftLowerLeg = 2, LeftFoot = 3 }, R = { ["Right Leg"] = 1, RightUpperLeg = 1, RightLowerLeg = 2, RightFoot = 3 } }

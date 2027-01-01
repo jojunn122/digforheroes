@@ -15,7 +15,7 @@ return function(Fx, part, lib)
 	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell) -- молнии, сеть трещин, плиты, искра
 	local Scar = require(script.Parent.Scarlet)(Fx, lib, Swell, Dusk) -- взмахи, купол, вихрь, ударная волна, пыль
 	local ground, flatDir, alive, lie = lib.ground, lib.flatDir, lib.alive, lib.lie
-	local hold, when, roll, ss, over = Swell.hold, Swell.when, Swell.roll, Forms.ss, Forms.over
+	local hold, when, ss, over = Swell.hold, Swell.when, Forms.ss, Forms.over
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
@@ -124,7 +124,6 @@ return function(Fx, part, lib)
 		when(at, function()
 			if alive(c.rig) then
 				Scar.dust(c.feet, 2, 11, 2.4, { life = 0.6 })
-				roll(c.feet, c.rig, { rows = 2, high = 1.8, speed = 38, life = 0.55 })
 				boom(c.feet, 0.5, focus)
 			end
 		end)
@@ -336,7 +335,6 @@ return function(Fx, part, lib)
 			Scar.slash(look(c.feet + V(0, 3.4 * k, 0) + flatDir(d) * 2.4 * k, d) * ANG(0.1, 0, 1.15), 6.6 * k, 0.4, { sweep = 3.4 })
 			Scar.shock(c.feet, 2, 12, { life = 0.5, high = 1 })
 			Scar.dust(c.feet, 2.5, 15, 3.4, { life = 0.75 })
-			roll(c.feet, c.rig, { rows = 2, high = 2.4, speed = 44, life = 0.6 })
 		end
 		boom(a, 0.9, focus)
 		if focus then
@@ -396,7 +394,6 @@ return function(Fx, part, lib)
 				when(steep and 0.3 or 0, function() -- бьёт под себя: сначала пол провалился, потом сеть загорелась уже на дне
 					Scar.ember(steep and ground(g + V(0, 2, 0)) or g, W * 1.1, 1.7, turn)
 				end)
-				roll(g, c and c.rig, { rows = 6, high = 11, life = 1.25 })
 				Dusk.tiles(g, W * 1.1, { turn = turn, lift = steep and 4 or 11, hang = 0.24, wait = 0.1, out = steep and 5 or 3, hero = steep and c and c.feet or nil })
 				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(30), r = R, speed = 58, size = 3.7, slab = 0.2, open = true })
 				-- последнее: по воронке ещё полсекунды перескакивают молнии
@@ -473,7 +470,6 @@ return function(Fx, part, lib)
 		local foot = c and c.feet or ground(from)
 		Scar.dust(foot, 2.5, 17, 4, { life = 0.8 })
 		Scar.shock(foot, 2, 13, { life = 0.5, high = 1 })
-		roll(foot, rig, { rows = 2, high = 2.4, speed = 44, life = 0.6 })
 		for i = 1, LOW and 1 or 2 do
 			when(0.012 + run * 0.4 * i, function()
 				if rig and alive(rig) then
@@ -553,7 +549,6 @@ return function(Fx, part, lib)
 			when(0.07, function()
 				local turn = rng:NextNumber(0, 6)
 				Scar.ember(foot, B * 1.05, 1.5, turn)
-				roll(g, rig, { rows = 6, high = 8.5, life = 1.1 })
 				Scar.dust(g, 5, B * 1.7, 5.5, { life = 1, tilt = 0.18 })
 				Scar.shock(g, 5, B * 1.35, { life = 0.6 })
 				strike(g + f * B * 0.7 + V(0, 3, 0), g + f * B * 0.4, 5, B * 0.9, { w = 1, life = 0.36, clear = true })
@@ -644,7 +639,6 @@ return function(Fx, part, lib)
 			Scar.shock(base.p, r0 * 0.4, r0 * 1.7, { life = 0.5, high = 0.8 })
 			-- вбил меч: пол просел, песок сдуло волной
 			Scar.dust(base.p, 2.5, r0 * 2.3, 3.6, { life = 0.85, tilt = 0.12 })
-			roll(base.p, rig, { rows = 2, high = 2.8, speed = 40, life = 0.7 })
 			boom(base.p, 0.8, focus)
 			-- одна золотая точка перед ним и дрожащий круг вокруг неё: он ждёт удара
 			local dot, halo = Light.board("star", { bright = 1.6 }), Light.hoop("solid", { bright = 1.5 })
@@ -744,7 +738,6 @@ return function(Fx, part, lib)
 			-- из-под ног по всему кругу бьют молнии, над героем встаёт искра
 			strike(g + V(0, 3, 0), g, 9, s.r * 1.05, { w = 0.9, life = 0.38, clear = true })
 			Scar.ember(under(c and c.rig, g), s.r * 1.05, 1.7, c and c.turn)
-			roll(g, c and c.rig, { rows = LOW and 4 or 6, high = loud and 14 or 12, speed = 52, life = 1.35 })
 			if focus then
 				Cine.hold(9, 0.9)
 			end
@@ -1028,7 +1021,6 @@ return function(Fx, part, lib)
 		Scar.shock(feet, 3, 23, { life = 0.7, high = 2 })
 		Scar.dust(feet, 4, 34, 6, { life = 1, tilt = 0.16 })
 		Scar.dust(feet, 2, 17, 3.5, { life = 0.7, wait = 0.07 })
-		roll(feet, rig, { rows = 4, high = 5, speed = 46, life = 0.8 })
 		boom(tip, 1.5, focus)
 		if focus then
 			Cine.hold(-10, T - 0.06) -- вплотную: он навалился на меч и поворачивает его
@@ -1122,7 +1114,6 @@ return function(Fx, part, lib)
 		when(T, function()
 			Fx.heroSound(heroId, "h4", spine(0.4))
 			boom(spine(0.35), 1.7, focus)
-			roll(spine(steep and 0.4 or 0.6), rig, { rows = 5, high = 7, speed = 58, life = 0.95 })
 		end)
 		Swell.lamp(SHUT + 0.5, 60, RED, function(t)
 			return core + V(0, 12, 0) - back * 6, Fx.lux(2.2 * ss(T, T + 0.1, t) * (1 - ss(SHUT + 0.1, SHUT + 0.45, t)))
@@ -1196,7 +1187,6 @@ return function(Fx, part, lib)
 				Scar.slash(look(feet + V(0, 3.2 * k, 0) + f * 2 * k, f) * ANG(0.12, 0, 0.9), 7 * k, 0.5, { sweep = 3.6 })
 			end
 			Light.flare(core + V(0, 8, 0), 30, RED, 0.36)
-			roll(core, rig, { rows = 8, high = 15, speed = 64, life = 1.45 })
 			Scar.dust(core, W * 0.7, W * 1.9, 11, { life = 1.25 })
 			Scar.dust(core, W * 0.4, W * 1.3, 7, { life = 1, wait = 0.12 })
 			Swell.rocks(core + V(0, 1, 0), color, mat, { n = few(30), r = W * 0.7, speed = 68, size = 4.2, slab = 0.4, open = true })
@@ -1234,7 +1224,6 @@ return function(Fx, part, lib)
 			Light.flare(g + V(0, 1, 0), 9, RED, 0.24)
 			Scar.shock(g, 1.5, 13, { life = 0.45, high = 1.2 })
 			Scar.dust(g, 2, 16, 4, { life = 0.7 })
-			roll(g, rig, { rows = 2, high = 3.5, speed = 46, life = 0.55 })
 			boom(g, 1, focus)
 			local wait = PUSH - STAB
 			local base = { p = here() }
@@ -1295,7 +1284,6 @@ return function(Fx, part, lib)
 					boulder(math.abs(p.Y - g.Y) > 14 and V(p.X, g.Y, p.Z) or p, o, rng:NextNumber(5, 8.5), 0.6, color, mat, 0.03 * (i % 4))
 				end
 			end
-			roll(g, rig, { rows = 8, high = 16, speed = 70, life = 1.5 })
 			Dusk.tiles(hub, P * 0.62, { turn = web, lift = steep and 5 or 12, hang = 0.3, run = 0.12, out = 9, hero = g, lens = 0.95 })
 			Swell.rocks(hub + V(0, 1, 0), color, mat, { n = few(36), r = P * 0.45, speed = 74, size = 4.6, slab = 0.4, open = true })
 			strike(g + V(0, 5, 0), g, 9, P * 0.95, { w = 1, life = 0.45, clear = true })

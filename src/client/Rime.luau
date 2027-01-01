@@ -10,7 +10,7 @@ return function(Fx, lib)
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
 	local Swell = Fx.Swell
 	local ground, flatDir, alive, lie = lib.ground, lib.flatDir, lib.alive, lib.lie
-	local hold, when, roll, ss, over = Swell.hold, Swell.when, Swell.roll, Forms.ss, Forms.over
+	local hold, when, ss, over = Swell.hold, Swell.when, Forms.ss, Forms.over
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
@@ -496,7 +496,6 @@ return function(Fx, lib)
 		if c then
 			streaks(c.feet, 11, 0.5)
 			ring(c.feet, 2, 12, { life = 0.5 })
-			roll(c.feet, rig, { rows = 2, high = 2, speed = 44, life = 0.6 })
 			for i = -2, 2 do
 				mist(start, ANG(0, i * 0.4, 0) * flatDir(d) * -16 + V(0, 3, 0), 2, 0.5)
 			end
@@ -586,7 +585,6 @@ return function(Fx, lib)
 			end, 9, stand, 2.2, 0.1)
 			if near then
 				bloom(g, 9, W * 0.98, W * 0.62, { stand = stand + 0.12, tilt = 0.85, shards = 3 })
-				roll(g, rig, { rows = 5, high = 7, life = 1.1 })
 				local color, mat = kit.stuff(g)
 				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(16), r = R, speed = 46, size = 2.8, open = true })
 			end
@@ -707,7 +705,6 @@ return function(Fx, lib)
 			ring(here or g, R * 0.3, R * 1.7, { life = 0.65, high = 1.8 })
 			frost(here or g, R * 1.4, 2.2)
 			haze(here or g, R * 2.1, 2.3)
-			roll(g, rig, { rows = 5, high = 8, speed = 52, life = 1.1 })
 			local color, mat = kit.stuff(g)
 			Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(18), r = R * 0.6, speed = 54, size = 3, up = { 0.8, 2 }, open = true })
 			Fx.heroSound(heroId, "g2", g)
@@ -724,7 +721,6 @@ return function(Fx, lib)
 			Light.flare(mid, 22, COLD, 0.35)
 			shards(mid, few(26), 34, 2.2, { r = 5, up = 0.35, way = -lens * 0.35, floor = g.Y + 0.2 })
 			ring(here or g, R * 0.5, R * 1.9, { life = 0.6, high = 1.4 })
-			roll(g, rig, { rows = 6, high = 9, speed = 56, life = 1.1 })
 			for i = 1, few(9) do
 				local o = round(i * 2.4)
 				if o:Dot(lens) < 0.5 then
@@ -814,7 +810,6 @@ return function(Fx, lib)
 		snow(here, R * 1.2, 11, B + 1.2, 34, { pace = function(t)
 			return t < B and 0.8 or 8
 		end })
-		roll(g, rig, { rows = 5, high = 6.5, speed = 50, life = 1 })
 		boom(g, 1.5, focus)
 		-- ЛОПНУЛ
 		when(B, function()
@@ -829,7 +824,6 @@ return function(Fx, lib)
 				local o = round(i / few(12) * TAU)
 				mist(p + o * R * 0.6 + V(0, 2, 0), o * 30 + V(0, 8, 0), 3.6, 0.7)
 			end
-			roll(p, rig, { rows = 7, high = 9.5, speed = 60, life = 1.2 })
 			local color, mat = kit.stuff(p)
 			Swell.rocks(p + V(0, 0.5, 0), color, mat, { n = few(24), r = R * 0.7, speed = 56, size = 3.4, slab = 0.3, open = true })
 			Fx.heroSound(heroId, "h3", p)
@@ -895,7 +889,6 @@ return function(Fx, lib)
 					local o = round(turn + j / few(3 + i) * TAU + i)
 					curl(at + o * r * rng:NextNumber(0.8, 1.2), o, (3 + 1.5 * i) * rng:NextNumber(0.6, 1.1), 0.55, 0.03 * j)
 				end
-				roll(at, rig, { rows = 2 + i, high = 3 + i, speed = 52, life = 0.8 })
 				Light.flare(at + V(0, 3, 0), 9 + 3 * i, COLD, 0.3)
 				Fx.heroSound(heroId, "s3", at)
 				boom(at, 0.7 + 0.25 * i, focus)
@@ -938,7 +931,6 @@ return function(Fx, lib)
 				mist(p + o * W * 0.35 + V(0, 2 + i % 3 * 3, 0), o * rng:NextNumber(40, 62) + V(0, rng:NextNumber(4, 18), 0), 6, 0.9, 0.01 * (i % 5))
 			end
 			shards(p + back * W * 0.4 + V(0, 7, 0), few(34), 44, 2.6, { r = 9, way = back * 0.3, up = 0.5, floor = p.Y + 0.2, life = 1.2 })
-			roll(p, rig, { rows = 8, high = 15, speed = 66, life = 1.5 })
 			local color, mat = kit.stuff(p)
 			Swell.rocks(p + V(0, 1, 0), color, mat, { n = few(34), r = R * 0.6, speed = 70, size = 4.4, slab = 0.4, open = true })
 			-- тихий хвост: снег ещё сыплется на пустую делянку

@@ -500,15 +500,6 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 	end
 
 	---------------------------------------------------------------------------
-	-- Одна волна по земле от точки at: блоки поднимаются и садятся, лишнего ничего не появляется
-	local function shove(at, rig, high, rows, speed)
-		Swell.run({ at = at, rows = rows, life = rows * S.Cell / speed + 0.5, rig = rig, tall = S.Cell * 3, calm = 1.4, clear = true, pale = 0.4, rim = 0.4, quick = true, move = function(col, t)
-			local x = col.far - speed * t
-			local y = high * math.exp(-(x / (x > 0 and 3.6 or 6)) ^ 2) * (1 - 0.6 * col.far / (rows * S.Cell + 6))
-			return y, 0.02 * y * (x > 0 and 1 or -1)
-		end })
-	end
-
 	-- shapes[1].stage: идёт на сцене, там волны и столкновение ставит TsunamiScene. shapes[1].off: сцену закрыли
 	-- lite: этот же удар прямо сейчас показывает катсцена. Закрыли её (SKIP), и в мире снова видно всё
 	function Lev.ready(c, shapes, wind, heroId, focus, lite)
@@ -543,9 +534,6 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 			jolt(0.45, at)
 			if focus then
 				Cine.punch(3)
-			end
-			if not stage then
-				shove(g, rig, 1.6, LOW and 3 or 4, 34)
 			end
 		end)
 		-- ТЯЖЁЛЫЙ ВДОХ, потом выдох: пар из носа, как в мороз
@@ -734,13 +722,7 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 					Swell.dust(g, LOW and 3 or 8, (5 + 4 * i) * s, 14, 2.4 * s, tint)
 					Fx.heroSound(heroId, "b3", g, 1 - 0.08 * i)
 					jolt(0.95 - 0.2 * i, g)
-					if not stage then
-						shove(g, rig, 4 - i, LOW and 3 or 6, 48)
-					end
 				end)
-			end
-			if not stage then
-				shove(g, rig, 7, LOW and 4 or 6, 54)
 			end
 		end)
 		if stage then
@@ -815,7 +797,6 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 			Swell.rocks(g + UP, (kit.stuff(g)), select(2, kit.stuff(g)), { n = LOW and 8 or 22, r = crash.r * 0.5, speed = 44, size = 1.7, slab = 0.4, up = { 0.7, 1.9 }, life = 1.5, open = true })
 			local tint = kit.stuff(g)
 			Swell.dust(g, LOW and 6 or 12, crash.r * 0.8, 20, 4, tint)
-			shove(g, rig, 8, LOW and 4 or 7, 46)
 			jolt(1.4, g)
 			if focus then
 				task.delay(0.03, function()
