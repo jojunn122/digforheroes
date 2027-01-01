@@ -31,6 +31,10 @@ end
 -- поворот корпуса вокруг вертикали: и скручивание, и разворот всего тела
 local function yawOf(rig)
 	local d = rig.dancing or rig.jab
+	if rig.clip and rig.clip.w then -- запись из Blender (Azure Slash): углов позы нет, меряем по самому корпусу
+		local l = rig.frames.torso.LookVector
+		return math.deg(math.atan2(-l.X, -l.Z))
+	end
 	local P = rig.lastDance
 	if rig.jab then P = rig.lastP end
 	return P and math.deg((P.tw or 0) + (P.yaw or 0)) or 0

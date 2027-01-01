@@ -1,61 +1,59 @@
-# Azure Cataclysm: выпад и удар в землю (отдельная тестовая сцена)
+# Azure Slash: летящий разрез с прицелом в любую точку
 
-Слово владельца (2027-01-01): способность по его ролику, сначала в Blender, отдельно от игры. Существующие герои, скиллы и свет игры не тронуты. Герой сцены: Korrag, его облик прежний.
+Слово владельца (2027-01-01): сфера перед героем убрана, полумесяц это самостоятельный снаряд, бьёт с земли и из прыжка, взрыв один. Отдельное тестовое место, в игру не перенесено. Герой Korrag, облик прежний. Прежняя сцена на 10 секунд (Azure Cataclysm) лежит в истории git, коммит `dc220ea`.
 
 ## Посмотреть в Roblox Studio
 
-Открыть `AzureCataclysm_Development.rbxl`, включить **File → Game Settings → Security → Allow Mesh / Image APIs**, нажать Play.
+Открыть `AzureSlash_Development.rbxl`, включить **File → Game Settings → Security → Allow Mesh / Image APIs**, нажать Play. Прицел это курсор, на телефоне середина экрана и кнопка SLASH.
 
 | Клавиша | Что |
 |---|---|
-| G | полная сцена, 10 секунд, своя камера |
-| H | удар в бою, 2.8 секунды: сервер проверяет стену, путь, перезарядку и урон |
-| J, K | вчетверо медленнее, пропустить |
-| F, T | меньше вспышек, без сильной тряски |
+| F или левая кнопка мыши | удар туда, куда смотрит курсор, с земли и в воздухе |
+| V, T | меньше вспышек, без сильной тряски |
 
-Слева от площадки стоит стена: удар в неё короче. Справа три мишени с атрибутом `Health`.
+На месте: три жёлтые мишени на земле, три красные в воздухе, толстая стена слева, тонкая (0.3 стада) справа, башня сзади.
 
-## Что где
+## Как устроено
 
-- `blender/clock.py`: все моменты времени в одном месте. `moves.py`: хореография ключами. `hero.py`: контрольный риг (IK и дуга от плеча), запись, FBX, отчёт о ступнях и клинке.
-- `blender/land.py`: плиты, трещины по швам, камни со своей физикой. `stage.py`: сцена, камера на риге, свет. `render.py`: кадры (Cycles, Compositor). `pack.py`: данные для Roblox. `check_fbx.py`: сверка FBX с мастером.
-- `src/Core.luau`: формы всей энергии от времени. Один файл рисует и в Blender (через `tools/fx.luau` и `ribbons.py`), и в Roblox.
-- `src/Show.luau`: модуль способности. `Ribbons`: живые сетки, созданы заранее. `Track`: запись тела, камней и камеры. `Server.server.luau`, `Main.client.luau`: тестовое место.
-- `data`, `src/Path.luau`: пишет `pack.py`, руками не правится.
+- 0.55 с замах, разрез отделяется и летит 165 стадов в секунду, дальше 240 стадов взрывается сам. Бег полностью свободен с 0.6 с.
+- Клиент рисует свой разрез сразу в миг выпуска. Сервер проверяет перезарядку, миг, место и направление, сам ведёт снаряд и один раз считает урон. `HasExploded` и номер удара не дают взорваться дважды.
+- Место снаряда считается от времени выпуска, столкновения ищутся по всему пройденному участку (луч, шар и два луча по краям лезвия), поэтому FPS ни на что не влияет.
+- Оси разреза берутся от лица героя, при взгляде строго вверх и вниз он не переворачивается.
+- Ноги и корпус смешиваются отдельно: можно бежать, пока корпус заканчивает взмах. `Anchored` не используется, прыжок и падение обычные.
 
-## Собрать заново
+| Модуль в `src` | Что делает |
+|---|---|
+| `AzureSlashConfig` | все числа: скорость, дальность, размеры, урон, кнопка |
+| `AzureSlashController` | клиент: прицел, запрос, герои, снаряды, взрывы |
+| `AzureSlashServer` | сервер; `targets` и `hurt`: сюда при переносе подставить мобов игры |
+| `AzureSlashProjectile` | полёт, оси, столкновения: общее для сервера и клиента |
+| `AzureSlashAirCast` | воздушный удар: выбор анимации, наклон к цели, отдача |
+| `AzureSlashVFX`, `AzureSlashExplosion` | замах, полумесяц, дорожка по земле; взрыв |
+| `AzureSlashDestruction` | плиты, камни, крошка из запаса |
+| `AzureSlashCamera` | тряска по расстоянию, отдача, обзор |
+| `AzureSlashPose`, `AzurePaint`, `Ribbons`, `Kit`, `Blob` | анимации из Blender, приёмы рисования, сетки, данные |
 
-Нужны `bpy` 5.3, `scipy`, `pillow` в своём окружении, `lune`, `rojo` и Sculta (`python3 tools/model/model.py setup`). Папка `W` любая, вне репозитория. Запускать из папки `azure`.
+## Анимации (Blender)
+
+`blender/moves.py`: ключи пяти анимаций: `Ground` и `Air` (264 кадра, 240 к/с, выпуск на 133), `Idle`, `Run`, `Fall`. Собрать заново из папки `azure`, `W` любая папка вне репозитория, нужны `bpy` 5.3, `scipy`, `pillow`:
 
 ```
 python ../tools/model/blend.py Korrag W
-python blender/hero.py W Korrag --blend     # с --fbx ещё и четыре FBX
-python blender/land.py W
-python blender/stage.py W 30                # 30: сколько кадров ролика в секунду
-lune run tools/fx.luau W
-python blender/render.py W W/frames all 1280 8
-python blender/post.py W/frames W/ролик.mp4 30
-python blender/pack.py W
-rojo build -o AzureCataclysm_Development.rbxl
+python blender/hero.py W Korrag --fbx      # Azure_Hero.blend со всеми действиями, FBX, отчёт
+python blender/look.py W лист.png side 0,0.3,0.55 Air   # позы без эффектов
+python blender/land.py W && python blender/pack.py W
+rojo build -o AzureSlash_Development.rbxl
 ```
 
-Позы без эффектов: `python blender/look.py W лист.png side 0,1.5,2.2`.
-
-Проверка без Studio, из корня репозитория (`GUI=AzureTest GO=CINEMATIC OWNMESH=1`):
+## Проверить без Studio (из корня репозитория)
 
 ```
-TEST=1 lune run awakening/tools/film.luau azure/AzureCataclysm_Development.rbxl
-python3 awakening/tools/film.py azure/AzureCataclysm_Development.rbxl папка/имя --fps 60 --ss 2
-CAST=30,14,0 T1=5 python3 awakening/tools/film.py azure/AzureCataclysm_Development.rbxl папка/имя --fps 60
+lune run azure/tools/test.luau             # 12 сценариев владельца и обман сервера, около минуты
+GUI=AzureTest STAGE=AzureFx OWNMESH=1 DIRECT=azure/tools/sim.luau SCENE=down T1=3.6 python3 awakening/tools/film.py azure/AzureSlash_Development.rbxl папка/имя --fps 60 --ss 2
 ```
 
-## Перенос в Dig For Heroes
+`SCENE=ground|side|down|diag|sky|wall`, `OVER=1`: камера со стороны. Физику Roblox, звук, вид в Studio и FPS это не проверяет.
 
-Пока не сделан: ждём слова владельца, чей это скилл. Понадобится:
+## В игре
 
-1. Папки `src` и `data` в ReplicatedStorage рядом с `Reckon`. `Show.load(данные, папка, breathe, false)` один раз, заранее. `false`: без тестовой площадки.
-2. Клиент: `Show.cast(место, сколько прошло, дальность, свой ли)` или `Show.cinema(место)`, каждый кадр `Show.step(dt, глаз)`.
-3. Сервер: путь и урон по образцу `Server.server.luau`, числа из `Path`. Ямы в шахте бьёт обычный `SkillShapes`, наши плиты только украшение.
-4. Тело двигает либо `Show`, либо игра, не оба сразу.
-
-FBX можно загрузить и через Animation Editor, но скелет должен быть с теми же именами костей. Модулю они не нужны: движение лежит в `data`.
+С 2027-01-01 это первый скилл Tolm (Q): `src/client/Azure`, `src/shared/AzureClip`. Там дуга наклонена сильнее и удары тяжелее, здесь осталась первая версия. Движения для игры: `HEAVY=1 python blender/hero.py W Korrag`, потом `python blender/game.py W`.

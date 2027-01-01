@@ -117,7 +117,7 @@ Heroes.List = {
 	-- МИР 2, HUECO MUNDO
 	{ id = "Tolm", title = "Dusk Blade", world = 2, rarity = 1, element = "Dusk",
 		look = { mesh = "TolmMesh", crew = "tolm", hair = "none", hc = "FFBE4A", skin = "F6CDAC", top = "30303C", bot = "30303C", acc = "FF2032" },
-		skills = { { name = "Sundown Star", kind = "toll" }, { name = "Afterglow", kind = "breath" }, { name = "Still Blade", kind = "answer" }, { name = "Split Dusk", kind = "valley" } },
+		skills = { { name = "Azure Slash", kind = "toll" }, { name = "Afterglow", kind = "breath" }, { name = "Still Blade", kind = "answer" }, { name = "Split Dusk", kind = "valley" } },
 	},
 	{ id = "Neva", title = "Frost Dancer", world = 2, rarity = 1, element = "Ice",
 		look = { mesh = "NevaMesh", crew = "neva", hair = "none", hc = "2B2C46", skin = "FBE3D2", top = "34406E", bot = "34406E", acc = "7FD0FF" },

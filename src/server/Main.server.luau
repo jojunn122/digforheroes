@@ -792,10 +792,10 @@ function H.hit(player, s, p, k)
 end
 
 -- прицел не дальше, чем достаёт герой. В арене всё на высоте пола
-local function reachOf(s, root, target)
+local function reachOf(s, root, target, far)
 	local origin = root.Position
 	local arenaC = s.dungeon and s.dungeon.center or s.wb and s.wb.center
-	local reach = arenaC and 50 or Config.Reach
+	local reach = math.max(arenaC and 50 or Config.Reach, far or 0) -- far: скилл, который летит дальше обычного (Azure Slash)
 	local d = target - origin
 	if d.Magnitude > reach then
 		target = origin + d.Unit * reach
@@ -850,7 +850,7 @@ function H.skill(player, s, p, i, target)
 	end
 	s.cds[i] = now + (s.free and 0.2 or sk.cd * (s.passes.Skills and 0.7 or 1) * Balance.recharge(p.heroes[p.equipped].l) * (fury and Balance.Fury.cd or 1)) - 0.15
 	local origin, arenaC
-	origin, target, arenaC = reachOf(s, root, target)
+	origin, target, arenaC = reachOf(s, root, target, sk.far)
 	-- мобы рядом с целью: на них наводятся молнии тучи, об них лопаются пузыри
 	local mobs = s.dungeon and s.dungeon.mobs or s.wb and s.wb.mobs or {}
 	local aims = {}

@@ -468,10 +468,10 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		table.insert(out, { a = c, r = radius, t = S.TsuHit, m = crash / sum, crash = true, d = f, W = W, sink = true })
 	elseif kind == "toll" then
-		-- звезда из трёх разрезов летит по линии, в конце бьёт в полную силу
+		-- Azure Slash: полумесяц летит точно в прицел, там один большой взрыв. В шахте достаёт дальше руки (sk.far)
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
-		local far = math.clamp((target - origin).Magnitude * 1.12, 14, len or 40)
+		local far = math.clamp((target - origin).Magnitude + 1.5, 8, len or 40)
 		local n, big, fly = 4, o.tollM or 3, S.tollFly(far)
 		local sum = n + big
 		for i = 1, n do
@@ -693,9 +693,9 @@ end
 -- и только потом они ломаются: так удар совпадает с тем, что видно
 S.CutT = 0.14
 -- ВРЕМЯ СКИЛЛОВ TOLM. TollWind: замах, от нажатия. Остальное после замаха. У всех одна мысль: сначала тишина, потом звон
-S.TollWind = { toll = 0.92, breath = 0.74, answer = 0.62, valley = 1.32 }
+S.TollWind = { toll = 0.8, breath = 0.74, answer = 0.62, valley = 1.32 }
 S.TollStomp = { toll = 0.5, breath = 0.5, answer = 0.36, valley = 0.62 } -- доля замаха, на которой он топнул (у valley доля от прыжка)
-S.TollSpeed = 88 -- летящее колесо, студов в секунду
+S.TollSpeed = 165 -- летящий полумесяц Azure Slash, стадов в секунду. Замах 0.8 это выпуск в записи (AzureClip.Release)
 function S.tollFly(far)
 	return far / S.TollSpeed
 end

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""УПАКОВКА ДЛЯ ROBLOX: python pack.py папка. Сетки героя, плит, камней и земли, движение тела (120 в секунду), твёрдые тела (30), камера, точки меча и трещины.
+"""УПАКОВКА ДЛЯ ROBLOX: python pack.py папка. Сетки героя, площадки, плит и камней, анимации (120 в секунду) и точки лезвия.
 Пишет data/dNNN.txt: base64 кусками до 190 000 знаков (предел StringValue). Оси Blender -> Roblox: (x, y, z) -> (-x, z, y)."""
 import base64, glob, json, os, struct, sys
 from pathlib import Path
@@ -7,8 +7,7 @@ import bpy, numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import clock as T
 src, dst = Path(sys.argv[1]).resolve(), Path(__file__).resolve().parents[1] / "data"
-L, H, C = np.load(src / "land.npz"), np.load(src / "hero.npz"), np.load(src / "camera.npz")
-fx = json.load(open(src / "fx.json"))
+L, H = np.load(src / "land.npz"), np.load(src / "clips.npz")
 D = {}
 RB = lambda a: np.stack([-a[..., 0], a[..., 2], a[..., 1]], -1)
 RQ = lambda q: np.stack([q[..., 0], -q[..., 1], q[..., 3], q[..., 2]], -1)  # поворот в тех же осях: базис повёрнут, не отражён
@@ -55,7 +54,7 @@ for (joint, gem), (v, f, c, _) in sorted(parts.items()):
 
 # ------------------------------------------------ земля
 ground = []
-for n in ("near", "far", "crags", "bed", "sky"):
+for n in ("ground", "crags", "sky"):
     before = set(D)
     enc(n, L[n + "_v"], L[n + "_f"], L[n + "_c"] * (1 if n == "sky" else 1.6), n == "sky")
     ground += sorted(set(D) - before)
@@ -64,37 +63,16 @@ for j in range(int(L["plates"])):
 for j in range(6):
     enc(f"stone{j}", L[f"stone{j}_v"], L[f"stone{j}_f"], L[f"stone{j}_c"] * 1.6)
 
-# ------------------------------------------------ движение
+# ------------------------------------------------ движение: кадр x кость x (wxyz, xyz), 120 в секунду
 i16 = lambda a, s: np.round(np.clip(a / s, -1, 1) * 32767).astype("<i2")
-LIM = 64.0
-
-
-def frames(pos, rot):  # кадр x тело x (wxyz, xyz)
-    return np.concatenate([i16(RQ(rot), 1), i16(RB(pos), LIM)], -1).tobytes()
-
-
-D["hero"] = struct.pack("<2I", 1201, len(bones)) + frames(H["pos"][::2], H["rot"][::2])
-far = np.abs(L["pos"]).max()
-assert far < 400, far
-LIM = 400.0 if far > 64 else 64.0
-D["solid"] = struct.pack("<2If", 301, L["pos"].shape[1], LIM) + frames(L["pos"][::2], L["rot"][::2])
-# камера смотрит в -Z и в Blender, и в Roblox: нужен поворот осей мира и обратно осей камеры
-from mathutils import Matrix, Quaternion
-M = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]])
-cam = np.zeros((1201, 8), "<f4")
-last = None
-for k, i in enumerate(range(0, 2401, 2)):
-    q = np.array(Matrix(M @ np.array(Quaternion(C["rot"][i]).to_matrix())).to_quaternion())
-    if last is not None and q @ last < 0:
-        q = -q
-    last = q
-    cam[k] = [*RB(C["eye"][i]), q[1], q[2], q[3], q[0], C["fov"][i]]
-D["camera"] = cam.tobytes()
-names = sorted(fx["tracks"])
-D["points"] = np.stack([np.array(fx["tracks"][n])[::2] for n in names], 1).astype("<f4").tobytes()  # кадр x точка x xyz
-D["show"] = json.dumps(dict(hero=hero, ground=ground, bones=bones, plates=int(L["plates"]), born=L["born"].round(4).tolist(), size=L["size"].round(3).tolist(), kind=L["kind"].tolist(), points=names,
-                            cracks=[{k: ([[round(x, 3) for x in p] for p in v] if k == "pts" else [round(x, 3) for x in v] if isinstance(v, list) else v) for k, v in c.items()} for c in fx["cracks"]],
-                            hit=fx["hit"], ball=fx["ball"], boom=fx["boom"], R=fx["R"], T=fx["T"], warp=T.WARP, slopes=T.SLOPES, play=T.PLAY), separators=(",", ":")).encode()
+clips = {}
+for n, (length, loop, _) in T.CLIPS.items():
+    step = 2
+    p, q = H[n + "_pos"][::step], H[n + "_rot"][::step]
+    D["clip" + n] = np.concatenate([i16(RQ(q), 1), i16(RB(p), 16)], -1).tobytes()
+    clips[n] = dict(frames=len(p), length=(len(p) - 1) / 120, loop=loop)
+D["show"] = json.dumps(dict(hero=hero, ground=ground, bones=bones, parents=[str(x) for x in H["parent"]], rest=RB(rest).round(4).tolist(), clips=clips, release=T.RELEASE, spots=RB(L["spots"]).round(3).tolist(),
+                            blade=RB(np.array([(-1.42, -y, z) for y, z in ((.71, 1.25), (2.84, 1.1), (4.93, 1.41))])).round(3).tolist()), separators=(",", ":")).encode()
 idx, blob = {}, b""
 for k, v in D.items():
     idx[k] = [len(blob), len(v)]; blob += v + b"\0" * (-len(v) % 4)
@@ -106,7 +84,4 @@ for f in glob.glob(str(dst / "*.txt")):
 CH = 142500
 for n, i in enumerate(range(0, len(blob), CH)):
     (dst / f"d{n:03d}.txt").write_text(base64.b64encode(blob[i:i + CH]).decode())
-# сервер знает только путь и миги удара: этого хватает, чтобы не верить клиенту
-rootf = H["root"][::4]
-(dst.parent / "src" / "Path.luau").write_text("-- ПУТЬ ВЫПАДА для сервера. Пишет blender/pack.py, руками не правится.\nreturn {\n\trate = 60,\n\tlength = " + f"{T.PLAY},\n\thit = 0.85,\n\tblast = 2.05,\n\treach = {float(H['root'].max()):.3f},\n\twarp = {{ " + ", ".join(f"{{ {a}, {b:.5f} }}" for a, b in T.WARP) + " },\n\tslopes = { " + ", ".join(f"{s:.5f}" for s in T.SLOPES) + " },\n\troot = { " + ", ".join(f"{x:.3f}" for x in rootf) + " },\n}\n")
-print("сеток", sum(k.startswith(("hero_", "plate", "stone")) for k in D), "МБ", round(len(blob) / 1e6, 2), "дальний обломок", round(float(far)))
+print("сеток", sum(k.startswith(("hero_", "plate", "stone")) for k in D), "МБ", round(len(blob) / 1e6, 2))

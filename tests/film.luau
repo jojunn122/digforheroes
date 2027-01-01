@@ -363,9 +363,13 @@ local function record()
 					em.ver, em.now = em.m.ver, #E.meshes
 				elseif em.ver ~= em.m.ver then
 					local list = {}
-					for i, f in em.m.f do
+					if em.m.batch then -- ленты (Azure): двигаются все точки разом, пустые ленты сжаты в точку и не нужны
+						local v, known = em.m.v, {}
+						local function at(k) local q = known[k]; if not q then q = v[k]; q = type(q) == "vector" and V3.new(q.x, q.y, q.z) or q; known[k] = q end; return q end
+						for i, f in em.m.f do if v[f[1]] ~= v[f[2]] and v[f[2]] ~= v[f[3]] and v[f[1]] ~= v[f[3]] then table.insert(list, { i, at(f[1]), at(f[2]), at(f[3]) }) end end
+					else for i, f in em.m.f do
 						if em.m.moved[f[1]] or em.m.moved[f[2]] or em.m.moved[f[3]] then table.insert(list, { i, em.m.v[f[1]], em.m.v[f[2]], em.m.v[f[3]] }) end
-					end
+					end end
 					table.insert(E.meshes, { base = mesh, list = list })
 					em.ver, em.now = em.m.ver, #E.meshes
 				end
@@ -1474,6 +1478,10 @@ else
 		local W = Fx.Rage.wake(rig, {})
 		Fx.Forms.act(60, { { give = W.drop } }, function(t, _, dt) W.step(t, dt, 4.5, 1) end)
 	end
+	-- AIR=высота: прыгнул с уступа на столько стадов выше и бьёт в полёте
+	local AIR = tonumber(process.env.AIR)
+	local function flight(t) local h = math.max(0, AIR + 45 * t - 98 * t * t); rig.inAir = h > 0; return base.Y + h end
+	if AIR then for q = -20, 0 do feet = CF.new(base.X, flight(q / 60), base.Z) * feet.Rotation; tick(1 / 60) end end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
@@ -1492,6 +1500,7 @@ else
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = shapes[#shapes].t or 0
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
+		if AIR and flight(t) > base.Y then feet = CF.new(base.X, flight(t), base.Z) * feet.Rotation; camY = feet.Position.Y; elseif AIR then rig.inAir = false; camY = feet.Position.Y end
 		if LEAP and t >= LEAP.from then
 			local q = math.min(1, (t - LEAP.from) / LEAP.time)
 			local e = LEAP.high and q or 1 - (1 - q) ^ 1.6
@@ -1532,6 +1541,7 @@ else
 			-- следом за героем сверху, как камера игры в узкой шахте
 			local y = feet.Position.Y - 1000
 			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
+		elseif EYE == "play" then e, a = V3.new(3.5, 8.5, 15) * k, V3.new(0.5, 3, -16) -- как видит игрок: за спиной, смотрит вдоль удара
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		if process.env.FOLLOW and E.floorAt then
 			-- и, как у Roblox, подъезжает к голове, если упёрлась в стену ямы

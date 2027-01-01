@@ -107,7 +107,7 @@ pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function() return
 local started = os.clock()
 local game = E.load(process.args[1])
 local ws, Lt = game:GetService("Workspace"), game:GetService("Lighting")
-local stage, gui, cam, key, tick
+local stage, gui, cam, key, tick, direct
 local extra = {}
 if GAME then
 	E.clear = function(e) for i = #bits, 1, -1 do if bits[i].id == E.idOf(e) then table.remove(bits, i) end end end
@@ -147,18 +147,40 @@ if GAME then
 else
 E.env.Enum = setmetatable({ CreateContentResult = { Success = "Success" }, MeshAttribute = { Vertex = "Vertex", Normal = "Normal", Color = "Color", UV = "UV", Face = "Face" } }, { __index = roblox.Enum })
 E.env.CFrame = setmetatable({ identity = E.CF.new(0, 0, 0) }, { __index = function(_, k) return E.CF[k] or roblox.CFrame[k] end })
+-- DIRECT=файл: режиссёр сцены (azure/tools/sim.luau): свои лучи, прыжки, мышь, камера и расписание
+direct = process.env.DIRECT and require("@lune/luau").load(fs.readFile(process.env.DIRECT), { debugName = "direct", environment = setmetatable({ require = require }, { __index = getfenv() }) })()(E, game)
 E.join()
+if direct then direct.join() end
 task = E.task
 local main = game:GetService("StarterPlayer").StarterPlayerScripts.Main
 for _, o in game:GetService("ServerScriptService"):GetChildren() do if o.ClassName == "Script" then E.task.spawn(function() E.run(o) end) end end
 E.task.spawn(function() E.run(main) end)
 local wait_ = 0
-while not (ws:FindFirstChild("Stage") and ws.Stage:GetAttribute("Ready")) do E.step(1 / 60); wait_ += 1; if wait_ > 6000 or next(E.errors) then error("not ready") end end
+while not (ws:FindFirstChild(process.env.STAGE or "Stage") and ws[process.env.STAGE or "Stage"]:GetAttribute("Ready")) do E.step(1 / 60); wait_ += 1; if wait_ > 6000 or next(E.errors) then error("not ready") end end
 print(string.format("собрано за %.1f с: сеток %d, треугольников %d, вершин %d, живых EditableMesh %d", os.clock() - started, count, tris, verts, E.meshLive))
 gui = E.player.PlayerGui[process.env.GUI or "Awakening"]
 if gui:FindFirstChildOfClass("TextLabel") then for _, o in gui:GetChildren() do if o:IsA("TextLabel") then print("надпись:", o.Text) end end end
 cam = ws.CurrentCamera
-stage = ws.Stage
+stage = ws[process.env.STAGE or "Stage"]
+if direct then -- стены и мишени места: обычные кубы
+	extra = {}
+	local v, n, f, vn, vc = {}, {}, {}, {}, {}
+	for a, e in { { V3.xAxis, V3.yAxis, V3.zAxis }, { V3.yAxis, V3.zAxis, V3.xAxis }, { V3.zAxis, V3.xAxis, V3.yAxis } } do
+		for _, s in { -1, 1 } do
+			n[#n + 1] = e[1] * s
+			local i = #v
+			for _, q in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do v[#v + 1] = (e[1] * s + e[2] * q[1] * s + e[3] * q[2]) / 2; vn[#v] = #n; vc[#v] = 1 end
+			f[#f + 1] = { i + 1, i + 2, i + 3 }; f[#f + 1] = { i + 1, i + 3, i + 4 }
+		end
+	end
+	table.insert(meshes, { m = { v = v, n = n, c = { roblox.Color3.new(1, 1, 1) }, f = f, vn = vn, vc = vc, nf = #f, bones = {} }, mid = V3.zero, size = V3.one })
+	local id = #meshes
+	for _, o in ws:GetChildren() do
+		for _, q in o.Name == "Dummies" and o:GetChildren() or { o } do
+			if q.ClassName == "Part" and q.Transparency < 0.9 then q:SetAttribute("Mesh", id); table.insert(extra, q) end
+		end
+	end
+end
 local rs, uis = game:GetService("RunService"), game:GetService("UserInputService")
 function key(k) E.sig(uis, "InputBegan"):Fire({ KeyCode = roblox.Enum.KeyCode[k], UserInputType = roblox.Enum.UserInputType.Keyboard }, false) end
 function tick(dt) E.step(dt) end
@@ -212,7 +234,7 @@ local function record(t)
 	local function w(...) for _, q in { ... } do buffer.writef32(buf, at, q); at += 4 end end
 	local v = cam.CFrame
 	local p0, R, U, L = v.Position, v.RightVector, v.UpVector, v.LookVector
-	local tone, bloom, blur = Lt:FindFirstChildOfClass("ColorCorrectionEffect"), Lt:FindFirstChild("CineStage") or Lt:FindFirstChildOfClass("BloomEffect"), Lt:FindFirstChildOfClass("BlurEffect")
+	local tone, bloom, blur = Lt:FindFirstChildOfClass("ColorCorrectionEffect"), Lt:FindFirstChild("CineStage") or Lt:FindFirstChildOfClass("BloomEffect"), Lt:FindFirstChildOfClass("BlurEffect") or { Size = 0 }
 	local flash = 0
 	if GAME then
 		tone, blur = { Brightness = 0, Contrast = 0.08, Saturation = 0.04, TintColor = roblox.Color3.new(1, 1, 1) }, { Size = 0 }
@@ -220,9 +242,9 @@ local function record(t)
 	end
 	local parts, lamps, dyn = {}, {}, {}
 	local all = GAME and stage:GetDescendants() or stage:GetChildren()
-	for _, r in extra do for _, o in r:GetDescendants() do table.insert(all, o) end end
+	for _, r in extra do table.insert(all, r); for _, o in r:GetDescendants() do table.insert(all, o) end end
 	for _, o in all do
-		if o.ClassName == "MeshPart" and o.Transparency < 0.985 and veil(o) < 0.985 and o:GetAttribute("Mesh") then table.insert(parts, o); local id = o:GetAttribute("Mesh"); local e = meshes[id]; local ver = (e.m.src or e.m).ver; if ver and e.ver ~= ver then e.ver = ver; if not table.find(dyn, id) then table.insert(dyn, id) end end end
+		if (o.ClassName == "MeshPart" or direct and o.ClassName == "Part") and o.Transparency < 0.985 and veil(o) < 0.985 and o:GetAttribute("Mesh") then table.insert(parts, o); local id = o:GetAttribute("Mesh"); local e = meshes[id]; local ver = (e.m.src or e.m).ver; if ver and e.ver ~= ver then e.ver = ver; if not table.find(dyn, id) then table.insert(dyn, id) end end end
 		if o.Name == "Lamp" then for _, l in o:GetChildren() do if l.Brightness > 0.02 then table.insert(lamps, { o, l }) end end end
 	end
 	local a, od = Lt.Ambient, Lt.OutdoorAmbient
@@ -274,33 +296,8 @@ local function record(t)
 	if frame % 40 == 0 then fs.writeFile(string.format("%s/f%04d", OUT, frame // 40), table.concat(chunks)); chunks = {} end
 end
 local times = process.env.TIMES and process.env.TIMES:split(",") or nil
-if process.env.CAST then -- удар в бою: игрок в точке CAST=x,z,куда смотрит (градусы), камера за спиной. Клавиша H, дальше решает сервер
-	local p = process.env.CAST:split(",")
-	local x, z, a = tonumber(p[1]), tonumber(p[2]), math.rad(tonumber(p[3]) or 0)
-	E.freeze = true
-	local wall = ws:FindFirstChild("Wall")
-	E.floorAt = function(q) if wall then local d = q - wall.CFrame.Position; if math.abs(d.X) < wall.Size.X / 2 and math.abs(d.Z) < wall.Size.Z / 2 and d.Y < wall.Size.Y / 2 then return q.Y end end; return 0 end
-	local body, root, human = roblox.Instance.new("Model"), roblox.Instance.new("Part"), roblox.Instance.new("Humanoid")
-	root.Name, root.Size, root.CFrame = "HumanoidRootPart", V3.new(2, 2, 1), CF.new(x, 3, z) * CF.Angles(0, a, 0)
-	human.Health = 100
-	root.Parent, human.Parent, body.Parent = body, body, ws
-	E.player.Character = body
-	local old = tick
-	function tick(dt)
-		local far = process.env.BACK and tonumber(process.env.BACK) or 17
-		local gone = (root.CFrame.Position - V3.new(x, 3, z)).Magnitude
-		E.shown = (E.shown or 0) + 1
-		local side, face = process.env.SIDE ~= nil and E.shown > 3, -- первые кадры из-за спины: удар идёт туда, куда смотрит камера
-			 CF.new(x, 0, z) * CF.Angles(0, a, 0)
-		-- SIDE=1: сбоку, весь удар в кадре. Иначе за спиной, как у игрока
-		cam.CFrame = side and CF.lookAt((face * CF.new(20, 5, -11 - gone * 0.5)).Position, (face * CF.new(0, 4, -8 - gone * 0.62)).Position) or CF.lookAt((face * CF.new(0, 8, far * 0.9 - gone)).Position, (face * CF.new(0, 3.5, -5 - gone)).Position)
-		cam.FieldOfView = 70
-		old(dt)
-	end
-	tick(0.01)
-	E.castRoot = root
-end
-key(process.env.CAST and "H" or "G")
+if direct then direct.start(function(f) local old = tick; function tick(dt) old(dt); f() end end) else key("G") end
+
 local t, k = 0, 1
 if times then FPS = num("FPS", 30) end
 while t < T1 - 1e-6 do
@@ -315,8 +312,4 @@ while t < T1 - 1e-6 do
 end
 fs.writeFile(string.format("%s/f%04d", OUT, frame // 40 + 1), table.concat(chunks))
 check()
-if E.castRoot then
-	print("герой прошёл", (E.castRoot.CFrame.Position - V3.new(tonumber(process.env.CAST:split(",")[1]), 3, tonumber(process.env.CAST:split(",")[2]))).Magnitude, "закреплён", E.castRoot.Anchored)
-	for _, d in ws.Dummies:GetChildren() do print(d.Name, d.CFrame.Position, d:GetAttribute("Health")) end
-end
 print(string.format("кадров %d, на пике деталей %d, частиц %d, ламп %d, время %.0f с", frame, peak[1], peak[2], peak[3], os.clock() - started))

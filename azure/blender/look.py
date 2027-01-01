@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Лист поз без эффектов: python look.py папка файл.png side|front|top секунды_через_запятую [black]. Так проверяют тело, прежде чем рисовать свет."""
+"""Лист поз без эффектов: python look.py папка файл.png side|front|top секунды_через_запятую имя_анимации. Так проверяют тело, прежде чем рисовать свет."""
 import sys
 from pathlib import Path
 import bpy, numpy as np
@@ -11,7 +11,7 @@ S = bpy.context.scene
 for o in list(bpy.data.objects):
     if o.type == "LIGHT" or o.name.startswith("Plane"):
         bpy.data.objects.remove(o)
-H = np.load(out / "hero.npz")
+clip = sys.argv[5]; bpy.data.objects["Rig"].animation_data.action = bpy.data.actions["AzureSlash_" + clip]
 S.render.engine, S.cycles.samples, S.cycles.use_denoising, S.cycles.max_bounces = "CYCLES", 6, True, 1
 S.render.resolution_x, S.render.resolution_y, S.render.use_persistent_data = 400, 300, True
 S.world.node_tree.nodes["Background"].inputs[0].default_value = (.5, .55, .6, 1); S.world.node_tree.nodes["Background"].inputs[1].default_value = .8
@@ -27,7 +27,7 @@ tiles = []
 for t in times:
     f = t * 240 + 1
     S.frame_set(int(f), subframe=f - int(f))
-    c = Vector((0, -float(H["root"][min(int(t * 240), 2400)]) - (1.2 if view == "side" else 0), 2.9))
+    c = Vector((0, -.6, 3.0))
     d = {"side": Vector((-1, 0, .1)), "left": Vector((1, 0, .1)), "front": Vector((-.25, -1, .12)), "back": Vector((-.5, 1, .2)), "top": Vector((-.01, 0, 1)), "q": Vector((-.8, -.6, .25))}[view]
     cam.location = c + d.normalized() * 30
     cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()

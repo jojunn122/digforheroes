@@ -1,5 +1,5 @@
 -- МЕЧ TOLM. Общая мысль всех четырёх ударов: клинок уже прошёл, а мир понимает это на миг позже, и след вспыхивает
--- toll: с меча срывается огромный полумесяц, пашет землю и рассекает место удара крестом. breath: проскочил, за ним висит тонкая черта, потом она раскрывается и всё вдоль неё рассечено.
+-- toll: Azure Slash, лазурный летящий разрез (папка Azure). breath: проскочил, за ним висит тонкая черта, потом она раскрывается и всё вдоль неё рассечено.
 -- answer: вокруг втыкаются клинки, он ждёт и рубит кругом мечом во весь радиус. valley: меч до неба раскалывает землю, из раскола бьёт свет, он вырывает меч и добивает.
 -- ВСЁ ОТ МЕЧА (владелец, 2026-12-31: «нормальная скилл-атака, а не воздухан»): разрезы, гигантский клинок и раскол земли. Вихрей нет.
 -- ОДНО ДВИЖЕНИЕ (он же: «одним цельным кадром»): клинок из света (wield) горит на мече от замаха до конца удара, следующая часть начинается раньше, чем погасла прошлая.
@@ -187,232 +187,15 @@ return function(Fx, part, lib)
 	local READY, FIRE = {}, {}
 
 	---------------------------------------------------------------------------
-	-- SUNDOWN STAR. Меч волоком за спину, рывок снизу вверх: с клинка срывается огненное колесо из пяти лепестков, катится по воздуху,
-	-- поджигает за собой дорогу и раскрывается взрывом-розой
-	function READY.toll(c, shapes, wind, heroId, focus)
-		local rig = c.rig
-		-- искры с земли тянет к лезвию, пока он заносит меч
-		local n = few(14)
-		local list, info = {}, {}
-		for i = 1, n do
-			list[i] = hold("needle", i % 3 == 0 and CREAM or RED, NEON)
-			local a = i * 2.4
-			info[i] = { p = c.feet + round(a) * rng:NextNumber(3, 9) + V(0, rng:NextNumber(0.2, 1.2), 0), at = rng:NextNumber(0, 0.45), a = a }
-		end
-		Forms.act(wind, list, function(_, k)
-			if not alive(rig) then
-				return true
-			end
-			local m = mouth(rig, 2.9)
-			for i, h in ipairs(list) do
-				local e = info[i]
-				local u = math.clamp((k - e.at) / 0.5, 0, 1)
-				local q = u * u
-				local p = e.p:Lerp(m, q) + V(0, math.sin(q * PI) * 1.6, 0) + round(e.a + 1.6) * math.sin(q * PI) * 1.4
-				local d = m - p
-				local w = 0.16 * math.sin(u * PI)
-				Forms.put(h, d.Magnitude > 0.05 and look(p, d.Unit) or CF(p), V(w, w, 0.5 + 2.4 * u))
-			end
-		end)
-		heave(c, wind, 11, 11, 6, 1.9)
-		gleam(rig, wind * 0.62, wind * 0.3)
-		stomp(c, wind * S.TollStomp.toll, focus)
-		wield(c, wind * 0.28, wind + 0.42, function(t)
-			return 6 + 3.5 * ss(wind * 0.6, wind, t)
-		end)
-		-- меч волочится по полу: из-под острия бьют искры и остаётся борозда
-		for i = 1, few(9) do
-			when(wind * (0.3 + 0.06 * i), function()
-				if alive(rig) then
-					local p = ground(mouth(rig, 3.2))
-					grit(p + V(0, 0.2, 0), (flatDir(p - c.feet) + V(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0.5, 1.2), rng:NextNumber(-0.5, 0.5))) * rng:NextNumber(10, 20), 0.4, 0.4, true)
-				end
-			end)
-		end
-		-- на острие растёт искра, а по земле к нему стягивается алая волна
-		Dusk.spark(function()
-			return alive(rig) and mouth(rig, 3.9) or nil
-		end, 5.4, wind + 0.1, { hold = wind - 0.04 })
-		Scar.shock(c.feet, 12, 3, { life = wind * 0.55, wait = wind * 0.42, high = 0.8, dir = -1 })
-		if focus then
-			Cine.night(0.64, wind + 1.9, NIGHT)
-			Cine.hold(-8, wind)
-		end
+	-- AZURE SLASH: лазурный полумесяц летит в прицел и взрывается. Весь рисунок в папке Azure
+	local Azure = require(script.Parent.Azure)(Fx, { S = S, Swell = Swell, Scar = Scar, tide = lib, ground = ground, flatDir = flatDir, alive = alive, lie = lie, heave = heave })
+	function READY.toll(c, shapes, wind, _, focus)
+		Azure.ready(c, shapes, wind, focus)
 	end
 	function FIRE.toll(shapes, c, heroId, focus)
-		local s, last = shapes[1], shapes[#shapes]
-		local a, d, far, R = s.a, s.d, s.far, s.r
-		local fly = S.tollFly(far)
-		local steep = d.Y < -0.75
-		-- почти вровень с полом колесо идёт чуть выше, чтобы не тонуть в нём
-		local lift = V(0, steep and 0 or 2.4 * (1 - math.min(1, math.abs(d.Y) * 1.6)), 0)
-		local start = c and alive(c.rig) and mouth(c.rig, 3) or a
-		local function at(u)
-			return (a + d * (steep and 1 or 3)):Lerp(last.a, u) + lift
-		end
-		-- ПОЛУМЕСЯЦ сорвался с клинка: лежит наискосок горбом вперёд, растёт на лету. Долетел и не пропал: проходит насквозь, расходится на всю ширину удара и тает
-		local W = last.r
-		local tilt = steep and 0 or 0.42
-		local frame = look(Vector3.zero, d) * ANG(-PI / 2, 0, 0) * ANG(0, tilt, 0) -- +Y летит вперёд
-		local function spot(t)
-			local p = at(math.clamp(t / fly, 0, 1))
-			return p:Lerp(start, (1 - ss(0, 0.1, t)) * 0.8)
-		end
-		local size = R * 1.75
-		local mesh = Forms.solid("duskfang1")
-		local list = { Light.board("glow", { bright = 1.6, z = 0.6 }) }
-		local blades = {}
-		for i = 1, (LOW or not mesh) and 2 or 4 do -- первый сам полумесяц, за ним его темнеющие следы
-			blades[i] = hold("duskfang1", not mesh and RED or i == 1 and Color3.new(1, 1, 1) or hex("8A1626"), NEON)
-			table.insert(list, blades[i])
-		end
-		local LAST = 0.34
-		Forms.act(fly + LAST, list, function(t)
-			local q = math.max(0, t - fly)
-			local k = q / LAST
-			local z = (size * (0.45 + 0.55 * over(ss(0, 0.2, t))) + (W * 1.05 - size) * ss(0, 0.5, k))
-			local p = spot(t) + d * W * 0.5 * (1 - (1 - k) ^ 2) * (steep and 0 or 1)
-			Light.show(list[1], p, z * 3, RED, 0.35 + 0.65 * k)
-			for i, h in blades do
-				local lag = i - 1
-				local e = z * (1 - 0.07 * lag)
-				Forms.put(h, CF(p - d * lag * R * (0.3 + 0.5 * k)) * frame * CF(0, -e * 0.62, 0), V(e, e * 0.8, e * 1.5 * (1 - 0.8 * k)))
-				Forms.fade(h, math.min(1, lag * 0.2 + ss(0.45, 1, k)))
-			end
-		end)
-		Dusk.arcs(fly, 3, function(i, t)
-			local o = frame.RightVector * (i - 2) * size * rng:NextNumber(0.6, 1)
-			return spot(t) + o, spot(math.max(0, t - rng:NextNumber(0.06, 0.14))) + o * 0.7
-		end, { gap = 0.045, w = 1 })
-		-- земля под ним рассечена: из борозды до самого удара бьёт свет
-		if not steep and math.abs(d.Y) < 0.45 and c then
-			local g0 = c.feet + flatDir(d) * 5
-			Scar.wall(g0, ground(at(1)), 3.2, fly + 0.6, { wide = 1.3, run = fly * 1.6, hold = 0.45 })
-		end
-		-- по краям остаются две горящие черты, с полумесяца в них бьют молнии, с блоков срывает камни
-		local n = LOW and 4 or 8
-		local was
-		for i = 1, n do
-			local u = (i - 0.5) / n
-			local p = at(u)
-			when(fly * u, function()
-				local g = ground(p)
-				if math.abs(g.Y - p.Y) > R + 6 then
-					was = nil
-					return
-				end
-				local side = V(-flatDir(d).Z, 0, flatDir(d).X)
-				local color, mat = kit.stuff(g)
-				if was and not steep and math.abs(was.Y - g.Y) < 4 then
-					local a, b = lie(was, 1.3), lie(g, 1.3)
-					for _, k in { -1, 1 } do
-						local hot = Light.line("solid", { bright = 1.5 })
-						local o = side * k * R * 0.42 + V(0, 0.25, 0)
-						Forms.act(0.9, { hot }, function(_, q)
-							Light.put(hot, a.p + o, b.p + o, 0.6 * (1 - q), 0.6 * (1 - q), q < 0.3 and CREAM or RED, math.min(1, q * 1.4))
-						end)
-					end
-				end
-				was = g
-				local k = i % 2 == 0 and 1 or -1
-				if not steep and (eye() - p).Magnitude > 17 then
-					Dusk.bolt(p, g + side * k * R * rng:NextNumber(0.8, 1.05), { w = 1, life = 0.24, color = i % 4 == 2 and ICE or RED })
-				end
-				if not LOW then
-					Forms.fling("cobble" .. rng:NextInteger(1, 3), g + side * k * R * 0.5, side * k * rng:NextNumber(6, 12) + V(0, rng:NextNumber(16, 30), 0), rng:NextNumber(0.7, 1.5), Swell.shade(color), { mat = mat, floor = g.Y + 0.2 })
-				end
-			end)
-		end
-		for i = 1, few(10) do
-			local o = round(i * 2.4) * R * 0.8
-			grit(start + frame * V(o.X, o.Z, 0), d * rng:NextNumber(80, 150), rng:NextNumber(0.35, 0.6), rng:NextNumber(0.18, 0.32), true)
-		end
-		-- взмах: след клинка снизу вверх, песок сдуло назад
-		if c and alive(c.rig) then
-			Light.flare(start, 6.5, RED, 0.2)
-			-- взмах снизу вверх: плоскость почти стоит, поэтому со спины видна вся дуга
-			local k = c.rig.scale
-			Scar.slash(look(c.feet + V(0, 3.4 * k, 0) + flatDir(d) * 2.4 * k, d) * ANG(0.1, 0, 1.15), 6.6 * k, 0.4, { sweep = 3.4 })
-			Scar.shock(c.feet, 2, 12, { life = 0.5, high = 1 })
-			Scar.dust(c.feet, 2.5, 15, 3.4, { life = 0.75 })
-		end
-		boom(a, 0.9, focus)
-		if focus then
-			Cine.hold(8, fly + 0.65) -- полумесяц большой: обзор шире
-		end
-		-- УДАР: место рассечено крестом, из земли по обоим разрезам бьёт свет, волна по земле, из середины бьют молнии. Рисунок не шире самого удара
-		when(fly + 0.02, function()
-			local p = at(1)
-			-- удар ушёл в землю: рисуем его там, где он вошёл, иначе всё останется под блоками
-			local top = c and c.feet.Y or a.Y - 3
-			local deep = steep and 1 or 4
-			if d.Y < -0.2 and p.Y < top - deep then
-				p = at(math.clamp((at(0).Y - top + deep) / math.max(0.1, at(0).Y - p.Y), 0.05, 1))
-			end
-			local g = steep and V(p.X, top, p.Z) or ground(p)
-			local near = math.abs(g.Y - p.Y) < R * 2.2
-			local back = -flatDir(eye() - p)
-			Light.flare(p, 15, RED, 0.45)
-			local lens = eye() - p
-			lens = lens.Magnitude > 1 and lens.Unit or -d
-			if not near then -- попал в воздухе: крест смотрит на игрока
-				for i, e in { 0.75, -0.75 } do
-					Scar.cut(look(p, -lens) * ANG(0, 0, e), W * 0.95, 0.6, { wait = 0.05 * (i - 1) })
-				end
-				Scar.shock(across(p, d), R * 0.6, W * 1.1, { life = 0.6, high = 0.8 })
-			else
-				local color, mat = kit.stuff(g)
-				-- чем ближе к герою, тем дальше за него встаёт купол: иначе ленты закрыли бы его
-				local feet = c and c.feet or a
-				local close = 1 - ss(W * 0.6, W * 1.5, V(g.X - feet.X, 0, g.Z - feet.Z).Magnitude)
-				local heart = g + back * W * 1.0 * close
-				heart = V(heart.X, math.max(heart.Y, math.min(p.Y, top + 1)), heart.Z) -- не ниже края ямы
-				local mid = heart + V(0, W * 0.4, 0)
-				-- два разреза крестом по земле, над ними два в воздухе: один пришёл с полумесяцем, второй следом
-				local f0 = flatDir(d)
-				for i, e in steep and { 0.5, 1.55, 2.6 } or { 0.72, -0.72 } do
-					local way = ANG(0, e, 0) * f0
-					local tall = W * (steep and 0.35 or 0.85)
-					if steep then -- бьёт под себя: лучи идут от героя наружу, он сам виден
-						local u = under(c and c.rig, g)
-						for _, sgn in { -1, 1 } do
-							Scar.wall(function()
-								return u() + way * sgn * 3.5, u() + way * sgn * W
-							end, nil, tall, 0.8, { wide = 1.8, wait = 0.04 * i })
-						end
-					else
-						Scar.wall(heart - way * W, heart + way * W, tall, 0.85, { wide = 2.6, run = 0.09, wait = 0.06 * (i - 1) })
-						Scar.cut(look(mid - f0 * i, f0) * ANG(0.2, 0, i == 1 and 0.6 or -0.6), W * 1.5, 0.6, { wide = 1.3, wait = 0.06 * (i - 1), fly = f0 * 7 })
-						Scar.cut(look(mid + f0 * i * 2, f0) * ANG(0.2, 0, i == 1 and 0.12 or -1.15) * CF(0, W * (i == 1 and -0.3 or 0.25), 0), W * 1.25, 0.5, { wait = 0.14 + 0.06 * i, fly = f0 * 7 })
-					end
-				end
-				strike(mid + V(0, 1.5, 0), g, 7, W * 1.05, { w = 1.1, life = 0.4, wait = 0.05, clear = close > 0.2 })
-				Scar.shock(g, R * 0.5, W * 1.15, { life = 0.62 })
-				Scar.dust(g, R, W * 1.6, 5, { life = 0.95, tilt = 0.16 })
-				-- второй такт: по земле пробежала горящая сеть, и пол разлетается плитами ровно по ней
-				local turn = rng:NextNumber(0, 6)
-				when(steep and 0.3 or 0, function() -- бьёт под себя: сначала пол провалился, потом сеть загорелась уже на дне
-					Scar.ember(steep and ground(g + V(0, 2, 0)) or g, W * 1.1, 1.7, turn)
-				end)
-				Dusk.tiles(g, W * 1.1, { turn = turn, lift = steep and 4 or 11, hang = 0.24, wait = 0.1, out = steep and 5 or 3, hero = steep and c and c.feet or nil })
-				Swell.rocks(g + V(0, 0.4, 0), color, mat, { n = few(30), r = R, speed = 58, size = 3.7, slab = 0.2, open = true })
-				-- последнее: по воронке ещё полсекунды перескакивают молнии
-				Dusk.arcs(0.75, 3, function(_, t)
-					if t < 0.3 then
-						return nil
-					end
-					local a1 = rng:NextNumber(0, TAU)
-					local p1, p2 = g + round(a1) * W * 0.8, g + round(a1 + rng:NextNumber(0.7, 1.6)) * W * rng:NextNumber(0.5, 0.95)
-					return p1 + V(0, 0.8, 0), p2 + V(0, rng:NextNumber(1, 4), 0)
-				end, { gap = 0.07, w = 0.9 })
-			end
-			for i = 1, few(14) do
-				grit(p, (rng:NextUnitVector() + d * 0.4 + UP * 0.4) * rng:NextNumber(30, 64), rng:NextNumber(0.35, 0.65), rng:NextNumber(0.35, 0.6), true)
-			end
-			Fx.heroSound(heroId, "h1", p)
-			boom(p, 1.7, focus)
-		end)
+		Azure.fire(shapes, c, heroId, focus)
 	end
+	Toll.warm = Azure.warm -- герой надет: сетки разреза собираются заранее
 
 	---------------------------------------------------------------------------
 	-- AFTERGLOW, по ролику владельца (2026-12-31). На мече вспыхнула энергия, герой сжался и копит её у бока. Рванул вперёд с заряженным мечом. Встал, всё погасло на миг,
@@ -1316,13 +1099,19 @@ return function(Fx, part, lib)
 		end
 		local c = { rig = rig, kind = kind, heroId = heroId, t0 = os.clock(), dir = dir, feet = ground(stand.Position + V(0, 1, 0)) }
 		casts[shapes] = c
-		rig:dance(kind, wind, dir, s.d and s.d.Y or 0)
+		local e = s.d and s.d.Y or 0
+		if kind == "toll" then -- бьёт из прыжка: в арене линия удара ровная, а смотреть он должен вниз, в цель
+			local to = shapes[#shapes].a - (stand.Position + V(0, 3, 0))
+			e = to.Magnitude > 1 and to.Unit.Y or e
+		end
+		rig:dance(kind, wind, dir, e)
 		READY[kind](c, shapes, wind, heroId, focus)
 	end
 	function Toll.burst(shapes, kind, heroId, focus)
 		FIRE[kind](shapes, casts[shapes], heroId, focus)
 	end
-	function Toll.step()
+	function Toll.step(dt)
+		Azure.step(dt)
 		for shapes, c in casts do
 			if os.clock() - c.t0 > 6 then
 				casts[shapes] = nil
