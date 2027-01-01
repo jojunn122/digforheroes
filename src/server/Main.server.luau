@@ -71,7 +71,13 @@ local function applyLooks(player, p)
 		return
 	end
 	local trail = root:FindFirstChild("ShopTrail")
-	if p.wear.trail and not trail then
+	local look
+	for _, it in Npcs.Items do
+		if it.trail and p.wear[it.id] then
+			look = it.trail
+		end
+	end
+	if look and not trail then
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Name, a1.Name = "TrailA", "TrailB"
 		a0.Position, a1.Position = Vector3.new(0, 0.6, 0.4), Vector3.new(0, -2.2, 0.4)
@@ -81,10 +87,9 @@ local function applyLooks(player, p)
 		trail.Attachment0, trail.Attachment1 = a0, a1
 		trail.Lifetime = 0.6
 		trail.LightEmission = 0.8
-		trail.Color = ColorSequence.new(Color3.fromHex("7FE3FF"), Color3.fromHex("FFFFFF"))
 		trail.Transparency = NumberSequence.new(0.2, 1)
 		trail.Parent = root
-	elseif not p.wear.trail and trail then
+	elseif not look and trail then
 		trail:Destroy()
 		for _, n in { "TrailA", "TrailB" } do
 			local a = root:FindFirstChild(n)
@@ -92,6 +97,9 @@ local function applyLooks(player, p)
 				a:Destroy()
 			end
 		end
+	end
+	if look then
+		trail.Color = ColorSequence.new(look[1], look[2])
 	end
 end
 
@@ -213,7 +221,7 @@ local function grant(player, id)
 	local p = Data.get(player)
 	local e = p.heroes[id]
 	if not e then
-		p.heroes[id] = { l = Balance.joinLevel(p.heroes), s = 0, r = {} }
+		p.heroes[id] = { l = Balance.joinLevel(p.heroes, id), s = 0, r = {} }
 		return "new", 0
 	elseif e.s < Config.MaxStars then
 		e.s += 1
@@ -298,7 +306,7 @@ local function reward(player, broken)
 			table.insert(show, { b.pos, b.color, c.ore and c.ore.id, n })
 		end
 	end
-	coins = math.ceil(coins * mult * (s.passes.Coins and 2 or 1) * (1 + Treasures.bonus(p, "coins")))
+	coins = math.ceil(coins * mult * (s.passes.Coins and 2 or 1) * (1 + Treasures.bonus(p, "coins")) * (boosted(p, "gold") and Balance.PotionGold or 1))
 	p.coins += coins
 	p.blocks += #broken
 	local w = p.world
@@ -732,7 +740,7 @@ function H.roll(player, s, p)
 	end
 	local hero = Heroes.roll(rng, 1, nil, p.world)
 	p.rolled = true
-	p.heroes[hero.id] = { l = 1, s = 0, r = {} }
+	p.heroes[hero.id] = { l = Balance.firstLevel(hero.id), s = 0, r = {} }
 	p.equipped = hero.id
 	publish(player)
 	S2C:FireClient(player, "rolled", hero.id)
@@ -773,6 +781,9 @@ function H.hit(player, s, p, k)
 	act(player, "hit", pos)
 	local dmg, after = Passives.hit(player, s, id, e, Balance.handDamage(id, e, p.world) * Wills.power(s, p, true))
 	local out = {}
+	if not c.ore and c.y < Config.Layers then
+		dmg = Balance.bite(dmg, c.max)
+	end
 	s.mine:damage(c, dmg, out)
 	reward(player, out)
 	if after then
@@ -1423,6 +1434,16 @@ function H.lift(player, s, p, i)
 	end
 end
 
+-- надеть или снять купленное. Из одного места (slot) надета одна вещь: новый след снимает прежний
+local function putOn(p, item, on)
+	for _, it in on and item.slot and Npcs.Items or {} do
+		if it.slot == item.slot then
+			p.wear[it.id] = nil
+		end
+	end
+	p.wear[item.id] = on or nil
+end
+
 -- торговец: покупка за монеты. Цену и правила считает сервер.
 function H.buy(player, s, p, id)
 	local item = type(id) == "string" and Npcs.ItemById[id]
@@ -1432,16 +1453,21 @@ function H.buy(player, s, p, id)
 	if item.kind == "wear" and p.shop[id] then
 		return
 	end
-	local price = Balance.shopPrice(id, p.unlocked)
+	local price = Balance.shopPrice(id, p.unlocked, p.world)
 	if p.coins < price then
 		return note(player, "Not enough coins!", "bad")
 	end
 	p.coins -= price
 	if item.kind == "potion" then
 		p.boosts[id] = math.max(p.boosts[id] or 0, os.time()) + Balance.PotionTime
+	elseif item.kind == "crate" then
+		for i, n in Balance.Crate do
+			local ore = Worlds.List[p.world].ores[i].id
+			p.ores[ore] = (p.ores[ore] or 0) + n
+		end
 	else
 		p.shop[id] = true
-		p.wear[id] = true
+		putOn(p, item, true)
 	end
 	note(player, "Bought " .. item.name .. "!", "good")
 	publish(player)
@@ -1451,7 +1477,7 @@ end
 function H.wear(player, s, p, id, on)
 	local item = type(id) == "string" and Npcs.ItemById[id]
 	if item and item.kind == "wear" and p.shop[id] and type(on) == "boolean" then
-		p.wear[id] = on or nil
+		putOn(p, item, on)
 		publish(player)
 	end
 end

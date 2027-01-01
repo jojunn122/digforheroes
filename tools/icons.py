@@ -15,12 +15,14 @@ def shot(what, sky, rows):
     im = Image.open(f + ".png").convert("RGB")
     im.paste((0, 0, 0) if sky[0] == "0" else (255, 255, 255), (0, 0, 60, 20))  # номер кадра в углу
     return im
-for what, rows in (("ores", 5), ("relics", 3), ("gear", 4), ("loot", 2)):
+for what, rows in (("ores", 5), ("relics", 3), ("gear", 4), ("loot", 2), ("wares", 5)):
     if sys.argv[1:] and what not in sys.argv[1:]:
         continue
     a, b = shot(what, "0,0,0", rows), shot(what, "1,1,1", rows)
     holes = ImageChops.subtract(b, a).split()
     alpha = ImageChops.invert(ImageChops.darker(ImageChops.darker(holes[0], holes[1]), holes[2]))
+    if what == "wares":  # значки меню: дымка от света вокруг Neon не нужна
+        alpha = alpha.point(lambda v: 0 if v < 120 else v)
     im = a.convert("RGBA"); im.putalpha(alpha)
     # цвет на чёрном уже умножен на прозрачность: делим обратно
     px = im.load()

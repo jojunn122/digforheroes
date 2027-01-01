@@ -532,6 +532,8 @@ function Ore.godshard(b, c)
 end
 
 local Relic, Gear = require(script.Parent.Regalia)(spike, heart, skull, horn)
+local Ware, WareOrder = require(script.Parent.Wares)(spike, heart)
+Trinkets.Wares = WareOrder
 
 -- края модели спереди: левый, правый, нижний, верхний
 function Trinkets.bounds(list)
@@ -584,6 +586,18 @@ function Trinkets.relic(id)
 		cache[id] = b.out
 	end
 	return cache[id]
+end
+
+-- иконки интерфейса и товары торговца (Wares)
+function Trinkets.ware(id)
+	local key = "ware" .. id
+	if not cache[key] then
+		local b = brush(BLACK)
+		Ware[id](b)
+		fit(b.out)
+		cache[key] = b.out
+	end
+	return cache[key]
 end
 
 -- СОКРОВИЩА (Treasures). worn: { сустав -> детали } прямо по телу героя, их надевает Attire. treasure: то же иконкой, лицом к игроку

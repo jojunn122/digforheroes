@@ -45,7 +45,7 @@ check(string.format("Tazo in world 2: %.0f -> %.0f", home, B.power("Tazo", e, 2)
 local n = { l = 30, s = 0, r = { atk = "atk2" } }
 check("a hero of world 2 with its relic is at full power there", B.power("Tolm", n, 2) == B.power("Tolm", n) and B.power("Tolm", n, 1) == B.power("Tolm", n))
 check("worlds without own heroes keep the last ones", H.home(5) == H.home(H.home(5)) and B.heroOld("Tolm", H.home(2)) == 1)
-check("level 18 newcomer is stronger than old level 30", B.power("Tolm", { l = 18, s = 0, r = {} }, 2) > B.power("Tazo", { l = 30, s = 0, r = {} }, 2))
+check("level 31 newcomer is stronger than old level 30", B.power("Tolm", { l = B.firstLevel("Tolm"), s = 0, r = {} }, 2) > B.power("Tazo", { l = 30, s = 0, r = {} }, 2))
 
 -- мир 1: воля работает
 C2S:FireServer("will", "iron"); run(0.3)
@@ -55,7 +55,10 @@ check("gear of the world boss is at full strength", math.abs(T.bonus(p, "boss") 
 fly(2)
 check("we are in world 2", p.world == 2)
 local own = 0; for id in p.heroes do if H.ById[id].world == 2 then own += 1 end end
-check("a hero of world 2 comes at once and is played: " .. p.equipped .. " L" .. (p.heroes[p.equipped].l), own == 1 and H.ById[p.equipped].world == 2 and p.heroes[p.equipped].l == math.floor(30 * B.Join))
+check("a hero of world 2 comes at once and is played: " .. p.equipped .. " L" .. (p.heroes[p.equipped].l), own == 1 and H.ById[p.equipped].world == 2 and p.heroes[p.equipped].l == B.firstLevel(p.equipped))
+local first = B.blockHp(2, 0) / B.handDamage(p.equipped, p.heroes[p.equipped], 2)
+check(string.format("the first block of world 2 breaks in %.1f punches", first), first <= 5)
+check("even a level 1 hero of world 1 is never stuck", math.ceil(B.blockHp(2, 300) / B.bite(B.handDamage("Tazo", { l = 1, s = 0, r = {} }, 2), B.blockHp(2, 300))) <= B.Bite)
 run(1.5)
 check("the reveal is shown", seen("NEW WORLD, NEW HERO!") ~= nil and click("AWESOME") == true); run(0.5)
 check("old hero is not lost", p.heroes.Tazo ~= nil and p.heroes.Tazo.l == 30)

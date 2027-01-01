@@ -28,7 +28,8 @@ end
 
 -- во сколько раз сильнее удар. dig: по блокам (там ещё работает якорь)
 function Wills.power(s, p, dig)
-	return (Wills.on(s, "iron") and W.iron.all or 1) * (Wills.on(s, "wake") and W.wake.all or 1) * (dig and 1 + Treasures.bonus(p, "dig") or 1)
+	local might = p.boosts and (p.boosts.might or 0) > os.time() and Balance.PotionMight or 1 -- зелье силы у торговца
+	return might * (Wills.on(s, "iron") and W.iron.all or 1) * (Wills.on(s, "wake") and W.wake.all or 1) * (dig and 1 + Treasures.bonus(p, "dig") or 1)
 end
 -- и ещё во сколько раз, если это босс
 function Wills.versus(s, p)

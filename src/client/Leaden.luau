@@ -234,7 +234,7 @@ return function(Fx, kit, lib)
 				Forms.fade(e.h, tr)
 				if lit ~= e.lit then
 					e.lit = lit
-					Forms.paint(e.h, e.h.parts[1].Color, lit and NEON or SMOOTH)
+					Forms.paint(e.h, e.h.color, lit and NEON or SMOOTH)
 				end
 			end
 			show(palm, root)
