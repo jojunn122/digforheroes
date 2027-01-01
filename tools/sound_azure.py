@@ -98,6 +98,13 @@ def norm(x, peak):
     return x / np.abs(x).max() * peak
 
 
+def soft(x, hi, loud):
+    """мягко: режущий верх срезан дважды, самые острые пики придавлены, средняя громкость одна и та же (владелец: «уши вырубают»)"""
+    x = band(band(x, None, hi), None, hi * 1.5)
+    x = x / np.sqrt((x ** 2).mean()) * loud
+    return np.tanh(x / 0.5) * 0.5
+
+
 def charge():
     t = T(0.84)
     k = np.clip(t / 0.74, 0, 1)
@@ -146,11 +153,14 @@ def blast():
     return ends(norm(drive(room(low + mass + rip + buzz + tick + rock, 1.6, 0.4, 3500), 1.7), 0.97), 0.0005, 0.5)
 
 
+# до какой частоты звук яркий и насколько громкий в среднем
+LOUD = {"charge": (2500, 0.07), "swing": (3000, 0.105), "fly": (2300, 0.05), "blast": (2700, 0.11)}
+
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "assets", "sounds")
     os.makedirs(out, exist_ok=True)
     for f in charge, swing, fly, blast:
-        x = f()
+        x = ends(soft(f(), *LOUD[f.__name__]), 0.004, 0.03) if f is not fly else soft(f(), *LOUD["fly"])
         with tempfile.TemporaryDirectory() as d:
             wav = os.path.join(d, "a.wav")
             wavfile.write(wav, R, (x * 32767).astype(np.int16))
