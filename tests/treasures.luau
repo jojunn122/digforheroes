@@ -361,19 +361,20 @@ else
 	log = {}
 	boss:hurtMob(me, boss.boss, 1e12); run(1)
 	local got = saw("loot")
-	check("win: sure drop gives all six", got and #got.a == 6 and p.loot.crown and p.loot.iron and p.worn.crown)
+	check("win: sure drop gives all six", got and #got.a >= 6 and p.loot.crown and p.loot.iron and p.worn.crown)
 	check("win: the fallen one gets his reward and stands up", q.loot.saber == true and (boss.players[mate] == nil or not boss.players[mate].down))
 	B.WB.Drop = drop0
 	run(B.WB.Out + 10)
 	check("home again, find is shown after the scene", me:GetAttribute("InBoss") ~= true and Ui.busy == true and find("NEW TREASURE!") ~= nil)
 	-- шанс: тысяча побед
-	local n, tries = 0, 4000
+	local n, masks, tries = 0, 0, 4000
 	for _ = 1, tries do
 		p.loot, p.worn = {}, {}
 		boss.hooks.reward(me, 0.5, 1, true, B.WBById.morrow, true)
-		for _ in p.loot do n += 1 end
+		for id in p.loot do if T.ById[id].evo then masks += 1 else n += 1 end end
 	end
 	check(string.format("drop chance is 5%% each: %.2f%%", n / tries / 6 * 100), math.abs(n / tries / 6 - drop0) < 0.006)
+	check(string.format("evolution mask is 10%%: %.2f%%", masks / tries * 100), math.abs(masks / tries - B.EvoDrop) < 0.015)
 	p.loot, p.worn = {}, {}
 	boss.hooks.reward(me, 0.01, 1, true, B.WBById.morrow, false)
 	check("who came for one hit gets coins only", next(p.loot) == nil)

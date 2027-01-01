@@ -14,7 +14,7 @@ local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " o
 local function run(t) for _ = 1, math.max(1, math.floor(t * 20 + 0.5)) do E.step(0.05) end end
 local Sh, B, Heroes = E.req(S.SkillShapes), E.req(S.Balance), E.req(S.Heroes)
 local hero, F = Heroes.ById.Korrag, B.Fury
-E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Korrag", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 9, blocks = 0, heroes = { Korrag = { l = 40, s = 1, r = {} } } }
+E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Korrag", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 9, blocks = 0, heroes = { Korrag = { l = 40, s = 1, r = {}, evo = true } } }
 E.run(Srv.Main); E.join()
 E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
 run(3)

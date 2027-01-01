@@ -164,6 +164,7 @@ local function publish(player)
 	end
 	player:SetAttribute("Hero", p.equipped)
 	player:SetAttribute("Costume", p.costume[p.equipped] == true)
+	player:SetAttribute("Evo", p.heroes[p.equipped] ~= nil and p.heroes[p.equipped].evo == true)
 	applyLooks(player, p)
 	dress(player, p)
 	local stats = player:FindFirstChild("leaderstats")
@@ -201,7 +202,7 @@ local function grant(player, id)
 		e.s += 1
 		return "star", e.s
 	end
-	local bonus = Balance.levelCost(id, math.max(10, e.l))
+	local bonus = Balance.levelCost(id, math.max(10, e.l), e)
 	p.coins += bonus
 	return "coins", bonus
 end
@@ -286,6 +287,18 @@ local function reward(player, broken)
 	publish(player)
 end
 
+-- вещь для эволюции: шанс Balance.EvoDrop, пока её нет. hero: чей данж, nil: мировой босс. Возвращает, что выпало
+local function dropEvo(p, hero)
+	local got = {}
+	for _, t in Treasures.evoFrom(p, hero) do
+		if rng:NextNumber() < Balance.EvoDrop then
+			p.loot[t.id] = true
+			table.insert(got, t.id)
+		end
+	end
+	return got
+end
+
 local function endDungeon(player, win)
 	local s, p = sessions[player], Data.get(player)
 	local d = s and s.dungeon
@@ -301,7 +314,7 @@ local function endDungeon(player, win)
 		if gate.kind == "gate" and s.mine.cells[gate.k] == gate then
 			s.mine:remove(gate)
 		end
-		S2C:FireClient(player, "dEnd", true, hero.id, kind, n, extra)
+		S2C:FireClient(player, "dEnd", true, hero.id, kind, n, extra, dropEvo(p, hero.id))
 	else
 		S2C:FireClient(player, "dEnd", false, hero.id)
 	end
@@ -530,6 +543,9 @@ boss = WorldBoss.new({
 				table.insert(got, t.id)
 			end
 		end
+		for _, id in full and dropEvo(p) or {} do
+			table.insert(got, id)
+		end
 		if #got > 0 then
 			S2C:FireClient(player, "loot", got)
 			for _, other in Players:GetPlayers() do
@@ -751,6 +767,9 @@ function H.skill(player, s, p, i, target)
 	local sk = hero and type(i) == "number" and hero.skills[i]
 	if not sk or not isVec(target) or not root then
 		return
+	end
+	if Heroes.sealed(id, e, i) then
+		return note(player, "Evolve " .. id .. " to use " .. sk.name, "bad")
 	end
 	local now = os.clock()
 	-- во время Molten Crawl и долгих ударов (SkillShapes.Finale) другие скиллы ждут
@@ -1149,7 +1168,7 @@ function H.level(player, s, p, id, n)
 	end
 	-- "max": сразу до потолка или пока хватает монет
 	for _ = 1, n == "max" and Balance.levelCap(p.unlocked) or 1 do
-		local cost = Balance.levelCost(id, e.l)
+		local cost = Balance.levelCost(id, e.l, e)
 		if e.l >= Balance.levelCap(p.unlocked) or p.coins < cost then
 			break
 		end
@@ -1157,6 +1176,33 @@ function H.level(player, s, p, id, n)
 		e.l += 1
 	end
 	publish(player)
+end
+
+-- ЭВОЛЮЦИЯ: забирает вещь героя, монеты и руду, герой навсегда становится выше редкостью и получает пробуждение
+function H.evolve(player, s, p, id)
+	if type(id) ~= "string" or not Heroes.ById[id] or s.dungeon or s.wb then
+		return
+	end
+	local why = Balance.evolveNeeds(p, id)
+	if why then
+		local item = why == "item" and Treasures.ById[Heroes.ById[id].evolve.item].name
+		return why ~= "done" and note(player, item and "You need the " .. item or why == "hero" and "Free " .. id .. " first" or why == "coins" and "Not enough coins!" or "Not enough ore!", "bad") or nil
+	end
+	local q = Balance.Evolve[id]
+	p.coins -= q.coins
+	for _, c in q.cost do
+		p.ores[c.ore] -= c.n
+	end
+	p.loot[Heroes.ById[id].evolve.item] = nil
+	p.heroes[id].evo = true
+	publish(player)
+	sendState(player)
+	S2C:FireClient(player, "evolved", id)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			note(other, player.DisplayName .. " evolved " .. id .. "!", "good")
+		end
+	end
 end
 
 function H.craft(player, s, p, rid)
@@ -1385,6 +1431,20 @@ function H.test(player, s, p, what, id)
 		end
 		if #got > 0 then
 			S2C:FireClient(player, "loot", got)
+		end
+	elseif what == "evo" then
+		-- всё для эволюции Korrag сразу; уже эволюционировал: вернуть как было и пройти ещё раз
+		local e = p.heroes.Korrag
+		if not e then
+			grant(player, "Korrag")
+		elseif e.evo then
+			e.evo = nil
+		end
+		local q = Balance.Evolve.Korrag
+		p.equipped, p.loot.mask = "Korrag", true
+		p.coins += q.coins
+		for _, c in q.cost do
+			p.ores[c.ore] = (p.ores[c.ore] or 0) + c.n
 		end
 	elseif what == "gate" and not s.dungeon and not s.wb then
 		local h = Heroes.ById[id] or Heroes.roll(rng, 5, nil, p.world)

@@ -7,5 +7,5 @@ for _, w in E.req(S.Worlds).List do for _, o in w.ores do table.insert(out.ores,
 for _, h in E.req(S.Heroes).List do table.insert(out.relics, h.id) end
 local R = E.req(S.Relics)
 for _, slot in R.Slots do for w = 1, 5 do local r = R.ById[slot .. w]; table.insert(out.gear, r.id); out.names[r.id] = r.name end end
-for _, t in E.req(S.Treasures).List do table.insert(out.loot, t.id); out.names[t.id] = t.name end
+for _, k in { "List", "Evo" } do for _, t in E.req(S.Treasures)[k] do table.insert(out.loot, t.id); out.names[t.id] = t.name end end
 print(serde.encode("json", out))

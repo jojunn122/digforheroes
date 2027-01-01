@@ -3,7 +3,7 @@
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
 -- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев, loot: сокровища мировых боссов. Сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
--- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes|loot|found|down|bars (FACE=👑: мировой босс), LOOT=iron,crown: что есть, иначе обычный экран, SIG=2: уровень именной реликвии).
+-- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes|evolve|loot|found|down|bars (FACE=👑: мировой босс), LOOT=iron,crown: что есть, иначе обычный экран, SIG=2: уровень именной реликвии).
 -- LOOT=crown,coat,anchor: на герое вещи мировых боссов. SHOW=down вместе с life: выбит из боя и поднят
 -- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=rifle,saber+ (кто выйдет, + элита),
 -- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), CURSE=stun|poison|soot|chain|disarm (порча на герое, EYE=near: вблизи), HP=0.5 (сколько здоровья у босса), EYE=intro|stage|cell (появление босса его камерой, оно же сбоку, босс ждёт на помосте), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
@@ -619,8 +619,8 @@ local function record()
 				local cw, ch = grid.CellSize.X.Offset + grid.CellPadding.X.Offset, grid.CellSize.Y.Offset + grid.CellPadding.Y.Offset
 				local cols = math.max(1, math.floor((sw / sc - ox + grid.CellPadding.X.Offset) / cw))
 				for i, k in kids do
-					local x, y = ox + (i - 1) % cols * cw, oy + (i - 1) // cols * ch
-					if y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
+					local x, y = ox + (i - 1) % cols * cw, oy + ((i - 1) // cols - (tonumber(process.env.SCROLL) or 0)) * ch -- SCROLL=1: список прокручен на столько рядов
+					if y >= 0 and y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
 				end
 			else
 				for i = #kids, 1, -1 do local k = kids[i][1]; bottom -= k.Size.Y.Offset + line.Padding.Offset; k.Position = U2.fromOffset(sw / sc - k.Size.X.Offset, bottom); gui(k, map, sw, sh, sc) end
@@ -933,6 +933,20 @@ elseif WHAT == "ui" then
 		Kit.load("MapInkMesh", E.req(S.MapInkMesh))
 		for _, k in Kit.kits.MapInkMesh or {} do Props.models[k.joint] = k end
 		Ui.toggle("ink")
+	elseif EYE == "evolve" then -- EVO=card: окно эволюции, done: герой уже эволюционировал, play: превращение (T1=5), lock: кнопка G под замком, full: всего хватает
+		local how = process.env.EVO or "card"
+		if how == "play" then heroes[HERO].evo = true; E.task.spawn(Ui.evolve, HERO)
+		elseif how ~= "lock" then
+			if how == "done" then heroes[HERO].evo = true end
+			if how == "full" then ores.seacrystal, ores.abyss = 8, 4; Ui.state.coins = 148000; HAVE.mask = true end
+			Ui.toggle("heroes")
+			for _ = 1, 12 do Ui.step(1 / 60) end -- иконки должны собраться до нажатия
+			if how ~= "done" then
+				for _, k in E.player.PlayerGui:GetDescendants() do
+					if k:IsA("TextLabel") and k.Text == "EVOLVE" and k.Parent.Parent:IsA("ScrollingFrame") then E.sig(k.Parent, "Activated"):Fire(); break end
+				end
+			end
+		end
 	elseif EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) else
 		if HAVE.iron then Ui.willCd("iron", 45, 12); Ui.willCd("seer", 60, 20); Ui.willLeft("seer", 7) end
 		for i, o in W.List[1].ores do if i < 5 then Ui.loot(o.id, o.name, o.color:Lerp(C3.new(1, 1, 1), 0.55), 5 - i) end end
@@ -955,7 +969,7 @@ elseif WHAT == "ui" then
 		end)
 	else
 		local view = EYE == "fist" and E.player.PlayerGui:FindFirstChild("InkFist", true)
-		run(0, view and T1 or 0.05, function()
+		run(0, (view or process.env.EVO == "play") and T1 or 0.05, function()
 			Ui.step(1 / 60); cam.CFrame = CF.lookAt(V3.new(0, 1003, 40), V3.new(0, 1003, 0))
 			if view then
 				local box = ws.Fx:FindFirstChild("FistView") or E.env.Instance.new("Folder"); box.Name, box.Parent = "FistView", ws.Fx
@@ -980,6 +994,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 		if WHAT == "loot" then
 			-- сокровища мировых боссов: знаки воль и вещи
 			for _, t in E.req(S.Treasures).List do table.insert(list, t) end
+			for _, t in E.req(S.Treasures).Evo do table.insert(list, t) end -- вещи для эволюции последние
 		elseif WHAT == "gear" then
 			-- обычные реликвии: ряд это вид (как в Relics.Slots), столбик это мир
 			local R = E.req(S.Relics)

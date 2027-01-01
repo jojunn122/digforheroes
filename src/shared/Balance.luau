@@ -215,7 +215,7 @@ end
 
 B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
 function B.power(id, entry)
-	local base = Heroes.rarity(id).base
+	local base = Heroes.rarity(id, entry).base
 	return base * 1.07 ^ (entry.l - 1) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk"))
 end
 
@@ -250,14 +250,14 @@ local function digStars(entry)
 	return (1 + B.StarPower * B.StarDig * entry.s) / (1 + B.StarPower * entry.s)
 end
 function B.handDamage(id, entry)
-	return B.power(id, entry) * (B.HandHero[id] or B.Hand[Heroes.ById[id].rarity]) * digStars(entry)
+	return B.power(id, entry) * (B.HandHero[id] or B.Hand[Heroes.rank(id, entry)]) * digStars(entry)
 end
 function B.digDamage(id, entry, i)
-	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity]) * digStars(entry)
+	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.rank(id, entry)]) * digStars(entry)
 end
 
 function B.maxHp(id, entry)
-	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + 0.012 * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
+	return math.floor((100 + 12 * (Heroes.rank(id, entry) - 1)) * (1 + 0.012 * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
@@ -278,9 +278,38 @@ function B.levelCap(unlocked)
 	return 5 + 25 * unlocked
 end
 
+-- ЭВОЛЮЦИЯ (кнопка EVOLVE в героях): герой из Heroes с полем evolve поднимается до его редкости и получает пробуждение на G.
+-- EvoDrop: шанс его вещи с мирового босса и из данжа с этим героем, пока её нет. coins и cost: что ещё забирает эволюция
+B.EvoDrop = 0.1
+-- Бот, который выбивает всю руду, за мир 2 (45 минут) набрал 6 Sea Crystal, 7 Abyss Gem, и 273 тысячи монет остались лишними
+B.Evolve = {
+	Korrag = { coins = 120000, cost = { { ore = "seacrystal", n = 5 }, { ore = "abyss", n = 3 } } },
+}
+-- чего не хватает: "hero", "item", "coins", "ore" или nil, если можно. "done": уже эволюционировал
+function B.evolveNeeds(p, id)
+	local h, e = Heroes.ById[id], p.heroes[id]
+	local q = h and h.evolve and B.Evolve[id]
+	if not q or e and e.evo then
+		return "done"
+	elseif not e then
+		return "hero"
+	elseif not p.loot[h.evolve.item] then
+		return "item"
+	elseif p.coins < q.coins then
+		return "coins"
+	end
+	for _, c in q.cost do
+		if (p.ores[c.ore] or 0) < c.n then
+			return "ore"
+		end
+	end
+	return nil
+end
+
 -- цена подобрана так, чтобы уровни росли до самого низа мира, а не упирались в потолок на середине
-function B.levelCost(id, l)
-	return math.ceil(50 * Heroes.ById[id].rarity ^ 0.8 * 1.11 ^ (l - 1))
+-- entry: запись героя, без неё цена до эволюции
+function B.levelCost(id, l, entry)
+	return math.ceil(50 * Heroes.rank(id, entry) ^ 0.8 * 1.11 ^ (l - 1))
 end
 
 -- ЧЕМ ГЛУБЖЕ, ТЕМ РЕЖЕ ДАНЖ (в смысле редкости). Удача растёт ровно от поверхности мира до ядра, с каждым миром ещё чуть выше.

@@ -126,6 +126,7 @@ Heroes.List = {
 	{ id = "Korrag", title = "Ruin Blade", world = 2, rarity = 2, element = "Stone",
 		look = { mesh = "KorragMesh", crew = "korrag", hair = "none", hc = "9C9DA2", skin = "C98F68", top = "5B4236", bot = "5B4236", acc = "F0B02A" },
 		skills = { { name = "Wall Breaker", kind = "breaker" }, { name = "Groundsplitter", kind = "sunder" }, { name = "Uproot", kind = "uproot" }, { name = "Warpath", kind = "warpath" }, { name = "Red Reckoning", kind = "reckon", awake = true } },
+		evolve = { rarity = 5, item = "mask" }, -- эволюция: станет Legendary и откроет G. Цена и шанс вещи в Balance.Evolve
 	},
 }
 
@@ -140,8 +141,18 @@ for i, h in Heroes.List do
 	Heroes.ById[h.id] = h
 end
 
-function Heroes.rarity(id)
-	return Heroes.Rarities[Heroes.ById[id].rarity]
+-- ступень героя игрока. e: его запись в профиле, e.evo: эволюционировал
+function Heroes.rank(id, e)
+	local h = Heroes.ById[id]
+	return e and e.evo and h.evolve and h.evolve.rarity or h.rarity
+end
+function Heroes.rarity(id, e)
+	return Heroes.Rarities[Heroes.rank(id, e)]
+end
+-- пробуждение открывает только эволюция
+function Heroes.sealed(id, e, i)
+	local h = Heroes.ById[id]
+	return h.evolve ~= nil and h.skills[i] ~= nil and h.skills[i].awake == true and not (e and e.evo)
 end
 
 -- luck >= 1: чем больше, тем чаще выпадают высокие редкости

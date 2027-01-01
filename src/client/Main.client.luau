@@ -323,6 +323,10 @@ local function skill(i, screen)
 	if not root or not hero or not hero.skills[i] then
 		return
 	end
+	if Heroes.sealed(state.equipped, state.heroes[state.equipped], i) then
+		-- пробуждение откроет только эволюция
+		return Ui.locked(i)
+	end
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
@@ -509,7 +513,7 @@ local function stepPlayers(dt, cam)
 		local hero = id and Heroes.ById[id]
 		-- шляпа и кирка от торговца: другая вещь = новая модель. m: у великана собралась настоящая сетка
 		local loot = p:GetAttribute("Loot") or ""
-		local key = id and id .. loot .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
+		local key = id and id .. loot .. (p:GetAttribute("Evo") and "e" or "") .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
 		local r = rigs[p]
 		local ink = p:GetAttribute("WillColor")
 		if r and r.ink ~= ink then
@@ -526,6 +530,11 @@ local function stepPlayers(dt, cam)
 				look.hat = look.hat or p:GetAttribute("Hat") == true
 				look.pick = look.pick or p:GetAttribute("Pick") == true
 				look.loot = loot ~= "" and loot:split(",") or nil -- вещи мировых боссов
+				-- эволюционировал: на модели героя его маска. На скин игрока её не надеваем
+				if hero.evolve and p:GetAttribute("Evo") and p:GetAttribute("Costume") then
+					look.loot = look.loot or {}
+					table.insert(look.loot, hero.evolve.item)
+				end
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
@@ -533,7 +542,7 @@ local function stepPlayers(dt, cam)
 					-- модель собралась заново, а игрок всё ещё выбит
 					r.rig:show("down", math.max(1, downs[p.UserId] - os.clock()))
 				end
-				if p == player then
+				if p == player and (not hero.evolve or p:GetAttribute("Evo")) then
 					Fx.Scene.prepare(hero)
 				end
 				if not p:GetAttribute("Costume") then
@@ -1457,7 +1466,8 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 		end
 	end)
 end
-function on.dEnd(win, id, kind, n, extra)
+-- got: выпавшие вещи для эволюции, их показываем после героя
+function on.dEnd(win, id, kind, n, extra, got)
 	if win then
 		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +" .. math.floor(Balance.StarPower * 100 + 0.5) .. "%" or "Max stars! You got " .. fmt(n) .. " coins"
 		if extra then
@@ -1467,7 +1477,9 @@ function on.dEnd(win, id, kind, n, extra)
 			rigs[player].rig:show("win")
 		end
 		task.wait(1.6)
-		Ui.reveal(id, "HERO FREED!", sub, "AWESOME")
+		Ui.reveal(id, "HERO FREED!", sub, "AWESOME", got and #got > 0 and function()
+			Ui.treasure(got)
+		end or nil)
 	else
 		Ui.toast("Defeated! Level up and try again", "bad")
 	end
@@ -1542,6 +1554,9 @@ function on.foresee(info)
 end
 function on.willCd(id, cd, time)
 	Ui.willCd(id, cd, time)
+end
+function on.evolved(id)
+	Ui.evolve(id)
 end
 -- выпали сокровища
 function on.loot(list)

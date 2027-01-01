@@ -6,7 +6,7 @@ E.touch = process.env.TOUCH ~= nil
 local game = E.load("DigForHeroes.rbxl")
 if process.args[1] == "live" then
 	local V3, CF = E.env.Vector3, E.CF
-	E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Korrag", rolled = true, world = 2, unlocked = 2, best = { 0, 0, 0, 0, 0 }, cleared = 1, blocks = 0, heroes = { Korrag = { l = 40, s = 1, r = {} } } }
+	E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Korrag", rolled = true, world = 2, unlocked = 2, best = { 0, 0, 0, 0, 0 }, cleared = 1, blocks = 0, heroes = { Korrag = { l = 40, s = 1, r = {}, evo = true } } }
 	E.run(game.ServerScriptService.Server.Main); E.join()
 	for _ = 1, 40 do E.step(0.1) end
 	local C, bad = game.StarterPlayer.StarterPlayerScripts.Client, 0
