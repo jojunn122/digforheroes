@@ -33,9 +33,17 @@ function Kit.build(name, material, breathe)
 		local up = Vector3.new(i8(raw, n), i8(raw, n + 1), i8(raw, n + 2))
 		nor[i + 1] = up.Magnitude > 1 and up.Unit or Vector3.yAxis
 	end
+	-- цвета вершин на Neon в Studio могут не показаться. Поэтому основной цвет несёт сама деталь, а вершины только оттеняют его
+	local top = { 255, 255, 255 }
+	if material == Enum.Material.Neon then
+		top = { 1, 1, 1 }
+		for i = 0, nv * 3 - 1 do
+			top[i % 3 + 1] = math.max(top[i % 3 + 1], u8(raw, ac + i))
+		end
+	end
 	for i = 0, nv - 1 do
 		local c = ac + i * 3
-		hue[i + 1], alpha[i + 1] = Color3.fromRGB(u8(raw, c), u8(raw, c + 1), u8(raw, c + 2)), 1
+		hue[i + 1], alpha[i + 1] = Color3.new(u8(raw, c) / top[1], u8(raw, c + 1) / top[2], u8(raw, c + 2) / top[3]), 1
 	end
 	breathe()
 	local vid, nid, cid = em:BatchAdd(A.Vertex, pos), em:BatchAdd(A.Normal, nor), em:BatchAdd(A.Color, hue, alpha)
@@ -57,7 +65,7 @@ function Kit.build(name, material, breathe)
 		content, live = baked, false
 	end
 	local part = Kit.calm(AssetService:CreateMeshPartAsync(content, Kit.options()), material)
-	part.Name, part.Color, part.CFrame = name, Color3.new(1, 1, 1), CFrame.new(mid)
+	part.Name, part.Color, part.CFrame = name, Color3.fromRGB(top[1], top[2], top[3]), CFrame.new(mid)
 	if not live then
 		em:Destroy()
 	end

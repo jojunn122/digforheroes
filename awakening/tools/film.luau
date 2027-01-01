@@ -63,7 +63,7 @@ roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 	tris += m.nf; verts += #m.v; count += 1
 	table.insert(meshes, { m = m, mid = (lo + hi) / 2, size = hi - lo, baked = c.baked })
 	need((hi - lo).X <= 2048 and (hi - lo).Z <= 2048, "part too big")
-	local part = roblox.Instance.new("MeshPart"); part.Size = hi - lo; part:SetAttribute("Mesh", #meshes); part.HasSkinnedMesh = process.env.MANUAL == nil and #m.bones > 0
+	local part = roblox.Instance.new("MeshPart"); part.Size = hi - lo; m.part = part; part:SetAttribute("Mesh", #meshes); part.HasSkinnedMesh = process.env.MANUAL == nil and #m.bones > 0
 	return part
 end)
 roblox.implementProperty("Bone", "Transform", function(i) return trans[E.idOf(i)] or CF.new(0, 0, 0) end, function(i, v) trans[E.idOf(i)] = v end)
@@ -186,6 +186,7 @@ do -- сетки
 	for _, e in meshes do
 		local m, L = e.m, {}
 		local nv = #m.v
+		if process.env.FLATNEON and m.part and m.part.Material.Name == "Neon" then m.c = {} end
 		for _, q in { nv, m.nf, #m.bones, e.size.X, e.size.Y, e.size.Z } do table.insert(L, q) end
 		for i = 1, nv do local q = m.v[i] - e.mid; table.insert(L, q.X); table.insert(L, q.Y); table.insert(L, q.Z) end
 		for i = 1, nv do local q = m.n[m.vn[i] or 1]; table.insert(L, q.X); table.insert(L, q.Y); table.insert(L, q.Z) end
