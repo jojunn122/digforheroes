@@ -59,7 +59,7 @@ end
 E.sig = sig
 local function implSig(class, name) roblox.implementProperty(class, name, function(i) return sig(i, name) end) end
 for class, names in {
-	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped", "Stepped" },
+	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped", "Stepped", "PreRender" },
 	UserInputService = { "InputBegan", "InputChanged", "InputEnded", "TouchTapInWorld" }, TextBox = { "FocusLost" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
@@ -474,5 +474,6 @@ function E.step(dt)
 	if E.skinMoves and ch then E.pullBody(ch) end
 	sig(RS, "Heartbeat"):Fire(dt)
 	sig(RS, "RenderStepped"):Fire(dt)
+	sig(RS, "PreRender"):Fire(dt)
 end
 return E
