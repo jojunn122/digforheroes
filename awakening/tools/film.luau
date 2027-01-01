@@ -102,6 +102,8 @@ local function seq(k, t)
 	return k[#k].Value
 end
 
+roblox.implementMethod("RemoteEvent", "FireAllClients", function(i, ...) local a = table.pack(...); E.task.delay(0.05, function() E.sig(i, "OnClientEvent"):Fire(table.unpack(a, 1, a.n)) end) end)
+pcall(roblox.implementMethod, "Workspace", "GetServerTimeNow", function() return E.now + 1000 end)
 local started = os.clock()
 local game = E.load(process.args[1])
 local ws, Lt = game:GetService("Workspace"), game:GetService("Lighting")
@@ -148,11 +150,12 @@ E.env.CFrame = setmetatable({ identity = E.CF.new(0, 0, 0) }, { __index = functi
 E.join()
 task = E.task
 local main = game:GetService("StarterPlayer").StarterPlayerScripts.Main
+for _, o in game:GetService("ServerScriptService"):GetChildren() do if o.ClassName == "Script" then E.task.spawn(function() E.run(o) end) end end
 E.task.spawn(function() E.run(main) end)
 local wait_ = 0
 while not (ws:FindFirstChild("Stage") and ws.Stage:GetAttribute("Ready")) do E.step(1 / 60); wait_ += 1; if wait_ > 6000 or next(E.errors) then error("not ready") end end
 print(string.format("собрано за %.1f с: сеток %d, треугольников %d, вершин %d, живых EditableMesh %d", os.clock() - started, count, tris, verts, E.meshLive))
-gui = E.player.PlayerGui.Awakening
+gui = E.player.PlayerGui[process.env.GUI or "Awakening"]
 if gui:FindFirstChildOfClass("TextLabel") then for _, o in gui:GetChildren() do if o:IsA("TextLabel") then print("надпись:", o.Text) end end end
 cam = ws.CurrentCamera
 stage = ws.Stage
@@ -167,7 +170,7 @@ if process.env.TEST then
 	for _, fps in process.env.ONLY and { tonumber(process.env.ONLY) } or { 30, 60 } do
 		local before = E.meshLive
 		key("G"); local n = 0
-		repeat tick(1 / fps); n += 1 until gui.Go.Text == "AWAKEN" or n > fps * 12
+		repeat tick(1 / fps); n += 1 until gui.Go.Text == (process.env.GO or "AWAKEN") or n > fps * 12
 		check()
 		local parts = 0; for _, o in ws:GetDescendants() do parts += 1 end
 		print(string.format("FPS %d: сцена %.2f с, объектов после %d, живых сеток %d (+%d)", fps, n / fps, parts, E.meshLive, E.meshLive - before))
@@ -186,7 +189,7 @@ do -- сетки
 		for _, q in { nv, m.nf, #m.bones, e.size.X, e.size.Y, e.size.Z } do table.insert(L, q) end
 		for i = 1, nv do local q = m.v[i] - e.mid; table.insert(L, q.X); table.insert(L, q.Y); table.insert(L, q.Z) end
 		for i = 1, nv do local q = m.n[m.vn[i] or 1]; table.insert(L, q.X); table.insert(L, q.Y); table.insert(L, q.Z) end
-		for i = 1, nv do local q = m.c[m.vc[i] or 1]; table.insert(L, q.R); table.insert(L, q.G); table.insert(L, q.B) end
+		for i = 1, nv do local q = m.c[m.vc[i] or 1] or roblox.Color3.new(1, 1, 1); table.insert(L, q.R); table.insert(L, q.G); table.insert(L, q.B) end
 		for i = 1, m.nf do for k = 1, 3 do table.insert(L, m.f[i][k] - 1) end end
 		if #m.bones > 0 then
 			for i = 1, nv do local o, w = m.vb[i], m.vw[i]; for k = 1, 4 do table.insert(L, (o[k] or 1) - 1); table.insert(L, w[k] or 0) end end
@@ -270,7 +273,28 @@ local function record(t)
 	if frame % 40 == 0 then fs.writeFile(string.format("%s/f%04d", OUT, frame // 40), table.concat(chunks)); chunks = {} end
 end
 local times = process.env.TIMES and process.env.TIMES:split(",") or nil
-key("G")
+if process.env.CAST then -- удар в бою: игрок в точке CAST=x,z,куда смотрит (градусы), камера за спиной. Клавиша H, дальше решает сервер
+	local p = process.env.CAST:split(",")
+	local x, z, a = tonumber(p[1]), tonumber(p[2]), math.rad(tonumber(p[3]) or 0)
+	E.freeze = true
+	local wall = ws:FindFirstChild("Wall")
+	E.floorAt = function(q) if wall then local d = q - wall.CFrame.Position; if math.abs(d.X) < wall.Size.X / 2 and math.abs(d.Z) < wall.Size.Z / 2 and d.Y < wall.Size.Y / 2 then return q.Y end end; return 0 end
+	local body, root, human = roblox.Instance.new("Model"), roblox.Instance.new("Part"), roblox.Instance.new("Humanoid")
+	root.Name, root.Size, root.CFrame = "HumanoidRootPart", V3.new(2, 2, 1), CF.new(x, 3, z) * CF.Angles(0, a, 0)
+	human.Health = 100
+	root.Parent, human.Parent, body.Parent = body, body, ws
+	E.player.Character = body
+	local old = tick
+	function tick(dt)
+		local far = process.env.BACK and tonumber(process.env.BACK) or 17
+		cam.CFrame = CF.lookAt((CF.new(x, 0, z) * CF.Angles(0, a, 0) * CF.new(far * (process.env.SIDE and 1.1 or 0), 8, far * (process.env.SIDE and 0.1 or 0.9) + (root.CFrame.Position - V3.new(x, 3, z)).Magnitude * -1)).Position, (CF.new(x, 0, z) * CF.Angles(0, a, 0) * CF.new(0, 3.5, -5 - (root.CFrame.Position - V3.new(x, 3, z)).Magnitude)).Position)
+		cam.FieldOfView = 70
+		old(dt)
+	end
+	tick(0.01)
+	E.castRoot = root
+end
+key(process.env.CAST and "H" or "G")
 local t, k = 0, 1
 if times then FPS = num("FPS", 30) end
 while t < T1 - 1e-6 do
@@ -285,4 +309,8 @@ while t < T1 - 1e-6 do
 end
 fs.writeFile(string.format("%s/f%04d", OUT, frame // 40 + 1), table.concat(chunks))
 check()
+if E.castRoot then
+	print("герой прошёл", (E.castRoot.CFrame.Position - V3.new(tonumber(process.env.CAST:split(",")[1]), 3, tonumber(process.env.CAST:split(",")[2]))).Magnitude, "закреплён", E.castRoot.Anchored)
+	for _, d in ws.Dummies:GetChildren() do print(d.Name, d.CFrame.Position, d:GetAttribute("Health")) end
+end
 print(string.format("кадров %d, на пике деталей %d, частиц %d, ламп %d, время %.0f с", frame, peak[1], peak[2], peak[3], os.clock() - started))
