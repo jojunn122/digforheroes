@@ -118,6 +118,7 @@ function Colossus.cast(wb, s, target, tele)
 		end
 		return burn + 0.2
 	elseif id == "hail" then
+		wb:stroll(tele + s.n * s.step) -- плюётся на ходу
 		local list = wb:targets()
 		for k = 1, s.n do
 			wb:later((k - 1) * s.step, function()

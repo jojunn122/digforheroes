@@ -528,6 +528,22 @@ function WB:slide(to, wait, time)
 	end)
 end
 
+-- БРОДИТ (def.prowl): между ударами не стоит. Издали идёт к игроку, вблизи медленно обходит его то в одну сторону, то в другую, у самых ног отступает.
+-- Тяжёлый: разгоняется и тормозит не сразу
+function WB:prowl(step, dir, bd, speed)
+	local m, near = self.boss, self.def.near or 16
+	local to = math.clamp((bd - near - 3) / 8, -0.6, 1)
+	local round = math.clamp(math.sin(self.time * 0.42) * 2.2, -1, 1) * (1 - math.max(0, to))
+	local want = dir * to + Vector3.new(-dir.Z, 0, dir.X) * round
+	want = (want.Magnitude > 1 and want.Unit or want) * speed * (bd > B.Chase.from + 8 and B.Chase.k or 1)
+	m.going = (m.going or Vector3.zero):Lerp(want, 1 - math.exp(-2.4 * step))
+	m.pos = self:onPlaza(m.pos + m.going * step)
+end
+-- столько секунд ходит, не прерывая удара
+function WB:stroll(time)
+	self.boss.strollTill = self.time + time
+end
+
 -- только те, кто на ногах: лежащих босс не добивает
 function WB:targets()
 	local list = {}
@@ -692,7 +708,7 @@ function WB:dream(q)
 		rng = Random.new(q.seed),
 		boss = setmetatable({}, { __index = self.boss }),
 		hooks = setmetatable({ push = none, send = none }, { __index = self.hooks }),
-		sendAll = none, spawnMob = none, shield = none, slide = none,
+		sendAll = none, spawnMob = none, shield = none, slide = none, stroll = none,
 		later = function(_, t, fn)
 			wait += t
 			fn()
@@ -913,12 +929,18 @@ function WB:step(dt)
 			end
 			if not m.busy or self.time >= m.busy then
 				m.busy = nil
-				if bd > near then
+				if self.def.prowl then
+					self:prowl(step, mob.dir, bd, speed)
+				elseif bd > near then
 					m.pos = self:onPlaza(m.pos + mob.dir * math.min(speed * (bd > B.Chase.from and B.Chase.k or 1) * step, bd - near))
 				end
 				if m.cd <= 0 then
 					self:think()
 				end
+			elseif self.time < (m.strollTill or 0) and not m.slide then
+				self:prowl(step, mob.dir, bd, speed * 0.6)
+			else
+				m.going = nil
 			end
 			if math.max(m.cd, (self.guardTill or 0) - self.time) <= Balance.Wills.seer.look and not self.plan and #self.coming == 0 then
 				self:choose()

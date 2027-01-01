@@ -465,7 +465,7 @@ B.WBBosses = {
 		id = "colossus", kind = "colossus", world = 2, center = Vector3.new(3000, 1000, 2600), name = "Morthul, the Pale Colossus", short = "Pale Colossus", scale = 10, speed = 9, skills = B.ColossusSkills, hp = 0.95, element = "Fire",
 		phases = { "I  THE EARTH TREMBLES", "II  THE RED MOUTH", "III  THE BURIAL" }, rageText = "NOTHING REMAINS",
 		colors = { { "FF3A46", "FFF1E8" }, { "FF1E36", "FFD9D2" }, { "E00A2E", "FFC8C8" }, { "FF0A1E", "FFFFFF" } },
-		guard = 2.8, push = 75, open = { "stomp", "cero", "crush" }, every = 5, leap = "stomp", near = 24, -- open: первый удар каждой фазы, near: ближе не подходит
+		guard = 2.8, push = 75, open = { "stomp", "cero", "crush" }, every = 5, leap = "stomp", near = 24, prowl = true, -- open: первый удар каждой фазы, near: ближе не подходит, prowl: между ударами всё время ходит
 		ult = "abyss", ultEvery = 6, intro = 7.4, out = 9.5,
 	},
 }

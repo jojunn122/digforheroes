@@ -1279,9 +1279,16 @@ elseif WHAT == "boss" then
 			if walked >= q[1] and n and walked < n[1] then me = base + q[2]:Lerp(n[2], (walked - q[1]) / (n[1] - q[1])) end
 		end
 		local to = V3.new(wb.boss.pos.X, base.Y, wb.boss.pos.Z)
+		local stood = m.pos
 		m.pos = m.pos:Lerp(to, 1 - math.exp(-12 / 60))
+		if PALE then speed = (m.pos - stood).Magnitude * 60 end
 		local way = V3.new(me.X - m.pos.X, 0, me.Z - m.pos.Z)
-		if way.Magnitude > 1 then m.face = way.Unit end -- упал прямо на игрока: смотрит куда смотрел
+		if PALE then
+			-- как в игре: поворачивается медленно, смотрит на игрока, в стойке бродит (BARE=1 не мешает, STILL=1 стоит)
+			rig.eye = me + V3.new(0, 3, 0)
+			if skill == "stand" and not process.env.STILL then wb:prowl(1 / 60, way.Unit, way.Magnitude, DEF.speed) end
+			if way.Magnitude > 1 then m.face = m.face:Lerp(way.Unit, 1 - math.exp(-2.2 / 60)).Unit end
+		elseif way.Magnitude > 1 then m.face = way.Unit end -- упал прямо на игрока: смотрит куда смотрел
 		feet = CF.lookAt(m.pos, m.pos + m.face)
 		local e, l = me + V3.new(5, 11, 25), m.pos:Lerp(me, 0.35) + V3.new(0, 15, 0)
 		local free = EYE and EYE:find(",") and EYE:split(",") -- EYE=x,y,z,x,y,z: откуда и куда смотреть, от середины арены

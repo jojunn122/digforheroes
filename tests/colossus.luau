@@ -295,6 +295,26 @@ elseif MODE == "server" then
 		end
 	end
 	check("every strike can be walked away from" .. (#dream > 0 and ": NOT " .. table.concat(dream, ", ") or ""), #dream == 0)
+	-- между ударами не стоит: издали подходит, вблизи кружит, у самых ног отступает, с площади не уходит
+	do
+		local me = { at = base + V3.new(0, 3, 60) }
+		local wb = fight(me, function() end)
+		local m, slow, out, near, way = wb.boss, 0, 0, 1e9, 0
+		for i = 1, 600 do
+			if i == 400 then me.at = m.pos + V3.new(6, 3, 0) end -- подбежал к ногам
+			wb.time += 0.1
+			local d = (me.at - m.pos) * V3.new(1, 0, 1)
+			local was = m.pos
+			wb:prowl(0.1, d.Unit, d.Magnitude, wb.def.speed)
+			local went = (m.pos - was).Magnitude
+			way += went
+			if i > 20 and went < 0.05 then slow += 1 end
+			if (m.pos - base).Magnitude > B.WB.Plaza then out += 1 end
+			if i < 400 then near = math.min(near, d.Magnitude) end
+		end
+		local last = ((me.at - m.pos) * V3.new(1, 0, 1)).Magnitude
+		check(string.format("keeps walking: %.0f studs in 60 s, stood still %.1f s, not closer than %.0f, backed off to %.0f", way, slow / 10, near, last), way > 200 and slow < 90 and near > wb.def.near - 8 and last > 16 and out == 0)
+	end
 elseif MODE == "arena" then
 	local ws = game:GetService("Workspace")
 	E.join()

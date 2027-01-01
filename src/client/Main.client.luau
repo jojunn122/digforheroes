@@ -1058,7 +1058,7 @@ local function stepMobs(dt)
 			if held then
 				-- King's Will: замер, за игроком не поворачивается
 			elseif m.lock and os.clock() < m.lock.till then
-				m.face = m.face:Lerp(m.lock.face, 1 - math.exp(-dt * 16)) -- уже прицелился: за игроком не поворачивается
+				m.face = m.face:Lerp(m.lock.face, 1 - math.exp(-dt * (m.kind == "colossus" and 5 or 16))) -- уже прицелился: за игроком не поворачивается
 			elseif foe and foe.turn then
 				-- щитоносец разворачивается медленно, как на сервере: его щит можно обойти
 				local u = m.face.Unit
@@ -1067,7 +1067,9 @@ local function stepMobs(dt)
 					m.face = CFrame.Angles(0, math.clamp(math.atan2(u:Cross(d.Unit).Y, u:Dot(d.Unit)), -turn, turn), 0) * u
 				end
 			elseif d.Magnitude > 0.5 then
-				local f = m.face:Lerp(d.Unit, 1 - math.exp(-dt * 9))
+				-- великан разворачивается медленно, переступая
+				local f = m.face:Lerp(d.Unit, 1 - math.exp(-dt * (m.kind == "colossus" and 2.2 or 9)))
+				m.rig.eye = m.kind == "colossus" and root.Position or nil -- провожает игрока головой
 				m.face = f.Magnitude > 0.01 and f or d.Unit
 			end
 		end

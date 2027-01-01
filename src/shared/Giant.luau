@@ -115,6 +115,14 @@ return function(Rig, B, _, ss)
 			{ 30, "flow", { lean = 0, cb = 0, hd = 0.3, y = -12.8, rx = 1.0, ry = 8.6, rz = -0.6, lx = -1.0, ly = 8.6, lz = -0.6, jw = 0.4, cr = 0.9, cl = 0.9 } },
 		},
 	}
+	-- привычки, секунды: наклонился и разглядывает, перебирает когтями у лица, схватился за дыру, потянулся, вслушивается в песок
+	local HABITS = {
+		{ { 0.9, "flow", { lean = 0.34, cb = 0.34, hd = -0.05, ht = 0.3, rx = 1.5, ry = 2.5, rz = -1.0, lx = -1.5, ly = 2.6, lz = -0.9, jw = 0.5, cr = 0.1, cl = 0.5 } }, { 1.8, "flow", { lean = 0.4, cb = 0.38, hd = 0, ht = -0.28, rx = 1.6, ry = 2.4, rz = -1.2, lx = -1.5, ly = 2.5, lz = -1.0, jw = 0.7, cr = 0.6, cl = 0.1 } } },
+		{ { 0.8, "flow", { lean = 0.08, tw = 0.14, hd = -0.15, ht = 0.14, rx = 1.05, ry = 5.3, rz = -1.9, cr = 0, jw = 0.3 } }, { 1.3, "flow", { lean = 0.1, tw = 0.16, hd = -0.18, ht = 0.18, rx = 1.0, ry = 5.5, rz = -2.0, cr = 1, jw = 0.4 } }, { 1.8, "flow", { lean = 0.08, tw = 0.14, hd = -0.15, ht = 0.1, rx = 1.05, ry = 5.4, rz = -1.95, cr = 0, jw = 0.3 } }, { 2.3, "flow", { lean = 0.1, tw = 0.1, rx = 1.0, ry = 5.2, rz = -1.8, cr = 1, jw = 0.5 } } },
+		{ { 0.7, "flow", { lean = 0.3, cb = 0.26, hd = -0.3, y = -0.12, rx = 0.55, ry = 4.3, rz = -1.35, cr = 0.5, jw = 0.1 } }, { 1.1, "flow", { lean = 0.36, cb = 0.32, hd = -0.35, ht = 0.16, y = -0.18, rx = 0.5, ry = 4.35, rz = -1.3, cr = 0.9, jw = 0 } }, { 1.8, "flow", { lean = 0.02, cb = 0, hd = 0.14, rx = 1.7, ry = 3.4, rz = -0.8, cr = 0, jw = 0.8 } } },
+		{ { 0.9, "flow", { lean = -0.16, cb = -0.16, hd = 0.3, ht = 0.2, rx = 2.1, ry = 3.9, rz = 0.3, lx = -2.1, ly = 3.9, lz = 0.3, cr = 0, cl = 0, jw = 0.7 } }, { 1.7, "flow", { lean = -0.12, cb = -0.12, hd = 0.24, ht = -0.26, rx = 2.0, ry = 3.6, rz = 0.3, lx = -2.1, ly = 4.1, lz = 0.2, cr = 0.5, cl = 0.3, jw = 0.5 } } },
+	}
+	local MIRROR = { rx = { "lx", -1 }, lx = { "rx", -1 }, ry = { "ly", 1 }, ly = { "ry", 1 }, rz = { "lz", 1 }, lz = { "rz", 1 }, cr = { "cl", 1 }, cl = { "cr", 1 }, tw = { "tw", -1 }, ht = { "ht", -1 }, ct = { "ct", -1 }, roll = { "roll", -1 } }
 	Rig.GiantActs = ACTS -- имена поз: тест проверяет каждую
 	-- оглушён: сгорбился, голова ходит
 	local DAZE = { lean = 0.5, cb = 0.45, hd = -0.4, rx = 1.5, ry = 2.5, rz = -1.5, lx = -1.5, ly = 2.5, lz = -1.5, jw = 0.5 }
@@ -226,24 +234,36 @@ return function(Rig, B, _, ss)
 		dt = min(dt, 0.1)
 		local br, step = sin(ph * 0.35), sin(ph * 0.42)
 		local P = table.clone(REST)
+		-- куда идёт (вбок, вперёд) в своих осях и как быстро поворачивается: на повороте тоже переступает
+		local at, look = feet.Position, feet.LookVector
+		local go = self.feetWas and dt > 0 and feet:VectorToObjectSpace(at - self.feetWas) / (dt * s) or Vector3.zero
+		local spin = self.lookWas and dt > 0 and clamp(self.lookWas:Cross(look).Y / dt, -2, 2) or 0
+		self.feetWas, self.lookWas = at, look
+		go = go.Magnitude > 6 and go.Unit * 6 or go
+		self.spin = (self.spin or 0) + (spin - (self.spin or 0)) * min(1, dt * 5)
+		local flat = V(go.X, 0, go.Z)
+		self.way = (self.way or V(0, 0, -1)):Lerp(flat.Magnitude > 0.1 and flat.Unit or V(0, 0, -1), min(1, dt * 4))
+		w = max(w, min(0.75, abs(self.spin) * 1.4))
 		-- дышит всем телом, вес медленно переходит с ноги на ногу, на ходу переваливается и проседает на каждом шаге
 		local idle = 1 - w
 		P.lean += 0.022 * br + 0.06 * w
 		P.cb += 0.03 * sin(ph * 0.35 - 0.7)
-		P.x += 0.07 * sin(ph * 0.16) * idle + 0.1 * step * w
-		P.y -= 0.03 * (1 + br) * idle + (0.1 + 0.1 * cos(ph * 0.84)) * w
-		P.tw += 0.05 * sin(ph * 0.16 + 0.6) * idle + 0.13 * step * w
-		P.ct -= 0.04 * sin(ph * 0.16 + 0.2) * idle + 0.1 * step * w
-		P.roll += 0.02 * sin(ph * 0.16) * idle + 0.055 * step * w
-		P.hy += 0.16 * sin(ph * 0.13) * idle - 0.05 * step * w
-		P.ht += 0.06 * sin(ph * 0.23)
+		P.x += 0.2 * sin(ph * 0.28) * idle + 0.16 * step * w
+		P.y -= (0.04 * (1 + br) + 0.06 * abs(sin(ph * 0.28))) * idle + (0.1 + 0.1 * cos(ph * 0.84)) * w
+		P.tw += 0.13 * sin(ph * 0.28 + 0.6) * idle + 0.17 * step * w + 0.12 * self.spin
+		P.ct -= 0.09 * sin(ph * 0.28 + 0.1) * idle + 0.14 * step * w
+		P.roll += 0.05 * sin(ph * 0.28) * idle + 0.075 * step * w - 0.05 * clamp(go.X, -1, 1)
+		P.hy += 0.2 * sin(ph * 0.19) * idle - 0.05 * step * w + 0.25 * self.spin
+		P.ht += 0.1 * sin(ph * 0.31)
 		P.jw += 0.07 * sin(ph * 0.35 - 0.4)
-		P.ry += 0.1 * sin(ph * 0.35 - 0.3) - 0.14 * step * w
-		P.ly += 0.1 * sin(ph * 0.35 - 0.8) + 0.14 * step * w
-		P.rz += 0.06 * sin(ph * 0.2) + 0.55 * step * w
-		P.lz += 0.06 * sin(ph * 0.2 + 2) - 0.55 * step * w
-		P.cr += 0.16 * sin(ph * 0.27)
-		P.cl += 0.16 * sin(ph * 0.24 + 1.7)
+		P.ry += 0.16 * sin(ph * 0.35 - 0.3) - 0.2 * step * w
+		P.ly += 0.16 * sin(ph * 0.35 - 0.8) + 0.2 * step * w
+		P.rx += 0.18 * (0.5 + 0.5 * sin(ph * 0.28 - 0.9)) * idle
+		P.lx -= 0.18 * (0.5 - 0.5 * sin(ph * 0.28 - 0.9)) * idle
+		P.rz += 0.24 * sin(ph * 0.28 - 0.6) * idle + 0.75 * step * w
+		P.lz -= 0.24 * sin(ph * 0.28 - 0.6) * idle + 0.75 * step * w
+		P.cr += 0.28 * sin(ph * 0.37)
+		P.cl += 0.28 * sin(ph * 0.33 + 1.7)
 		-- раз в несколько секунд шея хрустит: голова рывком к плечу и медленно обратно
 		self.twitchIn -= dt
 		if self.twitchIn < 0 then
@@ -254,6 +274,37 @@ return function(Rig, B, _, ss)
 		P.ht += self.twitch.x * idle
 
 		local on, side = self.actOn, 1
+		-- ПРИВЫЧКИ: пока не бьёт, каждые пару секунд что-то делает. Смотрит на игрока всё время
+		if self.eye and not on and not die then
+			self.gaze = self.eye
+			P.gz = 0.55
+		end
+		if on or die or self.dazeT then
+			self.habit, self.habitIn = nil, 1
+		elseif self.habit then
+			local q = self.habit
+			q.t += dt
+			local Q, k, over = sample(q.list, q.t, 1, 0, REST, 0.9)
+			k *= ss(0, 0.5, q.t)
+			for f, v in Q do
+				local to = f == "gz" and P.gz or v
+				if q.side < 0 then
+					-- то же другой рукой
+					local m = MIRROR[f]
+					to = m and Q[m[1]] * m[2] or to
+				end
+				P[f] += (to - REST[f]) * (f == "gz" and 0 or k)
+			end
+			if over then
+				self.habit, self.habitIn = nil, 0.7
+			end
+		else
+			self.habitIn = (self.habitIn or 1) - dt
+			if self.habitIn < 0 then
+				self.habitN = (self.habitN or 0) + 1
+				self.habit = { t = 0, list = HABITS[(self.habitN - 1) % #HABITS + 1], side = self.habitN % 3 == 0 and -1 or 1 }
+			end
+		end
 		if on then
 			if not on.from then
 				-- новая поза начинается с того, как он стоял, а не со стойки. Удар другой ногой: прошлая поза зеркально
@@ -289,6 +340,13 @@ return function(Rig, B, _, ss)
 			if self.dazeT > self.dazeW then
 				self.dazeT = nil
 			end
+		end
+		-- и посреди удара тело дышит и ходит: мёртвых остановок нет
+		if on then
+			P.lean += 0.025 * sin(ph * 0.9)
+			P.tw += 0.03 * sin(ph * 0.7)
+			P.ht += 0.05 * sin(ph * 0.8 + 1)
+			P.roll += 0.015 * sin(ph * 0.6)
 		end
 		P.cb -= 0.06 * hurt
 		P.hd += 0.12 * hurt
@@ -326,10 +384,6 @@ return function(Rig, B, _, ss)
 			P.tw, P.ct, P.roll, P.hy, P.ht, P.x, P.pr, P.pl, P.cr, P.cl = -P.tw, -P.ct, -P.roll, -P.hy, -P.ht, -P.x, P.pl, P.pr, P.cl, P.cr
 		end
 		-- ИНЕРЦИЯ: насколько быстро он едет и как быстро меняется поза. Звено получает толчок против движения, дальше его возвращает пружина
-		local at = feet.Position
-		local go = self.feetWas and dt > 0 and feet:VectorToObjectSpace(at - self.feetWas) / (dt * s) or Vector3.zero
-		self.feetWas = at
-		go = go.Magnitude > 6 and go.Unit * 6 or go
 		local bend = { p = P.lean + P.cb - 0.5 * P.z + 0.16 * go.Z, r = P.roll + 0.5 * P.x - 0.1 * go.X, y = P.tw + P.ct }
 		local past, rate = self.bend or bend, {}
 		for c, v in bend do
@@ -351,6 +405,7 @@ return function(Rig, B, _, ss)
 			o.x = clamp(o.x, -0.6, 0.6)
 		end
 
+		self.gust = max(self.gust or 0, 0.16 + 0.08 * sin(ph * 0.21)) -- ветер пустыни: плащ и шлейф никогда не висят мёртво
 		local root = feet * CF(P.x * s * 0.4, (P.y + clamp(self.sink.x, -0.5, 0.05)) * s, P.z * s) * ANG(0, 0, P.roll * 0.55)
 		J.root, J.skirt = root, root
 		-- подол чуть закручивается вслед за поясом, дальше каждое звено добавляет свою долю
@@ -402,8 +457,10 @@ return function(Rig, B, _, ss)
 			local a = ph * 0.42 + (x > 0 and 0 or PI)
 			local rise = max(0, cos(a)) * w
 			local fy = P.fy * mine + 0.5 * rise ^ 1.5
-			local fz = P.fz * mine - (0.4 * sin(a) + 0.1) * w
-			local sole = hem * CF(x * 0.46 * s, max(0, fy) * s, fz * s) * ANG(P.fp * mine + 0.3 * rise * sin(a + 0.8), 0, 0)
+			-- ступня идёт туда, куда идёт он: вперёд, назад или вбок
+			local swing = 0.6 * sin(a) * w
+			local fz = P.fz * mine + swing * self.way.Z - 0.1 * w
+			local sole = hem * CF((x * 0.46 + 0.5 * swing * self.way.X) * s, max(0, fy) * s, fz * s) * ANG(P.fp * mine + 0.3 * rise * sin(a + 0.8), 0, 0)
 			J["foot" .. k] = sole
 			J["toe" .. k] = sole * CF(0, 0.15 * s, -1.05 * s) * ANG(-0.35 * clamp(fy * 0.4, 0, 1) + 0.25 * rise, 0, 0)
 			local ankle = sole * V(0, 0.5 * s, 0.05 * s)
