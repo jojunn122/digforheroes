@@ -31,6 +31,7 @@ local function tick(dt)
 	Fx.step(dt)
 	E.stepTweens()
 end
+local soft = false -- был ли мягкий дым
 -- один удар; что было видно за всё время и что осталось в конце
 local function cast(scale, i)
 	i = i or 1
@@ -54,6 +55,7 @@ local function cast(scale, i)
 			end
 			local n = id and string.match(tostring(id), "^rbxassetid://(%d)$")
 			if n then now[n] = true; seen[n] = true end
+			if id and string.find(tostring(id), "smoke_main", 1, true) then soft = true end
 		end
 		local vis = 0
 		for _, p in game.Workspace.Fx:GetChildren() do if p.Transparency < 0.98 then vis += 1 end end
@@ -87,11 +89,13 @@ check("all ids: ready", Tex.ready())
 check("new pictures are asked by name", not Tex.ready({ "slash" }) and not Tex.ready({ "flame", "slash" }) and Tex.ready({ "flame", "smoke" }))
 for i = 2, 3 do
 	local seen, _, left, vis = cast(1, i)
-	check("skill " .. i .. " with pictures: shown and gone", count(seen) >= 5 and count(left) == 0 and vis == 0)
+	check("skill " .. i .. " with pictures: shown and gone", count(seen) >= 4 and not seen["3"] and count(left) == 0 and vis == 0)
 end
 for _, scale in { 1, 2 } do
+	soft = false
 	local seen, most, left, vis = cast(scale)
-	check("scale " .. scale .. ": all 6 pictures shown", count(seen) == 6)
+	-- дым берёт мягкую картинку Roblox, а не наш лист с шарами (номер 3)
+	check("scale " .. scale .. ": all 5 pictures and soft smoke shown, no round puffs", count(seen) == 5 and not seen["3"] and soft)
 	check("scale " .. scale .. ": pictures and parts gone", count(left) == 0 and vis == 0)
 	print("most visible parts", most, "old effect", old)
 end
