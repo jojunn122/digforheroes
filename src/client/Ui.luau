@@ -1119,7 +1119,7 @@ end
 
 -- МАСТЕР ЧЕРНИЛ: палитра обводки Iron Will. Слева чёрный кулак с выбранной обводкой, в середине квадрат (вправо сочнее,
 -- вниз темнее) и полоса оттенков, справа готовые краски. Цвет хранит и проверяет сервер (willColor)
-local kBody = panel("ink", "INK MASTER", hex("8A4BE0"), "ink", "Paint the glow of your Iron Will")
+local kBody = panel("ink", "INK MASTER", hex("8A4BE0"), "ink", "Pick the glow of your power")
 local iBody = make("Frame", { Parent = kBody, Position = off(43, 0), Size = off(828, 436), BackgroundTransparency = 1 }, { make("UIScale", { Scale = 1.18 }) })
 local ink = { h = 0, s = 1, v = 1 }
 local inkSig
