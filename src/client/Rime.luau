@@ -21,9 +21,16 @@ return function(Fx, lib)
 	local rng = Random.new()
 	local casts = {}
 
-	-- без Mesh API у форм нет своей краски: красим бруски сами
+	-- КРАСКА. У форм свои цвета в вершинах, но на Neon Roblox может их не показать, и белая деталь залила бы экран белым (слова владельца,
+	-- 2027-01-01: «в игре выглядит плохо»). Поэтому краска самой детали всегда голубая. Без Mesh API красим бруски сами
+	local TINT = hex("74C0FF")
 	local function ice()
-		return Forms.solid("rimegem1") and WHITE or COLD
+		return Forms.solid("rimegem1") and TINT or COLD
+	end
+	-- осколки и лёд на полу: светятся, но густо-синие, поэтому остаются синими в любом случае
+	local SHARD, FLOOR = hex("4FA2FF"), hex("539FF5")
+	local function chip()
+		return Forms.solid("rimegem1") and SHARD or COLD, NEON
 	end
 	local function few(n)
 		return LOW and math.ceil(n * 0.45) or n
@@ -71,7 +78,7 @@ return function(Fx, lib)
 	-- ЗВЕЗДА: острые клинья во все стороны из белой середины. p: место или функция
 	local function star(p, size, life, o)
 		o = o or {}
-		local a, b = hold("rimestar1", ice(), NEON), not LOW and hold("rimestar1", WHITE, NEON) or nil
+		local a, b = hold("rimestar1", ice(), NEON), not LOW and hold("rimestar1", PALE, NEON) or nil
 		local glow = Light.board("glow", { bright = 1.6, z = 0.5 })
 		local r1, r2 = ANG(0, rng:NextNumber(0, 6), 0), ANG(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4))
 		Forms.act(life, { a, glow, b }, function(_, k) -- b на телефоне нет: пустое место в списке только последним, иначе остальное не уберётся
@@ -79,7 +86,7 @@ return function(Fx, lib)
 			if not at then
 				return true
 			end
-			local s = math.min(size, (eye() - at).Magnitude * 0.6)
+			local s = math.min(size * 0.62, (eye() - at).Magnitude * 0.45) -- небольшая: главный тут лёд, а не вспышка
 			local far, thin = s * (0.55 + 0.45 * out3(k * 5)) * (1 + 0.15 * k), (1 - ss(0.12, 1, k)) ^ 1.4
 			-- клинья не гаснут, а истончаются: тело сжимается, кончики ещё в пути
 			Forms.put(a, CF(at) * r1, V(far, far, far) * (0.35 + 0.65 * thin))
@@ -136,7 +143,7 @@ return function(Fx, lib)
 		local fn = typeof(g) == "function" and g
 		local base = not fn and lie(g, life + (o.wait or 0) + 0.1)
 		local b = Light.card("soft_glow")
-		local a = Forms.solid("rimefloor1") and hold("rimefloor1", WHITE, NEON, 1) or Light.card("frost")
+		local a = Forms.solid("rimefloor1") and hold("rimefloor1", FLOOR, NEON, 1) or Light.card("frost")
 		local turn = rng:NextNumber(0, TAU)
 		Forms.act(life, { a, b }, function(t, k)
 			local go = out3(t / (o.run or 0.35))
@@ -227,7 +234,8 @@ return function(Fx, lib)
 	-- ОСКОЛКИ льда из точки. n, speed, size, o: way (куда в основном), up, life, floor
 	local function shards(p, n, speed, size, o)
 		o = o or {}
-		local tint, lens = ice(), flatDir(eye() - p)
+		local lens = flatDir(eye() - p)
+		local skin_, mat_ = chip()
 		for i = 1, n do
 			local d = rng:NextUnitVector() + (o.way or Vector3.zero) + UP * (o.up or 0.5)
 			local toward = d:Dot(lens)
@@ -235,7 +243,7 @@ return function(Fx, lib)
 				d -= lens * toward * 1.4 -- на камеру не летит
 			end
 			local z = size * rng:NextNumber(0.45, 1.35)
-			Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p + rng:NextUnitVector() * (o.r or 0.6), d * speed * rng:NextNumber(0.6, 1.2), V(z, z * rng:NextNumber(0.8, 1.6), z), tint, { mat = NEON, g = o.g or 62, life = (o.life or 0.95) * rng:NextNumber(0.75, 1.25), spin = 11, floor = o.floor, drag = 0.5 })
+			Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p + rng:NextUnitVector() * (o.r or 0.6), d * speed * rng:NextNumber(0.6, 1.2), V(z, z * rng:NextNumber(0.8, 1.6), z), skin_, { mat = mat_, g = o.g or 62, life = (o.life or 0.95) * rng:NextNumber(0.75, 1.25), spin = 11, floor = o.floor, drag = 0.5 })
 		end
 	end
 	-- СНЕГ: снежинки кружат вокруг c(). r, high: где идёт, n: сколько, pace(t): скорость падения, 0 значит застыли
@@ -276,8 +284,10 @@ return function(Fx, lib)
 		local x = y:Cross(V(-out.Z, 0.01, out.X)).Unit
 		local turn = ANG(0, rng:NextNumber(0, TAU), 0)
 		local wide = tall * (o.wide or 1)
-		local h, glow = hold(name, ice(), NEON, 0.04), not LOW and Light.board("glow", { bright = 1.1 }) or nil
-		local white = Forms.solid(name) and hold(name .. "w", WHITE, NEON, 1) or nil
+		-- тело гладкое: на нём грани видны от света и цвета вершин видны точно. Светится оболочка поверх него
+		local real = Forms.solid(name)
+		local h, glow = hold(name, real and WHITE or COLD, real and SMOOTH or NEON, 0), not LOW and Light.board("glow", { bright = 1.1 }) or nil
+		local white = real and hold(name .. "w", hex("58B4FF"), NEON, 1) or nil
 		local base = lie(p, wait + stand + 0.15)
 		local shake = rng:NextNumber(0, 6)
 		local function cf0()
@@ -298,7 +308,7 @@ return function(Fx, lib)
 			Forms.put(h, cf, size)
 			if white then
 				Forms.put(white, cf, size * 1.02)
-				Forms.fade(white, 1 - 0.9 * hot)
+				Forms.fade(white, 0.62 - 0.3 * hot)
 			end
 			if glow then
 				Light.show(glow, base.p + y * tall * 0.4, tall * 1.5, COLD, 0.72 - 0.3 * hot)
@@ -311,7 +321,7 @@ return function(Fx, lib)
 		end
 		-- РАСКОЛ: глыба распалась на куски во всю свою толщину, они на миг зависли на местах и только потом разлетаются
 		when(wait + stand, function()
-			local tint = ice()
+			local skin_, mat_ = chip()
 			local n = few(o.shards or 3)
 			local fat = wide * 0.17
 			for i = 1, n do
@@ -320,10 +330,10 @@ return function(Fx, lib)
 				local p = base.p + y * tall * u + rng:NextUnitVector() * thick * 0.45
 				local size = V(thick * 2.1, math.max(thick * 1.3, tall / n * 0.62), thick * 2.6) * rng:NextNumber(0.85, 1.15)
 				local v = (out * rng:NextNumber(0.5, 1.2) * (1 - 1.6 * near) + UP * rng:NextNumber(0.35, 1) + rng:NextUnitVector() * 0.6) * (o.speed or 26)
-				Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p, v, size, tint, { mat = NEON, g = 60, hang = tall > 16 and 0.05 or 0.09, life = rng:NextNumber(0.75, 1.15), spin = 6, floor = base.p.Y + 0.2, cf = cf0() * ANG(rng:NextNumber(-0.3, 0.3), i * 2, rng:NextNumber(-0.3, 0.3)) })
+				Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p, v, size, skin_, { mat = mat_, g = 60, hang = tall > 16 and 0.05 or 0.09, life = rng:NextNumber(0.75, 1.15), spin = 6, floor = base.p.Y + 0.2, cf = cf0() * ANG(rng:NextNumber(-0.3, 0.3), i * 2, rng:NextNumber(-0.3, 0.3)) })
 				if not LOW and near < 0.5 then -- и мелкая крошка между ними
 					local z = thick * rng:NextNumber(0.5, 0.9)
-					Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p, v * 1.3 + rng:NextUnitVector() * 10, V(z, z * 1.8, z), tint, { mat = NEON, g = 50, hang = 0.04, life = rng:NextNumber(0.5, 0.9), spin = 14, floor = base.p.Y + 0.2 })
+					Forms.fling("rimeshard" .. rng:NextInteger(1, 3), p, v * 1.3 + rng:NextUnitVector() * 10, V(z, z * 1.8, z), skin_, { mat = mat_, g = 50, hang = 0.04, life = rng:NextNumber(0.5, 0.9), spin = 14, floor = base.p.Y + 0.2 })
 				end
 			end
 			if not LOW then
@@ -556,14 +566,15 @@ return function(Fx, lib)
 				g = p
 			end
 			local body = steep and under(rig, g) or nil
-			local stand = 0.6
+			local stand = 0.95 -- купол успевают рассмотреть
 			star(g + V(0, 2, 0), W * 1.7, 0.42)
 			Light.flare(g + V(0, 3, 0), 16, COLD, 0.4)
 			local base = lie(g, 2)
 			local function here()
 				return body and body() or near and base.p or g
 			end
-			local glass, lines, inner, fog = hold("rimedome1", ice(), NEON, 1), hold("rimedome2", WHITE, NEON), Light.board("glow", { bright = 1.5 }), Light.board("swirl", { bright = 1.2 })
+			local real = Forms.solid("rimedome1")
+			local glass, lines, inner, fog = hold("rimedome1", TINT, real and SMOOTH or NEON, 1), hold("rimedome2", PALE, NEON), Light.board("glow", { bright = 1.5 }), Light.board("swirl", { bright = 1.2 })
 			local turn = rng:NextNumber(0, TAU)
 			Forms.act(stand, { glass, lines, inner, fog }, function(t)
 				local r = W * 1.02 * over(ss(0, 0.2, t))
@@ -600,12 +611,12 @@ return function(Fx, lib)
 			-- купол лопнул
 			when(stand, function()
 				local q = here() + V(0, W * 0.45, 0)
-				star(q, W * 1.3, 0.35)
+				local skin_, mat_ = chip()
 				for i = 1, few(30) do
 					local o = V(rng:NextNumber(-1, 1), rng:NextNumber(0.05, 1), rng:NextNumber(-1, 1)).Unit
 					if o:Dot(flatDir(eye() - q)) < 0.35 then
 						local z = W * rng:NextNumber(0.09, 0.2)
-						Forms.fling("rimeshard" .. rng:NextInteger(1, 3), here() + o * W, o * rng:NextNumber(18, 40) + V(0, 10, 0), V(z, z * 1.4, z), ice(), { mat = NEON, g = 48, life = rng:NextNumber(0.6, 1.1), spin = 9, floor = here().Y + 0.2 })
+						Forms.fling("rimeshard" .. rng:NextInteger(1, 3), here() + o * W, o * rng:NextNumber(18, 40) + V(0, 10, 0), V(z, z * 1.4, z), skin_, { mat = mat_, g = 48, life = rng:NextNumber(0.6, 1.1), spin = 9, floor = here().Y + 0.2 })
 					end
 				end
 				ring(body or g, W * 0.9, W * 1.7, { life = 0.5, high = 1 })
@@ -716,10 +727,8 @@ return function(Fx, lib)
 			if focus then
 				flash(0.7)
 			end
-			star(mid, R * 2.6, 0.45)
-			star(mid + V(0, 12, 0), R * 1.5, 0.35, { wait = 0.05 })
-			Light.flare(mid, 22, COLD, 0.35)
-			shards(mid, few(26), 34, 2.2, { r = 5, up = 0.35, way = -lens * 0.35, floor = g.Y + 0.2 })
+			-- белых вспышек в расколе нет: владелец выбрал кадр, где столб стоит (2027-01-01)
+			shards(mid, few(34), 34, 2.2, { r = 5, up = 0.35, way = -lens * 0.35, floor = g.Y + 0.2 })
 			ring(here or g, R * 0.5, R * 1.9, { life = 0.6, high = 1.4 })
 			for i = 1, few(9) do
 				local o = round(i * 2.4)
@@ -777,10 +786,7 @@ return function(Fx, lib)
 			flash(0.7)
 			Cine.hold(11, B + 0.5)
 		end
-		star(function()
-			return here() + V(0, 2.5, 0)
-		end, R * 1.5, 0.42)
-		Light.flare(g + V(0, 3, 0), 18, COLD, 0.35)
+		-- звезды в середине нет: видно цветок, лёд под ногами и саму Neva (кадр, который выбрал владелец)
 		ring(here, R * 0.25, R * 1.15, { life = 0.8, high = 1.2 })
 		ring(here, R * 0.2, R * 0.8, { life = 0.95, wait = 0.08, dir = -1, high = 1.6 })
 		streaks(here, R * 1.45, 0.9, { turn = turn })
@@ -817,7 +823,6 @@ return function(Fx, lib)
 			if focus then
 				flash(0.7)
 			end
-			star(p + V(0, 3, 0), R * 1.25, 0.36)
 			ring(here, R * 0.6, R * 1.65, { life = 0.6, high = 1.5 })
 			ring(here, R * 0.4, R * 1.3, { life = 0.65, wait = 0.07, dir = -1 })
 			for i = 1, few(12) do
@@ -874,7 +879,7 @@ return function(Fx, lib)
 		end
 		star(function()
 			return here() + V(0, 1.5, 0)
-		end, 11, 0.4)
+		end, 7, 0.3)
 		frost(here, R * 1.25, B + 1.2, { run = S.SnowRing[3] + 0.15 })
 		haze(here, R * 1.7, B + 0.9, { n = 13, thick = 0.7 })
 		-- ТРИ КОЛЬЦА, каждое шире и выше
@@ -915,22 +920,17 @@ return function(Fx, lib)
 			if rig and alive(rig) then
 				slash(CF(p + V(0, 2.6 * rig.scale, 0)) * ANG(-PI / 2 + 0.14, 0, 0) * ANG(0, 0, turn), 7.5 * rig.scale, 0.45, { sweep = 5.2, flat = 1 })
 			end
-			star(p + back * W * 0.45 + V(0, 9, 0), W * 2, 0.55)
-			for i = 1, LOW and 2 or 5 do
-				local o = ANG(0, (i - 3) * 0.75, 0) * back
-				star(p + o * W * 0.75 + V(0, 5, 0), W * 0.8, 0.4, { wait = 0.03 * (i * 2 % 5) })
-			end
-			Light.flare(p + back * 8 + V(0, 8, 0), 30, COLD, 0.4)
+			-- лопается сама корона: звёзд и белых бликов поверх неё нет
 			for i = 0, 2 do
 				ring(here, 4, W * (0.9 + 0.3 * i), { life = 0.6 + 0.12 * i, wait = 0.08 * i, high = 2 - 0.4 * i, dir = i % 2 == 0 and 1 or -1 })
 			end
 			streaks(here, W * 1.4, 0.7)
 			-- белые волны холода стеной уходят во все стороны
-			for i = 1, few(20) do
-				local o = round(i / few(20) * TAU)
+			for i = 1, few(12) do
+				local o = round(i / few(12) * TAU)
 				mist(p + o * W * 0.35 + V(0, 2 + i % 3 * 3, 0), o * rng:NextNumber(40, 62) + V(0, rng:NextNumber(4, 18), 0), 6, 0.9, 0.01 * (i % 5))
 			end
-			shards(p + back * W * 0.4 + V(0, 7, 0), few(34), 44, 2.6, { r = 9, way = back * 0.3, up = 0.5, floor = p.Y + 0.2, life = 1.2 })
+			shards(p + back * W * 0.4 + V(0, 7, 0), few(44), 44, 2.6, { r = 9, way = back * 0.3, up = 0.5, floor = p.Y + 0.2, life = 1.2 })
 			local color, mat = kit.stuff(p)
 			Swell.rocks(p + V(0, 1, 0), color, mat, { n = few(34), r = R * 0.6, speed = 70, size = 4.4, slab = 0.4, open = true })
 			-- тихий хвост: снег ещё сыплется на пустую делянку

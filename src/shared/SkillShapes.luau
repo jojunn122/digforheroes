@@ -708,9 +708,9 @@ S.ValleyJump = 0.36 -- доля замаха, на которой он отто�
 -- ВРЕМЯ СКИЛЛОВ NEVA (после замаха). У всех одно: заморозила, миг тишины, лёд лопнул
 S.RimeWind = { rime = 0.7, pillar = 0.72, waltz = 0.86, whiteout = 1.3 }
 S.RimeSpeed = 78 -- летящий заряд, студов в секунду
-S.PillarUp, S.PillarBreak = 0.26, 1.0
-S.WaltzBreak = 0.8
-S.SnowRing, S.SnowBreak = { 0.08, 0.34, 0.6 }, 1.65
+S.PillarUp, S.PillarBreak = 0.26, 1.4
+S.WaltzBreak = 1.2
+S.SnowRing, S.SnowBreak = { 0.08, 0.34, 0.6 }, 2.1
 -- ВРЕМЯ СКИЛЛОВ KORRAG (после замаха). Он тяжёлый: сначала вес, потом удар, потом земля догоняет
 S.RuinWind = { breaker = 0.6, sunder = 0.9, uproot = 0.95, warpath = 1.15, reckon = 1 }
 S.BreakHit = 0.24 -- за сколько добегает до удара плечом
