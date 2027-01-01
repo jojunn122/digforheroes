@@ -288,7 +288,12 @@ if process.env.CAST then -- удар в бою: игрок в точке CAST=x,
 	local old = tick
 	function tick(dt)
 		local far = process.env.BACK and tonumber(process.env.BACK) or 17
-		cam.CFrame = CF.lookAt((CF.new(x, 0, z) * CF.Angles(0, a, 0) * CF.new(far * (process.env.SIDE and 1.1 or 0), 8, far * (process.env.SIDE and 0.1 or 0.9) + (root.CFrame.Position - V3.new(x, 3, z)).Magnitude * -1)).Position, (CF.new(x, 0, z) * CF.Angles(0, a, 0) * CF.new(0, 3.5, -5 - (root.CFrame.Position - V3.new(x, 3, z)).Magnitude)).Position)
+		local gone = (root.CFrame.Position - V3.new(x, 3, z)).Magnitude
+		E.shown = (E.shown or 0) + 1
+		local side, face = process.env.SIDE ~= nil and E.shown > 3, -- первые кадры из-за спины: удар идёт туда, куда смотрит камера
+			 CF.new(x, 0, z) * CF.Angles(0, a, 0)
+		-- SIDE=1: сбоку, весь удар в кадре. Иначе за спиной, как у игрока
+		cam.CFrame = side and CF.lookAt((face * CF.new(20, 5, -11 - gone * 0.5)).Position, (face * CF.new(0, 4, -8 - gone * 0.62)).Position) or CF.lookAt((face * CF.new(0, 8, far * 0.9 - gone)).Position, (face * CF.new(0, 3.5, -5 - gone)).Position)
 		cam.FieldOfView = 70
 		old(dt)
 	end
