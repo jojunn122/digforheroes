@@ -715,7 +715,8 @@ end
 local tBody = panel("loot", "👑 TREASURES", hex("C2142E"))
 local tSig
 local function drawLoot()
-	local sig = state.world .. ":" .. (state.shards or 0) .. ":"
+	local sure = Balance.WB.Sure - (state.shardMiss or 0) -- через сколько побед осколок выпадет точно
+	local sig = state.world .. ":" .. (state.shards or 0) .. ":" .. sure .. ":"
 	for _, t in Treasures.List do
 		sig ..= (state.loot[t.id] and "1" or "0") .. (state.worn[t.id] and "1" or "0")
 	end
@@ -776,7 +777,7 @@ local function drawLoot()
 		label(c, "x" .. n, 26, off(wide - 64, 88), off(56, 30), P.yellow, CENTER)
 	end
 	label(c, t.name, 18, off(4, 122), off(wide - 8, 30), n > 0 and t.lit or P.dim, CENTER)
-	label(c, "Awakens one hero forever\n🎲 " .. odds .. " " .. Balance.WBById[t.boss].short, 14, off(4, 152), off(wide - 8, 40), n > 0 and P.text or P.dim, CENTER)
+	label(c, "Awakens one hero forever\n🎲 " .. odds .. (sure > 1 and ", sure in " .. sure .. " wins" or ", sure next win"), 14, off(4, 152), off(wide - 8, 40), n > 0 and P.text or P.dim, CENTER)
 	local use = button(c, "", t.color, off(wide / 2 - 70, 198), off(140, 38), 17, function()
 		if (state.shards or 0) > 0 then
 			Ui.toggle("heroes")

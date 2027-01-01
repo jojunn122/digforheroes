@@ -66,12 +66,10 @@ return function(Fx, part, tween)
 		Light.flare(at + V(0, 1.6, 0), r * 1.9, FIRE[2], 0.24)
 		-- шар огня: светлая середина, рыжий край, тёмный дым следом
 		for i, o in { { FIRE[2], 1.0, 0.3, 0 }, { FIRE[1], 0.72, 0.24, 0 }, { FIRE[3], 0.9, 0.42, 0.05 } } do
-			local h = Forms.take(i % 2 == 1 and "cloud1" or "cloud2", o[1], i == 3 and SMOOTH or NEON, i == 3 and 0 or 0.05)
-			local rot = ANG(0, rng:NextNumber(0, 6.28), 0)
-			Forms.act(o[3], { h }, function(_, k)
-				local s = r * 1.5 * o[2] * Forms.over(math.min(1, k * 2.6)) * (1 - Forms.ss(0.4, 1, k))
-				Forms.put(h, CF(at + V(0, r * 0.32 + k * 1.5, 0)) * rot, V(s, s * 0.85, s))
-			end, o[4])
+			for q = 1, LOW and 1 or 3 do
+				local a = (q + i * 0.4) * 2.1
+				Forms.puff(at + V(math.cos(a) * r * 0.25, r * 0.3, math.sin(a) * r * 0.25), V(math.cos(a), 0.9, math.sin(a)) * r * 1.2, r * o[2] * 0.95, o[1], { life = o[3] * 1.7, up = 5, wait = o[4], mat = i < 3 and NEON or nil })
+			end
 		end
 		for i = 1, LOW and 3 or 7 do
 			local a = i / 7 * 6.28

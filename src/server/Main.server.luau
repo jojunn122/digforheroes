@@ -169,7 +169,7 @@ local function sendState(player)
 		S2C:FireClient(player, "state", {
 			coins = p.coins, ores = p.ores, relics = p.relics, heroes = p.heroes, equipped = p.equipped, rolled = p.rolled,
 			world = p.world, unlocked = p.unlocked, best = p.best, cleared = p.cleared, passes = s.passes, slot = s.slot,
-			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn, shards = p.shards, ink = Balance.ink(p.ink),
+			shop = p.shop, wear = p.wear, boosts = boostsLeft(p), costume = p.costume, loot = p.loot, worn = p.worn, shards = p.shards, shardMiss = p.shardMiss, ink = Balance.ink(p.ink),
 		})
 	end
 end
@@ -573,9 +573,13 @@ local bossHooks = {
 			end
 		end
 		-- осколок мира 2 копится: может выпасть и второй раз
-		if full and def.id == Treasures.Shard.boss and rng:NextNumber() < Balance.WB.Drop then
-			p.shards += 1
-			table.insert(got, "shard")
+		if full and def.id == Treasures.Shard.boss then
+			p.shardMiss += 1
+			if p.shardMiss >= Balance.WB.Sure or rng:NextNumber() < Balance.WB.Drop then
+				p.shards += 1
+				p.shardMiss = 0
+				table.insert(got, "shard")
+			end
 		end
 		if #got > 0 then
 			S2C:FireClient(player, "loot", got)

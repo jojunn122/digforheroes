@@ -35,7 +35,8 @@ local function template()
 		-- сокровища мировых боссов (Treasures): loot[id] = есть, worn[id] = надето
 		loot = {}, worn = {},
 		-- shards: осколки с босса мира 2, один пробуждает героя (heroes[id].woke)
-		shards = 0,
+		-- shardMiss: сколько полных побед над ним подряд осколка не было (Balance.WB.Sure)
+		shards = 0, shardMiss = 0,
 		-- ink: цвет обводки Iron Will, шесть hex-знаков. Меняет мастер чернил
 		ink = Balance.Wills.iron.color,
 	}

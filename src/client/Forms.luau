@@ -296,17 +296,53 @@ return function(Fx, part, kit)
 		end
 	end
 
-	-- КЛУБ ПЫЛИ: вздулся, поплыл, растаял по размеру. o: grow (во сколько раз), up, life, color, mat, tr
+	-- КЛУБ ПЫЛИ: мягкий дым частицами, поплыл и растаял (раньше это были круглые сетки cloud1 и cloud2, владелец назвал их пузырьками).
+	-- o: up, drag, life, color, tr, wait, mat: NEON значит светится, как огонь. Детали с частицами берутся из запаса: пока клуб живёт, его настройки не трогаем
+	local smoke = {}
+	local function curve(list)
+		local q = {}
+		for i, k in list do
+			q[i] = NumberSequenceKeypoint.new(k[1], math.clamp(k[2], 0, 10))
+		end
+		return NumberSequence.new(q)
+	end
 	function Forms.puff(pos, v, size, color, o)
 		o = o or {}
-		local h = Forms.take(rng:NextNumber() < 0.5 and "cloud1" or "cloud2", color, o.mat or SMOOTH, o.tr or 0)
-		local rot = ANG(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4))
-		local p, spin = pos, rng:NextNumber(-1.5, 1.5)
-		Forms.act(o.life or 0.8, { h }, function(t, k, dt)
-			v *= 1 - math.min(0.9, (o.drag or 4) * dt)
-			p += (v + V(0, o.up or 1.5, 0)) * dt
-			local s = size * (0.35 + 0.65 * Forms.over(math.min(1, k * 3.2))) * (1 - Forms.ss(0.35, 1, k) ^ 1.5)
-			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(s, s * 0.85, s))
+		local h = table.remove(smoke)
+		if not h then
+			h = { p = part(Vector3.one * 0.2, HIDE, Color3.new(1, 1, 1), 1) }
+			h.e = kit.emitter(h.p, { texture = kit.PUFF, color = color, size = 1, life = 1, speed = 1 })
+			h.give = function()
+				h.p.CFrame = HIDE
+				if #smoke < 48 then
+					table.insert(smoke, h)
+				else
+					h.p:Destroy()
+				end
+			end
+		end
+		local p, e, life, hot, out = h.p, h.e, o.life or 0.8, o.mat == NEON, false
+		local speed = v.Magnitude
+		Forms.act(life * 1.2, { h }, function()
+			if out then
+				return
+			end
+			out = true
+			-- частица у Roblox не больше 10 стадов: большой клуб собран из нескольких
+			local wide = size * 1.5
+			p.Size = Vector3.one * math.max(0.2, wide - 9)
+			p.CFrame = (speed > 0.1 and CFrame.lookAt(pos, pos + v, math.abs(v.Y / speed) > 0.95 and Vector3.xAxis or Vector3.yAxis) or CF(pos)) * ANG(-math.pi / 2, 0, 0)
+			local s, tr = math.min(10, wide), math.min(0.85, (o.tr or 0) + (hot and 0.1 or 0.22))
+			e.Color = ColorSequence.new(hot and color:Lerp(Color3.new(1, 1, 1), 0.25) or color:Lerp(Color3.new(), 0.28), color)
+			e.Size = curve({ { 0, s * 0.3 }, { 0.12, s * 0.62 }, { 0.5, s * 0.88 }, { 1, s * 1.08 } })
+			e.Transparency = curve({ { 0, 1 }, { 0.07, tr }, { 0.45, tr + (1 - tr) * 0.25 }, { 1, 1 } })
+			e.Lifetime = NumberRange.new(life * 0.8, life * 1.15)
+			e.Speed = NumberRange.new(speed * 0.75, speed * 1.1)
+			e.SpreadAngle = Vector2.new(16, 16)
+			e.RotSpeed = NumberRange.new(-40, 40)
+			e.Drag, e.Acceleration = o.drag or 4, V(0, (o.up or 1.5) * 1.6, 0)
+			e.LightEmission, e.LightInfluence = hot and 0.75 or 0, hot and 0 or 0.6
+			e:Emit((LOW and 1 or 2) + (wide > 12 and 1 or 0))
 		end, o.wait)
 	end
 

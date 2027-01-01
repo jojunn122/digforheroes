@@ -113,14 +113,19 @@ return function(Fx, part)
 			if mine then
 				Fx.Cine.punch(6)
 			end
-			Light.flare(g + V(0, 3.2, 0), 26, PALE, 0.32)
+			-- всё яркое стоит за героем, если смотреть из камеры, а корона низкая: его самого видно всю вспышку
+			local eye = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or g
+			local off = V(g.X - eye.X, 0, g.Z - eye.Z)
+			off = off.Magnitude > 0.5 and off.Unit * 5 or Vector3.zero
+			Light.flare(g + V(0, 3.2, 0) + off * 1.4, 22, PALE, 0.3)
 			kit.light(g + V(0, 4, 0), GLOW, 40, 4, 0.6)
-			local a, b = Light.line("glow", { bright = 1.8 }), Light.line("solid", { bright = 2.2, z = 1 })
+			local a, b = Light.line("glow", { bright = 1.8, z = -3 }), Light.line("solid", { bright = 2.2, z = -3 })
 			Forms.act(0.55, { a, b }, function(_, k)
 				local q, now = 1 - ss(0.3, 1, k), foot()
 				if not now then
 					return true
 				end
+				now += off
 				local top = now + V(0, 60 * min(1, k * 7), 0)
 				Light.put(a, now - V(0, 3, 0), top, 13 * q, 8 * q, GLOW, 0.25, 0.95)
 				Light.put(b, now, top, 1.9 * q, 0.5 * q, WHITE, 0.05, 0.9)
@@ -128,12 +133,12 @@ return function(Fx, part)
 			for i = 0, 1 do
 				Forms.blow("crown", { core = i == 0 and PALE or GLOW, color = i == 0 and GLOW or DEEP, edge = VOID, edgeTr = 0, life = 0.42 + 0.14 * i, wait = 0.05 * i, at = function(k)
 					local z = over(min(1, k * 3))
-					return CF(g) * ANG(0, i * 0.7, 0), V(4 + 2.6 * i, 7.5 - 2 * i, 4 + 2.6 * i) * (0.6 + 0.4 * z + 0.25 * k)
+					return CF(g) * ANG(0, i * 0.7, 0), V(6 + 3 * i, 2.6 - 0.7 * i, 6 + 3 * i) * (0.6 + 0.4 * z + 0.25 * k)
 				end })
 			end
 			Forms.blow("surge", { core = PALE, color = GLOW, edge = VOID, edgeTr = 0, life = 0.55, at = function(k)
 				local r = 3 + 17 * (1 - (1 - k) ^ 2.4)
-				return CF(g + V(0, 0.1, 0)) * ANG(0, k, 0), V(r, 3.4 * min(1, k * 8), r)
+				return CF(g + V(0, 0.1, 0)) * ANG(0, k, 0), V(r, 2.2 * min(1, k * 8), r)
 			end })
 			for i = 1, 3 do
 				Light.ripple(CF(g + V(0, 0.4 + 1.6 * (i - 1), 0)), 2, 12 + 5 * i, 0.9, i == 2 and WHITE or PALE, 0.6, { wait = 0.07 * i })

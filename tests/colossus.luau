@@ -388,6 +388,8 @@ else
 	boss.hurt = function() return false end
 	run(4)
 	check("the stun passes", hum.WalkSpeed > 0)
+	local d = ((boss.boss.pos - root.CFrame.Position) * V3.new(1, 0, 1)).Magnitude
+	check(string.format("camera next to the giant: %.0f up, zoom from %.0f at %.0f studs", hum.CameraOffset.Y, E.player.CameraMinZoomDistance, d), d > 90 or hum.CameraOffset.Y > 1 and E.player.CameraMinZoomDistance > 21)
 	for ph, frac in { 0.69, 0.39 } do
 		boss.boss.hp = boss.boss.max * frac
 		run(9)
@@ -409,6 +411,8 @@ else
 	check("death scene is over before the arena lets go", not Fx.Intro.active and E.player:GetAttribute("InBoss") == true)
 	run(4)
 	check("left the arena, effects stopped", not Fx.Colossus.live() and E.player:GetAttribute("InBoss") ~= true)
+	run(3)
+	check("the usual camera is back", E.player.CameraMinZoomDistance < 1 and E.player.Character.Humanoid.CameraOffset.Y < 0.1)
 end
 for e in E.errors do bad += 1; print("ERR", e) end
 print(bad == 0 and "ALL OK" or bad .. " BAD")

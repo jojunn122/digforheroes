@@ -43,13 +43,20 @@ local function near(a, b) return math.abs(a / b - 1) < 0.02 end
 check("old save has no shards, the hero sleeps", p.shards == 0 and not p.heroes.Tolm.woke)
 C2S:FireServer("awaken", "Tolm"); C2S:FireServer("awaken", 5); C2S:FireServer("awaken"); C2S:FireServer("will", "wake"); run(0.3)
 check("no shard: nothing happens", not p.heroes.Tolm.woke and saw("will") == nil)
--- выпадает с босса мира 2 примерно раз в 20 побед, копится, с Morrow не падает
+-- выпадает с босса мира 2 5% за победу, десятая без него даёт точно, копится, с Morrow не падает
 local show = Ui.treasure
 Ui.treasure = function() end -- три тысячи окон подряд показывать незачем
 local hook, n = bosses.colossus.hooks.reward, 3000
-for _ = 1, n do hook(me, 0.5, 1, true, B.WBById.colossus, true) end
+local dry, worst = 0, 0
+for _ = 1, n do
+	local was = p.shards
+	hook(me, 0.5, 1, true, B.WBById.colossus, true)
+	dry = p.shards > was and 0 or dry + 1
+	worst = math.max(worst, dry)
+end
 local rate = p.shards / n
-check(string.format("drops from the Colossus in %.1f%% of wins, more than one can be kept", rate * 100), rate > 0.036 and rate < 0.064)
+check(string.format("drops from the Colossus in %.1f%% of wins, more than one can be kept", rate * 100), rate > 0.1 and rate < 0.15)
+check("never more than " .. B.WB.Sure - 1 .. " wins without it, worst " .. worst, worst == B.WB.Sure - 1)
 p.shards = 0
 for _ = 1, 300 do hook(me, 0.01, 1, true, B.WBById.colossus, false); hook(me, 0.5, 1, true, B.WBById.morrow, true) end
 check("no shard for a tap and run, none from Morrow", p.shards == 0)

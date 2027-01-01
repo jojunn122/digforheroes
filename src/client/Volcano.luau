@@ -432,18 +432,9 @@ return function(Fx, kit, lib)
 	end
 	-- КЛУБ ДЫМА: рождается у жерла тёмно-красным, чернеет, раздувается и уходит вверх. Клубы идут вплотную, поэтому это один столб дыма, а не шары
 	local function billow(c, size, life)
-		local h = hold(rng:NextNumber() < 0.5 and "cloud1" or "cloud2", DARK, Enum.Material.SmoothPlastic)
 		local p = c.top + c.v.away * 5 * c.size + V(rnd(-1.5, 1.5), rnd(-1, 2), rnd(-1.5, 1.5)) * c.size
 		local side = round(rnd(0, TAU)) * rnd(1, 4) + c.v.away * 3
-		local rot, spin = ANG(rnd(0, TAU), rnd(0, TAU), 0), rnd(-1, 1)
-		Forms.act(life, { h }, function(t, k, dt)
-			p += (V(0, 12 + 26 * math.exp(-1.6 * t), 0) + side * ss(0, 0.6, k)) * dt
-			local z = size * (0.4 + 1.1 * out3(k))
-			Forms.put(h, CF(p) * rot * ANG(0, spin * t, 0), V(z, z * 0.9, z))
-			-- тает дымом, а не сжимается в чёрный шар
-			Forms.paint(h, DARK:Lerp(SMOG, ss(0, 0.3, k)))
-			Forms.fade(h, 0.08 + 0.92 * ss(0.3, 1, k))
-		end)
+		Forms.puff(p, V(0, 38, 0) + side, size * 1.5, DARK:Lerp(SMOG, rnd(0.3, 0.8)), { life = life, up = 12, drag = 1.6 })
 	end
 	-- СТОЛБ: тяжёлая лава бьёт из жерла кусок за куском, за ней встаёт чёрный дым
 	local function column(c, high, life, step)

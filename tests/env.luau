@@ -404,7 +404,7 @@ end
 
 function E.join()
 	local P = E.game:GetService("Players")
-	local p = Inst.new("Player"); p.Name = "Tester"; p.UserId = 123; pcall(function() p.DisplayName = "Tester" end)
+	local p = Inst.new("Player"); p.Name = "Tester"; p.UserId = 123; p.CameraMinZoomDistance, p.CameraMaxZoomDistance = 0.5, 128; pcall(function() p.DisplayName = "Tester" end)
 	Inst.new("PlayerGui").Parent = p
 	p.Parent = P; P.LocalPlayer = p; E.player = p
 	sig(P, "PlayerAdded"):Fire(p)

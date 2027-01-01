@@ -69,7 +69,7 @@ return function(Fx, part, kit)
 		return point(m, "head", V(0, 0.02, -0.95))
 	end
 	local function hole(m)
-		return point(m, "waist", V(0, 1.35, -0.3))
+		return point(m, "waist", V(0, 0.5, -0.3))
 	end
 	local function ground(p)
 		return V(p.X, S and S.d.center.Y or p.Y, p.Z)

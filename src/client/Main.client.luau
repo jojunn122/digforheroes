@@ -513,6 +513,7 @@ local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateTy
 local maskAsked = false -- модель маски Tolm уже грузится
 local frame = 0
 local AFAR = 110 -- чужих героев дальше этого двигаем раз в три кадра: на таком расстоянии разницы не видно, а кадр легче
+local tall -- насколько камера поднята рядом с великаном, 0..1. nil: великана нет, зум обычный
 local function stepPlayers(dt, cam)
 	frame += 1
 	for i, p in Players:GetPlayers() do
@@ -579,8 +580,26 @@ local function stepPlayers(dt, cam)
 			end
 			if p == player then
 				-- в модели великана камера смотрит выше, иначе видно только спину
-				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1), 0)
-				if hum.CameraOffset ~= up then
+				-- Morthul ростом с дом: чем ближе к нему, тем выше и дальше камера, иначе пасть с лучом за верхом экрана
+				local want = 0
+				if dungeon and dungeon.wb and dungeon.def and dungeon.def.id == "colossus" then
+					for _, m in dungeon.mobs do
+						want = 1 - math.clamp((((m.pos - root.Position) * Vector3.new(1, 0, 1)).Magnitude - 30) / 70, 0, 1)
+					end
+					tall = tall or 0
+				end
+				if tall then
+					tall += (want - tall) * math.min(1, dt * 2.5)
+					local near = dungeon and 20 + 20 * tall or 0.5
+					if math.abs(player.CameraMinZoomDistance - near) > 0.2 then
+						player.CameraMinZoomDistance = near
+					end
+					if not dungeon and tall < 0.01 then
+						tall = nil
+					end
+				end
+				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1) + 12 * (tall or 0), 0)
+				if (hum.CameraOffset - up).Magnitude > 0.02 then
 					hum.CameraOffset = up
 				end
 			end
