@@ -13,10 +13,11 @@ local bad = 0
 local function check(name, ok) if not ok then bad += 1 end; print(ok and "ok " or "BAD", name) end
 local function run(t) for _ = 1, math.max(1, math.floor(t * 20 + 0.5)) do E.step(0.05) end end
 local Sh, B, Heroes = E.req(S.SkillShapes), E.req(S.Balance), E.req(S.Heroes)
-local hero = Heroes.ById.Tolm
+local WHO = process.args[2] or "Tolm" -- те же проверки для другого меча: fx Neva, server Neva
+local hero = Heroes.ById[WHO]
 
 if MODE == "server" then
-	E.saved = { coins = 0, ores = {}, relics = {}, equipped = "Tolm", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 9, blocks = 0, heroes = { Tolm = { l = 10, s = 0, r = {} } } }
+	E.saved = { coins = 0, ores = {}, relics = {}, equipped = WHO, rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 9, blocks = 0, heroes = { [WHO] = { l = 10, s = 0, r = {} } } }
 	E.run(Srv.Main); E.join()
 	E.task.spawn(function() E.run(game.StarterPlayer.StarterPlayerScripts.Client.Main) end)
 	run(3)
@@ -32,6 +33,17 @@ if MODE == "server" then
 	-- остальное в зале не мешает мерить: мобы не бьют
 	made.step = function() end
 	run(40)
+	if WHO == "Neva" then -- каждый скилл: заморозила, пауза, лёд лопнул
+		for i, e in { { "rime", 4 }, { "pillar", 2, Sh.PillarBreak - Sh.PillarUp }, { "waltz", 2, Sh.WaltzBreak }, { "whiteout", 4, Sh.SnowBreak - Sh.SnowRing[1] } } do
+			log = {}; C2S:FireServer("skill", i, made.center + V3.new(0, 0, -20)); run(5)
+			check(string.format("%s: %d hits", e[1], #log), #log == e[2])
+			if e[3] and #log == e[2] then check(e[1] .. ": the ice shatters in time", math.abs(log[#log].t - log[1].t - e[3]) < 0.11) end
+			if #log > 2 then check(e[1] .. ": the last hit is the biggest", log[#log].dmg > log[1].dmg * 3) end
+			run(20)
+		end
+		print("toll test " .. (bad == 0 and "PASS" or "FAIL"))
+		return
+	end
 	local delay = Sh.delay("answer")
 	local function answer(at)
 		run(20); log = {}
@@ -58,8 +70,9 @@ if MODE == "server" then
 	log = {}; C2S:FireServer("skill", 2, made.center + V3.new(0, 0, -12)); run(3)
 	check("breath: the cuts flash later (" .. #log .. ")", #log == 2 and math.abs(log[2].t - log[1].t - Sh.HushT) < 0.11 and log[2].dmg > log[1].dmg)
 	log = {}; C2S:FireServer("skill", 4, made.center + V3.new(0, 0, -20)); run(5)
-	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 3 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
+	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 4 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
 	check("valley: the rift slams shut and explodes", log[3] and math.abs(log[3].t - log[1].t - Sh.ValleyShut) < 0.11 and log[3].dmg > log[1].dmg * 4)
+	check("valley: presses the sword into the ground, second blast", log[4] and math.abs(log[4].t - log[1].t - Sh.ValleyPush) < 0.11 and log[4].dmg > log[1].dmg * 4)
 	log = {}; run(8); C2S:FireServer("skill", 1, made.center + V3.new(0, 0, -20)); run(4)
 	check("toll: flies and bursts at the end (" .. #log .. ")", #log == 5 and log[5].dmg > log[1].dmg * 2)
 else
@@ -74,7 +87,7 @@ else
 	local feet = CF.new(0, 1000, 0)
 	for i, sk in hero.skills do
 		for _, to in { V3.new(0, -3, -26), V3.new(0, -9, -11), V3.new(0, -20, 0) } do
-			local nums = B.HeroSkills.Tolm[i]
+			local nums = B.HeroSkills[WHO][i]
 			local o = feet.Position + V3.new(0, 3, 0)
 			local shapes = Sh.make(sk.kind, nums.radius, o, o + to, E.Random.new(2), nums.len, nums)
 			local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
@@ -83,8 +96,8 @@ else
 			local wind = Sh.delay(sk.kind)
 			local before, most = seen(), 0
 			pose()
-			Fx.blade(rig, sk.kind, shapes, wind, "Tolm", "w" .. i, true)
-			E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Tolm", "s" .. i, true)
+			Fx.blade(rig, sk.kind, shapes, wind, WHO, "w" .. i, true)
+			E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, WHO, "s" .. i, true)
 			if sk.kind == "answer" then E.task.delay(wind + 0.3, function() Fx.Toll.guarded(rig, V3.new(0, 1000, -20)) end) end
 			for _ = 1, 70 do pose(); E.step(0.05); most = math.max(most, seen() - before) end
 			run(4)

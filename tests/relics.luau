@@ -85,6 +85,9 @@ check(hits[4] == 100 and P.skill(1, s, "Tolm", { sig = 1 }, 1, 0) == 1 and heale
 check(math.abs(P.skill(1, s, "Tolm", { sig = 1 }, 2, 0) - 1.4) < 1e-6 and told[#told] == "awake", "Tolm: wakes on 10")
 now += 7; check(math.abs(P.hit(1, s, "Tolm", { sig = 1 }, 100) - 140) < 1e-6 and math.abs(healed - 0.03) < 1e-6, "Tolm: awake", healed)
 now += 2; check(P.hit(1, s, "Tolm", { sig = 1 }, 100) == 100, "Tolm: sleeps again")
+-- Neva: каждый третий скилл сильнее, рука ничего не меняет
+s = fresh()
+for i = 1, 6 do check(math.abs(P.skill(1, s, "Neva", { sig = 1 }, 1, 0) - (i % 3 == 0 and 1.3 or 1)) < 1e-6 and P.hit(1, s, "Neva", { sig = 1 }, 10) == 10, "Neva: every 3rd skill", i) end
 -- Tilda: не чаще раза в 6 с и не больше целей, чем положено
 s = fresh(); mobs = {}
 for i = 1, 9 do mobs[i] = { pos = V3.new(i * 3, 0, 0) } end
@@ -179,7 +182,7 @@ look(eye, 1); check(#shown:GetChildren() == 0, "loot stayed", #shown:GetChildren
 -- эффекты пассивок не падают и убирают за собой
 local root = E.env.Instance.new("Part"); root.CFrame = CF.new(0, 3000, 0); root.Parent = ws
 ws.CurrentCamera.CFrame = CF.lookAt(V3.new(0, 3010, 30), V3.new(0, 3000, 0))
-for ev, a in { snap = at, flow = at, encore = false, bolt = { V3.new(0, 3000, 0), V3.new(5, 3000, 0) }, burn = V3.new(0, 3000, 0), heat = V3.new(0, 3000, 0), bend = false, pull = V3.new(9, 3000, 0), double = V3.new(0, 3000, 0), sprout = false, crack = { V3.new(0, 3000, 0), 8, 10 }, quake = { V3.new(0, 3000, 0), 8 } } do
+for ev, a in { snap = at, flow = at, encore = false, bolt = { V3.new(0, 3000, 0), V3.new(5, 3000, 0) }, burn = V3.new(0, 3000, 0), heat = V3.new(0, 3000, 0), bend = false, awake = 1, frozen = false, pull = V3.new(9, 3000, 0), double = V3.new(0, 3000, 0), sprout = false, crack = { V3.new(0, 3000, 0), 8, 10 }, quake = { V3.new(0, 3000, 0), 8 } } do
 	Fx.Charms.play(ev, a or nil, root); look(eye, 0.3)
 end
 look(eye, 3)

@@ -239,6 +239,7 @@ Fx.Tide = Tide
 local Quake = require(script.Parent.Quake)(Fx, part, Tide.lib)
 Fx.Quake = Quake
 local Toll = require(script.Parent.Toll)(Fx, part, Tide.lib) -- меч Tolm
+local Rime = require(script.Parent.Rime)(Fx, Tide.lib) -- лёд Neva
 Fx.Fort = require(script.Parent.Fort) -- крепость мирового босса: огни, знамёна, море вокруг
 Fx.Awaken = require(script.Parent.Awaken)(Fx, part) -- пробуждение героя, механика мира 2
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
@@ -249,7 +250,7 @@ Fx.Colossus = require(script.Parent.Colossus)(Fx, part, Blade.kit) -- миров
 Fx.Bosses = { morrow = Fx.Crimson, colossus = Fx.Colossus } -- кто рисует босса (Balance.WBBosses, id)
 Fx.Wills = require(script.Parent.WillFx)(Fx, part) -- три воли: Iron, Seer's, King's
 Fx.Avatar = require(script.Parent.Avatar)()
-local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll }
+local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll, rime = Rime }
 Fx.Bonfire = Bonfire
 Fx.Magma = Magma
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
@@ -307,6 +308,7 @@ function Fx.step(dt)
 	Tide.step(dt)
 	Quake.step(dt)
 	Toll.step(dt)
+	Rime.step()
 	Fx.Crimson.step(dt)
 	Fx.Colossus.step(dt)
 	for i = #chunks, 1, -1 do

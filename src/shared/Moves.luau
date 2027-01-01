@@ -11,6 +11,9 @@
 --   smear = {{ с, до, сустав, цвет1, цвет2, ширина }}   смазанный след за кулаком, ступнёй или клинком
 --   cam = {{ t, градусы }}  толчок камеры, только у своего игрока
 --   slash = {{ t, сила }}  гладкая дуга за клинком бисенто
+--   silk = true          ультраплавно: кадры ещё и сглажены между собой, у движения нет ни углов, ни остановок. Кадров можно ставить много.
+--                        Чем ближе удар (hits), тем меньше сглаживание: сам удар остаётся резким. Части тела расходятся по времени шире
+--   alive = 0..1         стойка не застывает: дышит, качается, перед ударом дрожит от усилия (только с silk, пусто: 1)
 --   flow(P, t)           правка позы после выборки: для движения, которое идёт одной формулой без кадров (вращение Hodrek)
 --   tool, hit            чем и когда бьёт: по ним проверяет tests/motion.luau. quiet = true: герой нарочно почти не шевелится
 return function(Rig)
@@ -36,12 +39,15 @@ return function(Rig)
 
 	-- насколько раньше своего кадра начинает каждая часть, секунды
 	local GROUP = {
+		sx = "hip", bow = "body", hy = "gaze", ht = "head", uL = "arm", uR = "arm",
 		y = "hip", z = "hip", flip = "hip", yaw = "hip", roll = "hip", lean = "body", tw = "body", head = "head",
 		lL = "thigh", lR = "thigh", sL = "thigh", sR = "thigh", kL = "knee", kR = "knee", fL = "foot", fR = "foot",
 		aL = "arm", aR = "arm", oL = "arm", oR = "arm", iL = "arm", iR = "arm", eL = "elbow", eR = "elbow",
 	}
 	local LEAD = {
 		arm = { hip = 0.045, thigh = 0.05, knee = 0.05, foot = 0.045, body = 0.03, arm = 0.014, elbow = 0.006, head = -0.012 },
+		-- тяжёлое оружие: взгляд, таз, рёбра, плечо, локоть, и только потом кисть с мечом
+		heavy = { gaze = 0.11, hip = 0.075, thigh = 0.06, knee = 0.05, foot = 0.04, body = 0.05, arm = 0.022, elbow = 0.008, head = 0.02 },
 		leg = { hip = 0.035, body = 0.03, thigh = 0.014, knee = 0.005, foot = 0, arm = -0.012, elbow = -0.02, head = -0.012 },
 	}
 	Moves.LEAD = LEAD
@@ -72,17 +78,67 @@ return function(Rig)
 		local u2, u3 = u * u, u * u * u
 		return (2 * u3 - 3 * u2 + 1) * v1 + (u3 - 2 * u2 + u) * h * m1 + (3 * u2 - 2 * u3) * v2 + (u3 - u2) * h * m2
 	end
+	-- СГЛАЖИВАНИЕ: среднее по соседним мгновениям, веса колоколом
+	local TAPS = { { -1, 0.05 }, { -0.66, 0.12 }, { -0.33, 0.2 }, { 0, 0.26 }, { 0.33, 0.2 }, { 0.66, 0.12 }, { 1, 0.05 } }
+	local function silk(keys, n, f, t, wide)
+		local sum = 0
+		for _, q in TAPS do
+			sum += q[2] * at(keys, n, f, t + q[1] * wide)
+		end
+		return sum
+	end
+	local SLOW = { two = true, nL = true, nR = true, nxL = true, nyL = true, nzL = true, nxR = true, nyR = true, nzR = true, kL = true, kR = true, lL = true, lR = true, sL = true, sR = true, fL = true, fR = true }
 	function Moves.sample(keys, t, fields)
 		local n, out = #keys, {}
 		local lead = LEAD[keys.chain]
-		for _, f in fields do
-			out[f] = at(keys, n, f, lead and t + (lead[GROUP[f]] or 0) or t)
+		if keys.silk then
+			-- поля, которых нет ни в одном кадре, не считаем
+			if not keys.used then
+				keys.used = {}
+				for _, k in ipairs(keys) do
+					for f in k[2] do
+						keys.used[f] = true
+					end
+				end
+			end
+			local near = 1
+			for _, h in keys.hits or {} do
+				near = min(near, math.abs(t - h[1]))
+			end
+			-- у самого удара почти не сглаживаем, дальше всё шире. Начало и конец не трогаем: там стойка
+			local free = min(max(0, t), max(0, keys[n][1] - t)) + 0.004
+			local wide = min(0.02 + 0.105 * clamp(near / 0.24, 0, 1), free)
+			-- доли «ступня стоит» и «вторая рука на рукояти» и сам шаг меняются только плавно: скачок доли перебрасывал ногу или руку за один кадр
+			local slow = min(max(wide, 0.085), free)
+			for _, f in fields do
+				out[f] = keys.used[f] and silk(keys, n, f, t + (lead and lead[GROUP[f]] or 0) * min(1, t / 0.12), SLOW[f] and slow or wide) or 0
+			end
+			local a = (keys.alive or 1) * min(1, t / 0.2, max(0, keys[n][1] - t) / 0.3)
+			local strain = 0
+			for _, h in keys.hits or {} do
+				local u = h[1] - t
+				if u > 0 and u < 0.3 then
+					strain = max(strain, (1 - u / 0.3) * (h[3] or 1))
+				end
+			end
+			out.y += 0.014 * a * sin(t * 4.1)
+			out.lean += 0.012 * a * sin(t * 4.1 + 0.8)
+			out.bow += 0.014 * a * sin(t * 2.7 + 0.4)
+			out.head += 0.016 * a * sin(t * 4.1 + 1.9)
+			out.uL += 0.012 * a * sin(t * 4.1 + 0.3)
+			out.uR += 0.012 * a * sin(t * 4.1 + 0.3)
+			out.tw += 0.003 * strain * sin(t * 83)
+			out.aR += 0.004 * strain * sin(t * 97 + 1)
+		else
+			for _, f in fields do
+				out[f] = at(keys, n, f, lead and t + (lead[GROUP[f]] or 0) or t)
+			end
 		end
 		for _, h in keys.hits or {} do
 			local u = t - h[1]
 			if u >= 0 and u < h[2] + 0.12 then
 				-- удар отдаётся в теле: мелкая быстрая дрожь, гаснет
-				local k = (h[3] or 1) * (1 - u / (h[2] + 0.12)) ^ 2
+				local k = (h[3] or 1) * (1 - u / (h[2] + 0.12)) ^ 2 * (keys.silk and 0.3 or 1) -- у плавных танцев дрожь едва заметна
 				out.z += 0.05 * k * sin(u * 170)
 				out.roll += 0.02 * k * sin(u * 150 + 1)
 				out.lean += 0.025 * k * sin(u * 190)

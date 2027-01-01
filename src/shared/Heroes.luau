@@ -42,7 +42,7 @@ Heroes.Elements = {
 	Rubber = { c("2F7BE5"), c("FFFFFF") },
 	Blade = { c("FF8A1E"), c("FFE3A6") },
 	Time = { c("12E6A8"), c("FFF3A6") },
-	Dusk = { c("FF3F72"), c("FFBE73") },
+	Dusk = { c("FF2032"), c("FF6E7C") },
 	Quake = { c("25C7C4"), c("EFFFFC") },
 }
 
@@ -115,8 +115,12 @@ Heroes.List = {
 	},
 	-- МИР 2, HUECO MUNDO
 	{ id = "Tolm", title = "Dusk Blade", world = 2, rarity = 1, element = "Dusk",
-		look = { mesh = "TolmMesh", crew = "tolm", hair = "none", hc = "D3D6DA", skin = "C08A62", top = "E2BE82", bot = "6A5A4A", acc = "FF3F72" },
+		look = { mesh = "TolmMesh", crew = "tolm", hair = "none", hc = "D3D6DA", skin = "C08A62", top = "E2BE82", bot = "6A5A4A", acc = "FF2032" },
 		skills = { { name = "Sundown Star", kind = "toll" }, { name = "Afterglow", kind = "breath" }, { name = "Still Blade", kind = "answer" }, { name = "Split Dusk", kind = "valley" } },
+	},
+	{ id = "Neva", title = "Frost Dancer", world = 2, rarity = 1, element = "Ice",
+		look = { mesh = "NevaMesh", crew = "neva", hair = "none", hc = "2B2C46", skin = "FBE3D2", top = "34406E", bot = "34406E", acc = "7FD0FF" },
+		skills = { { name = "Winter Breath", kind = "rime" }, { name = "Glass Pillar", kind = "pillar" }, { name = "Crystal Waltz", kind = "waltz" }, { name = "Silent Snowfall", kind = "whiteout" } },
 	},
 }
 

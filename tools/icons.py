@@ -15,7 +15,7 @@ def shot(what, sky, rows):
     im = Image.open(f + ".png").convert("RGB")
     im.paste((0, 0, 0) if sky[0] == "0" else (255, 255, 255), (0, 0, 60, 20))  # номер кадра в углу
     return im
-for what, rows in (("ores", 5), ("relics", 2), ("gear", 4), ("loot", 2)):
+for what, rows in (("ores", 5), ("relics", 3), ("gear", 4), ("loot", 2)):
     if sys.argv[1:] and what not in sys.argv[1:]:
         continue
     a, b = shot(what, "0,0,0", rows), shot(what, "1,1,1", rows)

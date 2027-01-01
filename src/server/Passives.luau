@@ -8,7 +8,7 @@ local Balance = require(Shared.Balance)
 
 local Passives = {}
 local rng = Random.new()
--- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil
+-- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil. o.heal(player, s, доля): вылечить
 local o
 function Passives.setup(hooks)
 	o = hooks
@@ -148,6 +148,14 @@ function Passives.skill(player, s, id, e, i, wind)
 		return Passives.flow(s, id, v)
 	elseif id == "Tolm" then
 		return Passives.mask(player, s, id, v, 3)
+	elseif id == "Neva" then
+		-- каждый третий скилл промёрз насквозь: бьёт сильнее
+		c.n = c.n % 3 + 1
+		o.hud(player, "chill", c.n)
+		if c.n == 3 then
+			o.tell(player, "frozen")
+			return 1 + v / 100
+		end
 	elseif id == "Rukko" then
 		c.at = now + wind + 4
 		o.hud(player, "hot", wind + 4)

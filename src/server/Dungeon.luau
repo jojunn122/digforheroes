@@ -462,7 +462,7 @@ function Dungeon:hurtPlayer(dmg, soft)
 	return true
 end
 
--- пассивка лечит на долю здоровья
+-- вылечить на долю здоровья
 function Dungeon:heal(part)
 	if not self.done and self.hp > 0 then
 		self.hp = math.min(self.maxHp, self.hp + self.maxHp * part)

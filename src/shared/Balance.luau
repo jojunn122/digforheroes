@@ -21,11 +21,18 @@ B.HeroSkills = {
 	},
 	-- Tolm: Common из мира 2. Всё крупнее, чем в мире 1: так просил владелец (2026-12-30)
 	Tolm = {
-		{ radius = 6, len = 42, boom = 12, tollM = 3, cap = 0.75, mult = 7, cd = 7 }, -- Sundown Star. boom: радиус взрыва в конце, tollM: его доля против одного куска пути
+		{ radius = 6.5, len = 42, boom = 13, tollM = 4, cap = 0.85, mult = 9, cd = 7 }, -- Sundown Star. boom: радиус взрыва в конце, tollM: его доля против одного куска пути
 		{ radius = 6, len = 28, boom = 11, dive = 0.35, mult = 6, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу, boom: радиус удара там, где он встал
-		{ radius = 13, mult = 7, cd = 12 }, -- Still Blade
+		{ radius = 15, mult = 11, cd = 12 }, -- Still Blade
 		-- микро-ульта: радиус как у ульт. openM: доля раскрытия земли, shutM: доля взрыва, когда разлом захлопнулся (против тонкой линии), shut: его радиус долей radius
-		{ radius = 16, len = 60, openM = 7, shutM = 5, shut = 1.35, cap = 1, mult = 22, cd = 36 }, -- Split Dusk
+		{ radius = 16, len = 60, openM = 7, shutM = 5, shut = 1.35, pushM = 5, push = 1.45, cap = 1, mult = 30, cd = 36 }, -- Split Dusk. pushM и push: доля и радиус второго толчка, когда он вжал меч в землю
+	},
+	-- Neva: Common из мира 2, лёд. Бьёт дважды: заморозила, потом лёд лопнул
+	Neva = {
+		{ radius = 5.5, len = 40, boom = 12.5, tollM = 4, cap = 0.85, mult = 8.5, cd = 7 }, -- Winter Breath. boom: радиус ледяного купола в конце
+		{ radius = 10, len = 36, mult = 8.5, cd = 10 }, -- Glass Pillar
+		{ radius = 14, mult = 10.5, cd = 12 }, -- Crystal Waltz
+		{ radius = 17, shut = 1.3, cap = 1, mult = 28, cd = 36 }, -- Silent Snowfall, микро-ульта. shut: радиус последнего взрыва долей radius
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
@@ -258,7 +265,7 @@ end
 B.Dig = { 1, 0.8, 0.75, 0.55, 0.4, 0.2, 0.18, 0.16, 0.15 }
 B.Hand = { 1, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.4, 0.35 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Bozzo = 0.85, Tazo = 0.75, Tolm = 0.55, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
+B.DigHero = { Bozzo = 0.85, Tazo = 0.75, Tolm = 0.55, Neva = 0.55, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
 B.HandHero = { Bozzo = 0.85, Tazo = 0.8, Skarn = 0.6, Hodrek = 0.42 }
 -- звёзды помогают копать на четверть своей силы, а бить мобов и боссов полностью: иначе с пятью звёздами герой проходил бы мир 1 быстрее, чем за 40 минут
 B.StarDig = 0.25

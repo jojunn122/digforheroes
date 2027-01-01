@@ -1416,6 +1416,222 @@ return function(Fx, part, Acts)
 	}
 
 	---------------------------------------------------------------------------
+	-- TOLM: на колене посреди круга воткнутых клинков, под ним тлеет трещина. Клинки гаснут по одному, он вырывает меч, рушится перед игроком и рубит вокруг себя
+	local DUSK = { hex("FF2032"), hex("FFD3D0"), hex("5C0612") }
+	Acts.Tolm = {
+		start = 1.7, name = 3.2,
+		build = function(s)
+			local u = s.scale
+			s.swords = {}
+			local n = LOW and 6 or 9
+			for i = 1, n do
+				local a = i / n * TAU + 0.35
+				local low = sin(a) > 0.5 and 0.55 or 1 -- спереди короткие: его видно
+				local l = (3.6 + (i * 37 % 5) * 0.35) * u * low
+				local h = s.own(Forms.take("duskblade1", Forms.solid("duskblade1") and WHITE or DUSK[1], NEON, 0.12))
+				local p = s.W(cos(a) * 5.4 * u, l * 0.72, sin(a) * 4 * u)
+				Forms.put(h, CF(p) * ANG(0, -a, 0) * ANG(0, 0, R3(-0.16, 0.16)) * ANG(-math.pi / 2, 0, 0), V(l * 0.8, l * 0.5, l))
+				s.swords[i] = { h = h, p = p }
+			end
+			s.crackle = {}
+			for i = 1, LOW and 5 or 9 do -- тлеющие трещины от него к краям
+				local a = i / (LOW and 5 or 9) * TAU
+				local q = s.own(Light.line("solid", { bright = 1.5 }))
+				s.crackle[i] = { h = q, a = s.W(cos(a) * 1.2, 0.12, sin(a) * 1.2), b = s.W(cos(a + 0.2) * R3(6, 9), 0.12, sin(a + 0.2) * R3(5, 8)) }
+			end
+		end,
+		glow = function(s, k)
+			for i, c in s.crackle do
+				Light.put(c.h, c.a, c.b, 0.34 * k, 0.05, DUSK[1], 0.15 + 0.2 * sin(s.t * 3 + i), 0.9)
+			end
+		end,
+		idle = function(s, dt)
+			Acts.Tolm.glow(s, 1)
+			if s.every("ash", 0.35, dt) then
+				kit.puff(s.W(R3(-6, 6), 0.4, R3(-4, 7)), 2, { color = DUSK[2], color2 = DUSK[1], size = 0.4, life = 1.6, speed = 1.5, up = 7 })
+			end
+			return s.face(s.top)
+		end,
+		crack = function(s)
+			for _ = 1, 2 do
+				local e = table.remove(s.swords)
+				if e then
+					s.free(e.h)
+					Forms.give(e.h)
+					Light.flare(e.p, 6, DUSK[1], 0.3)
+					kit.puff(e.p, 14, { color = DUSK[2], color2 = DUSK[1], size = 0.7, life = 0.7, speed = 16 })
+				end
+			end
+			ring(s.top, 1, 13, 1.3, DUSK[1], 0.5)
+			Fx.addShake(0.4, s.top)
+			Fx.sound("crunch", 0.7)
+		end,
+		cues = {
+			{ 0.4, function(s)
+				ring(s.top, 15, 2, 1.4, DUSK[1], 0.6)
+				Fx.sound("warn", 0.5)
+			end },
+			{ 0.9, function(s)
+				eyes(s, DUSK[1], 2.2)
+				ring(s.top, 17, 2, 1.8, DUSK[1], 0.6)
+				Fx.addShake(0.4, s.top)
+			end },
+			{ 1.7, function(s) -- все клинки лопнули разом, он уже в воздухе
+				for _, e in s.swords do
+					s.free(e.h)
+					Forms.give(e.h)
+					for _ = 1, lite(4) do
+						Forms.fling("needle", e.p, V(R3(-20, 20), R3(6, 30), R3(-4, 24)), V(0.3, 0.3, 2.2), rng:NextNumber() < 0.3 and WHITE or DUSK[1], { mat = NEON, g = 40, life = 0.7 })
+					end
+				end
+				table.clear(s.swords)
+				Light.flare(s.W(0, 4, 1), 22, DUSK[1], 0.4)
+				geyser(s.top, 6, 15, WHITE, DUSK[1], DUSK[3], 0.8)
+				rocks(s.top, 10, 5, STONE, 34)
+				Fx.addShake(0.8, s.top)
+				say(s, "s4")
+			end },
+			{ 2.65, function(s)
+				land(s.exit, 11, DUSK[1], DUSK[2], 1.1)
+				for i = 1, LOW and 5 or 9 do -- земля лопнула лучами
+					local a = i / (LOW and 5 or 9) * TAU
+					slash(s.exit + V(cos(a) * 2, 0.4, sin(a) * 2), s.exit + V(cos(a) * 13, 0.4, sin(a) * 13), 0.5, DUSK[1], 0.6, 0.02 * i)
+				end
+				geyser(s.exit, 5, 11, WHITE, DUSK[1], DUSK[3], 0.7)
+				rubble(s, 8, 24)
+				say(s, "h1")
+			end },
+			{ 3.4, function(s) -- взмах вокруг себя
+				local p = s.exit + V(0, 3 * s.scale, 0)
+				for i = 0, 2 do
+					Light.ripple(CF(p) * ANG(0.1 * i, 0, 0.08), 3, 15 + 4 * i, 1.6 - 0.4 * i, i == 1 and WHITE or DUSK[1], 0.45, { wait = 0.05 * i })
+				end
+				dust(s.exit, 12, 9, DUST, 3)
+				Fx.addShake(0.7, p)
+				Fx.Cine.punch(5)
+				say(s, "s3")
+			end },
+		},
+		tick = function(s, t)
+			Acts.Tolm.glow(s, 1 - ss(1.7, 2.1, t) + 1.5 * ss(0.9, 1.7, t) * (1 - ss(1.7, 2.1, t)))
+		end,
+		move = function(s, t)
+			return s.face(arc(s.top, s.exit, 13, (t - 2.05) / 0.6))
+		end,
+		cam = {
+			{ 0, -7, 4, 25, 0, 6, 0, 52 }, { 1.0, -4, 5, 20, 0, 6, 0, 44 }, { 1.65, -2.4, 5.4, 17, 0, 6.4, 0, 40 },
+			{ 1.7, 3, 4, 31, 0, 9, 0, 62, cut = true }, { 2.35, 0, 3.6, 38, 0, 15, 9, 66 }, { 2.65, -7, 3, 39, 0, 5.5, 17, 64 }, { 3.4, -8, 4, 38, 0, 6, 17, 58 }, { 4.8, -4.5, 6.4, 37, 0, 6.2, 17, 52 },
+		},
+	}
+
+	---------------------------------------------------------------------------
+	-- NEVA: спит в бутоне из ледяных кристаллов, вокруг тихо идёт снег. Лепестки раскрываются, она сходит кружась, касается мечом пола, и вокруг расцветает лёд
+	local FROST = { hex("8FE4FF"), hex("F4FBFF"), hex("2F78C8") }
+	Acts.Neva = {
+		start = 1.9, name = 3.6, still = true,
+		build = function(s)
+			local u = s.scale
+			s.petals, s.wide = {}, 0
+			local n = LOW and 7 or 12
+			for i = 1, n do
+				local h = s.own(Forms.take("rimegem" .. i % 3 + 1, Forms.solid("rimegem1") and WHITE or FROST[1], NEON, 0.12))
+				s.petals[i] = { h = h, a = i / n * TAU + 0.2, l = (i % 2 == 0 and 6.6 or 4.6) * u, spin = R3(0, TAU) }
+			end
+			s.floorIce = s.own(Forms.take("rimefloor1", Forms.solid("rimefloor1") and WHITE or FROST[1], NEON, 0.25))
+			Forms.put(s.floorIce, CF(s.W(0, 0.1, 0)), V(10, 6, 10))
+			Acts.Neva.bud(s, 0)
+		end,
+		-- wide 0: бутон закрыт (спереди щель, лицо видно), 1: раскрылся цветком
+		bud = function(s, wide)
+			for _, e in s.petals do
+				local front = ss(0.35, 0.95, sin(e.a))
+				local tilt = -0.32 + 1.25 * wide + 0.45 * front
+				local d = V(cos(e.a), 0, sin(e.a))
+				local r = (2.7 + 1.1 * wide) * s.scale
+				local l = e.l * (1 - 0.55 * front)
+				local foot = s.W(d.X * r, -0.2, d.Z * r)
+				local flat = s.W(d.X, 0, d.Z) - s.W(0, 0, 0)
+				local y = (V(0, 1, 0) * cos(tilt) + flat.Unit * sin(tilt)).Unit
+				local x = y:Cross(V(-flat.Z, 0.01, flat.X)).Unit
+				Forms.put(e.h, CFrame.fromMatrix(foot, x, y, x:Cross(y)) * ANG(0, e.spin, 0), V(l * 0.95, l, l * 0.95))
+			end
+		end,
+		flakes = function(s, dt, n)
+			if s.every("snow", LOW and 0.24 or 0.12, dt) then
+				for _ = 1, n or 1 do
+					Forms.fling("rimeflake2", s.W(R3(-12, 12), R3(9, 15), R3(-5, 14)), V(R3(-1.5, 1.5), -3, R3(-1.5, 1.5)), R3(0.25, 0.55), WHITE, { mat = NEON, g = 1.2, life = 2.4, spin = 2, drag = 0.2 })
+				end
+			end
+		end,
+		idle = function(s, dt)
+			s.wide += (0.08 * (s.waves or 1) - s.wide) * math.min(1, dt * 3)
+			Acts.Neva.bud(s, s.wide + 0.012 * sin(s.t * 1.1))
+			Acts.Neva.flakes(s, dt)
+			return s.face(s.top)
+		end,
+		crack = function(s)
+			ring(s.top, 1, 13, 1.2, FROST[1], 0.5)
+			for _ = 1, lite(9) do
+				Forms.fling("rimeshard" .. rng:NextInteger(1, 3), s.W(R3(-4, 4), R3(2, 7), 3), V(R3(-14, 14), R3(4, 18), R3(4, 18)), R3(0.4, 1.1), Forms.solid("rimegem1") and WHITE or FROST[1], { mat = NEON, floor = s.top.Y + 0.2, life = 1.1 })
+			end
+			Fx.addShake(0.35, s.top)
+			Fx.sound("crunch", 1.4)
+		end,
+		cues = {
+			{ 0.5, function(s)
+				ring(s.top, 13, 2, 1, FROST[1], 0.6)
+				Fx.sound("warn", 1.2)
+			end },
+			{ 1.2, function(s)
+				eyes(s, FROST[1], 2.2, 0.27, -0.16)
+				Light.flare(s.W(0, 5, 2), 8, FROST[1], 0.35)
+			end },
+			{ 1.9, function(s) -- раскрылся
+				Light.flare(s.W(0, 5, 1), 24, FROST[1], 0.4)
+				ring(s.top, 2, 22, 2, FROST[1], 0.6)
+				ring(s.top, 2, 30, 0.8, WHITE, 0.8, 0.07)
+				kit.puff(s.W(0, 4, 1), 50, { color = WHITE, color2 = FROST[1], size = 1, life = 1.2, speed = 30 })
+				kit.light(s.W(0, 6, 2), FROST[1], 34, 2.6, 0.7)
+				Fx.addShake(0.6, s.top)
+				say(s, "summon")
+			end },
+			{ 3.8, function(s) -- точка мечом: вокруг расцвёл лёд
+				land(s.exit, 9, FROST[1], WHITE, 0.7)
+				local n = LOW and 7 or 14
+				for i = 1, n do
+					local a = math.pi + (i - 0.5) / n * math.pi -- веером за спиной
+					local d = V(cos(a), 0, sin(a))
+					local h, k, turn = Forms.take("rimegem" .. i % 3 + 1, Forms.solid("rimegem1") and WHITE or FROST[1], NEON, 0.06), R3(5, 9), R3(0, TAU)
+					local y = (V(0, 1, 0) * 0.72 + d * 0.7).Unit
+					local x = y:Cross(V(-d.Z, 0.01, d.X)).Unit
+					local cf = CFrame.fromMatrix(s.exit + d * R3(6.5, 8.5), x, y, x:Cross(y)) * ANG(0, turn, 0)
+					Forms.act(1.4 + 0.3, { h }, function(t, q)
+						local g = over(math.min(1, t / 0.22)) * (1 - ss(0.85, 1, q))
+						Forms.put(h, cf, V(k * 0.9, k * math.max(0.02, g), k * 0.9))
+					end, i % 5 * 0.03)
+				end
+				Light.flare(s.exit + V(0, 3, 0), 18, FROST[1], 0.35)
+				say(s, "h3")
+			end },
+		},
+		tick = function(s, t, dt)
+			Acts.Neva.flakes(s, dt, 2)
+			if t < 3.6 then
+				Acts.Neva.bud(s, s.wide + (1 - s.wide) * over(ss(1.88, 2.35, t)))
+			end
+		end,
+		move = function(s, t)
+			-- плывёт по воздуху: долго и мягко
+			local k = ss(2.55, 3.78, t)
+			return s.face(arc(s.top, s.exit, 4.5, k))
+		end,
+		cam = {
+			{ 0, 7, 6, 26, 0, 6.5, 0, 50 }, { 1.1, 4, 6, 21, 0, 6.8, 0, 44 }, { 1.85, 2, 6.4, 18, 0, 7, 0, 40 },
+			{ 1.9, -2, 5, 32, 0, 7.5, 0, 62, cut = true }, { 2.6, 5, 4.6, 36, 0, 8, 3, 62 }, { 3.4, 9, 4, 39, 0, 7.5, 12, 62 }, { 3.8, 8, 3.4, 38, 0, 5.6, 17, 58 }, { 5.2, 4.5, 6, 37, 0, 6, 17, 52 },
+		},
+	}
+
+	---------------------------------------------------------------------------
 	-- герой без своей сцены: свет в круге и короткий выход
 	Acts.Any = {
 		start = 0.2, name = 0.35,

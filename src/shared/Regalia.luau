@@ -155,6 +155,26 @@ return function(spike, heart, skull, horn)
 		b.box(0.55, 1.55, 0.44, 0.1, 0.7, 0.12, dark, M.SmoothPlastic, 0, 0, 0.35)
 	end
 
+	-- Neva: гребень из льда. Белая дуга с зубцами, сверху веер кристаллов, посередине снежинка
+	function Relic.Neva(b)
+		local ice, deep, snow = hex("8FE4FF"), hex("3E8FD6"), hex("F4FBFF")
+		for i, q in { { 0, 2.5, 0 }, { 0.62, 1.95, 0.34 }, { -0.62, 1.95, 0.34 }, { 1.2, 1.35, 0.68 }, { -1.2, 1.35, 0.68 } } do
+			local s = q[1] < 0 and 1 or -1
+			spike(b, CF(q[1], 0.1, 0) * ANG(0, 0, s * q[3]), 0.52 - 0.05 * i, q[2], 0.42, i % 2 == 1 and ice or deep:Lerp(ice, 0.45), M.Glass)
+			spike(b, CF(q[1], 0.1, 0.1) * ANG(0, 0, s * q[3]), 0.16, q[2] * 0.82, 0.3, snow, M.Neon)
+		end
+		for i = -3, 3 do -- дуга
+			b.box(i * 0.56, -0.05 - i * i * 0.045, 0, 0.62, 0.62, 0.62, i % 2 == 0 and snow or snow:Lerp(ice, 0.35), M.SmoothPlastic, 0, 0, -i * 0.09)
+		end
+		for i = -4, 4 do -- зубцы
+			spike(b, CF(i * 0.4, -0.3 - i * i * 0.03, 0) * ANG(0, 0, PI), 0.2, 1.75 - math.abs(i) * 0.12, 0.24, i % 2 == 0 and snow or ice, M.SmoothPlastic)
+		end
+		for i = 0, 2 do -- снежинка
+			b.box(0, 0.02, 0.42, 0.13, 1.15, 0.12, WHITE, M.Neon, 0, 0, i * PI / 3)
+		end
+		b.disc(0, 0.02, 0.44, 0.42, 0.2, deep, M.Neon)
+	end
+
 	-- Tilda: посох погоды, на верхнем конце туча с молнией
 	function Relic.Tilda(b)
 		local blue, gold, cloud, zap = hex("2F7FD8"), hex("EDB740"), hex("E9F3FF"), hex("FFE03D")

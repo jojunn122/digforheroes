@@ -69,6 +69,8 @@ Relics.Sig = {
 		text = "Every 8 s one attack bends past you. %s%% chance to pull out one more ore", v = { 20, 25, 30, 35, 40 } },
 	Tolm = { name = "Hollow Dusk Mask", passive = "Feed the Mask", color = Color3.fromHex("FF3F72"),
 		text = "10 hits wake the mask for 8 s: +%s%% damage, each hit heals 3%%", v = { 40, 50, 60, 70, 85 } },
+	Neva = { name = "Snowglass Comb", passive = "Cold Snap", color = Color3.fromHex("8FE4FF"),
+		text = "Every 3rd skill is frozen through: +%s%% damage", v = { 30, 38, 46, 54, 65 } },
 	Hodrek = { name = "Titan's Bisento", passive = "Aftershock", color = Color3.fromHex("25C7C4"),
 		text = "Skills leave cracks, the next bursts them: %s%% damage, stun", v = { 25, 30, 35, 40, 50 } },
 }

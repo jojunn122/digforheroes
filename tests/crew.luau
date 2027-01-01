@@ -25,7 +25,7 @@ local function skinOf(make)
 end
 local skins = { model = false, R15 = E.r15, R6 = E.r6 }
 local jabs = {}
-local ARMED = { Bramble = true, Selka = true, Tazo = true, Tilda = true, Skarn = true, Tolm = true } -- у кого в ударе ЛКМ оружие
+local ARMED = { Bramble = true, Selka = true, Tazo = true, Tilda = true, Skarn = true, Tolm = true, Neva = true } -- у кого в ударе ЛКМ оружие
 
 for _, hero in Heroes.List do
 	if not hero.look.crew or ONLY and hero.id ~= ONLY then continue end
@@ -174,7 +174,9 @@ local same
 for a, x in jabs do for b, y in jabs do if a ~= b and x == y then same = a .. " and " .. b end end end
 local seenJabs = 0
 for _ in jabs do seenJabs += 1 end
-if not ONLY or ONLY == "common" then check(seenJabs .. " heroes measured in LMB", seenJabs == 8) end
+local want = 0
+for _, hero in Heroes.List do if hero.look.crew then want += 1 end end
+if not ONLY or ONLY == "common" then check(seenJabs .. " heroes measured in LMB", seenJabs == want) end
 check("every hero has his own LMB" .. (same and ", but the same: " .. same or ""), same == nil)
 for e in E.errors do bad += 1; print("ERR", e) end
 print("crew test " .. (bad == 0 and "PASS" or "FAIL"))

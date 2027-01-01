@@ -304,7 +304,7 @@ local function charmSet(text, hot)
 	charm.BackgroundColor3 = hot and Relics.Sig[charmId].color:Lerp(P.bg, 0.45) or P.bg
 end
 -- что писать, когда ничего не происходит
-local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks", Tolm = "0 / 10" }
+local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks", Tolm = "0 / 10", Neva = "0 / 3" }
 local function charmRest()
 	local v = Relics.Sig[charmId].v[math.clamp(state.heroes[charmId].sig or 1, 1, Relics.SigMax)]
 	charmFrom, charmTill = nil, nil
@@ -334,6 +334,8 @@ function Ui.charm(ev, n)
 		charmSet(n .. " / 4", n == 4)
 	elseif ev == "hunger" then
 		charmSet(n .. " / 10", n >= 7)
+	elseif ev == "chill" then
+		charmSet(n .. " / 3", n == 3)
 	elseif ev == "flow" then
 		charmSet("+" .. n .. "%", n >= 20)
 		charmFrom, charmTill = "flow", os.clock() + 1.5

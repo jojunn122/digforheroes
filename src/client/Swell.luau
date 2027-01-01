@@ -402,5 +402,21 @@ return function(Fx, kit, lib, part)
 		return cols
 	end
 
+	-- ВОЛНА ПО НАСТОЯЩИМ БЛОКАМ: катится от места удара, блоки встают и ложатся. rows: на сколько блоков, high: высота в студах
+	function Swell.roll(g, rig, o)
+		local cam = workspace.CurrentCamera
+		local lens = lib.flatDir((cam and cam.CFrame.Position or V(0, 1e4, 0)) - g)
+		local high, speed = o.high or 5, o.speed or 46
+		Swell.run({
+			at = g, rows = kit.QUALITY < 1 and math.max(2, o.rows - 1) or o.rows, life = o.life or 0.95, rig = rig, tall = high * 1.6, calm = 1.4, deep = 44, quick = true, clear = true, pale = 0.35, rim = 0.4,
+			move = function(col, t)
+				local x = col.far - speed * t
+				local w = x > 0 and 4 or 8
+				local low = 1 - 0.85 * Forms.ss(0.1, 0.8, col.out:Dot(lens))
+				local y = high * (0.75 + 0.5 * col.n) * math.exp(-(x / w) ^ 2) * low * (1 - 0.45 * Forms.ss(0, (o.rows + 0.5) * 6, col.far)) * (1 - Forms.ss(0.75, 1, t / (o.life or 0.95)))
+				return y, -0.05 * y * (x > 0 and 1 or -0.6)
+			end,
+		})
+	end
 	return Swell
 end

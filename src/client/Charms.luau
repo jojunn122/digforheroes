@@ -247,6 +247,16 @@ return function(Fx)
 		Fx.addShake(0.35, root.Position)
 		Fx.sound("win", 1.2)
 	end
+	-- Neva: скилл промёрз насквозь. Снежное кольцо из-под ног, осколки и иней вокруг
+	function DO.frozen(_, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		ring(CF(p), 1, 11, 1.6, hex("8FE4FF"), 0.5)
+		ring(CF(p), 1, 7, 0.9, WHITE, 0.55, 0.06)
+		Light.flare(root.Position + V3(0, 1, 0), 12, hex("8FE4FF"), 0.3)
+		kit.puff(p + V3(0, 1, 0), LOW and 12 or 26, { color = WHITE, color2 = hex("8FE4FF"), size = 0.9, life = 0.9, speed = 16, up = 6 })
+		Fx.chunks(p, hex("CFEFFF"), LOW and 3 or 8, 26, nil, 0.6)
+		Fx.sound("crunch", 1.4)
+	end
 
 	-- ev: что сработало, a: место или список, root: корень игрока, чья это реликвия
 	function Charms.play(ev, a, root)

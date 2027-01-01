@@ -10,6 +10,7 @@ T = [
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "TOUCH=1 tide fx", "NOMESH=1 tide fx", "tide server", "tide skin",
     "toll server", "toll fx", "TOUCH=1 toll fx", "NOMESH=1 toll fx",
+    "toll server Neva", "toll fx Neva", "TOUCH=1 toll fx Neva", "NOMESH=1 toll fx Neva",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
     "colossus fx", "TOUCH=1 colossus fx", "NOMESH=1 colossus fx", "colossus server", "colossus live", "colossus arena", "TOUCH=1 colossus arena", "NOMESH=1 colossus arena",

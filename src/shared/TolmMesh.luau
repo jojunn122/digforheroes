@@ -139,7 +139,7 @@ paints = {
 	{ "2A2224", "120E10" }, -- Dark
 	{ "FFE9D2", "C98A6A" }, -- Edge
 	{ "8A5630", "432510" }, -- Glove
-	{ "FF3F72", "FF3F72" }, -- Glow
+	{ "FF2032", "FF2032" }, -- Glow
 	{ "D3D6DA", "7C828C" }, -- Hair
 	{ "A9AEB7", "5E6470" }, -- HairD
 	{ "2C4A42", "12231F" }, -- Hollow
