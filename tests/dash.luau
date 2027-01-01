@@ -136,6 +136,26 @@ for _, v in { { "Tazo", 1, 4 }, { "Tazo", 2, 9 }, { "Skarn", 1, 12 }, { "Rukko",
 		end
 	end
 end
+-- ЗАВИС В ПРЫЖКЕ (Azure Slash): тяжесть своя, 196. До удара почти не опускается, потом падает как обычно
+do
+	local function leap(hang)
+		body.CFrame, body.AssemblyLinearVelocity = CF.new(0, 1010, 0), V3.new(12, 20, 0)
+		Dash.free(); if hang then Dash.hover(0.92) end
+		local at = {}
+		for i = 1, 90 do
+			E.step(1 / 60)
+			body.AssemblyLinearVelocity -= V3.new(0, 196 / 60, 0)
+			body.CFrame += body.AssemblyLinearVelocity / 60
+			Dash.step(body, man, 1 / 60)
+			at[i] = body.CFrame.Position.Y - 1010
+		end
+		return at
+	end
+	local plain, hung = leap(false), leap(true)
+	check(string.format("hover: a plain jump is down by the hit (%.1f), a hovering hero is not (%.1f)", plain[48], hung[48]), plain[48] < -25 and hung[48] > -4)
+	check(string.format("hover: then he falls (%.1f)", hung[90]), hung[90] < hung[55] - 15)
+	Dash.hover(5); Dash.free(); check("hover: free ends it at once", not Dash.hovering())
+end
 -- 5. КЛИЕНТ ЦЕЛИКОМ: навёл курсор на блок, нажал Q, сервер ударил туда же, а герой на месте встал и потом поехал
 E.floorAt, E.floorY, wall = nil, nil, nil
 p.equipped = "Bozzo"; run(6)

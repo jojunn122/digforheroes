@@ -365,6 +365,9 @@ local function skill(i, screen)
 	if not Shapes.Walks[sk.kind] then
 		-- встал сразу по нажатию. Точное время придёт вместе с фигурами удара (on.fx)
 		Dash.hold(Shapes.delay(sk.kind) + 0.3, root, target)
+		if Shapes.Hangs[sk.kind] and rigs[player] and rigs[player].rig.inAir then
+			Dash.hover(Shapes.delay(sk.kind) + 0.3) -- точное время придёт с on.fx
+		end
 	end
 	if sk.kind == "crawl" then
 		flowTill, flowTo = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick, target
@@ -1208,6 +1211,9 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		local busy = Shapes.busy(kind, shapes)
 		if not Shapes.Walks[kind] and not Balance.SceneSafe[kind] then
 			Dash.hold(busy)
+		end
+		if Dash.hovering() then
+			Dash.hover(delay + 0.12)
 		end
 		lockUntil = math.max(lockUntil, os.clock() + busy)
 		Dash.start(kind, shapes)
