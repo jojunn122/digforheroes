@@ -819,14 +819,14 @@ return function(Rig, tools)
 		local b, sw = math.sin(ph * 0.75), math.sin(ph * 0.37)
 		return {
 			y = -0.07 + 0.02 * b, lean = 0.03 - 0.02 * b, head = -0.05 + 0.03 * b, tw = -0.22 + 0.02 * sw, roll = -0.02, sL = 0.17, sR = 0.2, lL = 0.2, lR = -0.16, kR = 0.06,
-			aL = 0.35 + 0.02 * b, oL = 0.12, eL = 1.2, iL = 0.55, aR = -0.3 + 0.015 * b, oR = 0.32, eR = 0.3, wpR = -0.4 - 0.01 * b, wyR = -2.35, wrR = -0.5,
+			aL = 0.35 + 0.02 * b, oL = 0.12, eL = 1.2, iL = 0.55, aR = -0.3 + 0.015 * b, oR = 0.32, eR = 0.3, wpR = -0.22 - 0.01 * b, wyR = -2.35, wrR = -0.5,
 		}
 	end
 	WALK.tolm = function(self, w, ph, sw)
 		-- меч едет сзади, на каждом шаге подскакивает на камнях
 		w.lean, w.tw = 0.3, -0.18 + 0.1 * sw
 		w.aR, w.oR, w.eR = -0.75 + 0.08 * sw, 0.35, 0.2
-		w.wpR, w.wyR, w.wrR = -0.28 + 0.09 * math.abs(math.cos(ph)), -2.7 + 0.08 * sw, -0.4
+		w.wpR, w.wyR, w.wrR = -0.12 + 0.09 * math.abs(math.cos(ph)), -2.7 + 0.08 * sw, -0.4
 		return w
 	end
 	JAB.tolm = function(_, side)
