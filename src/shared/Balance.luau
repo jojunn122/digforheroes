@@ -36,10 +36,10 @@ B.HeroSkills = {
 	},
 	-- Korrag: Rare из мира 2, base 6.5 против 5 у Common. Огромный меч, бьёт тяжело и редко, ломает больше всех в своей редкости
 	Korrag = {
-		{ radius = 7, len = 36, boom = 15, dive = 0.3, mult = 11, cd = 7 }, -- Wall Breaker. boom: радиус удара плечом, dive: доля, которой он пробивает дорогу
-		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 20, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
-		{ radius = 17, len = 52, waveM = 0.55, mult = 21, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
-		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 40, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
+		{ radius = 7, len = 36, boom = 15, dive = 0.3, mult = 9.5, cd = 7 }, -- Wall Breaker. boom: радиус удара плечом, dive: доля, которой он пробивает дорогу
+		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 16, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
+		{ radius = 17, len = 52, waveM = 0.55, mult = 17, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
+		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 35, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
 		{ radius = 37, len = 26, lastM = 4, cap = 0.9, mult = 115, cd = 90 }, -- Red Reckoning (G), катсцена 11.4 секунды. Было radius 31, mult 78 (слово владельца: удар намного мощнее). radius: последняя волна, lastM: доля самого удара против одной волны
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
@@ -196,17 +196,15 @@ end
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет: меньше число, и порода мягче, копать быстрее.
 -- 2026-12-26 мир стал в 6 раз глубже, а порода намного мягче: владелец просил копать быстро, но долго. Длину мира крути в Config.Layers.
 -- Первые ToughFrom процентов первого мира совсем мягкие (ToughTop), к ToughFull множитель полный
-B.Tough = { 0.8, 0.8, 0.52, 0.58, 0.48 }
-B.ToughTop = 0.5
+B.Tough = { 0.8, 1.35, 0.52, 0.58, 0.48 }
+-- верх мира мягче: новый герой ломает первый блок за 3-5 ударов, в каждом мире
+B.ToughTop = { 0.5, 0.3, 0.52, 0.58, 0.48 }
 B.ToughFrom = 5
 B.ToughFull = 40
 
 function B.tough(world, y)
-	local k = B.Tough[world]
-	if world > 1 then
-		return k
-	end
-	return B.ToughTop + (k - B.ToughTop) * math.clamp((B.part(y) - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
+	local k, soft = B.Tough[world], B.ToughTop[world]
+	return soft + (k - soft) * math.clamp((B.part(y) - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
 end
 
 -- прочность блока
@@ -220,8 +218,11 @@ end
 
 -- монеты за блок: hp - его полная прочность. Блоков теперь в разы больше, поэтому за каждый платим меньше: за весь мир выходит столько же
 B.Pay = 0.4 * 100 / Config.Layers
+B.PayDeep = { 0, 9, 0, 0, 0 }
 function B.blockCoins(hp, world, y)
-	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * B.Pay))
+	-- чем глубже в мире 2, тем меньше монет за ту же прочность (PayDeep): иначе потолок уровня берётся на середине мира и расти дальше некуда
+	local d = B.part(y) / 100
+	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * B.Pay / (1 + B.PayDeep[world] * d * d)))
 end
 
 -- РУДА РЕДКАЯ: её надо искать. OreChance: доля блоков с рудой, OreHp: во сколько раз она прочнее породы (обычная ... самая редкая)
@@ -287,7 +288,7 @@ end
 B.Dig = { 1, 0.8, 0.75, 0.55, 0.4, 0.2, 0.18, 0.16, 0.15 }
 B.Hand = { 1, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.4, 0.35 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Bozzo = 0.85, Tazo = 0.75, Tolm = 0.55, Neva = 0.55, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
+B.DigHero = { Bozzo = 0.85, Tazo = 0.75, Tolm = 0.55, Neva = 0.55, Korrag = 0.37, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
 B.HandHero = { Bozzo = 0.85, Tazo = 0.8, Skarn = 0.6, Hodrek = 0.42 }
 -- звёзды помогают копать на четверть своей силы, а бить мобов и боссов полностью: иначе с пятью звёздами герой проходил бы мир 1 быстрее, чем за 40 минут
 B.StarDig = 0.25
@@ -296,6 +297,11 @@ local function digStars(entry)
 end
 function B.handDamage(id, entry, world)
 	return B.power(id, entry, world) * (B.HandHero[id] or B.Hand[Heroes.rank(id, entry)]) * digStars(entry)
+end
+-- НИКТО НЕ ЗАСТРЯНЕТ: обычный блок поддаётся любому герою за Bite ударов рукой, даже если он пришёл слабым из прошлого мира. Ядро и руда считаются честно
+B.Bite = 12
+function B.bite(dmg, max)
+	return math.max(dmg, max / B.Bite)
 end
 function B.digDamage(id, entry, i, world)
 	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.rank(id, entry)]) * digStars(entry)
@@ -306,13 +312,17 @@ function B.maxHp(id, entry, world)
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
+-- и не ниже FirstLevel своего мира: порода мира 2 в десятки раз крепче, и герой 1 уровня бил бы первый блок 200 раз
 B.Join = 0.6
-function B.joinLevel(heroes)
+function B.firstLevel(id)
+	return 1 + 30 * (Heroes.ById[id].world - 1)
+end
+function B.joinLevel(heroes, id)
 	local best = 1
 	for _, e in heroes do
 		best = math.max(best, e.l)
 	end
-	return math.max(1, math.floor(best * B.Join))
+	return math.max(B.firstLevel(id), math.floor(best * B.Join))
 end
 
 -- НЕ ВЕЗЁТ С ДАНЖАМИ: каждый PityWins-й выигранный данж с чужим героем даёт звезду тому, кем играешь
@@ -368,9 +378,12 @@ function B.luck(world, y, lucky)
 end
 
 -- сколько силы советуем для данжа: за мир 1 растёт в 30 раз, за каждый следующий в 25, как сам герой
+-- NeedSoft: у поверхности мира 2 и дальше данжи легче, к NeedFull процентам глубины сила полная: герой мира ещё не прокачан
 B.Need = { 29.6, 25 }
+B.NeedSoft, B.NeedFull = 0.75, 20
 function B.recommended(world, y)
-	return 8 * top(B.Need, world) * grow(B.Need, world, B.part(y))
+	local soft = world > 1 and math.min(1, B.NeedSoft + (1 - B.NeedSoft) * B.part(y) / B.NeedFull) or 1
+	return 8 * top(B.Need, world) * grow(B.Need, world, B.part(y)) * soft
 end
 
 -- то же, но с учётом редкости босса: это число видит игрок
@@ -388,10 +401,24 @@ B.NpcRange = 16 -- дальше этого окно NPC закрывается, 
 B.PotionTime = 300 -- зелье действует 5 минут
 B.SpeedBoost = 1.5 -- зелье скорости
 B.WalkSpeed = 16
-B.PotionPrice = { speed = 300, luck = 1200 } -- в первом мире, дальше в 27 раз дороже за каждый открытый мир
-B.WearPrice = { trail = 2500, hat = 6000, pick = 20000 }
+B.PotionPrice = { speed = 300, luck = 1200, might = 900, gold = 1000 } -- в первом мире, дальше в 27 раз дороже за каждый открытый мир
+B.WearPrice = { trail = 2500, hat = 6000, ember = 9000, pick = 20000, void = 60000 }
+B.PotionMight, B.PotionGold = 1.25, 1.5 -- зелья силы (по блокам и врагам) и монет
+-- СУНДУК С РУДОЙ: что внутри, по порядку руд мира. Всегда одно и то же, без случая. Стоит в CrateK раз дороже, чем продать эту руду: перепродать с выгодой нельзя
+B.Crate, B.CrateK = { 6, 4, 2 }, 4
+function B.cratePrice(world)
+	local sum = 0
+	for i, n in B.Crate do
+		sum += n * B.orePrice(Worlds.List[world].ores[i])
+	end
+	return math.ceil(sum * B.CrateK)
+end
 
-function B.shopPrice(id, unlocked)
+-- world: в каком мире игрок, он решает, чья руда в сундуке
+function B.shopPrice(id, unlocked, world)
+	if id == "crate" then
+		return B.cratePrice(world or unlocked)
+	end
 	if B.PotionPrice[id] then
 		return math.ceil(B.PotionPrice[id] * 27 ^ (unlocked - 1))
 	end
@@ -520,7 +547,7 @@ B.WBBosses = {
 		intro = 6.8, out = 9.5, -- сцена выхода (его не ранить, он не бьёт) и сколько ждать после победы: там сцена смерти
 	},
 	{
-		id = "colossus", kind = "colossus", world = 2, center = Vector3.new(3000, 1000, 2600), name = "Morthul, the Pale Colossus", short = "Pale Colossus", scale = 10, speed = 9, skills = B.ColossusSkills, hp = 0.95, element = "Fire",
+		id = "colossus", kind = "colossus", world = 2, center = Vector3.new(3000, 1000, 2600), name = "Morthul, the Pale Colossus", short = "Pale Colossus", scale = 10, speed = 9, skills = B.ColossusSkills, hp = 1.23, element = "Fire",
 		phases = { "I  THE EARTH TREMBLES", "II  THE RED MOUTH", "III  THE BURIAL" }, rageText = "NOTHING REMAINS",
 		colors = { { "FF3A46", "FFF1E8" }, { "FF1E36", "FFD9D2" }, { "E00A2E", "FFC8C8" }, { "FF0A1E", "FFFFFF" } },
 		guard = 2.8, push = 75, open = { "stomp", "cero", "crush" }, every = 5, leap = "stomp", near = 24, prowl = true, -- open: первый удар каждой фазы, near: ближе не подходит, prowl: между ударами всё время ходит

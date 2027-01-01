@@ -45,6 +45,7 @@ return function(Fx, part, kit)
 	local LOW = kit.QUALITY < 1
 	Forms.mirror = KITS.FxForms.mirror -- сколько кусков в ледяном зеркале
 	Forms.names = BONES
+	MeshKit.cuts = LOW and 2 or 3
 	for kit_, data in KITS do
 		task.spawn(MeshKit.load, kit_, data)
 	end
@@ -67,6 +68,9 @@ return function(Fx, part, kit)
 	---------------------------------------------------------------------------
 	-- ОДНА ФОРМА
 	local pools = {}
+	local function times(a, b)
+		return Color3.new(a.R * b.R, a.G * b.G, a.B * b.B)
+	end
 	function Forms.take(name, color, mat, tr)
 		local k = piece(name)
 		if not k and color == Color3.new(1, 1, 1) then
@@ -77,20 +81,24 @@ return function(Fx, part, kit)
 				color = Color3.fromHex("5FB2FF")
 			end
 		end
-		local key = k and name or "bone"
+		-- пёстрая форма на Neon идёт частями, у каждой свой цвет (MeshKit, ЦВЕТ НА NEON)
+		local cuts = k and k.cuts and (mat or NEON) == NEON and k.cuts or nil
+		local key = k and (cuts and name .. "#" or name) or "bone"
 		pools[key] = pools[key] or {}
-		local h = { name = name, k = k, parts = {}, tr = tr or 0, color = color }
-		for i = 1, k and 1 or #BONES[name] do
-			local p = table.remove(pools[key])
+		local h = { name = name, k = k, key = key, cuts = cuts, parts = {}, tr = tr or 0, color = color }
+		for i = 1, cuts and #cuts or k and 1 or #BONES[name] do
+			local own = cuts and key .. i or key
+			pools[own] = pools[own] or {}
+			local p = table.remove(pools[own])
 			if not p then
 				if k then
-					p = k.part:Clone()
+					p = (cuts and cuts[i] or k).part:Clone()
 					p.Parent = Fx.folder
 				else
 					p = part(Vector3.one, HIDE, color, 1)
 				end
 			end
-			p.Color, p.Material, p.Transparency = color, mat or NEON, h.tr
+			p.Color, p.Material, p.Transparency = cuts and times(color, cuts[i].color) or color, mat or NEON, h.tr
 			if not k then
 				Fx.soft(p) -- без Mesh API форма из капель, а не из светящихся коробок
 			end
@@ -124,9 +132,11 @@ return function(Fx, part, kit)
 			cf = cf * CF(-Forms.mid(h.name) * s)
 		end
 		if h.k then
-			local p = h.parts[1]
-			p.Size = V(math.max(0.05, h.k.size.X * s.X), math.max(0.05, h.k.size.Y * s.Y), math.max(0.05, h.k.size.Z * s.Z))
-			p.CFrame = cf * CF(h.k.at * s)
+			for i, p in h.parts do
+				local q = h.cuts and h.cuts[i] or h.k
+				p.Size = V(math.max(0.05, q.size.X * s.X), math.max(0.05, q.size.Y * s.Y), math.max(0.05, q.size.Z * s.Z))
+				p.CFrame = cf * CF(q.at * s)
+			end
 			return
 		end
 		local mid = (s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z)) / 2
@@ -141,8 +151,9 @@ return function(Fx, part, kit)
 		end
 	end
 	function Forms.paint(h, color, mat)
-		for _, p in h.parts do
-			p.Color = color
+		h.color = color
+		for i, p in h.parts do
+			p.Color = h.cuts and times(color, h.cuts[i].color) or color
 			if mat then
 				p.Material = mat
 				if not h.k then
@@ -169,8 +180,8 @@ return function(Fx, part, kit)
 			return
 		end
 		h.gone = true
-		local q = pools[h.k and h.name or "bone"]
-		for _, p in h.parts do
+		for i, p in h.parts do
+			local q = pools[h.cuts and h.key .. i or h.key]
 			p.Transparency, p.CFrame = 1, HIDE
 			if #q < (h.k and 40 or 400) then
 				table.insert(q, p)

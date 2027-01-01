@@ -179,6 +179,126 @@ local function build(data, raw, piece, breathe)
 	return finish(em, PLAIN[piece.finish] and Color3.fromHex(data.paints[faces[1].paint][1]) or Color3.new(1, 1, 1))
 end
 
+-- ЦВЕТ НА NEON. У светящейся детали Studio может не показать цвета внутри сетки, и вся форма выходит белой. Поэтому пёстрый кусок режем
+-- на 2-3 части по цвету: главный цвет части стоит в part.Color, а внутри сетки лежит только отличие от него.
+-- Видны цвета сетки: вид точь-в-точь прежний. Не видны: каждая часть всё равно своего цвета.
+MeshKit.cuts = 3 -- на телефоне Forms ставит 2
+local function slice(data, raw, piece, breathe)
+	local half, at = piece.size / 2, piece.from
+	local pos, shade = {}, {}
+	for i = 1, piece.verts do
+		pos[i] = Vector3.new((buffer.readu16(raw, at) - 32768) / 32767 * half.X, (buffer.readu16(raw, at + 2) - 32768) / 32767 * half.Y, (buffer.readu16(raw, at + 4) - 32768) / 32767 * half.Z)
+		shade[i] = buffer.readu8(raw, at + 6)
+		at += 7
+	end
+	local ramps, faces, around = {}, {}, {}
+	local lo, hi, chroma = Vector3.one, Vector3.zero, 0
+	for i = 1, piece.faces do
+		local paint = buffer.readu8(raw, at) + 1
+		local f = { buffer.readu16(raw, at + 1) + 1, buffer.readu16(raw, at + 3) + 1, buffer.readu16(raw, at + 5) + 1 }
+		at += 7
+		f.c = {}
+		local sum = Vector3.zero
+		for k = 1, 3 do
+			local key = paint * 100 + shade[f[k]]
+			if not ramps[key] then
+				local c = ramp(data.paints[paint], shade[f[k]] / (data.grain - 1))
+				ramps[key] = Vector3.new(c.R, c.G, c.B)
+				chroma = math.max(chroma, math.max(c.R, c.G, c.B) - math.min(c.R, c.G, c.B))
+				lo, hi = lo:Min(ramps[key]), hi:Max(ramps[key])
+			end
+			f.c[k] = ramps[key]
+			sum += ramps[key]
+		end
+		f.mid = sum / 3
+		f.area = (pos[f[2]] - pos[f[1]]):Cross(pos[f[3]] - pos[f[1]])
+		f.n = f.area.Magnitude > 1e-9 and f.area.Unit or Vector3.yAxis
+		for k = 1, 3 do
+			around[f[k]] = around[f[k]] or {}
+			table.insert(around[f[k]], f)
+		end
+		faces[i] = f
+	end
+	local wide = hi - lo
+	local spread = math.max(wide.X, wide.Y, wide.Z)
+	-- серые формы красит код, одноцветным делить нечего
+	if chroma < 0.15 or spread < 0.2 then
+		return nil
+	end
+	breathe()
+	-- середины цветов: от тёмного к светлому, несколько раз уточняем
+	local n, mids = MeshKit.cuts, {}
+	for i = 1, n do
+		mids[i] = lo:Lerp(hi, (i - 0.5) / n)
+	end
+	for _ = 1, 5 do
+		local sum, count = {}, {}
+		for _, f in faces do
+			local best, d = 1, math.huge
+			for i, m in mids do
+				local e = (f.mid - m).Magnitude
+				if e < d then
+					best, d = i, e
+				end
+			end
+			f.of = best
+			sum[best], count[best] = (sum[best] or Vector3.zero) + f.mid, (count[best] or 0) + 1
+		end
+		for i in mids do
+			if count[i] then
+				mids[i] = sum[i] / count[i]
+			end
+		end
+		breathe()
+	end
+	local out = {}
+	for i in mids do
+		local a, b, tint, list = Vector3.one * math.huge, Vector3.one * -math.huge, Vector3.one * 0.02, {}
+		for _, f in faces do
+			if f.of == i then
+				table.insert(list, f)
+				for k = 1, 3 do
+					a, b, tint = a:Min(pos[f[k]]), b:Max(pos[f[k]]), tint:Max(f.c[k])
+				end
+			end
+		end
+		if #list > 0 then
+			local em = AssetService:CreateEditableMesh()
+			assert(em, "no memory for EditableMesh")
+			local mid, ids, hues = (a + b) / 2, {}, {}
+			for q, f in list do
+				for k = 1, 3 do
+					ids[f[k]] = ids[f[k]] or em:AddVertex(pos[f[k]] - mid)
+				end
+				local face, cs, ns = em:AddTriangle(ids[f[1]], ids[f[2]], ids[f[3]]), {}, {}
+				for k = 1, 3 do
+					-- нормали как у целого куска: шва между частями не видно
+					local sum = Vector3.zero
+					for _, g in around[f[k]] do
+						if g == f or data.soft or g.n:Dot(f.n) > SMOOTH then
+							sum += g.area
+						end
+					end
+					ns[k] = em:AddNormal(sum.Magnitude > 1e-9 and sum.Unit or f.n)
+					local c = f.c[k]
+					hues[c] = hues[c] or em:AddColor(Color3.new(c.X / tint.X, c.Y / tint.Y, c.Z / tint.Z), 1)
+					cs[k] = hues[c]
+				end
+				em:SetFaceNormals(face, ns)
+				em:SetFaceColors(face, cs)
+				if q % 200 == 0 then
+					breathe()
+				end
+			end
+			local color = Color3.new(tint.X, tint.Y, tint.Z)
+			local part, keep = finish(em, color)
+			table.insert(out, { part = part, keep = keep, at = piece.at + mid, size = b - a, color = color })
+			breathe()
+		end
+	end
+	return #out > 1 and out or nil
+end
+
 -- собрать все куски модели. Работает по чуть-чуть, чтобы игра не замирала. data: модуль с моделью (HodrekMesh)
 function MeshKit.load(name, data)
 	if MeshKit.kits[name] or loading[name] then
@@ -201,7 +321,8 @@ function MeshKit.load(name, data)
 		for i, piece in data.pieces do
 			piece.at, piece.size = Vector3.new(table.unpack(piece.at)), Vector3.new(table.unpack(piece.size))
 			local part, keep = build(data, raw, piece, breathe)
-			kits[i] = { part = part, keep = keep, joint = piece.joint, finish = piece.finish, at = piece.at, size = piece.size }
+			kits[i] = { part = part, keep = keep, joint = piece.joint, finish = piece.finish, at = piece.at, size = piece.size,
+				cuts = data.bones and not PLAIN[piece.finish] and slice(data, raw, piece, breathe) or nil }
 			breathe()
 		end
 		MeshKit.kits[name] = kits

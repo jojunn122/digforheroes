@@ -240,7 +240,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "loot" and WHAT ~= "mine" and WHAT ~= "ui" and WHAT ~= "boss" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "loot" and WHAT ~= "wares" and WHAT ~= "mine" and WHAT ~= "ui" and WHAT ~= "boss" then buildGround() end
 -- MOBS=1: три солдата и щитоносец там, куда бьёт скилл. Нужно для ударов, которые что-то делают с мобами
 local mobs = {}
 if process.env.MOBS then
@@ -548,13 +548,13 @@ local function record()
 			local round = o:FindFirstChildOfClass("UICorner")
 			local rad = round and math.min(math.min(sw, sh) / 2, round.CornerRadius.Scale * math.min(sw, sh) + round.CornerRadius.Offset * sc) or 0
 			-- скруглённые края и перелив сверху вниз режем на полоски. out: на сколько шире самого элемента (обводка)
-			local tall = g and g.Rotation % 360 == 90 and g.Color.Keypoints[1].Value ~= g.Color.Keypoints[#g.Color.Keypoints].Value
+			local tall = g and g.Rotation % 360 == 90 and (#g.Color.Keypoints > 2 or g.Color.Keypoints[1].Value ~= g.Color.Keypoints[#g.Color.Keypoints].Value)
 			local function slab(out, color, shaded)
 				local r, h2, w2 = rad > 0 and rad + out or 0, sh + out * 2, sw + out * 2
 				local edge = math.clamp(math.ceil(r / 1.4), 0, 14)
 				local ys = { 0 }
 				for i = 1, edge do table.insert(ys, r * (1 - math.cos(i / edge * math.pi / 2))) end
-				local mid = shaded and tall and math.max(1, math.ceil((h2 - 2 * r) / 3)) or 1
+				local mid = shaded and tall and math.max(1, math.ceil((h2 - 2 * r) / (h2 > 300 and 6 or 2))) or 1
 				if h2 - 2 * r > 0.1 then for i = 1, mid do table.insert(ys, r + (h2 - 2 * r) * i / mid) end end
 				for i = edge - 1, 0, -1 do table.insert(ys, h2 - r * (1 - math.cos(i / edge * math.pi / 2))) end
 				for i = 1, #ys - 1 do
@@ -563,7 +563,7 @@ local function record()
 					local d = r > 0 and math.max(0, r - math.min(ym, h2 - ym)) or 0
 					local cut = d > 0 and r - math.sqrt(math.max(0, r * r - d * d)) or 0
 					local c = shaded and tall and C3.new(color.R, color.G, color.B) or color
-					if shaded and tall then local q = g.Color.Keypoints[1].Value:Lerp(g.Color.Keypoints[#g.Color.Keypoints].Value, ym / h2); c = C3.new(c.R * q.R, c.G * q.G, c.B * q.B) end
+					if shaded and tall then local K, at_ = g.Color.Keypoints, ym / h2; local j = 1; while j < #K - 1 and K[j + 1].Time < at_ do j += 1 end; local q = K[j].Value:Lerp(K[j + 1].Value, math.clamp((at_ - K[j].Time) / math.max(1e-4, K[j + 1].Time - K[j].Time), 0, 1)); c = C3.new(c.R * q.R, c.G * q.G, c.B * q.B) end
 					for _, v in { { cut, y0 }, { w2 - cut, y0 }, { w2 - cut, y1 }, { cut, y1 } } do local x, y = map(v[1] - out, v[2] - out); w(x, y) end
 					w(c.R, c.G, c.B, a0, a1, ax)
 					n[5] += 1
@@ -591,8 +591,8 @@ local function record()
 			local c1, c2 = o.TextColor3, o.TextColor3
 			if g then c1, c2 = g.Color.Keypoints[1].Value, g.Color.Keypoints[#g.Color.Keypoints].Value end
 			local st = o:FindFirstChildOfClass("UIStroke")
-			table.insert(texts, { f = count - 1, ax = o.TextXAlignment.Name, ay = o.TextYAlignment.Name, wrap = o.TextWrapped, s = o.Text, n = o.MaxVisibleGraphemes, x = x, y = y, w = sw, h = sh, a = math.deg(math.atan2(y2 - y, x2 - x)), t = 1 - o.TextTransparency, font = o.Font.Name, fit = o.TextScaled, size = o.TextSize,
-				c1 = { c1.R, c1.G, c1.B }, c2 = { c2.R, c2.G, c2.B }, st = st and { st.Color.R, st.Color.G, st.Color.B, st.Thickness } or nil })
+			table.insert(texts, { f = count - 1, ax = o.TextXAlignment.Name, ay = o.TextYAlignment.Name, wrap = o.TextWrapped, s = o.Text, n = o.MaxVisibleGraphemes, x = x, y = y, w = sw, h = sh, a = math.deg(math.atan2(y2 - y, x2 - x)), t = 1 - o.TextTransparency, font = o.Font.Name, fit = o.TextScaled, size = o.TextSize * sc,
+				c1 = { c1.R, c1.G, c1.B }, c2 = { c2.R, c2.G, c2.B }, st = st and { st.Color.R, st.Color.G, st.Color.B, st.Thickness * sc } or nil })
 		end
 		-- живые модельки в меню (ViewportFrame): вместо них film.py вклеит готовую иконку
 		if o.ClassName == "ViewportFrame" and o.Name:find(":") then
@@ -755,7 +755,10 @@ if process.env.KIT then
 		cam.CFrame = CF.lookAt(V3.new(80 + math.sin(a) * far, 1005.5, -math.cos(a) * far), V3.new(80, 1005, 0))
 	end)
 elseif WHAT == "model" or WHAT == "sheet" then
-	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(60, 1, 60), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
+	-- EYE=bust|full: портрет для меню той же камерой, что в Ui.portrait, без пола (макет ui вклеивает такие картинки, папка HEROPICS)
+	local SHOT = EYE == "bust" and { V3.new(2.2, 5.2, -8.2), V3.new(0, 4.5, 0) } or EYE == "full" and { V3.new(3.4, 4.6, -13), V3.new(0, 3.3, 0) }
+	if SHOT and SIZE > 1.3 then SHOT = EYE == "bust" and { V3.new(2.6, 5.4, -9.6), V3.new(0, 4.3, 0) } or { V3.new(4, 5.4, -15.4), V3.new(0.7, 4.1, 0) } end
+	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color, fl.Transparency = V3.new(60, 1, 60), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"), SHOT and 1 or 0; fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 36
 	for _ = 1, 60 do tick(1 / 60) end
 	local k = SIZE
@@ -775,6 +778,7 @@ elseif WHAT == "model" or WHAT == "sheet" then
 			cam.CFrame = CF.lookAt(base + v[1] * k, base + v[2] * k)
 			record()
 		end
+	elseif SHOT then run(0, 0.05, function() cam.FieldOfView = 30; cam.CFrame = CF.lookAt(base + SHOT[1] * k, base + SHOT[2] * k) end)
 	else run(T0 or 0, T1 or 1, function(t)
 		local a = -0.35 + t / (T1 or 1) * math.pi * 2
 		local far = EYE == "far" and 17 or 13
@@ -931,6 +935,9 @@ elseif WHAT == "ui" then
 	-- WORLD=2 SHARDS=1: осколок мира 2, WOKE=1: герой уже пробуждён, EYE=awaken: вопрос перед пробуждением
 	if process.env.WOKE then heroes[HERO].woke = true end
 	if EYE == "awaken" then Ui.askAwaken(HERO) end
+	-- EYE=gate: вход в данж, roll: первый призыв, reveal: новый герой, clear: мир пройден
+	if EYE == "gate" then Ui.showGate(1, { rarity = process.env.RARITY or "Epic", power = 486, need = 540 }, print)
+	elseif EYE == "roll" then Ui.askRoll() elseif EYE == "reveal" then Ui.reveal(HERO, "HERO FREED!", "New hero! Play as " .. HERO .. " or keep digging", "AWESOME") elseif EYE == "clear" then Ui.worldClear(1) end
 	if EYE == "found" then Ui.treasure({ (next(HAVE)) }) elseif EYE == "down" then
 		-- бой с мировым боссом: выбили, помощник рядом
 		Ui.dungeon(true); Ui.dungeonHp(0, 480); Ui.dungeonWave({ text = "PHASE 2 / 3" }); Ui.bossBar("MORROW, THE CRIMSON KING", 41200, 90000, C3.fromHex("E3263F")); Ui.fallen(18, 0.4, tonumber(process.env.HELP or 0))
@@ -953,10 +960,14 @@ elseif WHAT == "ui" then
 				end
 			end
 		end
-	elseif EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) elseif EYE ~= "awaken" then
+	elseif EYE == "merchant" or EYE == "shop" or EYE == "worlds" or EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) elseif EYE ~= "awaken" then
 		if HAVE.iron then Ui.willCd("iron", 45, 12); Ui.willCd("seer", 60, 20); Ui.willLeft("seer", 7) end
 		for i, o in W.List[1].ores do if i < 5 then Ui.loot(o.id, o.name, o.color:Lerp(C3.new(1, 1, 1), 0.55), 5 - i) end end
 		Ui.charm("count", 4); Ui.charm("verse", 3)
+	end
+	-- большой экран закрывает игру, а макет рисует надписи поверх всего: убираем лишнее
+	if EYE == "roll" or EYE == "reveal" or EYE == "clear" or EYE == "found" or EYE == "awaken" or process.env.EVO == "play" then
+		for _, k in E.player.PlayerGui.DigUi:GetDescendants() do if k:IsA("Frame") and k.ZIndex == 50 then for _, o in k.Parent:GetChildren() do if o:IsA("GuiObject") and o ~= k then o.Visible = false end end end end
 	end
 	if EYE == "bars" then
 		-- полоски в бою: босс вышел, удары, лечение, мало здоровья. CURSE=stun,poison: карточки порчи
@@ -986,7 +997,7 @@ elseif WHAT == "ui" then
 			end
 		end)
 	end
-elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" then
+elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" or WHAT == "wares" then
 	-- витрина. Руды: блок породы своего слоя, находка на передней грани. Реликвии: на подставке
 	local Tr, W = E.req(S.Trinkets), E.req(S.Worlds)
 	local ICON, PHONE = process.env.ICON, process.env.TOUCH and Tr.Phone or nil
@@ -997,7 +1008,9 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 	if WHAT == "ores" then
 		for w in (process.env.WORLDS or "1,2,3,4,5"):gmatch("%d+") do for _, o in W.List[tonumber(w)].ores do table.insert(list, o) end end
 	else
-		if WHAT == "loot" then
+		if WHAT == "wares" then
+			for _, id in Tr.Wares do table.insert(list, { id = id }) end
+		elseif WHAT == "loot" then
 			-- сокровища мировых боссов: знаки воль и вещи
 			for _, t in E.req(S.Treasures).List do table.insert(list, t) end
 			table.insert(list, E.req(S.Treasures).Shard)
@@ -1023,7 +1036,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 			end
 			Tr.build(shelf, Tr.ore(o.id, o.color, layer.color), ICON and at * CF.Angles(0.12, -0.2, 0) or at, 1, PHONE)
 		else
-			Tr.build(shelf, WHAT == "loot" and Tr.treasure(o.id) or Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE and Tr.PhoneRelic)
+			Tr.build(shelf, WHAT == "wares" and Tr.ware(o.id) or WHAT == "loot" and Tr.treasure(o.id) or Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE and Tr.PhoneRelic)
 		end
 	end
 	print("parts", #shelf:GetDescendants(), "icons", #list, "cols", cols, "rows", rows, "step", STEP)

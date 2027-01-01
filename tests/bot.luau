@@ -1,5 +1,6 @@
 -- Бот проходит игру сам. Аргументы: секунды игры, dodge|nododge, prof|x, номер сида, live|x, герой (по желанию: в игре остаётся только он)
 -- START=3: начать сразу с мира 3, герой с потолком уровня прошлого мира, его реликвиями и STARS звёздами (по умолчанию как номер мира).
+-- FRESH=1 вместе с START=2: игрок прыгнул в мир кнопкой TEST, у него один Bozzo 1 уровня и ничего больше. Худший старт, он тоже должен быть честным.
 -- DEPTH=0: выйти сразу, как пройден мир, с которого начали.
 -- WALLS=1: бот сначала выбивает кулаком всю руду, до которой достаёт, и только потом копает вниз. Так играет тот, кто собирает на реликвии.
 -- live: грубая модель живого игрока. Числа в LIVE - это предположение, на людях их не мерили.
@@ -30,9 +31,10 @@ if START then
 	local Sh = game.ReplicatedStorage.Shared
 	local id, r = process.args[6] or "Bozzo", {}
 	for _, slot in E.req(Sh.Relics).Slots do r[slot] = START > 1 and slot .. (START - 1) or nil end
-	local best = { 0, 0, 0, 0, 0 }; for i = 1, START - 1 do best[i] = 100 end
-	E.saved = { rolled = true, world = START, unlocked = START, best = best, cleared = START > 1 and 9 or 0, equipped = id,
-		heroes = { [id] = { l = START > 1 and E.req(Sh.Balance).levelCap(START - 1) or 1, s = tonumber(process.env.STARS) or math.min(START, 5), r = r, sig = START > 1 and START - 1 or nil } } }
+	local best = { 0, 0, 0, 0, 0 }; for i = 1, START - 1 do best[i] = 600 end
+	local fresh = process.env.FRESH and { Bozzo = { l = 1, s = 0, r = {} } }
+	E.saved = { rolled = true, world = START, unlocked = START, best = best, cleared = START > 1 and 9 or 0, equipped = fresh and "Bozzo" or id,
+		heroes = fresh or { [id] = { l = START > 1 and E.req(Sh.Balance).levelCap(START - 1) or 1, s = tonumber(process.env.STARS) or math.min(START, 5), r = r, sig = START > 1 and START - 1 or nil } } }
 end
 -- лучи игры видят настоящие блоки и стены шахты: без этого рывок героя проезжал сквозь породу и застревал за краем
 local Mine, mine = E.req(game.ServerScriptService.Server.Mine), nil

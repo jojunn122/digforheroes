@@ -1839,7 +1839,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Aim.show(aimAt, dungeon and dungeon.colors[2] or Color3.new(1, 1, 1), rigFolder)
 	flow(root)
 	for i = 1, #cds do
-		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
+		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i], cds[i] - os.clock())
 	end
 	if holding or auto then
 		hit(nil, holding and not Ui.hitButton)

@@ -7,6 +7,8 @@ local Treasures = require(Shared.Treasures)
 local Worlds = require(Shared.Worlds)
 local fmt = require(Shared.Fmt)
 
+local Skin = require(script.Parent.Skin)
+
 return function(Ui, kit)
 	local Evolve = {}
 	local make, label, button, setBtn, portrait, icon, corner, stroke, off, P, Fx = kit.make, kit.label, kit.button, kit.setBtn, kit.portrait, kit.icon, kit.corner, kit.stroke, kit.off, kit.P, kit.Fx
@@ -66,18 +68,19 @@ return function(Ui, kit)
 		local rar = Heroes.Rarities[h.evolve.rarity]
 		local go = Balance.evolveNeeds(state, h.id) == nil
 		local b = make("TextButton", { Parent = grid, Text = "", LayoutOrder = Evolve.order(h), BackgroundColor3 = P.card:Lerp(RED, go and 0.5 or 0.2), AutoButtonColor = true }, {
-			corner(12), stroke(on and 4 or 2, on and P.yellow or rar.color, true),
+			corner(18), stroke(on and 5 or 3, on and P.yellow or RED, true), Skin.soft(true),
 		})
-		portrait(b, h.id, off(3, 2), off(100, 88), { bust = true, dark = true, loot = h.evolve.item })
-		label(b, go and "✨" or "🔒", 36, off(0, 20), off(106, 46), nil, CENTER).ZIndex = 3
-		label(b, "EVOLVE", 18, off(0, 84), off(106, 20), go and P.green or LIT, CENTER)
-		label(b, h.id:upper(), 16, off(0, 104), off(106, 20), rar.color, CENTER)
+		portrait(b, h.id, off(8, 4), off(134, 122), { bust = true, dark = true, loot = h.evolve.item })
+		label(b, go and "✨" or "🔒", 50, off(0, 34), off(150, 60), nil, CENTER).ZIndex = 3
+		label(b, "EVOLVE", 23, off(0, 122), off(150, 28), go and P.green or LIT, CENTER)
+		label(b, h.id:upper(), 18, off(0, 148), off(150, 22), rar.color, CENTER)
 		b.Activated:Connect(cb)
 		return b
 	end
 
 	-- ОКНО: что получит герой, чего не хватает и кнопка
 	function Evolve.info(box, h, state, send, outfit)
+		box = make("Frame", { Parent = box, Size = off(342, 436), BackgroundTransparency = 1 }, { make("UIScale", { Scale = 1.18 }) })
 		local e, q = state.heroes[h.id], Balance.Evolve[h.id]
 		local rar, item = Heroes.Rarities[h.evolve.rarity], Treasures.ById[h.evolve.item]
 		local why = Balance.evolveNeeds(state, h.id)
@@ -116,7 +119,7 @@ return function(Ui, kit)
 			label(t, name, 13, off(2, 63), off(w - 4, 18), P.dim, CENTER)
 		end
 		tile(1, math.floor(state.coins), q.coins, "Coins", function(t)
-			label(t, "💰", 30, off(0, 4), off(w, 40), nil, CENTER)
+			icon(t, "wares", "coin", off(w / 2 - 20, 4), off(40, 40))
 		end)
 		for i, c in q.cost do
 			tile(i + 1, state.ores[c.ore] or 0, c.n, Worlds.Ores[c.ore].name, function(t)

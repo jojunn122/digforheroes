@@ -65,13 +65,20 @@ function Npcs.feet(npc)
 	return Layout.face(npc.at, Npcs.R, true, Npcs.DECK + Npcs.STEP)
 end
 
--- kind: potion (действует 5 минут) или wear (носится всегда, можно снять)
+-- kind: potion (действует 5 минут), crate (сразу даёт руду этого мира, Balance.Crate) или wear (носится всегда, можно снять).
+-- color: цвет карточки, картинка: Wares[id]. slot: из одного места надета одна вещь. trail: два цвета следа
+local hex = Color3.fromHex
 Npcs.Items = {
-	{ id = "speed", kind = "potion", name = "Speed Potion", icon = "🧪", desc = "Run 50% faster for 5 minutes" },
-	{ id = "luck", kind = "potion", name = "Luck Potion", icon = "🍀", desc = "More dungeons and rarer heroes for 5 minutes" },
-	{ id = "trail", kind = "wear", name = "Sea Spray Trail", icon = "🌊", desc = "A sparkly trail follows you" },
-	{ id = "hat", kind = "wear", name = "Pirate Hat", icon = "🎩", desc = "A captain's hat for your hero" },
-	{ id = "pick", kind = "wear", name = "Gold Pickaxe", icon = "⛏️", desc = "A shiny pickaxe in your hero's hand" },
+	{ id = "speed", kind = "potion", name = "Speed Potion", icon = "🧪", color = hex("2FA8FF"), desc = "Run 50% faster" },
+	{ id = "luck", kind = "potion", name = "Luck Potion", icon = "🍀", color = hex("2FC95A"), desc = "More dungeons, rarer heroes" },
+	{ id = "might", kind = "potion", name = "Might Potion", icon = "⚔️", color = hex("FF3550"), desc = "+25% damage to blocks and foes" },
+	{ id = "gold", kind = "potion", name = "Gold Potion", icon = "💰", color = hex("FFA914"), desc = "+50% coins from blocks" },
+	{ id = "crate", kind = "crate", name = "Ore Crate", icon = "📦", color = hex("C77B3E"), desc = "Ore of your world" },
+	{ id = "trail", kind = "wear", slot = "trail", name = "Sea Spray Trail", icon = "🌊", color = hex("2BB6E8"), desc = "A sparkling wave follows you", trail = { hex("7FE3FF"), hex("FFFFFF") } },
+	{ id = "ember", kind = "wear", slot = "trail", name = "Ember Trail", icon = "🔥", color = hex("FF6A1E"), desc = "Burning sparks follow you", trail = { hex("FFC04A"), hex("E0261E") } },
+	{ id = "void", kind = "wear", slot = "trail", name = "Void Trail", icon = "🌌", color = hex("8A3DFF"), desc = "A rift of dark light follows you", trail = { hex("D9A6FF"), hex("4A12C8") } },
+	{ id = "hat", kind = "wear", name = "Pirate Hat", icon = "🎩", color = hex("6C5AA8"), desc = "A captain's hat for your hero" },
+	{ id = "pick", kind = "wear", name = "Gold Pickaxe", icon = "⛏️", color = hex("E0A21E"), desc = "A shiny pickaxe in your hand" },
 }
 Npcs.ItemById = {}
 for _, it in Npcs.Items do
