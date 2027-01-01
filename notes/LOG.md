@@ -10,7 +10,7 @@
 
 - Соединены `claude/hueco-mundo-world` и `main`, где уже были Tolm и Neva. Реликвия Tolm осталась одна, у Neva своя.
 - Korrag не влит: другой чат его ещё доделывает.
-- Проверено: `relics`, `worlds`, `toll fx`, `colossus fx`. Полный прогон ещё идёт
+- Проверено: полный `tests/all.py --bot`, прошло всё, старые три падения про Tolm ушли. Studio и телефон не проверены
 
 ## 2027-01-01, Claude: Morthul всё время движется, складки на спине, модель легче (ветка `claude/hueco-mundo-world`, НЕ в `main`)
 
