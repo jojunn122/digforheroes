@@ -2,6 +2,7 @@
 -- ЛЕНТЫ. Вся энергия (полумесяц, сфера, молнии, лучи, искры) это полоски в живых сетках. Сетки созданы заранее страницами:
 -- в миг удара новых объектов не появляется, двигаются только точки. Пустая страница не стоит ничего.
 local AssetService = game:GetService("AssetService")
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 local Core = require(script.Parent.Paint)
 local Ribbons = { share = 1 } -- share: какая доля лент разрешена (телефон рисует меньше)
 local A = Enum.MeshAttribute
@@ -14,8 +15,8 @@ local HIDE = Vector3.new(0, 1e4, 0)
 local bags, eye, home = {}, vector.create(0, 0, 0), vector.create(0, 0, 0) -- home: точка отсчёта рядом с камерой, точки сетки считаем от неё
 
 local function page(name, points, paint)
-	local em = AssetService:CreateEditableMesh()
-	assert(em, "not enough memory for EditableMesh")
+	assert(Gate.fixed ~= false, "meshes of a fixed size are not available")
+	return Gate.run("Azure", function(em)
 	local PER = per(points)
 	local n = PER * points * 2
 	local pos = table.create(n, AWAY)
@@ -41,15 +42,24 @@ local function page(name, points, paint)
 	tri(n + 1, n + 2, n + 3)
 	tri(n + 4, n + 5, n + 6)
 	em:BatchSetFaceAttributes(em:BatchAdd(A.Face, faces), up)
+	for i = #pos, n + 1, -1 do
+		pos[i], vid[i] = nil, nil
+	end
+	local copy, mine = Gate.settle("Azure", em, vid, pos)
+	assert(copy, "no room for a live mesh")
+	em, vid = copy, mine
 	local part = AssetService:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 	part.Material = (name == "void" or name == "dark") and Enum.Material.SmoothPlastic or Enum.Material.Neon
 	part.Name, part.Color, part.Transparency = "Azure_" .. name, Color3.fromHex(paint[1]), 1
-	for i = #pos, n + 1, -1 do
-		pos[i], vid[i] = nil, nil
-	end
 	part.CFrame = CFrame.new(HIDE)
-	return { em = em, part = part, vid = vid, pos = pos, used = 0, last = 0, shown = false, clear = paint[4] or 0 }
+	return false, { em = em, part = part, vid = vid, pos = pos, used = 0, last = 0, shown = false, clear = paint[4] or 0 }
+	end)
+end
+-- отпустить все живые сетки
+function Ribbons.drop()
+	table.clear(bags)
+	Gate.free("Azure")
 end
 -- parent: куда класть, k: доля лент (телефону меньше страниц), breathe: передышка между страницами, чтобы игра не замерла
 function Ribbons.load(parent, k, breathe)

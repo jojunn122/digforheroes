@@ -215,6 +215,13 @@ local goal = label(root, "", 20, UDim2.new(0.5, 0, 0, 94), off(640, 36), P.text,
 goal.AnchorPoint, goal.BackgroundColor3, goal.BackgroundTransparency = Vector2.new(0.5, 0), P.line, 0.45
 Skin.round().Parent = goal
 
+-- модели ещё собираются: n наборов впереди. Первым готов герой игрока, играть можно сразу
+local builds = label(root, "", 15, UDim2.new(1, -16, 1, -6), off(300, 22), P.dim, RIGHT)
+builds.AnchorPoint = Vector2.new(1, 1)
+function Ui.loading(n)
+	builds.Text = n > 0 and "Loading models... " .. n or ""
+end
+
 -- Слева: монеты, сила и меню
 local left = make("Frame", { Parent = root, Position = UDim2.new(0, 18, 0.5, -44), AnchorPoint = Vector2.new(0, 0.5), Size = off(222, 400), BackgroundTransparency = 1 })
 local function purse(y, h, ware, color, size)

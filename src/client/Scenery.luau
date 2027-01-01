@@ -915,6 +915,8 @@ function Scenery.set(world)
 		local breathe = pacer(mine)
 		if not loading then
 			loading = true
+			local Gate = require(game:GetService("ReplicatedStorage").Shared.MeshGate)
+			Gate.hurry(WANTS[kit] or WILD, 2)
 			task.spawn(Props.load, kit ~= "palms" and (WANTS[kit] or WILD) or nil)
 		end
 		local function need(file)
@@ -926,6 +928,7 @@ function Scenery.set(world)
 		need(kit == "palms" and "MapPalmMesh" or (WANTS[kit] or WILD)[1])
 		buildShore(sub("Shore"), 0, w, t, live, breathe)
 		if kit == "dunes" then
+			require(game:GetService("ReplicatedStorage").Shared.MeshGate).hurry(Props.CRYPT, 3)
 			Props.crypt()
 			crypt = true
 			breathe()

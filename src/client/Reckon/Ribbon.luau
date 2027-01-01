@@ -2,6 +2,7 @@
 -- ЛЕНТЫ. Весь огонь, молнии, искры, кольца и чёрные шипы это ленты в нескольких живых сетках: кадр за кадром рисуем их заново.
 -- Лента всегда лицом к камере, исчезает сужением до нуля, поэтому ничего не мигает и не «пропадает». Картинок не нужно.
 local AssetService = game:GetService("AssetService")
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 local Kit = require(script.Parent.Kit)
 local Ribbon = {}
 Ribbon.__index = Ribbon
@@ -11,8 +12,8 @@ local AWAY = Vector3.new(0, -60, 0)
 
 -- strips лент по points точек; color(k) цвет вдоль ленты, k от 0 (корень) до 1 (кончик)
 local function page(parent, name, strips, points, color, material, transparency)
-	local em = AssetService:CreateEditableMesh()
-	assert(em, "not enough memory for EditableMesh")
+	assert(Gate.fixed ~= false, "meshes of a fixed size are not available")
+	return Gate.run("Reckon", function(em)
 	local n = strips * points * 2
 	local pos, hue, alpha = table.create(n, AWAY), {}, {}
 	for s = 1, strips do
@@ -53,14 +54,18 @@ local function page(parent, name, strips, points, color, material, transparency)
 	local fid = em:BatchAdd(A.Face, faces)
 	em:BatchSetFaceAttributes(fid, up)
 	em:BatchSetFaceAttributes(fid, tint)
+	for i = #pos, n + 1, -1 do
+		pos[i], vid[i] = nil, nil
+	end
+	local copy, mine = Gate.settle("Reckon", em, vid, pos)
+	assert(copy, "no room for a live mesh")
+	em, vid = copy, mine
 	local part = Kit.calm(AssetService:CreateMeshPartAsync(Content.fromObject(em), Kit.options()), material)
 	part.Name, part.CFrame, part.Transparency, part.Color = name, CFrame.new(Kit.floor), transparency or 0, Color3.new(1, 1, 1)
 	part.Size *= Kit.K
 	part.Parent = parent
-	for i = #pos, n + 1, -1 do
-		pos[i], vid[i] = nil, nil
-	end
-	return setmetatable({ em = em, part = part, strips = strips, points = points, vid = vid, pos = pos, used = 0, last = 0 }, Ribbon)
+	return false, setmetatable({ em = em, part = part, strips = strips, points = points, vid = vid, pos = pos, used = 0, last = 0 }, Ribbon)
+	end)
 end
 -- лент много, а в кадре обычно часть: они лежат страницами, и пустая страница ничего не стоит
 function Ribbon.new(parent, name, strips, points, color, material, transparency)

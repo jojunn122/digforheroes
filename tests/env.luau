@@ -9,6 +9,12 @@ local CF = { new = RCF.new, identity = RCF.new(0, 0, 0), Angles = RCF.Angles, fr
 	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
 	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
 end, fromMatrix = function(a, x, y, z)
+	-- зеркальный поворот: имитация его терпит, а в Studio деталь встаёт как попало (роза ветров, 2027-01-02)
+	if z and x:Cross(y):Dot(z) < 0 then
+		local at = debug.info(2, "s") .. ":" .. debug.info(2, "l")
+		E.mirror = E.mirror or {}
+		if not E.mirror[at] then E.mirror[at] = true; print("ERR mirrored CFrame.fromMatrix " .. at) end
+	end
 	z = z or x:Cross(y).Unit
 	return RCF.new(a.X, a.Y, a.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z)
 end }
@@ -262,6 +268,10 @@ end)
 -- E.noMesh (NOMESH=1): как в игре, где Mesh API выключен
 E.noMesh = require("@lune/process").env.NOMESH ~= nil
 E.meshes, E.meshLive = {}, 0
+-- МЕСТО ДЛЯ СЕТОК, как у игрока в Studio: 8 пустых EditableMesh, девятая выходит nil. Копия постоянного размера стоит по числу точек и граней.
+-- E.meshUsed, E.meshPeak: сколько занято и сколько было самое большее. NOFIXED=1: копии не выходят (худший случай)
+E.meshRoom, E.meshUsed, E.meshPeak, E.meshNil = 8, 0, 0, 0
+local function room(d) E.meshUsed += d; E.meshPeak = math.max(E.meshPeak, E.meshUsed) end
 local EM = {}
 EM.__index = EM
 local function need(ok, why) if not ok then error("EditableMesh: " .. why, 3) end end
@@ -312,7 +322,9 @@ function EM:BatchSetValues(ids, list)
 	for i, id in ids do local q = list[i]; need(id < 1e6 and q == q, "bad position"); self.v[id] = q end
 	self.ver = (self.ver or 0) + 1
 end
-function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1 end
+function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1; room(-(self.cost or 1)) end
+function EM:GetVertices() local out = {}; for i in self.v do out[i] = i end; return out end
+function EM:GetPosition(i) need(self.v[i], "bad vertex id"); return self.v[i] end
 -- OWNMESH=1: сетки ведёт сам запускающий (awakening/tools/film.luau)
 if not require("@lune/process").env.OWNMESH then
 roblox.implementMethod("HttpService", "JSONDecode", function(_, s) return require("@lune/serde").decode("json", s) end)
@@ -320,13 +332,25 @@ roblox.implementMethod("ParticleEmitter", "Clear", function(e) if E.clear then E
 implProp("BasePart", "LocalTransparencyModifier", 0)
 roblox.implementMethod("AssetService", "CreateEditableMesh", function()
 	if E.noMesh then error("Mesh APIs are not enabled") end
-	E.meshLive += 1
+	if E.meshUsed + 1 > E.meshRoom + 1e-6 then E.meshNil += 1; return nil end
+	E.meshLive += 1; room(1)
 	return setmetatable({ v = {}, n = {}, c = {}, f = {} }, EM)
 end)
-roblox.implementMethod("AssetService", "CreateDataModelContentAsync", function(_, c) return "Success", { mesh = c.mesh } end)
+roblox.implementMethod("AssetService", "CreateEditableMeshAsync", function(_, c, o)
+	need(c.mesh and not c.mesh.dead and o.FixedSize, "no source")
+	if require("@lune/process").env.NOFIXED then error("not available") end
+	local m = c.mesh
+	local cost = math.max(#m.v / 60000, #m.f / 20000)
+	if E.meshUsed + cost > E.meshRoom then return nil end
+	E.meshLive += 1; room(cost)
+	local function two(t) local r = {}; for i, q in t do r[i] = type(q) == "table" and table.clone(q) or q end; return r end
+	return setmetatable({ v = table.clone(m.v), n = table.clone(m.n), c = table.clone(m.c), f = two(m.f), cost = cost, auto = m.auto }, EM)
+end)
+roblox.implementMethod("AssetService", "CreateDataModelContentAsync", function(_, c) if E.meshSlow then T.wait(0.02) end; return "Success", { mesh = c.mesh } end)
 roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 	need(c.mesh and not c.mesh.dead and #c.mesh.f > 0, "empty content")
 	need(o.CollisionFidelity and o.RenderFidelity, "no fidelity")
+	c.mesh.v0, c.mesh.moved = nil, nil -- отсчёт движения точек: с этого мига
 	local lo, hi = c.mesh.v[1], c.mesh.v[1]
 	for _, p in c.mesh.v do lo, hi = lo:Min(p), hi:Max(p) end
 	table.insert(E.meshes, { m = c.mesh, size = hi - lo, mid = (lo + hi) / 2 })

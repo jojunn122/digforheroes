@@ -3,6 +3,7 @@
 -- Сцена строится в своих размерах (рост человека 5.7), Kit.put переводит их в мир: Kit.K это масштаб, Kit.floor пол сцены.
 -- live: точки будут двигаться (лицо, запасной способ для тела). bones: сетка гнётся костями.
 local AssetService = game:GetService("AssetService")
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 local Blob = require(script.Parent.Blob)
 local Kit = {}
 local A = Enum.MeshAttribute
@@ -43,8 +44,7 @@ function Kit.build(name, opt, breathe)
 	local mid = Vector3.new(f32(raw, at + 16), f32(raw, at + 20), f32(raw, at + 24))
 	local hx, hy, hz = f32(raw, at + 28) / 32767, f32(raw, at + 32) / 32767, f32(raw, at + 36) / 32767
 	at += 40
-	local em = AssetService:CreateEditableMesh()
-	assert(em, "not enough memory for EditableMesh")
+	return Gate.run("Reckon", function(em)
 	local pos, nor, hue, alpha = table.create(nv), table.create(nv), table.create(nv), table.create(nv, 1)
 	local i16, i8, u8, u16 = buffer.readi16, buffer.readi8, buffer.readu8, buffer.readu16
 	local an, ac = at + nv * 6, at + nv * (flat and 6 or 9)
@@ -165,11 +165,11 @@ function Kit.build(name, opt, breathe)
 	if keep then
 		kit.em = em
 	else
-		em:Destroy()
 		kit.vid, kit.nid, kit.pos, kit.nor = nil, nil, nil, nil
 	end
 	kit.part = part
 	breathe()
-	return kit
+	return keep == true, kit
+	end)
 end
 return Kit

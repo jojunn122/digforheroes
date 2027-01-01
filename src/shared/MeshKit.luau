@@ -2,6 +2,7 @@
 -- Каждый кусок строится один раз, дальше герои берут его копии. Если в игре выключено «Allow Mesh / Image APIs» или у телефона
 -- мало памяти, MeshKit.kits[имя] остаётся пустым, и герой собирается из обычных деталей. Надевает куски MeshBody.
 local AssetService = game:GetService("AssetService")
+local Gate = require(script.Parent.MeshGate)
 
 -- kits[имя]: готовые куски. failed[имя]: почему не вышло. slice: сколько секунд подряд можно считать, потом ждём следующий кадр
 local MeshKit = { kits = {}, failed = {}, slice = 0.004 }
@@ -52,9 +53,6 @@ local function finish(em, color)
 	end
 	local part = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 	part.Color = color
-	if not keep then
-		em:Destroy()
-	end
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 	return part, keep
 end
@@ -62,8 +60,6 @@ end
 -- гладкая поверхность из рядов точек: берег, лужайки, пена. rows[i][j]: точка, tones[i][j]: её цвет.
 -- closed: ряд замкнут в кольцо. Верх там, куда смотрит (следующая точка ряда) x (следующий ряд). Возвращает деталь и её середину
 function MeshKit.grid(rows, tones, closed, breathe)
-	local em = AssetService:CreateEditableMesh()
-	assert(em, "no memory for EditableMesh")
 	local n, m = #rows, #rows[1]
 	local lo, hi = rows[1][1], rows[1][1]
 	for _, row in rows do
@@ -72,44 +68,45 @@ function MeshKit.grid(rows, tones, closed, breathe)
 		end
 	end
 	local mid = (lo + hi) / 2 -- MeshPart держит меш за середину
-	local ids, ups, hues = {}, {}, {}
-	for i, row in rows do
-		ids[i], ups[i], hues[i] = {}, {}, {}
-		for j, q in row do
-			local a = rows[math.min(i + 1, n)][j] - rows[math.max(i - 1, 1)][j]
-			local after = closed and j % m + 1 or math.min(j + 1, m)
-			local b = row[after] - row[closed and (j - 2) % m + 1 or math.max(j - 1, 1)]
-			local up = b:Cross(a)
-			ids[i][j] = em:AddVertex(q - mid)
-			ups[i][j] = em:AddNormal(up.Magnitude > 1e-6 and up.Unit or Vector3.yAxis)
-			hues[i][j] = em:AddColor(tones[i][j], 1)
-		end
-		if breathe then
-			breathe()
-		end
-	end
-	for i = 1, n - 1 do
-		for j = 1, closed and m or m - 1 do
-			local k = j % m + 1
-			for _, t in { { i, j, i, k, i + 1, k }, { i, j, i + 1, k, i + 1, j } } do
-				local a, b, c = rows[t[1]][t[2]], rows[t[3]][t[4]], rows[t[5]][t[6]]
-				if (b - a):Cross(c - a).Magnitude > 1e-6 then
-					local f = em:AddTriangle(ids[t[1]][t[2]], ids[t[3]][t[4]], ids[t[5]][t[6]])
-					em:SetFaceNormals(f, { ups[t[1]][t[2]], ups[t[3]][t[4]], ups[t[5]][t[6]] })
-					em:SetFaceColors(f, { hues[t[1]][t[2]], hues[t[3]][t[4]], hues[t[5]][t[6]] })
-				end
+	return Gate.run("grid", function(em)
+		local ids, ups, hues = {}, {}, {}
+		for i, row in rows do
+			ids[i], ups[i], hues[i] = {}, {}, {}
+			for j, q in row do
+				local a = rows[math.min(i + 1, n)][j] - rows[math.max(i - 1, 1)][j]
+				local after = closed and j % m + 1 or math.min(j + 1, m)
+				local b = row[after] - row[closed and (j - 2) % m + 1 or math.max(j - 1, 1)]
+				local up = b:Cross(a)
+				ids[i][j] = em:AddVertex(q - mid)
+				ups[i][j] = em:AddNormal(up.Magnitude > 1e-6 and up.Unit or Vector3.yAxis)
+				hues[i][j] = em:AddColor(tones[i][j], 1)
+			end
+			if breathe then
+				breathe()
 			end
 		end
-		if breathe then
-			breathe()
+		for i = 1, n - 1 do
+			for j = 1, closed and m or m - 1 do
+				local k = j % m + 1
+				for _, t in { { i, j, i, k, i + 1, k }, { i, j, i + 1, k, i + 1, j } } do
+					local a, b, c = rows[t[1]][t[2]], rows[t[3]][t[4]], rows[t[5]][t[6]]
+					if (b - a):Cross(c - a).Magnitude > 1e-6 then
+						local f = em:AddTriangle(ids[t[1]][t[2]], ids[t[3]][t[4]], ids[t[5]][t[6]])
+						em:SetFaceNormals(f, { ups[t[1]][t[2]], ups[t[3]][t[4]], ups[t[5]][t[6]] })
+						em:SetFaceColors(f, { hues[t[1]][t[2]], hues[t[3]][t[4]], hues[t[5]][t[6]] })
+					end
+				end
+			end
+			if breathe then
+				breathe()
+			end
 		end
-	end
-	return finish(em, Color3.new(1, 1, 1)), mid
+		local part, keep = finish(em, Color3.new(1, 1, 1))
+		return keep ~= nil, part
+	end), mid
 end
 
-local function build(data, raw, piece, breathe)
-	local em = AssetService:CreateEditableMesh()
-	assert(em, "no memory for EditableMesh")
+local function build(em, data, raw, piece, breathe)
 	local at = piece.from
 	local half = piece.size / 2
 	local ids, pos, shade = {}, {}, {}
@@ -183,7 +180,7 @@ end
 -- на 2-3 части по цвету: главный цвет части стоит в part.Color, а внутри сетки лежит только отличие от него.
 -- Видны цвета сетки: вид точь-в-точь прежний. Не видны: каждая часть всё равно своего цвета.
 MeshKit.cuts = 3 -- на телефоне Forms ставит 2
-local function slice(data, raw, piece, breathe)
+local function slice(name, data, raw, piece, breathe)
 	local half, at = piece.size / 2, piece.from
 	local pos, shade = {}, {}
 	for i = 1, piece.verts do
@@ -263,36 +260,37 @@ local function slice(data, raw, piece, breathe)
 			end
 		end
 		if #list > 0 then
-			local em = AssetService:CreateEditableMesh()
-			assert(em, "no memory for EditableMesh")
 			local mid, ids, hues = (a + b) / 2, {}, {}
-			for q, f in list do
-				for k = 1, 3 do
-					ids[f[k]] = ids[f[k]] or em:AddVertex(pos[f[k]] - mid)
-				end
-				local face, cs, ns = em:AddTriangle(ids[f[1]], ids[f[2]], ids[f[3]]), {}, {}
-				for k = 1, 3 do
-					-- нормали как у целого куска: шва между частями не видно
-					local sum = Vector3.zero
-					for _, g in around[f[k]] do
-						if g == f or data.soft or g.n:Dot(f.n) > SMOOTH then
-							sum += g.area
-						end
-					end
-					ns[k] = em:AddNormal(sum.Magnitude > 1e-9 and sum.Unit or f.n)
-					local c = f.c[k]
-					hues[c] = hues[c] or em:AddColor(Color3.new(c.X / tint.X, c.Y / tint.Y, c.Z / tint.Z), 1)
-					cs[k] = hues[c]
-				end
-				em:SetFaceNormals(face, ns)
-				em:SetFaceColors(face, cs)
-				if q % 200 == 0 then
-					breathe()
-				end
-			end
 			local color = Color3.new(tint.X, tint.Y, tint.Z)
-			local part, keep = finish(em, color)
-			table.insert(out, { part = part, keep = keep, at = piece.at + mid, size = b - a, color = color })
+			local part = Gate.run(name, function(em)
+				for q, f in list do
+					for k = 1, 3 do
+						ids[f[k]] = ids[f[k]] or em:AddVertex(pos[f[k]] - mid)
+					end
+					local face, cs, ns = em:AddTriangle(ids[f[1]], ids[f[2]], ids[f[3]]), {}, {}
+					for k = 1, 3 do
+						-- нормали как у целого куска: шва между частями не видно
+						local sum = Vector3.zero
+						for _, g in around[f[k]] do
+							if g == f or data.soft or g.n:Dot(f.n) > SMOOTH then
+								sum += g.area
+							end
+						end
+						ns[k] = em:AddNormal(sum.Magnitude > 1e-9 and sum.Unit or f.n)
+						local c = f.c[k]
+						hues[c] = hues[c] or em:AddColor(Color3.new(c.X / tint.X, c.Y / tint.Y, c.Z / tint.Z), 1)
+						cs[k] = hues[c]
+					end
+					em:SetFaceNormals(face, ns)
+					em:SetFaceColors(face, cs)
+					if q % 200 == 0 then
+						breathe()
+					end
+				end
+				local part, keep = finish(em, color)
+				return keep ~= nil, part
+			end)
+			table.insert(out, { part = part, at = piece.at + mid, size = b - a, color = color })
 			breathe()
 		end
 	end
@@ -301,10 +299,15 @@ end
 
 -- собрать все куски модели. Работает по чуть-чуть, чтобы игра не замирала. data: модуль с моделью (HodrekMesh)
 function MeshKit.load(name, data)
-	if MeshKit.kits[name] or loading[name] then
+	-- этот набор уже строит кто-то другой: ждём его, а не уходим ни с чем
+	while loading[name] do
+		task.wait()
+	end
+	if MeshKit.kits[name] then
 		return
 	end
 	loading[name] = true
+	Gate.enter(name)
 	local t0 = os.clock()
 	local function breathe()
 		if os.clock() - t0 > MeshKit.slice then
@@ -315,18 +318,22 @@ function MeshKit.load(name, data)
 	local ok, err = pcall(function()
 		local last = data.pieces[#data.pieces]
 		local raw = decode(data.data, last.from + 7 * (last.verts + last.faces))
-		data.data = nil
 		breathe()
 		local kits = {}
 		for i, piece in data.pieces do
 			piece.at, piece.size = Vector3.new(table.unpack(piece.at)), Vector3.new(table.unpack(piece.size))
-			local part, keep = build(data, raw, piece, breathe)
-			kits[i] = { part = part, keep = keep, joint = piece.joint, finish = piece.finish, at = piece.at, size = piece.size,
-				cuts = data.bones and not PLAIN[piece.finish] and slice(data, raw, piece, breathe) or nil }
+			local part = Gate.run(name, function(em)
+				local made, keep = build(em, data, raw, piece, breathe)
+				return keep ~= nil, made
+			end)
+			kits[i] = { part = part, joint = piece.joint, finish = piece.finish, at = piece.at, size = piece.size,
+				cuts = data.bones and not PLAIN[piece.finish] and slice(name, data, raw, piece, breathe) or nil }
 			breathe()
 		end
-		MeshKit.kits[name] = kits
+		MeshKit.kits[name], MeshKit.failed[name] = kits, nil
+		data.data = nil -- раньше нельзя: не вышло, попробуем ещё раз
 	end)
+	Gate.exit()
 	loading[name] = nil
 	if not ok then
 		MeshKit.failed[name] = tostring(err)

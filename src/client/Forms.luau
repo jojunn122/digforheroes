@@ -2,6 +2,7 @@
 -- Рисует их tools/model/fx_forms.py. Если Mesh API выключен, та же форма складывается из нескольких брусков.
 -- take/put/paint/fade/give: одна форма. blow: большой удар из слоёв, живёт сам: родился, перелетел, порвался, истончился.
 -- fling: осколок летит, отскакивает и тает. act: своё действие каждый кадр. Всё берётся из пула и возвращается в него.
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
@@ -46,6 +47,19 @@ return function(Fx, part, kit)
 	Forms.mirror = KITS.FxForms.mirror -- сколько кусков в ледяном зеркале
 	Forms.names = BONES
 	MeshKit.cuts = LOW and 2 or 3
+	-- чьи формы строить первыми: того героя, которым играют (MeshGate). Остальные соберутся следом
+	local OWN = {
+		Bozzo = { "FxRubber" }, Tazo = { "FxInk" }, Skarn = { "FxForms", "WraithMesh" }, Tilda = { "FxWater", "ThunderMesh" }, Bramble = { "FxGarden", "SnapperMesh" }, Rukko = { "FxFire" },
+		Brannok = { "FxMagma", "FxSlag", "FxShark", "FxVolcano", "FxFire" }, Selka = { "FxGravity", "FxVoid", "FxSky" }, Hodrek = { "FxRift", "FxTwister", "FxWebA", "FxWebB", "FxRoller", "FxGush", "FxSurf", "FxBall" },
+		Tolm = { "FxDuskRend", "FxDuskCut", "FxDuskCoil", "FxDuskMight", "FxDusk", "FxToll", "FxRiftDusk", "FxDuskDust", "Azure" }, Neva = { "FxRimeIce", "FxRimeDome", "FxRimeCold" },
+		Korrag = { "FxRuin", "FxRuinRock", "FxRiftDusk", "FxDuskDust", "FxRage", "FxRageRing" },
+	}
+	function Forms.first(hero)
+		Gate.calm(1)
+		Gate.hurry({ hero.look.mesh, hero.look.titan and "BisentoMesh" or nil }, 1)
+		Gate.hurry(OWN[hero.id] or {}, 1)
+		Gate.hurry({ "FxForms", "FxBall", "FxGravity" }, 2) -- общие: камни, пыль, осколки
+	end
 	for kit_, data in KITS do
 		task.spawn(MeshKit.load, kit_, data)
 	end

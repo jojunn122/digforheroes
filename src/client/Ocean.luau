@@ -4,6 +4,7 @@
 -- Формы считает код, загружать ничего не надо. Цвет лежит в вершинах: внизу тёмная толща, вверху вода тоньше и светлее, пена мягкая и не светится.
 -- Mesh API выключен или сетка занята: wave() и burst() вернут nil, тогда Leviathan рисует прежние складчатые волны.
 local AssetService = game:GetService("AssetService")
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 
 return function(Fx, kit)
 	local Ocean = { ready = false }
@@ -57,8 +58,8 @@ return function(Fx, kit)
 	-- У пены и струй face задан: иначе свет ломается на каждой грани, и вода похожа на лёд.
 	-- lo, hi: коробка, за которую вода не выходит: размер детали считается по ней
 	local function weave(pos, col, tri, face, lo, hi)
-		local em = AssetService:CreateEditableMesh()
-		assert(em, "no memory for EditableMesh")
+		local out
+		Gate.run("Ocean", function(em)
 		local mid, ids, norms, hues, own, ways = (lo + hi) / 2, {}, {}, {}, {}, {}
 		for i, p in pos do
 			ids[i] = em:AddVertex(p - mid)
@@ -92,10 +93,19 @@ return function(Fx, kit)
 			local f, n = em:AddTriangle(a, b, c), em:AddNormal(V(0, 1, 0))
 			em:SetFaceNormals(f, { n, n, n })
 		end
-		local part = AssetService:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+		-- точки будут ходить: берём копию постоянного размера, она почти не занимает места
+		local at = {}
+		for i, p in pos do
+			at[i] = p - mid
+		end
+		local copy, mine = Gate.settle("Ocean", em, ids, at)
+		local part = AssetService:CreateMeshPartAsync(Content.fromObject(copy or em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 		part.Color, part.Material, part.CFrame = Color3.new(1, 1, 1), SMOOTH, HIDE
-		return { em = em, ids = ids, mid = mid, size = hi - lo, lo = lo, hi = hi, part = part, parts = {} }
+		out = { em = copy or em, ids = mine or ids, mid = mid, size = hi - lo, lo = lo, hi = hi, part = part, parts = {} }
+		return copy == nil
+		end)
+		return out
 	end
 	-- где ноль сетки и во сколько раз она больше
 	local function place(m, i, cf, s, parent)
@@ -642,6 +652,9 @@ return function(Fx, kit)
 			buildBurst()
 			buildSea()
 		end)
+		if not ok then
+			Gate.free("Ocean")
+		end
 		Ocean.ready = ok
 		if not ok then
 			warn("Ocean: Twin Leviathans uses simple waves. To see the real water turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. tostring(err))

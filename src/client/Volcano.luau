@@ -502,7 +502,7 @@ return function(Fx, kit, lib)
 		Forms.act(0.5, { halo }, function(_, q)
 			Light.show(halo, rear, 46 * size * (0.7 + 0.4 * out3(q)), YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
 		end)
-		Light.ripple(CFrame.fromMatrix(rear, v.right, -v.away, UP), 5 * size, 27 * size, 0.8 * size, WHITE, 0.34, { n = 8, bright = 2 })
+		Light.ripple(CFrame.fromMatrix(rear, -v.right, -v.away, UP), 5 * size, 27 * size, 0.8 * size, WHITE, 0.34, { n = 8, bright = 2 })
 		-- земля вокруг встаёт волной, в швах свет
 		heave(g, c.R * 2.3, function(d)
 			local m = d.Magnitude

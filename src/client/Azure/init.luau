@@ -32,6 +32,7 @@ return function(Fx, lib)
 		task.spawn(function()
 			local ok = pcall(Ribbons.load, folder, LOW and 0.5 or 1, task.wait)
 			if not ok then -- Mesh API выключен или кончилась память: та же картинка из тонких деталей, лент меньше
+				Ribbons.drop() -- что успели собрать, отпускаем: иначе место занято, и не соберётся ничего другого
 				folder:ClearAllChildren()
 				Ribbons.plain(folder, LOW and 0.35 or 1)
 				Paint.dense = LOW and 0 or 0.15
@@ -41,6 +42,17 @@ return function(Fx, lib)
 			state = "on"
 		end)
 	end
+
+	-- место понадобилось другому герою: отпускаем, если удар сейчас не летит. Снова наденут Tolm, соберём заново
+	require(game:GetService("ReplicatedStorage").Shared.MeshGate).onDrop("Azure", function()
+		if state ~= "on" or next(casts) or next(flights) or next(blasts) or next(marks) then
+			return false
+		end
+		state = nil
+		Ribbons.drop()
+		folder:Destroy()
+		return true
+	end)
 
 	local function light(p, k, focus)
 		Fx.addShake(0.42 * k, p)

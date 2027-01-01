@@ -76,7 +76,7 @@ local function buildSquare(f)
 		end
 		-- стрелка компаса: два клина лежат на мостовой остриём к острову
 		for _, s in { -1, 1 } do
-			local flat = way * CF(s * 1.9, 0.3, -27) * CFrame.fromMatrix(Vector3.zero, V(0, s, 0), V(s, 0, 0), V(0, 0, 1))
+			local flat = way * CF(s * 1.9, 0.3, -27) * CFrame.fromMatrix(Vector3.zero, V(0, -s, 0), V(s, 0, 0), V(0, 0, 1)) -- X * Y = Z: иначе поворот зеркальный, и в Studio лучи торчат из земли
 			add(f, V(0.4, 3.8, 15), flat, (s > 0) == (slot % 2 == 0) and "C8323A" or "F1E7D0", M.SmoothPlastic, { class = "WedgePart" })
 		end
 	end

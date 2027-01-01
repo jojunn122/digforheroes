@@ -53,13 +53,7 @@ return function(Fx, _, FLOOR, old)
 			stage, ready = room, true
 		else
 			room:Destroy()
-			for _, q in Blaze.batches or {} do
-				for _, e in q.pages do
-					pcall(function()
-						e.em:Destroy()
-					end)
-				end
-			end
+			require(Storage.Shared.MeshGate).free("Reckon")
 			if not string.find(tostring(why), "not enabled") then
 				warn("Red Reckoning: big scene is off, " .. tostring(why))
 			end

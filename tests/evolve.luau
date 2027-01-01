@@ -65,7 +65,7 @@ local function fight(who)
 	for _ = 1, 3 do press("AWESOME") end
 	run(3); return e
 end
-B.EvoDrop = 0
+B.EvoDrop, B.WB.Drop = 0, 0 -- другие сокровища тут не нужны: выпадет раньше маски, и окно покажет сначала его
 fight(id); hooks.reward(me, 1, 1, true, B.WBBosses[1], true); run(3); for _ = 1, 9 do press("AWESOME"); press("NEXT") end
 check("unlucky: nothing", not p.loot.mask)
 B.EvoDrop = 1

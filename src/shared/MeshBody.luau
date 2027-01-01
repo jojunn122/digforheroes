@@ -14,6 +14,7 @@ return function(Rig, tools)
 	local M = Enum.Material
 	local Shared = script.Parent
 	local MeshKit = require(Shared.MeshKit)
+	local Gate = require(Shared.MeshGate)
 	local Heroes = require(Shared.Heroes)
 
 	local FINISH = { matte = M.SmoothPlastic, metal = M.Metal, edge = M.Metal, scar = M.SmoothPlastic, eye = M.SmoothPlastic, gem = M.Neon }
@@ -255,20 +256,24 @@ return function(Rig, tools)
 	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", morrow = "MorrowMesh", mate = "MateMesh",
 		grinner = "GrinnerMesh", jackal = "JackalMesh", maw = "MawMesh", longarm = "LongarmMesh", weeper = "WeeperMesh",
 		colossus = "ColossusMesh" }
-	-- модели всех героев собираем по одной, чтобы игра не замирала
-	task.spawn(function()
-		for _, h in Heroes.List do
-			if h.look.mesh then
-				Rig.loadMesh(h.look.mesh)
-			end
+	-- модели всех героев, мобов и торговцев. Кто раньше, решает очередь (MeshGate): герой игрока, торговцы, остальные герои, потом мобы
+	local function fetch(list, rank)
+		Gate.hurry(list, rank)
+		for _, name in list do
+			task.spawn(Rig.loadMesh, name)
 		end
-		for _, name in Rig.Beasts do
-			Rig.loadMesh(name)
-		end
-		for _, n in require(Shared.Npcs).All do
-			if n.look.mesh then
-				Rig.loadMesh(n.look.mesh)
-			end
-		end
-	end)
+	end
+	local heroes, npcs, foes = {}, {}, {}
+	for _, h in Heroes.List do
+		table.insert(heroes, h.look.mesh)
+	end
+	for _, n in require(Shared.Npcs).All do
+		table.insert(npcs, n.look.mesh)
+	end
+	for _, name in Rig.Beasts do
+		table.insert(foes, name)
+	end
+	fetch(npcs, 3)
+	fetch(heroes, 4)
+	fetch(foes, 6)
 end

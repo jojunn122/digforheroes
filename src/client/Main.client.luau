@@ -48,11 +48,21 @@ task.spawn(function()
 		warn("Textures: picture " .. name .. " did not load, the effect is drawn without it")
 	end)
 end)
--- владельцу игры: без этой настройки герои и удары собраны из простых деталей. Обычные игроки этого не видят
-task.delay(12, function()
-	local kit = require(Shared.MeshKit)
-	if next(kit.failed) and (RunService:IsStudio() or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
-		Ui.toast("OWNER ONLY: turn on Game Settings > Security > Allow Mesh / Image APIs. Now heroes and skills are built from simple parts", Color3.fromHex("FFB43B"))
+-- модели собираются по очереди (MeshGate): пока идёт, внизу видно, сколько осталось. Не собралось: владельцу говорим что и почему
+task.spawn(function()
+	local kit, gate = require(Shared.MeshKit), require(Shared.MeshGate)
+	task.wait(1)
+	while gate.left() > 0 do
+		Ui.loading(gate.left())
+		task.wait(0.25)
+	end
+	Ui.loading(0)
+	local name, why = next(kit.failed)
+	why = tostring(why)
+	if name and (RunService:IsStudio() or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
+		local off = string.find(why, "not enabled") or string.find(why, "ermission")
+		Ui.toast(off and "OWNER ONLY: turn on Game Settings > Security > Allow Mesh / Image APIs. Now heroes and skills are built from simple parts"
+			or "OWNER ONLY: model " .. name .. " did not build: " .. string.sub(why, 1, 90), Color3.fromHex("FFB43B"))
 	end
 end)
 
@@ -571,6 +581,9 @@ local function stepPlayers(dt, cam)
 				if downs[p.UserId] then
 					-- модель собралась заново, а игрок всё ещё выбит
 					r.rig:show("down", math.max(1, downs[p.UserId] - os.clock()))
+				end
+				if p == player then
+					Fx.Forms.first(hero)
 				end
 				if p == player and (not hero.evolve or p:GetAttribute("Evo")) then
 					Fx.Scene.prepare(hero)

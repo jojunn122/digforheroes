@@ -1602,7 +1602,7 @@ return function(Fx, part, FLOOR)
 				local a = o.a + 0.35 * q
 				local fat = sin(PI * q) ^ 0.75 * heat + 1e-3
 				local side = X * cos(a) + Y * sin(a)
-				local across = side:Cross(FROM)
+				local across = FROM:Cross(side)
 				-- корень языка сидит внутри планеты и виден только там, где язык вышел сзади: срезанного края нет
 				local wind = puff(0.5 + 1.2 * q)
 				local ring = o.ring * (1 - 0.35 * q * q) + 0.16 * wind * q
@@ -1621,7 +1621,7 @@ return function(Fx, part, FLOOR)
 				local far = 0.2 + 6.5 * q ^ 1.4
 				local fat = sin(PI * min(1, 0.06 + 0.94 * q)) ^ 0.8 * heat
 				local from = c + side * (r * o.ring * (1 - 0.25 * q + 0.4 * puff(far))) + FROM * (r * far)
-				o.h:set(CFrame.fromMatrix(FLOOR + from, side:Cross(FROM), FROM, side), V(r * o.w * fat, r * o.len * (0.35 + 0.65 * fat), r * o.w * fat))
+				o.h:set(CFrame.fromMatrix(FLOOR + from, FROM:Cross(side), FROM, side), V(r * o.w * fat, r * o.len * (0.35 + 0.65 * fat), r * o.w * fat))
 			else
 				o.h:hide()
 			end
@@ -1710,7 +1710,7 @@ return function(Fx, part, FLOOR)
 					end
 				end
 				if o.h then
-					o.h:set(CFrame.fromMatrix(FLOOR + mid, X, Y, FROM) * ANG(0, 0, i * 1.3 + 0.5 * u), V(d, d, d))
+					o.h:set(CFrame.fromMatrix(FLOOR + mid, -X, Y, FROM) * ANG(0, 0, i * 1.3 + 0.5 * u), V(d, d, d))
 					o.h:alpha(math.floor((1 - 0.34 * k) * 50) / 50)
 				end
 			else
