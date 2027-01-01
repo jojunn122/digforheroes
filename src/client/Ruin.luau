@@ -3,7 +3,9 @@
 -- uproot: меч на миг вырастает в великанский и вырывает землю снизу вверх, она волной летит вперёд. warpath: три взмаха, каждый летит по дороге огромным полумесяцем, потом падает великанский клинок.
 -- Цвет: белый край, тёмно-жёлтый (янтарь), бурая охра. Он уже в вершинах форм (FxRuinMesh, FxRuinRockMesh, пишет tools/model/fx_forms.py), камень красим в цвет блока.
 -- Время берём из SkillShapes (Break*, Tooth*, Wave*, Path*), позы в Dances. Колокол и баранов владелец забраковал (2026-12-31).
-return function(Fx, lib)
+-- mood = "fury": тот же меч в ярости после пробуждения, всё красное. К каждому скиллу добавлены свои взрывы (EXTRA, фигуры в SkillShapes.furious)
+return function(Fx, lib, mood)
+	local FURY = mood == "fury"
 	local Ruin = {}
 	local kit, Forms, Light, Cine, Swell = Fx.kit, Fx.Forms, Fx.Light, Fx.Cine, Fx.Swell
 	local S = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SkillShapes)
@@ -12,15 +14,16 @@ return function(Fx, lib)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON, SMOOTH = Enum.Material.Neon, Enum.Material.SmoothPlastic
-	local WHITE, PALE, AMBER, DEEP, NIGHT = Color3.new(1, 1, 1), hex("FFE39A"), hex("CF9208"), hex("7A5204"), hex("1A1003")
+	local WHITE, PALE, AMBER, DEEP, NIGHT = Color3.new(1, 1, 1), hex(FURY and "FFC2BC" or "FFE39A"), hex(FURY and "FF2436" or "CF9208"), hex(FURY and "8E0A18" or "7A5204"), hex(FURY and "1A0407" or "1A1003")
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
 	local rng = Random.new()
-	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell, { "FFF0C0", "C98A04", "332002" }) -- молнии, сеть трещин и плиты в своём цвете
+	local Dusk = require(script.Parent.Dusk)(Fx, lib, Swell, FURY and { "FFE6E0", "FF2436", "3A050B" } or { "FFF0C0", "C98A04", "332002" }) -- молнии, сеть трещин и плиты в своём цвете
 	local casts = {}
 
 	local function body() -- без Mesh API у форм нет своей краски
-		return Forms.solid("ruinblade1") and WHITE or AMBER
+		-- краска в вершинах жёлтая: этот цвет множится на неё и даёт чистый красный
+		return Forms.solid("ruinblade1") and (FURY and hex("FF1E5A") or WHITE) or AMBER
 	end
 	local function few(n)
 		return LOW and math.ceil(n * 0.45) or n
@@ -59,7 +62,7 @@ return function(Fx, lib)
 	end
 	local function flash(k)
 		Forms.act(0.4, {}, function(t)
-			Cine.night(k, 1, NIGHT:Lerp(hex("80590A"), ss(0, 0.04, t) * (1 - ss(0.06, 0.38, t)) * 0.42))
+			Cine.night(k, 1, NIGHT:Lerp(hex(FURY and "80101A" or "80590A"), ss(0, 0.04, t) * (1 - ss(0.06, 0.38, t)) * 0.42))
 		end)
 	end
 
@@ -319,6 +322,115 @@ return function(Fx, lib)
 		end, wait)
 	end
 	local READY, FIRE = {}, {}
+
+	---------------------------------------------------------------------------
+	-- ЯРОСТЬ: добавочные взрывы
+	-- взрыв: звезда, кольца, столб света, камни, огненная крошка. big: самый большой, с сетью трещин и плитами
+	local function blast(p, r, big, focus, heroId)
+		local near = (eye() - p).Magnitude
+		star(p + V(0, 1.5, 0), r * 1.35, big and 0.55 or 0.36)
+		Light.flare(p + V(0, 2, 0), math.min(r * 1.7, near * 0.8), AMBER, big and 0.45 or 0.3)
+		ring(p, r * 0.2, r * 1.3, { life = 0.5, high = 1.8 })
+		ring(p, r * 0.1, r * 0.9, { life = 0.42, wait = 0.06, high = 2.6, dir = -1 })
+		geyser(p, math.min(big and 60 or 26, kit.room(p + V(0, 5, 0), 70)), big and 6 or 2.6, big and 1 or 0.6)
+		local color, mat = kit.stuff(p)
+		Swell.rocks(p + V(0, 1, 0), color, mat, { n = few(big and 30 or 9), r = r * 0.3, speed = big and 74 or 48, size = big and 4.6 or 2.6, slab = 0.3, open = true })
+		for i = 1, few(big and 26 or 10) do
+			local o = (round(i * 2.4) + UP * rng:NextNumber(0.5, 2)).Unit
+			Forms.fling("needle", p + o * 2, o * r * rng:NextNumber(2.4, 5), V(0.26, 0.26, 2.8), i % 3 == 0 and WHITE or AMBER, { mat = NEON, g = 46, life = rng:NextNumber(0.4, 0.9), spin = 0.001 })
+		end
+		skirt(p, big and 14 or 6, big and 42 or 24, big and 7 or 4, { r = r * 0.25, lit = true, life = big and 1 or 0.7 })
+		if big then
+			quake(p, r * 0.9, { hero = p, lift = 16, shafts = 12, high = 40, bolts = 10, life = 1.8, blast = 54 })
+			wave(p, r * 0.5, r * 2.2, 13, { life = 1.4 })
+		end
+		boom(p, big and 3.6 or 0.9, focus)
+		Fx.heroSound(heroId, big and "h5" or "h1", p)
+	end
+	-- красный клинок: пробивает землю остриём вверх, стоит и рассыпается светом
+	-- home: где герой. Между ним и камерой клинки не встают: закрыли бы всё
+	local function spear(p, way, tall, life, home)
+		local lens = flatDir(eye() - home)
+		if (p - home):Dot(lens) > 1 or (eye() - p).Magnitude < tall * 1.1 then
+			return
+		end
+		local h, glow, core = hold("ruinblade1", body(), NEON, 1), Light.board("glow", { bright = 1.4 }), Light.line("solid", { bright = 1.8, z = tall * 0.12 })
+		local base = lie(p, life + 0.1)
+		local up = (UP + way * rng:NextNumber(0.15, 0.4)).Unit
+		local turn = rng:NextNumber(0, TAU)
+		Forms.act(life, { h, glow, core }, function(t, k)
+			local go = over(ss(0, 0.12, t))
+			Forms.put(h, look(base.p - up * tall * (1 - go), up) * ANG(0, 0, turn), V(tall * 1.35, tall * 1.2, tall) * math.max(0.01, go))
+			Forms.fade(h, 0.22 + 0.78 * ss(0.45, 1, k))
+			Light.put(core, base.p, base.p + up * tall * 0.94 * go, tall * 0.05 * (1 - k), 0.05, WHITE, ss(0.4, 0.9, k), 0.3)
+			Light.show(glow, base.p + up * tall * 0.5, tall * 1.2, AMBER, 0.55 + 0.45 * ss(0.3, 1, k))
+		end)
+	end
+	-- горящая глыба падает с неба, за ней хвост огня
+	local function meteor(p, r, wait)
+		local color = kit.stuff(p)
+		local h, lit, tail, halo = hold("cobble" .. rng:NextInteger(1, 3), color:Lerp(NIGHT, 0.5):Lerp(AMBER, 0.5), SMOOTH, 1), Light.line("solid", { bright = 1.8 }), Light.line("glow", { bright = 1.7 }), Light.board("glow", { bright = 1.7, z = 0.5 })
+		local high = math.min(58, kit.room(p + V(0, 3, 0), 60))
+		local from = p + V(rng:NextNumber(-14, 14), high, rng:NextNumber(-14, 14))
+		local z = r * 0.55
+		Forms.act(S.FuryFall, { h, lit, tail, halo }, function(t, k)
+			local q = from:Lerp(p, k * k)
+			local back = (from - p).Unit
+			Forms.put(h, CF(q) * ANG(t * 9, t * 6, 0), V(z, z * 0.9, z))
+			Forms.fade(h, 1 - ss(0, 0.15, k))
+			Light.put(lit, q, q + back * (4 + 16 * k), z * 0.5, 0, WHITE, 0.15, 1)
+			Light.put(tail, q, q + back * (6 + 26 * k), z * 1.7, 0.4, AMBER, 0.2, 1)
+			Light.show(halo, q, z * 2.6, AMBER, 0.35)
+		end, wait)
+	end
+	local function extra(shapes, c, heroId, focus)
+		local home = c and c.feet or ground(shapes[1].a)
+		if focus then
+			local stop = shapes[#shapes].t + 0.7
+			when(0.45, function() -- после вспышки самого удара: она ставит свою короткую ночь
+				Cine.night(0.72, stop - 0.45, NIGHT)
+			end)
+		end
+		for _, e in shapes do
+			if e.fury then
+				if e.way == "meteor" then
+					when(math.max(0, e.t - S.FuryFall), function()
+						meteor(ground(e.a + V(0, 8, 0), 60) or e.a, e.r, 0)
+					end)
+				end
+				when(e.t, function()
+					local p = ground(e.a + V(0, 8, 0), 60) or e.a
+					if math.abs(p.Y - e.a.Y) > 34 then
+						p = e.a
+					end
+					if e.way == "blade" then
+						local out = flatDir(p - home)
+						spear(p, out, math.clamp(e.r * 1.5, 10, 26), 0.95, home)
+						if not LOW then
+							spear(p + round(e.fury * 2.4) * e.r * 0.45, out, math.clamp(e.r, 7, 18), 0.8, home)
+						end
+					elseif e.way == "nova" then
+						if focus then
+							flash(0.85)
+							Cine.hold(20, 0.8)
+							Cine.quake(1.8, 1)
+						end
+						for i = 1, LOW and 5 or 10 do
+							local o = round(i / (LOW and 5 or 10) * TAU)
+							spear(p + o * e.r * 0.55, o, rng:NextNumber(14, 24), 1.1, home)
+						end
+					elseif e.way == "step" then
+						swipe(look(p + V(0, 3, 0), flatDir(e.d)) * ANG(0.1, 0, e.fury % 2 == 0 and 1.2 or -1.2), e.r * 0.95, 0.4, { sweep = 3.4 })
+						for i = 1, LOW and 2 or 4 do
+							local o = round(i * 1.57 + e.fury)
+							tooth(p + o * e.r * 0.6, o, rng:NextNumber(6, 11), { tilt = -0.4, stand = 0.6, bits = 4 })
+						end
+					end
+					blast(p, e.r, e.way == "nova", focus, heroId)
+				end)
+			end
+		end
+	end
 
 	---------------------------------------------------------------------------
 	-- WALL BREAKER
@@ -818,10 +930,32 @@ return function(Fx, lib)
 		local dir = V(d.X, 0, d.Z).Magnitude < 0.12 and flatDir(stand.LookVector) or flatDir(d) -- бьёт под себя: смотрит, куда смотрел
 		casts[shapes] = { rig = rig, kind = kind, t0 = os.clock(), dir = dir, feet = ground(stand.Position + V(0, 1, 0)) }
 		rig:dance(kind, wind, dir, d.Y)
-		READY[kind](casts[shapes], shapes, wind, heroId, focus)
+		-- добавочные взрывы ярости рисует extra, самому скиллу про них знать не надо
+		local own = {}
+		for _, e in shapes do
+			if not e.fury then
+				table.insert(own, e)
+			end
+		end
+		casts[shapes].own = own
+		READY[kind](casts[shapes], own, wind, heroId, focus)
+		if FURY then
+			Fx.Rage.sparks(casts[shapes].feet + V(0, 3, 0), 16, 16, { up = 1.4, g = 8, size = 0.9, r = 2, life = 0.7 })
+		end
 	end
 	function Ruin.burst(shapes, kind, heroId, focus)
-		FIRE[kind](shapes, casts[shapes], heroId, focus)
+		local c = casts[shapes]
+		local own = c and c.own
+		if not own then
+			own = {}
+			for _, e in shapes do
+				if not e.fury then
+					table.insert(own, e)
+				end
+			end
+		end
+		FIRE[kind](own, c, heroId, focus)
+		extra(shapes, c, heroId, focus)
 	end
 	function Ruin.step()
 		for shapes, c in casts do
@@ -830,6 +964,8 @@ return function(Fx, lib)
 			end
 		end
 	end
-	Fx.Ruin = Ruin
+	if not FURY then
+		Fx.Ruin = Ruin
+	end
 	return Ruin
 end

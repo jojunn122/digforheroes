@@ -1230,7 +1230,7 @@ function Ui.render()
 		charmShow(state.equipped, e.sig or 0)
 		for i, sk in Heroes.ById[state.equipped].skills do
 			skillBtns[i].name.Text = sk.name
-			skillBtns[i].b.BackgroundColor3 = Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
+			skillBtns[i].b.BackgroundColor3 = Ui.angry and not sk.awake and hex("B3121E") or Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
 		end
 		badges.heroes.Visible = state.coins >= Balance.levelCost(state.equipped, e.l) and e.l < Balance.levelCap(state.unlocked)
 	end
@@ -1298,6 +1298,39 @@ function Ui.setArmed(i)
 		o.name.Text, o.key.Text = "TAP TARGET", "🎯"
 		o.glow = make("UIStroke", { Parent = o.b, Color = P.yellow, Thickness = 6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 	end
+end
+
+-- ЯРОСТЬ после пробуждения: кнопки скиллов красные, над ними полоска, сколько ещё действует сила
+local fury = make("Frame", { Parent = bar, AnchorPoint = Vector2.new(0, 1), Position = off(0, touch and -112 or -10), Size = off(440, 20), BackgroundColor3 = hex("2A0508"), Visible = false, ZIndex = 4 }, { corner(10), stroke(2, hex("FF6A70"), true) })
+local furyFill = make("Frame", { Parent = fury, Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("FF2436"), ZIndex = 4 }, { corner(10) })
+local furyText = label(fury, "", 16, off(0, 0), UDim2.fromScale(1, 1), P.text, CENTER)
+furyText.ZIndex = 5
+if touch then
+	fury.AnchorPoint, fury.Position, fury.Size = Vector2.new(0, 1), off(112, -12), off(324, 20)
+end
+local furyNow = 0
+function Ui.fury(time)
+	furyNow += 1
+	local me, till = furyNow, os.clock() + time
+	local function paint(on)
+		Ui.angry = on
+		local hero = state and Heroes.ById[state.equipped]
+		for i, sk in hero and hero.skills or {} do
+			skillBtns[i].b.BackgroundColor3 = on and not sk.awake and hex("B3121E") or Heroes.Elements[hero.element][1]:Lerp(P.card, 0.4)
+		end
+		fury.Visible = on
+	end
+	paint(time > 0)
+	task.spawn(function()
+		while me == furyNow and os.clock() < till do
+			local left = till - os.clock()
+			furyFill.Size, furyText.Text = UDim2.fromScale(left / time, 1), "UNLEASHED  " .. math.ceil(left) .. "s"
+			task.wait(0.1)
+		end
+		if me == furyNow then
+			paint(false)
+		end
+	end)
 end
 
 function Ui.setCooldown(i, frac)

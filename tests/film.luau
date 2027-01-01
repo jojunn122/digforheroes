@@ -1382,7 +1382,10 @@ else
 	local o = base + V3.new(0, 3, 0)
 	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз. FAR=стадов: вперёд на столько
 	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -(tonumber(process.env.FAR) or 14))
+	local Bal = E.req(game.ReplicatedStorage.Shared.Balance)
+	if process.env.FURY then sk = Bal.furious(sk) end -- FURY=1: скилл Korrag в ярости после пробуждения
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
+	if process.env.FURY then Shapes.furious(sk.kind, shapes, Bal.Fury.extra) end
 	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
 	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square, sk.disc = nil, nil, nil; shapes = Shapes.make(sk.kind, sk.kind == "leaden" and 11 or 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
 	-- зона в кубиках встаёт ровно по блокам, как на сервере. Середина этой земли: x 0, z -9
@@ -1408,6 +1411,11 @@ else
 		local function aimAt(q) return a0 + V3.new(tonumber(x), 0, tonumber(z)) * math.clamp(q / 1.6, 0, 1) end
 		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
 		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
+	end
+	if process.env.FURY then
+		rig.angry = true
+		local W = Fx.Rage.wake(rig, {})
+		Fx.Forms.act(60, { { give = W.drop } }, function(t, _, dt) W.step(t, dt, 4.5, 1) end)
 	end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)

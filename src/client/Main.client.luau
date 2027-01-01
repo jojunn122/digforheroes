@@ -65,6 +65,7 @@ local downs = {} -- [UserId] = до какого времени выбитый �
 local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
 local cds = { 0, 0, 0, 0, 0 }
+local furyTill = 0 -- до какого времени мои скиллы в ярости (после пробуждения)
 local cdLen = { 1, 1, 1, 1, 1 }
 local lockUntil = 0 -- Molten Crawl и долгие удары (Shapes.Finale): пока идут, другие скиллы ждут (как на сервере)
 
@@ -337,7 +338,7 @@ local function skill(i, screen)
 	end
 	Aim.drop()
 	local target = skillTarget(root, sk, screen)
-	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
+	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1) * (not sk.awake and os.clock() < furyTill and Balance.Fury.cd or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()
@@ -1156,6 +1157,29 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 	task.delay(delay, function()
 		-- катсцену могли уже пропустить: тогда взрыв в мире полный
 		Fx.burst(shapes, colors, kind, heroId, "s" .. i, mine, Fx.Scene.active and mine)
+	end)
+end
+-- пробуждение сработало: герой красный, его скиллы другие. time 0: сила ушла
+function on.fury(userId, time)
+	local p = Players:GetPlayerByUserId(userId)
+	if not p then
+		return
+	end
+	if p == player then
+		furyTill = os.clock() + time
+		if time > 0 then
+			for i, sk in Heroes.ById[state.equipped].skills do
+				if not sk.awake then
+					cds[i] = 0
+				end
+			end
+		end
+		Ui.fury(time)
+	end
+	Fx.Rage.fury(userId, time, function()
+		return rigs[p] and rigs[p].rig
+	end, function()
+		return rigs[p] and rigs[p].skin and p.Character
 	end)
 end
 function on.broke(userId, list, coins)

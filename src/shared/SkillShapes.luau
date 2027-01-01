@@ -634,7 +634,7 @@ function S.busy(kind, shapes)
 	end
 	local last = 0
 	for _, sh in shapes do
-		if not sh.burn and not sh.ember then
+		if not sh.burn and not sh.ember and not sh.fury then
 			last = math.max(last, sh.t or 0)
 		end
 	end
@@ -926,6 +926,55 @@ function S.trace(shapes, solid)
 				end
 			end
 		end
+	end
+	return shapes
+end
+
+-- ЯРОСТЬ KORRAG: к обычному скиллу добавлены свои взрывы. Они идут в конце списка с пометкой fury и героя не держат.
+-- way: step (ударная волна шагает дальше), blade (красные клинки рвутся из земли двумя расколами), meteor (вырванные глыбы падают горящими), nova (кольцо клинков, потом всё сразу)
+S.FuryStep, S.FuryFall = 0.16, 0.55 -- шаг ударной волны, сколько падает глыба
+function S.furious(kind, shapes, extra)
+	local s, n = shapes[1], #shapes
+	local d = s.d
+	if not d then
+		return shapes
+	end
+	local f = Vector3.new(d.X, 0, d.Z)
+	f = f.Magnitude > 0.12 and f.Unit or Vector3.new(0, 0, -1)
+	local side = Vector3.new(-f.Z, 0, f.X)
+	local steep = d.Y < -0.6
+	local function add(way, at, r, t, m)
+		table.insert(shapes, { a = at, r = r, t = t, m = extra * (m or 1), d = d, fury = #shapes - n + 1, way = way })
+	end
+	s.angry = true
+	if kind == "breaker" then
+		local last = shapes[n]
+		for i = 1, 4 do
+			local at = last.a + (steep and Vector3.new(0, -5 * i, 0) or d * last.r * 0.8 * i)
+			add("step", at, last.r * (0.75 + 0.12 * i), last.t + S.FuryStep * i)
+		end
+	elseif kind == "sunder" then
+		for i = 1, 3 do
+			for q = -1, 1, 2 do
+				local way = (f + side * q * 0.75).Unit
+				local at = steep and s.a + (CFrame.Angles(0, i * 2.1 + q * 1.5, 0) * f) * s.r * 0.8 or s.a + way * (s.far * 0.28 * i)
+				add("blade", at, s.r * 0.75, 0.22 + 0.15 * i + (q > 0 and 0.05 or 0), 0.7)
+			end
+		end
+		local tail = shapes[n]
+		add("nova", tail.a, s.r * 1.3, 0.85, 1.6)
+	elseif kind == "uproot" then
+		for i = 1, 8 do
+			local u = (i * 0.618) % 1
+			local at = steep and s.a + (CFrame.Angles(0, i * 2.4, 0) * f) * s.r * (0.4 + 0.5 * u) or s.a + f * (s.far * (0.35 + 0.75 * u)) + side * s.r * 0.9 * (((i * 0.382) % 1) * 2 - 1)
+			add("meteor", at, s.r * (i % 3 == 0 and 0.75 or 0.55), 0.7 + 0.13 * i, 0.8)
+		end
+	elseif kind == "warpath" then
+		local last = shapes[n]
+		for i = 1, 6 do
+			add("blade", last.a + (CFrame.Angles(0, i / 6 * math.pi * 2, 0) * f) * last.r * 0.85, last.r * 0.5, last.t + 0.25 + 0.08 * i, 0.7)
+		end
+		add("nova", last.a - Vector3.new(0, last.r * 0.15, 0), last.r * 1.35, last.t + 1.05, 2.4)
 	end
 	return shapes
 end

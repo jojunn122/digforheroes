@@ -113,6 +113,7 @@
 - Hodrek держит бисенто полями позы `bk` (0 в стойке, 1 бьёт), `bp by br` (куда смотрит клинок), `bs` (место хвата), `bl bd` (левая рука на древке): `Rig:bisAim` в `Titan`.
 - Игрок по умолчанию выглядит как его собственный скин Roblox. Модель героя видна в выборе героев, при выпадении и у босса данжа. Надеть её на себя можно кнопкой WEAR HERO LOOK, отдельно для каждого героя (`costume` в профиле, тогда скин прячет сервер).
 - Пятый скилл с пометкой `awake` в `Heroes` это пробуждение на G (на телефоне кнопка над Q). Есть пока только у Korrag. Босс данжа им не бьёт: сколько скиллов у босса, говорит `Heroes.fight`.
+- После пробуждения герой 45 секунд в ярости: числа в `Balance.Fury`, добавочные взрывы в `SkillShapes.furious`, красный меч это второй экземпляр `Ruin` с `mood = "fury"`, вид героя `Rage.fury`, событие сети `fury`. Посмотреть: `FURY=1 python3 tools/film.py Korrag 4 папка/имя`, блоки: `FURY=1 lune run tests/crater.luau Korrag 2`.
 - Модели героев и мобов рисует клиент через `Rig`. Без костюма модель игрока невидима (`Rig:setBare`): она считает позы, а `Avatar` переносит их на суставы скина. Новый герой должен смотреться и так, и так: проверяй `tests/shot.luau` с `SKIN=1` и без.
 - Не держи `Instance` ключом слабой таблицы, если запись нужна надолго: она может пропасть. Клади значение в атрибут.
 - Один скилл работает везде: `SkillShapes` бьёт по земле, по мобам и по игроку, когда скилл применяет босс.
@@ -165,6 +166,10 @@ TOUCH=1 lune run tests/reckon.luau
 NOMESH=1 lune run tests/reckon.luau
 SKIN=1 lune run tests/reckon.luau
 lune run tests/reckon.luau live
+lune run tests/fury.luau
+TOUCH=1 lune run tests/fury.luau
+NOMESH=1 lune run tests/fury.luau
+lune run tests/fury.luau server
 lune run tests/quake.luau fx
 TOUCH=1 lune run tests/quake.luau fx
 lune run tests/quake.luau server

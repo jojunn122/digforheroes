@@ -166,15 +166,16 @@ return function(Fx, part, lib)
 				end
 			end
 		end
-		-- t: секунды от нажатия
-		function W.step(t, dt)
+		-- t: секунды от нажатия. at: застыть на этом месте сцены (ярость в мире), left: 1..0, сколько осталось силы
+		function W.step(t, dt, at_, left)
+			local q = at_ or t
 			local head, torso = at("head"), at("torso")
 			if not head or not torso then
 				return
 			end
-			local gone = 1 - ss(T.all - 0.05, T.all + 0.35, t)
+			local gone = left or 1 - ss(T.all - 0.05, T.all + 0.35, q)
 			-- ГЛАЗА: искра, разгорелись, дальше дышат
-			local lit = ss(T.eye, T.eye + 0.28, t) * gone
+			local lit = ss(T.eye, T.eye + 0.28, q) * gone
 			local beat = 1 + 0.12 * sin(t * 21) + 0.07 * sin(t * 37)
 			local face = bare and -0.63 or -0.655
 			for i, e in eyes do
@@ -184,7 +185,7 @@ return function(Fx, part, lib)
 				set(e[1], spot * flip, V(0.27, 0.27 * lit, 0.5) * s, 1 - lit)
 				set(e[2], spot * CF(0, 0, 0.012 * s) * flip, V(0.38, 0.44 * lit, 0.42) * s, 1 - 0.85 * lit)
 				local seen = head.LookVector:Dot((eye() - spot.Position).Unit)
-				Light.show(e[3], spot.Position + head.LookVector * 0.08 * s, (0.9 + 0.5 * ss(T.roar, T.roar + 0.2, t)) * s * beat, RED, 1 - 0.62 * lit * ss(-0.1, 0.3, seen), 0, 1.5)
+				Light.show(e[3], spot.Position + head.LookVector * 0.08 * s, (0.9 + 0.5 * ss(T.roar, T.roar + 0.2, q)) * s * beat, RED, 1 - 0.62 * lit * ss(-0.1, 0.3, seen), 0, 1.5)
 			end
 			for _, e in wisps do
 				local x = e.side * (bare and 0.33 or 0.4)
@@ -199,7 +200,7 @@ return function(Fx, part, lib)
 			-- ПАСТЬ: крик в начале и оскал перед замахом
 			local open = 0
 			for _, e in { { T.eye + 0.22, T.roar, 0.4 }, { T.roar, T.shape, 1 }, { 7.3, 8.0, 0.34 }, { 8.0, T.hit + 0.3, 0.8 } } do
-				open = max(open, e[3] * ss(e[1], e[1] + 0.14, t) * (1 - ss(e[2] - 0.05, e[2] + 0.25, t)))
+				open = max(open, e[3] * ss(e[1], e[1] + 0.14, q) * (1 - ss(e[2] - 0.05, e[2] + 0.25, q)))
 			end
 			open *= 1 + 0.06 * sin(t * 47)
 			local jaw = head * CF(0, (bare and -0.24 or -0.52) * s, (bare and -0.6 or -0.74) * s)
@@ -210,11 +211,11 @@ return function(Fx, part, lib)
 			Light.show(throat, jaw.Position, 0.8 * open * s, RED, 1 - 0.35 * open * lit)
 
 			-- ТЕЛО: вся модель становится красной (слово владельца: просто перекрасить). Каменной брони, рогов и трещин больше нет
-			local body = ss(T.burst + 0.1, T.proud, t) * gone
+			local body = ss(T.burst + 0.1, T.proud, q) * gone
 			W.tint(body)
 			-- МЕЧ ГОРИТ
-			local burn = ss(T.proud - 0.45, T.proud + 0.1, t) * (1 - ss(T.hit + 0.05, T.hit + 0.35, t))
-			local rich = burn * (1 + 0.55 * ss(T.lift, T.held, t))
+			local burn = gone * ss(T.proud - 0.45, T.proud + 0.1, q) * (1 - ss(T.hit + 0.05, T.hit + 0.35, q))
+			local rich = burn * (1 + 0.55 * ss(T.lift, T.held, q))
 			local a, b = W.blade(0), W.blade(1)
 			if a and b and not o.pure then
 				local now = b
@@ -238,7 +239,7 @@ return function(Fx, part, lib)
 				Light.put(heat, a, b, 1.7 * rich * s, 1.4 * rich * s, RED, 0.62, 0.5)
 			end
 			-- АУРА: языки с плеч и головы, пока он меняется и пока копит удар
-			local rise = max(ss(T.shape, T.armor, t) * (1 - ss(T.proud, T.proud + 0.6, t)), 0.55 * ss(T.proud, T.proud + 0.5, t)) * (1 - ss(T.hit - 0.1, T.hit, t))
+			local rise = gone * max(ss(T.shape, T.armor, q) * (1 - ss(T.proud, T.proud + 0.6, q)), 0.55 * ss(T.proud, T.proud + 0.5, q)) * (1 - ss(T.hit - 0.1, T.hit, q))
 			for i, e in aura do
 				local ph = (t * 1.3 + e.ph) % 1
 				local d = round(e.a + 0.5 * sin(t + i))
@@ -635,6 +636,67 @@ return function(Fx, part, lib)
 				casts[shapes] = nil
 			end
 		end
+	end
+	-- ЯРОСТЬ: после пробуждения он остаётся красным, глаза и меч горят, пока действует сила. get(): его модель сейчас, skin(): персонаж, если игрок в своём скине
+	local angry = {}
+	function Rage.fury(id, time, get, skin)
+		local old = angry[id]
+		if old then
+			old.till = 0
+		end
+		if time <= 0 then
+			return
+		end
+		local me = { till = os.clock() + time }
+		angry[id] = me
+		local W, rig, mark
+		local function clean()
+			if W then
+				rig.angry = nil
+				W.drop()
+				W = nil
+			end
+			if mark then
+				mark:Destroy()
+				mark = nil
+			end
+		end
+		local t0, spit = os.clock() + T.all - T.hit + 0.45, 0 -- пробуждение в мире само гаснет к этому времени
+		Forms.act(time + 1, { { give = clean } }, function(t, _, dt)
+			local now = os.clock()
+			if now >= me.till then
+				return true
+			end
+			if now < t0 then
+				return
+			end
+			local r = get()
+			if r ~= rig then -- модель собралась заново
+				clean()
+				rig = r
+			end
+			if not r or not alive(r) or Fx.Scene.active then
+				return
+			end
+			W = W or Rage.wake(r, {})
+			r.angry = true
+			local left = clamp((me.till - now) / 1.2, 0, 1)
+			W.step(t, dt, min(4.5, 2.4 + (now - t0) * 2.5), left)
+			local ch = skin and skin()
+			if ch and r.bare then
+				if not mark then -- свой скин перекрасить нельзя: он красный сквозь подсветку
+					mark = Instance.new("Highlight")
+					mark.FillColor, mark.OutlineColor, mark.DepthMode = hex("C8101C"), RED, Enum.HighlightDepthMode.Occluded
+					mark.Adornee, mark.Parent = ch, Fx.folder
+				end
+				mark.FillTransparency, mark.OutlineTransparency = 1 - 0.55 * left, 1 - 0.8 * left
+			end
+			spit -= dt
+			if spit <= 0 and r.feetAt then
+				spit = 0.16
+				sparks(r.feetAt + V(0, 2.5, 0) * r.scale, 2, 5, { up = 1.6, g = -4, size = 0.5, r = 1.2, life = 0.9 })
+			end
+		end)
 	end
 	-- ЗАРАНЕЕ: взять из пула и вернуть всё, что понадобится, понемногу в кадр. В сцене остаётся только включать готовое
 	local warm = false
