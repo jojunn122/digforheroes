@@ -116,6 +116,41 @@ else
 		end
 	end
 end
+-- ЗВУК Azure Slash: заряд, разряды, удар, полёт по кругу до самого взрыва, взрыв, хвост. own: вместо сборки вписаны свои записи
+if MODE == "fx" and WHO == "Tolm" then
+	local Fx, Rig, Sounds = E.req(game.StarterPlayer.StarterPlayerScripts.Client.Fx), E.req(S.Rig), E.req(S.Sounds)
+	local function cast()
+		local list, sound, loop, fade, t0 = {}, Fx.heroSound, Fx.heroLoop, Fx.fadeLoop, E.now
+		local function note(key) if Sounds.Hero.Tolm[key] then table.insert(list, { k = key, t = E.now - t0 }) end end
+		Fx.heroSound = function(id, key, ...) note(key); return sound(id, key, ...) end
+		Fx.heroLoop = function(id, key, ...) note(key); return loop(id, key, ...) end
+		Fx.fadeLoop = function(l, t) table.insert(list, { k = "fade", t = E.now - t0, n = #l }); return fade(l, t) end
+		local feet, sk, nums = CF.new(0, 1000, 0), hero.skills[1], B.HeroSkills.Tolm[1]
+		local o = feet.Position + V3.new(0, 3, 0)
+		local shapes = Sh.make(sk.kind, nums.radius, o, o + V3.new(0, -3, -60), E.Random.new(2), nums.len, nums)
+		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+		for _, q in rig.parts do q.Parent = game.Workspace end
+		local wind = Sh.delay(sk.kind)
+		for k, cf in rig:step(0.05, feet, 0) do rig.parts[k].CFrame = cf end
+		Fx.blade(rig, sk.kind, shapes, wind, "Tolm", "w1", true)
+		E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Tolm", "s1", true)
+		for _ = 1, 70 do for k, cf in rig:step(0.05, feet, 0) do rig.parts[k].CFrame = cf end; E.step(0.05) end
+		rig:destroy()
+		Fx.heroSound, Fx.heroLoop, Fx.fadeLoop = sound, loop, fade
+		local names, at = {}, {}
+		for _, e in list do table.insert(names, e.k); at[e.k] = at[e.k] or e.t end
+		return table.concat(names, " "), at, wind, Sh.tollFly(shapes[1].far)
+	end
+	local names, at, wind, fly = cast()
+	print("   ", names, string.format("blast at %.2f", at.b1 or -1))
+	check("sound: charge, four sparks, swing, flight, blast, three sparks", select(2, names:gsub("k1", "")) == 4 and select(2, names:gsub("t1", "")) == 3 and at.w1 and at.s1 and at.f1 and at.fade and at.b1)
+	check("sound: the blast lands with the picture", at.b1 and math.abs(at.b1 - wind - fly) < 0.16 and math.abs(at.fade - at.b1) < 0.06)
+	for _, d in Sounds.Hero.Tolm do for _, one in d.id and { d } or d do check("sound: " .. one.id .. " has a number", Sounds.Lib[one.id] ~= nil) end end
+	for name in { azureCharge = 1, azureSwing = 1, azureFly = 1, azureBlast = 1 } do Sounds.Own[name] = "rbxassetid://1" end
+	Sounds.adopt()
+	local own = cast()
+	check("sound: own recordings replace the mix: " .. own, not own:find("k1") and not own:find("t1") and Sounds.Hero.Tolm.b1.id == "rbxassetid://1")
+end
 local errs = 0; for _ in E.errors do errs += 1 end
 check("no errors", errs == 0)
 print("toll test " .. (bad == 0 and "PASS" or "FAIL"))
