@@ -488,6 +488,19 @@ return function(Fx, kit, lib)
 			Light.put(tail, pos + go * z * 1.1, pos - go * long * 1.15, z * 2.3, z * 1.3, glow(0.62), 0, 0.35)
 			Light.put(tip, pos, pos - go * long, z * 0.72, 0.1, glow(0.9), 0.05, 1)
 		end)
+		-- след по земле: ряды блоков по бокам приподняло
+		local path = V(d.X, 0, d.Z)
+		if path.Magnitude > 9 then
+			local dir = path.Unit
+			local cross = dir:Cross(V(0, 1, 0))
+			local mid = V(from.X, floor, from.Z) + path * 0.5
+			heave(mid, path.Magnitude * 0.5, function(o)
+				local x = math.abs(o:Dot(cross))
+				return x > 1.5 and x < 7.5 and math.abs(o:Dot(dir)) < path.Magnitude * 0.4 and 1 or 0
+			end, feet, { high = 1.3, lean = 0.24, life = 0.8, speed = 90, quiet = true, away = function(o)
+				return cross * (o:Dot(cross) > 0 and 1 or -1)
+			end, max = many(10, 3), seen = {} })
+		end
 	end
 
 	-- ПУЗЫРЬ: лава давит из-под земли, чёрные плиты расходятся, швы белеют, бьют лучи. Отдаёт ручку: взрыв раскидает плиты с тех же мест
@@ -800,6 +813,22 @@ return function(Fx, kit, lib)
 			Light.ripple(function()
 				return CF(base.p + V(0, 0.8, 0))
 			end, R * 0.7, R * 3, 1.1 * k, WHITE, 0.42, { bright = 2 })
+			heave(to, R * 2.5, function(d)
+				local m = d.Magnitude
+				local near = m < 0.1 and 0 or 1 - 0.7 * ss(-0.1, 0.75, -d.Unit:Dot(away))
+				return m > R * 1.1 and m < R * 2.5 and (1.3 - 0.35 * m / R) * near or 0
+			end, feet, { high = 4.4 * k, lean = 0.4, life = 1.2, speed = 170, rest = rest, away = function(d)
+				return d.Unit
+			end, max = many(11, 4), seen = seen })
+			-- дальше по земле бежит низкая волна: ряд блоков приподняло и опустило
+			if not LOW then
+				heave(to, R * 3.9, function(d)
+					local m = d.Magnitude
+					return m > R * 2.4 and m < R * 3.9 and 1 or 0
+				end, feet, { high = 2.4 * k, lean = 0.24, life = 0.46, speed = 190, quiet = true, away = function(d)
+					return d.Unit
+				end, max = 12, seen = seen })
+			end
 			dust(to + V(0, 1, 0), many(12, 4), 3.6 * k, 24, kit.stuff(to))
 			after(0.06, function()
 				feel(to, 1, 0.08, focus)

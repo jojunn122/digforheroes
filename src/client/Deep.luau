@@ -1,7 +1,7 @@
 -- DEEPQUAKE (Hodrek), три удара ногой. Главная картинка: старый великан медленно заносит ногу и бьёт в землю, и вокруг него всё взлетает. Каждый удар сильнее и шире прошлого, перед третьим нога взлетает выше головы. Бьёт всегда одной ногой, вторая от земли не отрывается.
 -- Замах: по занесённой ноге бегут трещины света, свет по щелям земли стекается под неё, мелкие камешки дрожат в воздухе. Тихо.
--- Удар: земля лопается лучами, целые глыбы летят кольцом. Волны по самим блокам нет: владелец просил убрать её у всех скиллов (2027-01-01)
--- Третий удар: над ним разбивается воздух. Время ударов в S.StompAt, их же берёт поза DANCES.tremor. Место удара это ступня в тот самый миг.
+-- Удар: от ступни наружу катится крутой вал из настоящих блоков, за ним земля подпрыгивает и остаётся ломаной. Всё держится на самой земле: лишних глыб, плит и парящих блоков нет (владелец просил убрать, 2026-12-24), только камешки и немного мелких кусков.
+-- Третий удар: вокруг встаёт вал, замирает и рушится обратно на место. Время ударов в S.StompAt, их же берёт поза DANCES.tremor. Место удара это ступня в тот самый миг.
 return function(Fx, kit, lib, Swell, Rift)
 	local Deep = {}
 	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -14,9 +14,10 @@ return function(Fx, kit, lib, Swell, Rift)
 	local WHITE, ICE, LAMP = hex("FFFFFF"), hex("D8EAFF"), hex("F4F1FF")
 	local LOW = kit.QUALITY < 1
 	local SOFT = 0.62 -- доля тряски, как на Skybreaker: владелец попросил здесь хорошую тряску (2026-12-24), раньше было 0.15
-	local SPEED = 74 -- с какой скоростью удар расходится по камешкам и глыбам, студов в секунду
+	local SPEED = 74 -- с какой скоростью катится вал, студов в секунду
 	local SIDE = "R" -- бьёт всегда одной и той же ногой: так просил владелец (2026-12-24)
 	local REST = 0.2 -- столько секунд после удара он снова поднимает ногу
+	local CREST = { 8, 12, 10 } -- высота вала. У третьего ниже: за ним встаёт ещё один вал и стоит
 	local FORCE = { 0.6, 0.8, 1 }
 	local rng = Random.new()
 
@@ -46,8 +47,9 @@ return function(Fx, kit, lib, Swell, Rift)
 		for _, sh in shapes do
 			reach[sh.stomp] = math.max(reach[sh.stomp] or 0, sh.r)
 		end
-		-- свет после третьего удара: разгорелся, пошёл вниз, погас
+		-- когда вал в конце встал, когда пошёл вниз, когда лёг. Стоит ближе края удара: дальше его не видно
 		local WALL, FALL, LIE = fin + 0.1, fin + 0.66, fin + 1.12
+		local rim = math.min(reach[n], 19) + 3
 		local at = {} -- куда пришлась ступня
 		for k = 1, n do
 			at[k] = g + c.dir * 1.2 * s
@@ -129,7 +131,7 @@ return function(Fx, kit, lib, Swell, Rift)
 					for i, e in bits do
 						local late = (0.05 + e.r * 0.012) * math.min(1, long / 0.75)
 						local f = ss(late, long - 0.12, t)
-						local wake = math.max(0, u - 0.02 - e.r / SPEED) -- удар дошёл до камня
+						local wake = math.max(0, u - 0.02 - e.r / SPEED) -- вал дошёл до камня
 						local high = e.up * f * (1 - ss(-0.06, 0.02, u)) + math.max(0, 34 * wake - 66 * wake * wake)
 						local z = e.z * ss(late - 0.1, late + 0.2, t) * (1 - ss(0.4, 0.6, u)) + 0.01
 						local p = e.p + V(f > 0.5 and u < 0 and 0.06 * math.sin(t * 47 + i) or 0, high + z * 0.15, 0) + e.d * 30 * wake
@@ -191,9 +193,8 @@ return function(Fx, kit, lib, Swell, Rift)
 		-------------------------------------------------------------------------
 		-- ЗЕМЛЯ
 		local seen = 0 -- сколько ударов уже было
-		-- блоки выходят из земли только в замахе первого удара. Дальше стоят: между ударами это была бы та же пульсация
-		Swell.run({
-			at = g, rows = LOW and 4 or 6, life = wind + T[1] + 0.05, rig = rig, tall = S.Cell * 3.6, calm = 1.2, deep = 44, quick = true, clear = true, pale = 0.35, rim = 0.4,
+		local cols = Swell.run({
+			at = g, rows = LOW and 4 or 6, life = wind + LIE + 1.5, rig = rig, tall = S.Cell * 3.6, calm = 1.2, deep = 44, quick = true, clear = true, pale = 0.35, rim = 0.4,
 			seams = { n = LOW and 16 or 40, keep = LOW and 6 or 14, charge = function(e, t)
 				local u = t - wind
 				local on = 0
@@ -205,6 +206,11 @@ return function(Fx, kit, lib, Swell, Rift)
 						on = math.max(on, f * (0.2 + 0.4 * f) * ss(26, 4, far + 18 * (1 - f)) * (0.8 + 0.2 * math.sin(t * 11 - far * 0.6)))
 						break
 					end
+				end
+				for k = 1, seen do
+					local x = (e.at - flat(at[k])).Magnitude - SPEED * (u - T[k])
+					on = math.max(on, (0.7 + 0.1 * k) * math.exp(-(x / 5) ^ 2)) -- кольцо света бежит чуть впереди вала
+					on = math.max(on, 0.55 * math.exp(-(u - T[k]) * 2.4) * ss(17, 6, x + SPEED * (u - T[k]))) -- у ног трещины остывают
 				end
 				return on
 			end },
@@ -225,9 +231,48 @@ return function(Fx, kit, lib, Swell, Rift)
 						break
 					end
 				end
+				for k = 1, seen do
+					local far = (V(col.x, 0, col.z) - flat(at[k])).Magnitude
+					local tau = u - T[k]
+					local fade = 1 - ss(reach[k] + 2, reach[k] + 13, far)
+					-- вал: передний склон крутой
+					local x = far - 2 - SPEED * tau
+					if x < 16 and x > -34 then
+						local w = x > 0 and 3.2 or 6.5
+						local e = CREST[k] * math.exp(-(x / w) ^ 2) * fade * (0.8 + 0.45 * col.n)
+						y += e
+						tilt += math.clamp(e * -2 * x / (w * w) * -0.2, -0.45, 0.45) * ss(8, 17, far) -- рядом с героем столбы прямые: наклонный лёг бы поперёк него
+					end
+					-- вал прошёл: блоки подпрыгивают, каждый по-своему
+					local hop = tau - far / SPEED - 0.1 - 0.1 * n2
+					if hop > 0 then
+						local v = (12 + 15 * n3) * FORCE[k] * fade
+						local h = math.max(0, v * hop - 42 * hop * hop)
+						y += h
+						tilt += h * 0.05 * (n2 - 0.5)
+					end
+					-- и земля остаётся ломаной до следующего удара, а после последнего медленно садится
+					if k == seen then
+						local stay = ss(0.1, 0.35, tau - far / SPEED) * (k == n and 1 - ss(FALL + 0.7, LIE + 1.2, u) or 1 - ss(T[math.min(k + 1, n)] - 0.07, T[math.min(k + 1, n)], u)) * fade
+						y += (n2 - 0.45) * 2.6 * FORCE[k] * stay
+						tilt += (n3 - 0.5) * 0.5 * FORCE[k] * stay
+					end
+				end
 				y *= low
 				tilt *= low
-				return y, tilt
+				-- последний удар: вокруг встаёт вал и на миг замирает
+				local edge = math.exp(-((col.far - rim) / 4.6) ^ 4)
+				local up = u > WALL and Forms.over(math.min(1, (u - WALL) / 0.26)) or 0
+				local wall = edge * 7.5 * up * (0.82 + 0.36 * col.n) * low
+				local fall = u - FALL - 0.16 * col.n
+				if fall > 0 then
+					-- рухнул обратно: разгоняется, бьёт в землю и чуть подпрыгивает. Наружу ничего не валится
+					local drop = 1 - 7 * fall * fall
+					local back = fall - 0.38
+					wall *= drop > 0 and drop or math.max(0, 0.16 * math.sin(math.min(1, back / 0.2) * math.pi))
+					up *= 1 - ss(0.2, 0.58, fall)
+				end
+				return y * (1 - 0.7 * edge * up) + wall, tilt * (1 - edge * up) + edge * up * 0.1
 			end,
 		})
 		-- весь удар над ним горит одна лампа: разгорается к удару, вспыхивает и гаснет
@@ -292,10 +337,10 @@ return function(Fx, kit, lib, Swell, Rift)
 				Swell.rays(p + V(0, 0.3, 0), LOW and 2 or 3, (3 + k) * one, (4 + 1.5 * k) * one, 0.26 * s)
 				-- земля под ступнёй лопнула рваными лучами
 				Rift.floor(p, (8.5 + 3.5 * k) * one, { rig = rig, n = 6 + 2 * k, life = k == n and 1.6 or 0.95, wide = 0.6 + 0.14 * k, hole = 0.16 })
-				-- низкий вал пыли
+				-- низкий вал пыли бежит за валом блоков
 				Swell.dust(p, LOW and 4 + 2 * k or 8 + 4 * k, 3 * s, 26 + 8 * k, 3.4 + 0.9 * k, tint:Lerp(WHITE, 0.3))
 				Swell.rocks(p + V(0, 0.5, 0), tint, stuff, { n = LOW and 4 + k or 6 + 2 * k, r = 3 * s, speed = 25 + 6 * k, size = (0.8 + 0.15 * k) * s, slab = 0.4, up = { 0.6, 1.7 }, life = 1.2 + 0.1 * k, open = true })
-				-- целые блоки взлетают кольцом, от середины наружу
+				-- целые блоки взлетают кольцом, вслед за валом
 				for _, e in fly do
 					when(e.r / SPEED, function()
 						if over() then
@@ -314,7 +359,7 @@ return function(Fx, kit, lib, Swell, Rift)
 					Fx.heroSound(heroId, "b3", p, 1.05 - 0.08 * k)
 				end)
 				if focus then
-					-- стоп-кадр чуть позже касания: камни уже в воздухе
+					-- стоп-кадр чуть позже касания: вал уже встал вокруг него
 					when(0.1, function()
 						Fx.stopUntil = math.max(Fx.stopUntil, os.clock() + 0.045 + 0.03 * k)
 					end)
@@ -326,12 +371,35 @@ return function(Fx, kit, lib, Swell, Rift)
 				if k < n then
 					return
 				end
-				-- ТРЕТИЙ: над ним разбивается воздух
+				-- ТРЕТИЙ: над ним разбивается воздух, вокруг встаёт вал
 				local back = p - flatDir(eye().Position - p) * (2 + 2.5 * math.max(0, -eye().LookVector.Y - 0.35)) * s + V(0, 6 * s, 0)
 				Rift.star(Rift.behind(back), 15 * one, { life = 0.85, snap = 0.34, panes = 6, push = V(0, 10, 0), floor = p.Y + 0.4 })
 				Fx.fadeLoop(loop or {}, 1.2)
+				when(WALL - fin + 0.12, function()
+					-- по вставшему валу сверху вниз бегут трещины: сейчас он рухнет
+					Rift.scars(cols, g, { n = 16, life = FALL - WALL + 0.2, hold = 0.75, late = function(col)
+						return 0.2 * col.n
+					end, pick = function(col, side)
+						return math.abs(col.far - rim) < 4 and col.out:Dot(side) < 0.25 and 1.1 or nil
+					end })
+					Swell.dust(p, LOW and 6 or 12, rim * 0.8, 10, 4, tint)
+				end)
 			end)
 		end
+		-- вал рухнул обратно: глухой удар и пыль из-под каждого столба
+		when(wind + FALL + 0.46, function()
+			if over() then
+				return
+			end
+			jolt(0.8, g)
+			Fx.heroSound(heroId, "f3", g)
+			for i, col in cols do
+				if col.q and col.p and math.abs(col.far - rim) < 4.4 and i % (LOW and 3 or 1) == 0 then
+					local tint = kit.stuff(col.p)
+					kit.puff(col.p + V(0, 1.5, 0), 2, { texture = kit.PUFF, color = tint:Lerp(WHITE, 0.3), color2 = tint, size = 3, size2 = 10, tr = 0.4, life = 1.2, speed = 9, up = 4 })
+				end
+			end
+		end)
 	end
 	function Deep.burst() end
 

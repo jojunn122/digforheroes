@@ -393,6 +393,11 @@ return function(Fx, kit, lib)
 			Forms.put(ring, CF(base.p) * ANG(0, 0.4, 0), V(wide, math.max(0.05, R * 0.72 * fly), wide))
 			Forms.paint(ring, glow(0.78 - 0.4 * ss(0.12, 0.55, t)))
 		end)
+		heave(at, R * 1.3, function(d)
+			return d.Magnitude < R * 1.3 and near(v, d) or 0
+		end, nil, { high = 3.4 * k, lean = 0.5, life = 1.7, speed = 90, away = function(d)
+			return d.Magnitude > 1 and d.Unit or v.aim
+		end, max = many(20, 6), seen = v.seen })
 		crumbs(at, many(12, 5), R * 0.5, 22, 46, 1.8 * k, soil, mat, at.Y)
 		dust(at + V(0, 1, 0), many(14, 5), 3.2 * k, 16, soil)
 	end
@@ -408,7 +413,7 @@ return function(Fx, kit, lib)
 		local k = math.clamp(rig.scale, 1, 1.5)
 		local v = {
 			rig = rig, t = 0, wind = wind, E = wind + last.t, R = last.r, k = k, dir = dir, heroId = heroId, focus = focus,
-			pos = feet, at = feet, y = feet.Y, vel = Vector3.zero, bank = 0, ring = 0, turn = math.atan2(dir.Z, dir.X) - 1.4, ph = rnd(0, TAU), mark = nil, drip = 0, seen = {}, weave = rnd(0, TAU),
+			pos = feet, at = feet, y = feet.Y, vel = Vector3.zero, bank = 0, ring = 0, turn = math.atan2(dir.Z, dir.X) - 1.4, ph = rnd(0, TAU), mark = nil, drip = 0, seen = {}, laid = {}, weave = rnd(0, TAU),
 		}
 		mouthpool(v, feet)
 		table.insert(list, v)
@@ -520,6 +525,7 @@ return function(Fx, kit, lib)
 		if t > v.wind + 0.1 and dive < 0.5 and (not v.mark or (V(v.mark.X, 0, v.mark.Z) - V(gone.X, 0, gone.Z)).Magnitude > long * 0.82) then
 			local d = v.mark and flatDir(gone - v.mark) or v.dir
 			v.mark = gone
+			table.insert(v.laid, gone)
 			local floor = ground(gone) or gone
 			local soil, mat = kit.stuff(floor)
 			furrow(floor, d, 3.1 * k, long, soil, mat)
@@ -692,6 +698,16 @@ return function(Fx, kit, lib)
 		v.bite = (top * V(0, 0, -2.6 * K) + low * V(0, 0, -2.6 * K)) / 2
 		v.look = look
 
+		if s >= -0.08 and not v.wave then
+			-- земля подпрыгивает второй волной. Начинает вместе с зубами: на стоп-кадре она уже стоит
+			v.wave = true
+			heave(V(v.pos.X, v.y, v.pos.Z), v.R * 2.6, function(d)
+				local m = d.Magnitude
+				return m > v.R * 0.8 and m < v.R * 2.6 and (1.2 - 0.32 * m / v.R) * near(v, d) or 0
+			end, nil, { high = 3.6 * k, lean = 0.42, life = 1.6, speed = 330, away = function(d)
+				return d.Unit
+			end, max = many(30, 8), seen = v.seen })
+		end
 		if s >= 0 and not v.shut then
 			v.shut = true
 			local at = v.bite
@@ -766,6 +782,22 @@ return function(Fx, kit, lib)
 			if v.focus then
 				local k = (0.58 * ss(0, 0.25, t) + 0.18 * ss(v.E - RISE - HUSH - 0.34, v.E - RISE, t)) * (1 - ss(v.E + 0.12, v.E + 1.5, t))
 				Cine.night(k, 0.1, hex("1C0705"))
+			end
+			-- ушла вглубь: ряды блоков по кругу вздрагивают от края к середине, туда, где она выйдет
+			if t > v.E - RISE - HUSH - 0.3 and not v.near then
+				v.near = true
+				local g = V(feet.X, feet.Y, feet.Z)
+				heave(g, v.R * 2, function(d)
+					-- вдоль борозды не трогаем: там лежат лава и лужи, поднятый блок спрятал бы их
+					for _, m in v.laid do
+						if V(g.X + d.X - m.X, 0, g.Z + d.Z - m.Z).Magnitude < 10 then
+							return 0
+						end
+					end
+					return d.Magnitude < v.R * 2 and 1 or 0
+				end, nil, { high = 1.1 * v.k, lean = 0.1, life = 0.34, speed = v.R * 2 / 0.1, inward = true, quiet = true, away = function(d)
+					return d.Magnitude > 1 and -d.Unit or v.dir
+				end, max = many(26, 6), seen = {} })
 			end
 			-- перед прыжком: тишина, земля трескается и светится там, где он выйдет
 			if t > v.E - RISE - HUSH and not v.hush then

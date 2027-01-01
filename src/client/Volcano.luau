@@ -512,6 +512,14 @@ return function(Fx, kit, lib)
 			Light.show(halo, rear, 46 * size * (0.7 + 0.4 * out3(q)), YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
 		end)
 		Light.ripple(CFrame.fromMatrix(rear, v.right, -v.away, UP), 5 * size, 27 * size, 0.8 * size, WHITE, 0.34, { n = 8, bright = 2 })
+		-- земля вокруг встаёт волной, в швах свет
+		heave(g, c.R * 2.3, function(d)
+			local m = d.Magnitude
+			local near = m < 0.1 and 0 or 1 - 0.75 * ss(-0.1, 0.75, -d.Unit:Dot(v.away))
+			return m > c.R * 0.8 and m < c.R * 2.3 and (1.15 - 0.4 * m / c.R) * near or 0
+		end, v.feet, { high = 4.6 * size, lean = 0.4, life = 1.8, speed = 170, away = function(d)
+			return d.Unit
+		end, max = many(26, 8), seen = {} })
 		dust(g + V(0, 1, 0), many(10, 4), 4 * size, 20, kit.stuff(g))
 		Fx.addShake(1.6, g)
 		if v.focus then
