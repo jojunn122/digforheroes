@@ -402,5 +402,6 @@ for name, fn in (("new", new), ("build", build), ("look", look), ("shot", shot))
     if name == "look":
         p.add_argument("--skin", action="store_true")
         p.add_argument("--simple", action="store_true", help="запасное тело из обычных деталей")
-args = ap.parse_args()
-args.run(args)
+if __name__ == "__main__":     # blend.py берёт отсюда суставы и сборку, команду при этом не запускаем
+    args = ap.parse_args()
+    args.run(args)

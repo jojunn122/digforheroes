@@ -34,6 +34,14 @@ B.HeroSkills = {
 		{ radius = 14, mult = 10.5, cd = 12 }, -- Crystal Waltz
 		{ radius = 17, shut = 1.3, cap = 1, mult = 28, cd = 36 }, -- Silent Snowfall, микро-ульта. shut: радиус последнего взрыва долей radius
 	},
+	-- Korrag: Rare из мира 2, base 6.5 против 5 у Common. Огромный меч, бьёт тяжело и редко, ломает больше всех в своей редкости
+	Korrag = {
+		{ radius = 7, len = 36, boom = 15, dive = 0.3, mult = 11, cd = 7 }, -- Wall Breaker. boom: радиус удара плечом, dive: доля, которой он пробивает дорогу
+		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 20, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
+		{ radius = 17, len = 52, waveM = 0.55, mult = 21, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
+		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 40, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
+		{ radius = 37, len = 26, lastM = 4, cap = 0.9, mult = 115, cd = 90 }, -- Red Reckoning (G), катсцена 11.4 секунды. Было radius 31, mult 78 (слово владельца: удар намного мощнее). radius: последняя волна, lastM: доля самого удара против одной волны
+	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
 		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком
@@ -125,7 +133,7 @@ B.MoonSafe = 2.2
 B.TremorSafe = 0.2
 B.TsunamiSafe = 2.4
 -- сколько секунд после последнего удара герой неуязвим (для скиллов из SkillShapes.Finale)
-B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe }
+B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe, reckon = 2.5 }
 -- катсцена длиннее удара: столько секунд после последнего удара герой неуязвим, пока она идёт. Пропустил её: остаётся SafeAfter
 B.SceneSafe = { moonfall = 10.8 }
 
@@ -252,12 +260,26 @@ end
 
 B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
 function B.power(id, entry, world)
-	local base = Heroes.rarity(id).base
+	local base = Heroes.rarity(id, entry).base
 	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk", world)) * B.heroOld(id, world) * B.awake(entry, world, "power")
 end
 
 function B.skillDamage(id, entry, i, world)
 	return B.power(id, entry, world) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill", world))
+end
+
+-- ЯРОСТЬ: после пробуждения (G) все скиллы героя красные и намного сильнее (слово владельца, 2027-01-01).
+-- time: сколько секунд после катсцены, power: во столько раз больше урон, wide и far: размер и дальность, cd: перезарядка, extra: урон одного добавочного взрыва от урона скилла
+B.Fury = { time = 45, power = 10, wide = 1.45, far = 1.3, cd = 0.5, extra = 0.5, cap = 3 }
+-- скилл в ярости: та же запись, но крупнее
+function B.furious(sk)
+	local F = B.Fury
+	local o = table.clone(sk)
+	for _, k in { "radius", "boom", "slam" } do
+		o[k] = o[k] and o[k] * F.wide
+	end
+	o.len = o.len and o.len * F.far
+	return o
 end
 
 -- УДАРЫ ПО БЛОКАМ. У редких героев скиллы огромные и ломают десятки блоков за раз, а порода мягкая, поэтому по породе они бьют слабее (доля урона по редкости).
@@ -273,14 +295,14 @@ local function digStars(entry)
 	return (1 + B.StarPower * B.StarDig * entry.s) / (1 + B.StarPower * entry.s)
 end
 function B.handDamage(id, entry, world)
-	return B.power(id, entry, world) * (B.HandHero[id] or B.Hand[Heroes.ById[id].rarity]) * digStars(entry)
+	return B.power(id, entry, world) * (B.HandHero[id] or B.Hand[Heroes.rank(id, entry)]) * digStars(entry)
 end
 function B.digDamage(id, entry, i, world)
-	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity]) * digStars(entry)
+	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.rank(id, entry)]) * digStars(entry)
 end
 
 function B.maxHp(id, entry, world)
-	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp", world)) * B.heroOld(id, world, "hp") * B.awake(entry, world, "hp"))
+	return math.floor((100 + 12 * (Heroes.rank(id, entry) - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp", world)) * B.heroOld(id, world, "hp") * B.awake(entry, world, "hp"))
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
@@ -301,10 +323,39 @@ function B.levelCap(unlocked)
 	return 5 + 25 * unlocked
 end
 
+-- ЭВОЛЮЦИЯ (кнопка EVOLVE в героях): герой из Heroes с полем evolve поднимается до его редкости и получает пробуждение на G.
+-- EvoDrop: шанс его вещи с мирового босса и из данжа с этим героем, пока её нет. coins и cost: что ещё забирает эволюция
+B.EvoDrop = 0.1
+-- Бот, который выбивает всю руду, за мир 2 (45 минут) набрал 6 Sea Crystal, 7 Abyss Gem, и 273 тысячи монет остались лишними
+B.Evolve = {
+	Korrag = { coins = 120000, cost = { { ore = "seacrystal", n = 5 }, { ore = "abyss", n = 3 } } },
+}
+-- чего не хватает: "hero", "item", "coins", "ore" или nil, если можно. "done": уже эволюционировал
+function B.evolveNeeds(p, id)
+	local h, e = Heroes.ById[id], p.heroes[id]
+	local q = h and h.evolve and B.Evolve[id]
+	if not q or e and e.evo then
+		return "done"
+	elseif not e then
+		return "hero"
+	elseif not p.loot[h.evolve.item] then
+		return "item"
+	elseif p.coins < q.coins then
+		return "coins"
+	end
+	for _, c in q.cost do
+		if (p.ores[c.ore] or 0) < c.n then
+			return "ore"
+		end
+	end
+	return nil
+end
+
 -- цена подобрана так, чтобы уровни росли до самого низа мира, а не упирались в потолок на середине
+-- entry: запись героя, без неё цена до эволюции
 B.LevelPrice = 1.152
-function B.levelCost(id, l)
-	return math.ceil(50 * Heroes.ById[id].rarity ^ 0.8 * B.LevelPrice ^ (l - 1))
+function B.levelCost(id, l, entry)
+	return math.ceil(50 * Heroes.rank(id, entry) ^ 0.8 * B.LevelPrice ^ (l - 1))
 end
 
 -- ЧЕМ ГЛУБЖЕ, ТЕМ РЕЖЕ ДАНЖ (в смысле редкости). Удача растёт ровно от поверхности мира до ядра, с каждым миром ещё чуть выше.

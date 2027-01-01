@@ -106,9 +106,31 @@ return function(Fx)
 		place = { clock = 0, sun = 0.7, ambient = Day.level(color, HALL, 0.72), haze = Day.level(color, 0.1), density = 0.14 }
 	end
 
+	-- свет отдельной сцены (Red Reckoning): { clock, sun, ambient, diffuse, specular, bloom = { сила, размер, порог } }. nil: вернуть, как было
+	local look, kept, own
+	function Day.stage(o)
+		if o and not look then
+			kept = { Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale, Lighting.ExposureCompensation, Lighting.GeographicLatitude }
+			own = Instance.new("BloomEffect")
+			own.Name, own.Parent = "CineStage", Lighting
+		end
+		if o then
+			Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient = o.clock, o.sun, o.ambient, o.ambient
+			Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale, Lighting.ExposureCompensation, Lighting.GeographicLatitude = o.diffuse, o.specular, 0, 0
+			own.Intensity, own.Size, own.Threshold = o.bloom[1], o.bloom[2], o.bloom[3]
+		elseif look then
+			Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale, Lighting.ExposureCompensation, Lighting.GeographicLatitude = table.unpack(kept)
+			own:Destroy()
+		end
+		look = o
+		if bloom then
+			bloom.Enabled = o == nil
+		end
+	end
+
 	-- lamp: фонарь игрока. glow: насколько сейчас ярко от ударов (Fx.glow)
 	function Day.step(depth, lamp, glow)
-		if not place then
+		if not place or look then
 			return
 		end
 		local c = place.cave

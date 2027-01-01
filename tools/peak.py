@@ -16,7 +16,7 @@ for m in re.finditer(r'id = "(\w+)".*?skills = \{(.*?)\n', src, re.S):
         continue
     for i, (name, kind) in enumerate(sk):
         jobs.append((h, name, str(i + 1)))
-        if kind in ("forge", "moonfall", "tsunami"):
+        if kind in ("forge", "moonfall", "tsunami", "reckon"):
             jobs.append((h, name + " (cutscene)", "scene"))
 env0 = dict(os.environ, COUNT="1", FPS="15", PATH=os.path.expanduser("~/.cache/dig-tools/bin") + os.pathsep + os.environ["PATH"])
 def run(j):

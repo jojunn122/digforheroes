@@ -1,0 +1,36 @@
+{
+  "paints": {
+    "Skin":   ["C98F68", "7E4F3A"],
+    "SkinD":  ["A56C4C", "64392B"],
+    "Hide":   ["5B4236", "271A16"],
+    "HideL":  ["7B5B45", "3A281F"],
+    "Fur":    ["E9DFC8", "9C8A70"],
+    "FurD":   ["B9A98C", "6A5A48"],
+    "Bronze": ["C98B4A", "5E3A20", "metal"],
+    "Patina": ["55645F", "222B29", "metal"],
+    "Amber":  ["F0B02A", "F0B02A", "gem"],
+    "Horn":   ["E8D6B0", "7A5F42"],
+    "HornD":  ["A88C64", "57402C"],
+    "White":  ["F4F0E4", "B8B0A0"],
+    "Iris":   ["E0A21C", "7A4E06"],
+    "Dark":   ["1D1714", "0C0908"],
+    "Beard":  ["8E8F92", "46474D"],
+    "BeardL": ["B4B5B8", "66676E"],
+    "Hair":   ["9C9DA2", "4A4B52"],
+    "HairL":  ["C6C7CB", "76777E"],
+    "Iron":   ["5A5F66", "24272C", "metal"],
+    "Steel":  ["C9D2D6", "7E8A92", "metal"],
+    "Edge":   ["FFFFFF", "D6E6E4", "edge"],
+    "Wood":   ["6A4730", "2F1E14"]
+  },
+  "follow": {
+    "hair":  { "of": "head", "at": [0, 0, 4.6] },
+    "tail":  { "of": "hair", "at": [0, 0.68, 5.14], "sway": [36, 18, 1.6] },
+    "beard": { "of": "head", "at": [0, -0.55, 4.0], "sway": [22, 12, 1.6] },
+    "pelt":  { "of": "torso", "at": [0, 0.55, 3.7], "sway": [30, 10, 1.3], "links": [[0, 0.85, 2.6]] },
+    "flap":  { "of": "pelvis", "at": [0, -0.5, 2.3], "sway": [36, 10, 1.8] },
+    "handR": { "of": "fistR", "at": [-1.42, 0, 1.87], "gear": true, "own": true },
+    "tassel": { "of": "handR", "at": [-1.42, 1.02, 1.87], "sway": [44, 30, 1.8], "gear": true }
+  },
+  "simple": {}
+}

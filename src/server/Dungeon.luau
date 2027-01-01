@@ -858,7 +858,7 @@ end
 -- какой скилл у босса следующий и его кости. Кости одни и те же и в прогнозе Seer's Will, и в самом ударе
 function Dungeon:bossNext(m)
 	m.seed = m.seed or self.rng:NextInteger(1, 1e6)
-	return m.turn % #self.hero.skills + 1, m.seed
+	return m.turn % Heroes.fight(self.hero) + 1, m.seed
 end
 -- фигуры скилла sk. target: где игрок сейчас
 function Dungeon:bossShapes(m, sk, target, seed)
@@ -1080,11 +1080,11 @@ function Dungeon:bossTurn(m, target, dist)
 		return self:bossRoar(m)
 	end
 	-- удар вокруг себя издалека никого не достанет: сначала рывок вплотную
-	local next = self.hero.skills[m.turn % #self.hero.skills + 1].kind
+	local next = self.hero.skills[m.turn % Heroes.fight(self.hero) + 1].kind
 	local around = SkillShapes.Around[next] or next == "crawl"
 	if m.cd <= 0 and around and dist > B.dash.around and m.leapt ~= m.turn and not self.o.easy then
 		m.leapt = m.turn
-		return self:bossDash(m, target, B.dash.close, SkillShapes.bossDelay(self.hero.skills[m.turn % #self.hero.skills + 1].kind) * B.dash.cut)
+		return self:bossDash(m, target, B.dash.close, SkillShapes.bossDelay(self.hero.skills[m.turn % Heroes.fight(self.hero) + 1].kind) * B.dash.cut)
 	end
 	if m.cd <= 0 then
 		m.leapt = nil

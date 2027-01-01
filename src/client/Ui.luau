@@ -158,7 +158,8 @@ local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnable
 local function icon(parent, sheet, id, pos, box, dark)
 	local col, row
 	if sheet == "loot" then
-		local n = table.find(Treasures.List, Treasures.ById[id]) or #Treasures.List + 1 -- осколок стоит последним
+		local t = Treasures.ById[id]
+		local n = table.find(Treasures.List, t) or #Treasures.List + 1 + (table.find(Treasures.Evo, t) or 0) -- за вещами осколок, за ним вещи для эволюции
 		col, row = (n - 1) % 5 + 1, (n - 1) // 5 + 1
 	elseif sheet == "ores" then
 		col, row = Worlds.Ores[id].tier, Worlds.Ores[id].world
@@ -273,7 +274,7 @@ local boostAt = 0 -- когда пришло состояние: от него �
 -- Снизу: скиллы
 local bar = make("Frame", { Parent = root, BackgroundTransparency = 1, AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -170, 1, -16) or UDim2.new(0.5, 0, 1, -16), Size = off(touch and 330 or 440, 96) })
 local skillBtns = {}
-local KEYS = { "Q", "E", "R", "F" }
+local KEYS = { "Q", "E", "R", "F", "G" }
 local function skillButton(i, x)
 	local b = button(bar, "", P.card, off(x, 0), off(104, 96), 18, function()
 		Ui.onSkill(i)
@@ -292,6 +293,11 @@ skillButton(1, 0)
 skillButton(2, 112)
 skillButton(3, 224)
 skillButton(4, 336)
+skillButton(5, 448) -- пробуждение
+if touch then
+	local fifth = skillBtns[5].b
+	fifth.Position = off(0, -104) -- на телефоне в ряд не влезет: стоит над первой
+end
 -- ЗНАЧОК ПАССИВКИ слева от скиллов: картинка именной реликвии и её счёт. Виден, только если реликвия выкована
 local charm = make("Frame", { Parent = bar, Position = off(-84, 12), Size = off(74, 84), BackgroundColor3 = P.bg, BackgroundTransparency = 0.1, Visible = false }, { corner(14) })
 local charmStroke = stroke(3, nil, true)
@@ -380,8 +386,8 @@ local function layoutBar(n)
 		return
 	end
 	barN = n
-	local x = n * 112
-	skillBtns[3].b.Visible, skillBtns[4].b.Visible = n > 2, n > 3
+	local x = (touch and math.min(n, 4) or n) * 112
+	skillBtns[3].b.Visible, skillBtns[4].b.Visible, skillBtns[5].b.Visible = n > 2, n > 3, n > 4
 	bar.Size = off(x + (touch and 106 or 216), 96)
 	autoBtn.Position = off(x, 0)
 	upBtn.Position = touch and off(x, -84) or off(x + 106, 0)
@@ -578,8 +584,9 @@ local hInfo = make("Frame", { Parent = hBody, Position = off(486, 0), Size = off
 local picked, hSig, infoSig
 local entered -- чей выход уже показали: окно перерисовывается часто, а герой выходит один раз
 
+local Evolve = require(script.Parent.Evolve)(Ui, { make = make, label = label, button = button, setBtn = setBtn, portrait = portrait, icon = icon, corner = corner, stroke = stroke, off = off, P = P, Fx = Fx })
 local function drawHeroGrid()
-	local sig = state.equipped .. (picked or "")
+	local sig = state.equipped .. (picked or "") .. Evolve.sig(state)
 	for _, h in Heroes.List do
 		local e = state.heroes[h.id]
 		sig ..= e and (e.l .. "," .. e.s) or "-"
@@ -591,11 +598,20 @@ local function drawHeroGrid()
 	clear(hGrid)
 	for i, h in Heroes.List do
 		local e = state.heroes[h.id]
-		local rar = Heroes.Rarities[h.rarity]
-		local b = make("TextButton", { Parent = hGrid, Text = "", LayoutOrder = i, BackgroundColor3 = e and rar.color:Lerp(P.card, 0.55) or P.card, AutoButtonColor = true }, {
+		local rar = Heroes.rarity(h.id, e)
+		local evo = h.evolve and e and e.evo
+		if h.evolve and not evo then
+			-- среди героев будущей редкости: он же под замком
+			Evolve.card(hGrid, h, state, picked == Evolve.key(h.id), function()
+				Fx.sound("ui")
+				picked = Evolve.key(h.id)
+				Ui.render()
+			end)
+		end
+		local b = make("TextButton", { Parent = hGrid, Text = "", LayoutOrder = evo and Evolve.order(h) or i * 10, BackgroundColor3 = e and rar.color:Lerp(P.card, 0.55) or P.card, AutoButtonColor = true }, {
 			corner(12), stroke(h.id == picked and 4 or 2, h.id == picked and P.yellow or rar.color, true),
 		})
-		portrait(b, h.id, off(3, 2), off(100, 92), { bust = true, dark = not e })
+		portrait(b, h.id, off(3, 2), off(100, 92), { bust = true, dark = not e, loot = Evolve.outfit(h.id, e) })
 		label(b, e and h.id or "???", 17, off(0, 88), off(106, 20), nil, CENTER)
 		label(b, e and ("Lv " .. e.l .. (e.s > 0 and " ★" .. e.s or "")) or rar.name, 14, off(0, 106), off(106, 18), e and P.yellow or rar.color, CENTER)
 		if h.id == state.equipped then
@@ -610,18 +626,28 @@ local function drawHeroGrid()
 end
 
 local function drawHeroInfo()
+	local outfit = Treasures.outfit(state)
+	local up = Evolve.of(picked)
+	if up then
+		local sig = picked .. outfit .. math.floor(state.coins) .. Evolve.sig(state) .. (state.heroes[up.id] and Balance.power(up.id, state.heroes[up.id], state.world) or "")
+		if sig ~= infoSig then
+			infoSig, entered = sig, nil
+			clear(hInfo)
+			Evolve.info(hInfo, up, state, send, outfit)
+		end
+		return
+	end
 	local h = Heroes.ById[picked]
 	local e = state.heroes[picked]
-	local outfit = Treasures.outfit(state)
 	local old = Balance.heroOld(picked, state.world)
-	local sig = picked .. outfit .. state.equipped .. state.world .. "/" .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) .. (e.woke and "w" or "") .. (state.shards or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
+	local sig = (e and e.evo and "evo" or "") .. Evolve.sig(state) .. picked .. outfit .. state.equipped .. state.world .. "/" .. math.floor(state.coins) .. (e and e.l .. "/" .. e.s .. (e.r.atk or "") .. (e.r.hp or "") .. (e.r.skill or "") .. (e.r.luck or "") .. (e.sig or 0) .. (e.woke and "w" or "") .. (state.shards or 0) or "") .. (state.costume and state.costume[picked] and "c" or "")
 	if sig == infoSig then
 		return
 	end
 	infoSig = sig
 	clear(hInfo)
-	local rar = Heroes.Rarities[h.rarity]
-	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil, enter = e ~= nil and entered ~= h.id, loot = outfit })
+	local rar = Heroes.rarity(h.id, e)
+	portrait(hInfo, h.id, off(6, 4), off(136, 178), { dark = not e, live = e ~= nil, enter = e ~= nil and entered ~= h.id, loot = Evolve.outfit(h.id, e, outfit) })
 	entered = e and h.id or entered
 	label(hInfo, e and h.id or "???", 30, off(144, 10), off(194, 34))
 	label(hInfo, rar.name, 20, off(144, 44), off(194, 24), rar.color)
@@ -648,6 +674,12 @@ local function drawHeroInfo()
 	end
 	for i, sk in h.skills do
 		if #h.skills > 3 then
+			if #h.skills > 4 then
+				-- пять: два столбца, пробуждение отдельной строкой
+				local shut = Heroes.sealed(h.id, e, i)
+				label(hInfo, shut and "🔒 " .. KEYS[i] .. "  " .. sk.name .. ": evolve to open" or KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, 13, off(12 + (i - 1) % 2 * 160, 181 + (i - 1) // 2 * 18), off(i == 5 and 310 or 158, 18), i == 5 and hex("FF6A72") or P.text)
+				continue
+			end
 			-- четыре скилла: два столбца по два
 			label(hInfo, KEYS[i] .. "  " .. sk.name .. "  x" .. sk.mult, 14, off(12 + (i - 1) % 2 * 160, i > 2 and 210 or 186), off(158, 20), P.text)
 			continue
@@ -684,7 +716,7 @@ local function drawHeroInfo()
 		make("Frame", { Parent = hInfo, Position = off(144 + (i - 1) * 18.5, 171), Size = off(16, 7), BorderSizePixel = 0,
 			BackgroundColor3 = i <= e.l % L.every and P.yellow or i == L.every and P.orange or P.bg }, { corner(3) })
 	end
-	local cost = Balance.levelCost(h.id, e.l)
+	local cost = Balance.levelCost(h.id, e.l, e)
 	local jump = (e.l + 1) % L.every == 0
 	local maxed = e.l >= Balance.levelCap(state.unlocked)
 	local can = state.coins >= cost and not maxed
@@ -701,13 +733,23 @@ local function drawHeroInfo()
 	end)
 	setBtn(b3, "BEST\nGEAR", P.orange, true)
 	local on = state.equipped == h.id
-	local b4 = button(hInfo, "", P.blue, off(12, 384), off(154, 44), 17, function()
+	-- может эволюционировать: в нижнем ряду три кнопки вместо двух
+	local evo = h.evolve ~= nil and not e.evo
+	if evo then
+		local go = Balance.evolveNeeds(state, h.id) == nil
+		local b = button(hInfo, "", hex("D3122C"), off(120, 384), off(102, 44), 19, function()
+			picked = Evolve.key(h.id)
+			Ui.render()
+		end)
+		setBtn(b, go and "✨ EVOLVE" or "EVOLVE", hex("D3122C"), true)
+	end
+	local b4 = button(hInfo, "", P.blue, off(12, 384), off(evo and 102 or 154, 44), evo and 15 or 17, function()
 		send("equip", h.id)
 	end)
 	setBtn(b4, on and "PLAYING NOW" or "PLAY AS\n" .. h.id:upper(), P.blue, not on)
 	-- как выглядеть с этим героем: обычно свой скин Roblox, модель героя надевают по желанию
 	local worn = state.costume and state.costume[h.id] == true
-	local b5 = button(hInfo, "", P.purple, off(174, 384), off(156, 44), 17, function()
+	local b5 = button(hInfo, "", P.purple, off(evo and 228 or 174, 384), off(evo and 102 or 156, 44), evo and 15 or 17, function()
 		send("costume", h.id, not worn)
 	end)
 	setBtn(b5, worn and "TAKE OFF\nHERO LOOK" or "WEAR\nHERO LOOK", worn and P.orange or P.purple, true)
@@ -1203,7 +1245,11 @@ end
 local draws = {
 	heroes = function()
 		picked = picked or state.equipped
-		if not Heroes.ById[picked] then
+		local up = Evolve.of(picked)
+		if up and state.heroes[up.id] and state.heroes[up.id].evo then
+			picked = up.id -- уже эволюционировал: показываем его самого
+		end
+		if not Evolve.of(picked) and not Heroes.ById[picked] then
 			return
 		end
 		drawHeroGrid()
@@ -1235,7 +1281,7 @@ local function nextGoal()
 	if Balance.heroOld(state.equipped, state.world) < 1 then
 		return "🦸 " .. state.equipped .. " is weak here! Play a hero from " .. Worlds.List[Heroes.home(state.world)].name
 	end
-	if e.l < 5 and state.coins >= Balance.levelCost(state.equipped, e.l) then
+	if e.l < 5 and state.coins >= Balance.levelCost(state.equipped, e.l, e) then
 		return "🦸 Open Heroes and LEVEL UP!"
 	end
 	if next(state.relics) == nil and canCraft(Relics.ById["luck" .. state.world]) then
@@ -1265,9 +1311,12 @@ function Ui.render()
 		charmShow(state.equipped, e.sig or 0)
 		for i, sk in Heroes.ById[state.equipped].skills do
 			skillBtns[i].name.Text = sk.name
-			skillBtns[i].b.BackgroundColor3 = Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
+			-- пробуждение заперто, пока герой не эволюционировал
+			skillBtns[i].sealed = Heroes.sealed(state.equipped, e, i)
+			skillBtns[i].lock.Visible = skillBtns[i].sealed or Ui.shut == true
+			skillBtns[i].b.BackgroundColor3 = Ui.angry and not sk.awake and hex("B3121E") or Heroes.Elements[Heroes.ById[state.equipped].element][1]:Lerp(P.card, 0.4)
 		end
-		badges.heroes.Visible = state.coins >= Balance.levelCost(state.equipped, e.l) and e.l < Balance.levelCap(state.unlocked)
+		badges.heroes.Visible = Evolve.ready(state) or state.coins >= Balance.levelCost(state.equipped, e.l, e) and e.l < Balance.levelCap(state.unlocked)
 	end
 	local craft = false
 	if e then
@@ -1335,6 +1384,39 @@ function Ui.setArmed(i)
 	end
 end
 
+-- ЯРОСТЬ после пробуждения: кнопки скиллов красные, над ними полоска, сколько ещё действует сила
+local fury = make("Frame", { Parent = bar, AnchorPoint = Vector2.new(0, 1), Position = off(0, touch and -112 or -10), Size = off(440, 20), BackgroundColor3 = hex("2A0508"), Visible = false, ZIndex = 4 }, { corner(10), stroke(2, hex("FF6A70"), true) })
+local furyFill = make("Frame", { Parent = fury, Size = UDim2.fromScale(1, 1), BackgroundColor3 = hex("FF2436"), ZIndex = 4 }, { corner(10) })
+local furyText = label(fury, "", 16, off(0, 0), UDim2.fromScale(1, 1), P.text, CENTER)
+furyText.ZIndex = 5
+if touch then
+	fury.AnchorPoint, fury.Position, fury.Size = Vector2.new(0, 1), off(112, -12), off(324, 20)
+end
+local furyNow = 0
+function Ui.fury(time)
+	furyNow += 1
+	local me, till = furyNow, os.clock() + time
+	local function paint(on)
+		Ui.angry = on
+		local hero = state and Heroes.ById[state.equipped]
+		for i, sk in hero and hero.skills or {} do
+			skillBtns[i].b.BackgroundColor3 = on and not sk.awake and hex("B3121E") or Heroes.Elements[hero.element][1]:Lerp(P.card, 0.4)
+		end
+		fury.Visible = on
+	end
+	paint(time > 0)
+	task.spawn(function()
+		while me == furyNow and os.clock() < till do
+			local left = till - os.clock()
+			furyFill.Size, furyText.Text = UDim2.fromScale(left / time, 1), "UNLEASHED  " .. math.ceil(left) .. "s"
+			task.wait(0.1)
+		end
+		if me == furyNow then
+			paint(false)
+		end
+	end)
+end
+
 function Ui.setCooldown(i, frac)
 	skillBtns[i].cool.Size = UDim2.fromScale(1, math.clamp(frac, 0, 1))
 end
@@ -1351,11 +1433,12 @@ local stage = make("Frame", { Parent = overlay, AnchorPoint = Vector2.new(0.5, 0
 local function stageHero(id, dark)
 	clear(stage)
 	local h = Heroes.ById[id]
-	local rar = Heroes.Rarities[h.rarity]
+	local e = state and state.heroes[id]
+	local rar = Heroes.rarity(id, e)
 	for _, r in rays:GetChildren() do
 		r.BackgroundColor3 = rar.color
 	end
-	portrait(stage, id, off(180, 60), off(340, 340), { dark = dark, live = not dark, enter = not dark })
+	portrait(stage, id, off(180, 60), off(340, 340), { dark = dark, live = not dark, enter = not dark, loot = Evolve.outfit(id, e) })
 	return h, rar
 end
 
@@ -1395,15 +1478,15 @@ function Ui.treasure(list, done)
 	end
 	Fx.sound("win")
 	icon(stage, "loot", t.id, off(190, 66), off(320, 320))
-	label(stage, "NEW TREASURE!", 34, off(0, 4), off(700, 48), P.text, CENTER)
+	label(stage, t.evo and "EVOLUTION ITEM!" or "NEW TREASURE!", 34, off(0, 4), off(700, 48), P.text, CENTER)
 	label(stage, t.name:upper(), 56, off(0, 390), off(700, 62), t.lit or t.color:Lerp(P.text, 0.35), CENTER)
 	label(stage, t.text, 22, off(60, 452), off(580, 54), P.text, CENTER)
-	label(stage, t.id == "shard" and "Open HEROES, pick one and press AWAKEN" or t.will and (touch and "Its button is above your skills" or "Press " .. t.key .. " to use it") or "See it on your hero. Change it in Treasures", 18, off(0, 502), off(700, 24), P.dim, CENTER)
+	label(stage, t.evo and "Open Heroes and press EVOLVE" or t.id == "shard" and "Open HEROES, pick one and press AWAKEN" or t.will and (touch and "Its button is above your skills" or "Press " .. t.key .. " to use it") or "See it on your hero. Change it in Treasures", 18, off(0, 502), off(700, 24), P.dim, CENTER)
 	button(stage, #list > 1 and "NEXT" or "AWESOME", P.green, off(220, 532), off(260, 60), 28, function()
 		overlay.Visible = false
 		Ui.busy = false
 		clear(stage)
-		badges.loot.Visible = true
+		badges[t.evo and "heroes" or "loot"].Visible = true
 		if #list > 1 then
 			Ui.treasure({ table.unpack(list, 2) }, done)
 		elseif done then
@@ -1446,6 +1529,10 @@ function Ui.awakened(id)
 	local key = touch and "Its button is above your skills" or "Press " .. Treasures.Awake.key .. " to unleash it"
 	Fx.sound("win")
 	Ui.reveal(id, "HERO AWAKENED!", key .. ". Works in " .. Worlds.List[Treasures.Shard.world].name, "AWESOME")
+end
+-- герой эволюционировал: превращение на весь экран
+function Ui.evolve(id)
+	Evolve.play(id, overlay, stage, rays, clear)
 end
 
 -- первый призыв
@@ -1675,16 +1762,17 @@ local function illStep()
 	end
 	local shut = math.max(illCards.disarm.till, illCards.stun.till) > now
 	if shut ~= locks then
-		locks = shut
+		locks, Ui.shut = shut, shut
 		for _, o in skillBtns do
-			o.lock.Visible = shut
+			o.lock.Visible = shut or o.sealed == true
 		end
 	end
 end
 -- нажали на запертый скилл: замок дёрнулся и сказал почему
 function Ui.locked(i)
 	local l = skillBtns[i].lock
-	Ui.toast("DISARMED! Skills are locked, use your fists", "bad")
+	local sealed = skillBtns[i].sealed
+	Ui.toast(sealed and "🔒 Open Heroes and EVOLVE " .. state.equipped .. " to unlock this" or "DISARMED! Skills are locked, use your fists", "bad")
 	l.Rotation = 14
 	game:GetService("TweenService"):Create(l, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 end
@@ -1731,7 +1819,7 @@ function Ui.dungeon(on)
 	local hero = on and state and Heroes.ById[state.equipped]
 	if hero then
 		myHp.key = nil -- вещи могли поменяться
-		badge(myHp, hero.id, nil, Heroes.Rarities[hero.rarity].color)
+		badge(myHp, hero.id, nil, Heroes.rarity(hero.id, state.heroes[hero.id]).color)
 	end
 	waveText.Text = on and "Get ready!" or ""
 	Ui.toggle(nil)
@@ -1770,7 +1858,7 @@ end
 -------------------------------------------------------------------------------
 if RunService:IsStudio() then
 	-- видно только в Studio: быстро проверить игру
-	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" }, { "NO CD: OFF", "nocd" } } do
+	for i, t in { { "TEST 💰", "coins" }, { "TEST 🦸", "hero" }, { "TEST ⚔️", "gate" }, { "TEST 🌍", "world" }, { "TEST ⚓", "boss", "morrow" }, { "TEST 👑", "loot" }, { "TEST 👺", "evo" }, { "NO CD: OFF", "nocd" } } do
 		local b = button(root, t[1], P.card2, UDim2.new(1, -112, 1, -96 - i * 42), off(100, 36), 16, function()
 			send("test", t[2], t[3])
 		end)

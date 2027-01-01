@@ -2,7 +2,7 @@
 -- web и tiles: по земле бежит горящая сеть трещин, и пол расходится плитами ровно по ней. bolt, arcs: ветвистые молнии. spark: искра-ёж на острие.
 -- arc: след клинка из волокон. frames: чёрно-белые кадры в миг удара (Cine.frames).
 -- Формы: FxRiftDuskMesh и FxDuskMesh, их пишет tools/model/fx_forms.py.
-return function(Fx, lib, Swell)
+return function(Fx, lib, Swell, ink) -- ink: { светлый, основной, остывший } для другого героя, без него красный Tolm
 	local D = {}
 	local kit, Forms, Light, Cine = Fx.kit, Fx.Forms, Fx.Light, Fx.Cine
 	local lie, flatDir = lib.lie, lib.flatDir
@@ -10,8 +10,8 @@ return function(Fx, lib, Swell)
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
 	local hex = Color3.fromHex
 	local NEON = Enum.Material.Neon
-	local CREAM, ROSE = hex("FFF1EE"), hex("FF2032") -- белый и алый. Другого цвета у Tolm нет, голубой приходит редкой искрой через o.color
-	local EMBER = hex("5C0612") -- остывшая трещина
+	local CREAM, ROSE = hex(ink and ink[1] or "FFF1EE"), hex(ink and ink[2] or "FF2032") -- белый и алый. Другого цвета у Tolm нет, голубой приходит редкой искрой через o.color
+	local EMBER = hex(ink and ink[3] or "5C0612") -- остывшая трещина
 	local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 	local PI, TAU, UP, HIDE = math.pi, math.pi * 2, Vector3.yAxis, CF(0, 1e4, 0)
 	local LOW = kit.QUALITY < 1
@@ -193,10 +193,11 @@ return function(Fx, lib, Swell)
 		end, o.wait)
 		return base
 	end
-	-- ПОЛ РАСХОДИТСЯ ПЛИТАМИ ровно по той же сети (те же g, r, turn). o: lift (высота), hang (сколько висят), out (как далеко уносит), wait, lens (0..1: насколько плиты со стороны камеры ниже), pull (точка, куда их тянет), hero (где герой: над ним плит нет), blast (отвисели и разлетаются: скорость наружу)
+	-- ПОЛ РАСХОДИТСЯ ПЛИТАМИ ровно по той же сети (те же g, r, turn). o: color, lift (высота), hang (сколько висят), out (как далеко уносит), wait, lens (0..1: насколько плиты со стороны камеры ниже), pull (точка, куда их тянет), hero (где герой: над ним плит нет), blast (отвисели и разлетаются: скорость наружу)
 	function D.tiles(g, r, o)
 		local base = { p = g } -- плиты уже в воздухе: вместе с дном ямы они не проваливаются
 		local color, mat = kit.stuff(g)
+		color = o.color or color
 		local lift, hang = o.lift or 5, o.hang or 0.3
 		local list, info = {}, {}
 		local spin = ANG(0, o.turn or 0, 0)

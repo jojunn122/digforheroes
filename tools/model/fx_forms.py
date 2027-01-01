@@ -4001,3 +4001,329 @@ def raystar(k, seed, n):
 raystar(1, 5, 17)
 raystar(2, 12, 13)
 flush("FxRayMesh", "луч Morthul: сноп рваных клинков, белый жар и звезда у пасти")
+# ============================================================= МЕЧ Korrag: великанский клинок, кольца, каменные зубы. Край белый, тело нефритовое, глубина тёмно-зелёная
+AMBER = {"One": PAINTS["One"], "Hot": ("FFF8E0", "DDA01C"), "Cool": ("DDA01C", "6E4702")}
+
+
+def flamelet(base, way, l, w, hot=0.95):
+    """язык огня: гранёный клин от base по way"""
+    d = unit3(way)
+    s = unit3((d[2], 0.0001, -d[0])) if abs(d[1]) < 0.95 else (1, 0, 0)
+    u = (d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0])
+    at = lambda k, x, y: tuple(base[i] + d[i] * l * k + s[i] * w * x + u[i] * w * y for i in range(3))
+    rows = [[(*at(k, x * f, y * f), h) for x, y in ((1, 0), (0, 0.6), (-1, 0), (0, -0.6))] for k, f, h in ((0, 0.7, 0.3), (0.35, 1.0, 0.55), (0.75, 0.5, 0.8), (1.0, 0.02, hot))]
+    return skin(rows)
+
+
+# ruinblade1: призрачный великанский меч: от гарды в нуле до обломанного острия в -Z=1, ширина по Y (лезвие вниз), толщина по X. Зазубрины по лезвию, светлая кромка
+prof = [(0.0, 0.05, -0.05), (0.03, 0.085, -0.10), (0.14, 0.09, -0.115), (0.2, 0.09, -0.095), (0.27, 0.095, -0.125), (0.42, 0.1, -0.135), (0.47, 0.1, -0.11), (0.55, 0.1, -0.142), (0.68, 0.105, -0.15), (0.73, 0.105, -0.125), (0.82, 0.105, -0.155), (0.9, 0.06, -0.14), (1.0, -0.05, -0.09)]
+rows = []
+for k, (z, a, b) in enumerate(prof):
+    t, m = 0.022 * (1 - 0.6 * z), (a + b) / 2
+    q = 0.12 + 0.16 * (k % 3 == 1) + 0.25 * z ** 3
+    half = [(0, a, 0.62), (t, a * 0.6 + m * 0.4, q), (t, m, q + 0.12), (t * 0.8, b * 0.6 + m * 0.4, q + 0.3)]
+    rows.append([(x, y, -z, h) for x, y, h in half] + [(0, b, -z, 1.0)] + [(-x, y, -z, h) for x, y, h in half[:0:-1]])
+scarlet("ruinblade1", skin(rows), [(0, 0, 0, 0, -0.01, -0.86, 0.05, 0.22), (0, -0.01, -0.86, 0, -0.06, -1, 0.04, 0.12)])
+shockring("ruinring1", 14, 15, 0.075, 0.24)
+brushcut("ruinmoon1", 17, 1.5, 0.42, 20, 0.7)
+moon("ruinedge1", 5, 1.35, 1.3, 0.11, 0)
+rnd, tris, seg = random.Random(23), [], []
+for i in range(13):
+    y = 1 - (i + 0.5) / 13 * 1.3
+    a, k = i * 2.39996, (1 - y * y) ** 0.5
+    d = (cos(a) * k, y, sin(a) * k)
+    l = 1.0 if i % 4 == 1 else rnd.uniform(0.4, 0.7)
+    tris += flamelet((0, 0, 0), d, l, rnd.uniform(0.022, 0.05), 0.75)
+    seg.append((0, 0, 0, d[0] * l, d[1] * l, d[2] * l, 0.08, 0.05))
+scarlet("ruinstar1", tris, seg[:8])
+flush("FxRuinMesh", "меч Korrag: великанский клинок, кольцо, взмах, вспышка", paints=AMBER)
+
+
+# ruintooth1-3: каменный зуб: рваная скала, крашенная кодом в цвет блока, вершина загнута в -Z. herdcrack1-3: светящиеся жилы той же скалы
+for k in range(1, 4):
+    rnd, n = random.Random(40 + k), 7
+    rows = []
+    for y, r in ((-0.15, 0.34), (0.05, 0.33), (0.3, 0.27), (0.55, 0.2), (0.78, 0.12), (1.0, 0.03)):
+        off = -0.26 * max(0, y) ** 2
+        rows.append([(cos(i / n * TAU) * r * rnd.uniform(0.75, 1.2), y + rnd.uniform(-0.05, 0.05) * (0 < y < 0.9), off + sin(i / n * TAU) * r * rnd.uniform(0.75, 1.2)) for i in range(n)])
+    add(f"ruintooth{k}", skin(rows), simple=[(0, 0, 0, 0, 0.5, -0.07, 0.5, 0.5), (0, 0.5, -0.07, 0, 1, -0.26, 0.24, 0.24)])
+    glow, seg = [], []
+    for i in range(0, n, 2):
+        path = []
+        for j in range(5):
+            p = rows[j][(i + (j + k) % 2) % n]
+            c = (sum(q[0] for q in rows[j]) / n, sum(q[2] for q in rows[j]) / n)
+            o = unit3((p[0] - c[0], 0, p[2] - c[1]))
+            path.append(((p[0] + o[0] * 0.012, p[1], p[2] + o[2] * 0.012), (-o[2], 0, o[0]), o))
+        glow += band(path, lambda v: 0.026 * (1 - 0.6 * v), lambda v: 0.014, lambda v: 1, tip=0.1)
+        seg.append((*path[0][0], *path[4][0], 0.05, 0.05))
+    add(f"ruincrack{k}", [tuple(p[:3] for p in t) for t in glow], simple=seg[:2])
+flush("FxRuinRockMesh", "каменные зубы Korrag и светящиеся жилы на них")
+
+
+# ============================================================= ПРОБУЖДЕНИЕ Korrag (кнопка G): алое пламя, чёрные шипы, каменная броня, выжженная равнина
+RAGE = {"One": PAINTS["One"], "Hot": ("FFE2DA", "FF2436"), "Cool": ("FF2436", "1C0206"), "Stone": ("8A7C7A", "1A1416"), "Dust": ("FFFFFF", "6A5A5A")}
+
+
+def curl(base, way, side, l, w, bend, seed, hot=0.9, lift=(0, 0, 1), n=12):
+    """язык пламени лентой: из base по way, клонится к side и завивается на конце"""
+    path = []
+    for j in range(n + 1):
+        v = j / n
+        s = bend * (v ** 1.6) + 0.13 * sin(v * 6.5 + seed) * v ** 0.6
+        p = tuple(base[i] + way[i] * l * v * (1 - 0.18 * abs(bend) * v) + side[i] * l * s for i in range(3))
+        path.append(p)
+    rows = []
+    for j, p in enumerate(path):
+        a, b = path[max(0, j - 1)], path[min(n, j + 1)]
+        t = unit3(tuple(b[i] - a[i] for i in range(3)))
+        rows.append((p, unit3(cross3(t, lift)), lift))
+    # раскалённая середина, края и конец краснеют
+    out, m = [], len(rows) - 1
+    for j, (p, x, d) in enumerate(rows):
+        v = j / m
+        a, t, h = w * sin(PI * min(1, 0.16 + 0.84 * v ** 0.75)) ** 0.8 + 5e-4, w * 0.3 * (1 - v) + 3e-4, hot * (1 - 0.62 * v ** 1.3)
+        back = 1 + 0.22 * (sin(11 * v + seed * 2.1) + 0.6 * sin(23 * v + seed * 3.7))
+        q = lambda i, y, k: (*(p[c] + x[c] * a * i + d[c] * t * y for c in range(3)), min(1.0, max(0.0, h * k)))
+        out.append([q(1, 0, 0.5), q(0.45, 1, 1.0), q(-0.45, 1, 0.95), q(-back, 0, 0.42), q(-0.45, -1, 0.95), q(0.45, -1, 1.0)])
+    return skin(out)
+
+
+# rageflame1-3: пламя на клинке: корень в нуле, растёт вверх (+Y), плоскость XY, высота 1
+for k, (seed, items) in enumerate(((3, [(0, 1, 0.15, 0.3), (0.12, 0.62, 0.1, 0.55), (-0.13, 0.7, 0.11, -0.4)]), (8, [(0, 1, 0.13, -0.38), (0.14, 0.5, 0.09, 0.3), (-0.1, 0.46, 0.09, -0.6), (0.05, 0.78, 0.08, 0.2)]),
+                                   (15, [(0, 1, 0.12, 0.5), (-0.15, 0.55, 0.12, -0.2), (0.16, 0.4, 0.08, 0.7)])), 1):
+    tris, seg = [], []
+    for i, (x, l, w, b) in enumerate(items):
+        tris += curl((x, -0.05, 0.02 * i), (0, 1, 0), (1, 0, 0), l, w, b, seed + i * 2.3)
+        seg.append((x, 0, 0, x + b * l * 0.8, l * 0.9, 0, w * 1.4, w * 0.5))
+    scarlet(f"rageflame{k}", tris, seg)
+# ragewisp1: пламя из глаза: тянется в +X и чуть вверх, длина 1
+tris = curl((0, 0, 0), (1, 0.18, 0), (0, 1, 0), 1, 0.075, 0.34, 1.0, 1.0) + curl((0.1, 0.02, 0.01), (1, 0.05, 0), (0, 1, 0), 0.55, 0.045, 0.6, 3.1, 0.95)
+scarlet("ragewisp1", tris, [(0, 0, 0, 0.6, 0.18, 0, 0.12, 0.05), (0.6, 0.18, 0, 1, 0.45, 0, 0.07, 0.04)])
+
+
+# ragespikes1: взрыв чёрных шипов: у корня раскалены, концы чёрные. Полусфера радиуса 1. ragespikes2: реже и длиннее, веером в плоскости XY
+def shard(d, l, w, hot):
+    s = unit3((d[2], 0.0001, -d[0])) if abs(d[1]) < 0.95 else (1, 0, 0)
+    u = cross3(d, s)
+    at = lambda k, x, y: tuple(d[i] * (0.06 + l * k) + s[i] * w * x + u[i] * w * y for i in range(3))
+    rows = [[(*at(k, x * f, y * f), h * (1 if y == 0 else 0.55)) for x, y in ((1, 0), (0, 0.5), (-1, 0), (0, -0.5))] for k, f, h in ((0, 0.45, hot), (0.22, 1.0, hot * 0.62), (0.45, 0.72, 0.16), (1.0, 0.015, 0.0))]
+    return skin(rows)
+
+
+rnd, tris, seg = random.Random(77), [], []
+for i in range(30):
+    y = 0.04 + 0.92 * ((i * 0.618) % 1) ** 1.2
+    a, k = i * 2.39996, (1 - y * y) ** 0.5
+    d = unit3((cos(a) * k, y, sin(a) * k))
+    l = 0.94 if i % 5 == 0 else rnd.uniform(0.4, 0.75)
+    tris += shard(d, l, rnd.uniform(0.045, 0.095), rnd.uniform(0.75, 1.0))
+    seg.append((*(c * 0.1 for c in d), *(c * l for c in d), 0.08, 0.05))
+scarlet("ragespikes1", tris, seg[:10])
+tris, seg = [], []
+for i in range(15):
+    a = -0.25 + i / 14 * (PI + 0.5) + rnd.uniform(-0.08, 0.08)
+    l = 0.94 if i % 4 == 1 else rnd.uniform(0.45, 0.78)
+    d = unit3((cos(a), sin(a), rnd.uniform(-0.15, 0.15)))
+    tris += shard(d, l, rnd.uniform(0.04, 0.08), 0.6)
+    seg.append((*(c * 0.1 for c in d), *(c * l for c in d), 0.07, 0.04))
+scarlet("ragespikes2", tris, seg[:8])
+
+# rageveil1: чёрная паутина силы: рваные жилы от середины наружу с перемычками. Плоскость XY, радиус 1, середина пустая
+rnd, tris, seg = random.Random(5), [], []
+knots = []
+for i in range(17):
+    a, row = i / 17 * TAU + rnd.uniform(-0.1, 0.1), []
+    for j in range(5):
+        r = 0.3 + 0.7 * (j / 4) ** 0.9 * rnd.uniform(0.82, 1.0)
+        row.append((cos(a + rnd.uniform(-0.12, 0.12)) * r, sin(a + 0.1 * j * rnd.uniform(-1, 1)) * r, rnd.uniform(-0.06, 0.06)))
+    knots.append(row)
+
+
+def strand(pts, w):
+    path = []
+    for j in range(9):
+        v = j / 8 * (len(pts) - 1)
+        q = min(int(v), len(pts) - 2)
+        f = v - q
+        p = tuple(pts[q][c] + (pts[q + 1][c] - pts[q][c]) * f for c in range(3))
+        d = unit3(tuple(pts[q + 1][c] - pts[q][c] for c in range(3)))
+        path.append((p, (-d[1], d[0], 0), (0, 0, 1)))
+    return band(path, lambda v: w * (0.45 + 0.75 * abs(sin(v * PI * (len(pts) - 1)))) * (1 - 0.8 * v), lambda v: w * 0.4, lambda v: 1, tip=0)
+
+
+for i, row in enumerate(knots):
+    tris += strand(row, 0.034)
+    seg.append((*row[0], *row[3], 0.05, 0.03))
+    nxt = knots[(i + 1) % 17]
+    for j in (1, 2, 3):
+        if rnd.random() < 0.62:
+            m = tuple((row[j][c] + nxt[j][c]) / 2 * (0.93 if c < 2 else 1) for c in range(3))
+            tris += strand([row[j], m, nxt[j]], 0.02)
+add("rageveil1", [tuple(p[:3] for p in t) for t in tris], simple=seg)
+
+flush("FxRageMesh", "пробуждение Korrag: пламя, шипы, паутина силы", paints=RAGE)
+
+# ragehoop1: чёрно-алый обруч вокруг героя: длинные ленты по кругу, радиус 1, плоскость XZ. ragehoop2: дымный, тоньше
+def hoop(name, seed, m, wide, wave, paint=None):
+    rnd, out, seg = random.Random(seed), [], []
+    for i in range(m):
+        a0, span, r0, y0 = i / m * TAU + rnd.uniform(-0.3, 0.3), rnd.uniform(1.6, 3.0), rnd.uniform(0.88, 1.0), rnd.uniform(-wave, wave)
+        w, path = wide * rnd.uniform(0.45, 1.0), []
+        for j in range(16):
+            v = j / 15
+            a, r = a0 + span * v, r0 + 0.035 * sin(v * 5 + i)
+            path.append(((sin(a) * r, y0 + wave * sin(a * 2 + i), cos(a) * r), (sin(a) * 0.5, 0.86, cos(a) * 0.5), (sin(a) * 0.86, -0.5, cos(a) * 0.86)))
+        out += band(path, lambda v, w=w: w * sin(PI * min(1, 0.02 + 0.98 * v)) ** 0.6, lambda v, w=w: w * 0.3, lambda v: 0.95 - 0.5 * abs(2 * v - 1), tip=0, rag=0.4, seed=i)
+        seg += [(*path[j][0], *path[j + 5][0], w * 1.3, w * 0.5) for j in (0, 5, 10)]
+    if paint:
+        add(name, out, paint, simple=seg)
+    else:
+        scarlet(name, out, seg)
+
+
+hoop("ragehoop1", 4, 7, 0.05, 0.03)
+hoop("ragehoop2", 9, 6, 0.045, 0.05, "Dust")
+shockring("ragering1", 31, 9, 0.06, 0.16)
+# rageorb1: край сферы давления: тонкий обод и язычки пламени от него внутрь. Плоскость XY, радиус 1
+rnd, tris, seg = random.Random(41), [], []
+ring = [((cos(i / 60 * TAU), sin(i / 60 * TAU), 0), (cos(i / 60 * TAU), sin(i / 60 * TAU), 0), (0, 0, 1)) for i in range(61)]
+tris += band(ring, lambda v: 0.022, lambda v: 0.016, lambda v: 1.0, tip=0)
+for i in range(46):
+    a, l = i / 46 * TAU + rnd.uniform(-0.05, 0.05), rnd.uniform(0.08, 0.3)
+    tris += curl((cos(a), sin(a), 0), (-cos(a), -sin(a), 0), (-sin(a), cos(a), 0), l, rnd.uniform(0.018, 0.04), rnd.uniform(-0.5, 0.5), i, 0.62, n=6)
+for i in range(12):
+    a, b = i / 12 * TAU, (i + 1) / 12 * TAU
+    seg.append((cos(a), sin(a), 0, cos(b), sin(b), 0, 0.03, 0.03))
+scarlet("rageorb1", tris, seg)
+flush("FxRageRingMesh", "пробуждение Korrag: обручи и край сферы", paints=RAGE)
+
+
+# КАМЕННАЯ БРОНЯ. Координаты сразу в суставах героя: плечо, локоть, голова, грудь в нуле. Между плитами светится раскалённое ядро
+def chunk(c, r, seed, turn=0.0, tilt=0.0, n=7):
+    """глыба: рваный многогранник"""
+    rnd, rows = random.Random(seed), []
+    for y, k in ((-1, 0.5), (-0.45, 0.95), (0.3, 1.0), (0.8, 0.66), (1.0, 0.3)):
+        row = []
+        for i in range(n):
+            a, q = i / n * TAU, k * rnd.uniform(0.82, 1.12)
+            x, yy, z = cos(a) * q * r[0], (y + rnd.uniform(-0.1, 0.1) * (abs(y) < 1)) * r[1], sin(a) * q * r[2]
+            x, yy = x * cos(tilt) - yy * sin(tilt), x * sin(tilt) + yy * cos(tilt)
+            x, z = x * cos(turn) + z * sin(turn), -x * sin(turn) + z * cos(turn)
+            row.append((c[0] + x, c[1] + yy, c[2] + z, min(1, max(0, 0.34 + 0.3 * y + rnd.uniform(-0.16, 0.16)))))
+        rows.append(row)
+    return skin(rows)
+
+
+def horn(base, way, side, l, w, bend, seed, n=6):
+    rnd, rows = random.Random(seed), []
+    for j in range(8):
+        v = j / 7
+        p = tuple(base[i] + way[i] * l * v + side[i] * l * bend * v * v for i in range(3))
+        t = unit3(tuple(way[i] + side[i] * bend * 2 * v for i in range(3)))
+        x = unit3(cross3(t, (0.21, 0.13, 0.97)))
+        y = cross3(t, x)
+        r = w * (1 - v) ** 0.75 * (1 + 0.14 * (j % 2)) + 0.004
+        rows.append([(*(p[i] + (x[i] * cos(q / n * TAU) + y[i] * sin(q / n * TAU)) * r for i in range(3)), min(1, 0.25 + 0.65 * v + rnd.uniform(-0.08, 0.08))) for q in range(n)])
+    return skin(rows)
+
+
+def ball3(c, r, n=9, m=6):
+    return skin([[(c[0] + cos(i / n * TAU) * sin(PI * k / m) * r[0], c[1] - cos(PI * k / m) * r[1], c[2] + sin(i / n * TAU) * sin(PI * k / m) * r[2]) for i in range(n)] for k in range(m + 1)])
+
+
+mirrorx = lambda tris: [tuple((-p[0], *p[1:]) for p in t[::-1]) for t in tris]
+# левое плечо (наружу это -X): четыре плиты внахлёст и три рога
+pad = chunk((-0.02, 0.42, 0), (0.62, 0.26, 0.62), 1, 0.3, 0.32) + chunk((-0.34, 0.2, -0.02), (0.44, 0.24, 0.6), 2, 0.1, 0.72) + chunk((-0.5, -0.12, 0.02), (0.34, 0.2, 0.54), 3, 0.0, 1.05) + chunk((-0.05, 0.3, -0.44), (0.42, 0.3, 0.2), 4, 0.1, 0.3) + chunk((-0.4, 0.0, -0.42), (0.26, 0.3, 0.18), 5, 0.1, 0.5) + chunk((0.1, 0.36, 0.42), (0.38, 0.24, 0.26), 6, 0.2, 0.2)
+pad += horn((-0.24, 0.52, 0), unit3((-0.45, 1, 0.1)), (1, 0.1, 0.1), 1.05, 0.2, 0.28, 3) + horn((-0.5, 0.26, -0.3), unit3((-1, 0.7, -0.25)), (0.4, 0.8, 0), 0.62, 0.14, 0.3, 5) + horn((-0.5, 0.24, 0.32), unit3((-1, 0.65, 0.4)), (0.4, 0.8, 0), 0.7, 0.15, 0.3, 7)
+core = ball3((-0.14, 0.14, 0), (0.44, 0.36, 0.5))
+seg = [(0.2, 0.45, 0, -0.6, 0.05, 0, 0.9, 0.3), (-0.24, 0.5, 0, -0.5, 1.4, 0.1, 0.22, 0.22), (-0.5, 0.26, -0.3, -1.0, 0.75, -0.4, 0.16, 0.16)]
+add("ragepadL", pad, "Stone", seg)
+add("ragepadLglow", core, simple=[(-0.1, 0.0, -0.4, -0.1, 0.0, 0.4, 0.8, 0.5)])
+flipseg = lambda s: [(-a, b, c, -d, e, f, g, h) for a, b, c, d, e, f, g, h in s]
+pad2 = chunk((-0.05, 0.26, -0.42), (0.4, 0.26, 0.18), 14, 0.1, 0.3) + chunk((-0.36, -0.02, -0.4), (0.24, 0.26, 0.16), 15, 0.1, 0.5) + chunk((-0.02, 0.4, 0), (0.56, 0.22, 0.56), 11, 0.3, 0.3) + chunk((-0.36, 0.14, 0), (0.42, 0.22, 0.52), 12, 0.1, 0.8) + horn((-0.4, 0.34, 0), unit3((-0.9, 0.8, 0.15)), (0.5, 0.7, 0), 0.6, 0.16, 0.25, 13)
+add("ragepadR", mirrorx(pad2), "Stone", flipseg(seg[:1]))
+add("ragepadRglow", mirrorx(ball3((-0.12, 0.12, 0), (0.42, 0.3, 0.46))), simple=[(0.1, 0.0, -0.4, 0.1, 0.0, 0.4, 0.7, 0.4)])
+# наруч: плиты кругом предплечья, сустав локтя в нуле, кисть внизу
+arm, seg = [], []
+for k in range(3):
+    for i in range(5):
+        a = i / 5 * TAU + k * 0.6
+        arm += chunk((cos(a) * 0.4, -0.12 - 0.27 * k, sin(a) * 0.42), (0.13, 0.15, 0.25), 20 + i + 7 * k, -a, 0.1, 5)
+arm += horn((0.0, -0.05, 0.42), unit3((0, 0.55, 1)), (0, 1, 0), 0.62, 0.13, 0.35, 31) + horn((0.0, -0.4, 0.44), unit3((0, 0.4, 1)), (0, 1, 0), 0.42, 0.11, 0.3, 32)
+add("ragearm1", arm, "Stone", [(0, 0, 0, 0, -0.75, 0, 1.0, 1.0)])
+add("ragearm1glow", ball3((0, -0.44, 0), (0.42, 0.36, 0.44)), simple=[(0, -0.05, 0, 0, -0.72, 0, 0.9, 0.9)])
+# корона из каменных рогов: растёт из висков назад и вверх, голова в нуле
+crown = []
+for s in (1, -1):
+    crown += horn((0.58 * s, 0.2, 0.02), unit3((0.75 * s, 0.5, 0.35)), (-0.35 * s, 1, 0.1), 0.95, 0.17, 0.55, 41) + horn((0.5 * s, 0.42, 0.3), unit3((0.55 * s, 0.7, 0.7)), (-0.2 * s, 0.9, 0), 0.62, 0.13, 0.4, 42) + chunk((0.6 * s, 0.14, 0.04), (0.14, 0.24, 0.28), 43, 0, 0, 6)
+add("ragecrown1", crown, "Stone", [(0.58, 0.2, 0, 1.0, 1.1, 0.4, 0.2, 0.2), (-0.58, 0.2, 0, -1.0, 1.1, 0.4, 0.2, 0.2)])
+
+
+# трещины на груди, животе и лице: светящиеся ломаные. Плоскость XY, лицом в -Z
+def zig(pts, w):
+    path = []
+    for j, p in enumerate(pts):
+        a, b = pts[max(0, j - 1)], pts[min(len(pts) - 1, j + 1)]
+        d = unit3((b[0] - a[0], b[1] - a[1], 0))
+        path.append(((*p, 0), (-d[1], d[0], 0), (0, 0, 1)))
+    return band(path, lambda v: w * (1 - 0.8 * abs(2 * v - 1) ** 1.5), lambda v: 0.02, lambda v: 1, tip=0)
+
+
+cr = [([(0.0, 0.42), (-0.1, 0.22), (0.02, 0.05), (-0.08, -0.16), (0.03, -0.34), (-0.02, -0.6)], 0.035), ([(-0.1, 0.22), (-0.34, 0.3), (-0.46, 0.16), (-0.74, 0.24)], 0.028), ([(0.02, 0.05), (0.26, 0.16), (0.4, 0.02), (0.72, 0.12)], 0.028),
+      ([(-0.08, -0.16), (-0.3, -0.12), (-0.42, -0.28), (-0.58, -0.24)], 0.024), ([(0.03, -0.34), (0.24, -0.28), (0.36, -0.44)], 0.022), ([(0.4, 0.02), (0.46, -0.16), (0.38, -0.24)], 0.018), ([(-0.46, 0.16), (-0.5, 0.0)], 0.018)]
+tris, seg = [], []
+for pts, w in cr:
+    tris += zig(pts, w)
+    seg.append((*pts[0], 0, *pts[-1], 0, w * 2, 0.03))
+add("ragecracks1", [tuple(p[:3] for p in t) for t in tris], simple=seg)
+# глаз: злой раскосый огонёк, внутренний угол ниже. Плоскость XY, ширина 1. рот: тёмная пасть и два ряда зубов
+eye_ = [(-0.5, -0.16), (-0.1, -0.2), (0.35, 0.0), (0.5, 0.2), (0.1, 0.18), (-0.35, 0.06)]
+add("rageeye1", skin([[(x, y, 0.08) for x, y in eye_], [(x, y, -0.08) for x, y in eye_]]), simple=[(-0.45, -0.06, 0, 0.45, 0.1, 0, 0.12, 0.1)])
+gape = [(cos(i / 14 * TAU) * 0.5 * (1.0 + 0.1 * abs(sin(i / 14 * TAU))), sin(i / 14 * TAU) * 0.5) for i in range(14)]
+add("ragemouth1", skin([[(x, y, 0.1) for x, y in gape], [(x, y, -0.05) for x, y in gape]]), simple=[(-0.4, 0, 0, 0.4, 0, 0, 0.9, 0.1)])
+tris, seg = [], []
+for i in range(6):
+    x, w = -0.36 + i * 0.144, 0.066
+    h = 0.3 if i in (1, 4) else 0.2
+    q = [(x - w, 0.0), (x + w, 0.0), (x + w * 0.8, -h), (x - w * 0.8, -h)]
+    tris += skin([[(a, b, 0.04) for a, b in q], [(a, b, -0.05) for a, b in q]])
+add("rageteeth1", tris, simple=[(-0.42, -0.1, 0, 0.42, -0.1, 0, 0.2, 0.08)])
+flush("FxRageStoneMesh", "каменная броня пробуждения Korrag, трещины, глаза, пасть", paints=RAGE)
+
+
+# РАВНИНА: битая земля, горы, руины. Красятся тёмным прямо в игре
+rnd, tris, seg = random.Random(64), [], []
+N, RR = 26, (0.0, 0.07, 0.15, 0.25, 0.38, 0.55, 0.76, 1.0)
+pt = [[(RR[k] * (1 + (rnd.uniform(-0.1, 0.1) if k else 0)), (i + (0.5 if k % 2 else 0) + rnd.uniform(-0.3, 0.3)) / N * TAU) for i in range(N)] for k in range(8)]
+for k in range(7):
+    step = 4 if k < 1 else 2 if k < 4 else 1
+    for i in range(0, N if step < 4 else N - 1, step):
+        j = (i + step) % N
+        q = [pt[k][i], pt[k][j], pt[k + 1][j], pt[k + 1][i]] if k else [pt[1][i], pt[1][min(i + 4, N - 1) if i + 4 < N else 0], (0, 0)]
+        p = [(cos(a) * r, sin(a) * r) for r, a in q]
+        cx, cz = sum(x for x, _ in p) / len(p), sum(z for _, z in p) / len(p)
+        gap = 1 - 0.07 / (0.6 + k * 0.5)
+        y, t = rnd.uniform(-0.004, 0.006) * (1 + k * 0.5), rnd.uniform(0.25, 0.95)
+        top = [(cx + (x - cx) * gap, y + rnd.uniform(-0.002, 0.003) * k, cz + (z - cz) * gap, t) for x, z in p]
+        low = [(cx + (x - cx) * (gap + 0.02), -0.03, cz + (z - cz) * (gap + 0.02), 0.0) for x, z in p]
+        tris += skin([low, top])
+add("rageland1", tris, "Stone", [(-0.9, -0.01, 0, 0.9, -0.01, 0, 1.8, 0.02)])
+for k, (seed, m) in enumerate(((2, 20), (9, 16)), 1):               # гряда гор: длина 1 по X, высота до 0.3
+    rnd, rows = random.Random(seed), []
+    for i in range(m + 1):
+        x = i / m - 0.5
+        h = 0.3 * (0.25 + 0.75 * abs(sin(i * 1.9 + seed) * sin(i * 0.7 + seed * 2))) * (1 - abs(2 * x) ** 4) * rnd.uniform(0.75, 1.1) + 0.01
+        d = 0.09 + h * 0.25
+        rows.append([(x, -0.03, d, 0.0), (x + rnd.uniform(-0.01, 0.01), h * 0.45, d * 0.5, 0.25), (x + rnd.uniform(-0.015, 0.015), h, rnd.uniform(-0.02, 0.02), 0.6), (x + rnd.uniform(-0.01, 0.01), h * 0.4, -d * 0.55, rnd.uniform(0.3, 0.8)), (x, -0.03, -d, 0.1)])
+    add(f"ragehill{k}", skin(rows), "Stone", [(-0.45, 0.05, 0, 0.45, 0.05, 0, 0.14, 0.16)])
+# руины башни: обломанный столб с проломом и осыпь. Высота 1
+tow = []
+for i, (x, w, h, t) in enumerate(((-0.17, 0.2, 1.0, 0.03), (0.14, 0.22, 0.72, -0.05), (0.0, 0.3, 0.42, 0.0), (0.42, 0.18, 0.5, 0.1), (0.7, 0.16, 0.24, 0.2), (-0.45, 0.2, 0.2, -0.15))):
+    rows, rn = [], random.Random(90 + i)
+    for y in (-0.05, 0.3, 0.62, 0.86, 1.0):
+        k = 1 - 0.18 * y + rn.uniform(-0.07, 0.07)
+        rows.append([(x + t * y * h + sx * w / 2 * k * rn.uniform(0.9, 1.1), y * h + (rn.uniform(-0.12, 0.05) if y == 1.0 else 0), sz * w / 2 * k * rn.uniform(0.9, 1.1), 0.2 + 0.45 * y) for sx, sz in ((-1, -1), (0.1, -1.1), (1, -1), (1.1, 0), (1, 1), (0, 1.1), (-1, 1))])
+    tow += skin(rows)
+add("ragetower1", tow, "Stone", [(-0.17, 0, 0, -0.14, 1, 0, 0.2, 0.2), (0.14, 0, 0, 0.1, 0.72, 0, 0.22, 0.22), (0.42, 0, 0, 0.47, 0.5, 0, 0.18, 0.18)])
+flush("FxRageLandMesh", "равнина пробуждения Korrag: земля, горы, руины", paints=RAGE)

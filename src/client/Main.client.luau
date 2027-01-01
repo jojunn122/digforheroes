@@ -66,8 +66,9 @@ local rigs = {} -- [player] = { rig, hero }
 local downs = {} -- [UserId] = до какого времени выбитый в бою с мировым боссом ждёт помощи
 local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
-local cds = { 0, 0, 0, 0 }
-local cdLen = { 1, 1, 1, 1 }
+local cds = { 0, 0, 0, 0, 0 }
+local furyTill = 0 -- до какого времени мои скиллы в ярости (после пробуждения)
+local cdLen = { 1, 1, 1, 1, 1 }
 local lockUntil = 0 -- Molten Crawl и долгие удары (Shapes.Finale): пока идут, другие скиллы ждут (как на сервере)
 
 local function rootOf(p)
@@ -334,6 +335,10 @@ local function skill(i, screen)
 	if not root or not hero or not hero.skills[i] then
 		return
 	end
+	if Heroes.sealed(state.equipped, state.heroes[state.equipped], i) then
+		-- пробуждение откроет только эволюция
+		return Ui.locked(i)
+	end
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
@@ -350,7 +355,7 @@ local function skill(i, screen)
 	Aim.drop()
 	local target = skillTarget(root, sk, screen)
 	local mine = state.heroes[state.equipped]
-	local cd = player:GetAttribute("NoCooldown") and 0.2 or hero.skills[i].cd * (state.passes.Skills and 0.7 or 1) * Balance.recharge(mine and mine.l or 1)
+	local cd = player:GetAttribute("NoCooldown") and 0.2 or hero.skills[i].cd * (state.passes.Skills and 0.7 or 1) * Balance.recharge(mine and mine.l or 1) * (not sk.awake and os.clock() < furyTill and Balance.Fury.cd or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()
@@ -439,6 +444,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		else
 			skill(4)
 		end
+	elseif input.KeyCode == Enum.KeyCode.G or input.KeyCode == Enum.KeyCode.DPadDown then
+		-- пробуждение: пятая кнопка, есть не у всех
+		if Fx.Scene.active then
+			Fx.Scene.skip()
+		else
+			skill(5)
+		end
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true
 	elseif WILL_KEYS[input.KeyCode.Name] then
@@ -523,7 +535,7 @@ local function stepPlayers(dt, cam)
 		-- шляпа и кирка от торговца: другая вещь = новая модель. m: у великана собралась настоящая сетка
 		local loot = p:GetAttribute("Loot") or ""
 		local masked = p:GetAttribute("SigMask") == true
-		local key = id and id .. loot .. (masked and (Dread.maskReady() and "M" or "m") or "") .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
+		local key = id and id .. loot .. (p:GetAttribute("Evo") and "e" or "") .. (masked and (Dread.maskReady() and "M" or "m") or "") .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
 		local r = rigs[p]
 		local ink = p:GetAttribute("WillColor")
 		if r and r.ink ~= ink then
@@ -545,6 +557,11 @@ local function stepPlayers(dt, cam)
 					maskAsked = true
 					task.spawn(Props.mask) -- модель приедет, и ключ rigs поменяется сам
 				end
+				-- эволюционировал: на модели героя его маска. На скин игрока её не надеваем
+				if hero.evolve and p:GetAttribute("Evo") and p:GetAttribute("Costume") then
+					look.loot = look.loot or {}
+					table.insert(look.loot, hero.evolve.item)
+				end
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
@@ -552,7 +569,7 @@ local function stepPlayers(dt, cam)
 					-- модель собралась заново, а игрок всё ещё выбит
 					r.rig:show("down", math.max(1, downs[p.UserId] - os.clock()))
 				end
-				if p == player then
+				if p == player and (not hero.evolve or p:GetAttribute("Evo")) then
 					Fx.Scene.prepare(hero)
 				end
 				if not p:GetAttribute("Costume") then
@@ -1218,6 +1235,29 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		Fx.burst(shapes, colors, kind, heroId, "s" .. i, mine, Fx.Scene.active and mine)
 	end)
 end
+-- пробуждение сработало: герой красный, его скиллы другие. time 0: сила ушла
+function on.fury(userId, time)
+	local p = Players:GetPlayerByUserId(userId)
+	if not p then
+		return
+	end
+	if p == player then
+		furyTill = os.clock() + time
+		if time > 0 then
+			for i, sk in Heroes.ById[state.equipped].skills do
+				if not sk.awake then
+					cds[i] = 0
+				end
+			end
+		end
+		Ui.fury(time)
+	end
+	Fx.Rage.fury(userId, time, function()
+		return rigs[p] and rigs[p].rig
+	end, function()
+		return rigs[p] and rigs[p].skin and p.Character
+	end)
+end
 function on.broke(userId, list, coins)
 	local cam = workspace.CurrentCamera
 	local per = math.clamp(math.floor(40 / #list), 1, 6)
@@ -1497,7 +1537,8 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 		end
 	end)
 end
-function on.dEnd(win, id, kind, n, extra)
+-- got: выпавшие вещи для эволюции, их показываем после героя
+function on.dEnd(win, id, kind, n, extra, got)
 	if win then
 		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +" .. math.floor(Balance.StarPower * 100 + 0.5) .. "%" or "Max stars! You got " .. fmt(n) .. " coins"
 		if extra then
@@ -1507,7 +1548,9 @@ function on.dEnd(win, id, kind, n, extra)
 			rigs[player].rig:show("win")
 		end
 		task.wait(1.6)
-		Ui.reveal(id, "HERO FREED!", sub, "AWESOME")
+		Ui.reveal(id, "HERO FREED!", sub, "AWESOME", got and #got > 0 and function()
+			Ui.treasure(got)
+		end or nil)
 	else
 		Ui.toast("Defeated! Level up and try again", "bad")
 	end
@@ -1586,6 +1629,9 @@ end
 -- осколок потрачен: герой пробуждён
 function on.awaken(id)
 	Ui.awakened(id)
+end
+function on.evolved(id)
+	Ui.evolve(id)
 end
 -- выпали сокровища
 function on.loot(list)

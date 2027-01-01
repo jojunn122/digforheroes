@@ -44,6 +44,7 @@ Heroes.Elements = {
 	Time = { c("12E6A8"), c("FFF3A6") },
 	Dusk = { c("FF2032"), c("FF6E7C") },
 	Quake = { c("25C7C4"), c("EFFFFC") },
+	Stone = { c("C98A04"), c("FFF3D6") },
 }
 
 -- world: в каком мире герой выпадает (призыв и данжи)
@@ -122,16 +123,36 @@ Heroes.List = {
 		look = { mesh = "NevaMesh", crew = "neva", hair = "none", hc = "2B2C46", skin = "FBE3D2", top = "34406E", bot = "34406E", acc = "7FD0FF" },
 		skills = { { name = "Winter Breath", kind = "rime" }, { name = "Glass Pillar", kind = "pillar" }, { name = "Crystal Waltz", kind = "waltz" }, { name = "Silent Snowfall", kind = "whiteout" } },
 	},
+	{ id = "Korrag", title = "Ruin Blade", world = 2, rarity = 2, element = "Stone",
+		look = { mesh = "KorragMesh", crew = "korrag", hair = "none", hc = "9C9DA2", skin = "C98F68", top = "5B4236", bot = "5B4236", acc = "F0B02A" },
+		skills = { { name = "Wall Breaker", kind = "breaker" }, { name = "Groundsplitter", kind = "sunder" }, { name = "Uproot", kind = "uproot" }, { name = "Warpath", kind = "warpath" }, { name = "Red Reckoning", kind = "reckon", awake = true } },
+		evolve = { rarity = 5, item = "mask" }, -- эволюция: станет Legendary и откроет G. Цена и шанс вещи в Balance.Evolve
+	},
 }
 
+-- пробуждение (awake, кнопка G) есть только у игрока: босс данжа бьёт обычными скиллами
+function Heroes.fight(hero)
+	local n = #hero.skills
+	return n > 0 and hero.skills[n].awake and n - 1 or n
+end
 Heroes.ById = {}
 for i, h in Heroes.List do
 	h.index = i
 	Heroes.ById[h.id] = h
 end
 
-function Heroes.rarity(id)
-	return Heroes.Rarities[Heroes.ById[id].rarity]
+-- ступень героя игрока. e: его запись в профиле, e.evo: эволюционировал
+function Heroes.rank(id, e)
+	local h = Heroes.ById[id]
+	return e and e.evo and h.evolve and h.evolve.rarity or h.rarity
+end
+function Heroes.rarity(id, e)
+	return Heroes.Rarities[Heroes.rank(id, e)]
+end
+-- пробуждение открывает только эволюция
+function Heroes.sealed(id, e, i)
+	local h = Heroes.ById[id]
+	return h.evolve ~= nil and h.skills[i] ~= nil and h.skills[i].awake == true and not (e and e.evo)
 end
 
 -- luck >= 1: чем больше, тем чаще выпадают высокие редкости

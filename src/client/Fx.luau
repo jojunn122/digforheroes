@@ -240,6 +240,10 @@ local Quake = require(script.Parent.Quake)(Fx, part, Tide.lib)
 Fx.Quake = Quake
 local Toll = require(script.Parent.Toll)(Fx, part, Tide.lib) -- меч Tolm
 local Rime = require(script.Parent.Rime)(Fx, Tide.lib) -- лёд Neva
+local Ruin = require(script.Parent.Ruin)(Fx, Tide.lib) -- меч Korrag
+local Fury = require(script.Parent.Ruin)(Fx, Tide.lib, "fury") -- он же в ярости, красный
+local Rage = require(script.Parent.Rage)(Fx, part, Tide.lib) -- его пробуждение (G)
+Fx.Rage = Rage
 Fx.Fort = require(script.Parent.Fort) -- крепость мирового босса: огни, знамёна, море вокруг
 Fx.Awaken = require(script.Parent.Awaken)(Fx, part) -- пробуждение героя, механика мира 2
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
@@ -250,7 +254,7 @@ Fx.Colossus = require(script.Parent.Colossus)(Fx, part, Blade.kit) -- миров
 Fx.Bosses = { morrow = Fx.Crimson, colossus = Fx.Colossus } -- кто рисует босса (Balance.WBBosses, id)
 Fx.Wills = require(script.Parent.WillFx)(Fx, part) -- три воли: Iron, Seer's, King's
 Fx.Avatar = require(script.Parent.Avatar)()
-local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll, rime = Rime }
+local Mods = { rubber = Rubber, quake = Quake, tide = Tide, magma = Magma, frost = Frost, storm = Storm, garden = Garden, fire = Bonfire, gale = Gale, toll = Toll, rime = Rime, ruin = Ruin, rage = Rage }
 Fx.Bonfire = Bonfire
 Fx.Magma = Magma
 Fx.Scene = require(script.Parent.Scene)(Fx, part)
@@ -262,11 +266,17 @@ function Fx.aimAt(rig, target)
 	rig.aim, rig.aimT = target, os.clock()
 end
 
+-- чей модуль рисует этот удар. angry: скилл в ярости после пробуждения
+local function modOf(kind, shapes)
+	local name = Anim[kind]
+	return name == "ruin" and shapes[1].angry and Fury or Mods[name]
+end
 -- замах мечом или саблей. key: "w1" | "w2" | "w3". focus: свой скилл
 -- lite: у нас сейчас идёт катсцена, в мире хватит самого главного
 function Fx.blade(rig, kind, shapes, wind, heroId, key, focus, lite)
-	if Mods[Anim[kind]] then
-		Mods[Anim[kind]].swing(rig, kind, shapes, wind, heroId, focus, lite)
+	local mod = modOf(kind, shapes)
+	if mod then
+		mod.swing(rig, kind, shapes, wind, heroId, focus, lite)
 	else
 		Blade.swing(rig, kind, shapes[1], wind)
 	end
@@ -309,6 +319,9 @@ function Fx.step(dt)
 	Quake.step(dt)
 	Toll.step(dt)
 	Rime.step()
+	Ruin.step()
+	Fury.step()
+	Rage.step()
 	Fx.Crimson.step(dt)
 	Fx.Colossus.step(dt)
 	for i = #chunks, 1, -1 do
@@ -381,11 +394,12 @@ end
 -- heroId, key: чей это скилл; тогда звучит звук героя вместо общего
 -- focus: удар свой или направлен в нас
 function Fx.burst(shapes, colors, kind, heroId, key, focus, lite)
-	if Mods[Anim[kind]] then
+	local mod = modOf(kind, shapes)
+	if mod then
 		if not lite then
 			Fx.heroSound(heroId, key, shapes[1].a)
 		end
-		return Mods[Anim[kind]].burst(shapes, kind, heroId, focus, lite)
+		return mod.burst(shapes, kind, heroId, focus, lite)
 	end
 	local c1, c2 = colors[1], colors[2]
 	for i, s in shapes do

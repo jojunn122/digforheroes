@@ -23,6 +23,11 @@ T.Gear = {
 	{ id = "coat", boss = "morrow", slot = "body", name = "King's Coat", stat = "guard", v = 0.15, color = hex("C2142E"), text = "-15% damage taken in fights" },
 	{ id = "saber", boss = "morrow", slot = "back", name = "Black Saber", stat = "boss", v = 0.15, color = hex("FF2A3C"), text = "+15% damage to bosses" },
 }
+-- ВЕЩИ ДЛЯ ЭВОЛЮЦИИ: не надеваются и силы не дают, их забирает кнопка EVOLVE (Balance.Evolve). Лежат в loot, как сокровища.
+-- После эволюции вещь видно на модели своего героя
+T.Evo = {
+	{ id = "mask", hero = "Korrag", slot = "face", evo = true, name = "Mask of Ruin", color = hex("D3122C"), lit = hex("FF8A8F"), text = "Korrag's true face. He needs it to evolve" },
+}
 T.List, T.ById = {}, {}
 for _, w in T.Wills do
 	w.will, w.boss, w.world = true, "morrow", 1
@@ -53,6 +58,20 @@ function T.ready(p, t)
 		return e ~= nil and e.woke == true
 	end
 	return p.loot ~= nil and p.loot[t.id] == true and p.worn[t.id] == true
+end
+for _, t in T.Evo do
+	T.ById[t.id] = t
+end
+-- какие вещи для эволюции ещё могут выпасть игроку. hero: только этого героя (его данж), nil: любого (мировой босс)
+function T.evoFrom(p, hero)
+	local out = {}
+	for _, t in T.Evo do
+		local e = p.heroes[t.hero]
+		if (hero == nil or t.hero == hero) and not p.loot[t.id] and not (e and e.evo) then
+			table.insert(out, t)
+		end
+	end
+	return out
 end
 
 -- что может выпасть с босса id
@@ -85,7 +104,7 @@ end
 -- надеть или снять. Вещь занимает место другой вещи
 function T.wear(p, id, on)
 	local t = T.ById[id]
-	if not t or not p.loot[id] then
+	if not t or t.evo or not p.loot[id] then
 		return false
 	end
 	if on and not t.will then

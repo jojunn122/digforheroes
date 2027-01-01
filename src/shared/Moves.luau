@@ -261,6 +261,11 @@ return function(Rig)
 		for _, s in keys.smear or {} do
 			local on = b >= s[1] and b < s[2]
 			local t = rig:smear(s[3], s[4], s[5], s[6])
+			if t and on and rig.angry ~= t:GetAttribute("angry") then -- в ярости след клинка красный
+				t:SetAttribute("angry", rig.angry)
+				local c = Color3.fromHex(rig.angry and "FF2436" or s[5] or s[4] or "FFFFFF")
+				t.Color = ColorSequence.new(Color3.fromHex(s[4] or "FFFFFF"):Lerp(c, 0.6), c)
+			end
 			if t and t.Enabled ~= on then
 				t.Enabled = on
 			end

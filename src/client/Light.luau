@@ -221,7 +221,10 @@ return function(Fx, part, kit)
 		o = o or {}
 		local star, glow, long = Light.board("star", { bright = 2, z = 1.5 }), Light.board("glow", { bright = 1.4, z = 1 }), not LOW and Light.board("glow", { bright = 2, z = 1.6 }) or nil
 		Fx.Forms.act(life, { star, glow, long }, function(_, k)
-			local p = typeof(pos) == "function" and pos() or pos
+			local p = pos
+			if typeof(pos) == "function" then -- «and pos() or pos» отдавало саму функцию, когда места уже нет
+				p = pos()
+			end
 			if not p then
 				return true
 			end

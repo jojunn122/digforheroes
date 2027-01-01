@@ -1,6 +1,6 @@
 {"name":"DigForHeroes","tree":{"$className":"DataModel",
 "Players":{"$className":"Players","$properties":{"CharacterAutoLoads":false}},
-"ReplicatedStorage":{"$className":"ReplicatedStorage","Shared":{"$path":"src/shared"}},
+"ReplicatedStorage":{"$className":"ReplicatedStorage","Shared":{"$path":"src/shared"},"ReckonData":{"$path":"assets/reckon"}},
 "ServerScriptService":{"$className":"ServerScriptService","Server":{"$path":"src/server"}},
 "StarterPlayer":{"$className":"StarterPlayer","$properties":{"CharacterWalkSpeed":22,"CameraMaxZoomDistance":45,"CameraMinZoomDistance":4},"StarterPlayerScripts":{"$className":"StarterPlayerScripts","Client":{"$path":"src/client"}}},
 "Lighting":{"$className":"Lighting","$properties":{"Technology":"ShadowMap","ClockTime":14,"Brightness":1.4,"Ambient":[0.5,0.5,0.55],"OutdoorAmbient":[0.5,0.5,0.55],"GlobalShadows":true}},

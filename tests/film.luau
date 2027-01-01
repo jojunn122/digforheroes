@@ -3,7 +3,7 @@
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
 -- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев, loot: сокровища мировых боссов. Сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
--- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes|loot|found|down|bars (FACE=👑: мировой босс), LOOT=iron,crown: что есть, иначе обычный экран, SIG=2: уровень именной реликвии).
+-- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes|evolve|loot|found|down|bars (FACE=👑: мировой босс), LOOT=iron,crown: что есть, иначе обычный экран, SIG=2: уровень именной реликвии).
 -- LOOT=crown,coat,anchor: на герое вещи мировых боссов. SHOW=down вместе с life: выбит из боя и поднят
 -- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=rifle,saber+ (кто выйдет, + элита),
 -- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), CURSE=stun|poison|soot|chain|disarm (порча на герое, EYE=near: вблизи), HP=0.5 (сколько здоровья у босса), EYE=intro|stage|cell (появление босса его камерой, оно же сбоку, босс ждёт на помосте), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
@@ -95,6 +95,7 @@ do
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
 	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil, EFFECTS.FxDuskMight, EFFECTS.FxDuskRend = true, true, true, true, true
 	EFFECTS.FxRimeIce, EFFECTS.FxRimeCold, EFFECTS.FxRimeDome = true, true, true
+	EFFECTS.FxRuin, EFFECTS.FxRuinRock, EFFECTS.FxRage, EFFECTS.FxRageStone, EFFECTS.FxRageLand, EFFECTS.FxRageRing = true, true, true, true, true, true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	if HERO == "colossus" then EFFECTS.ColossusMesh = true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
@@ -509,7 +510,11 @@ local function record()
 			elseif face == "Back" then a, b, c, d = V3.new(-x, y, z), V3.new(-x, -y, z), V3.new(x, -y, z), V3.new(x, y, z) end
 			local n = face == "Top" and cf.UpVector or face == "Front" and cf.LookVector or -cf.LookVector
 			if a and n:Dot(eye - cf.Position) > 0 then
-				quad(cf * a, cf * b, cf * c, cf * d, flip and 1 or 0, 0, flip and 0 or 1, 1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
+				-- один кадр из листа 1024 (клуб дыма) или вся картинка
+				local u0, v0, u1, v1 = flip and 1 or 0, 0, flip and 0 or 1, 1
+				local o, z2 = im.ImageRectOffset, im.ImageRectSize
+				if z2.X ~= 0 and math.abs(z2.X) < 512 then u0, v0, u1, v1 = o.X / 1024, o.Y / 1024, (o.X + z2.X) / 1024, (o.Y + z2.Y) / 1024 end
+				quad(cf * a, cf * b, cf * c, cf * d, u0, v0, u1, v1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
 			end
 		end
 	end
@@ -617,8 +622,8 @@ local function record()
 				local cw, ch = grid.CellSize.X.Offset + grid.CellPadding.X.Offset, grid.CellSize.Y.Offset + grid.CellPadding.Y.Offset
 				local cols = math.max(1, math.floor((sw / sc - ox + grid.CellPadding.X.Offset) / cw))
 				for i, k in kids do
-					local x, y = ox + (i - 1) % cols * cw, oy + (i - 1) // cols * ch
-					if y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
+					local x, y = ox + (i - 1) % cols * cw, oy + ((i - 1) // cols - (tonumber(process.env.SCROLL) or 0)) * ch -- SCROLL=1: список прокручен на столько рядов
+					if y >= 0 and y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
 				end
 			else
 				for i = #kids, 1, -1 do local k = kids[i][1]; bottom -= k.Size.Y.Offset + line.Padding.Offset; k.Position = U2.fromOffset(sw / sc - k.Size.X.Offset, bottom); gui(k, map, sw, sh, sc) end
@@ -934,6 +939,20 @@ elseif WHAT == "ui" then
 		Kit.load("MapInkMesh", E.req(S.MapInkMesh))
 		for _, k in Kit.kits.MapInkMesh or {} do Props.models[k.joint] = k end
 		Ui.toggle("ink")
+	elseif EYE == "evolve" then -- EVO=card: окно эволюции, done: герой уже эволюционировал, play: превращение (T1=5), lock: кнопка G под замком, full: всего хватает
+		local how = process.env.EVO or "card"
+		if how == "play" then heroes[HERO].evo = true; E.task.spawn(Ui.evolve, HERO)
+		elseif how ~= "lock" then
+			if how == "done" then heroes[HERO].evo = true end
+			if how == "full" then ores.seacrystal, ores.abyss = 8, 4; Ui.state.coins = 148000; HAVE.mask = true end
+			Ui.toggle("heroes")
+			for _ = 1, 12 do Ui.step(1 / 60) end -- иконки должны собраться до нажатия
+			if how ~= "done" then
+				for _, k in E.player.PlayerGui:GetDescendants() do
+					if k:IsA("TextLabel") and k.Text == "EVOLVE" and k.Parent.Parent:IsA("ScrollingFrame") then E.sig(k.Parent, "Activated"):Fire(); break end
+				end
+			end
+		end
 	elseif EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) elseif EYE ~= "awaken" then
 		if HAVE.iron then Ui.willCd("iron", 45, 12); Ui.willCd("seer", 60, 20); Ui.willLeft("seer", 7) end
 		for i, o in W.List[1].ores do if i < 5 then Ui.loot(o.id, o.name, o.color:Lerp(C3.new(1, 1, 1), 0.55), 5 - i) end end
@@ -956,7 +975,7 @@ elseif WHAT == "ui" then
 		end)
 	else
 		local view = EYE == "fist" and E.player.PlayerGui:FindFirstChild("InkFist", true)
-		run(0, view and T1 or 0.05, function()
+		run(0, (view or process.env.EVO == "play") and T1 or 0.05, function()
 			Ui.step(1 / 60); cam.CFrame = CF.lookAt(V3.new(0, 1003, 40), V3.new(0, 1003, 0))
 			if view then
 				local box = ws.Fx:FindFirstChild("FistView") or E.env.Instance.new("Folder"); box.Name, box.Parent = "FistView", ws.Fx
@@ -982,6 +1001,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 			-- сокровища мировых боссов: знаки воль и вещи
 			for _, t in E.req(S.Treasures).List do table.insert(list, t) end
 			table.insert(list, E.req(S.Treasures).Shard)
+			for _, t in E.req(S.Treasures).Evo do table.insert(list, t) end -- вещи для эволюции последние
 			if process.env.ONLY then list = { E.req(S.Treasures).ById[process.env.ONLY] }; cols = 1 end -- ONLY=shard: одна вещь крупно
 		elseif WHAT == "gear" then
 			-- обычные реликвии: ряд это вид (как в Relics.Slots), столбик это мир
@@ -1406,7 +1426,10 @@ else
 	local o = base + V3.new(0, 3, 0)
 	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз. FAR=стадов: вперёд на столько
 	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -(tonumber(process.env.FAR) or 14))
+	local Bal = E.req(game.ReplicatedStorage.Shared.Balance)
+	if process.env.FURY then sk = Bal.furious(sk) end -- FURY=1: скилл Korrag в ярости после пробуждения
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
+	if process.env.FURY then Shapes.furious(sk.kind, shapes, Bal.Fury.extra) end
 	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
 	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square, sk.disc = nil, nil, nil; shapes = Shapes.make(sk.kind, sk.kind == "leaden" and 11 or 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
 	-- зона в кубиках встаёт ровно по блокам, как на сервере. Середина этой земли: x 0, z -9
@@ -1432,6 +1455,11 @@ else
 		local function aimAt(q) return a0 + V3.new(tonumber(x), 0, tonumber(z)) * math.clamp(q / 1.6, 0, 1) end
 		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
 		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
+	end
+	if process.env.FURY then
+		rig.angry = true
+		local W = Fx.Rage.wake(rig, {})
+		Fx.Forms.act(60, { { give = W.drop } }, function(t, _, dt) W.step(t, dt, 4.5, 1) end)
 	end
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
