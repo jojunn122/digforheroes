@@ -89,14 +89,14 @@ if MODE == "solo" then
 	check("all finds are closed", Ui.busy == false)
 	-- ОКНО
 	Ui.toggle("loot"); run(0.3)
-	local need = { "TREASURES", "Iron Will", "Seer's Will", "King's Will", "Crimson Crown", "Black Saber" }
+	local need = { "World Bosses drop them. Wear them for real power", "Iron Will", "Seer's Will", "King's Will", "Crimson Crown", "Black Saber" }
 	local all = true
 	for _, n in need do all = all and shown(find(n)) end
 	check("window shows every will and thing", all)
 	-- вещи Coral Colossus, которого убрали: в старом сохранении отметки остались, игра их не замечает
 	p.loot.coral, p.worn.coral = true, true
 	C2S:FireServer("treasure", "coral", true); C2S:FireServer("treasure", "crown", false); run(0.4)
-	check("a thing can be taken off, things of the removed boss are ignored", not p.worn.crown and me:GetAttribute("Loot") == T.outfit(p) and not T.outfit(p):find("coral") and find("👑 TREASURES  6 / 6") ~= nil)
+	check("a thing can be taken off, things of the removed boss are ignored", not p.worn.crown and me:GetAttribute("Loot") == T.outfit(p) and not T.outfit(p):find("coral") and find("TREASURES  6 / 6") ~= nil)
 	p.loot.coral, p.worn.coral = nil, nil
 	Ui.toggle("heroes"); run(0.3); Ui.toggle(nil); run(0.3)
 	-- БОНУСЫ

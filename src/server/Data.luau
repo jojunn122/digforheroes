@@ -80,6 +80,10 @@ function Data.fixHeroes(p)
 			p.heroes[id] = nil
 		end
 	end
+	-- герои мира 2, полученные раньше, приходили слишком слабыми: поднимаем до первого уровня их мира
+	for id, e in p.heroes do
+		e.l = math.max(tonumber(e.l) or 1, Balance.firstLevel(id))
+	end
 	if not lost and (not p.rolled or p.heroes[p.equipped]) then
 		return
 	end
@@ -88,7 +92,7 @@ function Data.fixHeroes(p)
 	if e then
 		e.l, e.s = math.max(e.l, level), math.max(e.s, stars)
 	else
-		p.heroes[id] = { l = level, s = stars, r = {} }
+		p.heroes[id] = { l = math.max(level, Balance.firstLevel(id)), s = stars, r = {} }
 	end
 	p.rolled = true
 	if not p.heroes[p.equipped] then
