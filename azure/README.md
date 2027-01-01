@@ -53,3 +53,7 @@ GUI=AzureTest STAGE=AzureFx OWNMESH=1 DIRECT=azure/tools/sim.luau SCENE=down T1=
 ```
 
 `SCENE=ground|side|down|diag|sky|wall`, `OVER=1`: камера со стороны. Физику Roblox, звук, вид в Studio и FPS это не проверяет.
+
+## В игре
+
+С 2027-01-01 это первый скилл Tolm (Q): `src/client/Azure`, `src/shared/AzureClip`. Там дуга наклонена сильнее и удары тяжелее, здесь осталась первая версия. Движения для игры: `HEAVY=1 python blender/hero.py W Korrag`, потом `python blender/game.py W`.

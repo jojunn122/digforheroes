@@ -308,7 +308,7 @@ function EM:BatchSetFaceAttributes(ids, list)
 end
 function EM:BatchSetValues(ids, list)
 	need(not self.dead, "destroyed"); need(#ids == #list, "length")
-	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or { true }
+	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or { true }; self.batch = true
 	for i, id in ids do local q = list[i]; need(id < 1e6 and q == q, "bad position"); self.v[id] = q end
 	self.ver = (self.ver or 0) + 1
 end

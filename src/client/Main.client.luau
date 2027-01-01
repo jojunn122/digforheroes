@@ -288,7 +288,7 @@ local function skillTarget(root, sk, screen)
 	local on = not dungeon and cast(from, dir) or nil
 	local p = Aim.point({
 		root = root.Position, from = from, dir = dir, hit = on and on.Position, mobs = dungeon and dungeon.mobs, touch = center,
-		reach = sk and Aim.reach(sk), floor = dungeon and dungeon.center.Y or nil,
+		reach = sk and Aim.reach(sk), far = sk and sk.far, floor = dungeon and dungeon.center.Y or nil,
 		down = function(at)
 			local g = cast(at + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0))
 			return g and g.Position
@@ -571,6 +571,9 @@ local function stepPlayers(dt, cam)
 				end
 				if p == player and (not hero.evolve or p:GetAttribute("Evo")) then
 					Fx.Scene.prepare(hero)
+					if hero.skills[1].kind == "toll" then
+						Fx.Toll.warm()
+					end
 				end
 				if not p:GetAttribute("Costume") then
 					r.rig:setBare()

@@ -8,6 +8,7 @@
 -- Кисть сама поворачивается за рукоятью. На скине без позы оружие просто продолжает кисть.
 -- Ещё поля: fL, fR (носок ступни вниз), xL, xR (на сколько вытянулась резиновая рука, в единицах модели), jaw (меч в зубах).
 return function(Rig, tools)
+	local Clip = require(script.Parent.AzureClip) -- записанные удары: keys.clip
 	local add, K, DANCES, S, chainStep = tools.add, tools.K, tools.DANCES, tools.Shapes, tools.chainStep
 	local CF, V, ANG = CFrame.new, Vector3.new, CFrame.Angles
 	local PI, TAU = math.pi, math.pi * 2
@@ -436,6 +437,8 @@ return function(Rig, tools)
 		else
 			self.palms = nil
 		end
+		-- keys.clip: запись из Blender поверх позы (Azure Slash у Tolm). Танец прервали шагом: запись гаснет сама
+		local clip = self:clipStep(dt, d, root)
 		-- G: где вещи на самом деле. У модели это её суставы, у скина игрока настоящие кисти, корпус и голова
 		local G = J
 		if self.bare and (self.reach or self.follow) then
@@ -470,6 +473,9 @@ return function(Rig, tools)
 				local a = ss(sp[1], sp[2], d.t) * sp[3] * math.pi * 2
 				grip = CF(grip.Position) * root.Rotation * ANG(sp[4].X * a, sp[4].Y * a, sp[4].Z * a) * root.Rotation:Inverse() * grip.Rotation
 			end
+			if clip and side == "R" then
+				grip = CF(grip.Position) * grip.Rotation:Lerp(clip.palm.Rotation, clip.w)
+			end
 			J["hand" .. side] = grip
 		end
 		J.pick = G.fistR * CF(0, (1.45 - GRIP) * s, 0)
@@ -487,6 +493,40 @@ return function(Rig, tools)
 				self.trail.Enabled = on
 			end
 		end
+	end
+
+	function Rig:clipStep(dt, d, root)
+		local c = self.clip
+		local mine = d and d.keys.clip
+		if mine and (not c or c.keys ~= d.keys) then
+			-- удар в воздухе другой: всё тело летит к цели
+			c = { keys = d.keys, name = (self.airW or 0) > 0.4 and "Air" or "Ground", pitch = mine.pitch or 0, fade = 1 }
+			self.clip = c
+		end
+		if not c then
+			return nil
+		end
+		if mine then
+			c.t = d.t
+		else
+			c.t += dt
+			c.fade -= dt / 0.24
+			if c.fade <= 0 or d then
+				self.clip = nil
+				return nil
+			end
+		end
+		local feet = self.feetNow
+		local face = V(root.LookVector.X, 0, root.LookVector.Z)
+		feet = face.Magnitude > 0.1 and CFrame.lookAt(feet.Position, feet.Position + face) or feet
+		c.feet = feet
+		local w = Clip.smooth(0, 0.1, c.t) * (1 - Clip.smooth(Clip.Length - 0.34, Clip.Length, c.t)) * Clip.smooth(0, 1, c.fade)
+		-- ноги отдаём бегу. Прыгнул с удара на земле или приземлился в воздушном: ноги тоже живут сами
+		local air = self.airW or 0
+		local legs = math.max(self.walkW or 0, c.name == "Air" and 1 - air or air)
+		c.legs = (c.legs or 0) + (legs - (c.legs or 0)) * math.min(1, dt * 12)
+		Clip.apply(c, self.frames, feet, self.scale, w, c.legs)
+		return c
 	end
 
 	-- резиновая рука: предплечье вытягивается и чуть худеет. У скина вместо его руки видна растянутая того же цвета

@@ -15,7 +15,7 @@ import clock as T
 out, who = Path(sys.argv[1]).resolve(), (sys.argv[2:] + ["Korrag"])[0]
 bpy.ops.wm.open_mainfile(filepath=str(out / f"{who}.blend"))
 S, rig = bpy.context.scene, bpy.data.objects["Rig"]
-S.render.fps, S.render.fps_base, S.frame_start, S.frame_end = 240, 1, 1, 264
+S.render.fps, S.render.fps_base, S.frame_start, S.frame_end = 240, 1, 1, 420
 FPS = 240
 rad = math.radians
 
@@ -106,7 +106,7 @@ last, marks = {}, {}
 
 
 def put(name, t, loc=None, quat=None, kind="S"):
-    b, f = P[name], t * FPS + 1
+    b, f = P[name], T.warp(CLIP, t) * FPS + 1
     if loc is not None:
         b.location = loc
         b.keyframe_insert("location", frame=f, group=name)
@@ -134,10 +134,17 @@ def root(t, f, kind="S"):
 
 
 def pelvis(t, f, r, u, yaw, lean, roll=0, kind="S"):
+    if T.HEAVY:  # глубже присед в замахе и в отдаче, таз закручен сильнее
+        load, sink = T.bump(t, .06, .22, .34, .46), T.bump(t, .50, .62, .76, .92)
+        deep = 1 if CLIP == "Ground" else 0
+        f, u, yaw, lean = f - .10 * load * deep, u - (.13 * load + .10 * sink) * deep + .10 * load * (1 - deep), yaw - 7 * load + 6 * sink, lean + 4 * sink
     put("C_pelvis", t, shift("C_pelvis", W(f, r, u)), local("C_pelvis", turn(yaw, lean, roll)), kind)
 
 
 def chest(t, yaw, lean, roll=0, kind="S"):
+    if T.HEAVY:
+        load, sink = T.bump(t, .06, .22, .34, .44), T.bump(t, .50, .62, .76, .92)
+        yaw, lean = yaw - 9 * load + 8 * sink, lean + (8 * load if CLIP == "Ground" else -6 * load) + 7 * sink
     put("C_chest", t, None, local("C_chest", turn(yaw, lean, roll)), kind)
 
 
@@ -177,7 +184,7 @@ def look(aim, edge):  # поворот, при котором клинок см�
 
 def finish_hands():
     for t, s, at, aim, edge, kind, lift, fwd in sorted(later, key=lambda e: e[0]):
-        f = t * FPS + 1
+        f = T.warp(CLIP, t) * FPS + 1
         S.frame_set(int(f), subframe=f - int(f))
         C = P["C_chest"].matrix.to_3x3() @ REST["C_chest"].to_3x3().inverted()
         at = W(*at)
@@ -295,9 +302,10 @@ for CLIP, (length, loop, grounded) in T.CLIPS.items():
         for n in ("pelvis", "torso", "armR", "foreR", "handR"):
             q = rot[:, ids[n]]
             w = 2 * np.degrees(np.arccos(np.clip(np.abs((q[1:] * q[:-1]).sum(1)), 0, 1)))
-            print(f"   {n}: пик поворота {w[48:150].max() * FPS:.0f} град/с на {(w[48:150].argmax() + 48) / FPS:.3f} c")
+            print(f"   {n}: пик поворота {w.max() * FPS:.0f} град/с на {w.argmax() / FPS:.3f} c")
         spd = np.linalg.norm(np.gradient(edge[:, -1], DT, axis=0), axis=1)
-        print("   конец клинка, стад/с: замах", spd[:60].max().round(), "перед выпуском", spd[110:133].max().round(), "после 0.1 с", spd[156].round())
+        r = round(T.RELEASE * FPS)
+        print("   конец клинка, стад/с: замах", spd[:r // 2].max().round(), "перед выпуском", spd[r - 22:r + 1].max().round(), "после 0.1 с", spd[r + 24].round())
     for n in BODY:
         if n in SOFT:
             continue
@@ -367,6 +375,6 @@ if "--fbx" in sys.argv:
 for n, t in T.MARKS.items():
     S.timeline_markers.new(n, frame=round(t * FPS) + 1)
 rig.animation_data.action = bpy.data.actions["AzureSlash_Ground"]
-S.frame_start, S.frame_end = 1, 264
+S.frame_start, S.frame_end = 1, round(T.CLIPS["Ground"][0] * FPS)
 bpy.ops.wm.save_as_mainfile(filepath=str(out / "Azure_Hero.blend"))
 print("готово")
