@@ -34,6 +34,7 @@ python blender/land.py W
 python blender/stage.py W 30                # 30: сколько кадров ролика в секунду
 lune run tools/fx.luau W
 python blender/render.py W W/frames all 1280 8
+python blender/post.py W/frames W/ролик.mp4 30
 python blender/pack.py W
 rojo build -o AzureCataclysm_Development.rbxl
 ```
