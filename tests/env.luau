@@ -212,7 +212,7 @@ roblox.implementMethod("MarketplaceService", "PromptGamePassPurchase", function(
 roblox.implementMethod("DataModel", "BindToClose", function(_, f) E.onClose = f end)
 roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
 roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vector2.new(0, 36) end)
-roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
+roblox.implementMethod("UserInputService", "GetMouseLocation", function() return E.mouse or roblox.Vector2.new(640, 400) end)
 roblox.implementMethod("UserInputService", "GetLastInputType", function() return E.touch and roblox.Enum.UserInputType.Touch or roblox.Enum.UserInputType.MouseMovement end)
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
@@ -252,7 +252,7 @@ local function stepTweens()
 end
 E.stepTweens = stepTweens
 -- E.cursor: точка в мире, на которую бот навёл мышь (nil: середина экрана, то есть сам герой)
-roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) return { Origin = c.CFrame.Position, Direction = E.cursor and (E.cursor - c.CFrame.Position).Unit or c.CFrame.LookVector } end)
+roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) if E.pixel then return E.pixel(c, x, y) end; return { Origin = c.CFrame.Position, Direction = E.cursor and (E.cursor - c.CFrame.Position).Unit or c.CFrame.LookVector } end)
 roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 	assert(#parts == #cfs, "BulkMoveTo size mismatch")
 	if E.skipRigs then return end
@@ -335,6 +335,7 @@ roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 end)
 end
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
+	if E.ray then return E.ray(o, d, 0) end -- свои лучи у отдельных сцен (azure/tools/sim.luau)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 and not (rp.RespectCanCollide and math.abs(d.X) + math.abs(d.Z) > 0.05) then return nil end
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then
