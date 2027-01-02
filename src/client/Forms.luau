@@ -6,7 +6,7 @@ local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
-local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxBall = require(Shared.FxBallMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxSky = require(Shared.FxSkyMesh), FxTwister = require(Shared.FxTwisterMesh), FxRoller = require(Shared.FxRollerMesh), FxGush = require(Shared.FxGushMesh), FxSurf = require(Shared.FxSurfMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh) }
+local KITS = { FxForms = require(Shared.FxFormsMesh), FxWater = require(Shared.FxWaterMesh), FxGarden = require(Shared.FxGardenMesh), FxRubber = require(Shared.FxRubberMesh), FxInk = require(Shared.FxInkMesh), FxFire = require(Shared.FxFireMesh), FxBall = require(Shared.FxBallMesh), FxMagma = require(Shared.FxMagmaMesh), FxVoid = require(Shared.FxVoidMesh), FxGravity = require(Shared.FxGravityMesh), FxSky = require(Shared.FxSkyMesh), FxTwister = require(Shared.FxTwisterMesh), FxSurf = require(Shared.FxSurfMesh), FxRift = require(Shared.FxRiftMesh), FxWebA = require(Shared.FxWebAMesh), FxWebB = require(Shared.FxWebBMesh) }
 KITS.FxSlag = require(Shared.FxSlagMesh)
 KITS.FxShark = require(Shared.FxSharkMesh)
 KITS.FxVolcano = require(Shared.FxVolcanoMesh)
@@ -58,7 +58,7 @@ return function(Fx, part, kit)
 	-- чьи формы строить первыми: того героя, которым играют (MeshGate). Остальные соберутся следом
 	local OWN = {
 		Bozzo = { "FxRubber" }, Tazo = { "FxInk", "FxFang", "FxComet", "FxSpire", "FxHavoc", "FxWisp", "WyrmMesh", "OniMesh" }, Skarn = { "FxForms", "WraithMesh" }, Tilda = { "FxWater", "ThunderMesh" }, Bramble = { "FxGarden", "SnapperMesh" }, Rukko = { "FxFire" },
-		Brannok = { "FxMagma", "FxSlag", "FxShark", "FxVolcano", "FxFire" }, Selka = { "FxGravity", "FxVoid", "FxSky" }, Hodrek = { "FxQuakeAir", "FxQuakeShell", "FxQuakeLand", "FxQuakeFar", "FxSplitNear", "FxSplitFar", "FxSplitWall", "FxRift", "FxTwister", "FxWebA", "FxWebB", "FxRoller", "FxGush", "FxSurf", "FxBall" },
+		Brannok = { "FxMagma", "FxSlag", "FxShark", "FxVolcano", "FxFire" }, Selka = { "FxGravity", "FxVoid", "FxSky" }, Hodrek = { "FxQuakeAir", "FxQuakeShell", "FxQuakeLand", "FxQuakeFar", "FxSplitNear", "FxSplitFar", "FxSplitWall", "FxRift", "FxTwister", "FxWebA", "FxWebB", "FxSurf", "FxBall" },
 		Tolm = { "FxDuskRend", "FxDuskCut", "FxDuskCoil", "FxDuskMight", "FxDusk", "FxToll", "FxRiftDusk", "FxDuskDust", "Azure" }, Neva = { "FxRimeIce", "FxRimeDome", "FxRimeCold" },
 		Korrag = { "FxRuin", "FxRuinRock", "FxRiftDusk", "FxDuskDust", "FxRage", "FxRageRing" },
 	}

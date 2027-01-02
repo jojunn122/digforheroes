@@ -368,7 +368,7 @@ local function record()
 		for _, p in r:GetDescendants() do
 			local c = p.ClassName
 			if c == "Part" or c == "WedgePart" or c == "CornerWedgePart" then table.insert(all, p)
-			elseif c == "MeshPart" then if p:GetAttribute("Mesh") or r.Name ~= "QuakeStage" or p.Name:find("Slab") then table.insert(all, p) end
+			elseif c == "MeshPart" then if p:GetAttribute("Mesh") or p.Name:find("Slab") or r.Name ~= "QuakeStage" and not p.Name:find("^Fx_") and not p.Name:find("^Plume") and p.Name ~= "Copy" and not p.Name:find("^Wave") and not p.Name:find("^Skin_") then table.insert(all, p) end
 			elseif c == "PointLight" then table.insert(lamps, p)
 			elseif c == "ParticleEmitter" then table.insert(ems, p)
 			elseif c == "Trail" then table.insert(trs, p)

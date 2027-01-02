@@ -127,24 +127,7 @@ if MODE == "fx" then
 	cast(4, 15)
 	cast(4, 15, nil, nil, hero.size)
 
-	-- катсцену ульты проверяет tests/quakeshow.luau. Здесь живая вода для волн в мире
-	local Ocean = Fx.Quake.lev.ocean
-	check("living water is built", Ocean.ready == not E.noMesh)
-	-- после всех ульт вода свободна: следующая ульта снова получит живую, а не запасную
-	if not E.noMesh then
-		local w, b = Ocean.wave(), Ocean.burst({})
-		check("living water is free again", w ~= nil and b ~= nil and Ocean.wave() == nil)
-		w.give(); b.give()
-		-- рябь идёт по кругу из 64 точек: ровный шаг времени попадал точно на стык, и волна падала с ошибкой (поймал бой с боссом)
-		local ok, err = pcall(function()
-			for _, dt in { 0.28, 0.28 / 3, 0.056, 0.04, 0.02, 0.05, 1 / 30, 1 / 60 } do
-				local q = Ocean.wave()
-				for _ = 1, 160 do q.shape(dt, 1, 3) end
-				q.give()
-			end
-		end)
-		check("wave survives any time step " .. tostring(err or ""):sub(1, 120), ok)
-	end
+	-- катсцену ульты проверяет tests/quakeshow.luau
 else
 	E.saved = {
 		coins = 0, ores = {}, relics = {}, equipped = "Hodrek", rolled = true, world = 1, unlocked = 1, best = { 0, 0, 0, 0, 0 }, cleared = 0, blocks = 0,

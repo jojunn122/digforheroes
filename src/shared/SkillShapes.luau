@@ -536,10 +536,10 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		for k = 1, n do
 			for _, x in { -1, 1 } do
 				local at = c + side * x * W * (1 - (k - 0.5) / n)
-				table.insert(out, { a = at - f * radius * 0.7, b = at + f * radius * 0.7, r = W / n * 0.75, t = S.TsuSweep + (S.TsuHit - S.TsuSweep) * (k - 1) / n, m = 1 / sum, sweep = k, side = x, d = f, sink = true })
+				table.insert(out, { a = at - f * radius * 0.7, b = at + f * radius * 0.7, r = W / n * 0.75, t = S.TsuSweep + (S.TsuHit - S.TsuSweep) * (k - 1) / n, m = 1 / sum, sweep = k, side = x, d = f, sink = true, high = o.high })
 			end
 		end
-		table.insert(out, { a = c, r = radius, t = S.TsuHit, m = crash / sum, crash = true, d = f, W = W, sink = true })
+		table.insert(out, { a = c, r = radius, t = S.TsuHit, m = crash / sum, crash = true, d = f, W = W, sink = true, high = o.high })
 	elseif kind == "toll" then
 		-- Azure Slash: полумесяц летит точно в прицел, там один большой взрыв. В шахте достаёт дальше руки (sk.far)
 		local d = target - origin
@@ -971,29 +971,11 @@ end
 -- DEEPQUAKE: три удара ногой. StompAt: когда бьёт каждый, StompRings и RingGap: сколько раз и как часто ещё бьёт кольцо, которое расходится от ноги
 S.StompAt = { 0, 0.62, 1.42 } -- владелец просил быстрее (2026-12-24): от нажатия до последнего удара 2.4 с вместо 3.4
 S.StompRings, S.RingGap = 2, 0.14
--- TWIN LEVIATHANS: одна сцена без склеек. Была 11.5 с, владелец попросил короче (2026-12-25). Вся сцена 9 с
-S.TsuIn, S.TsuOut = 0.2, 0.9 -- тяжёлый вдох, выдох паром из носа
+-- TWIN LEVIATHANS в мире, секунды после замаха. Катсцена идёт по своим часам (src/quake)
 S.TsuBrace = 1.55 -- свёл кулаки, в них копится сила
 S.TsuPunch = 2.4 -- развёл руки со всей силы: удар влево и вправо
 S.TsuRise = 2.5 -- с двух сторон плавно встают волны. Сразу за ударом: пустой паузы нет
 S.TsuSweep, S.TsuHit = 4.65, 5.7 -- волны дошли до края удара, волны столкнулись
--- какую часть пути прошли волны через t секунд после TsuRise: трогаются еле-еле и плавно разгоняются до самого удара
-function S.tsuGo(t)
-	return math.clamp(t / (S.TsuHit - S.TsuRise), 0, 1) ^ 2.4
-end
-S.TsuTurn, S.TsuStaff = 1, 1.62 -- после столкновения: выдернул бисенто и повернулся спиной к взрыву, ударил пятой древка в камень
--- ОСТРОВ КАЧАЕТСЯ: чем ближе волны, тем сильнее, после взрыва успокаивается. T: секунды после замаха. Наклон вбок и вперёд в радианах, его ловят и камни, и тело героя, и камера
-function S.tsuSway(T)
-	local u = T - S.TsuRise
-	if u <= 0 then
-		return 0, 0
-	end
-	local hit = T - S.TsuHit
-	local q = math.clamp(u / (S.TsuHit - S.TsuRise), 0, 1)
-	local k = 0.075 * q * q * (3 - 2 * q) + (hit > 0 and 0.05 * math.exp(-hit * 1.3) * (1 - math.exp(-hit * 9)) or 0)
-	k *= hit > 0 and math.exp(-hit * 0.8) or 1
-	return k * math.sin(u * 2.7), k * 0.6 * math.sin(u * 2.1 + 1)
-end
 -- когда случается последний удар долгого скилла (секунды после замаха): до этого герой стоит и неуязвим
 S.Finale = { forge = 0, moonfall = S.MoonHit, tremor = S.StompAt[3], tsunami = S.TsuHit, reckon = S.RageHit + S.RageGap * 2 }
 S.Hover = 6.5 -- на какой высоте висит Rukko в Three Suns

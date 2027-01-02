@@ -6,7 +6,7 @@ local WaveSpray = {}
 WaveSpray.__index = WaveSpray
 local V, RGB = Vector3.new, Color3.fromRGB
 local WATER = ColorSequence.new(RGB(240, 250, 255), RGB(186, 216, 226))
-local FOOT = 17
+local FOOT0 = 17
 local UP = Enum.ParticleOrientation.FacingCameraWorldUp
 
 local function sheet(parent: Instance, props: { [string]: any }): ParticleEmitter
@@ -17,6 +17,7 @@ end
 WaveSpray.sheet = sheet
 function WaveSpray.new(view: any, side: number, budget: number, stage: Instance)
 	local anchor = Fx.anchor(stage, view.frame)
+	local FOOT, BODY = math.max(4, math.floor(FOOT0 * Fx.few)), math.max(6, math.floor(10 * Fx.few) ) * 2
 	local self: any = { view = view, anchor = anchor, foot = {}, budget = budget, rng = Random.new(20 + side), heave = 0 }
 	local back = -side -- world direction the wind drags the spray, against the run
 	local function add(list: any, rate: number, e: ParticleEmitter) table.insert(list, { e = e, rate = rate }) end
@@ -32,14 +33,14 @@ function WaveSpray.new(view: any, side: number, budget: number, stage: Instance)
 	end
 	-- the body itself bursts: sheets and clouds torn out of the crown and the back while the solid wave dissolves
 	self.burst = {}
-	for i = 1, 20 do
+	for i = 1, BODY do
 		local a = Instance.new("Attachment")
 		a.Parent = anchor
 		local em = {}
 		add(em, 2.8, sheet(a, { Name = "Tear", Color = WATER, Size = Fx.seq(0, 44, 0.3, 108, 1, 140), Transparency = Fx.seq(0, 0.12, 0.55, 0.32, 1, 0.8), Lifetime = NumberRange.new(0.9, 1.5), Speed = NumberRange.new(24, 66), SpreadAngle = Vector2.new(32, 32), Acceleration = V(0, -58, 0), ZOffset = 8 }))
 		add(em, 4.2, Fx.emitter(a, { Name = "Cloud", Color = WATER, LightInfluence = 0.85, Size = Fx.seq(0, 40, 0.4, 92, 1, 138), Transparency = Fx.seq(0, 0.7, 0.12, 0.15, 0.55, 0.45, 1, 1), Lifetime = NumberRange.new(1.1, 2.0), Speed = NumberRange.new(14, 52), SpreadAngle = Vector2.new(80, 80), Drag = 1.1, Acceleration = V(0, -30, 0) }, true))
 		add(em, 60, Fx.emitter(a, { Name = "Fall", Color = WATER, LightInfluence = 0.7, Size = Fx.seq(0, 3.2, 1, 0.8), Transparency = Fx.seq(0, 0, 0.8, 0.25, 1, 1), Lifetime = NumberRange.new(1.2, 2.4), Speed = NumberRange.new(30, 95), SpreadAngle = Vector2.new(70, 70), Drag = 0.25, Acceleration = V(0, -115, 0), Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = Fx.seq(0, 1, 1, 0.2) }))
-		self.burst[i] = { a = a, em = em, crown = i <= 10, at = 1.3 + ((i - 1) % 10) / 9 * 7.4 }
+		self.burst[i] = { a = a, em = em, crown = i <= BODY / 2, at = 1.3 + ((i - 1) % (BODY / 2)) / (BODY / 2 - 1) * 7.4 }
 	end
 	return setmetatable(self, WaveSpray)
 end
@@ -56,13 +57,13 @@ function WaveSpray.update(self: any, t: number)
 	for _, s in self.foot do
 		-- surf beats unevenly: every spot breathes on its own rhythm
 		local beat = 0.45 + 0.9 * math.max(0, math.sin(t * 3.1 + s.jitter)) + 0.4 * math.noise(t * 1.7, s.at, 3)
-		s.a.CFrame = CFrame.new(pick(v.foot, s.at) + V(0, 25 + 3 * math.sin(t * 4 + s.jitter), 0)) * CFrame.Angles(0, 0, math.rad(-26))
-		s.high.CFrame = s.a.CFrame + V(0, 24, 0)
+		s.a.CFrame = CFrame.new((pick(v.foot, s.at) + V(0, 25 + 3 * math.sin(t * 4 + s.jitter), 0)) * v.K) * CFrame.Angles(0, 0, math.rad(-26))
+		s.high.CFrame = s.a.CFrame + V(0, 24 * v.K, 0)
 		for _, d in s.em do Fx.rate(d, d.rate * foot * b * math.max(beat, 0.15)) end
 	end
 	local tear = Fx.fade(t, 13.45, 13.7) * (1 - Fx.fade(t, 14.5, 14.95))
 	for _, s in self.burst do
-		s.a.CFrame = CFrame.new(pick(if s.crown then v.crown else v.back, s.at)) * CFrame.Angles(0, 0, math.rad(18))
+		s.a.CFrame = CFrame.new(pick(if s.crown then v.crown else v.back, s.at) * v.K) * CFrame.Angles(0, 0, math.rad(18))
 		for _, d in s.em do Fx.rate(d, d.rate * tear * b) end
 	end
 end

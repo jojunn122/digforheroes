@@ -17,6 +17,7 @@ WaveFlow.Rate = 30
 local WHITE = { F.Left, F.Right, F.Top }
 
 function WaveFlow.new(model: Instance, turn: number)
+	local K = require(script.Parent.Fx).K
 	local sections = {}
 	for _, p in model:GetChildren() do
 		if p:IsA("MeshPart") and p.Name:find("Skin") then
@@ -24,20 +25,21 @@ function WaveFlow.new(model: Instance, turn: number)
 			for i, l in WaveFlow.Layers do
 				local t = Instance.new("Texture")
 				t.Name, t.Face, t.Texture, t.ZIndex = "Flow", l[1], Assets:GetAttribute(l[2]) or "", i
-				t.StudsPerTileU, t.StudsPerTileV, t.Color3 = l[3], l[4], Color3.fromRGB(226, 246, 250)
+				t.StudsPerTileU, t.StudsPerTileV, t.Color3 = l[3] * K, l[4] * K, Color3.fromRGB(226, 246, 250)
 				s.flow[i] = { t = t, l = l, phase = i * 37 }
 			end
 			for i, face in WHITE do -- extra torn foam that floods the surface when the waves hit
 				local t = Instance.new("Texture")
-				t.Name, t.Face, t.Texture, t.ZIndex, t.StudsPerTileU, t.StudsPerTileV = "White", face, Assets:GetAttribute("Flow") or "", 20 + i, 58, 88
+				t.Name, t.Face, t.Texture, t.ZIndex, t.StudsPerTileU, t.StudsPerTileV = "White", face, Assets:GetAttribute("Flow") or "", 20 + i, 58 * K, 88 * K
 				s.white[i] = { t = t, phase = i * 19 }
 			end
 			table.insert(sections, s)
 		end
 	end
-	return setmetatable({ sections = sections, turn = turn / 2 }, WaveFlow)
+	return setmetatable({ K = K, sections = sections, turn = turn / 2 }, WaveFlow)
 end
 function WaveFlow.update(self: any, t: number, strength: number, foam: number, gone: number)
+	local K = self.K
 	local flowOn, whiteOn = strength > 0.01, foam > 0 and gone < 1
 	local slot = math.floor(t * WaveFlow.Rate + self.turn)
 	if slot == self.slot then return end
@@ -52,13 +54,13 @@ function WaveFlow.update(self: any, t: number, strength: number, foam: number, g
 				local l = d.l
 				local run, sway = d.phase + t * l[6], d.phase + 9 * math.sin(t * 0.7 + d.phase)
 				d.t.Transparency = 1 - (1 - l[7]) * strength
-				if l[5] == "V" then d.t.OffsetStudsV, d.t.OffsetStudsU = run % l[4], sway else d.t.OffsetStudsU, d.t.OffsetStudsV = run % l[3], sway end
+				if l[5] == "V" then d.t.OffsetStudsV, d.t.OffsetStudsU = run % l[4] * K, sway * K else d.t.OffsetStudsU, d.t.OffsetStudsV = run % l[3] * K, sway * K end
 			end
 		end
 		if whiteOn then
 			for _, d in s.white do
 				d.t.Transparency = 1 - 0.95 * foam * (1 - gone)
-				d.t.OffsetStudsU, d.t.OffsetStudsV = (t * 21 + d.phase) % 58, (t * 170 + d.phase) % 88
+				d.t.OffsetStudsU, d.t.OffsetStudsV = (t * 21 + d.phase) % 58 * K, (t * 170 + d.phase) % 88 * K
 			end
 		end
 	end

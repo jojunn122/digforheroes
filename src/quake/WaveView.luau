@@ -1,6 +1,7 @@
 --!strict
 -- Applies WaveRig poses to an imported wave model and reports where its foot and lip are. Blender (x, y, z) is Roblox (x, z, -y) here.
 local WaveRig = require(script.Parent.WaveRig)
+local Fx = require(script.Parent.Fx)
 local WaveFlow = require(script.Parent.WaveFlow)
 local WaveView = {}
 WaveView.__index = WaveView
@@ -8,6 +9,9 @@ local NCOL, NJ, SEA = 9, 7, -9
 
 -- side: -1 = wave coming from -X, 1 = wave coming from +X
 function WaveView.new(model: Model, origin: CFrame, side: number, phase: number)
+	local K = Fx.K
+	if K ~= 1 then model:ScaleTo(K) end
+	local first = ((script.Parent.Assets:FindFirstChild(if side < 0 then "WaveA" else "WaveB") :: any).RootPart.Root) :: Bone -- кости в полный размер
 	local rootPart = model:FindFirstChild("RootPart") :: BasePart
 	local root = rootPart:FindFirstChild("Root") :: Bone
 	local bones, rest, toe, water, crest, solid = {}, {}, {}, {}, {}, {}
@@ -15,7 +19,9 @@ function WaveView.new(model: Model, origin: CFrame, side: number, phase: number)
 		bones[c], rest[c] = {}, {}
 		for j = 1, NJ do
 			local b = root:FindFirstChild(`C{c - 1}_J{j - 1}`) :: Bone
-			local p = b.Position
+			local at = (first:FindFirstChild(b.Name) :: Bone).CFrame
+			if K ~= 1 then b.CFrame = CFrame.new(at.Position * K) * at.Rotation end
+			local p = at.Position
 			bones[c][j] = b
 			rest[c][j] = Vector3.new(p.X, -p.Z, p.Y)
 		end
@@ -39,21 +45,29 @@ function WaveView.new(model: Model, origin: CFrame, side: number, phase: number)
 		shell[c] = {}
 		for j = 1, NJ do shell[c][j] = skinBones:FindFirstChild(`{tag}_C{c - 1}_J{j - 1}`) :: Bone end
 	end
+	if K ~= 1 then
+		local full = {}
+		for c = 1, NCOL do full[c] = {}; for j = 1, NJ do full[c][j] = shell[c][j].CFrame end end
+		skin:ScaleTo(K)
+		for c = 1, NCOL do for j = 1, NJ do shell[c][j].CFrame = CFrame.new(full[c][j].Position * K) * full[c][j].Rotation end end
+	end
 	skin.Parent = model.Parent
-	return setmetatable({ skinPart = skinRoot, shell = shell, part = rootPart, fix = root.CFrame:Inverse(), bones = bones, rest = rest, toe = toe, water = water, flow = WaveFlow.new(skin, if side > 0 then 1 else 0), origin = origin, side = side, phase = phase, foot = {}, lip = {}, tip = {}, crown = {}, back = {}, frame = origin }, WaveView)
+	return setmetatable({ K = K, skinPart = skinRoot, shell = shell, part = rootPart, fix = root.CFrame:Inverse(), bones = bones, rest = rest, toe = toe, water = water, flow = WaveFlow.new(skin, if side > 0 then 1 else 0), origin = origin, side = side, phase = phase, foot = {}, lip = {}, tip = {}, crown = {}, back = {}, frame = origin }, WaveView)
 end
 
 function WaveView.update(self: any, t: number)
-	local D = WaveRig.distance(t)
+	local K = self.K
+	local D = if self.distance then self.distance(t) else WaveRig.distance(t)
+	self.D = D
 	local pos, ang = WaveRig.pose(self.rest, t, self.phase, D)
-	local frame = self.origin * CFrame.new(self.side * D, SEA, -WaveRig.curve(WaveRig.Shift, t)) * CFrame.Angles(0, if self.side > 0 then math.pi else 0, 0)
+	local frame = self.origin * CFrame.new(self.side * D * K, SEA * K, -(self.shift or WaveRig.curve(WaveRig.Shift, t)) * K) * CFrame.Angles(0, if self.side > 0 then math.pi else 0, 0)
 	self.part.CFrame = frame * self.fix
 	self.skinPart.CFrame = self.part.CFrame
 	self.frame = frame
 	for c = 1, NCOL do
 		for j = 1, NJ do
 			local d = pos[c][j] - self.rest[c][j]
-			local move = CFrame.new(d.X, d.Z, -d.Y) * CFrame.Angles(0, 0, -ang[c][j])
+			local move = CFrame.new(d.X * K, d.Z * K, -d.Y * K) * CFrame.Angles(0, 0, -ang[c][j])
 			self.bones[c][j].Transform = move
 			self.shell[c][j].Transform = move
 		end

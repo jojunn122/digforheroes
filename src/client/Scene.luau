@@ -239,6 +239,7 @@ return function(Fx, part)
 	end
 	function Scene.skip()
 		if now and now.t > 0.25 then
+			Scene.skipAt = os.clock() -- когда сцену пропустили: удар в мире подхватывает её (Leviathan)
 			Scene.stop()
 		end
 	end

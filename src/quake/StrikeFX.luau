@@ -27,9 +27,10 @@ end
 local CRACK = 0.33 -- scale of the fracture meshes
 
 function StrikeFX.new(stage: Instance, origin: CFrame, E: any, budget: number)
+	local K = Fx.K
 	local f = Instance.new("Folder")
 	f.Name, f.Parent = "StrikeFX", stage
-	local self = { E = E, origin = origin, hands = {}, prev = -1, rng = Random.new(11), nextArc = 0, budget = budget }
+	local self = { K = K, E = E, origin = origin, hands = {}, prev = -1, rng = Random.new(11), nextArc = 0, budget = budget }
 	for _, s in { "Right", "Left" } do
 		local sg = if s == "Right" then 1 else -1
 		local a = Fx.anchor(f, origin)
@@ -74,7 +75,7 @@ function StrikeFX.new(stage: Instance, origin: CFrame, E: any, budget: number)
 	-- thin flare that joins both fists on contact
 	local fa = Fx.anchor(f, origin)
 	local p0, p1 = Instance.new("Attachment"), Instance.new("Attachment")
-	p0.Position, p1.Position, p0.Parent, p1.Parent = V(-46, 3.6, 0), V(46, 3.6, 0), fa, fa
+	p0.Position, p1.Position, p0.Parent, p1.Parent = V(-46, 3.6, 0) * K, V(46, 3.6, 0) * K, fa, fa
 	local flare = Instance.new("Beam")
 	flare.Attachment0, flare.Attachment1, flare.FaceCamera, flare.LightEmission, flare.LightInfluence, flare.Color, flare.Enabled = p0, p1, true, 1, 0, ColorSequence.new(CYAN, CYAN), false
 	flare.Transparency, flare.Parent = Fx.seq(0, 1, 0.42, 0.1, 0.5, 0, 0.58, 0.1, 1, 1), fa
@@ -84,7 +85,7 @@ function StrikeFX.new(stage: Instance, origin: CFrame, E: any, budget: number)
 	for i = 1, math.floor(54 * budget) do
 		local w = Instance.new("WedgePart")
 		w.Material, w.Color, w.Anchored, w.CanCollide, w.CanQuery, w.CastShadow, w.Transparency = Enum.Material.Neon, if i % 3 == 0 then WHITE else CYAN, true, false, false, false, 1
-		w.Size = V(0.06, self.rng:NextNumber(0.25, 1.1), self.rng:NextNumber(0.2, 0.7)); w.Parent = f
+		w.Size = V(0.06, self.rng:NextNumber(0.25, 1.1), self.rng:NextNumber(0.2, 0.7)) * K; w.Parent = f
 		local dir = self.rng:NextUnitVector() * V(1, 0.8, 0.8)
 		self.shards[i] = { p = w, side = if i % 2 == 0 then 1 else -1, v = dir.Unit * self.rng:NextNumber(9, 46), spin = self.rng:NextUnitVector() * self.rng:NextNumber(3, 13), life = self.rng:NextNumber(0.7, 2.1) }
 	end
@@ -92,7 +93,7 @@ function StrikeFX.new(stage: Instance, origin: CFrame, E: any, budget: number)
 end
 
 function StrikeFX.update(self: any, t: number, hands: { [string]: CFrame }, post: any)
-	local E = self.E
+	local E, K = self.E, self.K
 	local hit = E.DualImpact
 	local a = t - hit
 	local grow = Fx.fade(t, E.ChargeStart, E.ChargeStart + 0.7)
@@ -111,10 +112,10 @@ function StrikeFX.update(self: any, t: number, hands: { [string]: CFrame }, post
 		local swell = math.exp(-age * 6.5) * (1 - math.exp(-age * 70))
 		local gone = Fx.fade(a, 0, 0.16)
 		local vis = grow * (1 - gone)
-		local base = (0.30 + 0.92 * charge ^ 0.75) * grow
+		local base = (0.30 + 0.92 * charge ^ 0.75) * grow * K
 		local r = base * (0.88 + 0.40 * swell + 0.02 * math.sin(t * 31 + h.side)) * (1 + 1.9 * gone)
 		local other = hands[if s == "Right" then "Left" else "Right"].Position
-		at += (at - other).Unit * 0.30 * grow * (1 - gone) -- keep the two spheres readable on crossed arms
+		at += (at - other).Unit * 0.30 * K * grow * (1 - gone) -- keep the two spheres readable on crossed arms
 		h.anchor.CFrame = CFrame.new(at)
 		local live = vis > 0.01
 		local c = CFrame.new(at)
@@ -152,14 +153,14 @@ function StrikeFX.update(self: any, t: number, hands: { [string]: CFrame }, post
 				local on = arcs and swell > 0.3 and self.rng:NextNumber() < 0.35 + 0.4 * charge -- sparks jump on the beat
 				if on then
 					local dir = (self.rng:NextUnitVector() + V(h.side * 0.35, 0.1, -0.15)).Unit
-					local len = self.rng:NextNumber(1.4, 2.4 + 3.2 * charge)
+					local len = K * self.rng:NextNumber(1.4, 2.4 + 3.2 * charge)
 					for k, pt in arc.pts do pt.Position = dir * (r * 0.9 + len * (k - 1) / 5) + (if k > 1 then self.rng:NextUnitVector() * len * 0.13 else Vector3.zero) end
 				end
 				for _, b in arc.beams do b.Enabled = on end
 			end
 		end
 		-- broken air: three growth stages on two tilted layers, outer branches die first
-		local fist = self.origin * V(h.side * 3.95, 0, 0) + V(0, (self.origin:Inverse() * at).Y, 0)
+		local fist = self.origin * V(h.side * 3.95 * K, 0, 0) + V(0, (self.origin:Inverse() * at).Y, 0)
 		if a < 0 then h.fist = nil elseif not h.fist then h.fist = fist end
 		local c0 = CFrame.new(h.fist or fist) * CFrame.Angles(0, h.side * 0.92, 0) -- inner branches run away behind the caster, outer ones come at the camera
 		for g, d in h.cracks do
@@ -168,31 +169,31 @@ function StrikeFX.update(self: any, t: number, hands: { [string]: CFrame }, post
 			local out = Fx.fade(a, 1.25 - g * 0.14, 2.05 - g * 0.18)
 			local flick = if a > 0.5 then 0.12 * math.noise(t * 22, g, h.side) else 0
 			if a < 0 or open <= 0 or out >= 1 then d.p.Transparency = 1 else
-				local k = CRACK * (0.45 + 0.55 * open) * (1 + 0.035 * a)
+				local k = K * CRACK * (0.45 + 0.55 * open) * (1 + 0.035 * a)
 				d.p.Size, d.p.CFrame = d.size * k, c0 * CFrame.new(d.home * k) * Fx.Flip
 				d.p.Transparency = math.clamp(out + flick + 0.22 * Fx.fade(a, 0.12, 0.5), 0, 1)
 				d.p.Color = WHITE:Lerp(CYAN, Fx.fade(a, 0.1, 0.8)):Lerp(BLUE, out)
 			end
 		end
-		local gk = CRACK * (0.6 + 0.4 * Fx.fade(a, 0, 0.1))
+		local gk = K * CRACK * (0.6 + 0.4 * Fx.fade(a, 0, 0.1))
 		h.glass.p.Transparency = if a < 0 or a > 1.6 then 1 else 0.35 + 0.65 * Fx.fade(a, 0.3, 1.6)
 		if a >= 0 and a <= 1.6 then h.glass.p.Size, h.glass.p.CFrame = h.glass.size * gk, c0 * CFrame.new(h.glass.home * gk) * Fx.Flip end
 		-- pressure disc facing the camera
-		local rr = 0.02 + 0.24 * (1 - math.exp(-math.max(a, 0) * 7))
+		local rr = K * 0.02 + K * 0.24 * (1 - math.exp(-math.max(a, 0) * 7))
 		h.ring.p.Transparency = if a < 0 or a > 0.75 then 1 else 0.55 + 0.45 * Fx.fade(a, 0.04, 0.42)
 		if a >= 0 and a <= 0.75 then h.ring.p.Size, h.ring.p.CFrame = h.ring.size * rr, CFrame.new(h.fist or fist) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.new(h.ring.home * rr) * Fx.Flip end
 		local fl = if a < 0 or a > 0.15 then 0 else 1 - a / 0.15
 		h.flash.Transparency = if fl <= 0 then 1 else 1 - fl * 0.95
-		if fl > 0 then h.flash.Size = Vector3.one * (1.5 + 2.4 * (1 - fl) ^ 0.5); h.flash.CFrame = CFrame.new(h.fist or fist) end
+		if fl > 0 then h.flash.Size = Vector3.one * K * (1.5 + 2.4 * (1 - fl) ^ 0.5); h.flash.CFrame = CFrame.new(h.fist or fist) end
 	end
 	if arcs then self.nextArc = t + 0.055 end
 	local f = if a < 0 then 0 else math.exp(-a * 11)
 	self.flare.Enabled = f > 0.03
-	self.flare.Width0, self.flare.Width1 = 1.1 * f, 1.1 * f
+	self.flare.Width0, self.flare.Width1 = 1.1 * f * K, 1.1 * f * K
 	for _, d in self.shards do
 		if a < 0 or a > d.life then d.p.Transparency = 1 else
 			local far = (1 - math.exp(-a * 2.4)) / 2.4
-			d.p.CFrame = self.origin * CFrame.new(V(d.side * 3.9, 3.6, 0) + d.v * far + V(0, -3 * a * a, 0)) * CFrame.Angles(d.spin.X * a, d.spin.Y * a, d.spin.Z * a)
+			d.p.CFrame = self.origin * CFrame.new((V(d.side * 3.9, 3.6, 0) + d.v * far + V(0, -3 * a * a, 0)) * K) * CFrame.Angles(d.spin.X * a, d.spin.Y * a, d.spin.Z * a)
 			d.p.Transparency = (a / d.life) ^ 2
 		end
 	end

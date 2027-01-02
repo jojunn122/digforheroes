@@ -2,6 +2,13 @@
 -- Small helpers shared by the effect modules.
 local Assets = script.Parent.Assets
 local Fx = {}
+-- K: во сколько раз уменьшена сцена, пока строятся её части (client/Billow: те же волны на делянке). few: какая доля источников брызг
+Fx.K, Fx.few = 1, 1
+local function scaled(s: NumberSequence, k: number): NumberSequence
+	local out = {}
+	for _, p in s.Keypoints do table.insert(out, NumberSequenceKeypoint.new(p.Time, p.Value * k, p.Envelope * k)) end
+	return NumberSequence.new(out)
+end
 Fx.Spark = "rbxasset://textures/particles/sparkles_main.dds"
 function Fx.id(name: string): string return Assets:GetAttribute(name) or "" end
 function Fx.seq(...: number): NumberSequence
@@ -18,6 +25,11 @@ function Fx.emitter(parent: Instance, props: { [string]: any }, smoke: boolean?)
 	e.Rate = 0
 	if smoke then Fx.smoke(e) else e.Texture = Fx.Spark end
 	for k, v in props do (e :: any)[k] = v end
+	local K = Fx.K
+	if K ~= 1 then
+		e.Size, e.Acceleration, e.ZOffset = scaled(e.Size, K), e.Acceleration * K, e.ZOffset * K
+		e.Speed = NumberRange.new(e.Speed.Min * K, e.Speed.Max * K)
+	end
 	e.Parent = parent
 	return e
 end

@@ -117,9 +117,11 @@ B.HeroSkills = {
 		-- Время в SkillShapes.Split
 		{ radius = 4.5, wide = 14, punch = 7, far = 220, hitM = 3, fallM = 24, pin = 0.9, cap = 0.24, mult = 24, cd = 14 }, -- World Splitter
 		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз
-		{ radius = 16, wide = 1.75, lastM = 2.2, cap = 0.47, mult = 30, cd = 24 }, -- Deepquake
+		-- mine, dig: в шахте уже и слабее втрое, владелец: «R ломает очень сильно блоки» (2027-01-02). По мобам прежний
+		{ radius = 16, wide = 1.75, lastM = 2.2, cap = 0.47, mult = 30, cd = 24, mine = 0.7, dig = 0.35 }, -- Deepquake
 		-- radius: место, где сошлись волны, len: как далеко от себя, side: откуда идёт каждая волна, n: сколько раз бьёт по пути, punchM, crashM: доли ударов по воздуху и столкновения
-		{ radius = 20, len = 22, side = 27, n = 6, punchM = 2, crashM = 12, cap = 0.75, mult = 34, cd = 70 }, -- Twin Leviathans
+		-- mine, dig: в шахте намного шире и сильнее (владелец, 2027-01-02: «разрушение, как для ульты, намного больше»). По мобам прежняя
+		{ radius = 20, len = 22, side = 27, n = 6, punchM = 2, crashM = 12, cap = 0.75, mult = 34, cd = 70, mine = 1.9, deep = 10, dig = 4 }, -- Twin Leviathans
 	},
 }
 -- ПОЖАР (Falling Bonfire): max = сколько пожаров одного игрока горит сразу (старый гаснет),
@@ -283,13 +285,15 @@ B.Fury = { time = 45, power = 10, dig = 0.16, wide = 1.45, wideDig = 1.15, far =
 function B.fury(fight)
 	return B.Fury.power * (fight and 1 or B.Fury.dig)
 end
--- скилл в шахте: самый огромный удар там скромнее, чем в бою
+-- скилл в шахте: размах там свой (mine), бой его не чувствует. dig у скилла: во сколько раз сильнее или слабее он бьёт по породе (digDamage)
 function B.mining(sk)
 	if not sk.mine then
 		return sk
 	end
 	local o = table.clone(sk)
 	o.radius *= sk.mine
+	o.side = o.side and o.side * sk.mine -- волны Twin Leviathans встают дальше
+	o.high = sk.deep -- яма шире, но не глубже стольких стадов: иначе ульта пробивала бы мир насквозь
 	return o
 end
 -- скилл в ярости: та же запись, но крупнее
@@ -324,7 +328,8 @@ function B.bite(dmg, max)
 	return math.max(dmg, max / B.Bite)
 end
 function B.digDamage(id, entry, i, world)
-	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.rank(id, entry)]) * digStars(entry)
+	local sk = Heroes.ById[id].skills[i]
+	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.rank(id, entry)]) * digStars(entry) * (sk and sk.dig or 1)
 end
 
 function B.maxHp(id, entry, world)
