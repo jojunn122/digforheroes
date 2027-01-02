@@ -70,7 +70,7 @@ def web(tag, seed, spokes):
             row.append(V(math.cos(ang) * r, math.sin(ang) * r, 0))
         arms.append((row, last))
     ring = lambda p: 1 if math.hypot(p[0], p[1]) < 3.4 else 2 if math.hypot(p[0], p[1]) < 7 else 3
-    wide = lambda p, k: k * (.19 * (1 - min(1, math.hypot(p[0], p[1]) / 11)) ** 1.3 + .026)
+    wide = lambda p, k: k * (.075 * (1 - min(1, math.hypot(p[0], p[1]) / 11)) ** 1.2 + .019)  # тонкие, как в стекле: толстые владелец принимал за молнии
 
     def crack(name, pts, k, end=True):
         pts = [bend(p) for p in pts]
@@ -107,8 +107,31 @@ def web(tag, seed, spokes):
     return panes
 
 
-def pane(name, poly, k=.93, thick=.05):
+def pane(name, poly, k=.96, thick=.05):
     c = sum(poly) / len(poly)
+    # БЛИК: косые полосы света поперёк куска, как на настоящем стекле. Все блики одной формой, на телефоне это одна деталь
+    flat = [V(p[0], p[1], 0) for p in poly]
+    far = [float(np.dot(p - V(c[0], c[1], 0), unit(V(1, -.55, 0)))) for p in flat]
+    for u, w in ((.30, .10), (.47, .035)):
+        lo = min(far) + (max(far) - min(far)) * u; band = flat
+        for s_, lim in ((1, lo), (-1, -(lo + (max(far) - min(far)) * w))):  # режем кусок двумя косыми линиями
+            d = lambda p: s_ * float(np.dot(p - V(c[0], c[1], 0), unit(V(1, -.55, 0)))) - lim
+            cut = []
+            for a, b in zip(band, band[1:] + band[:1]):
+                da, db = d(a), d(b)
+                if da >= 0:
+                    cut.append(a)
+                if da * db < 0:
+                    cut.append(a + (b - a) * da / (da - db))
+            band = cut
+        if len(band) >= 3:
+            mid = sum(band) / len(band)
+            band = [bend(mid + (p - mid) * .9) + V(0, 0, .09) for p in band]
+            for a, b in zip(band[1:], band[2:]):
+                t = (band[0], a, b)
+                if np.cross(a - band[0], b - band[0])[2] < 0:
+                    t = t[::-1]
+                add("qglint", [tuple((*map(float, q), 1.0) for q in t), tuple((*map(float, q - V(0, 0, .2)), 1.0) for q in t[::-1])])
     top = [bend(c + (p - c) * k) for p in poly]; m = bend(c)
     up = V(0, 0, thick)
     out = []
@@ -124,7 +147,7 @@ def pane(name, poly, k=.93, thick=.05):
 
 PA = web("A", 5, 12)
 PA = sorted(PA, key=lambda p: np.linalg.norm(sum(p) / len(p)))
-PANES = PA[::2][:20]
+PANES = PA[:36]
 for i, p in enumerate(PANES):
     pane(f"qpane{i + 1}", p)
 
@@ -210,8 +233,8 @@ def sphere(name, seed, n, lose, fat):  # сеть трещин по всей с�
             add(name, strip(pts, w, lambda i, z=pts: z[i], .35), bars(pts, w, 3, .35))
 
 
-sphere("qnet1", 7, 44, .12, .095)
-sphere("qnet2", 19, 64, .30, .065)
+sphere("qnet1", 7, 44, .12, .055)
+sphere("qnet2", 19, 64, .30, .04)
 
 
 def shells():  # куски оболочки: треть сферы, игра ставит её трижды

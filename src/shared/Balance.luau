@@ -108,7 +108,7 @@ B.HeroSkills = {
 	Hodrek = {
 		-- radius: сфера в полёте, punch: удар кулаком по воздуху, boom: взрыв, firstM, boomM, waveM: доли удара, взрыва и трёх волн против одного куска пути, far: докуда достаёт прицел
 		-- Время и сила волн в SkillShapes.Seis
-		{ radius = 4.5, punch = 5, boom = 13, firstM = 3, boomM = 8, waveM = 3, far = 300, cap = 0.6, mult = 11, cd = 7 }, -- Seismic Devastation
+		{ radius = 5.5, punch = 5, boom = 16, firstM = 3, boomM = 8, waveM = 3, far = 300, cap = 0.6, mult = 11, cd = 7 }, -- Seismic Devastation
 		-- radius: торнадо вокруг себя (идёт за героем), n: сколько ровных ударов (шаг S.MaelGap), pull: на сколько студов тянет мелкого моба за удар, bloom: радиус последнего удара долей radius
 		{ radius = 10, n = 12, pull = 2.2, bloom = 1.4, lastM = 4, cap = 0.45, mult = 12, cd = 14 }, -- Maelstrom Crown
 		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз

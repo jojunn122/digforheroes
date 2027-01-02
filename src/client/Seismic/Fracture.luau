@@ -7,7 +7,7 @@ return function(Fx, Config, env)
 	local LOW = Fx.kit.QUALITY < 1
 	local ss = Forms.ss
 	local rng = Random.new()
-	local PANES = 17
+	local PANES = 34
 	local RINGS = { { "qAa1", 0, 0 }, { "qAb1", 0.012, 0 }, { "qAa2", 0.02, 1 }, { "qAb2", 0.034, 1 }, { "qAa3", 0.045, 2 } } -- форма, когда вылетает, насколько тонкая
 
 	-- cf: середина, LookVector куда бьёт кулак. R: радиус. o: life, hold (сколько стоит, потом осыпается), push (куда несёт осколки), floor, quiet (без осколков), k: прозрачность
@@ -23,17 +23,18 @@ return function(Fx, Config, env)
 		end
 		local solid = Forms.solid("qpane1")
 		for i = 1, solid and PANES or 0 do
-			if not LOW or i % 2 == 1 then
+			if not LOW or i % 2 == 1 or i < 8 then
 				-- светлые, яркие и тёмные куски вперемешку: так видно, что это излом, а не сетка
 				local kind = i % 4
 				local h = bag:keep(Forms.take("qpane" .. i, kind == 0 and Config.DEEP or kind == 1 and Config.WHITE or Config.BLUE, kind == 1 and NEON or SMOOTH, 1))
 				local mid = Forms.mid("qpane" .. i) * R / 10
 				table.insert(panes, {
-					h = h, mid = mid, tr = kind == 0 and 0.58 or kind == 1 and 0.68 or 0.52, slip = V(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1.6, 0.8)) * R * 0.022,
+					h = h, mid = mid, tr = kind == 0 and 0.5 or kind == 1 and 0.72 or 0.46, slip = V(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1.6, 0.8)) * R * 0.022,
 					lean = ANG(rng:NextNumber(-0.16, 0.16), rng:NextNumber(-0.16, 0.16), 0), v = (mid.Magnitude > 0.1 and mid.Unit or V(0, 1, 0)) * rng:NextNumber(5, 16), w = rng:NextUnitVector() * rng:NextNumber(2, 7), far = mid.Magnitude / R, go = rng:NextNumber(0.25, 1),
 				})
 			end
 		end
+		local glint = solid and bag:keep(Forms.take("qglint", Config.WHITE, NEON, 1)) -- косые блики на стекле
 		local hold, life = o.hold or 0.3, o.life or 0.9
 		local push = at:VectorToObjectSpace(o.push or cf.LookVector * 40)
 		Forms.act(life, { { give = function()
@@ -47,6 +48,11 @@ return function(Fx, Config, env)
 				local jit = flash * 0.1
 				Forms.put(h, at * CF(rng:NextNumber(-jit, jit), rng:NextNumber(-jit, jit), 0), V(s, s, s))
 				Forms.fade(h, on <= 0 and 1 or ss(die - 0.16, die, t))
+			end
+			if glint then -- блик пробегает по стеклу и гаснет, когда оно посыпалось
+				local s = R / 10 * (1 + 0.02 * math.sin(t * 40))
+				Forms.put(glint, at * CF(math.sin(t * 31) * 0.06, 0, 0), V(s, s, s))
+				Forms.fade(glint, t < 0.07 and 1 or 1 - (0.42 + 0.3 * math.exp(-(t - 0.07) * 9)) * (1 - ss(hold - 0.03, hold + 0.1, t)))
 			end
 			for _, e in panes do
 				local on = math.clamp((t - 0.02 - 0.06 * e.far) / 0.06, 0, 1)

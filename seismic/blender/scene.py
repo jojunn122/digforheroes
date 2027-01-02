@@ -16,7 +16,7 @@ out = Path(sys.argv[1]).resolve()
 FPS, END = 240, 2400
 FORM, HIT, REL, BOOM = .72, 2.55, 3.46, 5.70
 PULSE = [dict(at=1.70, radius=100, speed=125, lift=4, tilt=(8, 15), gap=(.5, 1.5)), dict(at=2.65, radius=150, speed=145, lift=8, tilt=(15, 35), gap=(2, 5)), dict(at=3.50, radius=210, speed=175, lift=15, tilt=(25, 65), gap=(5, 12))]
-SIZE, FAR, ORB, BLAST = 1.7, 190, 4, 50
+SIZE, FAR, ORB, BLAST = 1.7, 190, 5.5, 64
 EPI = Vector((0, -FAR, 0))
 frame = lambda t: t * FPS + 1
 ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(max(0, min(1, (x - a) / (b - a))))
@@ -200,7 +200,7 @@ def build():
     goal = Vector((0, -FAR, 2.6))
 
     # ------------------------------------------------ 02 и 04 сфера: один и тот же шар у кулака и в полёте
-    R0 = 1.5 * SIZE
+    R0 = 2 * SIZE
     orb = bpy.data.objects.new("QuakeOrb", None); C[4].objects.link(orb)
     rows = [(t, *fist(t)) for t in np.arange(0, REL - .05, 1 / 60)]
     curve(orb, "location", rows, 3, "LINEAR")
@@ -304,6 +304,8 @@ def build():
         a = HIT + late
         curve(o, "scale", [(a, .01, .01, .01), (a + .07, Rw * 1.08, Rw * 1.08, Rw * 1.08), (a + .16, Rw, Rw, Rw), (4.5, Rw * 1.07, Rw * 1.07, Rw * 1.07)], 3)
         alpha(o, [(a, 1), (3.5 + .1 * (5 - i), 1), (4.0 + .1 * (5 - i), 0)]); seen_(o, a, 4.5)
+    o, _ = obj("qglint", "SpaceGlint", 3, PANE2); o.matrix_world = Matrix.Translation(hit_at) @ turn_  # блики на стекле
+    curve(o, "scale", [(HIT + .08, .01, .01, .01), (HIT + .14, Rw, Rw, Rw)], 3); alpha(o, [(HIT + .08, 1), (HIT + .5, .7), (3.45, .6), (3.6, 0)]); seen_(o, HIT + .08, 3.6)
     for i in range(len(F.PANES)):
         o, c = obj(f"qpane{i + 1}", f"SpacePane_{i + 1}", 3, PANE2 if i % 4 == 1 else PANE, mid=True)
         o.rotation_mode = "QUATERNION"

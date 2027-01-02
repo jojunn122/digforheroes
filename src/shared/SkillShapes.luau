@@ -845,7 +845,7 @@ do
 end
 S.Cell = require(script.Parent.Config).Cell -- сторона блока, нужна эффектам, где ходят настоящие блоки
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
-S.QuakeWind = { airbreak = 0.95, seismic = 0.6, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
+S.QuakeWind = { airbreak = 0.95, seismic = 0.85, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю, а в Skybreaker он топнул (от нажатия)
 -- SKYBREAKER: шар надулся на клинке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
 S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 52, 1.7
@@ -854,16 +854,16 @@ S.SkyAgain = 0.2 -- после взрыва: второй толчок по зе
 function S.orbAt(far, q)
 	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
 end
--- SEISMIC DEVASTATION. Замах 0.6 (QuakeWind), дальше от удара кулака: out сфера ушла, free герой свободен, speed летит, far дальше сама взрывается.
+-- SEISMIC DEVASTATION. Замах 0.85 (QuakeWind, был 0.6: владелец просил дольше), дальше от удара кулака: out сфера ушла, free герой свободен, speed летит, far дальше сама взрывается.
 -- pulses: три волны после взрыва. at: когда пошла, radius докуда, speed как быстро бежит, lift на сколько поднимает землю, tilt наклон плит в градусах, gap на сколько расходятся, m доля урона волн
 S.Seis = {
-	out = 0.08, free = 0.45, speed = 145, far = 300, orb = 4, -- orb: радиус сферы
+	out = 0.08, free = 0.45, speed = 145, far = 300, orb = 5.5, -- orb: радиус сферы
 	pulses = {
-		{ at = 0.45, radius = 100, speed = 125, lift = 4, tilt = { 8, 15 }, gap = { 0.5, 1.5 }, m = 0.2 },
-		{ at = 1.0, radius = 150, speed = 145, lift = 8, tilt = { 15, 35 }, gap = { 2, 5 }, m = 0.3 },
-		{ at = 1.65, radius = 210, speed = 175, lift = 15, tilt = { 25, 65 }, gap = { 5, 12 }, m = 0.5 },
+		{ at = 0.3, radius = 100, speed = 125, lift = 4, tilt = { 8, 15 }, gap = { 0.5, 1.5 }, m = 0.2 },
+		{ at = 0.7, radius = 150, speed = 145, lift = 8, tilt = { 15, 35 }, gap = { 2, 5 }, m = 0.3 },
+		{ at = 1.15, radius = 210, speed = 175, lift = 15, tilt = { 25, 65 }, gap = { 5, 12 }, m = 0.5 },
 	},
-	calm = 5, -- через столько после взрыва земля успокоилась
+	calm = 3.2, -- через столько после взрыва земля успокоилась (было 5: владелец просил волны короче)
 }
 -- MAELSTROM CROWN: крутит бисенто над головой, вокруг растёт торнадо и бьёт ровно, раз в MaelGap секунд. MaelUp: первый удар, MaelLast: от последнего ровного удара до большого
 S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.32, 0.6

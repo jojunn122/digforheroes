@@ -30,8 +30,8 @@ def stones(t, rate, loud):
 
 
 def charge():
-    t = T(.68); k = np.clip(t / .58, 0, 1)
-    hold = np.where(t < .58, 1, np.exp(-(t - .58) / .02))  # перед ударом миг тишины
+    t = T(.93); k = np.clip(t / .83, 0, 1)
+    hold = np.where(t < .83, 1, np.exp(-(t - .83) / .02))  # перед ударом миг тишины
     low = drive(tone(34 + 30 * k ** 2, t) + .5 * tone(68 + 62 * k ** 2, t), 2) * (.2 + .8 * k ** 1.4)
     shiver = tone(210 + 240 * k ** 2, t) * (1 + np.sin(2 * np.pi * (14 + 30 * k) * t)) * .10 * k ** 2
     return ends((low + shiver + sweep(len(t), 180, 900, 1.4) * k ** 2 * 1.2 + glass(t, 26, .3, 900, 2300) * .22 * k) * hold, .02, .03)
@@ -84,8 +84,8 @@ def rumble():
 LOUD = {"charge": (1700, .075), "punch": (2400, .12), "fly": (1500, .05), "blast": (2000, .125), "pulse": (1400, .12), "rumble": (900, .07)}  # верх, средняя громкость
 # ролик: (звук, секунда, сила, сколько длится по кругу или None, во сколько раз ниже)
 SHOW = {
-    "game": [("charge", 0, 1, None, 1), ("punch", .60, 1, None, 1), ("fly", .68, 1, "hit", 1), ("blast", "hit", 1, None, 1), ("pulse", ("hit", .45), .7, None, .9), ("pulse", ("hit", 1.0), .9, None, 1.08), ("pulse", ("hit", 1.65), 1.2, None, 1.3), ("rumble", ("hit", .5), 1, 3.6, 1)],
-    "cine": [("charge", .55, .8, None, 2.9), ("punch", 2.55, 1.05, None, 1.2), ("punch", 3.46, .35, None, .8), ("fly", 3.46, 1, 2.24, 1.1), ("blast", 5.70, 1.1, None, 1.15), ("pulse", 7.40, .8, None, .95), ("pulse", 8.35, 1, None, 1.15), ("pulse", 9.20, 1.25, None, 1.35), ("rumble", 7.3, 1, 2.7, 1)],
+    "game": [("charge", 0, 1, None, 1), ("punch", .85, 1, None, 1), ("fly", .93, 1, "hit", 1), ("blast", "hit", 1, None, 1), ("pulse", ("hit", .3), .7, None, .9), ("pulse", ("hit", .7), .9, None, 1.08), ("pulse", ("hit", 1.15), 1.2, None, 1.3), ("rumble", ("hit", .35), 1, 2.4, 1)],
+    "cine": [("charge", .55, .8, None, 2.12), ("punch", 2.55, 1.05, None, 1.2), ("punch", 3.46, .35, None, .8), ("fly", 3.46, 1, 2.24, 1.1), ("blast", 5.70, 1.1, None, 1.15), ("pulse", 7.40, .8, None, .95), ("pulse", 8.35, 1, None, 1.15), ("pulse", 9.20, 1.25, None, 1.35), ("rumble", 7.3, 1, 2.7, 1)],
 }
 
 

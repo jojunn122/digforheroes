@@ -97,10 +97,10 @@ return function(Fx, kit, lib, Swell)
 		local rig, k = c.rig, c.k
 		local tune = Seismic.Cine or {} -- длинная сцена растягивает время (seismic/film.luau)
 		local out = tune.out or S.Seis.out
-		local form = tune.form or { 0.02, 0.22 } -- когда сфера начала смыкаться и когда готова
+		local form = tune.form or { 0.02, 0.34 } -- когда сфера начала смыкаться и когда готова
 		local bag = env.bag()
 		local draw, threads = Fist.ball(bag), Fist.threads(bag, LOW and 3 or 8)
-		c.R0 = 1.5 * k
+		c.R0 = 2 * k
 		c.power = 0
 		stock(Seismic.quality())
 		if focus then
@@ -114,7 +114,7 @@ return function(Fx, kit, lib, Swell)
 				end)
 			end
 		end
-		for i, q in tune.cracks or { 0.1, 0.24, 0.36, 0.46 } do -- воздух поскрипывает, всё выше
+		for i, q in tune.cracks or { 0.12, 0.3, 0.46, 0.6, 0.72 } do -- воздух поскрипывает, всё выше
 			when(q, function()
 				if lib.alive(rig) then
 					Audio.at(heroId, "k1", c.feet, 0.8 + 0.14 * i)
@@ -217,7 +217,7 @@ return function(Fx, kit, lib, Swell)
 			end
 			local face = dir:Lerp(to, tune.face or math.abs(to:Dot(dir)) < 0.45 and 0.45 or 0.18)
 			local cf = CFrame.lookAt(knuckle, knuckle + face, math.abs(face.Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis)
-			Fracture(cf, Config.Web * math.sqrt(k / 1.5) * (tune.web or 1), { life = tune.webLife or 0.82, hold = tune.webHold or 0.27, slow = tune.webSlow, push = dir * 46, floor = feet.Y + 0.2 })
+			Fracture(cf, Config.Web * math.sqrt(k / 1.5) * (tune.web or 1), { life = tune.webLife or 1.0, hold = tune.webHold or 0.38, slow = tune.webSlow, push = dir * 46, floor = feet.Y + 0.2 })
 			Light.flare(knuckle, 5 * k * (0.4 + 0.6 * flash), Config.WHITE, 0.12, { long = 1.3 })
 			local ring = CFrame.lookAt(knuckle, knuckle + dir, math.abs(dir.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * CFrame.Angles(math.pi / 2, 0, 0)
 			Light.ripple(ring, 1.5 * k, 10 * k, 0.4 * k, Config.WHITE, 0.26) -- кольцо сжатого воздуха
@@ -250,7 +250,7 @@ return function(Fx, kit, lib, Swell)
 		local onLand = math.abs(g.Y - goal.Y) < boom.r * 0.9
 		local R = Config.Blast * (tune.blast or 1)
 		local dist = (goal - (rig and lib.alive(rig) and rig.frames.root * Vector3.zero or knuckle)).Magnitude
-		R = math.clamp(math.min(R, dist * 0.92), boom.r * 1.35, R)
+		R = math.clamp(math.min(R, dist * 0.96), boom.r * 1.35, R)
 		local crater = math.clamp(R * Config.Crater / Config.Blast, boom.r * 0.95, Config.Crater * (tune.blast or 1))
 		local calm = tune.calm or S.Seis.calm
 		local lift
