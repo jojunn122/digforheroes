@@ -304,6 +304,8 @@ def build():
         a = HIT + late
         curve(o, "scale", [(a, .01, .01, .01), (a + .07, Rw * 1.08, Rw * 1.08, Rw * 1.08), (a + .16, Rw, Rw, Rw), (4.5, Rw * 1.07, Rw * 1.07, Rw * 1.07)], 3)
         alpha(o, [(a, 1), (3.5 + .1 * (5 - i), 1), (4.0 + .1 * (5 - i), 0)]); seen_(o, a, 4.5)
+    o, _ = obj("qglint", "SpaceGlint", 3, PANE2); o.matrix_world = Matrix.Translation(hit_at) @ turn_  # блики на стекле
+    curve(o, "scale", [(HIT + .08, .01, .01, .01), (HIT + .14, Rw, Rw, Rw)], 3); alpha(o, [(HIT + .08, 1), (HIT + .5, .7), (3.45, .6), (3.6, 0)]); seen_(o, HIT + .08, 3.6)
     for i in range(len(F.PANES)):
         o, c = obj(f"qpane{i + 1}", f"SpacePane_{i + 1}", 3, PANE2 if i % 4 == 1 else PANE, mid=True)
         o.rotation_mode = "QUATERNION"
