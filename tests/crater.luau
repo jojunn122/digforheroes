@@ -30,7 +30,7 @@ for i, sk in hero.skills do
 					local p = V3.new((x - (N - 1) / 2) * C, -C / 2 - y * C, (z - (N - 1) / 2) * C)
 					if cells[k] ~= 0 and Sh.hits(one.shapes, p, 1, false) then
 						if not cells[k] then zone += 1; cells[k] = B.blockHp(WORLD, y0 + y) end
-						cells[k] = math.max(0, cells[k] - Sh.capped(tally, k, dmg * one.m))
+						cells[k] = math.max(0, cells[k] - (one.shapes[1].chasm and cells[k] or Sh.capped(tally, k, dmg * one.m)))
 						if cells[k] == 0 then broken += 1 end
 					end
 				end end end

@@ -166,11 +166,11 @@ else
 		root.CFrame = home; log = {}
 		C2S:FireServer("skill", 2, spot + V3.new(0, 0, -20)); run(1.8)
 		root.CFrame += V3.new(9, 0, 0); run(4)
-		check("splitter: 10 hits (" .. #log .. ")", #log == 10)
-		check("splitter stays where it struck", #log == 10 and math.abs(log[10].shapes[1].a.X - home.Position.X) < 0.1)
+		check("splitter: the strike and the rift row by row (" .. #log .. ")", #log >= 4)
+		check("splitter stays where it struck", #log >= 4 and math.abs(log[#log].shapes[1].a.X - home.Position.X) < 0.1)
 		run(14); root.CFrame = home; log = {}
 		C2S:FireServer("skill", 2, spot + V3.new(0, 0, -20)); run(0.4); C2S:FireServer("equip", "Rukko"); run(4)
-		check("splitter: another hero in the wind-up (" .. #log .. ")", #log == 0 or #log == 10)
+		check("splitter: another hero in the wind-up (" .. #log .. ")", #log == 0 or #log >= 4)
 		C2S:FireServer("equip", "Hodrek"); run(14)
 
 		-- Deepquake: три удара ногой, всё это время стоит, потом свободен

@@ -115,7 +115,8 @@ B.HeroSkills = {
 		{ radius = 5.5, punch = 5, boom = 16, firstM = 3, boomM = 8, waveM = 3, far = 300, cap = 0.6, mult = 11, cd = 7 }, -- Seismic Devastation
 		-- radius: сама трещина, wide: полоса обвала (половина ширины), punch: место удара, far: длина трещины, hitM, fallM: доли удара и всех четырёх обвалов против одного куска трещины, pin: мелкий моб лежит
 		-- Время в SkillShapes.Split
-		{ radius = 4.5, wide = 14, punch = 7, far = 220, hitM = 3, fallM = 24, pin = 0.9, cap = 0.24, mult = 24, cd = 14 }, -- World Splitter
+		{ radius = 4.5, wide = 14, punch = 7, far = 220, hitM = 3, fallM = 24, pin = 0.9, cap = 0.24, mult = 24, cd = 14,
+			rift = { r = 14, foot = 0.6, deep = 30, high = 30, far = 54, len = 36, cd = 30 } }, -- World Splitter. rift: настоящий разлом на делянке (SkillShapes.chasm), порода в нём ломается вся, руда и вход падают на дно. cd: перезарядка на делянке
 		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз
 		-- mine, dig: в шахте уже и слабее втрое, владелец: «R ломает очень сильно блоки» (2027-01-02). По мобам прежний
 		{ radius = 16, wide = 1.75, lastM = 2.2, cap = 0.47, mult = 30, cd = 24, mine = 0.7, dig = 0.35 }, -- Deepquake
@@ -288,7 +289,12 @@ end
 -- скилл в шахте: размах там свой (mine), бой его не чувствует. dig у скилла: во сколько раз сильнее или слабее он бьёт по породе (digDamage)
 function B.mining(sk)
 	if not sk.mine then
-		return sk
+		if not sk.rift then
+			return sk
+		end
+		local o = table.clone(sk)
+		o.hole, o.cd = sk.rift, sk.rift.cd or sk.cd
+		return o
 	end
 	local o = table.clone(sk)
 	o.radius *= sk.mine

@@ -328,6 +328,7 @@ function Fx.step(dt)
 	Fx.Crimson.step(dt)
 	Fx.Colossus.step(dt)
 	Fx.Crumble.step(dt)
+	Fx.Splitter.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt

@@ -888,6 +888,12 @@ function H.skill(player, s, p, i, target)
 			sh.disc = nil
 		end
 	end
+	if sk.hole then
+		-- глубину меряем от земли под героем, даже если он в прыжке. Ряды за краем делянки не нужны
+		local feet = origin - Vector3.new(0, 3, 0)
+		SkillShapes.shift(shapes, s.mine:floorAt(feet) - feet)
+		shapes = s.mine:fit(shapes)
+	end
 	if sk.kind == "cyclone" and not arenaC then
 		-- герой едет к прицелу по земле и упирается в первый целый блок: торнадо встаёт там же
 		local base = shapes[1].a
@@ -949,7 +955,7 @@ function H.skill(player, s, p, i, target)
 		if sessions[player] ~= s then
 			return
 		end
-		if not shapes[1].pulse then
+		if not shapes[1].pulse and (shapes[1].chasm or 0) < 4 then -- у разлома: в начале ямы, а не у края делянки
 			lastHit = shapes -- волны Seismic Devastation широкие: трещина остаётся там, где был взрыв
 		end
 		if s.cracks and id == "Hodrek" then
