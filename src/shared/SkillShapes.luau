@@ -631,7 +631,7 @@ function S.reach(sk)
 end
 -- бьёт вперёд, а не себе под ноги: пол под героем остаётся, иначе он сам проваливается в свою траншею (владелец, 2027-01-02)
 -- вернёт точку, где он стоит (её ждёт Mine:damageShapes), или nil: бьёт вниз, тогда копаем и под собой
-S.Ledge = { toll = true, celest = true }
+S.Ledge = { toll = true, celest = true, seismic = true }
 function S.stand(kind, origin, shapes)
 	local d = shapes[1] and shapes[1].d
 	return S.Ledge[kind] and d and d.Y > -0.8 and origin or nil

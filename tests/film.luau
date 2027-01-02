@@ -119,7 +119,7 @@ E.floorY = 1000
 -- ЗЕМЛЯ: блоки по 6 студов, как на делянке. Удары их ломают
 local EYE = process.env.EYE
 local bodySide, camY, camFree, camAim
-local CELL, GRID = 6, 7
+local CELL, GRID = 6, tonumber(process.env.GRID) or 7 -- GRID=17: земля шире, для ударов на полострова
 local cells, ground = {}, E.env.Instance.new("Folder")
 local function colOf(p) return math.floor(p.X / CELL + 0.5), math.floor((p.Z + 9) / CELL + 0.5) end
 local function buildGround()
@@ -154,6 +154,16 @@ E.groundPart = function(o)
 	local x, z = colOf(o)
 	local c = cells[x] and cells[x][z]
 	return c and c[c.top] or nil
+end
+E.inBox = function(cf, size)
+	local out = {}
+	for x = math.floor((cf.Position.X - size.X / 2) / CELL), math.ceil((cf.Position.X + size.X / 2) / CELL) do
+		for z = math.floor((cf.Position.Z + 9 - size.Z / 2) / CELL), math.ceil((cf.Position.Z + 9 + size.Z / 2) / CELL) do
+			local c = cells[x] and cells[x][z]
+			if c and c[c.top] and math.abs(c[c.top].CFrame.Position.Y - cf.Position.Y) < 4 then table.insert(out, c[c.top]) end
+		end
+	end
+	return out
 end
 -- круг столбиков: у каждого ломается верхний целый блок, как Mine:columns на сервере
 local function dig(s)

@@ -1292,7 +1292,7 @@ return function(Rig, tools)
 	function DANCES.seismic(w, e, self)
 		local P = stand(self)
 		return dance({
-			legs = true, tool = "fistR", hit = w, free = w + S.Seis.free, clip = { set = "Quake", pitch = math.asin(math.clamp(e or 0, -1, 1)) }, plant = { 0.14, w + S.Seis.free + 0.1, V(2.5, 0, 0.75) },
+			legs = true, tool = "fistR", hit = w, free = w + S.Seis.free, clip = { set = "Quake", pitch = math.asin(math.clamp(e or 0, -1, 1)) }, plant = { 0.14, w + S.Seis.free + 0.1, V(-2.5, 0, 1.15) },
 			hits = { { w, 0.05, 2 } }, steps = { { w * 0.45, "R", 1.4 }, { w * 0.88, "L", 2.6 } },
 		}, { K(0, P), K(w, P), K(w + 0.85, P) })
 	end

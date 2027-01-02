@@ -58,7 +58,7 @@ def bend(p):
 
 def web(tag, seed, spokes):
     rnd = random.Random(seed)
-    R = [0, .9, 2.2, 3.9, 6.0, 8.2, 10.4]
+    R = [0, 1.3, 2.9, 4.7, 6.7, 8.7, 10.6]
     arms = []
     for i in range(spokes):
         a = (i + rnd.uniform(-.3, .3)) / spokes * TAU
@@ -70,7 +70,7 @@ def web(tag, seed, spokes):
             row.append(V(math.cos(ang) * r, math.sin(ang) * r, 0))
         arms.append((row, last))
     ring = lambda p: 1 if math.hypot(p[0], p[1]) < 3.4 else 2 if math.hypot(p[0], p[1]) < 7 else 3
-    wide = lambda p, k: k * (.34 * (1 - min(1, math.hypot(p[0], p[1]) / 11)) ** 1.15 + .035)
+    wide = lambda p, k: k * (.19 * (1 - min(1, math.hypot(p[0], p[1]) / 11)) ** 1.3 + .026)
 
     def crack(name, pts, k, end=True):
         pts = [bend(p) for p in pts]
@@ -210,7 +210,7 @@ def sphere(name, seed, n, lose, fat):  # сеть трещин по всей с�
             add(name, strip(pts, w, lambda i, z=pts: z[i], .35), bars(pts, w, 3, .35))
 
 
-sphere("qnet1", 7, 44, .12, .12)
+sphere("qnet1", 7, 44, .12, .095)
 sphere("qnet2", 19, 64, .30, .065)
 
 
@@ -291,10 +291,10 @@ def plates(seed=11):
         thick = (3.4 if size < 9 else 5.2 if size < 14 else 7.4 if size < 21 else 9) * rnd.uniform(.8, 1.25)
         r = random.Random(900 + i)
         lean = V(r.uniform(-1, 1), r.uniform(-1, 1)) * size * .10
-        rows = [(.985, -.32, .93, 0), (.975, -1.1, .62, .25), (.90, -thick * .55, .42, .9), (.62, -thick, .2, 1.2)]
+        rows = [(.975, -.16, .9, .1), (.985, -1.0, .55, .8), (.90, -thick * .55, .38, 1.5), (.60, -thick, .18, 1.6)]
         ring = [[(c + (p - c) * .955, 0, 1.0) for p in line]]
         for k, y, sh, wob in rows:
-            ring.append([(c + (p - c) * (k + r.uniform(-.045, .045) * wob) + lean * (-y / thick) ** 2, y * (1 + .22 * wob * r.uniform(-.6, .6)), max(0, min(1, sh + r.uniform(-.1, .1)))) for p in line])
+            ring.append([(c + (p - c) * (k + ((-.055 if (j_ + int(k * 20)) % 2 else .05) + r.uniform(-.03, .03)) * wob) + lean * (-y / thick) ** 2, y * (1 + .22 * wob * r.uniform(-.6, .6)), max(0, min(1, sh + r.uniform(-.1, .1)))) for j_, p in enumerate(line)])
         P = lambda q: (float(q[0][0]) / 10, float(q[1]) / 10, float(q[0][1]) / 10, q[2])
         out, m = [], len(line)
         top, low = (c, 0, .96), (c + lean, -thick * 1.08, .1)
@@ -374,6 +374,14 @@ def fissure(k, seed):  # разлом в земле, длина 10 вдоль -Z
 
 for i in range(3):
     fissure(i + 1, 130 + i)
+
+
+def band(name, n=72):  # стена волны давления: кольцо радиуса 10, высота 1, верх чуть волнистый. Игра ставит несколько разной высоты, и край тает сам
+    f = lambda q, top: (math.cos(q / n * TAU) * 10, (1 + .07 * math.sin(q / n * TAU * 7) + .05 * math.sin(q / n * TAU * 17 + 1)) if top else 0, math.sin(q / n * TAU) * 10, 1.0)
+    add(name, [t for i in range(n) for a, b, c, d in [(f(i, 0), f(i + 1, 0), f(i + 1, 1), f(i, 1))] for t in ((a, b, c), (a, c, d), (a, c, b), (a, d, c))])
+
+
+band("qband")
 LAND = [n for n in FORMS if n not in AIR]
 
 
@@ -399,7 +407,7 @@ def save(file, names, about, paints, paint, more=""):
 if __name__ == "__main__":
     one = {"One": ("FFFFFF", "FFFFFF")}
     both = {**one, "Stone": ("FFFFFF", "2E2B30")}
-    kind = lambda n: "One" if n.startswith("qrift") or n in AIR else "Stone"
+    kind = lambda n: "One" if n.startswith(("qrift", "qband")) or n in AIR else "Stone"
     shell = [n for n in AIR if n.startswith(("qnet", "qshell"))]
     flat = [n for n in LAND if n.startswith("qplate")]
     save("FxQuakeAirMesh", [n for n in AIR if n not in shell], "разбитый воздух, стекло и сфера", one, kind)
