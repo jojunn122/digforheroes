@@ -4,9 +4,9 @@
 local Bars = { list = {} }
 local hex = Color3.fromHex
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
-local INK, DEEP, RIM = hex("0B0814"), hex("241B3A"), hex("5A4C86")
-local GREEN, AMBER, RED = hex("3BE05E"), hex("FFC02A"), hex("FF3B50")
-Bars.RED, Bars.GOLD, Bars.GREEN = hex("FF3B50"), hex("FFB21E"), GREEN
+local INK, DEEP, RIM = hex("080B11"), hex("1C2331"), hex("3C485F")
+local GREEN, AMBER, RED = hex("3CC486"), hex("E8B04A"), hex("DE4157")
+Bars.RED, Bars.GOLD, Bars.GREEN = hex("DE4157"), hex("E8B04A"), GREEN
 
 local function frame(parent, z, color, tr)
 	local f = Instance.new("Frame")
@@ -16,7 +16,7 @@ local function frame(parent, z, color, tr)
 end
 local function round(f)
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.5, 0)
+	c.CornerRadius = UDim.new(0, 4)
 	c.Parent = f
 end
 -- сверху светлее, снизу темнее: полоска выпуклая
@@ -38,13 +38,13 @@ Bar.__index = Bar
 function Bars.new(parent, o)
 	local h = o.h
 	local big = h >= 18
-	local pad = big and 4 or 2
+	local pad = big and 3 or 2
 	local case = frame(parent, 2, INK)
 	case.Name, case.Size = "Health", UDim2.fromOffset(o.w, h)
 	case.Position, case.AnchorPoint = o.pos or UDim2.new(), o.anchor or Vector2.zero
 	round(case)
 	local rim = Instance.new("UIStroke")
-	rim.Thickness, rim.Color, rim.ApplyStrokeMode = big and 3 or 1.5, o.rim or RIM, Enum.ApplyStrokeMode.Border
+	rim.Thickness, rim.Color, rim.ApplyStrokeMode = big and 1.5 or 1, o.rim or RIM, Enum.ApplyStrokeMode.Border
 	rim.Parent = case
 	local track = frame(case, 1, DEEP)
 	track.Position, track.Size = UDim2.fromOffset(pad, pad), UDim2.new(1, -pad * 2, 1, -pad * 2)
@@ -53,9 +53,9 @@ function Bars.new(parent, o)
 	local ghost, fill = frame(track, 1, hex("FFE9C4")), frame(track, 2, WHITE)
 	round(ghost)
 	round(fill)
-	shade(fill, WHITE, hex("BE8E9E"))
-	local gloss = frame(fill, 1, WHITE, 0.55) -- блик по верху
-	gloss.Position, gloss.Size = UDim2.new(0, h * 0.3, 0.12, 0), UDim2.new(1, -h * 0.6, 0.3, 0)
+	shade(fill, WHITE, hex("A8A0AC"))
+	local gloss = frame(fill, 1, WHITE, 0.4) -- тонкая светлая грань по верху
+	gloss.Size = UDim2.new(1, 0, 0, 1)
 	round(gloss)
 	local flash = frame(fill, 2, WHITE, 1)
 	flash.Size = UDim2.fromScale(1, 1)
@@ -183,7 +183,7 @@ function Bars.over(part, o)
 	g.StudsOffsetWorldSpace, g.MaxDistance = Vector3.new(0, o.up, 0), o.far or 200
 	if o.name then
 		local t = Instance.new("TextLabel")
-		t.BackgroundTransparency, t.Size, t.Font, t.TextSize = 1, UDim2.new(1, 0, 0, 20), Enum.Font.FredokaOne, 18
+		t.BackgroundTransparency, t.Size, t.Font, t.TextSize = 1, UDim2.new(1, 0, 0, 20), Enum.Font.GothamBold, 18
 		t.Text, t.TextColor3 = o.name, o.nameColor or WHITE
 		local s = Instance.new("UIStroke")
 		s.Thickness, s.Color = 2, INK

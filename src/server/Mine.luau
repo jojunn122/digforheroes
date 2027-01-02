@@ -138,6 +138,7 @@ function Mine:setWorld(world)
 	self.lo, self.hi = -NEAR, NEAR -- у этих слоёв есть детали, см. look
 	self.gateYs = {} -- на каких слоях уже были данжи, и пройденные тоже
 	self.chambers, self.gotFirst = {}, false
+	self.gates, self.cut, self.cutAt, self.bottom = {}, {}, nil, -1 -- для settle: входы в данжи и руда без опоры, задетые блоки, когда ломали, самый нижний сломанный слой
 	if self.blocks then
 		self.blocks:Destroy()
 		self.deco:Destroy()
@@ -239,6 +240,9 @@ function Mine:reveal(x, y, z)
 		return
 	end
 	c.open = true
+	if c.kind == "gate" then
+		self.gates[c] = true
+	end
 	local row = self.rows[y]
 	if not row then
 		row = {}
@@ -304,7 +308,7 @@ function Mine:show(c)
 		local t = Instance.new("TextLabel")
 		t.Size = UDim2.fromScale(1, 1)
 		t.BackgroundTransparency = 1
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.GothamBold
 		t.TextScaled = true
 		t.TextColor3 = rar.color
 		t.TextStrokeTransparency = 0
@@ -315,6 +319,7 @@ function Mine:show(c)
 		p:SetAttribute("rarity", rar.name)
 		p:SetAttribute("rank", c.hero.rarity)
 		p:SetAttribute("open", self:openSides(c))
+		p:SetAttribute("deep", c.deep or c.y) -- на какой глубине нашли: по ней сила данжа, даже если вход потом упал
 		p:AddTag("Gate")
 	else
 		-- оттенок у каждого блока свой и всегда один и тот же: блок может исчезнуть и появиться снова
@@ -352,6 +357,9 @@ end
 
 function Mine:remove(c)
 	self.cells[c.k] = false
+	self.gates[c] = nil
+	self.bottom, self.cutAt = math.max(self.bottom, c.y), os.clock()
+	table.insert(self.cut, c)
 	if self.rows[c.y] then
 		self.rows[c.y][c.k] = nil
 	end
@@ -367,6 +375,144 @@ function Mine:remove(c)
 			n.part:SetAttribute("open", self:openSides(n))
 		end
 	end
+end
+
+-- НИЧЕГО НЕ ВИСИТ В ВОЗДУХЕ. Вход в данж ломать нельзя, и раньше после большого удара он оставался высоко над ямой.
+-- Теперь он, как тяжёлый камень, падает на дно под собой. Порода, которая ни с чем не соединена, осыпается и отдаёт награду.
+-- Руда не осыпается, а падает целой: она прочнее породы и висела чаще всего, и даром отданная ускоряла мир 2 на четверть (мерил бот, 2027-01-02).
+Mine.Hang = 0.35 -- столько секунд всё держится после последнего удара
+local LUMP = 400 -- кусок больше этого сам себя держит
+-- feet: где стоят игроки. Никому на голову вход не падает, ждёт, пока под ним отойдут
+function Mine:fall(feet, now)
+	for c in self.gates do
+		local y = c.y
+		while y < DEEP and self.cells[key(c.x, y + 1, c.z)] == false do
+			y += 1
+		end
+		if y == c.y then
+			c.hang = nil
+			if c.kind ~= "gate" then
+				self.gates[c] = nil -- руда долетела
+			end
+			continue
+		end
+		c.hang = c.hang or now
+		local at, clear = self:pos(c.x, c.y, c.z), now - c.hang >= Mine.Hang
+		for _, p in feet do
+			if p.Y < at.Y and p.Y > at.Y - (y - c.y + 1) * CELL and math.abs(p.X - at.X) < CELL / 2 + 2 and math.abs(p.Z - at.Z) < CELL / 2 + 2 then
+				clear = false
+			end
+		end
+		if clear then
+			self:drop(c, y)
+		end
+	end
+end
+-- вход падает в клетку своего столбика на слое y
+function Mine:drop(c, y)
+	local y0, k0 = c.y, c.k
+	self.cells[k0] = false
+	self.rows[y0][k0] = nil
+	c.deep, c.hang = c.deep or y0, nil
+	c.y, c.k = y, key(c.x, y, c.z)
+	self.cells[c.k] = c
+	self.rows[y] = self.rows[y] or {}
+	self.rows[y][c.k] = c
+	if y < self.lo or y > self.hi then
+		if c.part then
+			c.part:Destroy()
+			c.part = nil
+		end
+	elseif c.part and c.kind ~= "gate" then
+		-- руда: на новом месте новая деталь, а падение рисует клиент (client/Crumble)
+		local color = c.part.Color
+		c.part:Destroy()
+		self:show(c)
+		if self.hooks.ore then
+			self.hooks.ore(self:pos(c.x, y0, c.z), self:pos(c.x, y, c.z), color)
+		end
+	elseif c.part then
+		-- деталь та же самая: клиент видит, что она переехала, и роняет святилище (client/Gates)
+		c.part:SetAttribute("k", c.k)
+		c.part:SetAttribute("deep", c.deep)
+		c.part.CFrame = CFrame.new(self:pos(c.x, y, c.z))
+	else
+		self:show(c)
+	end
+	for _, d in NEIGHBORS do
+		for _, from in { y0, y } do
+			local x1, y1, z1 = c.x + d[1], from + d[2], c.z + d[3]
+			self:reveal(x1, y1, z1)
+			local n = self:get(x1, y1, z1)
+			if n and n.part and (n.kind == "gate" or n.ore) then
+				n.part:SetAttribute("open", self:openSides(n))
+			end
+		end
+	end
+	if c.part then
+		c.part:SetAttribute("open", self:openSides(c))
+	end
+end
+
+-- порода без опоры: идём по целым блокам от каждого задетого. Дошли до стены шахты или ниже всего сломанного: держится
+function Mine:lumps()
+	local firm, out = {}, {}
+	for _, was in self.cut do
+		for _, d in NEIGHBORS do
+			local x, y, z = was.x + d[1], was.y + d[2], was.z + d[3]
+			if x < 0 or z < 0 or y < 0 or x >= N or z >= N or y > DEEP or firm[key(x, y, z)] or self.cells[key(x, y, z)] == false then
+				continue
+			end
+			local seen, list, todo, held = { [key(x, y, z)] = true }, {}, { { x, y, z } }, false
+			while #todo > 0 and not held do
+				local q = table.remove(todo)
+				local qx, qy, qz = q[1], q[2], q[3]
+				table.insert(list, q)
+				if qx == 0 or qz == 0 or qx == N - 1 or qz == N - 1 or qy > self.bottom or #list > LUMP or firm[key(qx, qy, qz)] then
+					held = true
+					break
+				end
+				-- вниз смотрим первым: там опора ближе всего
+				for _, e in { { 0, -1, 0 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 } } do
+					local x1, y1, z1 = qx + e[1], qy + e[2], qz + e[3]
+					local k1 = key(x1, y1, z1)
+					if y1 >= 0 and not seen[k1] and self.cells[k1] ~= false then
+						seen[k1] = true
+						table.insert(todo, { x1, y1, z1 })
+					end
+				end
+			end
+			if held then
+				for k1 in seen do
+					firm[k1] = true
+				end
+			else
+				for _, q in list do
+					firm[key(q[1], q[2], q[3])] = true -- уже разобрали
+					table.insert(out, q)
+				end
+			end
+		end
+	end
+	self.cut = {}
+	return out
+end
+-- зови раз в долю секунды. Отдаёт осыпавшиеся блоки, как damage
+function Mine:settle(feet)
+	local now, out = os.clock(), {}
+	if self.cutAt and now - self.cutAt >= Mine.Hang then
+		self.cutAt = nil
+		for _, q in self:lumps() do
+			local c = self:get(q[1], q[2], q[3])
+			if c and c.ore then
+				self.gates[c] = true
+			elseif c and c.kind ~= "gate" and c.kind ~= "core" then
+				self:damage(c, c.hp, out)
+			end
+		end
+	end
+	self:fall(feet, now)
+	return out
 end
 
 -- бьём блок. out собирает сломанные блоки

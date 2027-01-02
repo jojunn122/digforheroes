@@ -85,6 +85,12 @@ check(hits[4] == 100 and P.skill(1, s, "Tolm", { sig = 1 }, 1, 0) == 1 and heale
 check(math.abs(P.skill(1, s, "Tolm", { sig = 1 }, 2, 0) - 1.4) < 1e-6 and told[#told] == "awake", "Tolm: wakes on 10")
 now += 7; check(math.abs(P.hit(1, s, "Tolm", { sig = 1 }, 100) - 140) < 1e-6 and math.abs(healed - 0.03) < 1e-6, "Tolm: awake", healed)
 now += 2; check(P.hit(1, s, "Tolm", { sig = 1 }, 100) == 100, "Tolm: sleeps again")
+-- Korrag: первый скилл полный, сразу второй обычный, через 3 с половина, через 6 с и дольше снова полный
+s = fresh(); told = {}
+local w1, w2 = P.skill(1, s, "Korrag", { sig = 1 }, 1, 0), P.skill(1, s, "Korrag", { sig = 1 }, 1, 0)
+now += 3; local w3 = P.skill(1, s, "Korrag", { sig = 1 }, 1, 0)
+now += 20; local w4 = P.skill(1, s, "Korrag", { sig = 5 }, 1, 0)
+check(math.abs(w1 - 1.4) < 1e-6 and w2 == 1 and math.abs(w3 - 1.2) < 1e-6 and math.abs(w4 - 1.85) < 1e-6 and P.hit(1, s, "Korrag", { sig = 1 }, 10) == 10, "Korrag: weight", w1, w2, w3, w4)
 -- Neva: каждый третий скилл сильнее, рука ничего не меняет
 s = fresh()
 for i = 1, 6 do check(math.abs(P.skill(1, s, "Neva", { sig = 1 }, 1, 0) - (i % 3 == 0 and 1.3 or 1)) < 1e-6 and P.hit(1, s, "Neva", { sig = 1 }, 10) == 10, "Neva: every 3rd skill", i) end
@@ -208,7 +214,7 @@ do
 	state(5); Ui.toggle("forge"); Ui.step(0.02)
 	local all, ready = count()
 	check(all > 60 and ready <= (E.touch and 3 or 8), "icons must be built step by step", all, ready)
-	for _ = 1, 60 do Ui.step(0.02) end
+	for _ = 1, 70 do Ui.step(0.02) end
 	local _, done, n = count(); print("forge icons", all, "parts", n)
 	check(done == all, "all icons must be ready", done, all)
 	state(6); local all2, ready2 = count()

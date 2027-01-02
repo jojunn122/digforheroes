@@ -286,6 +286,7 @@ local function reward(player, broken)
 	Passives.broke(player, s, id, hero, broken)
 	local mult = (1 + Balance.bonus(hero, "luck", p.world))
 	local coins, show, coreBroken, deepest = 0, {}, false, 0
+	local finds, plain = {}, {}
 	for _, b in broken do
 		local c = b.c
 		coins += Balance.blockCoins(c.max, p.world, c.y)
@@ -302,9 +303,13 @@ local function reward(player, broken)
 		elseif c.kind == "core" then
 			coreBroken = true
 		end
-		if #show < 40 then
-			table.insert(show, { b.pos, b.color, c.ore and c.ore.id, n })
-		end
+		table.insert(c.ore and finds or plain, { b.pos, b.color, c.ore and c.ore.id, n })
+	end
+	-- клиенту: сначала все находки, потом порода. От сотен блоков сразу берём каждый второй или третий, чтобы крошка летела со всей ямы
+	table.move(finds, 1, math.min(#finds, 60), 1, show)
+	local step = math.max(1, #plain / 80)
+	for i = 1, math.min(#plain, 80) do
+		table.insert(show, plain[math.floor((i - 1) * step) + 1])
 	end
 	coins = math.ceil(coins * mult * (s.passes.Coins and 2 or 1) * (1 + Treasures.bonus(p, "coins")) * (boosted(p, "gold") and Balance.PotionGold or 1))
 	p.coins += coins
@@ -314,7 +319,7 @@ local function reward(player, broken)
 		p.best[w] = math.min(deepest, Config.Layers)
 	end
 	for _, other in Players:GetPlayers() do
-		S2C:FireClient(other, "broke", player.UserId, show, other == player and coins or nil)
+		S2C:FireClient(other, "broke", player.UserId, show, other == player and coins or nil, #broken)
 	end
 	if coreBroken and p.unlocked == w then
 		if Worlds.List[w + 1] then
@@ -400,7 +405,7 @@ local function startDungeon(player, gate)
 	s.gate = gate
 	s.dungeon = Dungeon.new({
 		player = player, slot = s.slot, hero = gate.hero, worldIdx = p.world, easy = p.cleared == 0, ease = Foes.Ramp[p.cleared],
-		blockHp = Balance.dungeonHp(p.world, gate.y), maxHp = Balance.maxHp(id, e, p.world) * (1 + Treasures.bonus(p, "hp")),
+		blockHp = Balance.dungeonHp(p.world, gate.deep or gate.y), maxHp = Balance.maxHp(id, e, p.world) * (1 + Treasures.bonus(p, "hp")),
 		send = function(...)
 			S2C:FireClient(player, ...)
 		end,
@@ -846,7 +851,10 @@ function H.skill(player, s, p, i, target)
 	-- ярость после пробуждения: скиллы крупнее, чаще и со своими добавочными взрывами
 	local fury = s.fury and s.fury.id == id and now < s.fury.till and not sk.awake
 	if fury then
-		sk = Balance.furious(sk)
+		sk = Balance.furious(sk, not s.dungeon and not s.wb)
+	end
+	if not s.dungeon and not s.wb then
+		sk = Balance.mining(sk)
 	end
 	s.cds[i] = now + (s.free and 0.2 or sk.cd * (s.passes.Skills and 0.7 or 1) * Balance.recharge(p.heroes[p.equipped].l) * (fury and Balance.Fury.cd or 1)) - 0.15
 	local origin, arenaC
@@ -862,7 +870,7 @@ function H.skill(player, s, p, i, target)
 	end)
 	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng, sk.len, sk, aims)
 	if fury then
-		SkillShapes.furious(sk.kind, shapes, Balance.Fury.extra)
+		SkillShapes.furious(sk.kind, shapes, Balance.Fury.extra, not s.dungeon and not s.wb)
 	end
 	local wide = sk.cubes or sk.disc
 	if wide and not arenaC then
@@ -925,7 +933,7 @@ function H.skill(player, s, p, i, target)
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
 	-- по блокам скиллы редких героев бьют слабее, чем по мобам (Balance.Dig)
 	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i, p.world) or Balance.digDamage(id, e, i, p.world)
-	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss) * (fury and Balance.Fury.power or 1)
+	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss) * (fury and Balance.fury(dungeon or inBoss) or 1)
 	-- стойка держит от конца замаха до самого ответа
 	local poise
 	if shapes[1].guard then
@@ -1659,6 +1667,11 @@ local function onPlayer(player)
 		gateInfo = function()
 			return p.cleared, s.passes.Luck or boosted(p, "luck")
 		end,
+		ore = function(from, to, color)
+			for _, other in Players:GetPlayers() do
+				S2C:FireClient(other, "sink", from, to, color)
+			end
+		end,
 	})
 	sessions[player] = s
 	if p.world ~= 1 then
@@ -1746,6 +1759,15 @@ RunService.Heartbeat:Connect(function(dt)
 			if root and not s.wb and not s.dungeon then
 				-- блоки есть только вокруг игрока
 				s.mine:look((Config.SurfaceY - root.Position.Y) / Config.Cell)
+				-- что осталось без опоры: вход в данж падает на дно, порода осыпается
+				local feet = {}
+				for _, other in Players:GetPlayers() do
+					local r = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+					if r then
+						table.insert(feet, r.Position)
+					end
+				end
+				reward(player, s.mine:settle(feet))
 			end
 			if root and s.wb then
 				-- упал с арены в море: обратно на площадь

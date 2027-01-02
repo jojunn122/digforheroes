@@ -150,7 +150,7 @@ local function dress(f, npc, feet)
 	g.LightInfluence = 0
 	local t = Instance.new("TextLabel")
 	t.Size, t.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-	t.Font, t.TextScaled = Enum.Font.FredokaOne, true
+	t.Font, t.TextScaled = Enum.Font.GothamBold, true
 	t.TextColor3, t.TextStrokeTransparency = Color3.fromHex(npc.hex), 0.4
 	t.Text = npc.name:upper()
 	t.Parent = g

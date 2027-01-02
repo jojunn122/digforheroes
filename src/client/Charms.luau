@@ -258,6 +258,26 @@ return function(Fx)
 		Fx.sound("crunch", 1.4)
 	end
 
+	-- Korrag: накопленный вес ушёл в удар. Земля под ним просела: янтарные трещины, каменная крошка, тяжёлое кольцо. k: сколько накопил
+	function DO.weight(k, root)
+		if calm("weight", 0.5) then
+			return
+		end
+		local p = root.Position - V3(0, 2.6, 0)
+		local amber, pale = hex("F0A52A"), hex("FFE7AE")
+		ring(CF(p), 1, 8 + 5 * k, 1.2 + 1.2 * k, amber, 0.5)
+		ring(CF(p), 1, 5 + 3 * k, 0.7, pale, 0.55, 0.07)
+		Forms.cracks(p, LOW and 4 or 7, 4 + 4 * k, 1.6, hex("1E160C"), amber)
+		Light.flare(root.Position + V3(0, 0.5, 0), 8 + 6 * k, amber, 0.3)
+		for i = 1, LOW and 3 or 8 do
+			local a = i / (LOW and 3 or 8) * math.pi * 2 + math.random()
+			local d = V3(math.cos(a), 0, math.sin(a))
+			Forms.fling("cobble" .. i % 3 + 1, p + d * 3, d * 7 + V3(0, 13 + 9 * k, 0), 0.5 + 0.7 * k, hex("6B645C"), { g = 55, life = 0.9, floor = p.Y + 0.2 })
+		end
+		Fx.addShake(0.25 + 0.35 * k, root.Position)
+		Fx.sound("heavy", 0.7)
+	end
+
 	-- ev: что сработало, a: место или список, root: корень игрока, чья это реликвия
 	function Charms.play(ev, a, root)
 		local cam = workspace.CurrentCamera

@@ -1,12 +1,15 @@
 -- ВХОД В ДАНЖ, который находят под землёй: каменное святилище размером с блок, в каждой открытой стене дверь с порталом.
 -- Сервер ставит простой камень с тегом Gate (Mine:reveal), всё остальное собирает этот файл у каждого игрока.
 -- Стороны рисуются только открытые (атрибут open, порядок как NEIGHBORS в Mine): в глухой стене двери не видно.
+-- Святилище собрано из моделей MapShrineMesh (tools/model/map_shrine.py): стрельчатые двери, столпы, фонари, череп или маска пустого, рога, шпили.
+-- Нет Mesh API: то же из обычных деталей. Вход переехал вниз (Mine:drop): святилище падает, бьётся о дно и поднимает пыль.
 -- Чем выше редкость, тем богаче: Rare кристаллы, Super Rare и Epic руны, Legendary золото, обелиски, кольцо и столб света, Mythic и выше ещё пышнее.
 local CollectionService = game:GetService("CollectionService")
 
 return function(Fx, tween)
 	local kit = Fx.kit
-	local Heroes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Heroes)
+	local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local Heroes, Props = require(Shared.Heroes), require(Shared.Props)
 	local LOW = kit.QUALITY < 1 -- телефон
 	local Gates = {}
 	local hex = Color3.fromHex
@@ -67,6 +70,97 @@ return function(Fx, tween)
 		local full = p.Size
 		p.Size = V3(full.X, 0.2, 0.2)
 		tween(p, t, { Size = full }, Enum.EasingStyle.Back)
+	end
+
+	---------------------------------------------------------------------------
+	-- ИЗ МОДЕЛЕЙ. Краска в сетке почти серая, цвет по редкости даёт деталь
+	local function mesh(g, name, cf, color, mat, k, tr)
+		local m = Props.models[name]
+		k = k or 1
+		local p = m.part:Clone()
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		p.Size, p.CFrame, p.Color, p.Material, p.Transparency = m.size * k, g.cf * cf * CF(m.at * k), color, mat or g.mat, tr or 0
+		p.Parent = g.model
+		return p, CF(m.at * k)
+	end
+	local GOLD, BONE = hex("FFC94A"), hex("FFF3DF")
+	-- вихрь: тьма, два слоя рукавов крутятся с разной скоростью, яркая середина дышит. at: середина на грани, r: радиус
+	local function vortex(g, at, r)
+		local born = os.clock()
+		for i, q in { { 1, -1.1, 0.35, 0.15 }, { 0.72, -2.1, 0, 0.5 }, { 0.45, 1.6, 0.1, 0.8 } } do
+			if i < 3 or not LOW then
+				local p, off = mesh(g, "shrineswirl", at, g.color:Lerp(WHITE, q[4]), M.Neon, r * q[1], q[3])
+				moving(g, p, function(t)
+					return at * CF(0, 0, 0.04 * i) * ANG(0, 0, (t - born) * q[2] + i) * off
+				end)
+			end
+		end
+		local eye = piece(g, V3(0.5, 0.5, 0.5), at, g.color:Lerp(WHITE, 0.75), M.Neon, 0, SHAPE.Ball)
+		table.insert(g.hearts, { p = eye, r = r * 0.34 })
+	end
+	local function meshDoor(g, side)
+		mesh(g, "shrinefill", side, g.deep, M.Neon)
+		-- сияние в глубине проёма
+		for i = 1, 3 do
+			piece(g, V3(0.03, 3.4 - i * 0.75, 2.5 - i * 0.45), side * CF(0, -0.15, 2.45 + i * 0.015) * ANG(0, PI / 2, 0), g.deep:Lerp(g.color, 0.14 * i), M.Neon, 0, SHAPE.Cylinder)
+		end
+		mesh(g, "shrinedoor", side, g.stone)
+		mesh(g, "shrinetrim", side, g.trim, g.trimMat)
+		vortex(g, side * CF(0, -0.15, 2.5), 1.32)
+		for _, s in { -1, 1 } do
+			-- фонарь на крюке: живой огонь в клетке
+			table.insert(g.runes, { p = piece(g, V3(0.34, 0.5, 0.34), side * CF(s * 2.3, 0.7, 3.56), g.lamp, M.Neon, 0, SHAPE.Ball), at = s * 1.3, low = 0.3 })
+			if g.rank >= 2 then
+				mesh(g, "shrinecluster", side * CF(s * 1.95, -2.95, 3.2) * ANG(0, s, 0), g.color:Lerp(WHITE, 0.12), M.Neon, g.rank >= 5 and 0.9 or 0.66)
+			end
+		end
+		-- хранитель над дверью: в мире 1 череп, дальше маска пустого
+		if g.rank >= 2 then
+			mesh(g, g.world == 1 and "shrineskull" or "shrinemask", side, g.rank >= 5 and GOLD:Lerp(BONE, 0.35) or BONE, M.SmoothPlastic)
+			for _, s in { -1, 1 } do
+				local eye = g.world == 1 and CF(s * 0.215, 2.56, 3.86) or CF(s * 0.28, 2.44, 3.68)
+				table.insert(g.runes, { p = piece(g, V3(0.15, 0.1, 0.06), side * eye * ANG(0, 0, s * 0.35), g.color:Lerp(WHITE, 0.35), M.Neon), at = 0, low = 0 })
+			end
+		end
+		if g.rank >= 4 then
+			mesh(g, "shrinehorns", side, g.rank >= 5 and g.trim or BONE, g.rank >= 5 and g.trimMat or M.SmoothPlastic)
+		end
+	end
+	local function meshRoof(g)
+		mesh(g, "shrinewell", CF(), g.stone)
+		local flat = CF(0, 2.74, 0) * ANG(-PI / 2, 0, 0)
+		piece(g, V3(0.1, 3.1, 3.1), CF(0, 2.68, 0) * ANG(0, 0, PI / 2), g.deep, M.Neon, 0, SHAPE.Cylinder)
+		vortex(g, flat, 1.45)
+		for x = -1, 1, 2 do
+			for z = -1, 1, 2 do
+				local at = CF(x * 2.46, 2.98, z * 2.46)
+				mesh(g, "shrinespire", at, g.stone, nil, g.rank >= 5 and 1 or 0.72)
+				if g.rank >= 3 then
+					mesh(g, "shrinefinial", at, g.trim, g.trimMat, g.rank >= 5 and 1 or 0.72)
+				end
+			end
+		end
+		if g.rank < 5 then
+			return
+		end
+		-- редкий: дуги над колодцем, под ними парит самоцвет, вверх бьёт свет
+		mesh(g, "shrinearcs", CF(), g.trim, g.trimMat)
+		local gem, off = mesh(g, "shrinecluster", CF(), g.color:Lerp(WHITE, 0.3), M.Neon, 0.9)
+		moving(g, gem, function(t)
+			return CF(0, 3.9 + 0.2 * math.sin(t * 1.6), 0) * ANG(0, t * 1.2, 0) * off
+		end)
+		for i = 1, 2 do
+			local high = g.rank >= 6 and 26 or 18
+			piece(g, V3(high, 2.2 / i, 2.2 / i), CF(0, 3 + high / 2, 0) * ANG(0, 0, PI / 2), g.color:Lerp(WHITE, i == 2 and 0.5 or 0), M.Neon, i == 2 and 0.88 or 0.94, SHAPE.Cylinder)
+		end
+	end
+	local function meshFrame(g)
+		g.stone = g.stone:Lerp(WHITE, 0.3) -- краска в сетке уже с тенями
+		local core = piece(g, V3(4.72, 5.3, 4.72), CF(0, -0.2, 0), g.stone:Lerp(BLACK, 0.7))
+		core.CanCollide, core.CanQuery = true, true
+		g.core = core
+		mesh(g, "shrineframe", CF(), g.stone)
+		mesh(g, "shrineband", CF(), g.trim, g.trimMat)
 	end
 
 	-- ПОРТАЛ: тёмная глубина, сияние и рукава, которые закручиваются внутрь
@@ -218,6 +312,7 @@ return function(Fx, tween)
 		local core = piece(g, V3(4.72, 4.72, 4.72), CF(), g.stone:Lerp(BLACK, 0.4))
 		-- камера не должна залетать внутрь: сам серверный камень невидим и её не держит
 		core.CanCollide, core.CanQuery = true, true
+		g.core = core
 		for x = -1, 1, 2 do
 			for z = -1, 1, 2 do
 				piece(g, V3(1.16, 6, 1.16), CF(x * 2.42, 0, z * 2.42), tone(g, x + z + 3))
@@ -242,9 +337,15 @@ return function(Fx, tween)
 			p = p, rank = rank, cf = p.CFrame, mat = rank >= 5 and M.Marble or rank == 1 and M.Cobblestone or M.Slate,
 			color = color, deep = Color3.fromHSV(h, math.min(1, sat * 1.25 + 0.1), v * 0.3), lamp = s.lamp or color:Lerp(WHITE, 0.35),
 			stone = s.stone:Lerp(p.Color, 0.18), trim = s.trim, trimMat = s.trimMat,
-			model = Instance.new("Model"), parts = {}, at = {}, runes = {}, faces = {}, blocks = p.Parent,
+			model = Instance.new("Model"), parts = {}, at = {}, runes = {}, hearts = {}, faces = {}, blocks = p.Parent, fine = Props.models.shrineframe ~= nil,
 		}
-		frame(g)
+		local plot = g.blocks and g.blocks.Parent
+		g.world = plot and plot:GetAttribute("World") or 1
+		if g.fine then
+			meshFrame(g)
+		else
+			frame(g)
+		end
 		g.model.Parent = folder
 		p.Transparency = 1
 		return g
@@ -252,7 +353,11 @@ return function(Fx, tween)
 	local function openFace(g, i)
 		g.faces[i] = true
 		local s = SIDES[i]
-		if s.flat then
+		if g.fine and s.up then
+			meshRoof(g)
+		elseif g.fine and not s.flat then
+			meshDoor(g, s.cf)
+		elseif s.flat then
 			well(g, s.cf, s.up)
 		else
 			door(g, s.cf)
@@ -276,6 +381,53 @@ return function(Fx, tween)
 		end
 	end
 
+	-- ПАДЕНИЕ. Сервер переставил деталь ниже: святилище летит за ней, бьётся о дно, один раз подпрыгивает
+	local GRAVITY = 110
+	local function shove(g, cf)
+		local move = cf * g.cf:Inverse()
+		local list, to = {}, {}
+		for _, p in g.model:GetDescendants() do
+			if p:IsA("BasePart") then
+				table.insert(list, p)
+				table.insert(to, move * p.CFrame)
+			end
+		end
+		g.cf = cf
+		workspace:BulkMoveTo(list, to, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	local function sink(g, dt)
+		local goal = g.p.CFrame.Position
+		if not g.v then
+			g.v, g.core.CanCollide = 0, false -- на лету никого не толкает
+			Fx.sound("crunch", 0.7)
+		end
+		g.v += GRAVITY * dt
+		local y = g.cf.Position.Y - g.v * dt
+		if y > goal.Y then
+			return shove(g, g.p.CFrame + V3(0, y - goal.Y, 0))
+		end
+		local hard = g.v
+		if hard > 30 and not g.hop then
+			g.hop, g.v = true, -hard * 0.16
+			shove(g, g.p.CFrame + V3(0, 0.01, 0))
+			local floor = goal - V3(0, 2.9, 0)
+			local k = math.clamp(hard / 90, 0.4, 1)
+			Fx.Dust.ring(floor, 7, k)
+			Fx.hoop(CF(floor + V3(0, 0.2, 0)), 3, 13, 0.5, g.color, 1)
+			Fx.chunks(floor, g.stone, 14, 26)
+			kit.light(goal, g.color, 30, 4, 0.5)
+			Fx.addShake(0.7 * k, goal)
+			Fx.sound("heavy", 0.75)
+		elseif hard >= 0 then
+			g.v, g.hop, g.core.CanCollide = nil, nil, true
+			shove(g, g.p.CFrame)
+		end
+	end
+	-- модели собрались: святилища из простых деталей строим заново
+	task.spawn(function()
+		Props.shrine()
+	end)
+
 	-- все входы, которые сейчас есть в мире: их же читает подсказка данжа в Main.client
 	function Gates.all()
 		return CollectionService:GetTagged("Gate")
@@ -290,7 +442,10 @@ return function(Fx, tween)
 			for i = #list, 1, -1 do
 				local g = list[i]
 				local gone = not g.p.Parent
-				if gone or (g.cf.Position - eye).Magnitude > DROP then
+				if not gone and not g.fine and Props.models.shrineframe then
+					drop(g)
+					table.remove(list, i)
+				elseif gone or (g.cf.Position - eye).Magnitude > DROP then
 					-- данж пройден или сломан: святилище рассыпается. Сменили мир: просто исчезает
 					if gone and g.blocks.Parent and (g.cf.Position - eye).Magnitude < 90 then
 						flash(g)
@@ -325,6 +480,11 @@ return function(Fx, tween)
 				end
 			end
 		end
+		for _, g in list do
+			if g.p.Parent and (g.v or g.p.CFrame.Position.Y < g.cf.Position.Y - 0.05) then
+				sink(g, math.min(dt, 0.05))
+			end
+		end
 		local t = os.clock()
 		table.clear(parts)
 		table.clear(cfs)
@@ -335,7 +495,11 @@ return function(Fx, tween)
 					table.insert(cfs, g.cf * g.at[i](t))
 				end
 				for _, r in g.runes do
-					r.p.Transparency = 0.35 - 0.35 * math.sin(t * 2.4 - r.at)
+					local low = r.low or 0.35
+					r.p.Transparency = low - low * math.sin(t * 2.4 - r.at)
+				end
+				for _, h in g.hearts do
+					h.p.Size = Vector3.one * h.r * (1 + 0.16 * math.sin(t * 3.1))
 				end
 			end
 		end

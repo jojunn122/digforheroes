@@ -97,6 +97,7 @@ do
 	for _, n in { "Air", "Shell", "Land", "Far" } do EFFECTS["FxQuake" .. n] = HERO == "Hodrek" end
 	EFFECTS.FxRimeIce, EFFECTS.FxRimeCold, EFFECTS.FxRimeDome = true, true, true
 	EFFECTS.FxRuin, EFFECTS.FxRuinRock, EFFECTS.FxRage, EFFECTS.FxRageStone, EFFECTS.FxRageLand, EFFECTS.FxRageRing = true, true, true, true, true, true
+	EFFECTS.MapShrineMesh = true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
 	if HERO == "colossus" then EFFECTS.ColossusMesh = true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
@@ -338,7 +339,8 @@ local function record()
 	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
-	if WHAT == "gate" then table.insert(roots, ws.Gates) end
+	if WHAT == "gate" or WHAT == "break" then table.insert(roots, ws.Gates) end
+	if WHAT == "break" then table.insert(roots, ws.Plots) end
 	if WHAT == "mine" then table.insert(roots, ws.Ores) end
 	if WHAT == "fight" then table.insert(roots, ws.Arenas); table.insert(roots, ws.Rigs) end
 	if ws:FindFirstChild("Shelf") then table.insert(roots, ws.Shelf) end
@@ -825,6 +827,7 @@ elseif WHAT == "gate" then
 	for x = -1, n * 2 do for z = -2, 2 do rock(x, -1, z) end; for y = 0, 1 do rock(x, y, -1) end end
 	local nest = ws
 	for _, name in { "Plots", "Plot1", "Blocks" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+	nest.Parent:SetAttribute("World", tonumber(process.env.WORLD or 1)) -- WORLD=2: маска пустого вместо черепа
 	for i, r in ranks do
 		local p = E.env.Instance.new("Part")
 		p.Name, p.Size, p.CFrame, p.Color = "B", V3.new(1, 1, 1) * CELL, CF.new((i - 1) * 2 * CELL, 1003, 0), layer:Lerp(C3.fromHex("17131F"), 0.45)
@@ -841,6 +844,37 @@ elseif WHAT == "gate" then
 		local e = EYE == "top" and V3.new(4, far, far * 0.45) or EYE == "side" and V3.new(far * 0.75, 5, far * 0.75) or EYE == "front" and V3.new(0, 1.5, far) or EYE == "below" and V3.new(4, -far * 0.6, far * 0.7) or V3.new(far * 0.35, far * 0.42, far * 0.85)
 		cam.CFrame = CF.lookAt(c + e, c)
 		Fx.Gates.step(1 / 60, c)
+	end)
+elseif WHAT == "break" then
+	-- обвал: яма 7x7, в неё бьёт большой удар, вход в данж падает на дно (сервер настоящий). EYE=near: один блок и трещины
+	local Mine = E.req(game.ServerScriptService.Server.Mine)
+	if not ws:FindFirstChild("Plots") then local f = E.env.Instance.new("Folder"); f.Name = "Plots"; f.Parent = ws end
+	local m = Mine.new(E.player, 8, { gateInfo = function() return 5, false end })
+	m:setWorld(tonumber(process.env.WORLD or 2))
+	E.req(S.Props).shrine()
+	for y = -3, 90 do table.insert(m.gateYs, y) end
+	local hero = table.clone(Heroes.List[1]); hero.rarity = tonumber(process.env.RANK or 4)
+	local k = Mine.key(4, 3, 4)
+	m.cells[k] = { x = 4, y = 3, z = 4, k = k, hp = 1, max = 1, kind = "gate", hero = hero }
+	for y = 0, 2 do for x = 1, 7 do for z = 0, 7 do local c = m:get(x, y, z); if c and c.kind ~= "gate" then m:remove(c) end end end end
+	m.cut, m.cutAt = {}, nil
+	local at, done = m:pos(4, 4, 4), false
+	feet = CF.lookAt(m:pos(4, 2, 1) - V3.new(0, 3, 0), m:pos(4, 2, 4) - V3.new(0, 3, 0))
+	rig = nil
+	local function show(out) if #out == 0 then return end; local l = {}; for _, b in out do table.insert(l, { b.pos, b.color }) end; Fx.Crumble.burst(l, at + V3.new(0, 20, 0), #l, function() return E.env.Enum.Material.Slate end) end
+	run(T0 or 0, T1 or 3, function(t)
+		if t > 0.3 and not done then
+			done = true
+			local out = {}
+			for y = 3, 7 do for x = 1, 7 do for z = 1, 7 do
+				local c = m:get(x, y, z)
+				if c and c.kind ~= "gate" and (x - 4) ^ 2 + (z - 4) ^ 2 + (y - 3) ^ 2 * 0.5 < 11 and not (x == 2 and z == 4 and y == 4) then m:damage(c, 1e18, out) end
+			end end end
+			show(out)
+		end
+		show(m:settle({})); if m.deco.Parent then m.deco.Parent = nil end
+		cam.CFrame = CF.lookAt(at + V3.new(9, 27, 25), at + V3.new(0, -5, 0))
+		Fx.Gates.step(1 / 60, at)
 	end)
 elseif WHAT == "mine" then
 	-- настоящая шахта: колодец, руды в стенах строит client/Ores, как в игре. WORLDS=3: какой мир, DEEP=20: глубина, ORE=0.055: доля руды (в игре Balance.OreChance)
@@ -877,11 +911,11 @@ elseif WHAT == "mine" then
 		Fx.Ores.step(1 / 60, c)
 	end)
 elseif WHAT == "charm" then
-	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack
+	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack|weight
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0)
 	local ev, at = process.env.EV or "snap", V3.new(4, 1002, -6)
 	local arg = ev == "bolt" and { at, at + V3.new(-9, 0, -4), at + V3.new(5, 0, -8), at + V3.new(-3, 0, -13) } or (ev == "quake" or ev == "crack") and { at + V3.new(0, -2, -3), 9, 10 } or at
-	if ev == "heat" then arg = root.CFrame.Position end
+	if ev == "heat" then arg = root.CFrame.Position elseif ev == "weight" then arg = 1 end
 	local fired
 	cam.FieldOfView = 46
 	for _ = 1, 40 do tick(1 / 60) end

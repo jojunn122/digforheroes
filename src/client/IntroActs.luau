@@ -1,4 +1,4 @@
--- ДЕВЯТЬ ПОЯВЛЕНИЙ БОССОВ. Каркас (камера, имя, SKIP, декорации) в Intro, позы в shared/Entrances. Режиссёр героя:
+-- ПОЯВЛЕНИЯ БОССОВ, у каждого героя своё. Каркас (камера, имя, SKIP, декорации) в Intro, позы в shared/Entrances. Режиссёр героя:
 -- build(s): поставить декорации. idle(s, dt) -> CFrame: как ждёт. crack(s, k): прошла волна, тюрьма поддаётся.
 -- start: когда начинается танец выхода (ноль поз в ARRIVE). cues: { { секунда, fn(s) } }. move(s, t) -> CFrame: где он в эту секунду.
 -- tick(s, t, dt): каждый кадр. cam: ключи камеры (см. Intro). name: когда влетает имя. still: пока ждёт, не шевелится.
@@ -274,6 +274,18 @@ return function(Fx, part, Acts)
 	-- SELKA: сидит на летающей скале под сводом. Скала опускается и давит пол, он сходит по воздуху и ударом трости возвращает земле вес
 	local VIOLET = { hex("A66BFF"), hex("E2CCFF"), hex("4A1F9E") }
 	Acts.Selka = {
+		pull = function(s, k)
+			ring(s.top, 21, 3, 1.5 * k, VIOLET[1], 0.7)
+			local high = s.feet.Position + V(0, 2, 0)
+			for i = 0, 2 do
+				Light.ripple(CF(high) * ANG(0.5 * (i - 1), 0, 0.4 * (i - 1)), 13 + 3 * i, 3, 1.1 * k, i == 1 and VIOLET[2] or VIOLET[1], 0.55, { wait = 0.07 * i })
+			end
+			for i = 1, lite(6) do
+				local a = i / lite(6) * TAU + k
+				bolt(s.W(cos(a) * 9, 0.3, sin(a) * 7), high + V(cos(a) * 2.5, -1, sin(a) * 2), { w = 0.5 * k, color = VIOLET[1], life = 0.35, flick = 3, wait = 0.05 * i })
+				Forms.fling("cobble" .. rng:NextInteger(1, 3), s.W(cos(a) * 8, 0.4, sin(a) * 6), V(0, R3(14, 24) * k, 0), R3(0.5, 1.3), STONE, { g = 16, life = 1.2, floor = s.top.Y })
+			end
+		end,
 		start = 2.0, name = 4.3,
 		build = function(s)
 			s.isle = s.prop("isle")
@@ -333,8 +345,14 @@ return function(Fx, part, Acts)
 				say(s, "summon")
 				Fx.Cine.quake(0.35, 2)
 			end },
-			{ 0.5, function(s) ring(s.top, 20, 3, 1.4, VIOLET[1], 0.7) end },
-			{ 1.1, function(s) ring(s.top, 22, 3, 1.8, VIOLET[1], 0.7) end },
+			{ 0.5, function(s)
+				-- тяжесть стягивает свет к скале, камни рвутся вверх
+				Acts.Selka.pull(s, 1)
+			end },
+			{ 1.1, function(s)
+				Acts.Selka.pull(s, 1.4)
+				Fx.addShake(0.45, s.top)
+			end },
 			{ 1.75, function(s)
 				-- под скалой продавило помост
 				mark("crater2", s.top, 6, hex("2E2840"), 6, 0.05)
@@ -485,7 +503,9 @@ return function(Fx, part, Acts)
 				-- выстрелил собой: клёпки веером, обручи катятся
 				for i, h in s.staves do
 					local a = i / STAVES * TAU
-					local d = V(sin(a), 0, cos(a))
+					-- вперёд не летят: доска падала прямо перед ним и закрывала его камере
+					local side = sin(a) < 0 and -1 or 1
+					local d = V(side * math.max(0.8, math.abs(sin(a))), 0, math.min(cos(a), -0.1))
 					s.toss(h, d * R3(16, 26) + V(0, R3(16, 30), 0), V(d.Z, 0, -d.X) * R3(4, 9) + V(0, R3(-3, 3), 0), { floor = s.floor, r = 0.5, life = 4, mid = V(0, 1.75, -1.55) * s.scale })
 				end
 				table.clear(s.staves)
@@ -1630,6 +1650,220 @@ return function(Fx, part, Acts)
 			{ 1.9, -2, 5, 32, 0, 7.5, 0, 62, cut = true }, { 2.6, 5, 4.6, 36, 0, 8, 3, 62 }, { 3.4, 9, 4, 39, 0, 7.5, 12, 62 }, { 3.8, 8, 3.4, 38, 0, 5.6, 17, 58 }, { 5.2, 4.5, 6, 37, 0, 6, 17, 52 },
 		},
 	}
+
+	---------------------------------------------------------------------------
+	-- KORRAG: завален глыбами, из щелей тлеет янтарь. Глыбы отваливаются с каждой волной. Завал взрывается, он прыгает и раскалывает пол мечом, из трещины веером лезут каменные зубы
+	local AMBER = { hex("FFB627"), hex("FFF0C4"), hex("6A4706") }
+	local ROCK = hex("6B645C")
+	local function tooth(s, i, p, rot, k, color)
+		local h = s.own(Forms.take("ruintooth" .. i, color or ROCK:Lerp(BLACK, R3(0, 0.25)), SMOOTH))
+		local lit = s.own(Forms.take("ruincrack" .. i, AMBER[1], NEON))
+		local cf = CF(p) * rot
+		Forms.put(h, cf, k)
+		Forms.put(lit, cf, k)
+		-- чтобы глыбу можно было бросить (s.toss), как куски декораций
+		h.cf, h.put = cf, function(to)
+			h.cf = to
+			Forms.put(h, to, k)
+		end
+		return { h = h, lit = lit, cf = cf, k = k }
+	end
+	Acts.Korrag = {
+		start = 1.75, name = 3.75,
+		build = function(s)
+			local u = s.scale
+			s.rocks = {}
+			-- глыбы сходятся над ним, как сжатые пальцы. Спереди низкие: лицо видно
+			for i, q in { { 0.5, 3.1, 2.1 }, { 1.45, 3.5, 1.7 }, { 2.6, 3.1, 2.3 }, { 3.35, 2.9, 5.6 }, { 4.2, 2.7, 6.9 }, { 5.1, 2.7, 6.4 }, { 6.0, 3.0, 5.2 } } do
+				local a, r, k = q[1], q[2] * u, q[3] * u
+				s.rocks[i] = tooth(s, i % 3 + 1, s.W(cos(a) * r * 1.15, -0.4, sin(a) * r), ANG(0, -a - math.pi / 2, 0) * ANG(k > 3 * u and 0.36 or 0.5, 0, 0), V(k * 0.62, k, k * 0.62))
+			end
+			-- щебень вокруг
+			for i = 1, lite(10) do
+				local a = i / lite(10) * TAU
+				local h = s.own(Forms.take("cobble" .. (i % 3 + 1), ROCK:Lerp(BLACK, R3(0, 0.3)), SMOOTH))
+				Forms.put(h, CF(s.W(cos(a) * R3(4.6, 6.4), 0.2, sin(a) * R3(3.6, 5.4))) * ANG(R3(0, 6), R3(0, 6), 0), V(1, 1, 1) * R3(0.7, 1.7))
+			end
+			s.glowLamp = part(V(0.2, 0.2, 0.2), CF(s.W(0, 2.4, 1.5)), AMBER[1], 1)
+			local l = Instance.new("PointLight")
+			l.Color, l.Range, l.Brightness, l.Parent = AMBER[1], 20, 1, s.glowLamp
+			s.own({ give = function()
+				s.glowLamp:Destroy()
+			end })
+		end,
+		-- янтарь в щелях: k сила
+		ember = function(s, k)
+			for i, r in s.rocks do
+				Forms.fade(r.lit, math.clamp(0.75 - 0.7 * k + 0.2 * sin(s.t * 2.2 + i), 0, 1))
+			end
+		end,
+		idle = function(s, dt)
+			Acts.Korrag.ember(s, 0.35)
+			if s.every("grit", 0.45, dt) then
+				-- он дышит, с плеч сыплется крошка
+				Forms.fling("cobble" .. rng:NextInteger(1, 3), s.W(R3(-3, 3), 5 * s.scale, R3(-1, 2)), V(R3(-1, 1), 0, R3(0, 2)), R3(0.25, 0.6), ROCK, { g = 50, life = 1.2, floor = s.top.Y + 0.2 })
+				kit.puff(s.W(R3(-4, 4), 0.5, R3(-1, 4)), 2, { color = AMBER[2], color2 = AMBER[1], size = 0.35, life = 1.5, speed = 1.5, up = 6 })
+			end
+			return s.face(s.top)
+		end,
+		crack = function(s)
+			for _ = 1, 2 do
+				local i = s.rocks[4] and #s.rocks > 4 and 4 or #s.rocks
+				local r = table.remove(s.rocks, i)
+				if r then
+					for _, h in { r.h, r.lit } do
+						s.free(h)
+						Forms.give(h)
+					end
+					for _ = 1, lite(8) do
+						Forms.fling("cobble" .. rng:NextInteger(1, 3), r.cf.Position + V(0, r.k.Y * 0.5, 0), V(R3(-16, 16), R3(6, 24), R3(0, 20)), R3(0.7, 2), ROCK:Lerp(BLACK, R3(0, 0.3)), { g = 65, life = 1.3, floor = s.top.Y + 0.3 })
+					end
+				end
+			end
+			ring(s.top, 1, 13, 1.3, AMBER[1], 0.5)
+			dust(s.top, 8, 6, DUST, 2)
+			Fx.addShake(0.5, s.top)
+			Fx.sound("crunch", 0.6)
+		end,
+		cues = {
+			{ 0.35, function(s) -- глухой удар сердца: завал вздрогнул
+				ring(s.top, 2, 11, 1, AMBER[1], 0.5)
+				Fx.addShake(0.35, s.top)
+				Fx.sound("warn", 0.45)
+				say(s, "w1")
+			end },
+			{ 0.95, function(s)
+				eyes(s, AMBER[1], 1.6)
+				ring(s.top, 2, 15, 1.5, AMBER[1], 0.5)
+				rubble(s, 6, 16)
+				Fx.addShake(0.6, s.top)
+				Fx.sound("warn", 0.55)
+				say(s, "eye5")
+			end },
+			{ 2.02, function(s) -- расправил плечи: глыбы разлетаются
+				for _, r in s.rocks do
+					local out = r.cf.Position - s.top
+					out = V(out.X, 0, out.Z + 1.5).Unit
+					s.toss(r.h, out * R3(20, 34) + V(0, R3(18, 30), 0), V(R3(-5, 5), R3(-3, 3), R3(-5, 5)), { r = 1, life = 2.6, mid = V(0, r.k.Y * 0.45, 0) })
+					s.free(r.lit)
+					Forms.give(r.lit)
+				end
+				table.clear(s.rocks)
+				for _ = 1, lite(16) do
+					Forms.fling("cobble" .. rng:NextInteger(1, 3), s.W(R3(-3, 3), R3(1, 6), R3(-1, 2)), V(R3(-34, 34), R3(8, 38), R3(-6, 34)), R3(0.8, 2.6), ROCK:Lerp(BLACK, R3(0, 0.35)), { g = 70, life = 1.6, floor = s.floor + 0.4 })
+				end
+				geyser(s.top, 6.5, 17, AMBER[2], AMBER[1], AMBER[3], 0.75)
+				Light.flare(s.W(0, 5, 1), 24, AMBER[1], 0.4)
+				for i = 0, 2 do
+					Light.ripple(CF(s.W(0, 1 + i * 2.2, 0)), 3, 20 + 5 * i, 2 - 0.5 * i, i == 1 and WHITE or AMBER[1], 0.5, { wait = 0.06 * i })
+				end
+				Fx.Dust.ring(s.W(0, 0.3, -4), 9, 0.5)
+				s.glowLamp:Destroy()
+				Fx.addShake(1, s.top)
+				Fx.Cine.punch(7)
+				say(s, "roar5")
+				say(s, "burst5")
+			end },
+			{ 3.3, function(s) -- клинок вошёл в пол
+				land(s.exit, 12, AMBER[1], AMBER[2], 1.25)
+				Fx.Dust.ring(s.exit - V(0, 0, 9), 8, 0.45) -- позади него
+				geyser(s.exit + V(0, 0, 3.5), 4, 13, AMBER[2], AMBER[1], AMBER[3], 0.6)
+				-- каменные зубы веером позади него: его самого видно
+				local n = LOW and 5 or 9
+				for i = 1, n do
+					local a = math.pi + (i - 0.5) / n * math.pi
+					local d, far = V(cos(a), 0, sin(a)), R3(7.5, 10)
+					local high, turn, name = R3(5, 9.5), R3(-0.3, 0.3), i % 3 + 1
+					local h, lit = Forms.take("ruintooth" .. name, ROCK:Lerp(BLACK, R3(0, 0.3)), SMOOTH), Forms.take("ruincrack" .. name, AMBER[1], NEON)
+					local cf = CF(s.exit + d * far) * ANG(0, -a - math.pi / 2 + turn, 0) * ANG(-0.42, 0, 0)
+					s.own(h, true)
+					s.own(lit, true)
+					Forms.put(h, CF(0, 1e4, 0), V(1, 1, 1))
+					Forms.put(lit, CF(0, 1e4, 0), V(1, 1, 1))
+					Forms.act(0.4, {}, function(_, k)
+						if h.gone then
+							return true
+						end
+						local up = over(k)
+						local size = V(high * 0.6, high, high * 0.6)
+						for _, q in { h, lit } do
+							Forms.put(q, cf * CF(0, -high * (1 - up) - 0.4, 0), size)
+						end
+					end, 0.03 * math.abs(i - (n + 1) / 2))
+				end
+				for i = 1, LOW and 4 or 8 do
+					local a = i / (LOW and 4 or 8) * TAU
+					slash(s.exit + V(cos(a) * 2, 0.4, sin(a) * 2), s.exit + V(cos(a) * 15, 0.4, sin(a) * 15), 0.6, AMBER[1], 0.7, 0.02 * i)
+				end
+				rubble(s, 12, 26)
+				say(s, "h4")
+			end },
+			{ 4.5, function(s) -- клинок лёг на плечо
+				dust(s.exit, 6, 6, DUST, 2)
+				Light.flare(s.exit + V(-2, 6 * s.scale, 1), 7, AMBER[2], 0.35)
+				Fx.addShake(0.35, s.exit)
+				say(s, "armor5")
+			end },
+		},
+		tick = function(s, t)
+			Acts.Korrag.ember(s, 0.35 + 0.65 * ss(0.3, 1.6, t))
+		end,
+		move = function(s, t)
+			return s.face(arc(s.top, s.exit, 12, (t - 2.72) / 0.56))
+		end,
+		cam = {
+			{ 0, -8, 3.4, 25, 0, 5.4, 0, 54 }, { 0.95, -5, 4, 20, 0, 5, 0, 46 }, { 1.95, -2.5, 4.4, 16.5, 0, 5.2, 0, 41 },
+			{ 2.0, 5, 3.4, 30, 0, 8, 0, 64, cut = true }, { 2.7, 3, 3, 35, 0, 11, 3, 66 }, { 3.15, -5, 2.6, 41, 0, 11, 13, 66 }, { 3.35, -7, 3, 40, 0, 6, 17, 64 }, { 4.2, -6.5, 4.6, 38, 0, 6.4, 17, 58 }, { 5.4, -4, 6.6, 37, 0, 6.8, 17, 52 },
+		},
+	}
+
+	---------------------------------------------------------------------------
+	-- ИМЯ ВЛЕТЕЛО: общий финал у всех. За спиной вспыхивает свет и линии скорости, вокруг вверх закручиваются ленты, по полу бежит волна пыли. Самого героя ничего не закрывает
+	function Acts.finale(s)
+		local c1, c2, u = s.colors[1], s.colors[2], s.scale
+		local foot = s.feet.Position
+		local cam = workspace.CurrentCamera
+		local glow, lines = Light.board("glow", { bright = 1.1, z = -4 }), Light.board("hit", { bright = 1.2, z = -4 })
+		Forms.act(1.1, { glow, lines }, function(t, k)
+			local chest = s.feet.Position + V(0, 3.6 * u, 0)
+			local back = chest + (chest - cam.CFrame.Position).Unit * 7
+			local a = ss(0, 0.08, t) * (1 - ss(0.35, 1, k))
+			Light.show(glow, back, 30 * u * (0.7 + 0.3 * k), c1, 1 - 0.75 * a)
+			Light.show(lines, back, 40 * u * (0.55 + 0.6 * over(math.min(1, k * 2))), c2:Lerp(WHITE, 0.4), 1 - 0.85 * a * a)
+		end)
+		-- ленты света вокруг него, снизу вверх
+		for i = 1, LOW and 2 or 4 do
+			local segs, list = LOW and 6 or 10, {}
+			for q = 1, segs do
+				list[q], list[q + segs] = Light.line("solid", { bright = 1.5, z = 0.2 }), Light.line("glow", { bright = 1.2 })
+			end
+			local a0, color = i / (LOW and 2 or 4) * TAU, i % 2 == 0 and c2 or c1
+			Forms.act(1, list, function(_, k)
+				local head = 1 - (1 - k) ^ 2
+				local function at(x)
+					local a, r = a0 + x * 4.6, (4.4 - 1.2 * x) * u
+					return foot + V(cos(a) * r, 0.3 + x * 8 * u, sin(a) * r)
+				end
+				for q = 1, segs do
+					local core, soft = list[q], list[q + segs]
+					local x0, x1 = head - (q - 1) / segs * 0.45, head - q / segs * 0.45
+					if x1 <= 0 then
+						Light.off(core)
+						Light.off(soft)
+					else
+						local w, p0, p1, tr = u * (1 - q / (segs + 1)) * (1 - k * k), at(x0), at(x1), 0.1 + 0.9 * k ^ 3
+						Light.put(core, p0, p1, 0.14 * w, 0.12 * w, color:Lerp(WHITE, 0.5), tr, tr)
+						Light.put(soft, p0, p1, 0.9 * w, 0.8 * w, color, tr, tr)
+					end
+				end
+			end, 0.04 * i)
+		end
+		ring(foot, 2, 17, 1.3, c1, 0.6)
+		ring(foot, 2, 24, 0.5, c2, 0.8, 0.08)
+		dust(foot, LOW and 3 or 6, 11 * u, DUST, 1.5) -- низко по полу: героя пыль не прячет
+		kit.puff(foot + V(0, 1, 0), 26, { color = WHITE, color2 = c1, size = 0.5, life = 1.3, speed = 13, up = 9 })
+		kit.light(foot + V(0, 5 * u, 3), c1, 34, 4, 0.7)
+	end
 
 	---------------------------------------------------------------------------
 	-- герой без своей сцены: свет в круге и короткий выход

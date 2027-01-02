@@ -249,6 +249,7 @@ Fx.Awaken = require(script.Parent.Awaken)(Fx, part) -- пробуждение г
 Fx.Crimson = require(script.Parent.Crimson)(Fx, part, Blade.kit) -- мировой босс Morrow: скиллы, фазы, воля короля
 Fx.Wasteland = require(script.Parent.Wasteland) -- белая пустыня мирового босса мира 2
 Fx.Dust = require(script.Parent.Dust)(Fx, part) -- настоящая пыль для больших ударов
+Fx.Crumble = require(script.Parent.Crumble)(Fx, part) -- как раскалывается порода
 Fx.Ray = require(script.Parent.Ray)(Fx, part) -- тяжёлый луч по видео владельца
 Fx.Colossus = require(script.Parent.Colossus)(Fx, part, Blade.kit) -- мировой босс Morthul: топот, луч, кулак
 Fx.Bosses = { morrow = Fx.Crimson, colossus = Fx.Colossus } -- кто рисует босса (Balance.WBBosses, id)
@@ -324,6 +325,7 @@ function Fx.step(dt)
 	Rage.step()
 	Fx.Crimson.step(dt)
 	Fx.Colossus.step(dt)
+	Fx.Crumble.step(dt)
 	for i = #chunks, 1, -1 do
 		local c = chunks[i]
 		c.t += dt
@@ -552,7 +554,7 @@ function Fx.text(pos, text, color, size)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.FredokaOne
+	t.Font = Enum.Font.GothamBold
 	t.TextSize = size or 24
 	t.TextColor3 = color
 	t.TextStrokeTransparency = 0.2

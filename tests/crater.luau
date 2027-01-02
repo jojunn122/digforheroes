@@ -13,15 +13,15 @@ local C, N = Config.Cell, Config.Grid
 for i, sk in hero.skills do
 	for _, way in { { "вперёд", V3.new(0, -3, -26) }, { "наискосок", V3.new(0, -9, -11) }, { "вниз", V3.new(0, -20, 0) } } do
 		local o = V3.new(0, 3, 0)
-		local sk = process.env.FURY and not sk.awake and B.furious(sk) or sk -- FURY=1: Korrag в ярости после пробуждения
+		local sk = process.env.FURY and not sk.awake and B.furious(sk, true) or B.mining(sk) -- FURY=1: Korrag в ярости после пробуждения
 		local shapes = Sh.make(sk.kind, sk.radius, o, o + way[2], E.Random.new(2), sk.len, sk)
-		if process.env.FURY then Sh.furious(sk.kind, shapes, B.Fury.extra) end
+		if process.env.FURY then Sh.furious(sk.kind, shapes, B.Fury.extra, true) end
 		local out = {}
 		for _, part in { 10, 50, 90 } do
 			local y0 = math.floor(Config.Layers * part / 100)
 			local entry = { l = 1, s = 0, r = {} }
 			local dmg = B.digDamage(NAME, entry, i) * B.recommendedFor(WORLD, y0, hero.rarity) / B.power(NAME, entry)
-			if process.env.FURY and not sk.awake then dmg *= B.Fury.power end
+			if process.env.FURY and not sk.awake then dmg *= B.fury(false) end
 			local tally = { got = {}, cap = dmg * (sk.cap or 1) * (process.env.FURY and B.Fury.cap or 1) }
 			local cells, zone, broken = {}, 0, 0
 			for _, one in Sh.strikes(shapes) do

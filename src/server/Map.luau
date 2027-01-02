@@ -266,7 +266,7 @@ local function buildPortal(f)
 		t.BackgroundTransparency = 1
 		t.Position = UDim2.fromScale(0, info[4])
 		t.Size = UDim2.fromScale(1, info[5])
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.GothamBold
 		t.TextScaled = true
 		t.TextColor3 = info[3]
 		t.TextStrokeTransparency = 0
@@ -341,7 +341,7 @@ local function buildNpcs(parent)
 			t.BackgroundTransparency = 1
 			t.Position = UDim2.fromScale(0, i == 1 and 0 or 0.6)
 			t.Size = UDim2.fromScale(1, i == 1 and 0.6 or 0.4)
-			t.Font = Enum.Font.FredokaOne
+			t.Font = Enum.Font.GothamBold
 			t.TextScaled = true
 			t.TextColor3 = i == 1 and n.color or Color3.new(1, 1, 1)
 			t.TextStrokeTransparency = 0

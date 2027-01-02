@@ -141,6 +141,24 @@ return function(Rig, tools)
 	end
 
 	---------------------------------------------------------------------------
+	-- KORRAG: завален каменными глыбами, стоит под ними на колене, меч воткнут рядом. Расправил плечи, разнёс завал, прыгнул с мечом над головой и расколол пол
+	local CAIRN = { y = -0.78, lean = 0.66, head = -0.3, tw = 0.1, aR = 1.05, oR = 0.15, eR = 0.75, iR = 0.05, wpR = -1.15, wyR = 0, wrR = 0, aL = 0.75, oL = 0.35, eL = 1.25, iL = 0.35, lL = 1.35, kL = 1.55, lR = -0.35, kR = 1.7, sL = 0.22, sR = 0.24 }
+	function WAIT.korrag(_, ph)
+		-- тяжело дышит под камнем
+		return with(CAIRN, { lean = 0.66 + 0.035 * sin(ph * 0.6), y = -0.78 + 0.03 * sin(ph * 0.6), head = -0.3 - 0.04 * sin(ph * 0.6) })
+	end
+	function ARRIVE.korrag(self)
+		local roar = { y = -0.1, lean = -0.34, head = 0.5, tw = 0, aR = 0.4, oR = 1.25, eR = 0.35, iR = 0, wpR = -0.1, wyR = -1.3, aL = 0.4, oL = 1.35, eL = 0.5, iL = 0, lL = 0.25, lR = -0.2, kL = 0.2, kR = 0.2, sL = 0.34, sR = 0.34 }
+		local high = { y = 0.3, lean = -0.5, head = 0.3, aR = 2.85, oR = 0.05, eR = 0.55, wpR = 2.0, wyR = 0, aL = 2.5, oL = 0.15, eL = 0.9, iL = 0.35, lL = 1.0, kL = 1.6, lR = -0.3, kR = 1.3, sL = 0.16, sR = 0.16 }
+		local split = { y = -0.72, lean = 0.95, head = -0.35, tw = -0.1, aR = 1.1, oR = 0, eR = 0.05, wpR = -0.5, wyR = 0, aL = 0.85, oL = -0.1, eL = 0.35, iL = 0.3, lL = 1.05, kL = 0.95, lR = -0.7, kR = 0.55, sL = 0.26, sR = 0.3 }
+		local rest = { y = -0.05, lean = -0.12, head = 0.06, tw = -0.28, aR = 1.0, oR = 0.35, eR = 2.0, iR = 0.2, wpR = 2.35, wyR = -0.35, aL = 0.15, oL = 0.7, eL = 1.1, iL = 0.45, lL = 0.16, lR = -0.14, sL = 0.26, sR = 0.28 }
+		return act(self, { steps = { { 0.28, "L", 1.6 }, { 1.55, "L", 2.2 }, { 1.55, "R", 2 }, { 2.75, "R", 1.4 } }, hits = { { 1.55, 0.14, 1.9 } }, smear = { { 1.42, 1.58, "blade", "FFF1CC", "E09A10" } } }, {
+			{ 0, CAIRN }, { 0.16, with(CAIRN, { y = -0.86, lean = 0.8 }), "slow" }, { 0.3, roar, "snap" }, { 0.78, with(roar, { lean = -0.4, head = 0.56 }), "hold" }, { 1.02, high, "slow" }, { 1.4, with(high, { lean = -0.58, wpR = 2.25 }), "slow" },
+			{ 1.55, split, "snap" }, { 2.1, with(split, { lean = 1.0 }), "hold" }, { 2.5, { y = -0.2, lean = 0.2, tw = -0.55, aR = 1.3, oR = 0.8, eR = 0.9, wpR = 1.1, wyR = -0.8, aL = 0.1, oL = 0.8, eL = 0.8, sL = 0.24, sR = 0.26 }, "slow" }, { 2.75, rest, "over" }, { 3.3, with(rest, { lean = -0.16 }), "hold" }, { 3.8, {}, "slow" },
+		})
+	end
+
+	---------------------------------------------------------------------------
 	-- NEVA: спит стоя внутри ледяного бутона, меч остриём вниз. Лёд раскрылся, она сходит по снегу кружась и ставит точку мечом
 	local DREAM = { y = 0, lean = -0.02, head = -0.32, tw = 0, aR = 0.75, oR = -0.2, eR = 1.0, iR = 0.4, wpR = -1.45, wyR = 0, wrR = 0, aL = 0.75, oL = -0.2, eL = 1.05, iL = 0.45, lL = 0.02, lR = -0.02, sL = 0.02, sR = 0.02 }
 	STILL.neva = true
