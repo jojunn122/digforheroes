@@ -75,6 +75,12 @@ return function(Fx, Config, env)
 						end
 						e.cf = CF(0, 0.05, 0) * CF(g) * F.Rotation * ANG(0, -e.side * e.turn, 0)
 						e.h, e.g = bag:keep(Forms.take("qrift" .. e.kind, stone, SMOOTH, 0)), bag:keep(Forms.take("qriftin" .. e.kind, Config.SILVER, NEON, 0))
+						e.fall = Fx.Drop.add({ pos = g, move = function(dy) -- блок сломали: трещина уходит вниз вместе с землёй
+							e.cf = CF(0, dy, 0) * e.cf
+						end })
+						bag:undo(function()
+							e.fall.dead = true
+						end)
 						Swell.dust(g, LOW and 1 or 3, 2, 12, 2.2 * z, color)
 					end
 					local grow = 1 - (1 - math.clamp(lt / 0.45, 0, 1)) ^ 3

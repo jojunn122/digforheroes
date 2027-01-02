@@ -46,7 +46,7 @@ if MODE == "fx" then
 			for i, p in rig.parts do p.CFrame = cfs[i] end
 		end
 		local sh = Fx.step(dt)
-		if sh then jolt = math.max(jolt, sh.Position.Magnitude); rocked += dt end
+		if sh then jolt = math.max(jolt, math.abs(sh.X), math.abs(sh.Y)); rocked += dt end
 		E.stepTweens()
 	end
 	local function visible()
@@ -81,8 +81,8 @@ if MODE == "fx" then
 	local LIMIT, WAVES = E.touch and 650 or 1300, E.touch and 800 or 1700
 	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
 	-- Seismic Devastation (Q): владелец просил мощное землетрясение, три волны и остаточную дрожь (2027-01-02), поэтому предел другой. Подробно её проверяет tests/seismic.luau
-	-- E: один и тот же скилл при разных случайных числах даёт от 0.22 до 0.50, и на старой сборке тоже. Предел 0.4 ловил не скилл, а сдвиг чисел (2027-01-02)
-	local CALM = { { 2.6, 8 }, { 0.55, 5 }, { 0.75, 3 }, { 0.6, 7 } } -- R: пик шума от запуска к запуску 0.35-0.67, сам скилл прежний (сверено с прошлой сборкой 2027-01-02)
+	-- E теперь World Splitter: один тяжёлый удар в землю, владелец просил мощный толчок (2027-01-02). Отъезд камеры назад сюда не входит: меряем вбок и вверх
+	local CALM = { { 2.6, 8 }, { 2.8, 8 }, { 0.75, 3 }, { 0.6, 7 } } -- R: пик шума от запуска к запуску 0.35-0.67, сам скилл прежний (сверено с прошлой сборкой 2027-01-02)
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
@@ -120,7 +120,8 @@ if MODE == "fx" then
 	end
 	cast(1, 10)
 	cast(1, 10, nil, nil, hero.size)
-	cast(2, 11, 5.1, 6.1)
+	cast(2, 9) -- World Splitter: земля под ней ломается по-своему, это смотрит tests/splitter.luau
+	cast(2, 9, nil, nil, hero.size)
 	cast(3, 10, 2.2, 3.9)
 	cast(3, 10, nil, nil, hero.size)
 	cast(4, 15)
@@ -178,15 +179,15 @@ else
 		check("punch, path, blast, three waves (" .. #log .. ")", #log == 9)
 		run(6)
 
-		-- Maelstrom Crown идёт за игроком
+		-- World Splitter: удар, пять кусков трещины, четыре обвала. Всё остаётся там, куда он бил, даже если игрок ушёл
 		root.CFrame = home; log = {}
-		C2S:FireServer("skill", 2, spot); run(2.2)
+		C2S:FireServer("skill", 2, spot + V3.new(0, 0, -20)); run(1.8)
 		root.CFrame += V3.new(9, 0, 0); run(4)
-		check("tornado: 13 hits (" .. #log .. ")", #log == 13)
-		check("tornado follows the player", math.abs(log[1].shapes[1].a.X - home.Position.X) < 0.1 and math.abs(log[13].shapes[1].a.X - home.Position.X - 9) < 0.1)
+		check("splitter: 10 hits (" .. #log .. ")", #log == 10)
+		check("splitter stays where it struck", #log == 10 and math.abs(log[10].shapes[1].a.X - home.Position.X) < 0.1)
 		run(14); root.CFrame = home; log = {}
-		C2S:FireServer("skill", 2, spot); run(2.2); C2S:FireServer("equip", "Rukko"); run(4)
-		check("tornado: another hero ends it (" .. #log .. ")", #log > 0 and #log < 9)
+		C2S:FireServer("skill", 2, spot + V3.new(0, 0, -20)); run(0.4); C2S:FireServer("equip", "Rukko"); run(4)
+		check("splitter: another hero in the wind-up (" .. #log .. ")", #log == 0 or #log == 10)
 		C2S:FireServer("equip", "Hodrek"); run(14)
 
 		-- Deepquake: три удара ногой, всё это время стоит, потом свободен
