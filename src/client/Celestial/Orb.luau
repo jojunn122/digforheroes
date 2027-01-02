@@ -89,7 +89,7 @@ function Orb.draw(o, r, sh, k, p, now, seed)
 		line(i % 4 == 0 and "amber" or i % 4 == 1 and "sun" or "gold")
 	end
 	-- ядро: ослепительно белое, с золотым краем
-	disc("gold", o, x, r * 0.62 * k)
+	disc("gold", o, x, r * 0.54 * k)
 	for i = 1, 26 do
 		local a = i / 26 * TAU + now * 0.7
 		local d = x * cos(a) + y * sin(a)
@@ -100,7 +100,7 @@ function Orb.draw(o, r, sh, k, p, now, seed)
 		end
 		line("sun")
 	end
-	disc("sun", o + look * (r * 0.5), x, r * 0.44 * k)
+	disc("sun", o + look * (r * 0.5), x, r * 0.37 * k)
 	-- сеть разрядов по поверхности
 	for i = 1, 3 + floor(5 * p) do
 		local n = floor(now * 13 + rnd(i, 21))
@@ -167,6 +167,32 @@ function Orb.storm(eyeAt, k, now, size, seed)
 			wid[q] = size * (0.008 + 0.045 * rnd(i, 4)) * k * sin(u * pi) ^ 0.7 * (0.5 + 0.7 * f)
 		end
 		line(rnd(i, 5) < (layer == 2 and 0.5 or 0.16) and "air" or "storm")
+	end
+	-- дальний ярус: тучи уходят к горизонту, поэтому их видно и с земли, а не только из прыжка
+	for i = 1, floor(64 * (0.45 + 0.55 * Paint.dense)) do
+		local f = 1.25 + 2.1 * rnd(i, 21)
+		local a0 = rnd(i, 22) * TAU + now * (0.9 / f)
+		local long = (0.5 + 0.8 * rnd(i, 23)) * (1.5 / f + 0.3)
+		for q = 1, N do
+			local u = (q - 1) / (N - 1)
+			local a = a0 + long * u
+			local r = size * f * (1 - 0.16 * u)
+			pts[q] = eyeAt + (x * cos(a) + z * sin(a)) * r + UP * (size * (0.05 + 0.08 * f + 0.1 * rnd(i, 24)) + sin(a * 3 + i) * size * 0.03)
+			wid[q] = size * (0.03 + 0.085 * rnd(i, 25)) * k * sin(u * pi) ^ 0.7
+		end
+		line("storm")
+		if i % 3 == 0 then -- подсвеченный край
+			line(i % 2 == 0 and "air" or "halo", 0.3)
+		end
+	end
+	for i = 1, 3 do -- зарницы вдали
+		local n = floor(now * 6 + rnd(i, 26))
+		if rnd(n + i * 9 + seed, 27) < 0.6 then
+			local a = rnd(n + i, 28) * TAU
+			local r = size * (1.3 + 1.2 * rnd(n + i, 29))
+			local top = eyeAt + (x * cos(a) + z * sin(a)) * r + UP * (size * 0.36)
+			bolt(now, top, top + vec(size * 0.3 * (rnd(n, 30) - 0.5), -size * (0.3 + 0.35 * rnd(n + i, 31)), size * 0.3 * (rnd(n, 32) - 0.5)), i + seed, 0.16, 0.24 * k, 3, 9, i % 2 == 0 and COLD or HOT)
+		end
 	end
 	for i = 1, 4 do -- вспышки внутри туч
 		local n = floor(now * 7 + rnd(i, 6))

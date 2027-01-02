@@ -139,6 +139,17 @@ BODY_ = [  # t, f, r, u, yaw, lean, roll
 CHEST_ = [  # t, yaw, lean, roll: от таза
     (.10, -8, 10, 0), (.24, 2, 8, 0), (.34, 0, -2, 0), (.45, 0, -11, 0), (.60, 0, -13, 0), (.72, 0, -12, 0), (.79, 5, -4, 2), (.85, 12, 0, 3), (.91, 7, 3, 2), (.97, -10, 5, 0), (1.03, -25, 8, -2),
     (1.07, -33, 9, -2), (1.11, -40, 8, 0), (1.15, -40, 4, 3), (1.185, -26, 4, 4), (1.22, -4, 11, 3), (1.25, 10, 18, 2), (1.30, 26, 27, 1), (1.38, 32, 30, 0), (1.50, 27, 27, 0), (1.62, 15, 19, 0), (1.80, 2, 12, 0)]
+# тяжелее: скручивается ниже и туже, бьёт глубже
+def deep_(t):
+    return (.2 if AIR else 1) * bump01(t, .78, .99) * (1 - bump01(t, 1.08, 1.15))
+
+
+def land_(t):
+    return bump01(t, 1.18, 1.28) * (1 - bump01(t, 1.5, 1.75))
+
+
+BODY_ = [(t, f, r, u - (0 if AIR else .24 * deep_(t) + .16 * land_(t)), yaw, lean + 5 * deep_(t) + 3 * land_(t), roll) for t, f, r, u, yaw, lean, roll in BODY_]
+CHEST_ = [(t, yaw - 10 * deep_(t) + 8 * land_(t), lean + 5 * deep_(t) + 4 * land_(t), roll) for t, yaw, lean, roll in CHEST_]
 if CINE:
     b0, c0 = POSE["pelvis"], POSE["chest"]
     BODY_ = [(t, f, r, u + alive_(T.warp("Cine", t))[0], yaw, lean, roll) for t, f, r, u, yaw, lean, roll in dense([(0, *b0)] + BODY_ + [(2.1, *b0)])[1:-1]]

@@ -610,6 +610,13 @@ S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak
 function S.reach(sk)
 	return S.Line[sk.kind] and 1e3 or sk.len or Config.Reach
 end
+-- бьёт вперёд, а не себе под ноги: пол под героем остаётся, иначе он сам проваливается в свою траншею (владелец, 2027-01-02)
+-- вернёт точку, где он стоит (её ждёт Mine:damageShapes), или nil: бьёт вниз, тогда копаем и под собой
+S.Ledge = { toll = true, celest = true }
+function S.stand(kind, origin, shapes)
+	local d = shapes[1] and shapes[1].d
+	return S.Ledge[kind] and d and d.Y > -0.8 and origin or nil
+end
 -- двигаться во время этих скиллов и есть их смысл: лужа ползёт, торнадо идёт за героем
 S.Walks = { crawl = true, maelstrom = true }
 -- начал в прыжке: висит в воздухе до самого удара (слово владельца, 2027-01-01)
