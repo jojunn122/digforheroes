@@ -99,7 +99,7 @@ return function(Fx, kit, lib, Swell)
 		local out = tune.out or S.Seis.out
 		local form = tune.form or { 0.02, 0.22 } -- когда сфера начала смыкаться и когда готова
 		local bag = env.bag()
-		local draw, threads = Fist.ball(bag), Fist.threads(bag, LOW and 4 or 9)
+		local draw, threads = Fist.ball(bag), Fist.threads(bag, LOW and 3 or 8)
 		c.R0 = 1.5 * k
 		c.power = 0
 		stock(Seismic.quality())
@@ -138,7 +138,7 @@ return function(Fx, kit, lib, Swell)
 			local R = c.R0 * (0.35 + 0.65 * Forms.over(math.clamp((t - form[1]) / (form[2] - form[1]), 0, 1))) * (1 - 0.14 * ss(wind - 0.2, wind - 0.05, t) * (1 - punch)) + (S.Seis.orb - c.R0) * punch * 0.55
 			c.power = 0.35 + 0.65 * ss(form[2], wind, t)
 			draw(p, R, on * c.power, t < form[1] and 1 or 1 - on, t)
-			threads(p, c.R0, math.clamp(t / form[2], 0, 1) * 0.98, t)
+			threads(p, c.R0, math.clamp(t / form[2], 0, 1), t)
 			c.orbR, c.orbAt = R, p
 		end)
 		-- воздух дрожит, пыль отползает, мелкие камешки поднимаются. Взрывной волны ещё нет
@@ -215,7 +215,7 @@ return function(Fx, kit, lib, Swell)
 			if to:Dot(dir) < 0 then
 				to = -to
 			end
-			local face = dir:Lerp(to, math.abs(to:Dot(dir)) < 0.45 and 0.45 or 0.18)
+			local face = dir:Lerp(to, tune.face or math.abs(to:Dot(dir)) < 0.45 and 0.45 or 0.18)
 			local cf = CFrame.lookAt(knuckle, knuckle + face, math.abs(face.Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis)
 			Fracture(cf, Config.Web * math.sqrt(k / 1.5) * (tune.web or 1), { life = tune.webLife or 0.95, hold = tune.webHold or 0.34, slow = tune.webSlow, push = dir * 46, floor = feet.Y + 0.2 })
 			Light.flare(knuckle, 5 * k * (0.4 + 0.6 * flash), Config.WHITE, 0.12, { long = 1.3 })

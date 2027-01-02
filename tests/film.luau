@@ -123,15 +123,24 @@ local CELL, GRID = 6, tonumber(process.env.GRID) or 7 -- GRID=17: земля ш�
 local cells, ground = {}, E.env.Instance.new("Folder")
 local function colOf(p) return math.floor(p.X / CELL + 0.5), math.floor((p.Z + 9) / CELL + 0.5) end
 local function buildGround()
-	for x = -GRID, GRID do
+	-- сцена Seismic Devastation: длинное каменное поле, взрыв далеко от героя, вокруг равнина и скалы
+	local long = WHAT == "cine" and HERO == "Hodrek"
+	local x1, z0, z1 = long and 21 or GRID, long and -54 or -GRID, long and 8 or GRID
+	if long then
+		local plain = function(x, z, sx, sz) local p = E.env.Instance.new("Part"); p.Size, p.CFrame, p.Color = V3.new(sx, 6, sz), CF.new(x, 996.98, z), C3.fromHex("9C9283"); p.Parent = ground end
+		local wx, zc, wz = (x1 + 0.5) * CELL, (z0 + z1) / 2 * CELL - 9, (z1 - z0 + 1) / 2 * CELL
+		plain(-wx - 600, zc, 1200, 2600); plain(wx + 600, zc, 1200, 2600); plain(0, zc - wz - 400, wx * 2, 800); plain(0, zc + wz + 400, wx * 2, 800)
+	end
+	for x = -x1, x1 do
 		cells[x] = {}
-		for z = -GRID, GRID do
+		for z = z0, z1 do
 			cells[x][z] = { top = 0 }
 			for y = 0, 3 do
 				local b = E.env.Instance.new("Part")
 				b.Size = V3.new(1, 1, 1) * CELL * 0.985
 				b.CFrame = CF.new(x * CELL, 1000 - CELL * (y + 0.5), z * CELL - 9)
-				local c = C3.fromHex(y == 0 and "D8BE86" or y == 1 and "B5925E" or "8E6F4B")
+				if long and y > 1 then break end
+				local c = long and C3.fromHex(y == 0 and "B3A896" or "6B6156") or C3.fromHex(y == 0 and "D8BE86" or y == 1 and "B5925E" or "8E6F4B")
 				b.Color = c:Lerp(C3.new(), 0.05 + 0.09 * ((x * 7 + z * 13 + y * 5) % 3))
 				b.Parent = ground
 				cells[x][z][y] = b
@@ -366,6 +375,7 @@ local function record()
 		if tr < 0.985 then
 			local cl = p.ClassName
 			local egg = cl == "Part" and p:FindFirstChildOfClass("SpecialMesh")
+			egg = egg and egg.MeshType.Name ~= "Brick" and egg
 			local mesh = cl == "MeshPart" and p:GetAttribute("Mesh")
 			local em = mesh and E.meshes[mesh]
 			if em and em.m.moved and next(em.m.moved) then
@@ -1444,7 +1454,7 @@ elseif WHAT == "boss" then
 	Cr.stop()
 elseif WHAT == "cine" then
 	-- Celestial Annihilation целиком, 10 секунд с камерой: python3 tools/film.py Tolm cine папка/имя
-	require("../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
+	require(HERO == "Hodrek" and "../seismic/film" or "../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)

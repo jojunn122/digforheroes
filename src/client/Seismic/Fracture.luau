@@ -29,7 +29,7 @@ return function(Fx, Config, env)
 				local h = bag:keep(Forms.take("qpane" .. i, kind == 0 and Config.DEEP or kind == 1 and Config.WHITE or Config.BLUE, kind == 1 and NEON or SMOOTH, 1))
 				local mid = Forms.mid("qpane" .. i) * R / 10
 				table.insert(panes, {
-					h = h, mid = mid, tr = kind == 0 and 0.38 or kind == 1 and 0.68 or 0.52, slip = V(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1.6, 0.8)) * R * 0.022,
+					h = h, mid = mid, tr = kind == 0 and 0.58 or kind == 1 and 0.68 or 0.52, slip = V(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1.6, 0.8)) * R * 0.022,
 					lean = ANG(rng:NextNumber(-0.16, 0.16), rng:NextNumber(-0.16, 0.16), 0), v = (mid.Magnitude > 0.1 and mid.Unit or V(0, 1, 0)) * rng:NextNumber(5, 16), w = rng:NextUnitVector() * rng:NextNumber(2, 7), far = mid.Magnitude / R, go = rng:NextNumber(0.25, 1),
 				})
 			end
@@ -51,7 +51,8 @@ return function(Fx, Config, env)
 			for _, e in panes do
 				local on = math.clamp((t - 0.02 - 0.06 * e.far) / 0.06, 0, 1)
 				local u = t - hold - 0.14 * e.far
-				local p, r = e.mid + e.slip * (on + 0.6 * math.min(1, t / hold)), e.lean
+				-- пока стоит, стекло дрожит: каждый кусок сам по себе
+				local p, r = e.mid + e.slip * (on + 0.6 * math.min(1, t / hold) + 0.16 * math.sin(t * 47 + e.far * 60)), e.lean
 				if u > 0 then -- куски дрогнули и посыпались: часть несёт вперёд, часть остаётся у места удара
 					p += (e.v + push * e.go) * u + at:VectorToObjectSpace(V(0, -26 * u * u, 0))
 					r = ANG(e.w.X * u, e.w.Y * u, e.w.Z * u) * e.lean

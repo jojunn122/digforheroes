@@ -74,14 +74,14 @@ return function(Fx, Config, env, Fist)
 				Light.putHoop(far, k2 > 0.01 and p2 * ANG(math.pi / 2, 0, 0) or HIDE, e2 or 1, 0.7, Config.ICE, 1 - 0.8 * k2)
 			end
 			Forms.put(net, CF(at) * spin, Vector3.one * r / 10)
-			Forms.fade(net, t < 0.03 and 1 or ss(0.42, 0.66, t))
+			Forms.fade(net, t < 0.03 and 1 or math.max(inside and 0.82 or 0, ss(0.42, 0.66, t))) -- камера внутри: толстые линии у самых глаз не нужны
 			Forms.put(thin, CF(at) * spin * ANG(0, 0.5, 0.3), Vector3.one * r * 1.006 / 10)
-			Forms.fade(thin, t < 0.05 and 1 or 0.15 + 0.85 * ss(0.55, 0.95, t))
+			Forms.fade(thin, t < 0.05 and 1 or math.max(inside and 0.7 or 0, 0.15 + 0.85 * ss(0.55, 0.95, t)))
 			for _, e in stars do
 				local z = R * e.k * (0.1 + 0.9 * (1 - math.exp(-t * 30))) * (1 + 0.22 * t)
 				local die = ss(0.2, 0.62, t)
 				Forms.put(e.h, CF(at) * e.r, V(z, z, z) / 10)
-				Forms.fade(e.h, die)
+				Forms.fade(e.h, math.max(inside and 0.6 or 0, die))
 			end
 			-- середина: белое, потом короткие тёплые проблески
 			Light.show(glow, at, R * (0.9 + 0.5 * grow), Config.ICE, 1 - 0.8 * flash * (1 - ss(0.02, 0.42, t)))
@@ -121,7 +121,7 @@ return function(Fx, Config, env, Fist)
 			throw(9, 9, 34, 62)
 			throw(18, 5, 52, 72)
 			throw(30, 2.2, 70, 80)
-			Fx.Dust.ring(g, o.crater * 0.9, 1.0 * o.q.dust, { color = color:Lerp(Config.ICE, 0.25) })
+			Fx.Dust.ring(g, o.crater * 1.05, 1.4 * o.q.dust, { color = color:Lerp(Config.ICE, 0.25) })
 			Swell.rays(g + V(0, 0.4, 0), LOW and 8 or 22, o.crater * 0.8, R * 0.7, 0.5, Config.ICE)
 			Light.ripple(CF(g + V(0, 0.8, 0)), 3, R * 1.5, 1.1, Config.WHITE, 0.5)
 			Light.ripple(CF(g + V(0, 1.2, 0)), 2, R * 1.1, 0.5, Config.CYAN, 0.62, { wait = 0.06 })

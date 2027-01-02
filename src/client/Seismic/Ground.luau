@@ -95,13 +95,14 @@ return function(Fx, Config, env)
 	function Ground.new(at, o)
 		local bag = env.bag()
 		local q, R = o.q, o.R
+		local reach = Forms.solid("qplate1") and q.plates or math.min(q.plates, 62) -- без Mesh API плита это два бруска: их меньше
 		local turn = rng:NextNumber(0, TAU)
 		local units, groups = {}, {}
 		for t = 0, 2 do
 			local spin = CF(at) * ANG(0, turn - t * TAU / 3, 0)
 			for i, p in LIST do
 				local r = math.sqrt(p[1] ^ 2 + p[2] ^ 2)
-				if r <= q.plates then
+				if r <= reach then
 					local id = p[5] + t * 1000
 					local mid = (spin * CF(p[1], 0, p[2])).Position
 					groups[id] = groups[id] or { n = 0, sum = Vector3.zero, w = 0 }
@@ -190,7 +191,7 @@ return function(Fx, Config, env)
 			end
 		end
 		local function hush(u) -- спрятать блоки под плитой
-			u.hush = true
+			u.hush, u.cells = true, {}
 			if not u.deep then
 				return
 			end
@@ -200,6 +201,7 @@ return function(Fx, Config, env)
 					local d = V(b.Position.X - u.mid.X, 0, b.Position.Z - u.mid.Z).Magnitude
 					if d < u.w * 0.5 + 1.5 then
 						hidden[b] = true
+						table.insert(u.cells, b)
 					end
 				end
 			end
@@ -232,11 +234,19 @@ return function(Fx, Config, env)
 					hush(u)
 				end
 				-- блок под плитой сломали: она проваливается в яму и пропадает
-				if u.deep and not u.fall and not u.b.Parent then
-					u.fall = t
-					if u.bed then
+				if u.deep and not u.fall and t > (u.ask or 0) then
+					u.ask = t + 0.05 + 0.1 * hash(u.n, 60)
+					local lost, all = u.b.Parent and 0 or 1, 1
+					for _, b in u.cells or {} do
+						lost += b.Parent and 0 or 1
+						all += 1
+					end
+					if u.bed and lost / all > 0.12 then -- под ней уже настоящая яма: подложка закрыла бы её дно
 						bag:drop(u.bed)
 						u.bed = nil
+					end
+					if lost / all > 0.55 then
+						u.fall = t
 					end
 				end
 				-- большая плита целая до третьей волны: первые две считаем по её середине

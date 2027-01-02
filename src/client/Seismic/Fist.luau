@@ -81,29 +81,36 @@ return function(Fx, Config, env)
 		end
 	end
 
-	-- ПЕРВЫЕ ТРЕЩИНЫ у пальцев: одна, потом несколько, потом смыкаются вокруг кулака. fn(t) -> где кулак, насколько собрано 0..1
+	-- ПЕРВЫЕ ТРЕЩИНЫ у пальцев: одна, потом несколько, потом их много, и они смыкаются в сферу. Каждая тонкая, из трёх изломов, живёт долю секунды
 	function Fist.threads(bag, n)
 		local lines = {}
 		for i = 1, n do
-			lines[i] = { h = bag:keep(Fx.Light.line("solid", { bright = 1.5, z = 0.1 })), g = bag:keep(Fx.Light.line("solid", { bright = 1.5, z = 0.1 })), till = -1 }
+			lines[i] = { till = -1 }
+			for j = 1, 3 do
+				lines[i][j] = bag:keep(Fx.Light.line("solid", { bright = 1.5, z = 0.1 }))
+			end
 		end
 		return function(p, R, k, t)
 			for i, e in lines do
-				local on = k > (i - 1) / n * 0.8 and k < 0.999
+				local on = k > (i - 1) / n * 0.8 and k < 0.97
 				if t > e.till then
 					e.till = t + rng:NextNumber(0.05, 0.12)
 					local a = rng:NextUnitVector()
 					local s = a:Cross(rng:NextUnitVector())
 					s = s.Magnitude > 0.05 and s.Unit or Vector3.yAxis
-					e.a, e.b, e.c = a * rng:NextNumber(0.3, 0.5), (a + s * rng:NextNumber(0.25, 0.5)) * rng:NextNumber(0.5, 0.75), (a + s * rng:NextNumber(0.6, 1.1)).Unit * rng:NextNumber(0.85, 1.15)
+					local u = a:Cross(s)
+					e.p = {}
+					for j = 0, 3 do -- от кулака наружу: ломаная, а не прямая палочка
+						e.p[j] = (a + s * (0.28 * j * rng:NextNumber(0.5, 1.2)) + u * rng:NextNumber(-0.2, 0.2)).Unit * (0.42 + 0.19 * j)
+					end
 				end
-				if on then
-					local w = 0.02 + 0.035 * R
-					Fx.Light.put(e.h, p + e.a * R, p + e.b * R, 0.01, w, Config.WHITE, 0.05)
-					Fx.Light.put(e.g, p + e.b * R, p + e.c * R, w, 0.01, Config.ICE, 0.05)
-				else
-					Fx.Light.off(e.h)
-					Fx.Light.off(e.g)
+				for j = 1, 3 do
+					if on then
+						local w = (0.012 + 0.012 * R) * (1.25 - 0.3 * j)
+						Fx.Light.put(e[j], p + e.p[j - 1] * R, p + e.p[j] * R, j == 1 and 0.01 or w * 1.3, j == 3 and 0.005 or w, j == 1 and Config.WHITE or Config.ICE, 0.05)
+					else
+						Fx.Light.off(e[j])
+					end
 				end
 			end
 		end
