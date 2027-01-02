@@ -263,7 +263,7 @@ return function(Fx, Config, env)
 				local yc, ac, oc = crater(u.r, t, u.n, R, u.deep)
 				-- остаточная дрожь, потом земля медленно возвращается
 				local bye = 1 - ss(calm - 0.7 + 0.9 * hash(u.n, 50), calm + 0.5 + 0.9 * hash(u.n, 50), t)
-				local hum = t > 1.9 and 0.16 * (1 - ss(2, calm, t)) * math.sin(t * (17 + 9 * hash(u.n, 51)) + u.n) or 0
+				local hum = t > 1.4 and 0.16 * (1 - ss(1.5, calm, t)) * math.sin(t * (17 + 9 * hash(u.n, 51)) + u.n) or 0
 				local k = bye
 				for _, m in near do -- под ногами игрока земля почти не ходит: он стоит на настоящей
 					k *= 0.1 + 0.9 * ss(4 + u.w * 0.35, 12 + u.w * 0.5, V(m.X - u.mid.X, 0, m.Z - u.mid.Z).Magnitude)

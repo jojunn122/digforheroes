@@ -16,7 +16,7 @@ out = Path(sys.argv[1]).resolve()
 FPS, END = 240, 2400
 FORM, HIT, REL, BOOM = .72, 2.55, 3.46, 5.70
 PULSE = [dict(at=1.70, radius=100, speed=125, lift=4, tilt=(8, 15), gap=(.5, 1.5)), dict(at=2.65, radius=150, speed=145, lift=8, tilt=(15, 35), gap=(2, 5)), dict(at=3.50, radius=210, speed=175, lift=15, tilt=(25, 65), gap=(5, 12))]
-SIZE, FAR, ORB, BLAST = 1.7, 190, 4, 50
+SIZE, FAR, ORB, BLAST = 1.7, 190, 5.5, 64
 EPI = Vector((0, -FAR, 0))
 frame = lambda t: t * FPS + 1
 ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(max(0, min(1, (x - a) / (b - a))))
@@ -200,7 +200,7 @@ def build():
     goal = Vector((0, -FAR, 2.6))
 
     # ------------------------------------------------ 02 и 04 сфера: один и тот же шар у кулака и в полёте
-    R0 = 1.5 * SIZE
+    R0 = 2 * SIZE
     orb = bpy.data.objects.new("QuakeOrb", None); C[4].objects.link(orb)
     rows = [(t, *fist(t)) for t in np.arange(0, REL - .05, 1 / 60)]
     curve(orb, "location", rows, 3, "LINEAR")

@@ -133,7 +133,7 @@ return function(Fx, Config, env, Shake, Audio)
 				Forms.put(e.g, e.cf, V(w * (0.5 + 1.1 * lit), 1, z))
 				Forms.fade(e.g, t < PULSES[1].at and 1 or 1 - lit * (1 - close))
 			end
-			if t > 3.2 then
+			if t > calm - 1 then
 				Audio.stop(hum, 1.6)
 				hum = nil
 			end

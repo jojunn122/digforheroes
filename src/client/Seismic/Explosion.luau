@@ -55,6 +55,7 @@ return function(Fx, Config, env, Fist)
 			local eye = env.eye()
 			local inside = edge == nil -- волна прошла сквозь камеру: края не видно
 			local burst = ss(0.44, 0.9, t) -- оболочка рвётся
+			local close = 1 - ss(8, 50, (eye - at).Magnitude - r) -- стенка купола у самой камеры: её линии толстые и закрыли бы героя
 			for i, h in rims do
 				local on = (inside and 0 or 1) * (1 - ss(0.4, 0.78, t))
 				Forms.put(h, on > 0.01 and plane or HIDE, Vector3.one * (edge or 1) / 10)
@@ -74,9 +75,9 @@ return function(Fx, Config, env, Fist)
 				Light.putHoop(far, k2 > 0.01 and p2 * ANG(math.pi / 2, 0, 0) or HIDE, e2 or 1, 0.7, Config.ICE, 1 - 0.8 * k2)
 			end
 			Forms.put(net, CF(at) * spin, Vector3.one * r / 10)
-			Forms.fade(net, t < 0.03 and 1 or math.max(inside and 0.82 or 0, ss(0.42, 0.66, t))) -- камера внутри: толстые линии у самых глаз не нужны
+			Forms.fade(net, t < 0.03 and 1 or math.max(inside and 0.82 or 0.62 * close * ss(0.05, 0.16, t), ss(0.42, 0.66, t))) -- камера внутри: толстые линии у самых глаз не нужны
 			Forms.put(thin, CF(at) * spin * ANG(0, 0.5, 0.3), Vector3.one * r * 1.006 / 10)
-			Forms.fade(thin, t < 0.05 and 1 or math.max(inside and 0.7 or 0, 0.15 + 0.85 * ss(0.55, 0.95, t)))
+			Forms.fade(thin, t < 0.05 and 1 or math.max(inside and 0.7 or 0.5 * close * ss(0.05, 0.16, t), 0.15 + 0.85 * ss(0.55, 0.95, t)))
 			for _, e in stars do
 				local z = R * e.k * (0.1 + 0.9 * (1 - math.exp(-t * 30))) * (1 + 0.22 * t)
 				local die = ss(0.2, 0.62, t)

@@ -105,7 +105,7 @@ if MODE == "fx" then
 	local most, lifted, shut, front = 0, { 0, 0, 0 }, 0, { 0, 0 }
 	local t0, hit = cast(1 / 60, function(t, hit)
 		most = math.max(most, shown())
-		if t > 0.46 and t < 0.6 then table.insert(path, rig.frames.gripR) end
+		if t > wind - 0.14 and t < wind then table.insert(path, rig.frames.gripR) end
 		for _, p in game.Workspace.Fx:GetChildren() do
 			if p:IsA("BasePart") and p.Material == E.env.Enum.Material.ForceField and p.Transparency < 0.7 and t < hit then
 				round = math.max(round, math.abs(p.Size.X - p.Size.Y), math.abs(p.Size.X - p.Size.Z))
@@ -118,13 +118,13 @@ if MODE == "fx" then
 			local n, all, far = 0, 0, 0
 			for _, u in Fx.Seismic.land and Fx.Seismic.land.units or {} do
 				if u.h and not u.fall and u.r > 16 and u.r < 46 then all += 1; n += (u.moved or 0) + math.deg(u.lean or 0) * 0.1 end
-				if u.h and u.r > 25 and (u.moved or 0) > 0.6 then far = math.max(far, u.r) end
+				if u.h and u.r > Fx.Seismic.Config.Crater * 1.6 and (u.moved or 0) > 0.6 then far = math.max(far, u.r) end
 			end
 			n = all > 0 and n / all or 0
-			if t - hit > 0.55 and t - hit < 0.65 then front[1] = math.max(front[1], far) elseif t - hit > 0.8 and t - hit < 0.9 then front[2] = math.max(front[2], far) end
+			if t - hit > 0.86 and t - hit < 0.92 then front[1] = math.max(front[1], far) elseif t - hit > 1.0 and t - hit < 1.08 then front[2] = math.max(front[2], far) end
 			for i, q in P.pulses do
 				local u = t - hit - q.at
-				if u > 0.25 and u < 0.5 then lifted[i] = math.max(lifted[i], n) end
+				if u > 0.2 and u < 0.38 then lifted[i] = math.max(lifted[i], n) end
 			end
 		end
 		local h = 0
@@ -154,10 +154,12 @@ if MODE == "fx" then
 	check("one blast, three waves, in order", heard.b1 and #heard.b1 == 1 and heard.p1 and #heard.p1 == 3 and heard.x1 and heard.x1[1] < heard.b1[1] and heard.b1[1] < heard.p1[1])
 	if heard.b1 and heard.p1 and #heard.p1 == 3 then
 		local a = heard.b1[1]
-		check(string.format("blast %.2f s after the punch as on the server (%.2f); waves at +%.2f +%.2f +%.2f", a - t0 - wind, hit - wind, heard.p1[1] - a, heard.p1[2] - a, heard.p1[3] - a), math.abs(a - t0 - hit) < 0.09 and math.abs(heard.p1[1] - a - 0.45) < 0.05 and math.abs(heard.p1[3] - a - 1.65) < 0.05)
+		check(string.format("blast %.2f s after the punch as on the server (%.2f); waves at +%.2f +%.2f +%.2f", a - t0 - wind, hit - wind, heard.p1[1] - a, heard.p1[2] - a, heard.p1[3] - a), math.abs(a - t0 - hit) < 0.09 and math.abs(heard.p1[1] - a - P.pulses[1].at) < 0.05 and math.abs(heard.p1[3] - a - P.pulses[3].at) < 0.05)
 	end
 	if not E.noMesh then
+		if not E.touch then -- на телефоне плиты стоят только у воронки, там землю двигает сам взрыв
 		check(string.format("the wave runs outward: %.0f studs, then %.0f", front[1], front[2]), front[1] > 20 and front[2] > front[1] + 5)
+		end
 		check(string.format("the ground is more broken after every wave: %.1f, %.1f, %.1f", lifted[1], lifted[2], lifted[3]), lifted[1] > 0.8 and lifted[2] > lifted[1] * 1.15 and lifted[3] > lifted[2] * 1.15)
 	end
 	check("real blocks step aside under the plates (" .. shut .. ")", shut > 20)
@@ -200,7 +202,7 @@ else
 	C2S:FireServer("skill", 1, spot + V3.new(0, 0, -20))
 	run(0.5)
 	check("stands while he punches", hum.WalkSpeed == 0)
-	run(0.72)
+	run(Sh.delay("seismic") + Sh.Seis.free - 0.5 + 0.17)
 	check("free right after the release", hum.WalkSpeed == B.WalkSpeed)
 	root.CFrame += V3.new(0, 6, 0) -- ушёл, а удар живёт сам
 	run(3.5)
@@ -208,7 +210,7 @@ else
 	if #log == 9 then
 		local boom = log[6]
 		check("one blast", boom.s.boom and boom.s.r > log[3].s.r * 2 and boom.dmg > log[3].dmg * 5)
-		check(string.format("waves come at +%.2f +%.2f +%.2f and reach further", log[7].t - boom.t, log[8].t - boom.t, log[9].t - boom.t), log[7].t - boom.t > 0.44 and log[9].t - boom.t > 1.6 and log[9].s.r > log[8].s.r and log[8].s.r > log[7].s.r and log[9].s.pulse == 3)
+		check(string.format("waves come at +%.2f +%.2f +%.2f and reach further", log[7].t - boom.t, log[8].t - boom.t, log[9].t - boom.t), log[7].t - boom.t > Sh.Seis.pulses[1].at and log[9].t - boom.t > Sh.Seis.pulses[3].at and log[9].s.r > log[8].s.r and log[8].s.r > log[7].s.r and log[9].s.pulse == 3)
 		check("waves stay near the surface", log[7].s.high == 5 and not Sh.hits({ log[9].s }, log[9].s.a + V3.new((log[9].s.r + log[9].s.inner) / 2, -12, 0), 1, false) and Sh.hits({ log[9].s }, log[9].s.a + V3.new((log[9].s.r + log[9].s.inner) / 2, -3, 0), 1, false))
 		local x, y, z = mine:cellAt(home.Position - V3.new(0, 7, 0))
 		check("the block under his feet is whole", mine.cells[Mine.key(x, y, z)] ~= false and log[1].stand ~= nil)
