@@ -106,8 +106,9 @@ B.HeroSkills = {
 	},
 	-- Hodrek: Mythic, base 55 против 34 у Legendary. mult на весь скилл, cap: доля скилла на одну цель
 	Hodrek = {
-		-- radius: удар кулаком по воздуху, len: сколько летит шар, orb: радиус шара в полёте, boom: взрыв в конце, firstM, boomM: доли удара и взрыва против одного куска пути
-		{ radius = 6.5, len = 34, orb = 5.2, boom = 10, firstM = 4, boomM = 6, cap = 0.6, mult = 11, cd = 7 }, -- Skybreaker
+		-- radius: сфера в полёте, punch: удар кулаком по воздуху, boom: взрыв, firstM, boomM, waveM: доли удара, взрыва и трёх волн против одного куска пути, far: докуда достаёт прицел
+		-- Время и сила волн в SkillShapes.Seis
+		{ radius = 4.5, punch = 5, boom = 13, firstM = 3, boomM = 8, waveM = 3, far = 300, cap = 0.6, mult = 11, cd = 7 }, -- Seismic Devastation
 		-- radius: торнадо вокруг себя (идёт за героем), n: сколько ровных ударов (шаг S.MaelGap), pull: на сколько студов тянет мелкого моба за удар, bloom: радиус последнего удара долей radius
 		{ radius = 10, n = 12, pull = 2.2, bloom = 1.4, lastM = 4, cap = 0.45, mult = 12, cd = 14 }, -- Maelstrom Crown
 		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз

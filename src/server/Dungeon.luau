@@ -938,9 +938,9 @@ function Dungeon:bossShapes(m, sk, target, seed)
 	elseif sk.kind == "moonfall" then
 		-- шаги бьют вокруг босса, луна летит в место, где стоял игрок: время выбежать есть
 		shapes = SkillShapes.make("moonfall", 15, from + Vector3.new(0, 2.5, 0), to, rng, 60, { step = 7, stepUp = 3, cutM = 3, moonM = 7, ringM = 2, cut = 44 })
-	elseif sk.kind == "airbreak" then
-		-- шар летит через место, где стоял игрок: уходить вбок
-		shapes = SkillShapes.make("airbreak", 7, from + Vector3.new(0, 2.5, 0), to, rng, 46, { orb = 4.5, boom = 10, firstM = 4, boomM = 5 })
+	elseif sk.kind == "seismic" then
+		-- сфера летит через место, где стоял игрок, там и лопается: уходить вбок. Волны у босса только видно: от трёх колец во всю арену не увернуться
+		shapes = SkillShapes.make("seismic", 4.5, from + Vector3.new(0, 2.5, 0), to, rng, 60, { punch = 7, boom = 11, firstM = 4, boomM = 7, waves = false })
 	elseif sk.kind == "maelstrom" then
 		-- торнадо стоит вокруг босса. Игрока не тянет: от края можно отойти
 		shapes = SkillShapes.make("maelstrom", 11, from + Vector3.new(0, 2.5, 0), to, rng, nil, { n = 12, bloom = 1.4, lastM = 3 })

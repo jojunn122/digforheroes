@@ -368,6 +368,15 @@ return function(Rig, tools)
 			table.insert(knees, { knee, 0.48 })
 			table.insert(knees, { ankle, 0.92 })
 		end
+		-- keys.clip: запись из Blender поверх позы (Seismic Devastation). Таз у великана отдельным суставом не стоит, даём его записи сами
+		J.pelvis = root * CF(0, 2.95 * s, 0)
+		J.fistL, J.fistR = J.foreL * CF(0, -GRIP * s, 0), J.foreR * CF(0, -GRIP * s, 0)
+		local clip = self:clipStep(dt, self.dancing, root)
+		J.clip = clip ~= nil and clip.w > 0.5
+		if clip then
+			root, torso = J.root, J.torso
+			knees = { { J.shinL.Position, 0.48 }, { J.footL.Position, 0.92 }, { J.shinR.Position, 0.48 }, { J.footR.Position, 0.92 } }
+		end
 		-- СВЕТ: шрамы, глаза, камень и кромка клинка
 		local goal = math.max(P.heat or 0, self.heatGoal or 0, 0.12)
 		self.heat += (goal - self.heat) * math.min(1, dt * 7)
@@ -525,7 +534,8 @@ return function(Rig, tools)
 			if pl and t > pl[1] - 0.3 and t < pl[2] then
 				-- поднял и с силой воткнул рядом с собой. Держится за землю, а не за руку
 				if not d.spot then
-					local at = (root * CF(1.75 * s, 0, -0.95 * s)).Position
+					local off = pl[3] or V(1.75, 0, -0.95) -- третье число в plant: где воткнуть
+					local at = (root * CF(off * s)).Position
 					d.spot = CF(at.X, 0, at.Z) * face * ANG(0.04, 0.35, -0.05)
 				end
 				local lift = t < pl[1] and 2.1 * s * (1 - ((t - pl[1] + 0.3) / 0.3) ^ 3) * ss(pl[1] - 0.3, pl[1] - 0.18, t) or 0

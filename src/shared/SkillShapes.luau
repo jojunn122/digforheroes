@@ -9,7 +9,7 @@ S.Anim = { cannon = "rubber", stomp = "rubber", crescent = "gale", cross = "gale
 	bonfire = "fire", cyclone = "fire", suns = "fire",
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
 	needles = "tide", shoal = "tide", leaden = "tide", moonfall = "tide",
-	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
+	airbreak = "quake", seismic = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
 	toll = "toll", breath = "toll", answer = "toll", celest = "toll",
 	rime = "rime", pillar = "rime", waltz = "rime", whiteout = "rime",
 	breaker = "ruin", sunder = "ruin", uproot = "ruin", warpath = "ruin", reckon = "rage" }
@@ -421,6 +421,25 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = o.orb or 4.5, t = S.orbAt(far, i / n), m = 1 / sum, orb = i, d = d })
 		end
 		table.insert(out, { a = origin + d * far, r = o.boom or 9, t = S.orbAt(far, 1) + 0.03, m = big / sum, boom = true, d = d })
+	elseif kind == "seismic" then
+		-- Seismic Devastation: кулак ломает воздух, сфера летит идеально ровно, в конце один взрыв давления, потом по земле расходятся три волны.
+		-- Волна бьёт кольцом и только верхний слой (high): это удар по поверхности, а не второй взрыв
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local far = math.clamp((target - origin).Magnitude + 1.5, 9, len or S.Seis.far)
+		local n, first, big, wave = 4, o.firstM or 3, o.boomM or 8, o.waveM or 3
+		local sum = first + n + big + wave
+		local hit = S.Seis.out + far / S.Seis.speed
+		table.insert(out, { a = origin + d * 4, r = o.punch or 5, t = 0, m = first / sum, punch = true, d = d, far = far, hit = hit })
+		for i = 1, n do
+			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = radius, t = S.Seis.out + far / S.Seis.speed * i / n, m = 1 / sum, orb = i, d = d, far = far })
+		end
+		local top = origin + d * far
+		table.insert(out, { a = top, r = o.boom or radius * 2.5, t = hit + 0.03, m = big / sum, boom = true, d = d, far = far })
+		for i, p in (o.waves == false and {} or S.Seis.pulses) do
+			local r = (o.boom or radius * 2.5) * (1 + 0.55 * i)
+			table.insert(out, { a = top, r = r, inner = (o.boom or radius * 2.5) * (0.45 + 0.55 * i) - 2, high = 5, t = hit + p.at + r / p.speed, m = wave / sum * p.m, pulse = i, d = d })
+		end
 	elseif kind == "maelstrom" then
 		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте
 		local base = origin - Vector3.new(0, 2.5, 0)
@@ -606,13 +625,13 @@ end
 -- ДВИЖЕНИЕ ГЕРОЯ ВО ВРЕМЯ СКИЛЛА. Одни числа для сервера (не даёт ходить) и клиента (двигает героя)
 
 -- на сколько стадов от героя достаёт удар: дальше прицел не уходит
-S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, bubbles = true, toll = true, breath = true, celest = true, rime = true, breaker = true, sunder = true, uproot = true, warpath = true } -- летят и рубят по линии: дальность не режем
+S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, seismic = true, bubbles = true, toll = true, breath = true, celest = true, rime = true, breaker = true, sunder = true, uproot = true, warpath = true } -- летят и рубят по линии: дальность не режем
 function S.reach(sk)
 	return S.Line[sk.kind] and 1e3 or sk.len or Config.Reach
 end
 -- бьёт вперёд, а не себе под ноги: пол под героем остаётся, иначе он сам проваливается в свою траншею (владелец, 2027-01-02)
 -- вернёт точку, где он стоит (её ждёт Mine:damageShapes), или nil: бьёт вниз, тогда копаем и под собой
-S.Ledge = { toll = true, celest = true }
+S.Ledge = { toll = true, celest = true, seismic = true }
 function S.stand(kind, origin, shapes)
 	local d = shapes[1] and shapes[1].d
 	return S.Ledge[kind] and d and d.Y > -0.8 and origin or nil
@@ -621,7 +640,7 @@ end
 S.Walks = { crawl = true, maelstrom = true }
 -- начал в прыжке: висит в воздухе до самого удара (слово владельца, 2027-01-01)
 -- число: с какой скоростью при этом опускается. Azure Slash висит, Celestial Annihilation медленно падает (владелец, 2027-01-02: «без длительного зависания»)
-S.Hangs = { toll = 1.2, celest = 7 }
+S.Hangs = { toll = 1.2, celest = 7, seismic = 2 }
 -- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
 local TAIL = { cannon = 0.55, stomp = 0.55, crescent = 0.45, cross = 0.65, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
 	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, celest = 0.5, rime = 0.45, pillar = 0.4, waltz = 0.45, whiteout = 0.6, breaker = 0.35, sunder = 0.45, uproot = 0.5, warpath = 0.6 }
@@ -629,6 +648,8 @@ function S.busy(kind, shapes)
 	local w = S.delay(kind)
 	if kind == "seedling" then
 		return w + 0.55 -- бросил семя и свободен: дальше стреляет растение
+	elseif kind == "seismic" then
+		return w + S.Seis.free -- сфера ушла, герой свободен: полёт, взрыв и землетрясение идут сами
 	elseif S.Finale[kind] then
 		return w + S.Finale[kind] + (kind == "tremor" and 0.42 or 0.2)
 	end
@@ -811,7 +832,7 @@ do
 end
 S.Cell = require(script.Parent.Config).Cell -- сторона блока, нужна эффектам, где ходят настоящие блоки
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
-S.QuakeWind = { airbreak = 0.95, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
+S.QuakeWind = { airbreak = 0.95, seismic = 0.6, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю, а в Skybreaker он топнул (от нажатия)
 -- SKYBREAKER: шар надулся на клинке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
 S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 52, 1.7
@@ -820,6 +841,17 @@ S.SkyAgain = 0.2 -- после взрыва: второй толчок по зе
 function S.orbAt(far, q)
 	return S.OrbStart + far / S.OrbSpeed * q ^ (1 / S.OrbPush)
 end
+-- SEISMIC DEVASTATION. Замах 0.6 (QuakeWind), дальше от удара кулака: out сфера ушла, free герой свободен, speed летит, far дальше сама взрывается.
+-- pulses: три волны после взрыва. at: когда пошла, radius докуда, speed как быстро бежит, lift на сколько поднимает землю, tilt наклон плит в градусах, gap на сколько расходятся, m доля урона волн
+S.Seis = {
+	out = 0.08, free = 0.45, speed = 145, far = 300, orb = 4, -- orb: радиус сферы
+	pulses = {
+		{ at = 0.45, radius = 100, speed = 125, lift = 4, tilt = { 8, 15 }, gap = { 0.5, 1.5 }, m = 0.2 },
+		{ at = 1.0, radius = 150, speed = 145, lift = 8, tilt = { 15, 35 }, gap = { 2, 5 }, m = 0.3 },
+		{ at = 1.65, radius = 210, speed = 175, lift = 15, tilt = { 25, 65 }, gap = { 5, 12 }, m = 0.5 },
+	},
+	calm = 5, -- через столько после взрыва земля успокоилась
+}
 -- MAELSTROM CROWN: крутит бисенто над головой, вокруг растёт торнадо и бьёт ровно, раз в MaelGap секунд. MaelUp: первый удар, MaelLast: от последнего ровного удара до большого
 S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.32, 0.6
 S.MaelTurns = 11 -- сколько полных оборотов делает бисенто
@@ -1120,6 +1152,9 @@ function S.hits(shapes, p, pad, is2d)
 			if lit then
 				continue
 			end
+		end
+		if sh.high and not is2d and math.abs(p.Y - sh.a.Y) > sh.high then
+			continue -- волна по земле: вглубь не бьёт
 		end
 		local d = dist(p, sh, is2d)
 		if d <= sh.r + pad and (not sh.inner or d >= sh.inner - pad) then

@@ -1,5 +1,5 @@
 -- СКИЛЛЫ HODREK: раздача по своим файлам.
--- airbreak: Sky.luau (удар бисенто и огромный шар), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой),
+-- seismic: папка Seismic (кулак, сфера, взрыв, три волны земли), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой),
 -- tsunami: Leviathan.luau (ульта, две волны с двух сторон), её катсцена в TsunamiScene. Землю всем двигает Swell.luau, трещины в Rift.luau.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)
@@ -18,11 +18,12 @@ return function(Fx, part, lib)
 	Fx.Swell = Swell -- ходящую землю берёт и Tolm (Toll)
 	Fx.Rift = Rift -- разбитый воздух нужен и появлению Hodrek (IntroActs)
 	local MODS = {
-		airbreak = require(script.Parent.Sky)(Fx, kit, lib, Swell, Rift),
+		seismic = require(script.Parent.Seismic)(Fx, kit, lib, Swell),
 		maelstrom = require(script.Parent.Twister)(Fx, kit, lib, Swell, Rift),
 		tremor = require(script.Parent.Deep)(Fx, kit, lib, Swell, Rift),
 		tsunami = require(script.Parent.Leviathan)(Fx, kit, lib, Swell, Rift, fist),
 	}
+	Fx.Seismic = MODS.seismic
 	Quake.lev = MODS.tsunami -- волны и всплеск для катсцены
 
 	-- ЗАМАХ
@@ -36,8 +37,17 @@ return function(Fx, part, lib)
 		local c = { rig = rig, t0 = os.clock(), dir = dir, feet = lib.ground(stand.Position + V(0, 1, 0)), k = math.clamp(rig.scale, 1, 2.2) }
 		casts[shapes] = c
 		rig.aim, rig.aimT = nil, 0
-		rig.strikeY = s.d and s.d.Y or 0 -- Skybreaker бьёт и вниз
-		rig:dance(kind, wind, dir, kind == "airbreak" and shapes[#shapes].t - 0.03 or nil)
+		rig.strikeY = s.d and s.d.Y or 0
+		local pitch
+		if kind == "seismic" then -- куда наклонить удар: в арене линия ровная, а из прыжка цель внизу
+			if V(s.d.X, 0, s.d.Z).Magnitude < 0.12 then
+				dir = lib.flatDir(stand.LookVector)
+				c.dir = dir
+			end
+			local to = s.a + s.d * (s.far or 20) - (stand.Position + V(0, 3 * rig.scale, 0))
+			pitch = to.Magnitude > 1 and to.Unit.Y or s.d.Y
+		end
+		rig:dance(kind, wind, dir, pitch)
 		MODS[kind].ready(c, shapes, wind, heroId, focus, lite)
 	end
 	function Quake.burst(shapes, kind, heroId, focus)

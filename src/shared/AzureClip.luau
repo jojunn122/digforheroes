@@ -19,7 +19,11 @@ function Clip.add(list, lean)
 		sets[name] = one
 	end
 end
+Clip.add(require(script.Parent.SeismicClipData), { 0.46, 0.58, 0.72, 1.05 }) -- QuakeGround, QuakeAir: Seismic Devastation, ключи seismic/blender/moves.py
 Clip.add(require(script.Parent.CelestialClipData), { 1.08, 1.24, 1.5, 1.9 })
+function Clip.air(name) -- запись для удара в прыжке
+	return name:sub(-3) == "Air"
+end
 function Clip.info(name)
 	return sets[name]
 end
@@ -86,7 +90,7 @@ end
 local function lean(c, t)
 	local l = sets[c.name].lean
 	local k = smooth(l[1], l[2], t) * (1 - smooth(l[3], l[4], t)) * c.pitch
-	if c.name == "Air" or c.name == "SunAir" then
+	if Clip.air(c.name) then
 		return 0.38 * k, 0.30 * k, 0.32 * k
 	end
 	return 0, 0.52 * k, 0.48 * k
