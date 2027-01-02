@@ -23,7 +23,7 @@ return function(Fx, Azure, lib)
 	local REL, TURN, SWING = S.TollWind.celest, 0.75, 1.07
 	Sun.Dome = 2.1 -- во сколько раз купол взрыва шире зоны удара
 	-- секунда ключа в Blender -> секунда в игре (GAME в celestial/blender/clock.py): скрученный держит вес, потом взмах
-	local GAME = { { 0, 0 }, { 0.45, 0.40 }, { 0.72, 0.62 }, { 0.83, 0.72 }, { 0.99, 0.89 }, { 1.035, 0.955 }, { 1.07, 1.07 }, { 1.15, 1.16 }, { 1.25, 1.25 }, { 1.31, 1.30 }, { 1.38, 1.36 }, { 1.50, 1.58 }, { 1.80, 1.86 }, { 2.1, 2.1 } }
+	local GAME = { { 0, 0 }, { 0.45, 0.36 }, { 0.72, 0.55 }, { 0.83, 0.645 }, { 0.99, 0.805 }, { 1.035, 0.87 }, { 1.07, 1.06 }, { 1.15, 1.16 }, { 1.25, 1.25 }, { 1.31, 1.29 }, { 1.38, 1.35 }, { 1.5, 1.62 }, { 1.8, 1.93 }, { 2.1, 2.1 } }
 	local function bend(a, b)
 		return function(t)
 			for i = 2, #GAME do
@@ -72,8 +72,9 @@ return function(Fx, Azure, lib)
 
 	-- радиус плазмы и оболочки: растут, пока копит, в развороте сжимаются, к выпуску самые плотные
 	local function size(t)
-		local r = 0.35 + 4.3 * smooth(0.42, 0.76, t) - 2.9 * smooth(0.77, 0.9, t) + 1.6 * smooth(1.14, REL, t)
-		return r, r * (2.35 - 0.6 * smooth(0.78, 1.0, t))
+		-- в развороте сжат в кулак: сидит на острие, героя не закрывает (владелец, 2027-01-02: «поправить шар»)
+		local r = 0.35 + 3.15 * smooth(0.42, 0.74, t) - 2.25 * smooth(0.75, 0.86, t) + 1.85 * smooth(1.13, REL, t)
+		return r, r * (2.1 - 0.5 * smooth(0.76, 0.9, t))
 	end
 	-- где центр шара: на острие, но за быстрым мечом он отстаёт, тяжёлый. q: секунда записи
 	local function heart(c, blade, q, r)
@@ -94,7 +95,7 @@ return function(Fx, Azure, lib)
 			local near = smooth(1, 5, long - deep) -- 1: шар ближе к камере, чем герой
 			if near > 0 then
 				local off = at - (eye + look * deep)
-				local want = r * 1.5 + 3
+				local want = r * 1.2 + 1.5
 				if off.Magnitude < want then
 					local right = look:Cross(UP)
 					right = right.Magnitude > 0.1 and right.Unit or V(1, 0, 0)
@@ -137,6 +138,16 @@ return function(Fx, Azure, lib)
 			when(0.99, function(g) -- поставил ногу сзади: весь вес на ней
 				dust(g, 11, 0.9)
 				light(g, 0.5, focus)
+			end)
+			when(1.04, function(g) -- держит: пол под ним проседает, крошка поднимается
+				dust(g, 13, 0.8)
+				Cine.punch(focus and 1.6 or 0)
+			end)
+			when(1.19, function(g) -- ступня упала вперёд всем весом
+				local at = g + c.dir * 2
+				light(at, 0.8, focus)
+				dust(at, 17, 1.2)
+				Swell.rocks(at + V(0, 0.4, 0), kit.stuff(g), select(2, kit.stuff(g)), { n = LOW and 5 or 14, r = 2, speed = 34, size = 1.5, slab = 0.35, open = true })
 			end)
 			when(1.1, function(g) -- оттолкнулся: под стопой лопнуло
 				Swell.rocks(g + V(0, 0.4, 0) - c.dir * 1.2, kit.stuff(g), select(2, kit.stuff(g)), { n = LOW and 5 or 12, r = 1.2, speed = 26, size = 1.2, slab = 0.3, open = true })
@@ -321,9 +332,8 @@ return function(Fx, Azure, lib)
 				sky = o
 			end
 			local tall = c.storm or 30
-			if not c.air or t < 1 then
-				Orb.storm(vector.create(sky.x, c.feet.Y + 15, sky.z), smooth(0.16, 0.5, t) * (1 - smooth(1.15, REL, t)), now, tall, c.seed)
-			end
+			-- в прыжке тучи выше (воронка не закрывает голову) и тают раньше, чем он начнёт опускаться
+			Orb.storm(vector.create(sky.x, c.feet.Y + (c.air and 18 or 13), sky.z), smooth(0.16, 0.5, t) * (1 - (c.air and smooth(0.9, 1.06, t) or smooth(1.15, REL, t))), now, tall, c.seed)
 			if t > 0.2 and t < 0.95 then
 				Orb.strikes(o, vec(c.feet), smooth(0.2, 0.42, t) * calm * (1 - 0.45 * smooth(0.5, 0.75, t)), now, tall, c.seed)
 			end
@@ -349,7 +359,7 @@ return function(Fx, Azure, lib)
 				end, r, smooth(TURN, 0.9, t), c.seed)
 			end
 			if c.focus and t > 0.48 and t < 0.8 then
-				Orb.rush(o, 5, smooth(0.48, 0.6, t) * (1 - smooth(0.7, 0.8, t)), now, c.seed)
+				Orb.rush(o, 4.4, smooth(0.48, 0.6, t) * (1 - smooth(0.7, 0.8, t)), now, c.seed)
 			end
 		else
 			local u = clock - c.gone

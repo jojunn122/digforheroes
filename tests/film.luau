@@ -182,12 +182,11 @@ local function dig(s)
 		if c and c.top < DEPTH and c[c.top] then c[c.top]:Destroy(); c[c.top] = false; c.top += 1 end
 	end
 end
-local function smash(shapes, stand) -- stand: пол под ногами цел, как в Mine:damageShapes
+local function smash(shapes, stand, ahead) -- stand: пол под ногами цел, как в Mine:damageShapes
 	for x, col in cells do for z, c in col do
 		for y = c.top, DEPTH - 1 do
 			local b = c[y]
-			local p = stand and b and b.CFrame.Position
-			if p and math.abs(p.X - stand.X) < CELL / 2 + 1.5 and math.abs(p.Z - stand.Z) < CELL / 2 + 1.5 then break end
+			if b and Shapes.spared(stand, ahead, b.CFrame.Position) then break end
 			if b and Shapes.hits(shapes, b.CFrame.Position, 1, false) then b:Destroy(); c[y] = false else break end
 		end
 		while c.top < 4 and c[c.top] == false do c.top += 1 end
