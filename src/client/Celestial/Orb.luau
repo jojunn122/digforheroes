@@ -164,13 +164,13 @@ function Orb.storm(eyeAt, k, now, size, seed)
 			local a = a0 + long * u
 			local r = size * f * (1 - 0.22 * u) -- закручиваются внутрь
 			pts[q] = eyeAt + (x * cos(a) + z * sin(a)) * r + UP * (size * (0.1 + 0.32 * f ^ 1.5) + sin(a * 2 + i) * size * 0.02)
-			wid[q] = size * (0.008 + 0.045 * rnd(i, 4)) * k * sin(u * pi) ^ 0.7 * (0.5 + 0.7 * f)
+			wid[q] = size * (layer == 2 and 0.006 + 0.03 * rnd(i, 4) or 0.018 + 0.06 * rnd(i, 4)) * k * sin(u * pi) ^ 0.7 * (0.5 + 0.7 * f)
 		end
 		line(rnd(i, 5) < (layer == 2 and 0.5 or 0.16) and "air" or "storm")
 	end
 	-- дальний ярус: тучи уходят к горизонту, поэтому их видно и с земли, а не только из прыжка
-	for i = 1, floor(64 * (0.45 + 0.55 * Paint.dense)) do
-		local f = 1.25 + 2.1 * rnd(i, 21)
+	for i = 1, floor(84 * (0.45 + 0.55 * Paint.dense)) do
+		local f = 1.1 + 2.1 * rnd(i, 21)
 		local a0 = rnd(i, 22) * TAU + now * (0.9 / f)
 		local long = (0.5 + 0.8 * rnd(i, 23)) * (1.5 / f + 0.3)
 		for q = 1, N do
@@ -178,7 +178,7 @@ function Orb.storm(eyeAt, k, now, size, seed)
 			local a = a0 + long * u
 			local r = size * f * (1 - 0.16 * u)
 			pts[q] = eyeAt + (x * cos(a) + z * sin(a)) * r + UP * (size * (0.05 + 0.08 * f + 0.1 * rnd(i, 24)) + sin(a * 3 + i) * size * 0.03)
-			wid[q] = size * (0.03 + 0.085 * rnd(i, 25)) * k * sin(u * pi) ^ 0.7
+			wid[q] = size * (0.045 + 0.11 * rnd(i, 25)) * k * sin(u * pi) ^ 0.7
 		end
 		line("storm")
 		if i % 3 == 0 then -- подсвеченный край

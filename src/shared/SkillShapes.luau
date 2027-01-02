@@ -613,9 +613,22 @@ end
 -- бьёт вперёд, а не себе под ноги: пол под героем остаётся, иначе он сам проваливается в свою траншею (владелец, 2027-01-02)
 -- вернёт точку, где он стоит (её ждёт Mine:damageShapes), или nil: бьёт вниз, тогда копаем и под собой
 S.Ledge = { toll = true, celest = true }
+-- эти рвут землю только перед героем: рядом и сзади всё цело (владелец, 2027-01-02: «Только впереди»)
+S.Ahead = { toll = true, celest = true }
 function S.stand(kind, origin, shapes)
 	local d = shapes[1] and shapes[1].d
-	return S.Ledge[kind] and d and d.Y > -0.8 and origin or nil
+	if S.Ledge[kind] and d and d.Y > -0.8 then
+		return origin, S.Ahead[kind] and flat(d) or nil -- второе: куда бьёт, по полу
+	end
+	return nil
+end
+-- p: середина блока. Он под ногами, а если дано ahead, то и рядом с героем или за ним: такой не ломаем
+function S.spared(stand, ahead, p)
+	if not stand then
+		return false
+	end
+	local x, z, half = p.X - stand.X, p.Z - stand.Z, Config.Cell / 2 + 1.5
+	return p.Y < stand.Y and math.abs(x) < half and math.abs(z) < half or ahead ~= nil and x * ahead.X + z * ahead.Z < half
 end
 -- двигаться во время этих скиллов и есть их смысл: лужа ползёт, торнадо идёт за героем
 S.Walks = { crawl = true, maelstrom = true }
