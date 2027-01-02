@@ -78,6 +78,12 @@ Sounds.Own = {
 	quakeBlast = nil, -- quake_blast.ogg
 	quakePulse = nil, -- quake_pulse.ogg: волна земли, три раза, каждая ниже
 	quakeRumble = nil, -- quake_rumble.ogg, по кругу: гул пластов
+	-- World Splitter (Hodrek)
+	splitCharge = nil, -- split_charge.ogg: воздух сжимается вокруг клинка
+	splitStrike = nil, -- split_strike.ogg: лезвие в землю
+	splitRun = nil, -- split_run.ogg, по кругу: трещина бежит
+	splitHeave = nil, -- split_heave.ogg: плиты пошли
+	splitFall = nil, -- split_fall.ogg: плита упала на дно
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
@@ -461,7 +467,8 @@ function Sounds.adopt()
 		end
 	end
 	set = Sounds.Hero.Hodrek
-	for key, d in { w1 = { "quakeCharge", 0.8, "k1" }, s1 = { "quakePunch", 1, "x1" }, f1 = { "quakeFly", 0.55 }, b1 = { "quakeBlast", 1.1 }, p1 = { "quakePulse", 0.95 }, l1 = { "quakeRumble", 0.6 } } do
+	for key, d in { w1 = { "quakeCharge", 0.8, "k1" }, s1 = { "quakePunch", 1, "x1" }, f1 = { "quakeFly", 0.55 }, b1 = { "quakeBlast", 1.1 }, p1 = { "quakePulse", 0.95 }, l1 = { "quakeRumble", 0.6 },
+		w2 = { "splitCharge", 0.8, "k2" }, s2 = { "splitStrike", 1.1, "x2" }, l2 = { "splitRun", 0.6 }, r2 = { "splitHeave", 1 }, b2 = { "splitFall", 0.6 } } do
 		local id = own[d[1]]
 		if id then
 			set[key] = s(id, 1, d[2])
