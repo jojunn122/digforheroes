@@ -211,7 +211,9 @@ else
 		C2S:FireServer("skill", 1, spot); run(4)
 		check("leviathans: stands still, other skills wait", hum.WalkSpeed == 0 and sent == n0 + 1)
 		run(5.6)
-		check("leviathans: 10 hits, walks again (" .. #log .. ")", #log == 10 and hum.WalkSpeed == B.WalkSpeed)
+		check("leviathans: 10 hits, stands while the scene is on (" .. #log .. ")", #log == 10 and hum.WalkSpeed == 0)
+		C2S:FireServer("awake"); run(0.2) -- сцена кончилась или её пропустили
+		check("leviathans: walks again after the scene", hum.WalkSpeed == B.WalkSpeed)
 		local wave = log[4].shapes
 		check("leviathans: waves come from both sides", #wave == 2 and (wave[1].a.X - home.Position.X) * (wave[2].a.X - home.Position.X) < 0)
 		run(70)
@@ -238,7 +240,9 @@ else
 			n0 = sent - 1; hp = made.hp
 			for _, t in { 0.1, 2.5, 2.6, 2.6, 0.8 } do run(t); made:hurtPlayer(1) end
 			check(string.format("leviathans: no damage until the scene ends (hp %s of %s, sent %d)", made.hp, hp, sent - n0), made.hp >= hp)
-			run(2.5)
+			run(2.5); made:hurtPlayer(1)
+			check("leviathans: still safe while the scene is on", made.hp >= hp)
+			C2S:FireServer("awake"); run(0.8)
 			for _ = 1, 200 do if not made:entering() then break end; run(0.1) end -- ульта могла добить последнюю волну: пока босс выходит, никого не ранить
 			hp = made.hp; made:hurtPlayer(1)
 			check("damage works again later", made.hp < hp or made.done)
