@@ -1,4 +1,5 @@
--- СОКРОВИЩА МИРОВЫХ БОССОВ: три воли и вещи. Воли падают с любого босса, вещи только со своего (шанс Balance.WB.Drop на каждое).
+-- СОКРОВИЩА МИРОВЫХ БОССОВ: три воли и вещи. Воли и вещи падают со своего босса (шанс Balance.WB.Drop на каждое).
+-- ВОЛИ ЭТО МЕХАНИКА МИРА 1 и работают только в нём (слово владельца, 2026-12-31): у каждого мира своя особенность. Вещи берутся с собой, но в новых мирах слабеют (Balance.Old.relic).
 -- Воля включается своей кнопкой, числа в Balance.Wills. Вещь надевается на персонажа и даёт один бонус stat, модели в Plunder.
 -- В профиле: loot[id] = есть, worn[id] = надето. В одном месте (slot) одна вещь, воли надеваются все три сразу.
 local Balance = require(script.Parent.Balance)
@@ -22,9 +23,14 @@ T.Gear = {
 	{ id = "coat", boss = "morrow", slot = "body", name = "King's Coat", stat = "guard", v = 0.15, color = hex("C2142E"), text = "-15% damage taken in fights" },
 	{ id = "saber", boss = "morrow", slot = "back", name = "Black Saber", stat = "boss", v = 0.15, color = hex("FF2A3C"), text = "+15% damage to bosses" },
 }
+-- ВЕЩИ ДЛЯ ЭВОЛЮЦИИ: не надеваются и силы не дают, их забирает кнопка EVOLVE (Balance.Evolve). Лежат в loot, как сокровища.
+-- После эволюции вещь видно на модели своего героя
+T.Evo = {
+	{ id = "mask", hero = "Korrag", slot = "face", evo = true, name = "Mask of Ruin", color = hex("D3122C"), lit = hex("FF8A8F"), text = "Korrag's true face. He needs it to evolve" },
+}
 T.List, T.ById = {}, {}
 for _, w in T.Wills do
-	w.will = true
+	w.will, w.boss, w.world = true, "morrow", 1
 end
 for _, list in { T.Wills, T.Gear } do
 	for _, t in list do
@@ -33,23 +39,63 @@ for _, list in { T.Wills, T.Gear } do
 	end
 end
 
--- что может выпасть с босса id
-function T.from(id)
+-- МИР 2: осколок падает с Morthul (тот же шанс Drop, копится: profile.shards). Один осколок пробуждает одного героя навсегда (Balance.Awake), и у героя появляется кнопка Awaken.
+-- В List их нет: осколок это не вещь, а счёт, и надеть его нельзя
+local A = Balance.Awake
+T.Shard = { id = "shard", boss = "colossus", world = A.world, name = "Voidheart Shard", color = hex("5B2BD6"), lit = hex("CDB8FF"),
+	text = "Fuse it with a hero to awaken them forever: +" .. math.floor((A.power - 1) * 100 + 0.5) .. "% power and health in world 2, and a new button: AWAKEN" }
+T.Awake = { id = "wake", will = true, hero = true, world = A.world, boss = "colossus", name = "Awaken", key = "Z", pad = "DPadLeft", color = hex("6A35E8"), lit = hex("CDB8FF"),
+	text = "x" .. W.wake.all .. " damage for " .. W.wake.time .. " s" }
+T.ById.shard, T.ById.wake = T.Shard, T.Awake
+-- всё, у чего есть своя кнопка у скиллов
+T.Buttons = { T.Wills[1], T.Wills[2], T.Wills[3], T.Awake }
+-- есть ли у игрока эта кнопка. p: профиль или то, что от него видит клиент
+function T.ready(p, t)
+	if not T.works(t, p.world) then
+		return false
+	elseif t.hero then
+		local e = p.heroes and p.heroes[p.equipped]
+		return e ~= nil and e.woke == true
+	end
+	return p.loot ~= nil and p.loot[t.id] == true and p.worn[t.id] == true
+end
+for _, t in T.Evo do
+	T.ById[t.id] = t
+end
+-- какие вещи для эволюции ещё могут выпасть игроку. hero: только этого героя (его данж), nil: любого (мировой босс)
+function T.evoFrom(p, hero)
 	local out = {}
-	for _, t in T.List do
-		if t.will or t.boss == id then
+	for _, t in T.Evo do
+		local e = p.heroes[t.hero]
+		if (hero == nil or t.hero == hero) and not p.loot[t.id] and not (e and e.evo) then
 			table.insert(out, t)
 		end
 	end
 	return out
 end
 
--- бонус надетых вещей, доля. p: профиль с loot и worn
+-- что может выпасть с босса id
+function T.from(id)
+	local out = {}
+	for _, t in T.List do
+		if t.boss == id then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+-- работает ли вещь или воля в этом мире
+function T.works(t, world)
+	return not t.will or t.world == world
+end
+
+-- бонус надетых вещей, доля. p: профиль с loot, worn и world
 function T.bonus(p, stat)
 	local sum = 0
 	for _, t in T.Gear do
 		if t.stat == stat and p.worn[t.id] and p.loot[t.id] then
-			sum += t.v
+			sum += t.v * Balance.relicOld(Balance.WBById[t.boss].world, p.world)
 		end
 	end
 	return sum
@@ -58,7 +104,7 @@ end
 -- надеть или снять. Вещь занимает место другой вещи
 function T.wear(p, id, on)
 	local t = T.ById[id]
-	if not t or not p.loot[id] then
+	if not t or t.evo or not p.loot[id] then
 		return false
 	end
 	if on and not t.will then

@@ -140,7 +140,7 @@ return function(Fx, kit, T)
 			local small = 1 - 0.7 * ss(-0.05, 0.6, dir:Dot(eye))
 			-- пролетит far - R: скорость гаснет сама (drag)
 			local go = (far - R) * small ^ 0.4 * rng:NextNumber(0.6, 1.05) * 4
-			Forms.puff(g + dir * R + UP * bit * 0.12, dir * go + V(-dir.Z, 0, dir.X) * go * rng:NextNumber(-0.25, 0.25), bit * small * rng:NextNumber(0.6, 1.05), soil:Lerp(o.tint or WHITE, o.tint and rng:NextNumber(0, 0.4) or 0.1), {
+			Forms.wisp(g + dir * R + UP * bit * 0.12, dir * go + V(-dir.Z, 0, dir.X) * go * rng:NextNumber(-0.25, 0.25), bit * small * rng:NextNumber(0.6, 1.05), soil:Lerp(o.tint or WHITE, o.tint and rng:NextNumber(0, 0.4) or 0.1), {
 				life = life * rng:NextNumber(0.8, 1.2), up = o.up or 2.5, tr = 0.08, drag = 4, wait = wait + rng:NextNumber(0, 0.05),
 			})
 		end

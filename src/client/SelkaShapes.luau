@@ -3,6 +3,7 @@
 -- Mesh API выключен или форма ещё не готова: та же вещь складывается из обычных Part (список boxes), вид проще, сцена та же.
 -- new(имя, цвет, материал, куда) отдаёт ручку: set(cf, размер), paint(цвет, материал), alpha(прозрачность), hide(), drop().
 local AssetService = game:GetService("AssetService")
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 local UserInputService = game:GetService("UserInputService")
 
 local Shapes = { ready = false, planet = {}, ground = {} }
@@ -1293,8 +1294,7 @@ ground()
 -- СБОРКА: треугольники -> EditableMesh -> MeshPart
 local MIX = 14 -- сколько ступеней тени
 local function bake(tris, live)
-	local em = AssetService:CreateEditableMesh()
-	assert(em, "no memory for EditableMesh")
+	return Gate.run("Selka", function(em)
 	local lo, hi = tris[1][1], tris[1][1]
 	for _, t in tris do
 		for k = 1, 3 do
@@ -1342,20 +1342,38 @@ local function bake(tris, live)
 			breathe()
 		end
 	end
-	local content, keep = Content.fromObject(em), em
+	-- живая форма: копия постоянного размера. Не вышла: форма останется, только не будет дрожать
+	local content, move
+	if live and #soft > 0 then
+		local all, at, slot = {}, {}, {}
+		for _, id in ids do
+			table.insert(all, id)
+		end
+		table.sort(all)
+		for i, id in all do
+			at[i], slot[id] = em:GetPosition(id), i
+		end
+		local copy, mine = Gate.settle("Selka", em, all, at)
+		if copy then
+			for _, q in soft do
+				q.id = mine[slot[q.id]]
+			end
+			content, move = Content.fromObject(copy), copy
+		end
+	end
 	-- готовую сетку превращаем в обычную: так она почти не занимает память. Не вышло: держим как есть
-	local ok, result, baked = pcall(function()
-		return AssetService:CreateDataModelContentAsync(content)
-	end)
-	if not live and ok and result == Enum.CreateContentResult.Success then
-		content, keep = baked, nil
+	local keep = false
+	if not content then
+		local ok, result, baked = pcall(function()
+			return AssetService:CreateDataModelContentAsync(Content.fromObject(em))
+		end)
+		keep = not (ok and result == Enum.CreateContentResult.Success)
+		content = keep and Content.fromObject(em) or baked
 	end
 	local p = AssetService:CreateMeshPartAsync(content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
-	if not keep then
-		em:Destroy()
-	end
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	return { part = p, size = hi - lo, mid = mid, keep = keep, soft = live and soft or nil }
+	return keep, { part = p, size = hi - lo, mid = mid, keep = move, soft = move and soft or nil }
+	end)
 end
 
 local asked

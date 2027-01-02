@@ -6,6 +6,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Balance = require(Shared.Balance)
 local Config = require(Shared.Config)
 local Treasures = require(Shared.Treasures)
+local Worlds = require(Shared.Worlds)
 
 local Wills = {}
 local W = Balance.Wills
@@ -27,7 +28,8 @@ end
 
 -- во сколько раз сильнее удар. dig: по блокам (там ещё работает якорь)
 function Wills.power(s, p, dig)
-	return (Wills.on(s, "iron") and W.iron.all or 1) * (dig and 1 + Treasures.bonus(p, "dig") or 1)
+	local might = p.boosts and (p.boosts.might or 0) > os.time() and Balance.PotionMight or 1 -- зелье силы у торговца
+	return might * (Wills.on(s, "iron") and W.iron.all or 1) * (Wills.on(s, "wake") and W.wake.all or 1) * (dig and 1 + Treasures.bonus(p, "dig") or 1)
 end
 -- и ещё во сколько раз, если это босс
 function Wills.versus(s, p)
@@ -98,8 +100,14 @@ end
 -- игрок нажал кнопку воли. Возвращает текст, если не вышло
 function Wills.use(player, s, p, id)
 	local t = type(id) == "string" and Treasures.ById[id]
-	if not t or not t.will or not p.loot[id] or not p.worn[id] then
+	if not t or not t.will or not t.hero and not (p.loot[id] and p.worn[id]) then
 		return nil
+	end
+	if not Treasures.works(t, p.world) then
+		return t.name .. " only works in " .. Worlds.List[t.world].name
+	end
+	if not Treasures.ready(p, t) then
+		return "This hero is not awakened yet"
 	end
 	local w, now, at = state(s), os.clock(), o.pos(player)
 	if not at or s.down or now < (s.stun or 0) or now < (w.cd[id] or 0) then
@@ -108,6 +116,9 @@ function Wills.use(player, s, p, id)
 	local n, info = W[id], nil
 	if id == "iron" then
 		w.till.iron = now + n.time
+		info = n.time
+	elseif id == "wake" then
+		w.till.wake = now + n.time
 		info = n.time
 	elseif id == "seer" then
 		w.till.seer, w.left, w.same = now + n.time, n.n, 0
@@ -120,7 +131,7 @@ function Wills.use(player, s, p, id)
 		info = { stun = n.stun, ids = held }
 	elseif s.wb then
 		-- никого не задело: перезарядку не тратит
-		local held, left = o.boss():freeze(n.stun)
+		local held, left = o.boss(s):freeze(n.stun)
 		if #held == 0 then
 			return left and string.format("The boss can't be stunned for %d s more", math.ceil(left)) or "Nothing to freeze yet"
 		end
@@ -137,8 +148,8 @@ function Wills.use(player, s, p, id)
 		info = { blocks = spots }
 		o.reward(player, out)
 	end
-	w.cd[id] = now + n.cd
-	o.own(player, "willCd", id, n.cd, n.time or 0)
+	w.cd[id] = now + (s.free and 0 or n.cd)
+	o.own(player, "willCd", id, s.free and 0.1 or n.cd, n.time or 0)
 	o.all("will", player.UserId, id, info)
 	-- сама кончилась по времени
 	if n.time then

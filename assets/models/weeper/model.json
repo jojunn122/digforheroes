@@ -1,0 +1,14 @@
+{
+  "paints": {
+    "Robe": ["3E3A5C", "14121F"], "RobeD": ["2C2944", "0C0A14"], "Lining": ["7A2844", "300A1A"], "Hide": ["9A98AE", "44425A"], "Bone": ["FBF7EC", "B9AE9C"], "BoneD": ["E2D8C6", "93866F"], "Void": ["100C16", "050308"], "Ink": ["2A1620", "12080E"], "Claw": ["ECE4D2", "8E8068"],
+    "Glow": ["C9A2FF", "7A3CF0", "gem"]
+  },
+  "follow": {
+    "cap": { "of": "head", "at": [0, 0, 4.4], "own": true },
+    "skirt": { "of": "pelvis", "at": [0, 0.1, 2.5], "sway": [34, 12, 2.4] },
+    "veilL": { "of": "torso", "at": [0.7, 0.4, 3.9], "sway": [48, 18, 2.8] },
+    "veilR": { "of": "torso", "at": [-0.7, 0.4, 3.9], "sway": [48, 18, 2.8] },
+    "halo": { "of": "torso", "at": [0, 0.9, 4.9], "own": true },
+    "rank": { "of": "torso", "at": [0, 0, 3.6] }
+  }
+}

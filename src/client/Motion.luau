@@ -85,7 +85,7 @@ return function(Fx)
 						local u = now - n * now:Dot(n)
 						if u.Magnitude > 0.3 * reach then
 							u, r = u.Unit, now.Magnitude
-							cf = CFrame.fromMatrix(mid + n * now:Dot(n), n:Cross(u), n, -u) -- голова дуги у острия, хвост позади
+							cf = CFrame.fromMatrix(mid + n * now:Dot(n), n:Cross(u), -n, -u) -- голова дуги у острия, хвост позади. -n: с n поворот зеркальный, Studio такой рисует криво
 						end
 					end
 				end

@@ -18,7 +18,7 @@ for _ = 1, 60 do E.step(0.05) end
 E.floorY = 1000
 local bad = 0
 local TWIST, SPEED, HOLD, SNAP = 35, 4, 0.06, 80
-local SCENES = { forge = true, moonfall = true, tsunami = true } -- катсцены не переделывались
+local SCENES = { forge = true, moonfall = true, tsunami = true, reckon = true } -- катсцены не переделывались
 local JOINTS = { "torso", "head", "armL", "armR", "foreL", "foreR", "legL", "legR", "shinL", "shinR" }
 local DT = 1 / 60
 local poses = {}
@@ -31,6 +31,10 @@ end
 -- поворот корпуса вокруг вертикали: и скручивание, и разворот всего тела
 local function yawOf(rig)
 	local d = rig.dancing or rig.jab
+	if rig.clip and rig.clip.w then -- запись из Blender (Azure Slash): углов позы нет, меряем по самому корпусу
+		local l = rig.frames.torso.LookVector
+		return math.deg(math.atan2(-l.X, -l.Z))
+	end
 	local P = rig.lastDance
 	if rig.jab then P = rig.lastP end
 	return P and math.deg((P.tw or 0) + (P.yaw or 0)) or 0
@@ -126,6 +130,12 @@ for _, hero in Heroes.List do
 			local P = Rig.Moves.pose(keys, keys.hit or wind)
 			local row = {}
 			for _, f in { "y", "lean", "tw", "flip", "yaw", "roll", "lL", "lR", "sL", "sR", "kL", "kR", "aL", "aR", "oL", "oR", "eL", "eR" } do table.insert(row, P[f] or 0) end
+			-- удар записан в Blender: в танце только пустая подложка, сравниваем саму запись (кисть с мечом в миг удара)
+			local clip = keys.clip
+			if clip then
+				local hand = E.req(E.game.ReplicatedStorage.Shared.AzureClip).hand({ name = (clip.set or "") .. "Ground", pitch = 0 }, keys.hit or wind)
+				for _, x in { hand:GetComponents() } do table.insert(row, x) end
+			end
 			table.insert(poses, { hero.id .. " " .. sk.name, row })
 		end, wind, "fistR", false)
 		rig:destroy()
@@ -159,7 +169,7 @@ end
 for i, a in poses do
 	for j = i + 1, #poses do
 		local d = 0
-		for k, x in a[2] do d += math.abs(x - poses[j][2][k]) end
+		for k = 1, math.max(#a[2], #poses[j][2]) do d += math.abs((a[2][k] or 0) - (poses[j][2][k] or 0)) end
 		if d < 2.2 then bad += 1; print(string.format("BAD the same pose (%.1f): %s and %s", d, a[1], poses[j][1])) end
 	end
 end

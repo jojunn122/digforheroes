@@ -1624,7 +1624,8 @@ end
 -- aL/aR (рука вперёд, 3.14 = вверх), oL/oR (рука в сторону), heat (жар поножей 0..1).
 -- Ключевые кадры соединяет плавная кривая: в каждом кадре скорость общая для соседних отрезков, на концах ноль
 local PI, TAU = math.pi, math.pi * 2
-local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out", "ahead", "ix", "iy", "ih", "bk", "bp", "by", "br", "bs", "bl", "bd" }
+local DFIELDS = { "y", "z", "flip", "yaw", "roll", "lean", "tw", "head", "lL", "lR", "sL", "sR", "aL", "aR", "oL", "oR", "heat", "eL", "eR", "kL", "kR", "iL", "iR", "fL", "fR", "hL", "hR", "xL", "xR", "wpL", "wyL", "wrL", "wpR", "wyR", "wrR", "up", "pull", "jit", "gog", "out", "ahead", "ix", "iy", "ih", "two", "bk", "bp", "by", "br", "bs", "bl", "bd",
+	"sx", "bow", "hy", "ht", "uL", "uR", "nL", "nxL", "nyL", "nzL", "nR", "nxR", "nyR", "nzR" }
 local DSTAND = { aL = 0.2, aR = 0.15, oL = 0.38, oR = 0.42, sL = 0.12, sR = 0.12 }
 local Moves = require(script.Parent.Moves)(Rig)
 -- ease: как прийти в этот кадр, смотри Moves
@@ -1923,21 +1924,53 @@ function Rig:dancerStep(dt, feet, speed)
 	end
 	P = self:pain(dt, P)
 	local h = 2 * s
-	local root = feet * CF(0, math.max(P.y or 0, -0.6) * s + h, (P.z or 0) * s) * CFrame.Angles(0, P.yaw or 0, 0) * CFrame.Angles(P.flip or 0, 0, 0) * CFrame.Angles(0, 0, P.roll or 0) * CF(0, -h, 0)
+	-- sx: вес ушёл вбок, bow: корпус согнут вбок, hy и ht: голова повёрнута и наклонена, uL uR: плечо поднято
+	local root = feet * CF((P.sx or 0) * s, math.max(P.y or 0, -0.6 - 0.22 * math.clamp((P.nL or 0) + (P.nR or 0), 0, 2)) * s + h, (P.z or 0) * s) * CFrame.Angles(0, P.yaw or 0, 0) * CFrame.Angles(P.flip or 0, 0, 0) * CFrame.Angles(0, 0, P.roll or 0) * CF(0, -h, 0)
 	-- home: где он стоит. warp: удар сам переносит тело, пока герой мелькает вокруг цели (Ninefold). Персонаж при этом с места не сходит
 	J.home = root
 	if d and d.warp and self.dancing == d then
 		root = d.warp(d.t, root)
 	end
-	local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(-(P.lean or 0), P.tw or 0, 0) * CF(0, 0.95 * s, 0)
+	local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(-(P.lean or 0), P.tw or 0, P.bow or 0) * CF(0, 0.95 * s, 0)
 	J.root, J.torso = root, torso
-	J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles((P.head or 0) + (P.lean or 0) * 0.4, -(P.tw or 0) * 0.4, 0)
+	J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles((P.head or 0) + (P.lean or 0) * 0.4, -(P.tw or 0) * 0.4 + (P.hy or 0), (P.ht or 0) - (P.bow or 0) * 0.5)
+	-- ступня стоит в точке (nL, nR): углы бедра и колена считаем от неё, чтобы стояла и нога скина
+	for _, side in { "L", "R" } do
+		local pin = math.clamp(P["n" .. side] or 0, 0, 1)
+		if pin > 0.01 then
+			local x = side == "L" and -1 or 1
+			local to = root:PointToObjectSpace((feet * CF((P["nx" .. side] or 0) * s, math.max(0, P["ny" .. side] or 0) * s, (P["nz" .. side] or 0) * s)).Position) / s - V(0.5 * x, 2, 0)
+			local loose = math.clamp((to.Magnitude - 2) / 0.9, 0, 1)
+			pin *= 1 - loose * loose * (3 - 2 * loose) -- герой ещё в воздухе: нога до точки не достаёт и не тянется к ней
+			local far = math.max(to.Magnitude, 0.5)
+			if far > 1.86 then -- нога выпрямляется мягко: у самой прямой ноги колено иначе щёлкает
+				far = 1.86 + 0.12 * (1 - math.exp((1.86 - far) / 0.12))
+			end
+			local bend = PI - math.acos(math.clamp((1 + 1 - far * far) / 2, -1, 1))
+			local out = math.atan2(to.X * x, math.max(0.2, -to.Y))
+			P["l" .. side] = (P["l" .. side] or 0) * (1 - pin) + (math.atan2(-to.Z, math.max(0.1, math.sqrt(to.X * to.X + to.Y * to.Y))) + bend / 2) * pin
+			P["k" .. side] = (P["k" .. side] or 0) * (1 - pin) + bend * pin
+			P["s" .. side] = (P["s" .. side] or 0) * (1 - pin) + out * pin
+		end
+	end
+	-- плавный танец (silk): бедро и колено догоняют позу за пару кадров, а не прыгают, когда ступня встала или оторвалась
+	if self.dancing and self.dancing.keys.silk then
+		local soft, a = self.legSoft or {}, 1 - math.exp(-dt * 42)
+		for _, f in { "lL", "lR", "kL", "kR", "sL", "sR" } do
+			local want = P[f] or 0
+			soft[f] = (soft[f] or want) + (want - (soft[f] or want)) * a
+			P[f] = soft[f]
+		end
+		self.legSoft = soft
+	else
+		self.legSoft = nil
+	end
 	J.legL = root * CF(-0.5 * s, 2 * s, 0) * CFrame.Angles(P.lL or 0, 0, -(P.sL or 0))
 	J.legR = root * CF(0.5 * s, 2 * s, 0) * CFrame.Angles(P.lR or 0, 0, P.sR or 0)
 	-- wide, high: плечи шире и выше обычных (у скина игрока они обычные)
 	local arm, up = (1.4 + (not self.bare and self.wide or 0)) * s, (0.6 + (not self.bare and self.high or 0)) * s
-	J.armL = torso * CF(-arm, up, 0) * CFrame.Angles(P.aL or 0, 0, -(P.oL or 0))
-	J.armR = torso * CF(arm, up, 0) * CFrame.Angles(P.aR or 0, 0, P.oR or 0)
+	J.armL = torso * CF(-arm, up + (P.uL or 0) * s, 0) * CFrame.Angles(P.aL or 0, 0, -(P.oL or 0))
+	J.armR = torso * CF(arm, up + (P.uR or 0) * s, 0) * CFrame.Angles(P.aR or 0, 0, P.oR or 0)
 	J.cape, J.pick = torso, J.armR
 	J.bend = P
 	if self.forgeOn then

@@ -1,0 +1,29 @@
+{
+  "paints": {
+    "Skin":  ["FBE3D2", "C09A8E"],
+    "SkinD": ["D9A894", "9A6E66"],
+    "Robe":  ["34406E", "12172E"],
+    "RobeL": ["46558C", "1C2444"],
+    "White": ["FFFFFF", "A9BEDA"],
+    "Sash":  ["F4FAFF", "93B2D6"],
+    "Ice":   ["7FD0FF", "2F78C8"],
+    "Frost": ["8FE4FF", "8FE4FF", "gem"],
+    "Wood":  ["5A4A5E", "2A2030"],
+    "Iris":  ["6A54D8", "3A2C94"],
+    "IrisL": ["A79CFF", "7A6CE0"],
+    "Dark":  ["1B1A2C", "0C0B16"],
+    "Lip":   ["C4727A", "8A4850"],
+    "Hair":  ["2B2C46", "0D0E1C"],
+    "HairL": ["454A72", "1C1F38"],
+    "Steel": ["F2F8FF", "A8C2E2", "metal"],
+    "Edge":  ["FFFFFF", "BFE4FF", "edge"]
+  },
+  "follow": {
+    "hair":   { "of": "head", "at": [0, 0, 4.6] },
+    "sashA":  { "of": "pelvis", "at": [0.08, 0.7, 2.4], "sway": [40, 16, 1.7], "links": [[0.33, 0.8, 1.48]] },
+    "sashB":  { "of": "pelvis", "at": [-0.08, 0.7, 2.4], "sway": [44, 18, 2.0], "links": [[-0.29, 0.8, 1.26]] },
+    "handR":  { "of": "fistR", "at": [-1.36, 0, 1.87], "gear": true, "own": true },
+    "ribbon": { "of": "handR", "at": [-1.36, 0.5, 1.87], "sway": [40, 30, 1.8], "gear": true, "links": [[-1.36, 0.95, 1.48], [-1.36, 1.28, 0.9]] }
+  },
+  "simple": {}
+}

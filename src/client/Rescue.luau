@@ -17,7 +17,7 @@ return function(Fx)
 		g.Name, g.Size, g.AlwaysOnTop, g.StudsOffsetWorldSpace, g.MaxDistance = "Help", UDim2.fromOffset(170, 62), true, V3(0, 5.6, 0), 400
 		local function text(y, h, size)
 			local t = Instance.new("TextLabel")
-			t.BackgroundTransparency, t.Font, t.TextSize = 1, Enum.Font.FredokaOne, size
+			t.BackgroundTransparency, t.Font, t.TextSize = 1, Enum.Font.GothamBold, size
 			t.Position, t.Size, t.TextColor3, t.TextStrokeTransparency = UDim2.fromOffset(0, y), UDim2.new(1, 0, 0, h), WHITE, 0.1
 			t.Parent = g
 			return t

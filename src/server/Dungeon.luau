@@ -11,7 +11,7 @@ local Refuge = require(script.Parent.Refuge)
 local Dungeon = {}
 Dungeon.__index = Dungeon
 
-local ARENA = 104
+local ARENA = 304
 Dungeon.ARENA = ARENA -- поперечник круглого зала, нужен боту в tests/bot.luau
 local TICK = 0.1
 
@@ -20,20 +20,24 @@ local function flat(v)
 	return V3(v.X, 0, v.Z)
 end
 
--- ТЮРЬМА ГЕРОЯ: круглый затонувший зал. Пол кругами, вокруг колонны и рёбра свода, в дальнем конце помост на ступенях,
--- на нём ждёт тот, кого ты освобождаешь (его самого и сцену вокруг ставит клиент: Intro). После волн он выходит биться
+-- ТЮРЬМА ГЕРОЯ: огромный круглый затонувший зал (304 стада, просьба владельца 2026-12-30). Пол кругами, вокруг колонны и рёбра свода,
+-- внутри укрытия: столбы, обломки стен, арки, стражи, кристаллы, чаши с огнём. В дальнем конце помост на ступенях, на нём ждёт тот, кого ты освобождаешь
+-- (его самого и сцену вокруг ставит клиент: Intro). Мобы и босс держатся у игрока, поэтому бежать через весь зал не нужно.
+-- Всё у стен вдвое крупнее, чем было в маленьком зале: K
 local function buildArena(center, hero)
 	local el = Heroes.Elements[hero.element]
 	local rng = Random.new(hero.rarity * 31 + #hero.id)
 	local f = Instance.new("Folder")
 	f.Name = "Arena"
 	local V, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
-	local mix = Color3.fromHex("343246")
+	local CYL, BALL = Enum.PartType.Cylinder, Enum.PartType.Ball
+	local M = Enum.Material
+	local mix, white = Color3.fromHex("343246"), Color3.new(1, 1, 1)
 	local dark = el[1]:Lerp(mix, 0.84)
-	local stone, pale = dark:Lerp(Color3.new(1, 1, 1), 0.1), dark:Lerp(Color3.new(1, 1, 1), 0.24)
+	local stone, pale = dark:Lerp(white, 0.1), dark:Lerp(white, 0.24)
 	local paint = el[1]:Lerp(mix, 0.35)
 	local block = Mine.block
-	local R = ARENA / 2
+	local R, K = ARENA / 2, 2
 	-- detail: только для вида, об него не спотыкаются и камера в него не упирается
 	local function detail(size, cf, color, mat, shape)
 		local p = block(f, size, cf, color, mat)
@@ -44,102 +48,266 @@ local function buildArena(center, hero)
 		return p
 	end
 	local function disc(r, y, color, mat)
-		return detail(V(0.12, r * 2, r * 2), CF(center + V(0, y, 0)) * ANG(0, 0, math.pi / 2), color, mat, Enum.PartType.Cylinder)
+		return detail(V(0.12, r * 2, r * 2), CF(center + V(0, y, 0)) * ANG(0, 0, math.pi / 2), color, mat, CYL)
 	end
-	block(f, V(ARENA + 12, 4, ARENA + 12), CF(center - V(0, 2, 0)), dark, Enum.Material.Slate)
+	local function lamp(parent, range, power)
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = range, power, el[1]:Lerp(white, 0.35)
+		l.Parent = parent
+	end
+	block(f, V(ARENA + 24, 4, ARENA + 24), CF(center - V(0, 2, 0)), dark, M.Slate)
 	-- пол: круги разного камня, один внутри другого
-	disc(R, -0.05, stone, Enum.Material.Slate)
-	disc(R - 9, -0.035, dark, Enum.Material.Cobblestone)
-	disc(29, -0.02, paint, Enum.Material.SmoothPlastic)
-	disc(28, -0.005, stone, Enum.Material.Slate)
-	disc(12.6, 0.01, paint, Enum.Material.SmoothPlastic)
-	disc(11.6, 0.025, dark, Enum.Material.Marble)
-	-- восемь лучей узора
-	for i = 0, 7 do
-		local a = i / 8 * math.pi * 2 + math.pi / 8
-		detail(V(0.9, 0.12, 14), CF(center) * ANG(0, a, 0) * CF(0, 0.02, -20.2), paint, Enum.Material.SmoothPlastic)
-		detail(V(2.6, 0.12, 2.6), CF(center) * ANG(0, a, 0) * CF(0, 0.03, -28.4) * ANG(0, math.pi / 4, 0), el[1]:Lerp(mix, 0.15), Enum.Material.SmoothPlastic)
+	for i, q in { { R, stone, M.Slate }, { R - 16, dark, M.Cobblestone }, { 112, paint, M.SmoothPlastic }, { 110.5, stone, M.Slate }, { 74, paint, M.SmoothPlastic },
+		{ 72.5, dark, M.Cobblestone }, { 34, paint, M.SmoothPlastic }, { 32.5, stone, M.Slate }, { 13, paint, M.SmoothPlastic }, { 12, dark, M.Marble } } do
+		disc(q[1], -0.05 + i * 0.012, q[2], q[3])
 	end
-	-- стена из 24 плит, через одну колонна с фонарём и ребро свода
-	local n = 24
-	local wide = 2 * math.pi * (R + 2) / n + 0.8
+	-- лучи узора: восемь длинных и между ними короткие
+	for i = 0, 15 do
+		local long = i % 2 == 0
+		local at = CF(center) * ANG(0, i / 16 * math.pi * 2 + math.pi / 16, 0)
+		detail(V(1.6, 0.12, long and 34 or 18), at * CF(0, 0.08, long and -53 or -92), paint, M.SmoothPlastic)
+		detail(V(4.6, 0.12, 4.6), at * CF(0, 0.09, long and -73 or -111) * ANG(0, math.pi / 4, 0), el[1]:Lerp(mix, 0.15), M.SmoothPlastic)
+	end
+	-- стена из 32 плит, через одну колонна с ребром свода, между ними витражи
+	local n = 32
+	local wide = 2 * math.pi * (R + 2) / n + 1.2
 	for i = 0, n - 1 do
 		local at = CF(center) * ANG(0, i / n * math.pi * 2, 0)
-		block(f, V(wide, 24, 4), at * CF(0, 10, -(R + 2)), i % 2 == 0 and dark or stone, Enum.Material.Cobblestone)
-		block(f, V(wide, 90, 2), at * CF(0, 66, -(R + 2)), dark).Transparency = 1 -- невидимая стена повыше, чтобы никто не выпрыгнул
-		detail(V(wide, 1.6, 5), at * CF(0, 22.6, -(R + 1.6)), pale, Enum.Material.Marble)
-		detail(V(wide, 2, 4.8), at * CF(0, 1, -(R + 1.4)), pale, Enum.Material.Marble)
-		detail(V(wide, 0.7, 0.5), at * CF(0, 19, -(R - 0.2)), paint, Enum.Material.SmoothPlastic)
+		-- точка у стены: x вбок, y вверх, z от стены внутрь, всё в размерах маленького зала
+		local function near(x, y, z)
+			return at * CF(x * K, y * K, -R + z * K)
+		end
+		block(f, V(wide, 48, 4), at * CF(0, 22, -(R + 2)), i % 2 == 0 and dark or stone, M.Cobblestone)
+		block(f, V(wide, 110, 2), at * CF(0, 100, -(R + 2)), dark).Transparency = 1 -- невидимая стена повыше, чтобы никто не выпрыгнул
+		detail(V(wide, 3.2, 7), at * CF(0, 45.4, -(R + 1)), pale, M.Marble)
+		detail(V(wide, 4, 6.6), at * CF(0, 2, -(R + 0.8)), pale, M.Marble)
+		detail(V(wide, 1.4, 0.7), at * CF(0, 38, -(R - 0.3)), paint, M.SmoothPlastic)
 		if i % 2 == 0 and i > 0 then
 			-- витраж в цветах стихии: рама, круглый верх, переплёт
-			local z = -(R - 0.15)
-			local a, b = el[1]:Lerp(mix, 0.4), el[2]:Lerp(mix, 0.55)
-			detail(V(0.4, 7.6, 7.6), at * CF(0, 12.4, z) * ANG(0, math.pi / 2, 0), pale, Enum.Material.Marble, Enum.PartType.Cylinder)
-			detail(V(7.6, 8.6, 0.4), at * CF(0, 8.2, z), pale, Enum.Material.Marble)
-			detail(V(0.4, 6.4, 6.4), at * CF(0, 12.4, z + 0.12) * ANG(0, math.pi / 2, 0), b, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
-			detail(V(6.4, 7.6, 0.4), at * CF(0, 8.4, z + 0.13), a, Enum.Material.SmoothPlastic)
-			detail(V(2.6, 2.6, 0.4), at * CF(0, 12.6, z + 0.24) * ANG(0, 0, math.pi / 4), a:Lerp(el[2], 0.5), Enum.Material.SmoothPlastic)
-			detail(V(0.35, 11, 0.4), at * CF(0, 10, z + 0.2), pale, Enum.Material.Marble)
-			detail(V(6.6, 0.35, 0.4), at * CF(0, 9, z + 0.2), pale, Enum.Material.Marble)
-			detail(V(8.6, 0.8, 1.2), at * CF(0, 3.9, z + 0.3), pale, Enum.Material.Marble)
-		end
-		if i % 2 == 1 then
+			local c, d = el[1]:Lerp(mix, 0.4), el[2]:Lerp(mix, 0.55)
+			detail(V(0.5, 7.6 * K, 7.6 * K), near(0, 12.4, 0.1) * ANG(0, math.pi / 2, 0), pale, M.Marble, CYL)
+			detail(V(7.6 * K, 8.6 * K, 0.5), near(0, 8.2, 0.1), pale, M.Marble)
+			detail(V(0.5, 6.4 * K, 6.4 * K), near(0, 12.4, 0.2) * ANG(0, math.pi / 2, 0), d, M.SmoothPlastic, CYL)
+			detail(V(6.4 * K, 7.6 * K, 0.5), near(0, 8.4, 0.22), c, M.SmoothPlastic)
+			detail(V(2.6, 2.6, 0.2) * K, near(0, 12.6, 0.3) * ANG(0, 0, math.pi / 4), c:Lerp(el[2], 0.5), M.SmoothPlastic)
+			detail(V(0.35 * K, 11 * K, 0.5), near(0, 10, 0.3), pale, M.Marble)
+			detail(V(6.6 * K, 0.35 * K, 0.5), near(0, 9, 0.3), pale, M.Marble)
+			detail(V(8.6, 0.8, 0.8) * K, near(0, 3.9, 0.4), pale, M.Marble)
+		elseif i % 2 == 1 then
 			local tall = rng:NextNumber() < 0.25 and rng:NextNumber(9, 14) or 21 -- часть колонн обломана
-			detail(V(tall, 3.6, 3.6), at * CF(0, tall / 2, -(R - 1.2)) * ANG(0, 0, math.pi / 2), pale, Enum.Material.Marble, Enum.PartType.Cylinder)
-			detail(V(4.8, 1.4, 4.8), at * CF(0, 0.7, -(R - 1.2)), stone, Enum.Material.Marble)
+			detail(V(tall, 3.6, 3.6) * K, near(0, tall / 2, 1.4) * ANG(0, 0, math.pi / 2), pale, M.Marble, CYL)
+			detail(V(4.8, 1.4, 4.8) * K, near(0, 0.7, 1.4), stone, M.Marble)
 			if tall > 20 then
-				detail(V(4.8, 1.4, 4.8), at * CF(0, 21, -(R - 1.2)), stone, Enum.Material.Marble)
+				detail(V(4.8, 1.4, 4.8) * K, near(0, 21, 1.4), stone, M.Marble)
 				-- ребро свода: три звена к проёму в середине
-				local a, b = V(0, 23, -(R - 1)), nil
-				for _, q in { V(0, 35, -(R - 12)), V(0, 43, -(R - 28)), V(0, 46, -9) } do
+				local a, b = V(0, 45, -(R - 2)), nil
+				for _, q in { V(0, 74, -(R - 34)), V(0, 92, -(R - 88)), V(0, 98, -24) } do
 					b = q
-					detail(V(1.6, 2.2, (b - a).Magnitude + 1), at * CFrame.lookAt((a + b) / 2, b), stone, Enum.Material.Slate)
+					detail(V(3, 4, (b - a).Magnitude + 2), at * CFrame.lookAt((a + b) / 2, b), stone, M.Slate)
 					a = b
 				end
-			end
-			if tall <= 20 then
+			else
 				-- обломки колонны лежат рядом, между ними проросли кристаллы
-				detail(V(6, 3.4, 3.4), at * CF(5.4, 1.5, -(R - 5)) * ANG(0, rng:NextNumber(-0.7, 0.7), 0), pale, Enum.Material.Marble, Enum.PartType.Cylinder)
+				detail(V(6, 3.4, 3.4) * K, near(5.4, 1.5, 5) * ANG(0, rng:NextNumber(-0.7, 0.7), 0), pale, M.Marble, CYL)
 				for k = 1, 3 do
-					local w = rng:NextNumber(1, 2)
-					detail(V(w, w * 0.8, w), at * CF(rng:NextNumber(-5, 5), w * 0.3, -(R - rng:NextNumber(5, 8))) * ANG(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), stone, Enum.Material.Marble)
-					local h = rng:NextNumber(2, 4.4)
-					detail(V(0.9, h, 0.9), at * CF(-4.4 + k * 1.1, h * 0.35, -(R - 3.4)) * ANG(rng:NextNumber(-0.1, 0.5), rng:NextNumber(0, 1), (2 - k) * 0.4), el[1]:Lerp(mix, 0.12 * k), Enum.Material.Glass).Transparency = 0.15
+					local w = rng:NextNumber(1, 2) * K
+					detail(V(w, w * 0.8, w), near(rng:NextNumber(-5, 5), w * 0.15, rng:NextNumber(5, 8)) * ANG(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), stone, M.Marble)
+					local h = rng:NextNumber(2, 4.4) * K
+					detail(V(1.8, h, 1.8), near(-4.4 + k * 1.1, h * 0.17, 3.4) * ANG(rng:NextNumber(-0.1, 0.5), rng:NextNumber(0, 1), (2 - k) * 0.4), el[1]:Lerp(mix, 0.12 * k), M.Glass).Transparency = 0.2
 				end
 			end
 			if i % 4 == 1 then
-				-- фонарь на цепи
-				local p = at * CF(0, 13.5, -(R - 5))
-				detail(V(0.25, 9, 0.25), p * CF(0, 5.6, 0), mix, Enum.Material.Metal)
-				-- круглый огонёк цвета стихии в клетке: светящийся кубик издалека выглядел квадратным бликом
+				-- фонарь на цепи: круглый огонёк цвета стихии в клетке
+				local p = near(0, 13.5, 6)
+				detail(V(0.5, 18, 0.5), p * CF(0, 11.2, 0), mix, M.Metal)
 				for y = -1, 1, 2 do
-					detail(V(0.4, 2.2, 2.2), p * CF(0, y * 1.35, 0) * ANG(0, 0, math.pi / 2), mix, Enum.Material.Metal, Enum.PartType.Cylinder)
+					detail(V(0.8, 4.4, 4.4), p * CF(0, y * 2.7, 0) * ANG(0, 0, math.pi / 2), mix, M.Metal, CYL)
 				end
 				for k = 0, 3 do
-					detail(V(0.2, 2.6, 0.2), p * ANG(0, (k + 0.5) * math.pi / 2, 0) * CF(0, 0, -0.95), mix, Enum.Material.Metal)
+					detail(V(0.4, 5.2, 0.4), p * ANG(0, (k + 0.5) * math.pi / 2, 0) * CF(0, 0, -1.9), mix, M.Metal)
 				end
-				local lamp = detail(V(1.5, 1.5, 1.5), p, el[1]:Lerp(el[2], 0.15), Enum.Material.Neon, Enum.PartType.Ball)
-				lamp.Transparency = 0.1
-				local l = Instance.new("PointLight")
-				l.Range, l.Brightness, l.Color = 36, 0.8, el[1]:Lerp(Color3.new(1, 1, 1), 0.35)
-				l.Parent = lamp
+				local ball = detail(V(3, 3, 3), p, el[1]:Lerp(el[2], 0.15), M.Neon, BALL)
+				ball.Transparency = 0.1
+				lamp(ball, 60, 0.9)
 			end
 		end
 	end
-	-- проём свода: кольцо из восьми камней, в нём видно ночное небо
-	for i = 0, 7 do
-		detail(V(8, 2.4, 2.4), CF(center) * ANG(0, i / 8 * math.pi * 2, 0) * CF(0, 46.2, -9), pale, Enum.Material.Marble)
+	-- проём свода: кольцо из камней, в нём видно ночное небо
+	for i = 0, 11 do
+		detail(V(13.4, 4, 4), CF(center) * ANG(0, i / 12 * math.pi * 2, 0) * CF(0, 98.4, -24), pale, M.Marble)
+	end
+	-- УКРЫТИЯ И УБРАНСТВО (владелец 2026-12-31: «слишком пусто»). Место: градусы от помоста и расстояние от середины, перёд смотрит в середину.
+	-- Дорога от входа к помосту (вбок до 20) свободна: там выходит босс и летает камера. Твёрдое пишем в cover: круги { a, r }, по ним сервер
+	-- останавливает пули и рывки солдат и обводит мобов вокруг
+	local cover = {}
+	local function spot(deg, r, turn)
+		local a = math.rad(deg)
+		local p = center + V(math.sin(a) * r, 0, -math.cos(a) * r)
+		return CFrame.lookAt(p, center) * ANG(0, turn or 0, 0)
+	end
+	local function hard(cf, r)
+		table.insert(cover, { a = V(cf.X, center.Y, cf.Z), r = r })
+	end
+	local function solid(size, cf, color, mat, shape)
+		local p = block(f, size, cf, color, mat)
+		if shape then
+			p.Shape = shape
+		end
+		return p
+	end
+	local UPRIGHT = ANG(0, 0, math.pi / 2)
+	local function gem(at, h, lean, k)
+		detail(V(h * 0.24, h, h * 0.24), at * ANG(lean, k, lean * 0.6) * CF(0, h * 0.32, 0), el[1]:Lerp(mix, 0.12 + 0.14 * (k % 3)), M.Glass).Transparency = 0.2
+	end
+	local function chips(at, n, far, size)
+		for _ = 1, n do
+			local w = rng:NextNumber(0.6, 1.2) * size
+			detail(V(w * 1.2, w * 0.8, w), at * CF(rng:NextNumber(-far, far), w * 0.2, rng:NextNumber(-far, far)) * ANG(rng:NextNumber(0, 3), rng:NextNumber(0, 3), 0), rng:NextNumber() < 0.5 and pale or stone, M.Marble)
+		end
+	end
+	local function bowl(at)
+		solid(V(1.2, 7, 7), at * CF(0, 0.6, 0) * UPRIGHT, pale, M.Marble, CYL)
+		solid(V(5, 2.6, 2.6), at * CF(0, 3.4, 0) * UPRIGHT, stone, M.Marble, CYL)
+		solid(V(1.8, 6.4, 6.4), at * CF(0, 6.6, 0) * UPRIGHT, mix, M.Metal, CYL)
+		local fire = detail(V(3.6, 3.6, 3.6), at * CF(0, 8.4, 0), el[1]:Lerp(el[2], 0.3), M.Neon, BALL)
+		fire.Transparency = 0.15
+		detail(V(2, 4.6, 2), at * CF(0.2, 10, 0) * ANG(0.12, 0.6, 0.1), el[2]:Lerp(white, 0.3), M.Neon).Transparency = 0.2
+		lamp(fire, 48, 1)
+		hard(at, 3.4)
+	end
+	-- столб. tall < 24: обломан, верх лежит рядом
+	local function pillar(at, tall)
+		solid(V(9, 2.4, 9), at * CF(0, 1.2, 0), stone, M.Marble)
+		solid(V(tall, 6, 6), at * CF(0, 2 + tall / 2, 0) * UPRIGHT, pale, M.Marble, CYL)
+		for _, k in { 0.3, 0.62 } do
+			detail(V(0.8, 6.8, 6.8), at * CF(0, 2 + tall * k, 0) * UPRIGHT, paint, M.SmoothPlastic, CYL)
+		end
+		if tall > 24 then
+			detail(V(9, 2.4, 9), at * CF(0, tall + 3, 0), stone, M.Marble)
+			detail(V(11, 1.4, 11), at * CF(0, tall + 4.8, 0), pale, M.Marble)
+			-- знамя стихии на цепях
+			detail(V(4.4, 12, 0.3), at * CF(0, tall * 0.56, -3.5), el[1]:Lerp(mix, 0.3), M.Fabric)
+			detail(V(2.4, 2.4, 0.4), at * CF(0, tall * 0.6, -3.6) * ANG(0, 0, math.pi / 4), el[2]:Lerp(mix, 0.3), M.Fabric)
+			detail(V(5.4, 0.7, 0.7), at * CF(0, tall * 0.56 + 6, -3.6), mix, M.Metal)
+		else
+			detail(V(5, 5.6, 5.6), at * CF(0.6, 2 + tall, 0.3) * ANG(0.2, 0, math.pi / 2 - 0.25), pale, M.Marble, CYL)
+			detail(V(12, 5.6, 5.6), at * CF(9.5, 2.6, 5) * ANG(0, rng:NextNumber(-0.6, 0.6), 0), pale, M.Marble, CYL)
+			chips(at * CF(0, 0, -5), 4, 5, 2.4)
+		end
+		hard(at, 5)
+	end
+	-- обломок стены: три куска разной высоты, за ним прячутся вдвоём
+	local function rampart(at)
+		for i = -1, 1 do
+			local h = i == 0 and 11 or rng:NextNumber(6, 9)
+			solid(V(6.4, h, 4.4), at * CF(i * 6, h / 2, math.abs(i) * 0.8), i == 0 and stone or pale, M.Cobblestone)
+			detail(V(7, 1.2, 5.2), at * CF(i * 6, h + 0.2, math.abs(i) * 0.8) * ANG(0, 0, rng:NextNumber(-0.12, 0.12)), pale, M.Marble)
+			hard(at * CF(i * 6, 0, 0.6), 3.6)
+		end
+		detail(V(3, 3, 0.4), at * CF(0, 6, -2.3) * ANG(0, 0, math.pi / 4), paint, M.SmoothPlastic)
+		detail(V(1.6, 1.6, 0.5), at * CF(0, 6, -2.4) * ANG(0, 0, math.pi / 4), el[1]:Lerp(el[2], 0.2), M.Neon)
+		detail(V(19.5, 1.6, 6.4), at * CF(0, 0.8, 0.4), stone, M.Marble)
+		chips(at * CF(0, 0, 5), 5, 8, 2)
+	end
+	-- арка: сквозь неё можно пройти, столбы держат пули
+	local function arch(at)
+		for _, s in { -1, 1 } do
+			solid(V(4.6, 18, 4.6), at * CF(s * 8, 9, 0), pale, M.Marble)
+			detail(V(6.4, 2, 6.4), at * CF(s * 8, 1, 0), stone, M.Marble)
+			detail(V(6, 1.6, 6), at * CF(s * 8, 18, 0), stone, M.Marble)
+			detail(V(8.6, 4, 4.4), at * CF(s * 5.2, 21, 0) * ANG(0, 0, -s * 0.5), pale, M.Marble)
+			hard(at * CF(s * 8, 0, 0), 3.6)
+		end
+		detail(V(5, 5.4, 5.2), at * CF(0, 23.4, 0), stone, M.Marble)
+		detail(V(2.2, 2.2, 0.6), at * CF(0, 23.4, -2.7) * ANG(0, 0, math.pi / 4), el[1]:Lerp(el[2], 0.2), M.Neon)
+		detail(V(0.4, 6, 0.4), at * CF(0, 18, 0), mix, M.Metal)
+		detail(V(3, 3, 3), at * CF(0, 14, 0), el[1]:Lerp(el[2], 0.15), M.Neon, BALL).Transparency = 0.1
+	end
+	-- каменный страж на коленях, меч воткнут в пол
+	local function guardian(at)
+		solid(V(11, 2.6, 11), at * CF(0, 1.3, 0), stone, M.Marble)
+		solid(V(6.4, 8, 5), at * CF(0, 7.6, 1) * ANG(-0.12, 0, 0), pale, M.Slate)
+		detail(V(9.6, 3, 5.6), at * CF(0, 11.6, 0.8), stone, M.Slate)
+		detail(V(3.6, 4, 3.8), at * CF(0, 14.6, 0.2) * ANG(-0.25, 0, 0), pale, M.Slate)
+		detail(V(2.6, 0.5, 0.3), at * CF(0, 14.6, -1.8) * ANG(-0.25, 0, 0), el[1]:Lerp(el[2], 0.3), M.Neon)
+		detail(V(0.9, 5, 1.4), at * CF(0, 18.2, 1) * ANG(0.3, 0, 0), stone, M.Slate)
+		for _, s in { -1, 1 } do
+			detail(V(3, 3, 7), at * CF(s * 2.4, 4.2, -1.6), stone, M.Slate)
+			detail(V(2.2, 2.2, 6.4), at * CF(s * 2.4, 9.6, -2) * ANG(0, s * 0.45, 0), pale, M.Slate)
+		end
+		detail(V(1.6, 11, 0.6), at * CF(0, 6.4, -5), mix, M.Metal)
+		detail(V(5, 0.9, 1), at * CF(0, 11.4, -5), paint, M.Metal)
+		hard(at, 6)
+	end
+	-- друза кристаллов
+	local function druse(at)
+		solid(V(7, 3.4, 6), at * CF(0, 1.2, 0) * ANG(0, 0.6, 0.08), dark, M.Slate)
+		solid(V(3.4, 13, 3.4), at * CF(0, 6, 0) * ANG(0.08, 0.5, 0.06), el[1]:Lerp(mix, 0.25), M.Glass).Transparency = 0.15
+		for k = 1, 6 do
+			gem(at * ANG(0, k * 1.05, 0) * CF(0, 1, -2.4), rng:NextNumber(5, 10), -0.42, k)
+		end
+		chips(at, 3, 6, 1.8)
+		hard(at, 4)
+	end
+	-- клетка на цепи со свода
+	local function cage(at, y)
+		detail(V(0.5, 90 - y, 0.5), at * CF(0, y + (90 - y) / 2, 0), mix, M.Metal)
+		for _, h in { -4, 0, 4 } do
+			detail(V(0.8, 8, 8), at * CF(0, y + h - 5, 0) * UPRIGHT, mix, M.Metal, CYL).Transparency = h == 0 and 1 or 0
+		end
+		for k = 0, 5 do
+			detail(V(0.5, 8.4, 0.5), at * CF(0, y - 5, 0) * ANG(0, k / 6 * math.pi * 2, 0) * CF(0, 0, -3.6), mix, M.Metal)
+		end
+		detail(V(2, 2, 2), at * CF(0, y - 6, 0), el[1]:Lerp(el[2], 0.4), M.Neon, BALL).Transparency = 0.25
+	end
+	-- Перед помостом пусто на 50 стадов вокруг: там идёт бой с боссом, и среди столбов от его ударов не увернуться (мерил tests/duel.luau).
+	-- Ближнее кольцо: рядом с боем волн. Дальнее: столбы, стражи и чаши. У стен: груды, кристаллы, клетки
+	for _, s in { -1, 1 } do
+		pillar(spot(s * 47, 72), s > 0 and 32 or 13)
+		rampart(spot(s * 80, 62, s * 0.3))
+		druse(spot(s * 112, 60))
+		rampart(spot(s * 146, 66, -s * 0.35))
+		for i, q in { { 36, 112 }, { 62, 98 }, { 98, 96 }, { 138, 94 } } do
+			local at = spot(s * q[1], q[2])
+			if i == 1 then
+				bowl(at)
+			elseif i == 2 then
+				arch(at)
+			elseif i == 3 then
+				guardian(at)
+			else
+				pillar(at, s > 0 and 14 or 34)
+			end
+		end
+		bowl(spot(s * 80, 106))
+		bowl(spot(s * 120, 92))
+		bowl(spot(s * 162, 88))
+		druse(spot(s * 48, 128))
+		pillar(spot(s * 68, 126), 34)
+		pillar(spot(s * 112, 126), s > 0 and 34 or 16)
+		arch(spot(s * 152, 122))
+		for i, q in { { 50, 74, 34 }, { 90, 76, 40 }, { 128, 74, 32 } } do
+			cage(spot(s * q[1], q[2]), q[3] + i)
+		end
+		for _, deg in { 56, 88, 134 } do -- груды у стен: камни, плиты, кристаллы
+			local at = spot(s * deg, 134, 0.4)
+			detail(V(9, 4, 7), at * CF(0, 1, 0) * ANG(0.15, 0.3, 0.1), stone, M.Marble)
+			detail(V(7, 3, 6), at * CF(2, 3.6, 1) * ANG(-0.2, 1, 0.2), pale, M.Marble)
+			chips(at * CF(0, 0, -4), 4, 7, 2.6)
+			gem(at * CF(-4, 0.6, -2), 7, 0.2, deg)
+			gem(at * CF(-5.6, 0.4, -1), 5, 0.5, deg + 1)
+		end
 	end
 	-- лужи: зал затонувший, вода капает со свода
-	for _ = 1, 6 do
-		local a, q, r = rng:NextNumber(0, 6.28), rng:NextNumber(16, R - 10), rng:NextNumber(2, 4.5)
-		local p = detail(V(0.12, r * 2, r * 1.6), CF(center + V(math.cos(a) * q, 0.02, math.sin(a) * q)) * ANG(0, a, 0) * ANG(0, 0, math.pi / 2), dark:Lerp(Color3.fromHex("4F7FA8"), 0.4), Enum.Material.Glass, Enum.PartType.Cylinder)
+	for _ = 1, 14 do
+		local a, q, r = rng:NextNumber(0, 6.28), rng:NextNumber(20, R - 22), rng:NextNumber(3, 9)
+		local p = detail(V(0.12, r * 2, r * 1.6), CF(center + V(math.cos(a) * q, 0.09, math.sin(a) * q)) * ANG(0, a, 0) * ANG(0, 0, math.pi / 2), dark:Lerp(Color3.fromHex("4F7FA8"), 0.4), M.Glass, CYL)
 		p.Transparency, p.Reflectance = 0.35, 0.12
 	end
 	-- ступени и помост: у дальней стены
 	local cell = center + Foes.Cell
 	for i, r in { 13, 10.5, 8 } do
-		detail(V(0.5, r * 2, r * 2), CF(cell + V(0, 0.25 * i - 0.1, 0)) * ANG(0, 0, math.pi / 2), i % 2 == 1 and pale or stone, Enum.Material.Marble, Enum.PartType.Cylinder)
+		detail(V(0.5, r * 2, r * 2), CF(cell + V(0, 0.25 * i - 0.1, 0)) * ANG(0, 0, math.pi / 2), i % 2 == 1 and pale or stone, M.Marble, CYL)
 	end
 	-- место, где ждёт герой: метка для клиента. Сцену вокруг него (лёд, трон, печь...) строит client/Intro
 	local g = Instance.new("Folder")
@@ -148,7 +316,7 @@ local function buildArena(center, hero)
 	core.Name, core.Transparency, core.Parent = "Core", 1, g
 	g.Parent = f
 	f.Parent = workspace.Arenas
-	return f
+	return f, cover
 end
 
 -- opts: player, slot, hero, blockHp, worldIdx, maxHp, easy (первый данж), ease (доля урона и здоровья врагов, 1: обычная), send(type, ...), pos(list), finish(win)
@@ -157,7 +325,7 @@ function Dungeon.new(opts)
 	self.o = opts
 	self.hero = opts.hero
 	self.center = Vector3.new(opts.slot * 500, 1400, 4000)
-	self.arena = buildArena(self.center, opts.hero)
+	self.arena, self.cover = buildArena(self.center, opts.hero)
 	self.mobs, self.nextId, self.wave = {}, 1, 0
 	self.waves = opts.easy and 2 or 3
 	self.hp, self.maxHp = opts.maxHp, opts.maxHp
@@ -192,6 +360,7 @@ function Dungeon:spawnFoe(kind, pos, elite, k)
 	local f, e = Foes.List[kind], elite and Foes.Elite
 	local ease = self.o.ease or 1
 	local tough = (1 + 0.35 * (self.o.worldIdx - 1)) * ease
+	pos = self:clear(pos, (f.scale or 1) * 1.3)
 	local m = self:spawnMob(kind, pos, self.o.blockHp * ease * f.hp * (k or 1) * (e and e.hp or 1), f.dmg * tough * (e and e.dmg or 1) * (self.o.easy and 0.6 or 1),
 		f.speed, (f.scale or 1) * (e and e.scale or 1), elite)
 	m.foe, m.look = f, m.dir
@@ -225,7 +394,8 @@ function Dungeon:nextWave()
 		local list = Foes.wave(self.wave, rank, w, easy, self.rng)
 		for i, q in list do
 			local a = i / #list * math.pi * 2 + self.rng:NextNumber()
-			self:spawnFoe(q.kind, self.center + Vector3.new(math.cos(a) * 30, 0, math.sin(a) * 26 - 8), q.elite, easy and 0.7 or 1)
+			-- зал огромный: волна выходит вокруг игрока, а не посреди пустого пола
+			self:spawnFoe(q.kind, self:clampTo(self:middle() + Vector3.new(math.cos(a) * 30, 0, math.sin(a) * 26 - 8), 8), q.elite, easy and 0.7 or 1)
 		end
 	end
 end
@@ -252,6 +422,12 @@ function Dungeon:stepBack(at)
 		root.CFrame = CFrame.lookAt(V3(p.X, root.Position.Y, p.Z), V3(at.X, root.Position.Y, at.Z))
 		self.was = nil
 	end
+end
+
+-- вокруг чего идёт бой: игрок, а пока его нет, середина зала
+function Dungeon:middle()
+	local root = self:root()
+	return root and self:clampTo(V3(root.Position.X, self.center.Y, root.Position.Z), 30) or self.center
 end
 
 function Dungeon:root()
@@ -284,6 +460,14 @@ function Dungeon:hurtPlayer(dmg, soft)
 		self.o.send("dHp", self.hp, self.maxHp)
 	end
 	return true
+end
+
+-- вылечить на долю здоровья
+function Dungeon:heal(part)
+	if not self.done and self.hp > 0 then
+		self.hp = math.min(self.maxHp, self.hp + self.maxHp * part)
+		self.o.send("dHp", self.hp, self.maxHp)
+	end
 end
 
 -- порча солдата m на игрока: числа в Foes.Curse
@@ -420,7 +604,7 @@ function Dungeon:refuge(cf)
 		table.insert(zones, { shapes = { { a = q.a, r = q.r } }, at = self.time })
 	end
 	return Refuge.find(zones, self.time, cf, function(p)
-		return self:clampTo(p, 6)
+		return self:clear(self:clampTo(p, 6), 1.5)
 	end, self.mobs, self.rng:NextNumber() < 0.5)
 end
 
@@ -472,7 +656,7 @@ function SKILL.gunner(self, m, f, target)
 	self:foeCast(m, "gunner", shapes, f.wind, m.dmg)
 	return f.wind + (n - 1) * 0.22 + 0.3
 end
--- веер пуль. У элиты шире, и через полсекунды второй залп в промежутки
+-- веер пуль, укрытие их держит. У элиты шире, и через полсекунды второй залп в промежутки
 function SKILL.rifle(self, m, f, target)
 	local n = m.elite and Foes.Elite.n.rifle or f.n
 	local d = flat(target - m.pos)
@@ -481,7 +665,7 @@ function SKILL.rifle(self, m, f, target)
 	local function fan(count, t)
 		for i = 1, count do
 			local dir = CFrame.Angles(0, (i - (count + 1) / 2) * f.gap, 0) * d
-			table.insert(shapes, { a = m.pos + dir * 2, b = m.pos + dir * f.len, r = f.r, t = t })
+			table.insert(shapes, { a = m.pos + dir * 2, b = self:cut(m.pos + dir * 2, m.pos + dir * f.len), r = f.r, t = t })
 		end
 	end
 	fan(n, 0)
@@ -496,7 +680,7 @@ function SKILL.saber(self, m, f, target, again)
 	local from = m.pos
 	local d = flat(target - from)
 	local dir = d.Magnitude > 0.1 and d.Unit or m.dir
-	local to = self:clampTo(from + dir * math.min(d.Magnitude + f.over, 34))
+	local to = self:cut(from, self:clampTo(from + dir * math.min(d.Magnitude + f.over, 34)), m.scale) -- врезался в укрытие и стоит
 	local shapes = {}
 	for i = 1, 3 do
 		shapes[i] = { a = from:Lerp(to, (i - 1) / 3), b = from:Lerp(to, i / 3), r = f.r, t = (i - 1) * f.go / 3 }
@@ -529,14 +713,93 @@ function SKILL.surgeon(self, m, f, target)
 		shapes[i] = { a = self:clampTo(target + (i > 1 and Vector3.new(math.cos(a), 0, math.sin(a)) * 9 or Vector3.zero)), r = f.r, t = 0 }
 	end
 	self:foeCast(m, "surgeon", shapes, f.wind, m.dmg)
-	self:later(f.wind, function()
-		if m.alive then
-			for _, s in shapes do
+	self:puddles(m, f, shapes)
+	return f.wind + 0.4
+end
+-- на месте каждого круга остаётся лужа. t у круга: насколько позже первого он ударит
+function Dungeon:puddles(m, f, shapes)
+	for _, s in shapes do
+		local stuns = m.stuns
+		self:later(f.wind + (s.t or 0), function()
+			if m.alive and m.stuns == stuns then
 				table.insert(self.pools, { a = s.a, r = s.r, till = self.time + f.life, tick = 0, dmg = m.dmg, foe = f, by = m })
 			end
-		end
-	end)
-	return f.wind + 0.4
+		end)
+	end
+end
+
+-- ПУСТЫЕ (мир 2). Ухмыляющийся: один широкий луч, у элиты следом ещё два по бокам
+function SKILL.grinner(self, m, f, target)
+	local d = flat(target - m.pos)
+	d = d.Magnitude > 0.1 and d.Unit or m.dir
+	local shapes = {}
+	for i = 1, m.elite and Foes.Elite.n.grinner or 1 do
+		local dir = CFrame.Angles(0, ({ 0, 0.42, -0.42 })[i], 0) * d
+		shapes[i] = { a = m.pos + dir * 2, b = self:cut(m.pos + dir * 2, m.pos + dir * f.len), r = f.r, t = i == 1 and 0 or 0.55 }
+	end
+	self:foeCast(m, "grinner", shapes, f.wind, m.dmg)
+	return f.wind + (m.elite and 1.25 or 0.75)
+end
+-- шакал: зигзаг через игрока. Сначала мимо сбоку, потом поперёк через него, потом насквозь
+function SKILL.jackal(self, m, f, target)
+	local d = flat(target - m.pos)
+	d = d.Magnitude > 0.1 and d.Unit or m.dir
+	local side = Vector3.new(-d.Z, 0, d.X) * (self.rng:NextNumber() < 0.5 and 1 or -1)
+	local shapes, from = {}, m.pos
+	for i = 1, m.elite and Foes.Elite.n.jackal or f.n do
+		local way = i % 2 == 1 and 1 or -1
+		-- точки по обе стороны игрока: каждая следующая чуть дальше за ним
+		local to = target + side * way * f.side + d * (i * 3.5 - 6)
+		to = self:clear(self:cut(from, self:clampTo(to), m.scale), m.scale)
+		shapes[i] = { a = from, b = to, r = f.r, t = (i - 1) * f.step }
+		self:glide(m, to, f.wind + (i - 1) * f.step, f.go)
+		from = to
+	end
+	self:foeCast(m, "jackal", shapes, f.wind, m.dmg)
+	return f.wind + #shapes * f.step + f.tired
+end
+-- утроба: прыгнул и упал брюхом, потом кольцо. Элита отскакивает и падает ещё раз
+function SKILL.maw(self, m, f, target, again)
+	local d = flat(target - m.pos)
+	local to = self:clear(self:clampTo(m.pos + (d.Magnitude > 0.1 and d.Unit or m.dir) * math.min(d.Magnitude, f.reach + 4), 8), m.scale * 1.3)
+	self:foeCast(m, "maw", { { a = to, r = f.r, t = 0 }, { a = to, r = f.ring, inner = f.r, t = f.ringT, m = 0.7 } }, f.wind, m.dmg)
+	self:glide(m, to, f.wind - f.go, f.go)
+	if m.elite and not again then
+		self:later(f.wind + f.ringT + 0.2, function()
+			local root = self:root()
+			if m.alive and root and self.time >= (m.pinned or 0) then
+				m.busy = self.time + SKILL.maw(self, m, f, self:ahead(root.Position, f.wind * self:lead()), true)
+			end
+		end)
+	end
+	return f.wind + f.ringT + 0.7
+end
+-- долгорукий: ладони растут из пола одна за другой, каждая там, где игрок будет к её времени
+function SKILL.longarm(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.longarm or f.n
+	local stuns = m.stuns
+	self:foeCast(m, "longarm", { { a = self:clampTo(target), r = f.r } }, f.wind, m.dmg, { n = 1 })
+	for i = 2, n do
+		self:later((i - 1) * f.step, function()
+			local root = self:root()
+			if m.alive and m.stuns == stuns and self.time >= (m.pinned or 0) and root then
+				self:foeCast(m, "longarm", { { a = self:ahead(root.Position, f.wind * self:lead()), r = f.r } }, f.wind, m.dmg, { n = i })
+			end
+		end)
+	end
+	return f.wind + (n - 1) * f.step + 0.7
+end
+-- плакальщик: первая слеза под ноги, остальные вокруг. Каждая оставляет лужу
+function SKILL.weeper(self, m, f, target)
+	local n = m.elite and Foes.Elite.n.weeper or f.n
+	local turn, shapes = self.rng:NextNumber() * 6.28, {}
+	for i = 1, n do
+		local a = turn + i / (n - 1) * math.pi * 2
+		shapes[i] = { a = self:clampTo(target + (i > 1 and Vector3.new(math.cos(a), 0, math.sin(a)) * 10 or Vector3.zero)), r = f.r, t = (i - 1) * f.step }
+	end
+	self:foeCast(m, "weeper", shapes, f.wind, m.dmg)
+	self:puddles(m, f, shapes)
+	return f.wind + n * f.step + 0.4
 end
 
 -- точка внутри арены
@@ -545,6 +808,39 @@ function Dungeon:clampTo(p, pad)
 	local far = ARENA / 2 - (pad or 4)
 	return self.center + (r.Magnitude > far and r.Unit * far or r)
 end
+-- УКРЫТИЯ. Выталкивает точку из всего твёрдого в зале. r: толщина того, кто там стоит
+function Dungeon:clear(p, r)
+	for _ = 1, 2 do -- вытолкнуло из одного в соседнее: ещё раз
+		for _, q in self.cover do
+			local d = flat(p - q.a)
+			local want = q.r + (r or 1)
+			if d.Magnitude < want then
+				p = Vector3.new(q.a.X, p.Y, q.a.Z) + (d.Magnitude > 0.05 and d.Unit or Vector3.new(0, 0, 1)) * want
+			end
+		end
+	end
+	return p
+end
+-- прямая из a в b до первого укрытия: где кончится. r: толщина того, кто летит
+function Dungeon:cut(a, b, r)
+	local d = flat(b - a)
+	local len = d.Magnitude
+	if len < 0.1 then
+		return b
+	end
+	local u, best = d.Unit, len
+	for _, q in self.cover do
+		local to = flat(q.a - a)
+		local along, R = to:Dot(u), q.r + (r or 0)
+		local side = (to - u * along).Magnitude
+		-- тот, кто сам стоит вплотную к укрытию, стреляет мимо него
+		if along > 0 and side < R and to.Magnitude > R then
+			best = math.min(best, along - math.sqrt(R * R - side * side))
+		end
+	end
+	return best < len and a + u * math.max(0, best) or b
+end
+
 -- какую долю замаха учесть: каждый раз другую, иначе хватает бегать по кругу и ни один удар не попадёт
 function Dungeon:lead()
 	return self.rng:NextNumber(Foes.Lead[1], Foes.Lead[2])
@@ -562,7 +858,7 @@ end
 -- какой скилл у босса следующий и его кости. Кости одни и те же и в прогнозе Seer's Will, и в самом ударе
 function Dungeon:bossNext(m)
 	m.seed = m.seed or self.rng:NextInteger(1, 1e6)
-	return m.turn % #self.hero.skills + 1, m.seed
+	return m.turn % Heroes.fight(self.hero) + 1, m.seed
 end
 -- фигуры скилла sk. target: где игрок сейчас
 function Dungeon:bossShapes(m, sk, target, seed)
@@ -774,7 +1070,7 @@ function Dungeon:bossRoar(m)
 	if not self.o.easy then
 		for i, kind in B.adds[m.phase - 1] do
 			local side = i == 1 and -1 or 1
-			self:spawnFoe(kind, self:clampTo(self.center + Vector3.new(side * 34, 0, -10)), false, B.addHp)
+			self:spawnFoe(Foes.of(kind, self.o.worldIdx), self:clampTo(self:middle() + Vector3.new(side * 34, 0, -10), 8), false, B.addHp)
 		end
 	end
 	m.cd, m.chain = 0.5, 0
@@ -789,11 +1085,11 @@ function Dungeon:bossTurn(m, target, dist)
 		return self:bossRoar(m)
 	end
 	-- удар вокруг себя издалека никого не достанет: сначала рывок вплотную
-	local next = self.hero.skills[m.turn % #self.hero.skills + 1].kind
+	local next = self.hero.skills[m.turn % Heroes.fight(self.hero) + 1].kind
 	local around = SkillShapes.Around[next] or next == "crawl"
 	if m.cd <= 0 and around and dist > B.dash.around and m.leapt ~= m.turn and not self.o.easy then
 		m.leapt = m.turn
-		return self:bossDash(m, target, B.dash.close, SkillShapes.bossDelay(self.hero.skills[m.turn % #self.hero.skills + 1].kind) * B.dash.cut)
+		return self:bossDash(m, target, B.dash.close, SkillShapes.bossDelay(self.hero.skills[m.turn % Heroes.fight(self.hero) + 1].kind) * B.dash.cut)
 	end
 	if m.cd <= 0 then
 		m.leapt = nil
@@ -823,7 +1119,7 @@ end
 function Dungeon:bossDash(m, target, stop, more)
 	local B = Foes.Boss.dash
 	local d = flat(self:ahead(target, B.wind + B.go + (more or 0)) - m.pos)
-	local to = self:clampTo(m.pos + (d.Magnitude > stop and d.Unit * (d.Magnitude - stop) or Vector3.zero))
+	local to = self:cut(m.pos, self:clampTo(m.pos + (d.Magnitude > stop and d.Unit * (d.Magnitude - stop) or Vector3.zero)), m.scale)
 	self.o.send("dFoe", m.id, "dash", { { a = m.pos, b = to, r = 1 } }, B.wind)
 	self:glide(m, to, B.wind, B.go)
 	return B.wind + B.go + 0.05
@@ -876,6 +1172,11 @@ function Dungeon:walk(m, dist, step)
 	end
 	local side = Vector3.new(-m.dir.Z, 0, m.dir.X) * m.orbit
 	local go = dist > far and m.dir or dist < near and m.foe and (side * 0.5 - m.dir) or side * (m.foe and 0.55 or 0.35)
+	-- впереди укрытие: обходит его с той стороны, куда и так кружит
+	local ahead = m.pos + m.dir * math.min(dist, 9)
+	if dist > near and self:cut(m.pos, ahead, m.scale) ~= ahead then
+		go = go * 0.4 + side
+	end
 	m.pos += go * m.speed * step
 	if flat(m.pos - self.center).Magnitude > ARENA / 2 - 6 then
 		m.orbit = -m.orbit
@@ -1025,7 +1326,7 @@ function Dungeon:step(dt)
 				end
 			end
 		end
-		m.pos = self:clampTo(m.pos)
+		m.pos = self:clear(self:clampTo(m.pos), m.scale)
 		table.insert(list, m.id)
 		table.insert(list, math.floor(m.pos.X * 10) / 10)
 		table.insert(list, math.floor(m.pos.Z * 10) / 10)

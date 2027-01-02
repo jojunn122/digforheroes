@@ -59,6 +59,20 @@ Sounds.Lib = {
 	sheath = "rbxassetid://9119748925", -- Sword Slide Into Scabbard 2, меч в ножны (Pro Sound Effects)
 }
 
+-- СВОИ звуки игры: посчитаны с нуля (tools/sound_azure.py, файлы в assets/sounds). Загрузи файл в Roblox и впиши сюда номер
+-- строкой "rbxassetid://123456". Пока номера нет, играет сборка из Lib, и ничего не молчит
+Sounds.Own = {
+	azureCharge = nil, -- azure_charge.ogg: заряд на мече Tolm
+	azureSwing = nil, -- azure_swing.ogg: удар и отрыв полумесяца
+	azureFly = nil, -- azure_fly.ogg: полёт, по кругу
+	azureBlast = nil, -- azure_blast.ogg: удар в конце
+	-- Celestial Annihilation
+	sunCharge = nil, -- sun_charge.ogg
+	sunSwing = nil, -- sun_swing.ogg
+	sunFly = nil, -- sun_fly.ogg, по кругу
+	sunBlast = nil, -- sun_blast.ogg
+}
+
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
 local function s(id, speed, vol, len)
 	return { id = id, speed = speed, vol = vol, len = len }
@@ -272,6 +286,30 @@ Sounds.Hero = {
 		up = { s("hum", 0.9, 0.6, 1.2), s("zap2", 0.7, 0.4, 0.8) },
 		down = { s("shards", 0.6, 0.9, 1.6), s("zap2", 0.9, 0.5, 0.6) },
 	},
+	Morthul = { -- мировой босс мира 2: вес, песок и луч. lift, raise = замахи, stomp = нога, break = трещины, load, abyssload = копит луч, cero, abyss = луч, burn = полоса догорает,
+		-- blast = черта рванула, spit, pop = красный град, fist, crush = кулак, rumble, burst, rise = выход из песка, calm = пал
+		lift = { s("breath", 0.4, 0.7, 1.6), s("scrape", 0.45, 0.4, 1.4) },
+		raise = { s("breath", 0.36, 0.8, 1.8), s("hum", 0.4, 0.6, 1.6) },
+		stomp = { s("quake", 0.34, 1), s("rock", 0.45, 1, 2.2), s("bass", 0.36, 0.9) },
+		["break"] = { s("rock", 0.6, 0.9, 2), s("scrape", 0.5, 0.6, 1.4) },
+		load = { s("hum", 0.6, 0.9, 2.6), s("breath", 0.45, 0.7, 2), s("zap2", 0.5, 0.3, 1.2) },
+		abyssload = { s("hum", 0.45, 1, 3.4), s("breath", 0.36, 0.8, 3), s("thunder", 0.6, 0.4, 2) },
+		cero = { s("fireblast", 0.5, 1, 1.8), s("zap2", 0.55, 0.7, 1.4), s("bass", 0.42, 1), s("thunder", 0.7, 0.8, 1.6) },
+		abyss = { s("fireblast", 0.38, 1, 2.4), s("quake", 0.32, 1), s("thunder", 0.5, 1, 2.6), s("bass", 0.34, 1) },
+		burn = { s("fireblast", 0.8, 0.4, 1.4), s("breath", 0.6, 0.4, 1.4) },
+		blast = { s("quake", 0.45, 1), s("fireblast", 0.6, 0.9, 1.4), s("rock", 0.6, 0.7, 1.4) },
+		spit = { s("fireblast", 1.2, 0.4, 0.6), s("swoosh", 0.6, 0.4) },
+		pop = { s("quake", 0.8, 0.6, 0.8), s("fireblast", 0.9, 0.6, 0.8) },
+		fist = { s("breath", 0.34, 0.9, 1.8), s("swoosh", 0.35, 0.7), s("hum", 0.5, 0.7, 1.8) },
+		crush = { s("quake", 0.28, 1), s("rock", 0.4, 1, 2.6), s("thunder", 0.6, 0.9, 2), s("clang", 0.35, 0.6), s("bass", 0.3, 1) },
+		rumble = { s("scrape", 0.35, 0.7, 2.2), s("hum", 0.35, 0.9, 2.6), s("rock", 0.4, 0.5, 2.4) },
+		burst = { s("quake", 0.5, 0.9), s("rock", 0.6, 0.9, 1.8) },
+		rise = { s("rock", 0.36, 1, 2.6), s("scrape", 0.4, 0.6, 2), s("breath", 0.34, 0.8, 2.2) },
+		roar = { s("ghost", 0.35, 1, 2.8), s("breath", 0.3, 1, 2.4), s("thunder", 0.5, 0.8, 2.4), s("bass", 0.32, 1) },
+		kneel = { s("quake", 0.5, 0.7), s("hum", 0.42, 0.9, 2.2), s("ghost", 0.5, 0.5, 2) },
+		fallen = { s("ghost", 0.3, 0.9, 3), s("breath", 0.32, 0.8, 2.6), s("quake", 0.4, 0.9) },
+		calm = { s("wave", 0.45, 0.5, 3), s("breath", 0.4, 0.4, 2.4) },
+	},
 	Hodrek = { -- глухая земля, треск неба и большая вода. pl = бисенто воткнулась
 		-- Q: c1 = шар растёт на кулаке, s1 = удар, воздух треснул, g1 = шар сорвался, o1 = катится (по кругу), a1 = вырвал блоки (ниже с каждым), h1 = лопнул, r1 = второй толчок
 		-- E: l2 = клинок режет воздух (по кругу), x2 = новый разрез (выше с каждым), q2 = чиркнул по земле, h2 = корона лопнула, r2 = встала каменная корона
@@ -313,6 +351,75 @@ Sounds.Hero = {
 		h4 = { s("wave", 0.42, 1, 3.4), s("splash2", 0.4, 0.8, 2.2), s("quake", 0.38, 1), s("bass", 0.38, 0.9), s("thunder", 0.6, 0.45) },
 		summon = { s("quake", 0.6, 0.8), s("wave", 0.7, 0.5, 1.6), s("icecrack", 0.8, 0.5, 0.9), s("clang", 0.6, 0.45) },
 	},
+	Tolm = { -- меч: тихо, потом острый рез и тяжёлый удар по земле
+		-- Тихо и низко нарочно: громкое и звонкое владельцу било по ушам (2027-01-01)
+		-- Azure Slash: w1 заряд, k1 разряды на мече (каждый выше прежнего), s1 удар и отрыв, f1 полёт по кругу, b1 взрыв, t1 разряды в воронке
+		w1 = { s("hum", 0.7, 0.35, 0.55), s("breath", 0.6, 0.2, 0.6) },
+		k1 = s("zap2", 0.5, 0.1, 0.3),
+		s1 = { s("thunder", 0.9, 0.2, 0.7), s("zap2", 0.45, 0.16), s("swish", 0.45, 0.35), s("quake", 0.7, 0.35) },
+		f1 = { s("crackle", 1.3, 0.2), s("hum", 1.1, 0.2) },
+		b1 = { s("thunder", 0.6, 0.35), s("zap2", 0.38, 0.18), s("quake", 0.5, 0.45), s("rock", 0.55, 0.25, 1.6) },
+		t1 = s("zap2", 0.6, 0.08, 0.35),
+		h1 = { s("clang", 0.32, 0.9), s("bass", 0.6, 0.6), s("quake", 0.8, 0.55) },
+		w2 = s("breath", 1.5, 0.45, 0.4),
+		s2 = { s("swish", 0.8, 0.8), s("sand", 1.4, 0.35, 0.5) },
+		h2 = { s("clang", 0.62, 0.75), s("sharp", 0.6, 0.6), s("rock", 1.1, 0.4) },
+		w3 = s("clang", 0.8, 0.3),
+		g3 = { s("thud", 0.5, 0.6), s("hum", 0.6, 0.35, 0.8) },
+		k3 = { s("clang", 1.4, 0.7), s("zap", 0.7, 0.3) },
+		h3 = { s("clang", 0.36, 1), s("quake", 0.6, 0.75), s("bass", 0.5, 0.6) },
+		-- Celestial Annihilation: w4 заряд, k4 разряды, s4 выброс, f4 полёт по кругу, b4 взрыв, t4 остатки. Тоже тихо и низко
+		w4 = { s("hum", 0.5, 0.4, 1.1), s("breath", 0.45, 0.25, 1.1) },
+		k4 = s("zap2", 0.45, 0.1, 0.35),
+		s4 = { s("thunder", 0.7, 0.24, 0.8), s("swish", 0.36, 0.4), s("quake", 0.55, 0.4) },
+		f4 = { s("roar", 0.9, 0.2), s("hum", 0.9, 0.22) },
+		b4 = { s("thunder", 0.45, 0.42), s("quake", 0.38, 0.55), s("rock", 0.42, 0.35, 2.4), s("bass", 0.34, 0.3) },
+		t4 = s("zap2", 0.5, 0.08, 0.4),
+		h4 = { s("clang", 0.24, 1), s("quake", 0.42, 1), s("rock", 0.5, 0.9, 2.2), s("bass", 0.4, 0.8), s("sand", 0.5, 0.5, 2) },
+		summon = { s("clang", 0.4, 0.9), s("sand", 0.8, 0.4, 1.4) },
+	},
+	Neva = { -- тонкий лёд: звон, хруст, тишина
+		w1 = { s("breath", 1.5, 0.45, 0.6), s("draw", 1.5, 0.3) },
+		s1 = { s("swish", 1.4, 0.7), s("breath", 0.9, 0.5, 0.7) },
+		h1 = { s("shards", 1, 0.7, 1.4), s("ice", 0.9, 0.5), s("bass", 0.7, 0.45) },
+		w2 = { s("scrape", 1.6, 0.35, 0.7), s("icecrack", 1.5, 0.3, 0.7) },
+		s2 = { s("icecrack", 0.8, 0.8, 1), s("hum", 1.2, 0.3, 0.8) },
+		g2 = { s("ice", 0.6, 0.8), s("quake", 0.8, 0.6) },
+		h2 = { s("shards", 0.85, 0.8, 1.6), s("bass", 0.6, 0.5) },
+		w3 = { s("swish", 1.1, 0.5), s("breath", 1.3, 0.35, 0.8) },
+		s3 = { s("icecrack", 1, 0.9, 1), s("clang", 1.5, 0.35), s("quake", 0.9, 0.5) },
+		h3 = { s("shards", 1.1, 0.8, 1.6), s("ice", 1.2, 0.45) },
+		w4 = { s("hum", 0.9, 0.45, 1.6), s("breath", 0.8, 0.5, 1.4) },
+		s4 = { s("icecrack", 0.6, 0.9, 1.6), s("breath", 0.6, 0.5, 1.4) },
+		h4 = { s("shards", 0.6, 1, 2.2), s("ice", 0.5, 0.8), s("quake", 0.55, 0.9), s("bass", 0.45, 0.8) },
+		summon = { s("icecrack", 1.2, 0.6, 1.4), s("draw", 1.4, 0.4) },
+	},
+	Korrag = { -- тяжёлое железо и камень
+		w1 = { s("scrape", 0.6, 0.5, 0.7), s("breath", 0.6, 0.5, 0.6) },
+		s1 = { s("swish", 0.6, 0.8), s("dirt", 0.8, 0.7) },
+		h1 = { s("quake", 0.8, 0.9), s("rock", 0.8, 0.8), s("bass", 0.6, 0.5) },
+		w2 = { s("breath", 0.55, 0.5, 0.9), s("draw", 0.6, 0.4) },
+		s2 = { s("sharp", 0.55, 0.8), s("quake", 0.7, 1), s("rock", 0.7, 0.9) },
+		w3 = { s("scrape", 0.45, 0.7, 1), s("hum", 0.8, 0.5, 1) },
+		s3 = { s("swish", 0.45, 0.9), s("rock", 0.55, 1), s("quake", 0.55, 0.9), s("bass", 0.5, 0.7) },
+		h3 = { s("dirt", 0.6, 0.8), s("sand", 0.7, 0.6, 1.4) },
+		w4 = { s("hum", 0.6, 0.6, 1.4), s("breath", 0.5, 0.5, 1.1) },
+		s4 = { s("bass", 0.45, 0.7), s("quake", 0.9, 0.5) },
+		g4 = { s("sharp", 0.5, 0.9), s("swish", 0.5, 0.7), s("rock", 0.8, 0.7) }, -- каждый из трёх взмахов
+		h4 = { s("quake", 0.45, 1, 1.8), s("rock", 0.5, 1), s("clang", 0.4, 0.6), s("bass", 0.35, 0.9) },
+		-- пробуждение (G): глаза, крик, взрыв силы, молнии, подъём меча, замах, удар
+		w5 = { s("hum", 0.5, 0.6, 2.2), s("breath", 0.45, 0.6, 1.6) },
+		eye5 = { s("sear", 0.7, 0.5, 1), s("bass", 0.5, 0.5) },
+		roar5 = { s("howl", 0.42, 0.7, 1.6), s("ghost", 0.45, 0.35, 1.4) },
+		burst5 = { s("quake", 0.5, 1, 1.8), s("fireblast", 0.55, 0.8), s("rock", 0.55, 0.9) },
+		armor5 = { s("rock", 1.1, 0.7), s("clang", 0.55, 0.5) },
+		volt5 = { s("thunder", 0.9, 0.55), s("zap2", 0.7, 0.4) },
+		lift5 = { s("scrape", 0.5, 0.7, 1.4), s("torch", 0.6, 0.6) },
+		coil5 = { s("swish", 0.4, 0.9), s("breath", 0.5, 0.5, 0.8) },
+		h5 = { s("quake", 0.38, 1.1, 2.4), s("thunder", 0.6, 0.9), s("rock", 0.42, 1), s("clang", 0.35, 0.7), s("bass", 0.3, 1) },
+		r5 = { s("roar", 0.7, 0.4), s("hum", 0.6, 0.35) },
+		summon = { s("draw", 0.55, 0.7), s("dirt", 0.8, 0.5) },
+	},
 	Skarn = { -- лёд и дух из фонаря
 		w1 = s("swish", 0.8, 0.5),
 		s1 = { s("swish", 1.15, 0.8), s("slash", 1.1, 0.4) },
@@ -328,6 +435,22 @@ Sounds.Hero = {
 		summon = { s("icecrack", 0.9, 0.6, 1.5), s("howl", 0.6, 0.25, 2.2) },
 	},
 }
+
+-- свой звук вписан: он играет вместо сборки, а мелкие разряды k1 и t1 уже внутри него
+function Sounds.adopt()
+	local own, set = Sounds.Own, Sounds.Hero.Tolm
+	for key, d in { w1 = { "azureCharge", 0.8, "k1" }, s1 = { "azureSwing", 1 }, f1 = { "azureFly", 0.55 }, b1 = { "azureBlast", 1.1, "t1" },
+		w4 = { "sunCharge", 0.9, "k4" }, s4 = { "sunSwing", 1.1 }, f4 = { "sunFly", 0.6 }, b4 = { "sunBlast", 1.3, "t4" } } do
+		local id = own[d[1]]
+		if id then
+			set[key] = s(id, 1, d[2])
+			if d[3] then
+				set[d[3]] = nil
+			end
+		end
+	end
+end
+Sounds.adopt()
 
 -- номер для записи: имя из Lib или сам номер
 function Sounds.id(d)

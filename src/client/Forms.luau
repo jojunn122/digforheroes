@@ -2,6 +2,7 @@
 -- puff: клок пыли, снега или дыма. Рисует их tools/model/fx_forms.py. Если Mesh API выключен, та же форма складывается из нескольких брусков.
 -- take/put/paint/fade/give: одна форма. blow: большой удар из слоёв, живёт сам: родился, перелетел, порвался, истончился.
 -- fling: осколок летит, отскакивает и тает. act: своё действие каждый кадр. Всё берётся из пула и возвращается в него.
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 local MeshKit = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshKit)
 local Shared = game:GetService("ReplicatedStorage").Shared
 -- наборы форм: один файл больше 195 000 знаков Studio не откроет
@@ -16,6 +17,24 @@ KITS.FxSpire = require(Shared.FxSpireMesh)
 KITS.FxWisp = require(Shared.FxWispMesh) -- клочья пыли
 KITS.FxHavoc = require(Shared.FxHavocMesh)
 KITS.FxComet = require(Shared.FxCometMesh)
+KITS.FxToll = require(Shared.FxTollMesh)
+KITS.FxRiftDusk = require(Shared.FxRiftDuskMesh)
+KITS.FxDusk = require(Shared.FxDuskMesh)
+KITS.FxDuskDust = require(Shared.FxDuskDustMesh)
+KITS.FxDuskCut = require(Shared.FxDuskCutMesh)
+KITS.FxDuskCoil = require(Shared.FxDuskCoilMesh)
+KITS.FxDuskMight = require(Shared.FxDuskMightMesh)
+KITS.FxDuskRend = require(Shared.FxDuskRendMesh)
+KITS.FxRimeIce = require(Shared.FxRimeIceMesh)
+KITS.FxRimeDome = require(Shared.FxRimeDomeMesh)
+KITS.FxRuin = require(Shared.FxRuinMesh)
+KITS.FxRuinRock = require(Shared.FxRuinRockMesh)
+KITS.FxRage = require(Shared.FxRageMesh)
+KITS.FxRageRing = require(Shared.FxRageRingMesh)
+KITS.FxRageStone = require(Shared.FxRageStoneMesh)
+KITS.FxRageLand = require(Shared.FxRageLandMesh)
+KITS.FxRimeCold = require(Shared.FxRimeColdMesh)
+KITS.FxRay = require(Shared.FxRayMesh)
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -32,6 +51,20 @@ return function(Fx, part, kit)
 	local LOW = kit.QUALITY < 1
 	Forms.mirror = KITS.FxForms.mirror -- сколько кусков в ледяном зеркале
 	Forms.names = BONES
+	MeshKit.cuts = LOW and 2 or 3
+	-- чьи формы строить первыми: того героя, которым играют (MeshGate). Остальные соберутся следом
+	local OWN = {
+		Bozzo = { "FxRubber" }, Tazo = { "FxInk", "FxFang", "FxComet", "FxSpire", "FxHavoc", "FxWisp", "WyrmMesh", "OniMesh" }, Skarn = { "FxForms", "WraithMesh" }, Tilda = { "FxWater", "ThunderMesh" }, Bramble = { "FxGarden", "SnapperMesh" }, Rukko = { "FxFire" },
+		Brannok = { "FxMagma", "FxSlag", "FxShark", "FxVolcano", "FxFire" }, Selka = { "FxGravity", "FxVoid", "FxSky" }, Hodrek = { "FxRift", "FxTwister", "FxWebA", "FxWebB", "FxRoller", "FxGush", "FxSurf", "FxBall" },
+		Tolm = { "FxDuskRend", "FxDuskCut", "FxDuskCoil", "FxDuskMight", "FxDusk", "FxToll", "FxRiftDusk", "FxDuskDust", "Azure" }, Neva = { "FxRimeIce", "FxRimeDome", "FxRimeCold" },
+		Korrag = { "FxRuin", "FxRuinRock", "FxRiftDusk", "FxDuskDust", "FxRage", "FxRageRing" },
+	}
+	function Forms.first(hero)
+		Gate.calm(1)
+		Gate.hurry({ hero.look.mesh, hero.look.titan and "BisentoMesh" or nil }, 1)
+		Gate.hurry(OWN[hero.id] or {}, 1)
+		Gate.hurry({ "FxForms", "FxBall", "FxGravity" }, 2) -- общие: камни, пыль, осколки
+	end
 	for kit_, data in KITS do
 		task.spawn(MeshKit.load, kit_, data)
 	end
@@ -54,6 +87,9 @@ return function(Fx, part, kit)
 	---------------------------------------------------------------------------
 	-- ОДНА ФОРМА
 	local pools = {}
+	local function times(a, b)
+		return Color3.new(a.R * b.R, a.G * b.G, a.B * b.B)
+	end
 	function Forms.take(name, color, mat, tr)
 		local k = piece(name)
 		if not k and color == Color3.new(1, 1, 1) then
@@ -64,20 +100,24 @@ return function(Fx, part, kit)
 				color = Color3.fromHex("5FB2FF")
 			end
 		end
-		local key = k and name or "bone"
+		-- пёстрая форма на Neon идёт частями, у каждой свой цвет (MeshKit, ЦВЕТ НА NEON)
+		local cuts = k and k.cuts and (mat or NEON) == NEON and k.cuts or nil
+		local key = k and (cuts and name .. "#" or name) or "bone"
 		pools[key] = pools[key] or {}
-		local h = { name = name, k = k, parts = {}, tr = tr or 0, color = color }
-		for i = 1, k and 1 or #BONES[name] do
-			local p = table.remove(pools[key])
+		local h = { name = name, k = k, key = key, cuts = cuts, parts = {}, tr = tr or 0, color = color }
+		for i = 1, cuts and #cuts or k and 1 or #BONES[name] do
+			local own = cuts and key .. i or key
+			pools[own] = pools[own] or {}
+			local p = table.remove(pools[own])
 			if not p then
 				if k then
-					p = k.part:Clone()
+					p = (cuts and cuts[i] or k).part:Clone()
 					p.Parent = Fx.folder
 				else
 					p = part(Vector3.one, HIDE, color, 1)
 				end
 			end
-			p.Color, p.Material, p.Transparency = color, mat or NEON, h.tr
+			p.Color, p.Material, p.Transparency = cuts and times(color, cuts[i].color) or color, mat or NEON, h.tr
 			if not k then
 				Fx.soft(p) -- без Mesh API форма из капель, а не из светящихся коробок
 			end
@@ -111,9 +151,11 @@ return function(Fx, part, kit)
 			cf = cf * CF(-Forms.mid(h.name) * s)
 		end
 		if h.k then
-			local p = h.parts[1]
-			p.Size = V(math.max(0.05, h.k.size.X * s.X), math.max(0.05, h.k.size.Y * s.Y), math.max(0.05, h.k.size.Z * s.Z))
-			p.CFrame = cf * CF(h.k.at * s)
+			for i, p in h.parts do
+				local q = h.cuts and h.cuts[i] or h.k
+				p.Size = V(math.max(0.05, q.size.X * s.X), math.max(0.05, q.size.Y * s.Y), math.max(0.05, q.size.Z * s.Z))
+				p.CFrame = cf * CF(q.at * s)
+			end
 			return
 		end
 		local mid = (s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z)) / 2
@@ -128,8 +170,9 @@ return function(Fx, part, kit)
 		end
 	end
 	function Forms.paint(h, color, mat)
-		for _, p in h.parts do
-			p.Color = color
+		h.color = color
+		for i, p in h.parts do
+			p.Color = h.cuts and times(color, h.cuts[i].color) or color
 			if mat then
 				p.Material = mat
 				if not h.k then
@@ -156,8 +199,8 @@ return function(Fx, part, kit)
 			return
 		end
 		h.gone = true
-		local q = pools[h.k and h.name or "bone"]
-		for _, p in h.parts do
+		for i, p in h.parts do
+			local q = pools[h.cuts and h.key .. i or h.key]
 			p.Transparency, p.CFrame = 1, HIDE
 			if #q < (h.k and 40 or 400) then
 				table.insert(q, p)
@@ -292,11 +335,11 @@ return function(Fx, part, kit)
 		end
 	end
 
-	-- КЛОК ПЫЛИ (снега, дыма, огня): рваные пряди тянутся туда, куда летят, загибаются и истончаются до волосков. Раньше тут были круглые клубы,
+	-- КЛОК ПЫЛИ (снега, дыма, огня): рваные пряди тянутся туда, куда летят, загибаются и истончаются до волосков. Это пыль Tazo и взрывов.
 	-- владелец их забраковал (2026-12-27): «без земляных пузырей». Широкой стороной всегда к камере. На компьютере за каждым третьим мягкая дымка.
 	-- size: какой был бы клуб в поперечнике. o: up, life, color, mat, tr, drag, haze (false: без дымки)
 	local puffs = 0
-	function Forms.puff(pos, v, size, color, o)
+	function Forms.wisp(pos, v, size, color, o)
 		o = o or {}
 		local thin = o.tr or o.mat ~= NEON and 0.12 or 0
 		local h = Forms.take("wisp" .. rng:NextInteger(1, 4), color, o.mat or SMOOTH, thin)
@@ -330,6 +373,56 @@ return function(Fx, part, kit)
 			if o.mat ~= NEON then
 				Forms.fade(h, thin + (1 - thin) * melt)
 			end
+		end, o.wait)
+	end
+
+	-- КЛУБ ПЫЛИ: мягкий дым частицами, поплыл и растаял (раньше это были круглые сетки cloud1 и cloud2, владелец назвал их пузырьками).
+	-- o: up, drag, life, color, tr, wait, mat: NEON значит светится, как огонь. Детали с частицами берутся из запаса: пока клуб живёт, его настройки не трогаем
+	local smoke = {}
+	local function curve(list)
+		local q = {}
+		for i, k in list do
+			q[i] = NumberSequenceKeypoint.new(k[1], math.clamp(k[2], 0, 10))
+		end
+		return NumberSequence.new(q)
+	end
+	function Forms.puff(pos, v, size, color, o)
+		o = o or {}
+		local h = table.remove(smoke)
+		if not h then
+			h = { p = part(Vector3.one * 0.2, HIDE, Color3.new(1, 1, 1), 1) }
+			h.e = kit.emitter(h.p, { texture = kit.PUFF, color = color, size = 1, life = 1, speed = 1 })
+			h.give = function()
+				h.p.CFrame = HIDE
+				if #smoke < 48 then
+					table.insert(smoke, h)
+				else
+					h.p:Destroy()
+				end
+			end
+		end
+		local p, e, life, hot, out = h.p, h.e, o.life or 0.8, o.mat == NEON, false
+		local speed = v.Magnitude
+		Forms.act(life * 1.2, { h }, function()
+			if out then
+				return
+			end
+			out = true
+			-- частица у Roblox не больше 10 стадов: большой клуб собран из нескольких
+			local wide = size * 1.5
+			p.Size = Vector3.one * math.max(0.2, wide - 9)
+			p.CFrame = (speed > 0.1 and CFrame.lookAt(pos, pos + v, math.abs(v.Y / speed) > 0.95 and Vector3.xAxis or Vector3.yAxis) or CF(pos)) * ANG(-math.pi / 2, 0, 0)
+			local s, tr = math.min(10, wide), math.min(0.85, (o.tr or 0) + (hot and 0.1 or 0.22))
+			e.Color = ColorSequence.new(hot and color:Lerp(Color3.new(1, 1, 1), 0.25) or color:Lerp(Color3.new(), 0.28), color)
+			e.Size = curve({ { 0, s * 0.3 }, { 0.12, s * 0.62 }, { 0.5, s * 0.88 }, { 1, s * 1.08 } })
+			e.Transparency = curve({ { 0, 1 }, { 0.07, tr }, { 0.45, tr + (1 - tr) * 0.25 }, { 1, 1 } })
+			e.Lifetime = NumberRange.new(life * 0.8, life * 1.15)
+			e.Speed = NumberRange.new(speed * 0.75, speed * 1.1)
+			e.SpreadAngle = Vector2.new(16, 16)
+			e.RotSpeed = NumberRange.new(-40, 40)
+			e.Drag, e.Acceleration = o.drag or 4, V(0, (o.up or 1.5) * 1.6, 0)
+			e.LightEmission, e.LightInfluence = hot and 0.75 or 0, hot and 0 or 0.6
+			e:Emit((LOW and 1 or 2) + (wide > 12 and 1 or 0))
 		end, o.wait)
 	end
 

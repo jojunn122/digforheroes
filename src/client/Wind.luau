@@ -5,6 +5,7 @@
 -- stream: поток вдоль любого пути: к герою на замахе, за клинком, по земле. lean: куда смерч гнёт в этот миг, по нему же летит дракон.
 -- Цвет в вершинах серый, красит сама деталь, поэтому ветер бывает любого цвета. Mesh API выключен или сетки заняты: функции вернут nil, рисуем по-старому.
 local AssetService = game:GetService("AssetService")
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MeshGate)
 
 return function(Fx, part, kit)
 	local Wind = { ready = false }
@@ -39,12 +40,12 @@ return function(Fx, part, kit)
 	local MID = (LO + HI) / 2
 	local A, B = LO + V(0.001, 0.001, 0.001), HI - V(0.001, 0.001, 0.001)
 	local function weave(col, tri, start)
-		local em = AssetService:CreateEditableMesh()
-		assert(em, "no memory for EditableMesh")
-		local ids, hues, own = {}, {}, {}
+		return Gate.run("Wind", function(em)
+		local ids, hues, own, at = {}, {}, {}, {}
 		local norm = em:AddNormal(UP)
 		for i, c in col do
-			ids[i] = em:AddVertex(start[i] - MID)
+			at[i] = start[i] - MID
+			ids[i] = em:AddVertex(at[i])
 			local key = c:ToHex()
 			hues[key] = hues[key] or em:AddColor(c, 1)
 			own[i] = hues[key]
@@ -67,11 +68,16 @@ return function(Fx, part, kit)
 			local a, b, c = em:AddVertex(q - MID), em:AddVertex(q - MID + V(s.X, 0, 0)), em:AddVertex(q - MID + V(0, s.Y, s.Z))
 			em:SetFaceNormals(em:AddTriangle(a, b, c), { norm, norm, norm })
 		end
-		local p = AssetService:CreateMeshPartAsync(Content.fromObject(em), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
+		-- точки будут ходить: нужна копия постоянного размера (MeshGate). Ветер общий на всех героев, целых мест он не занимает:
+		-- копия не вышла, значит рисуем по-старому
+		local copy, mine = Gate.settle("Wind", em, ids, at)
+		assert(copy, "no room for a live mesh")
+		local p = AssetService:CreateMeshPartAsync(Content.fromObject(copy), { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Precise })
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		p.Material, p.CFrame, p.Transparency = SMOOTH, HIDE, 1
 		p.Parent = Fx.folder
-		return { em = em, ids = ids, part = p, busy = false }
+		return false, { em = copy, ids = mine, part = p, busy = false }
+		end)
 	end
 	local function show(m, origin, unit, color, tr, turn)
 		local p = m.part
@@ -660,6 +666,7 @@ return function(Fx, part, kit)
 		end)
 		Wind.ready = ok
 		if not ok then
+			Gate.free("Wind")
 			warn("Wind: storms and blasts use simple shapes. To see the real wind turn on Experience Settings > Security > Allow Mesh / Image APIs. " .. tostring(err))
 		end
 	end

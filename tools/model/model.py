@@ -30,7 +30,7 @@ JOINTS = {"root": (0, 0, 0), "torso": (0, 0, 2.95), "head": (0, 0, 4.6), "hat": 
 LIMBS = {"pelvis": (0, 0, 2.95), "foreL": (1.4, 0, 2.85), "fistL": (1.4, 0, 2.22), "shinL": (0.5, 0, 1.08), "footL": (0.5, 0, 0.32)}
 JOINTS.update(LIMBS)
 JOINTS.update({k[:-1] + "R": (-v[0], v[1], v[2]) for k, v in LIMBS.items() if k.endswith("L")})
-PAIRS = ("armL", "legL", "foreL", "fistL", "shinL", "footL")       # левое, которое само зеркалится вправо
+PAIRS = ("armL", "legL", "foreL", "fistL", "shinL", "footL", "fingL", "tipL", "thumbL", "toeL")       # левое, которое само зеркалится вправо
 BODY15 = ("head", "torso", "pelvis", "armL", "armR", "foreL", "foreR", "fistL", "fistR", "legL", "legR", "shinL", "shinR", "footL", "footR")
 MAX_SIMPLE = 170    # деталей в запасном теле
 MAX_TRIS, MAX_PIECES = 11000, 60
@@ -402,5 +402,6 @@ for name, fn in (("new", new), ("build", build), ("look", look), ("shot", shot))
     if name == "look":
         p.add_argument("--skin", action="store_true")
         p.add_argument("--simple", action="store_true", help="запасное тело из обычных деталей")
-args = ap.parse_args()
-args.run(args)
+if __name__ == "__main__":     # blend.py берёт отсюда суставы и сборку, команду при этом не запускаем
+    args = ap.parse_args()
+    args.run(args)

@@ -18,7 +18,7 @@ return function(Fx, part, kit, T)
 	local ss, over = Forms.ss, Forms.over
 	local form, when, zap, strike, spike, boom, wave, pillar, fissure, rocks, slab, feel, sound, blade, chest, embers = T.form, T.when, T.zap, T.strike, T.spike, T.boom, T.wave, T.pillar, T.fissure, T.rocks, T.slab, T.feel, T.sound, T.blade, T.chest, T.embers
 	local DEF = Balance.WBById.morrow
-	local R = Balance.WB.Plaza
+	local R, PLAZA = Balance.WB.Field, Balance.WB.Plaza -- круг боя и вся площадь
 	local EDGE
 	for _, s in Balance.MorrowSkills do
 		EDGE = s.id == "edge" and s or EDGE
@@ -198,7 +198,7 @@ return function(Fx, part, kit, T)
 		when(tele + 0.2, function()
 			for i = 1, LOW and 5 or 16 do
 				local p = g + d * (10 + 110 * i / (LOW and 5 or 16)) + UP * 2.5
-				if flat(p - own.d.center).Magnitude < R then
+				if flat(p - own.d.center).Magnitude < PLAZA then
 					Forms.fling("shard" .. i % 3 + 1, p, V(rng:NextNumber(-16, 16), rng:NextNumber(16, 36), rng:NextNumber(-16, 16)), rng:NextNumber(3.5, 7), i % 4 == 0 and P.glow or INK, { mat = i % 4 == 0 and NEON or SMOOTH, floor = g.Y + 0.4, life = rng:NextNumber(0.8, 1.3), g = 70 })
 				end
 			end
@@ -326,10 +326,11 @@ return function(Fx, part, kit, T)
 		rig:perform("enter", LAND, nil, 6.4)
 		sound("w9", W(0, 10, -60))
 		-- корабль идёт справа налево за балюстрадой
-		local L, far = 124, -(R + 40 - (own.d.center - g):Dot(f))
+		local Z = 1.65 -- во столько раз корабль крупнее модели на 124 стада: он стоит дальше
+		local L, far = 124 * Z, -(Balance.WB.Berth - (own.d.center - g):Dot(f))
 		local rot = CFrame.lookAt(Vector3.zero, -right)
 		local function sea(t)
-			return W(105 * (1 - ss(-0.6, 1.7, t)) - 5 * ss(1.5, 5, t), Balance.WB.Water + 1.1 * sin(t * 1.7), far), 0.045 * sin(t * 1.3)
+			return W((105 * (1 - ss(-0.6, 1.7, t)) - 5 * ss(1.5, 5, t)) * Z, Balance.WB.Water + 1.1 * sin(t * 1.7), far), 0.045 * sin(t * 1.3)
 		end
 		T.ship(L, 5.2, function(t)
 			local at, roll = sea(t)
@@ -338,7 +339,7 @@ return function(Fx, part, kit, T)
 		local jump = LAND * 0.71
 		local back = CFrame.lookAt(Vector3.zero, f)
 		local function deck(t)
-			return sea(t) + UP * 18 + f * 4 + right * 6
+			return sea(t) + (UP * 18 + f * 4 + right * 6) * Z
 		end
 		rig.shift = back:VectorToObjectSpace(deck(0) - g) -- в самый первый миг он уже на палубе, а не на площади
 		Forms.act(LAND + 0.1, {}, function(t)

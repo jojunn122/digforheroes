@@ -8,6 +8,7 @@
 -- Кисть сама поворачивается за рукоятью. На скине без позы оружие просто продолжает кисть.
 -- Ещё поля: fL, fR (носок ступни вниз), xL, xR (на сколько вытянулась резиновая рука, в единицах модели), jaw (меч в зубах).
 return function(Rig, tools)
+	local Clip = require(script.Parent.AzureClip) -- записанные удары: keys.clip
 	local add, K, DANCES, S, chainStep = tools.add, tools.K, tools.DANCES, tools.Shapes, tools.chainStep
 	local CF, V, ANG = CFrame.new, Vector3.new, CFrame.Angles
 	local PI, TAU = math.pi, math.pi * 2
@@ -247,6 +248,12 @@ return function(Rig, tools)
 		x = x.Magnitude > 0.01 and x.Unit or V(1, 0, 0)
 		return CFrame.fromMatrix(a, x, y, x:Cross(y))
 	end
+	local function limbAt(a, b, right)
+		local y = (a - b).Unit
+		local z = right:Cross(y)
+		z = z.Magnitude > 0.01 and z.Unit or V(0, 0, 1)
+		return CFrame.fromMatrix(a, y:Cross(z), y, z)
+	end
 	-- кисть в точке at держит рукоять: -Z кисти вдоль dir, остальное как у предплечья
 	local function gripAt(at, dir, fore)
 		local z = -dir
@@ -273,6 +280,18 @@ return function(Rig, tools)
 			local shin = leg * CF(0, -THIGH * s, 0) * ANG(-bend, 0, 0)
 			local ankle = (shin * CF(0, -SHIN * s, 0)).Position
 			local low = ground + ANKLE * s
+			-- n: ступня стоит в точке nx, ny, nz (в ростах, от места героя), а таз и колени едут над ней. Так нога не скользит
+			local pin = math.clamp(P["n" .. side] or 0, 0, 1)
+			if pin > 0.01 and self.feetNow then
+				local spot = (self.feetNow * CF((P["nx" .. side] or 0) * s, math.max(0, P["ny" .. side] or 0) * s + ANKLE * s, (P["nz" .. side] or 0) * s)).Position
+				local knee
+				local loose = math.clamp(((leg.Position - spot).Magnitude / s - 1.7) / 0.8, 0, 1)
+				pin *= 1 - loose * loose * (3 - 2 * loose) -- герой в воздухе: нога до точки не достаёт
+				knee, ankle = reach(leg.Position, ankle:Lerp(spot, pin), THIGH * s, SHIN * s, root.LookVector + root.RightVector * x * 0.3)
+				-- считаем от «вправо», а не от «вперёд»: согнутая голень смотрит назад, и от «вперёд» она переворачивалась
+				leg, shin = limbAt(leg.Position, knee, root.RightVector), limbAt(knee, ankle, root.RightVector)
+				bend = 1
+			end
 			-- широкий выпад: ноги прямые и расставлены, ступни достают до земли, а не висят чуть выше
 			if bend < 0.05 and (P.y or 0) < 0.02 and ankle.Y > low and root.UpVector.Y > 0.9 then
 				ankle = V(ankle.X, low + math.max(0, ankle.Y - low - 0.5 * s) * 1.4 - 0.001, ankle.Z)
@@ -280,8 +299,12 @@ return function(Rig, tools)
 			if ankle.Y < low then
 				local knee
 				knee, ankle = reach(leg.Position, V(ankle.X, low, ankle.Z), THIGH * s, SHIN * s, root.LookVector + root.RightVector * x * 0.2)
-				leg = boneAt(leg.Position, knee, root.LookVector)
-				shin = boneAt(knee, ankle, root.LookVector)
+				if self.dancing and self.dancing.keys.silk then -- в глубоком приседе бедро смотрит вперёд, и от «вперёд» оно переворачивалось за один кадр
+					leg, shin = limbAt(leg.Position, knee, root.RightVector), limbAt(knee, ankle, root.RightVector)
+				else
+					leg = boneAt(leg.Position, knee, root.LookVector)
+					shin = boneAt(knee, ankle, root.LookVector)
+				end
 			end
 			local flat = 1 - math.clamp((ankle.Y - low) / (0.4 * s), 0, 1)
 			local up = shin.UpVector:Lerp(UP, flat)
@@ -309,7 +332,7 @@ return function(Rig, tools)
 		end
 		self:equip(held or not d and (self.stagedHold or A and self.after > 0 and A[2]) or nil)
 		self.lastP, J.crew = P, true
-		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, 0) * CF(0, 0.95 * s, 0)
+		J.pelvis = root * CF(0, 2 * s, 0) * ANG(-(P.lean or 0) * 0.5, (P.tw or 0) * 0.4, (P.bow or 0) * 0.4) * CF(0, 0.95 * s, 0)
 		legs(self, root, P)
 		-- РУКИ: локоть, кисть и то, что в ней
 		J.armL *= ANG(0, -(P.iL or 0), 0)
@@ -390,6 +413,48 @@ return function(Rig, tools)
 		else
 			self.tipK = 0
 		end
+		-- two: левая ладонь на той же рукояти, позади правой (тяжёлый меч Tolm). Не дотянулась: обе руки сходятся ближе к груди
+		local tw = P.two or 0
+		if tw > 0.01 and self.grip.R then
+			local dir = aim(root, P.wpR, P.wyR, 0).LookVector
+			local palm = (J.fistR * CF(0, -GRIP * s, 0)).Position
+			local arm, back = (ELBOW + WRIST + GRIP) * 0.985 * s, 0.56 * s + (self.bare and THICK * s or 0)
+			local short = palm - dir * back - J.armL.Position
+			if short.Magnitude > arm then
+				palm -= short.Unit * (short.Magnitude - arm) * tw
+			end
+			for side, goal in { R = palm, L = palm - dir * back } do
+				local x = side == "L" and -1 or 1
+				local sh = J["arm" .. side].Position
+				local at = (J["fist" .. side] * CF(0, -GRIP * s, 0)).Position:Lerp(goal, tw)
+				local bend = (J["fore" .. side].Position - sh):Lerp(root.RightVector * x * 0.9 - root.UpVector * 0.7 - root.LookVector * 0.2, side == "L" and tw or 0)
+				local elbow, hand = reach(sh, at, ELBOW * s, (WRIST + GRIP) * s, bend)
+				local front = J["fore" .. side].LookVector:Lerp(root.LookVector * 0.6 + root.UpVector * 0.4 - root.RightVector * x * 0.4, side == "L" and tw or 0)
+				-- вторая рука ложится на рукоять плавно: локоть переезжает в новое место, а не прыгает
+				local ease = math.min(1, tw / 0.3)
+				ease = ease * ease * (3 - 2 * ease)
+				J["arm" .. side], J["fore" .. side] = J["arm" .. side]:Lerp(boneAt(sh, elbow, front), ease), J["fore" .. side]:Lerp(boneAt(elbow, hand, front), ease)
+				local fist = (J["fist" .. side].Rotation + (J["fore" .. side] * CF(0, -WRIST * s, 0)).Position):Lerp(J["fore" .. side] * CF(0, -WRIST * s, 0), ease)
+				J["fist" .. side] = fist:Lerp(gripAt(fist.Position, dir, J["fore" .. side]), tw)
+			end
+		end
+		-- keys.steady: кисть с оружием не прокручивается рывком, когда клинок проходит вдоль предплечья. Отстаёт на четыре сотых секунды
+		if d and d.keys.steady then
+			for _, side in { "L", "R" } do
+				local now = root.Rotation:Inverse() * J["fist" .. side].Rotation
+				local was = self.palms and self.palms[side]
+				if was then
+					now = was:Lerp(now, 1 - math.exp(-24 * dt))
+				end
+				self.palms = self.palms or {}
+				self.palms[side] = now
+				J["fist" .. side] = CF(J["fist" .. side].Position) * root.Rotation * now
+			end
+		else
+			self.palms = nil
+		end
+		-- keys.clip: запись из Blender поверх позы (Azure Slash у Tolm). Танец прервали шагом: запись гаснет сама
+		local clip = self:clipStep(dt, d, root)
 		-- G: где вещи на самом деле. У модели это её суставы, у скина игрока настоящие кисти, корпус и голова
 		local G = J
 		if self.bare and (self.reach or self.follow) then
@@ -424,6 +489,9 @@ return function(Rig, tools)
 				local a = ss(sp[1], sp[2], d.t) * sp[3] * math.pi * 2
 				grip = CF(grip.Position) * root.Rotation * ANG(sp[4].X * a, sp[4].Y * a, sp[4].Z * a) * root.Rotation:Inverse() * grip.Rotation
 			end
+			if clip and side == "R" then
+				grip = CF(grip.Position) * grip.Rotation:Lerp(clip.palm.Rotation, clip.w)
+			end
 			J["hand" .. side] = grip
 		end
 		J.pick = G.fistR * CF(0, (1.45 - GRIP) * s, 0)
@@ -441,6 +509,40 @@ return function(Rig, tools)
 				self.trail.Enabled = on
 			end
 		end
+	end
+
+	function Rig:clipStep(dt, d, root)
+		local c = self.clip
+		local mine = d and d.keys.clip
+		if mine and (not c or c.keys ~= d.keys) then
+			-- удар в воздухе другой: всё тело летит к цели
+			c = { keys = d.keys, name = mine.only or (mine.set or "") .. (((self.airW or 0) > 0.4 or self.inAir) and "Air" or "Ground"), pitch = mine.pitch or 0, fade = 1 }
+			self.clip = c
+		end
+		if not c then
+			return nil
+		end
+		if mine then
+			c.t = d.t
+		else
+			c.t += dt
+			c.fade -= dt / 0.24
+			if c.fade <= 0 or d then
+				self.clip = nil
+				return nil
+			end
+		end
+		local feet = self.feetNow
+		local face = V(root.LookVector.X, 0, root.LookVector.Z)
+		feet = face.Magnitude > 0.1 and CFrame.lookAt(feet.Position, feet.Position + face) or feet
+		c.feet = feet
+		local w = Clip.smooth(0, 0.1, c.t) * (1 - Clip.smooth(Clip.info(c.name).length - 0.34, Clip.info(c.name).length, c.t)) * Clip.smooth(0, 1, c.fade)
+		-- ноги отдаём бегу. Прыгнул с удара на земле или приземлился в воздушном: ноги тоже живут сами
+		local air = self.airW or 0
+		local legs = math.max(self.walkW or 0, (c.name == "Air" or c.name == "SunAir") and 1 - air or air)
+		c.legs = (c.legs or 0) + (legs - (c.legs or 0)) * math.min(1, dt * 12)
+		Clip.apply(c, self.frames, feet, self.scale, w, c.legs)
+		return c
 	end
 
 	-- резиновая рука: предплечье вытягивается и чуть худеет. У скина вместо его руки видна растянутая того же цвета
@@ -762,6 +864,130 @@ return function(Rig, tools)
 		J.cane = self.held == "draw" and J.handL or J.handR
 		-- фонарь висит в левой кисти и чуть качается
 		J.lantern = CF((G.fistL * CF(0, -GRIP * s, 0)).Position) * J.root.Rotation * ANG(0.08 * math.sin(self.phase * 3), 0, 0.12 * math.sin(self.phase * 2.3))
+	end
+	---------------------------------------------------------------------------
+	-- TOLM, Dusk Blade: широкий меч волочит остриём по земле, левая рука на канате. ЛКМ: тяжёлый косой удар, тело тянет руку,
+	-- а не рука тело. Меч всегда в правой кисти, в ударе левая хватает его за вторую половину рукояти
+	GRIPS.tolm = { rest = "R" }
+	IDLE.tolm = function(self, ph)
+		local b, sw = math.sin(ph * 0.75), math.sin(ph * 0.37)
+		return {
+			y = -0.07 + 0.02 * b, lean = 0.03 - 0.02 * b, head = -0.05 + 0.03 * b, tw = -0.22 + 0.02 * sw, roll = -0.02, sL = 0.17, sR = 0.2, lL = 0.2, lR = -0.16, kR = 0.06,
+			aL = 0.35 + 0.02 * b, oL = 0.12, eL = 1.2, iL = 0.55, aR = -0.3 + 0.015 * b, oR = 0.32, eR = 0.3, wpR = -0.22 - 0.01 * b, wyR = -2.35, wrR = -0.5,
+		}
+	end
+	WALK.tolm = function(self, w, ph, sw)
+		-- меч едет сзади, на каждом шаге подскакивает на камнях
+		w.lean, w.tw = 0.3, -0.18 + 0.1 * sw
+		w.aR, w.oR, w.eR = -0.75 + 0.08 * sw, 0.35, 0.2
+		w.wpR, w.wyR, w.wrR = -0.12 + 0.09 * math.abs(math.cos(ph)), -2.7 + 0.08 * sw, -0.4
+		return w
+	end
+	JAB.tolm = function(_, side)
+		if side > 0 then
+			-- сверху справа вниз влево: таз и плечи уже проехали, а меч только падает
+			return {
+				K(0, { y = 0.02, lean = -0.22, tw = -0.85, head = 0.05, aR = 2.5, oR = 0.35, eR = 0.9, wpR = 1.9, wyR = -0.5, wrR = -0.4, aL = 1.2, oL = 0.1, eL = 1.2, lL = 0.45, lR = -0.35, kL = 0.3, sL = 0.16, sR = 0.2 }),
+				K(0.07, { y = -0.34, z = -0.2, lean = 0.5, tw = 0.45, head = -0.1, aR = 1.25, oR = 0, eR = 0.05, wpR = -0.35, wyR = 0.25, wrR = -0.5, aL = -0.5, oL = 0.7, eL = 0.6, lL = 0.72, kL = 0.2, lR = -0.6, sL = 0.18, sR = 0.2 }),
+				K(0.14, { y = -0.4, z = -0.22, lean = 0.56, tw = 0.85, head = -0.12, aR = 0.7, oR = -0.35, eR = 0.15, wpR = -0.55, wyR = 1.25, wrR = -0.7, aL = -0.8, oL = 0.75, eL = 0.6, lL = 0.74, kL = 0.2, lR = -0.64, sL = 0.18, sR = 0.2 }),
+				K(0.25, { y = -0.3, lean = 0.4, tw = 0.75, head = -0.06, aR = 0.6, oR = -0.35, eR = 0.35, wpR = -0.5, wyR = 1.45, wrR = -0.7, aL = -0.6, oL = 0.65, eL = 0.7, lL = 0.6, lR = -0.5, sL = 0.18, sR = 0.2 }),
+			}
+		end
+		-- обратный: разворот бёдер выдёргивает меч снизу слева вверх направо
+		return {
+			K(0, { y = -0.42, lean = 0.5, tw = 0.95, head = -0.1, aR = 0.6, oR = -0.5, eR = 0.35, wpR = -0.6, wyR = 1.7, wrR = 1.2, aL = 0.3, oL = 0.3, eL = 1.1, lL = 0.5, lR = -0.5, sL = 0.18, sR = 0.22 }),
+			K(0.07, { y = -0.12, z = -0.1, lean = 0.12, tw = -0.1, head = 0.02, aR = 1.6, oR = 0.15, eR = 0.05, wpR = 0.25, wyR = 0.1, wrR = 1.0, aL = -0.4, oL = 0.7, eL = 0.5, lL = 0.5, lR = -0.5, sL = 0.18, sR = 0.22 }),
+			K(0.14, { y = 0.03, lean = -0.25, tw = -0.8, head = 0.12, aR = 2.3, oR = 0.8, eR = 0.1, wpR = 1.05, wyR = -1.1, wrR = 0.8, aL = -0.8, oL = 0.8, eL = 0.4, lL = 0.45, lR = -0.5, sL = 0.18, sR = 0.24 }),
+			K(0.25, { y = -0.04, lean = -0.14, tw = -0.7, head = 0.08, aR = 1.9, oR = 0.75, eR = 0.5, wpR = 1.0, wyR = -1.2, wrR = 0.6, aL = -0.4, oL = 0.6, eL = 0.8, lL = 0.35, lR = -0.38, sL = 0.18, sR = 0.22 }),
+		}
+	end
+	MAKE.tolm = function(self)
+		self.back, self.holdArm = true, "R"
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, -0.1 * self.scale, z * 0.1), V(0, -0.1 * self.scale, -z), "FFC2C4", "FF2032", 0.12)
+	end
+	---------------------------------------------------------------------------
+	-- NEVA, Frost Dancer: лёгкая и ровная, спина прямая, меч остриём вниз сбоку. ЛКМ: два коротких танцевальных разреза с разворотом
+	GRIPS.neva = { rest = "R" }
+	IDLE.neva = function(_, ph)
+		local b, sw = math.sin(ph * 0.8), math.sin(ph * 0.4)
+		return {
+			y = -0.02 + 0.02 * b, lean = -0.03 + 0.01 * b, head = 0.02 + 0.02 * b, tw = -0.12 + 0.02 * sw, roll = 0.01 * sw, sL = 0.05, sR = 0.08, lL = 0.12, lR = -0.08, kR = 0.05,
+			aL = 0.12 + 0.02 * b, oL = 0.2, eL = 0.55, iL = 0.45, aR = 0.05 + 0.02 * b, oR = 0.3, eR = 0.25, wpR = -0.95 - 0.02 * b, wyR = -0.45, wrR = -0.2,
+		}
+	end
+	WALK.neva = function(_, w, ph, sw)
+		-- бежит почти не касаясь земли, меч летит за ней
+		w.lean, w.tw, w.head, w.y = 0.22, 0.1 * sw, -0.02, math.abs(math.cos(ph)) * 0.14 - 0.06
+		w.aR, w.oR, w.eR = -0.55 + 0.1 * sw, 0.5, 0.2
+		w.wpR, w.wyR, w.wrR = -0.1, -2.6 + 0.08 * sw, -0.3
+		w.aL, w.oL, w.eL = -sw * 0.5 - 0.2, 0.4, 0.5
+		return w
+	end
+	JAB.neva = function(_, side)
+		if side > 0 then
+			return {
+				K(0, { y = 0.02, lean = -0.08, tw = -0.8, head = 0.02, aR = 1.9, oR = 0.95, eR = 0.7, wpR = 0.7, wyR = -1.4, wrR = -0.6, aL = 1.0, oL = 0.3, eL = 0.6, lL = 0.3, lR = -0.25, sL = 0.08, sR = 0.14 }),
+				K(0.07, { y = -0.14, z = -0.18, lean = 0.18, tw = 0.35, head = -0.04, aR = 1.4, oR = 0, eR = 0, wpR = 0, wyR = 0.3, wrR = -1.0, aL = -0.5, oL = 0.9, eL = 0.3, lL = 0.55, kL = 0.15, lR = -0.5, sL = 0.08, sR = 0.14 }),
+				K(0.14, { y = -0.16, z = -0.2, lean = 0.2, tw = 0.85, head = -0.04, aR = 1.05, oR = -0.5, eR = 0.15, wpR = -0.15, wyR = 1.5, wrR = -1.2, aL = -0.8, oL = 1.1, eL = 0.2, lL = 0.58, kL = 0.15, lR = -0.55, sL = 0.08, sR = 0.14 }),
+				K(0.25, { y = -0.08, lean = 0.12, tw = 0.75, head = 0, aR = 0.95, oR = -0.45, eR = 0.4, wpR = -0.1, wyR = 1.7, wrR = -1.1, aL = -0.6, oL = 0.95, eL = 0.35, lL = 0.45, lR = -0.4, sL = 0.08, sR = 0.14 }),
+			}
+		end
+		return {
+			K(0, { y = -0.12, lean = 0.14, tw = 0.85, head = -0.02, aR = 0.95, oR = -0.5, eR = 0.45, wpR = -0.1, wyR = 1.8, wrR = 1.2, aL = 0.2, oL = 0.4, eL = 0.8, lL = 0.4, lR = -0.35, sL = 0.08, sR = 0.14 }),
+			K(0.07, { y = -0.08, z = -0.12, lean = 0.06, tw = -0.05, head = 0.02, aR = 1.5, oR = 0.15, eR = 0, wpR = 0.12, wyR = 0, wrR = 1.4, aL = -0.3, oL = 0.8, eL = 0.4, lL = 0.45, lR = -0.4, sL = 0.08, sR = 0.14 }),
+			K(0.14, { y = 0.02, lean = -0.12, tw = -0.85, head = 0.08, aR = 1.95, oR = 0.95, eR = 0.05, wpR = 0.65, wyR = -1.4, wrR = 1.5, aL = -0.7, oL = 1.0, eL = 0.25, lL = 0.35, lR = -0.35, sL = 0.08, sR = 0.16 }),
+			K(0.25, { y = 0, lean = -0.08, tw = -0.75, head = 0.06, aR = 1.85, oR = 0.9, eR = 0.35, wpR = 0.75, wyR = -1.4, wrR = 1.2, aL = -0.4, oL = 0.7, eL = 0.5, lL = 0.28, lR = -0.28, sL = 0.08, sR = 0.14 }),
+		}
+	end
+	MAKE.neva = function(self)
+		self.back, self.holdArm = true, "R"
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "FFFFFF", "5CC8FF", 0.14)
+	end
+	---------------------------------------------------------------------------
+	-- KORRAG, Ruin Blade: гора мышц. Тяжёлый меч тянет правую руку вниз. ЛКМ: размашистые удары всем корпусом
+	GRIPS.korrag = { rest = "R" }
+	IDLE.korrag = function(_, ph)
+		local b, sw = math.sin(ph * 0.7), math.sin(ph * 0.35)
+		return {
+			y = -0.12 + 0.03 * b, lean = 0.12 - 0.03 * b, head = -0.08 + 0.03 * b, tw = -0.18 + 0.03 * sw, roll = 0.02 * sw, sL = 0.22, sR = 0.24, lL = 0.22, lR = -0.18, kL = 0.12, kR = 0.1,
+			aL = 0.2 + 0.03 * b, oL = 0.42, eL = 0.75, iL = 0.35, aR = -0.12 + 0.02 * b, oR = 0.42, eR = 0.3, wpR = -0.5 - 0.02 * b, wyR = -1.9, wrR = 0,
+		}
+	end
+	WALK.korrag = function(_, w, ph, sw)
+		-- бежит тяжело, меч волочится сзади и подпрыгивает
+		w.lean, w.tw, w.head, w.y = 0.42, -0.12 + 0.16 * sw, -0.2, math.abs(math.cos(ph)) * 0.12 - 0.16
+		w.aR, w.oR, w.eR = -0.7 + 0.1 * sw, 0.42, 0.2
+		w.wpR, w.wyR, w.wrR = -0.22 + 0.1 * math.abs(math.cos(ph)), -2.65 + 0.1 * sw, 0
+		w.aL, w.oL, w.eL = -sw * 0.7, 0.35, 1.2
+		return w
+	end
+	JAB.korrag = function(_, side)
+		if side > 0 then
+			-- меч по дуге справа налево, таз тянет за собой всё тело
+			return {
+				K(0, { y = -0.16, lean = 0.12, tw = -1.0, head = 0, aR = 1.2, oR = 1.25, eR = 0.5, wpR = 0.35, wyR = -1.7, wrR = -1.3, aL = 0.9, oL = 0.4, eL = 0.8, lL = 0.35, lR = -0.4, kR = 0.4, sL = 0.2, sR = 0.26 }),
+				K(0.08, { y = -0.36, z = -0.22, lean = 0.34, tw = 0.35, head = -0.1, aR = 1.3, oR = 0.05, eR = 0.05, wpR = -0.1, wyR = 0.2, wrR = -1.4, aL = -0.3, oL = 0.9, eL = 0.6, lL = 0.7, kL = 0.3, lR = -0.6, sL = 0.2, sR = 0.26 }),
+				K(0.16, { y = -0.4, z = -0.24, lean = 0.36, tw = 1.0, head = -0.1, aR = 1.0, oR = -0.5, eR = 0.2, wpR = -0.2, wyR = 1.5, wrR = -1.4, aL = -0.7, oL = 1.0, eL = 0.5, lL = 0.72, kL = 0.3, lR = -0.64, sL = 0.2, sR = 0.26 }),
+				K(0.28, { y = -0.3, lean = 0.26, tw = 0.85, head = -0.05, aR = 0.9, oR = -0.45, eR = 0.5, wpR = -0.15, wyR = 1.7, wrR = -1.2, aL = -0.5, oL = 0.9, eL = 0.6, lL = 0.55, kL = 0.2, lR = -0.45, sL = 0.2, sR = 0.26 }),
+			}
+		end
+		-- через плечо вниз
+		return {
+			K(0, { y = 0.04, lean = -0.24, tw = 0.5, head = 0.1, aR = 2.6, oR = 0.1, eR = 0.9, wpR = 2.1, wyR = 0.2, wrR = 0, aL = 1.4, oL = 0.2, eL = 1.2, lL = 0.4, lR = -0.4, sL = 0.2, sR = 0.26 }),
+			K(0.08, { y = -0.42, z = -0.2, lean = 0.56, tw = -0.1, head = -0.16, aR = 1.3, oR = 0.1, eR = 0.05, wpR = -0.35, wyR = 0, wrR = 0, aL = 0.1, oL = 0.7, eL = 0.8, lL = 0.8, kL = 0.4, lR = -0.6, sL = 0.2, sR = 0.26 }),
+			K(0.16, { y = -0.5, z = -0.22, lean = 0.66, tw = -0.45, head = -0.2, aR = 0.8, oR = 0.15, eR = 0.1, wpR = -0.8, wyR = -0.1, wrR = 0, aL = -0.4, oL = 0.8, eL = 0.7, lL = 0.85, kL = 0.45, lR = -0.64, sL = 0.2, sR = 0.26 }),
+			K(0.28, { y = -0.34, lean = 0.44, tw = -0.4, head = -0.1, aR = 0.6, oR = 0.25, eR = 0.3, wpR = -0.7, wyR = -0.5, wrR = 0, aL = -0.2, oL = 0.6, eL = 0.8, lL = 0.6, kL = 0.3, lR = -0.45, sL = 0.2, sR = 0.26 }),
+		}
+	end
+	MAKE.korrag = function(self)
+		self.back, self.holdArm = true, "R"
+		blades(self, { R = "handR" })
+		local z = self.blades.R[1].Size.Z / 2
+		self.trail = streak(self, self.blades.R[1], V(0, 0, z * 0.1), V(0, 0, -z), "FFF1CC", "C98A04", 0.16)
 	end
 	---------------------------------------------------------------------------
 	-- BRANNOK, Magma Admiral: стоит как скала, руки в перчатках. ЛКМ и скиллы: кулак из магмы поверх перчатки (magmaStep).

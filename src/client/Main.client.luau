@@ -14,6 +14,8 @@ local Balance = require(Shared.Balance)
 local Treasures = require(Shared.Treasures)
 local Rig = require(Shared.Rig)
 local Npcs = require(Shared.Npcs)
+local Dread = require(Shared.Dread)
+local Props = require(Shared.Props)
 local Shapes = require(Shared.SkillShapes)
 local Anim = Shapes.Anim
 local fmt = require(Shared.Fmt)
@@ -46,11 +48,21 @@ task.spawn(function()
 		warn("Textures: picture " .. name .. " did not load, the effect is drawn without it")
 	end)
 end)
--- владельцу игры: без этой настройки герои и удары собраны из простых деталей. Обычные игроки этого не видят
-task.delay(12, function()
-	local kit = require(Shared.MeshKit)
-	if next(kit.failed) and (RunService:IsStudio() or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
-		Ui.toast("OWNER ONLY: turn on Game Settings > Security > Allow Mesh / Image APIs. Now heroes and skills are built from simple parts", Color3.fromHex("FFB43B"))
+-- модели собираются по очереди (MeshGate): пока идёт, внизу видно, сколько осталось. Не собралось: владельцу говорим что и почему
+task.spawn(function()
+	local kit, gate = require(Shared.MeshKit), require(Shared.MeshGate)
+	task.wait(1)
+	while gate.left() > 0 do
+		Ui.loading(gate.left())
+		task.wait(0.25)
+	end
+	Ui.loading(0)
+	local name, why = next(kit.failed)
+	why = tostring(why)
+	if name and (RunService:IsStudio() or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
+		local off = string.find(why, "not enabled") or string.find(why, "ermission")
+		Ui.toast(off and "OWNER ONLY: turn on Game Settings > Security > Allow Mesh / Image APIs. Now heroes and skills are built from simple parts"
+			or "OWNER ONLY: model " .. name .. " did not build: " .. string.sub(why, 1, 90), Color3.fromHex("FFB43B"))
 	end
 end)
 
@@ -64,8 +76,9 @@ local rigs = {} -- [player] = { rig, hero }
 local downs = {} -- [UserId] = до какого времени выбитый в бою с мировым боссом ждёт помощи
 local holding, auto = false, false
 local promptsShown = 0 -- сколько подсказок E сейчас на экране: тогда E не скилл
-local cds = { 0, 0, 0, 0 }
-local cdLen = { 1, 1, 1, 1 }
+local cds = { 0, 0, 0, 0, 0 }
+local furyTill = 0 -- до какого времени мои скиллы в ярости (после пробуждения)
+local cdLen = { 1, 1, 1, 1, 1 }
 local lockUntil = 0 -- Molten Crawl и долгие удары (Shapes.Finale): пока идут, другие скиллы ждут (как на сервере)
 
 local function rootOf(p)
@@ -82,8 +95,16 @@ Fx.Day.step(0, nil, 0)
 local function ambience()
 	if state then
 		Scenery.set(state.world)
+		-- портал один, а боссы у миров разные: видна табличка своего
+		local street = workspace:FindFirstChild("Street")
+		local gate = street and street:FindFirstChild("Portal", true)
+		if gate and gate:FindFirstChild("Tag2") then
+			local second = table.find(Balance.WBBosses, Balance.wbOf(state.world)) == 2
+			gate.Tag.Enabled, gate.Tag2.Enabled = not second, second
+		end
 	end
-	local sky = dungeon and dungeon.wb and Fx.Crimson.live() and Fx.Crimson.sky() -- у Morrow небо темнеет с каждой фазой
+	local foe = dungeon and dungeon.wb and Fx.Bosses[dungeon.def.id]
+	local sky = foe and foe.live() and foe.sky() -- у мировых боссов небо темнеет с каждой фазой
 	local key = dungeon and "d" .. dungeon.bossName .. (sky and tostring(sky) or "") or state and "w" .. state.world
 	if not key or key == ambienceKey then
 		return
@@ -100,7 +121,9 @@ local function ambience()
 	end
 end
 
-Fx.Crimson.onSky = ambience
+for _, b in Fx.Bosses do
+	b.onSky = ambience
+end
 
 local lamp = Instance.new("PointLight")
 lamp.Range, lamp.Brightness, lamp.Color = 38, 0.85, Color3.fromRGB(255, 243, 224)
@@ -178,7 +201,7 @@ local tag = Instance.new("BillboardGui")
 tag.Size, tag.AlwaysOnTop, tag.StudsOffsetWorldSpace = UDim2.fromOffset(170, 48), true, Vector3.new(0, 4.4, 0)
 tag.ResetOnSpawn, tag.ZIndexBehavior = false, Enum.ZIndexBehavior.Sibling
 local tagText = Instance.new("TextLabel")
-tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 24), 1, Enum.Font.FredokaOne, 20
+tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 24), 1, Enum.Font.GothamBold, 20
 tagText.TextColor3, tagText.TextStrokeTransparency = Color3.new(1, 1, 1), 0.2
 tagText.Parent = tag
 local tagBar = Bars.new(tag, { w = 150, h = 17, pos = UDim2.fromOffset(10, 27), life = true })
@@ -258,6 +281,7 @@ local function hit(screen, useMouse)
 		mine.rig:punch(b.Position)
 	end
 	send("hit", b:GetAttribute("k"))
+	Fx.Crumble.watch(b)
 	local root = rootOf(player)
 	local dir = root and (root.Position - b.Position).Unit or Vector3.yAxis
 	local heavy = mine and mine.rig.titanOn -- Hodrek рубит бисенто: свист клинка и втрое больше крошки
@@ -279,7 +303,7 @@ local function skillTarget(root, sk, screen)
 	local on = not dungeon and cast(from, dir) or nil
 	local p = Aim.point({
 		root = root.Position, from = from, dir = dir, hit = on and on.Position, mobs = dungeon and dungeon.mobs, touch = center,
-		reach = sk and Aim.reach(sk), floor = dungeon and dungeon.center.Y or nil,
+		reach = sk and Aim.reach(sk), far = sk and sk.far, floor = dungeon and dungeon.center.Y or nil,
 		down = function(at)
 			local g = cast(at + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0))
 			return g and g.Position
@@ -326,6 +350,10 @@ local function skill(i, screen)
 	if not root or not hero or not hero.skills[i] then
 		return
 	end
+	if Heroes.sealed(state.equipped, state.heroes[state.equipped], i) then
+		-- пробуждение откроет только эволюция
+		return Ui.locked(i)
+	end
 	if os.clock() < math.max(cds[i], lockUntil) then
 		return
 	end
@@ -341,7 +369,8 @@ local function skill(i, screen)
 	end
 	Aim.drop()
 	local target = skillTarget(root, sk, screen)
-	local cd = hero.skills[i].cd * (state.passes.Skills and 0.7 or 1)
+	local mine = state.heroes[state.equipped]
+	local cd = player:GetAttribute("NoCooldown") and 0.2 or hero.skills[i].cd * (state.passes.Skills and 0.7 or 1) * Balance.recharge(mine and mine.l or 1) * (not sk.awake and os.clock() < furyTill and Balance.Fury.cd or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()
@@ -351,6 +380,9 @@ local function skill(i, screen)
 	if not Shapes.Walks[sk.kind] then
 		-- встал сразу по нажатию. Точное время придёт вместе с фигурами удара (on.fx)
 		Dash.hold(Shapes.delay(sk.kind) + 0.3, root, target)
+		if Shapes.Hangs[sk.kind] and rigs[player] and rigs[player].rig.inAir then
+			Dash.hover(Shapes.delay(sk.kind) + 0.3, Shapes.Hangs[sk.kind]) -- точное время придёт с on.fx
+		end
 	end
 	if sk.kind == "crawl" then
 		flowTill, flowTo = os.clock() + Shapes.delay("crawl") + Shapes.CrawlIn + (sk.n - 1) * Shapes.CrawlTick, target
@@ -388,7 +420,7 @@ Ui.onSkill = skill
 
 -- воли мировых боссов: Iron, Seer's, King's. Включить можно и посреди скилла, что получилось, решает сервер
 local function will(id)
-	if not state or Ui.busy or watching() or downs[player.UserId] or not (state.worn[id] and state.loot[id]) then
+	if not state or Ui.busy or watching() or downs[player.UserId] or not Treasures.ready(state, Treasures.ById[id]) then
 		return
 	end
 	if Ui.willReady(id) then
@@ -397,8 +429,12 @@ local function will(id)
 end
 Ui.onWill = will
 local WILL_KEYS = {}
-for _, t in Treasures.Wills do
-	WILL_KEYS[Enum.KeyCode[t.key]], WILL_KEYS[Enum.KeyCode[t.pad]] = t.id, t.id
+for _, t in Treasures.Buttons do
+	for _, k in { t.key, t.pad } do
+		-- у миров клавиши общие: сработает то, что есть в этом мире
+		WILL_KEYS[k] = WILL_KEYS[k] or {}
+		table.insert(WILL_KEYS[k], t.id)
+	end
 end
 function Ui.onAuto()
 	auto = not auto
@@ -426,10 +462,19 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		else
 			skill(4)
 		end
+	elseif input.KeyCode == Enum.KeyCode.G or input.KeyCode == Enum.KeyCode.DPadDown then
+		-- пробуждение: пятая кнопка, есть не у всех
+		if Fx.Scene.active then
+			Fx.Scene.skip()
+		else
+			skill(5)
+		end
 	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
 		holding = true
-	elseif WILL_KEYS[input.KeyCode] then
-		will(WILL_KEYS[input.KeyCode])
+	elseif WILL_KEYS[input.KeyCode.Name] then
+		for _, id in WILL_KEYS[input.KeyCode.Name] do
+			will(id)
+		end
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
@@ -495,8 +540,10 @@ local function feetOf(root, hum)
 	return root.CFrame * CFrame.new(0, -(root.Size.Y / 2 + legs), 0)
 end
 local ROBLOX = { [Enum.HumanoidStateType.Swimming] = true, [Enum.HumanoidStateType.Climbing] = true, [Enum.HumanoidStateType.Seated] = true, [Enum.HumanoidStateType.Dead] = true, [Enum.HumanoidStateType.Ragdoll] = true, [Enum.HumanoidStateType.Physics] = true }
+local maskAsked = false -- модель маски Tolm уже грузится
 local frame = 0
 local AFAR = 110 -- чужих героев дальше этого двигаем раз в три кадра: на таком расстоянии разницы не видно, а кадр легче
+local tall -- насколько камера поднята рядом с великаном, 0..1. nil: великана нет, зум обычный
 local function stepPlayers(dt, cam)
 	frame += 1
 	for i, p in Players:GetPlayers() do
@@ -505,7 +552,8 @@ local function stepPlayers(dt, cam)
 		local hero = id and Heroes.ById[id]
 		-- шляпа и кирка от торговца: другая вещь = новая модель. m: у великана собралась настоящая сетка
 		local loot = p:GetAttribute("Loot") or ""
-		local key = id and id .. loot .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
+		local masked = p:GetAttribute("SigMask") == true
+		local key = id and id .. loot .. (p:GetAttribute("Evo") and "e" or "") .. (masked and (Dread.maskReady() and "M" or "m") or "") .. (p:GetAttribute("Hat") and "h" or "") .. (p:GetAttribute("Pick") and "p" or "") .. (p:GetAttribute("Costume") and "c" or "") .. (hero and Rig.meshReady(hero.look) and "m" or "")
 		local r = rigs[p]
 		local ink = p:GetAttribute("WillColor")
 		if r and r.ink ~= ink then
@@ -522,6 +570,16 @@ local function stepPlayers(dt, cam)
 				look.hat = look.hat or p:GetAttribute("Hat") == true
 				look.pick = look.pick or p:GetAttribute("Pick") == true
 				look.loot = loot ~= "" and loot:split(",") or nil -- вещи мировых боссов
+				look.mask = masked -- именная маска Tolm
+				if masked and not maskAsked then
+					maskAsked = true
+					task.spawn(Props.mask) -- модель приедет, и ключ rigs поменяется сам
+				end
+				-- эволюционировал: на модели героя его маска. На скин игрока её не надеваем
+				if hero.evolve and p:GetAttribute("Evo") and p:GetAttribute("Costume") then
+					look.loot = look.loot or {}
+					table.insert(look.loot, hero.evolve.item)
+				end
 				r = { hero = key, look = look, rig = Rig.new(look, Heroes.Elements[hero.element], p:GetAttribute("Costume") and hero.size or 1) }
 				rigs[p] = r
 				r.rig.human, r.rig.mine = true, p == player
@@ -530,7 +588,13 @@ local function stepPlayers(dt, cam)
 					r.rig:show("down", math.max(1, downs[p.UserId] - os.clock()))
 				end
 				if p == player then
+					Fx.Forms.first(hero)
+				end
+				if p == player and (not hero.evolve or p:GetAttribute("Evo")) then
 					Fx.Scene.prepare(hero)
+					if hero.skills[1].kind == "toll" then
+						Fx.Toll.warm()
+					end
 				end
 				if not p:GetAttribute("Costume") then
 					r.rig:setBare()
@@ -557,8 +621,26 @@ local function stepPlayers(dt, cam)
 			end
 			if p == player then
 				-- в модели великана камера смотрит выше, иначе видно только спину
-				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1), 0)
-				if hum.CameraOffset ~= up then
+				-- Morthul ростом с дом: чем ближе к нему, тем выше и дальше камера, иначе пасть с лучом за верхом экрана
+				local want = 0
+				if dungeon and dungeon.wb and dungeon.def and dungeon.def.id == "colossus" then
+					for _, m in dungeon.mobs do
+						want = 1 - math.clamp((((m.pos - root.Position) * Vector3.new(1, 0, 1)).Magnitude - 30) / 70, 0, 1)
+					end
+					tall = tall or 0
+				end
+				if tall then
+					tall += (want - tall) * math.min(1, dt * 2.5)
+					local near = dungeon and 20 + 20 * tall or 0.5
+					if math.abs(player.CameraMinZoomDistance - near) > 0.2 then
+						player.CameraMinZoomDistance = near
+					end
+					if not dungeon and tall < 0.01 then
+						tall = nil
+					end
+				end
+				local up = Vector3.new(0, 2.6 * (r.rig.scale - 1) + 12 * (tall or 0), 0)
+				if (hum.CameraOffset - up).Magnitude > 0.02 then
 					hum.CameraOffset = up
 				end
 			end
@@ -634,7 +716,7 @@ local function say(part, text)
 	g.AlwaysOnTop = true -- иначе фразу закроет крыша таверны
 	local f = Instance.new("TextLabel")
 	f.Size, f.BackgroundColor3, f.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0.05
-	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.FredokaOne, true, true, Color3.fromRGB(30, 26, 44)
+	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.GothamBold, true, true, Color3.fromRGB(30, 26, 44)
 	f.Text = text
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, 14)
@@ -651,12 +733,16 @@ local function say(part, text)
 	end)
 end
 
+-- как одеты торговцы: 0 обычно, 1 страшно, но модели ещё едут, 2 страшно
+local function npcDress()
+	return Npcs.spooky(Scenery.world) and (Dread.ready() and 2 or 1) or 0
+end
 local function addNpc(key, part)
 	local npc = Npcs.ById[part:GetAttribute("Npc")]
 	if not npc or npcRigs[key] then
 		return
 	end
-	local r = { npc = npc, part = part, rig = Rig.new(npc.look, npc.colors, Npcs.SIZE) }
+	local r = { npc = npc, part = part, rig = Rig.new(Npcs.look(npc, Scenery.world), npc.colors, Npcs.SIZE), dress = npcDress() }
 	npcRigs[key] = r
 	local prompt = part:FindFirstChildOfClass("ProximityPrompt")
 	if prompt then
@@ -670,14 +756,15 @@ local function addNpc(key, part)
 				r.rig:castSkill()
 			end
 			Fx.sound("ui")
-			say(part, npc.lines[math.random(1, #npc.lines)])
+			local lines = Npcs.spooky(Scenery.world) and npc.dread or npc.lines
+			say(part, lines[math.random(1, #lines)])
 			Ui.openNpc(npc.panel, part)
 		end)
 	end
 	local g = Instance.new("BillboardGui")
 	g.Size, g.StudsOffsetWorldSpace, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), part.CFrame.LookVector * 9.5 + Vector3.new(0, 14.6, 0), 200, false
 	local t = Instance.new("TextLabel")
-	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
+	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.GothamBold, true
 	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
 	t.Parent = g
 	g.Parent = part
@@ -699,7 +786,8 @@ local function stepLights(cam)
 	for _, booth in booths and booths:GetChildren() or {} do
 		local bulbs = booth:FindFirstChild("Bulbs")
 		local list = bulbs and bulbs:GetChildren() or {}
-		if list[1] and (list[1].CFrame.Position - cam.CFrame.Position).Magnitude < 180 then
+		-- в мире 2 гирлянд нет: их спрятал Haunt
+		if list[1] and list[1]:GetAttribute("Haunt") == nil and (list[1].CFrame.Position - cam.CFrame.Position).Magnitude < 180 then
 			for _, b in list do
 				local i = tonumber(b.Name) or 0
 				b.Color = LIGHTS[(i + blinkTurn) % 4 + 1]
@@ -751,7 +839,7 @@ local function markSigns()
 			for i, text in { "YOUR ISLAND", "⬇" } do
 				local t = Instance.new("TextLabel")
 				t.Position, t.Size = UDim2.fromScale(0, i == 1 and 0 or 0.5), UDim2.fromScale(1, 0.5)
-				t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.FredokaOne, true
+				t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.GothamBold, true
 				t.TextColor3, t.TextStrokeTransparency, t.Text = Color3.fromRGB(90, 255, 120), 0, text
 				t.Parent = mark
 			end
@@ -788,6 +876,11 @@ local function stepNpcs(dt, cam)
 			r.rig:destroy()
 			npcRigs[key] = nil
 		else
+			if r.dress ~= npcDress() then -- игрок в другом мире: торговцы там одеты по-другому
+				r.dress = npcDress()
+				r.rig:destroy()
+				r.rig = Rig.new(Npcs.look(r.npc, Scenery.world), r.npc.colors, Npcs.SIZE)
+			end
 			local show = (part.CFrame.Position - cam.CFrame.Position).Magnitude < 160
 			r.rig.model.Parent = show and rigFolder or nil
 			if show then
@@ -810,7 +903,8 @@ end
 -- Данж
 -- матрос из команды Morrow
 local MATE = { beast = "mate", mesh = "MateMesh" }
-local FoeList, Boss = require(Shared.Foes).List, require(Shared.Foes).Boss
+local Foes = require(Shared.Foes)
+local FoeList, Boss = Foes.List, Foes.Boss
 -- запасное тело, пока сетки нет, лежит в самой модели. elite: видны накидка и эполеты
 local function mobLook(kind, elite)
 	return { beast = kind, mesh = FoeList[kind].mesh, elite = elite }
@@ -844,10 +938,11 @@ end
 
 local function addMob(info)
 	local hero = dungeon.hero
-	local boss = info.kind == "boss" or info.kind == "morrow"
+	local lord = Fx.Bosses[info.kind] -- мировой босс
+	local boss = info.kind == "boss" or lord ~= nil
 	local look
-	if info.kind == "morrow" then
-		look = { beast = "morrow", mesh = "MorrowMesh" }
+	if lord then
+		look = { beast = info.kind, mesh = Rig.Beasts[info.kind] }
 	elseif info.kind == "mate" then
 		look = MATE
 	else
@@ -865,7 +960,7 @@ local function addMob(info)
 	if boss then
 		dungeon.boss = m
 		local here = dungeon
-		local function fight()
+		local function fight(seen) -- seen: имя он уже видел крупно, второй раз не пишем поверх полосок
 			if dungeon == here and here.boss == m then
 				local W = Balance.WB
 				if here.wb then
@@ -874,27 +969,31 @@ local function addMob(info)
 					Ui.bossLook(hero.id, nil, here.bossColor, here.easy and Boss.easyPhases or Boss.phases)
 				end
 				Ui.bossBar(here.bossName, m.hp, m.max, here.barColor)
-				Ui.toast("BOSS: " .. here.bossName, here.bossColor)
+				if not seen then
+					Ui.toast("BOSS: " .. here.bossName, here.bossColor)
+				end
 			end
 		end
 		if waited then
 			-- появление: камера, имя, SKIP. Герой игрока в это время стоит, полоса босса придёт в конце
+			local watched = false
 			stage.play(m, info.intro or 1, { hero.id:upper(), hero.title:upper() }, function(skipped)
 				Ui.hide(false)
 				Dash.free()
 				if skipped then
 					C2S:FireServer("bossSkip")
 				end
-				fight()
+				fight(watched and not skipped)
 			end)
+			watched = Fx.Intro.active
 			if Fx.Intro.active then
 				Ui.hide(true)
 				Dash.stop()
 				Dash.hold(info.intro or 1)
 			end
-		elseif info.kind == "morrow" then
+		elseif lord then
 			-- выход с камерой, полоса босса придёт в конце
-			sceneOn(Fx.Crimson.enter(m, info.intro, function()
+			sceneOn(lord.enter(m, info.intro, function()
 				sceneOver()
 				fight()
 			end), info.intro)
@@ -939,8 +1038,9 @@ local function dropMob(id, boom)
 			Fx.burst({ { a = m.pos + Vector3.new(0, 2 * m.scale, 0), r = 4 * math.min(m.scale, 3) } }, dungeon.colors, "smash")
 		end
 		if boom then
-			if m.kind == "morrow" then
-				sceneOn(Fx.Crimson.fallen(m, sceneOver), Fx.Crimson.FallLen)
+			local lord = Fx.Bosses[m.kind]
+			if lord then
+				sceneOn(lord.fallen(m, sceneOver), lord.FallLen)
 			end
 			-- своя смерть: ещё немного видно, но в бою его уже нет
 			local left = m.rig:die()
@@ -1003,7 +1103,7 @@ local function stepMobs(dt)
 			if held then
 				-- King's Will: замер, за игроком не поворачивается
 			elseif m.lock and os.clock() < m.lock.till then
-				m.face = m.face:Lerp(m.lock.face, 1 - math.exp(-dt * 16)) -- уже прицелился: за игроком не поворачивается
+				m.face = m.face:Lerp(m.lock.face, 1 - math.exp(-dt * (m.kind == "colossus" and 5 or 16))) -- уже прицелился: за игроком не поворачивается
 			elseif foe and foe.turn then
 				-- щитоносец разворачивается медленно, как на сервере: его щит можно обойти
 				local u = m.face.Unit
@@ -1012,7 +1112,9 @@ local function stepMobs(dt)
 					m.face = CFrame.Angles(0, math.clamp(math.atan2(u:Cross(d.Unit).Y, u:Dot(d.Unit)), -turn, turn), 0) * u
 				end
 			elseif d.Magnitude > 0.5 then
-				local f = m.face:Lerp(d.Unit, 1 - math.exp(-dt * 9))
+				-- великан разворачивается медленно, переступая
+				local f = m.face:Lerp(d.Unit, 1 - math.exp(-dt * (m.kind == "colossus" and 2.2 or 9)))
+				m.rig.eye = m.kind == "colossus" and root.Position or nil -- провожает игрока головой
 				m.face = f.Magnitude > 0.01 and f or d.Unit
 			end
 		end
@@ -1048,7 +1150,9 @@ local function clearDungeon()
 		end
 		downs = {}
 		Ui.fallen(nil)
-		Fx.Crimson.stop()
+		for _, b in Fx.Bosses do
+			b.stop()
+		end
 		Fx.Fort.mood(nil)
 		Ui.dungeon(false)
 		Fx.Curses.clear()
@@ -1090,6 +1194,10 @@ function on.rolled(id)
 	Ui.playRoll(id)
 	rolling = false
 end
+-- первый раз в новом мире: подарили героя этого мира
+function on.recruit(id)
+	task.delay(0.6, Ui.recruit, id)
+end
 function on.note(text, color)
 	Ui.toast(text, color)
 	if color == "good" and text:sub(1, 7) == "Bought " then
@@ -1126,6 +1234,9 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		if not Shapes.Walks[kind] and not Balance.SceneSafe[kind] then
 			Dash.hold(busy)
 		end
+		if Dash.hovering() then
+			Dash.hover(delay + 0.12)
+		end
 		lockUntil = math.max(lockUntil, os.clock() + busy)
 		Dash.start(kind, shapes)
 	end
@@ -1155,12 +1266,39 @@ function on.fx(userId, shapes, element, kind, delay, heroId, i)
 		Fx.burst(shapes, colors, kind, heroId, "s" .. i, mine, Fx.Scene.active and mine)
 	end)
 end
-function on.broke(userId, list, coins)
+-- пробуждение сработало: герой красный, его скиллы другие. time 0: сила ушла
+function on.fury(userId, time)
+	local p = Players:GetPlayerByUserId(userId)
+	if not p then
+		return
+	end
+	if p == player then
+		furyTill = os.clock() + time
+		if time > 0 then
+			for i, sk in Heroes.ById[state.equipped].skills do
+				if not sk.awake then
+					cds[i] = 0
+				end
+			end
+		end
+		Ui.fury(time)
+	end
+	Fx.Rage.fury(userId, time, function()
+		return rigs[p] and rigs[p].rig
+	end, function()
+		return rigs[p] and rigs[p].skin and p.Character
+	end)
+end
+function on.broke(userId, list, coins, total)
 	local cam = workspace.CurrentCamera
-	local per = math.clamp(math.floor(40 / #list), 1, 6)
+	local who = Players:GetPlayerByUserId(userId)
+	local from = who and rootOf(who)
+	local world = userId == player.UserId and state and state.world
+	Fx.Crumble.burst(list, from and from.CFrame.Position or list[1][1], total or #list, function(pos)
+		return world and Worlds.layerAt(world, math.max(0, math.floor((Config.SurfaceY - pos.Y) / Config.Cell))).mat or Enum.Material.Slate
+	end)
 	for _, b in list do
 		if (b[1] - cam.CFrame.Position).Magnitude < 140 then
-			Fx.chunks(b[1], b[2], per, 22)
 			Fx.Wills.impact(userId, b[1]) -- под Iron Will и после King's Will удар бьёт волной и рвёт изнутри
 			if b[3] then
 				Fx.chunks(b[1], Worlds.Ores[b[3]].color, 3, 26, Enum.Material.Neon, 0.6)
@@ -1186,12 +1324,28 @@ function on.broke(userId, list, coins)
 		end
 	end
 end
+-- кусок руды остался без опоры и упал на дно ямы
+function on.sink(from, to, color)
+	if (from - workspace.CurrentCamera.CFrame.Position).Magnitude < 140 then
+		Fx.Crumble.sink(from, to, color)
+	end
+end
 -- пассивка именной реликвии: у кого угодно видно эффект, свой значок обновляется отдельно
 function on.charm(userId, ev, a)
 	local who = Players:GetPlayerByUserId(userId)
 	local root = who and rootOf(who)
 	if root and not Fx.Scene.active then
 		Fx.Charms.play(ev, a, root)
+	end
+	if ev == "awake" and who and rigs[who] and rigs[who].rig.wakeMask then
+		rigs[who].rig:wakeMask(a)
+	end
+end
+-- по Tolm ударили, пока он в стойке
+function on.parry(userId)
+	local who = Players:GetPlayerByUserId(userId)
+	if who and rigs[who] and not Fx.Scene.active then
+		Fx.Toll.guarded(rigs[who].rig)
 	end
 end
 function on.charmHud(ev, n)
@@ -1222,7 +1376,7 @@ function on.dStart(info)
 		dungeon.stage = Fx.Intro.hall(hero, colors, function()
 			for _, a in workspace.Arenas:GetChildren() do
 				local core = a:FindFirstChild("Prison") and a.Prison:FindFirstChild("Core")
-				if core and (core.CFrame.Position - center).Magnitude < 80 then
+				if core and (core.CFrame.Position - center - Foes.Cell).Magnitude < 20 then
 					return a
 				end
 			end
@@ -1244,7 +1398,7 @@ function on.dStart(info)
 	Ui.dungeonHp(info.hp, info.hp, true)
 	if info.wb then
 		Ui.dungeonWave({ text = "WORLD BOSS" })
-		Fx.Crimson.begin(dungeon) -- краски и небо дальше ведёт он
+		Fx.Bosses[dungeon.def.id].begin(dungeon) -- краски и небо дальше ведёт он
 	end
 	showTarget(nil)
 end
@@ -1389,19 +1543,20 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 		Fx.Wills.unsee()
 		Ui.foresee(nil)
 	end
-	if m.kind == "morrow" then
-		Fx.Crimson.warn(kind, shapes, delay, o)
+	local lord = Fx.Bosses[m.kind]
+	if lord then
+		lord.warn(kind, shapes, delay, o)
 	else
 		m.zone = Fx.warn(shapes, delay)
 	end
 	if name ~= "" then
 		Fx.text(m.pos + Vector3.new(0, 6.4 * m.scale, 0), name .. "!", Heroes.Elements[element][2], 32)
 	end
-	if m.kind == "morrow" then
+	if lord then
 		if name ~= "" then
 			Fx.sound("warn")
 		end
-		return Fx.Crimson.cast(m, kind, shapes, delay, o)
+		return lord.cast(m, kind, shapes, delay, o)
 	end
 	if #shapes == 0 then
 		return m.rig:castSkill()
@@ -1423,7 +1578,8 @@ function on.dCast(id, shapes, element, kind, name, delay, turn, o)
 		end
 	end)
 end
-function on.dEnd(win, id, kind, n, extra)
+-- got: выпавшие вещи для эволюции, их показываем после героя
+function on.dEnd(win, id, kind, n, extra, got)
 	if win then
 		local sub = kind == "new" and "New hero unlocked!" or kind == "star" and "Duplicate! Star " .. tostring(n) .. ": power +" .. math.floor(Balance.StarPower * 100 + 0.5) .. "%" or "Max stars! You got " .. fmt(n) .. " coins"
 		if extra then
@@ -1433,7 +1589,9 @@ function on.dEnd(win, id, kind, n, extra)
 			rigs[player].rig:show("win")
 		end
 		task.wait(1.6)
-		Ui.reveal(id, "HERO FREED!", sub, "AWESOME")
+		Ui.reveal(id, "HERO FREED!", sub, "AWESOME", got and #got > 0 and function()
+			Ui.treasure(got)
+		end or nil)
 	else
 		Ui.toast("Defeated! Level up and try again", "bad")
 	end
@@ -1464,8 +1622,8 @@ function on.will(who, id, info)
 			m.gone, m.fly, m.lock = true, nil, nil -- начатый удар не дорисовываем
 			Fx.unwarn(m.zone)
 			m.held = os.clock() + info.stun
-			if m.kind == "morrow" then
-				Fx.Crimson.halt(m, info.stun)
+			if Fx.Bosses[m.kind] then
+				Fx.Bosses[m.kind].halt(m, info.stun)
 			elseif m.boss then
 				m.rig:show("dizzy", info.stun)
 			end
@@ -1508,6 +1666,13 @@ function on.foresee(info)
 end
 function on.willCd(id, cd, time)
 	Ui.willCd(id, cd, time)
+end
+-- осколок потрачен: герой пробуждён
+function on.awaken(id)
+	Ui.awakened(id)
+end
+function on.evolved(id)
+	Ui.evolve(id)
 end
 -- выпали сокровища
 function on.loot(list)
@@ -1580,7 +1745,7 @@ function on.wbPhase(phase, rage, silent)
 	dungeon.rage = rage
 	local def = dungeon.def
 	-- название фазы на экране, рёв и цвета рисует модуль босса
-	Fx.Crimson.phase(phase, rage, silent)
+	Fx.Bosses[def.id].phase(phase, rage, silent)
 	local text = rage and def.rageText or def.phases[phase]
 	Ui.dungeonWave({ text = text })
 	if dungeon.boss then
@@ -1590,10 +1755,17 @@ function on.wbPhase(phase, rage, silent)
 		Ui.toast(text, dungeon.bossColor)
 	end
 end
+-- кулак Morthul вбил кого-то в песок: видят все
+function on.wbBuried(who, t)
+	local get, rigOf = getters(who)
+	Fx.Colossus.buried(get, rigOf, t, who == player.UserId)
+end
 -- команда жива: король под куполом
 function on.wbShield(on_)
 	Ui.bossShield(on_)
-	Fx.Crimson.shield(on_)
+	if dungeon and dungeon.wb then
+		Fx.Bosses[dungeon.def.id].shield(on_)
+	end
 	if on_ then
 		Ui.toast("Defeat his crew to break the shield!", "bad")
 	end
@@ -1645,9 +1817,9 @@ local function checkGate(root)
 		return Ui.showGate(nil)
 	end
 	local k = near:GetAttribute("k")
-	local y = math.floor(k / (Config.Grid * Config.Grid))
+	local y = near:GetAttribute("deep") or math.floor(k / (Config.Grid * Config.Grid))
 	local e = state.heroes[state.equipped]
-	Ui.showGate(near, { rarity = near:GetAttribute("rarity"), power = Balance.power(state.equipped, e), need = Balance.recommendedFor(state.world, y, near:GetAttribute("rank")) }, function(what)
+	Ui.showGate(near, { rarity = near:GetAttribute("rarity"), power = Balance.power(state.equipped, e, state.world), need = Balance.recommendedFor(state.world, y, near:GetAttribute("rank")) }, function(what)
 		if what == "enter" then
 			send("gate", k)
 		elseif what == "skip" then
@@ -1692,6 +1864,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Fx.Ores.step(dt, cam.CFrame.Position)
 	Scenery.step(dt, cam)
 	Fx.Fort.step(dt, cam)
+	Fx.Wasteland.step(dt, cam)
 	Ui.step(dt)
 	local shake = Fx.step(move)
 	-- солнце, тени, дымка и яркость экрана: по глубине и по тому, как ярко сейчас бьют
@@ -1720,7 +1893,7 @@ RunService.RenderStepped:Connect(function(dt)
 	Aim.show(aimAt, dungeon and dungeon.colors[2] or Color3.new(1, 1, 1), rigFolder)
 	flow(root)
 	for i = 1, #cds do
-		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i])
+		Ui.setCooldown(i, (cds[i] - os.clock()) / cdLen[i], cds[i] - os.clock())
 	end
 	if holding or auto then
 		hit(nil, holding and not Ui.hitButton)

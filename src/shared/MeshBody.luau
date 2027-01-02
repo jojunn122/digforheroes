@@ -14,6 +14,7 @@ return function(Rig, tools)
 	local M = Enum.Material
 	local Shared = script.Parent
 	local MeshKit = require(Shared.MeshKit)
+	local Gate = require(Shared.MeshGate)
 	local Heroes = require(Shared.Heroes)
 
 	local FINISH = { matte = M.SmoothPlastic, metal = M.Metal, edge = M.Metal, scar = M.SmoothPlastic, eye = M.SmoothPlastic, gem = M.Neon }
@@ -92,7 +93,7 @@ return function(Rig, tools)
 			c.at = home
 			c.wind = toward(c.wind, math.min(1.6, wind), 8, dt)
 			c.air = toward(c.air, math.min(1.3, c.v.Magnitude / (24 * s) + c.wind * 0.9), 4, dt)
-			c.ph += dt * (1.9 + 6.5 * c.air)
+			c.ph += dt * (1.9 + 6.5 * c.air) * (self.heavy or 1)
 		end
 		local push = of:VectorToObjectSpace(Vector3.new(0, -1, 0) - c.v * (0.046 / s)) + Vector3.new(0, 0.3, 0.95) * c.wind
 		-- летит вниз: полы раскрываются назад, а не встают свечкой
@@ -113,7 +114,7 @@ return function(Rig, tools)
 			local d = of:VectorToObjectSpace(c.d[k])
 			local p0, r0 = math.atan2(d.Z, math.max(0.02, -d.Y)), math.asin(math.clamp(d.X, -1, 1))
 			if dt > 0 then
-				local w = (f.arm and 12 or 13) - 6 * u
+				local w = ((f.arm and 12 or 13) - 6 * u) * (self.heavy or 1) -- heavy: великан, ткань у него тяжёлая и качается медленно
 				local steps = math.ceil(dt * 90)
 				local h = dt / steps
 				for _ = 1, steps do
@@ -252,21 +253,27 @@ return function(Rig, tools)
 		MeshKit.load(name, require(Shared[name]))
 	end
 	-- мобы (Beast.luau)
-	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", morrow = "MorrowMesh", mate = "MateMesh" }
-	-- модели всех героев собираем по одной, чтобы игра не замирала
-	task.spawn(function()
-		for _, h in Heroes.List do
-			if h.look.mesh then
-				Rig.loadMesh(h.look.mesh)
-			end
+	Rig.Beasts = { gunner = "GunnerMesh", rifle = "RifleMesh", saber = "SaberMesh", bulwark = "BulwarkMesh", surgeon = "SurgeonMesh", morrow = "MorrowMesh", mate = "MateMesh",
+		grinner = "GrinnerMesh", jackal = "JackalMesh", maw = "MawMesh", longarm = "LongarmMesh", weeper = "WeeperMesh",
+		colossus = "ColossusMesh" }
+	-- модели всех героев, мобов и торговцев. Кто раньше, решает очередь (MeshGate): герой игрока, торговцы, остальные герои, потом мобы
+	local function fetch(list, rank)
+		Gate.hurry(list, rank)
+		for _, name in list do
+			task.spawn(Rig.loadMesh, name)
 		end
-		for _, name in Rig.Beasts do
-			Rig.loadMesh(name)
-		end
-		for _, n in require(Shared.Npcs).All do
-			if n.look.mesh then
-				Rig.loadMesh(n.look.mesh)
-			end
-		end
-	end)
+	end
+	local heroes, npcs, foes = {}, {}, {}
+	for _, h in Heroes.List do
+		table.insert(heroes, h.look.mesh)
+	end
+	for _, n in require(Shared.Npcs).All do
+		table.insert(npcs, n.look.mesh)
+	end
+	for _, name in Rig.Beasts do
+		table.insert(foes, name)
+	end
+	fetch(npcs, 3)
+	fetch(heroes, 4)
+	fetch(foes, 6)
 end

@@ -8,7 +8,7 @@ local Balance = require(Shared.Balance)
 
 local Passives = {}
 local rng = Random.new()
--- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil
+-- o.strike(player, s, shapes, dmg, o): удар по земле, мобам или боссу, смотря где игрок. o.stand: не ломать пол под этой точкой, o.stun: на сколько секунд замирают мобы, o.floor: удар лежит на земле, в шахте он упал вместе с ней. o.tell, o.hud: см. выше. o.fight(s): список мобов или nil. o.heal(player, s, доля): вылечить
 local o
 function Passives.setup(hooks)
 	o = hooks
@@ -95,12 +95,36 @@ function Passives.hit(player, s, id, e, dmg)
 				o.strike(player, s, shapes, dmg * 2)
 			end
 		end
+	elseif id == "Tolm" then
+		return dmg * Passives.mask(player, s, id, v, 1)
 	elseif id == "Rukko" and now < c.at then
 		return dmg * (1 + v / 100), function(at)
 			o.tell(player, "burn", at)
 		end
 	end
 	return dmg
+end
+
+-- TOLM, маска. Каждый удар кормит её (рука 1, скилл 3). Наелась: просыпается на time секунд, весь урон сильнее, а каждый удар в бою лечит.
+-- Пока не спит, не ест: накормить снова можно, когда уснула. Возвращает, во сколько раз сильнее удар
+Passives.Mask = { full = 10, time = 8, heal = 0.03 }
+function Passives.mask(player, s, id, v, food)
+	local c, now, K = state(s, id), os.clock(), Passives.Mask
+	if now < c.at then
+		if o.fight(s) then
+			o.heal(player, s, K.heal)
+		end
+		return 1 + v / 100
+	end
+	c.n = math.min(K.full, c.n + food)
+	if c.n < K.full then
+		o.hud(player, "hunger", c.n)
+		return 1
+	end
+	c.n, c.at = 0, now + K.time
+	o.hud(player, "awake", K.time)
+	o.tell(player, "awake", K.time)
+	return 1 + v / 100
 end
 
 -- разгон Tazo действует и на скиллы
@@ -112,6 +136,8 @@ function Passives.flow(s, id, v)
 	return 1 + math.min(v, c.n * 4) / 100
 end
 
+-- KORRAG: за сколько секунд без скиллов удар набирает полный вес
+Passives.Weight = 6
 -- применил скилл i. Возвращает, во сколько раз он сильнее. wind: через сколько секунд скилл ударит
 function Passives.skill(player, s, id, e, i, wind)
 	s.busyAt = os.clock()
@@ -122,6 +148,25 @@ function Passives.skill(player, s, id, e, i, wind)
 	local c, now = state(s, id), os.clock()
 	if id == "Tazo" then
 		return Passives.flow(s, id, v)
+	elseif id == "Tolm" then
+		return Passives.mask(player, s, id, v, 3)
+	elseif id == "Neva" then
+		-- каждый третий скилл промёрз насквозь: бьёт сильнее
+		c.n = c.n % 3 + 1
+		o.hud(player, "chill", c.n)
+		if c.n == 3 then
+			o.tell(player, "frozen")
+			return 1 + v / 100
+		end
+	elseif id == "Korrag" then
+		-- чем дольше не бил скиллами, тем тяжелее следующий: полный вес через Weight секунд. Первый скилл сразу полный
+		local k = math.clamp((now - c.at) / Passives.Weight, 0, 1)
+		c.at = now
+		o.hud(player, "weight", { Passives.Weight, v })
+		if k >= 0.5 then
+			o.tell(player, "weight", k)
+		end
+		return 1 + v / 100 * k
 	elseif id == "Rukko" then
 		c.at = now + wind + 4
 		o.hud(player, "hot", wind + 4)
@@ -260,7 +305,7 @@ function Passives.tick(player, s, id, e, at)
 	end
 	c.at = now + 1
 	o.tell(player, "heat", at)
-	o.strike(player, s, { { a = at, r = o.fight(s) and 14 or Config.Cell + 1 } }, Balance.power(id, e) * v / 100, { stand = at })
+	o.strike(player, s, { { a = at, r = o.fight(s) and 14 or Config.Cell + 1 } }, Balance.power(id, e, s.mine.world) * v / 100, { stand = at })
 end
 
 return Passives

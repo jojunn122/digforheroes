@@ -175,81 +175,134 @@ function Ore.diamond(b, c)
 end
 
 -- МИР 2 -----------------------------------------------------------------------
--- гребешок: рёбра веером из одной точки
+-- череп: где, размер, цвет глаз. Кости мира 2 держатся на нём
+local function skull(b, cf, k, eye, bone)
+	local c, dark = bone or hex("F1EDE0"), hex("10131D")
+	b.put("ball", V3(1, 1, 1) * 1.7 * k, cf * CF(0, 0.25 * k, 0), c)
+	b.put("box", V3(0.95, 0.75, 0.9) * k, cf * CF(0, -0.62 * k, 0.32 * k), c:Lerp(BLACK, 0.06))
+	for _, s in { -1, 1 } do
+		b.put("box", V3(0.56, 0.4, 0.3) * k, cf * CF(s * 0.38 * k, 0.12 * k, 0.72 * k) * ANG(0, 0, s * 0.35), dark)
+		b.put("ball", V3(1, 1, 1) * 0.24 * k, cf * CF(s * 0.36 * k, 0.1 * k, 0.86 * k), eye, M.Neon)
+	end
+	for i = -1, 1 do
+		b.put("box", V3(0.1, 0.42, 0.1) * k, cf * CF(i * 0.24 * k, -0.78 * k, 0.76 * k), dark)
+	end
+end
+-- рог из трёх сужающихся кусков. cf: основание, +Y куда растёт, bend: куда гнётся
+local function horn(b, cf, k, bend, color)
+	for i = 0, 2 do
+		local w, l = (0.52 - i * 0.13) * k, 0.72 * k
+		if i == 2 then
+			spike(b, cf, w * 0.5, l * 1.25, w * 0.8, color:Lerp(WHITE, 0.3), M.SmoothPlastic)
+		else
+			b.put("box", V3(w, l * 1.1, w), cf * CF(0, l / 2, 0), color:Lerp(BLACK, 0.07 * i))
+		end
+		cf = cf * CF(0, l * 0.95, 0) * ANG(0, 0, bend)
+	end
+end
+
+-- осколок маски: рогатая личина кричит, из глазниц бьёт красный свет, полголовы отколото
 function Ore.shell(b, c)
-	local pink = hex("FF8F80")
-	local function fan(x, y, k, n, turn)
-		local cf = CF(x, y, 0) * ANG(0, 0, turn)
-		local function put(shape, size, at, color)
-			table.insert(b.out, { shape = shape, size = size * k, cf = cf * CF(at.Position * k) * at.Rotation, color = color, mat = M.SmoothPlastic, tr = 0 })
-		end
-		-- тело раковины: выпуклый круг, по краю бусины рёбер
-		put("cyl", V3(0.7, 3.5, 3.5), CF(0, 1.75, 0.3) * ANG(0, PI / 2, 0), c)
-		for i = 0, n - 1 do
-			local a = (i / (n - 1) - 0.5) * 2.35
-			local len = 3.5 * math.cos(a)
-			local at = CF(0, 0.1, 0.62) * ANG(0, 0, -a) * ANG(-0.05, 0, 0)
-			put("box", V3(0.3, len, 0.34), at * CF(0, len / 2, 0), i % 2 == 0 and pink or pink:Lerp(WHITE, 0.45))
-			put("ball", V3(0.72, 0.72, 0.72), at * CF(0, len, -0.1), i % 2 == 0 and pink or c)
-		end
-		put("box", V3(1.7, 0.7, 0.75), CF(0, 0.05, 0.4), pink:Lerp(BLACK, 0.12))
-		put("ball", V3(0.75, 0.75, 0.75), CF(0, 0.2, 0.75), c)
+	local dark, old, red = hex("10131D"), hex("C9C3B2"), hex("FF2E4D")
+	b.disc(-0.15, 0.45, 0.4, 3.3, 0.75, c, M.SmoothPlastic, -0.08, 0.1)
+	b.box(-0.35, -1.05, 0.42, 2.1, 1.7, 0.66, c:Lerp(BLACK, 0.05), M.SmoothPlastic, 0, 0, 0.05)
+	for _, s in { -1, 1 } do
+		b.box(s * 0.78 - 0.15, 0.4, 0.76, 1.2, 0.62, 0.24, dark, M.SmoothPlastic, 0, 0, s * 0.42)
+		b.box(s * 0.74 - 0.15, 0.36, 0.86, 0.72, 0.22, 0.2, red, M.Neon, 0, 0, s * 0.42)
+		b.box(s * 0.8 - 0.15, 0.82, 0.8, 1.5, 0.32, 0.46, c, M.SmoothPlastic, 0, 0, s * 0.42)
 	end
-	fan(-0.35, -1.85, 1, 7, 0.12)
-	fan(1.95, -2.2, 0.36, 5, -0.4)
+	b.box(-0.35, -1.05, 0.72, 1.45, 0.95, 0.24, dark)
+	for i = 0, 3 do -- зубы сверху и снизу
+		spike(b, CF(-0.92 + i * 0.38, -0.62, 0.86) * ANG(0, 0, PI), 0.15, i % 3 == 0 and 0.72 or 0.42, 0.24, WHITE, M.SmoothPlastic)
+		spike(b, CF(-0.92 + i * 0.38, -1.56, 0.86), 0.14, 0.34, 0.22, old, M.SmoothPlastic)
+	end
+	horn(b, CF(-1.3, 1.45, 0.4) * ANG(0, 0, 0.75), 1, -0.5, old)
+	horn(b, CF(1.0, 1.65, 0.4) * ANG(0, 0, -0.6), 0.8, 0.45, old)
+	b.box(1.6, -0.95, 0.35, 0.95, 1.2, 0.5, c:Lerp(BLACK, 0.08), M.SmoothPlastic, 0.2, -0.3, 0.6)
+	b.box(0.45, 1.35, 0.82, 0.12, 0.85, 0.12, red, M.Neon, 0, 0, 0.5)
+	b.box(0.72, 0.85, 0.84, 0.1, 0.5, 0.12, red, M.Neon, 0, 0, -0.4)
 end
 
--- раковина открыта, внутри жемчуг
+-- лунный кварц: костяная рука сжимает светящийся кристалл
 function Ore.pearl(b, c)
-	local out, inn = hex("6E6A7C"), hex("F7D9E6")
-	b.ball(0, -0.15, 1.3, 1.7, c, M.SmoothPlastic)
-	b.disc(0, 0.75, 0.35, 4.1, 0.5, out, M.Slate, 0.28, 0)
-	b.disc(0, 0.7, 0.62, 3.6, 0.2, inn, M.SmoothPlastic, 0.28, 0)
-	b.disc(0, -1.5, 0.95, 4, 0.55, out:Lerp(BLACK, 0.12), M.Slate, -1.05, 0)
-	b.disc(0, -1.28, 1.08, 3.5, 0.24, inn, M.SmoothPlastic, -1.05, 0)
-	b.ball(-0.35, 0.2, 1.9, 0.42, WHITE, M.Neon)
-	b.ball(1.25, -0.85, 1.35, 0.75, c)
-	b.ball(-1.3, -0.8, 1.3, 0.62, c)
-	for i = -2, 2 do
-		b.box(i * 0.75, 2.05 - math.abs(i) * 0.32, 0.1, 0.5, 1.2, 0.5, out:Lerp(WHITE, 0.12), M.Slate, 0.28, 0, -i * 0.3)
-	end
-end
-
--- длинные прозрачные призмы одним пучком
-function Ore.aqua(b, c)
-	b.gem(0, -0.6, 1.15, 3.1, 0.05, 0.62, c, M.Glass, 0.12)
-	b.gem(-1.2, -0.75, 0.9, 2.4, -0.38, 0.55, c:Lerp(hex("1BA8C9"), 0.45), M.Glass, 0.1)
-	b.gem(1.25, -0.6, 0.92, 2.6, 0.4, 0.5, c:Lerp(hex("1BA8C9"), 0.3), M.Glass, 0.1)
-	b.gem(0.45, 0.9, 0.75, 2.2, 0.2, 0.95, c:Lerp(WHITE, 0.25), M.Neon, 0.1)
-	b.gem(-0.7, -1.7, 0.6, 1.5, -0.3, -0.2, c, M.Neon, 0.1)
-	b.gem(1.4, -1.75, 0.55, 1.3, 0.45, -0.25, c:Lerp(hex("1BA8C9"), 0.45), M.Glass, 0.1)
-	b.bed(5, 2.1, 1)
-end
-
--- морской ёж из синих игл
-function Ore.seacrystal(b, c)
-	b.ball(0, 0, 0.35, 1.9, c:Lerp(WHITE, 0.45), M.Neon)
-	for i = 0, 8 do
-		local ring = i < 5 and 1 or 0.5
-		local a = i * (i < 5 and PI * 2 / 5 or PI / 2) + (i < 5 and 0.3 or 0.9)
-		b.gem(math.cos(a) * 0.35, math.sin(a) * 0.35, i < 5 and 0.62 or 0.5, i < 5 and 2.4 or 2.5, math.cos(a) * 1.15 * ring, math.sin(a) * 1.15 * ring, i % 2 == 0 and c or c:Lerp(hex("1B2F9E"), 0.45), M.Glass, 0.05)
-	end
-	b.gem(0, 0, 0.6, 2.7, 0, 0, c:Lerp(WHITE, 0.3), M.Neon)
-end
-
--- гранёный камень бездны, его держат чёрные когти
-function Ore.abyss(b, c)
-	local claw = hex("3A2C5C")
-	for i, s in { { 2.1, c:Lerp(BLACK, 0.35), M.Glass, 0.15, 0 }, { 1.75, c, M.Neon, 0, 0.5 } } do
-		table.insert(b.out, { shape = "box", size = V3(s[1], s[1], s[1]), cf = CF(0, 0, 1) * ANG(0, 0, s[5]) * ANG(PI / 4, 0, 0) * ANG(0, 0.6155, 0), color = s[2], mat = s[3], tr = s[4] })
-	end
-	for k = 0, 3 do
-		local cf = CF(0, 0, 0) * ANG(0, 0, k * PI / 2 + PI / 4)
-		for i, s in { { 2.15, 0.15, 0.9, 1.3, 0.9 }, { 1.95, 1.05, 0.7, 1.2, 0.35 }, { 1.45, 1.75, 0.45, 0.95, -0.35 } } do
-			table.insert(b.out, { shape = "box", size = V3(s[3], s[3], s[4]), cf = cf * CF(s[1], 0, s[2]) * ANG(0, -s[5] + 0.35, 0), color = claw:Lerp(c, i * 0.09), mat = M.Slate, tr = 0 })
+	local bone = hex("EFEADB")
+	b.gem(0, 0.1, 1.5, 3, 0, 0.35, c:Lerp(WHITE, 0.35), M.Glass, 0.05, WHITE)
+	b.gem(-0.75, 0.9, 0.7, 2.3, -0.42, 0.6, c, M.Neon, 0.05, WHITE)
+	b.gem(0.8, 0.85, 0.72, 2.3, 0.42, 0.6, c:Lerp(hex("5E8FD0"), 0.35), M.Glass, 0.05, WHITE)
+	b.gem(0.15, 1.7, 0.55, 1.6, 0.1, 0.9, c:Lerp(WHITE, 0.4), M.Neon, 0.05, WHITE)
+	b.box(0, -1.75, 0.45, 1.9, 0.75, 0.7, bone, M.SmoothPlastic)
+	b.box(-0.35, -2.5, 0.35, 0.42, 1.0, 0.42, bone:Lerp(BLACK, 0.12), M.SmoothPlastic, 0, 0, 0.1)
+	b.box(0.35, -2.5, 0.35, 0.42, 1.0, 0.42, bone:Lerp(BLACK, 0.12), M.SmoothPlastic, 0, 0, -0.1)
+	for i, q in { { -1.55, 0.55 }, { -0.62, 0.16 }, { 0.32, -0.08 }, { 1.2, -0.38 } } do -- пальцы: три сустава, коготь
+		local cf = CF(q[1] * 0.62, -1.4, 0.8) * ANG(0.5, 0, q[2])
+		for j = 0, 1 do
+			b.put("box", V3(0.4 - j * 0.06, 0.95, 0.4), cf * CF(0, 0.46, 0), bone:Lerp(BLACK, 0.05 * ((i + j) % 2)))
+			b.put("ball", V3(0.5, 0.5, 0.5) * (1 - j * 0.12), cf * CF(0, 0.95, 0), bone)
+			cf = cf * CF(0, 0.95, 0) * ANG(-0.42, 0, -q[2] * 0.55)
 		end
+		spike(b, cf, 0.17, 0.85, 0.3, hex("2A3346"), M.SmoothPlastic)
 	end
-	b.ball(-0.5, 0.75, 2.05, 0.3, WHITE, M.Neon)
+end
+
+-- духовный кристалл: внутри заперта кричащая душа, вокруг языки холодного огня
+function Ore.aqua(b, c)
+	local deep, dark = hex("0B6E78"), hex("06262C")
+	b.box(0, 0.1, 0.8, 2.3, 2.3, 1.3, c:Lerp(deep, 0.45), M.Glass, 0, 0, PI / 4, 0.12)
+	for _, y in { -1, 1 } do
+		spike(b, CF(0, 0.1 + y * 0.95, 0.85) * ANG(0, 0, y < 0 and PI or 0), 0.92, 2.0, 1.1, c, M.Glass, 0.08)
+	end
+	b.ball(0, 0.35, 1.05, 1.5, c:Lerp(WHITE, 0.45), M.Neon)
+	b.box(0, -0.45, 1.15, 0.95, 0.95, 0.9, c:Lerp(WHITE, 0.3), M.Neon)
+	for _, s in { -1, 1 } do
+		b.box(s * 0.36, 0.48, 1.72, 0.36, 0.52, 0.2, dark, M.SmoothPlastic, 0, 0, s * 0.35)
+	end
+	b.box(0, -0.42, 1.62, 0.46, 0.85, 0.2, dark)
+	for i = 0, 7 do -- пламя кольцом
+		local a = i / 8 * PI * 2 + 0.39
+		local r = 1.75
+		spike(b, CF(math.cos(a) * r, 0.1 + math.sin(a) * r, 0.3) * ANG(0, 0, a - PI / 2 + 0.45), 0.36, i % 2 == 0 and 1.15 or 0.75, 0.4, i % 2 == 0 and c or c:Lerp(WHITE, 0.4), M.Neon)
+	end
+	b.bed(5, 2.2, 0.8)
+end
+
+-- голодное око: глаз в пасти. Сверху и снизу ряды клыков, зрачок щелью, от глаза идут жилы
+function Ore.seacrystal(b, c)
+	local bone, dark, flesh = hex("EFEADB"), hex("140810"), hex("5E1226")
+	b.disc(0, 0, 0.15, 4.3, 0.5, flesh, M.SmoothPlastic)
+	b.disc(0, 0, 0.3, 3.5, 0.5, dark, M.SmoothPlastic)
+	b.ball(0, 0, 0.8, 2.3, hex("FFE9E4"), M.SmoothPlastic)
+	b.disc(0, 0, 1.5, 1.45, 0.9, c, M.Neon)
+	b.box(0, 0, 1.95, 0.32, 1.25, 0.2, dark)
+	for i = 0, 2 do
+		local a = i / 3 * PI * 2 + 0.5
+		b.box(math.cos(a) * 0.92, math.sin(a) * 0.92, 1.38, 0.5, 0.09, 0.2, c:Lerp(BLACK, 0.2), M.SmoothPlastic, 0, 0, a)
+	end
+	for i = -3, 3 do -- клыки сходятся к глазу
+		local x = i * 0.52
+		local y = math.sqrt(math.max(0, 1.98 ^ 2 - x * x))
+		local long = i % 2 == 0 and 1.0 or 0.7
+		spike(b, CF(x, y, 1.05) * ANG(0.18, 0, PI - i * 0.1), 0.24, long, 0.4, i % 2 == 0 and WHITE or bone, M.SmoothPlastic)
+		spike(b, CF(x, -y, 1.05) * ANG(-0.18, 0, -i * 0.1), 0.24, long, 0.4, i % 2 == 0 and bone or WHITE, M.SmoothPlastic)
+	end
+	for _, s in { -1, 1 } do
+		spike(b, CF(s * 2.0, 0, 0.4) * ANG(0, 0, -s * PI / 2), 0.42, 0.9, 0.5, flesh:Lerp(BLACK, 0.2), M.SmoothPlastic)
+	end
+end
+
+-- чёрная луна: в серпе с шипами висит чёрный череп, глаза горят фиолетовым
+function Ore.abyss(b, c)
+	local night = hex("1A1430")
+	b.disc(-0.15, 0.1, 0.2, 4.2, 0.3, c:Lerp(BLACK, 0.55), M.Glass, 0, 0, 0.15)
+	skull(b, CF(0.35, -0.05, 1.1) * ANG(0, 0.12, 0), 1.3, c:Lerp(WHITE, 0.45), night:Lerp(WHITE, 0.2))
+	for i = 0, 8 do -- серп
+		local a = 0.75 + i / 8 * (PI * 2 - 1.5)
+		local w = 0.3 + 0.75 * math.sin(i / 8 * PI)
+		b.box(math.cos(a) * (2.15 - w / 2), math.sin(a) * (2.15 - w / 2), 0.55, w, 1.35, 0.6, i % 2 == 0 and c or c:Lerp(WHITE, 0.25), M.Neon, 0, 0, a)
+	end
+	for i = 0, 4 do
+		local a = 1.25 + i * 0.95
+		spike(b, CF(math.cos(a) * 2.05, math.sin(a) * 2.05, 0.45) * ANG(0, 0, a - PI / 2), 0.26, 0.85, 0.36, night:Lerp(c, 0.35), M.SmoothPlastic)
+	end
 end
 
 -- МИР 3 -----------------------------------------------------------------------
@@ -478,7 +531,9 @@ function Ore.godshard(b, c)
 	b.ring(0, 2.3, 0.7, 0.72, 10, 0.2, 0.22, lit, M.Neon, 0.75, 0)
 end
 
-local Relic, Gear = require(script.Parent.Regalia)(spike, heart)
+local Relic, Gear = require(script.Parent.Regalia)(spike, heart, skull, horn)
+local Ware, WareOrder = require(script.Parent.Wares)(spike, heart)
+Trinkets.Wares = WareOrder
 
 -- края модели спереди: левый, правый, нижний, верхний
 function Trinkets.bounds(list)
@@ -531,6 +586,18 @@ function Trinkets.relic(id)
 		cache[id] = b.out
 	end
 	return cache[id]
+end
+
+-- иконки интерфейса и товары торговца (Wares)
+function Trinkets.ware(id)
+	local key = "ware" .. id
+	if not cache[key] then
+		local b = brush(BLACK)
+		Ware[id](b)
+		fit(b.out)
+		cache[key] = b.out
+	end
+	return cache[key]
 end
 
 -- СОКРОВИЩА (Treasures). worn: { сустав -> детали } прямо по телу героя, их надевает Attire. treasure: то же иконкой, лицом к игроку

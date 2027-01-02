@@ -18,7 +18,7 @@ local B, T, Heroes = E.req(S.Balance), E.req(S.Treasures), E.req(S.Heroes)
 local boss
 local WB = E.req(Srv.WorldBoss)
 local new0 = WB.new
-WB.new = function(...) boss = new0(...); return boss end
+WB.new = function(hooks, def) local b = new0(hooks, def); if b.def.id == "morrow" then boss = b end; return b end
 local PL = game:GetService("Players")
 
 E.saved = {
@@ -89,14 +89,14 @@ if MODE == "solo" then
 	check("all finds are closed", Ui.busy == false)
 	-- ОКНО
 	Ui.toggle("loot"); run(0.3)
-	local need = { "TREASURES", "Iron Will", "Seer's Will", "King's Will", "Crimson Crown", "Black Saber" }
+	local need = { "World Bosses drop them. Wear them for real power", "Iron Will", "Seer's Will", "King's Will", "Crimson Crown", "Black Saber" }
 	local all = true
 	for _, n in need do all = all and shown(find(n)) end
 	check("window shows every will and thing", all)
 	-- вещи Coral Colossus, которого убрали: в старом сохранении отметки остались, игра их не замечает
 	p.loot.coral, p.worn.coral = true, true
 	C2S:FireServer("treasure", "coral", true); C2S:FireServer("treasure", "crown", false); run(0.4)
-	check("a thing can be taken off, things of the removed boss are ignored", not p.worn.crown and me:GetAttribute("Loot") == T.outfit(p) and not T.outfit(p):find("coral") and find("👑 TREASURES  6 / 6") ~= nil)
+	check("a thing can be taken off, things of the removed boss are ignored", not p.worn.crown and me:GetAttribute("Loot") == T.outfit(p) and not T.outfit(p):find("coral") and find("TREASURES  6 / 6") ~= nil)
 	p.loot.coral, p.worn.coral = nil, nil
 	Ui.toggle("heroes"); run(0.3); Ui.toggle(nil); run(0.3)
 	-- БОНУСЫ
@@ -361,19 +361,20 @@ else
 	log = {}
 	boss:hurtMob(me, boss.boss, 1e12); run(1)
 	local got = saw("loot")
-	check("win: sure drop gives all six", got and #got.a == 6 and p.loot.crown and p.loot.iron and p.worn.crown)
+	check("win: sure drop gives all six", got and #got.a >= 6 and p.loot.crown and p.loot.iron and p.worn.crown)
 	check("win: the fallen one gets his reward and stands up", q.loot.saber == true and (boss.players[mate] == nil or not boss.players[mate].down))
 	B.WB.Drop = drop0
 	run(B.WB.Out + 10)
 	check("home again, find is shown after the scene", me:GetAttribute("InBoss") ~= true and Ui.busy == true and find("NEW TREASURE!") ~= nil)
 	-- шанс: тысяча побед
-	local n, tries = 0, 4000
+	local n, masks, tries = 0, 0, 4000
 	for _ = 1, tries do
 		p.loot, p.worn = {}, {}
 		boss.hooks.reward(me, 0.5, 1, true, B.WBById.morrow, true)
-		for _ in p.loot do n += 1 end
+		for id in p.loot do if T.ById[id].evo then masks += 1 else n += 1 end end
 	end
 	check(string.format("drop chance is 5%% each: %.2f%%", n / tries / 6 * 100), math.abs(n / tries / 6 - drop0) < 0.006)
+	check(string.format("evolution mask is 10%%: %.2f%%", masks / tries * 100), math.abs(masks / tries - B.EvoDrop) < 0.015)
 	p.loot, p.worn = {}, {}
 	boss.hooks.reward(me, 0.01, 1, true, B.WBById.morrow, false)
 	check("who came for one hit gets coins only", next(p.loot) == nil)

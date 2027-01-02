@@ -1536,7 +1536,7 @@ return function(Fx, part)
 	end
 
 	---------------------------------------------------------------------------
-	local NAME = { iron = { "IRON WILL", WHITE }, seer = { "SEER'S WILL", MINT }, king = { "KING'S WILL", TEAR } }
+	local NAME = { iron = { "IRON WILL", WHITE }, seer = { "SEER'S WILL", MINT }, king = { "KING'S WILL", TEAR }, wake = { "AWAKENED", hex("CDB8FF") } }
 	-- id: UserId, kind: какая воля, info: от сервера, get: корень игрока, rigOf: его Rig, mobs: мобы боя, mine: это я
 	function Will.play(id, kind, info, get, rigOf, mobs, mine)
 		local root = get()
@@ -1545,7 +1545,7 @@ return function(Fx, part)
 			return
 		end
 		local rig = rigOf()
-		if rig and not rig:show(kind) then
+		if rig and not rig:show(kind == "wake" and "king" or kind) then
 			rig:castSkill()
 		end
 		Fx.text(root.CFrame.Position + V3(0, 5.4, 0), NAME[kind][1], kind == "iron" and Will.color(id):Lerp(WHITE, 0.35) or NAME[kind][2], 32)
@@ -1553,6 +1553,8 @@ return function(Fx, part)
 			iron(id, begin(id, "iron"), info, get, rigOf, mine)
 		elseif kind == "seer" then
 			seer(begin(id, "seer"), info, Balance.Wills.seer.n, get, rigOf, mobs, mine)
+		elseif kind == "wake" then
+			Fx.Awaken.play(begin(id, "wake"), info, get, rigOf, mine)
 		else
 			local e = begin(id, "king")
 			king(id, e, info, get, rigOf, mobs, mine)

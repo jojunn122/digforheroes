@@ -81,15 +81,20 @@ Props.ring = ring
 
 -------------------------------------------------------------------------------
 -- МОДЕЛИ. Порядок файлов это порядок загрузки: сначала то, что рядом с игроком
-local FILES = { "MapHallMesh", "MapRoofMesh", "MapKrakenMesh", "MapStallMesh", "MapShopMesh", "MapInkMesh", "MapPalmMesh", "MapCampMesh", "MapLootMesh", "MapTownMesh", "MapShipMesh", "MapSkyMesh", "MapSkiesMesh", "MapIsleMesh", "MapIslesMesh", "MapLandMesh", "MapWildMesh" }
+local FILES = { "MapHallMesh", "MapRoofMesh", "MapKrakenMesh", "MapStallMesh", "MapShopMesh", "MapInkMesh", "MapPalmMesh", "MapCampMesh", "MapLootMesh", "MapTownMesh", "MapShipMesh", "MapSkyMesh", "MapSkiesMesh", "MapIsleMesh", "MapIslesMesh", "MapLandMesh", "MapHuecoMesh", "MapPalaceMesh", "MapWildMesh" }
+-- порт мира 2 (client/Haunt): в других мирах не грузим
+Props.CRYPT = { "MapDreadMesh", "MapMawMesh", "MapCryptMesh", "MapFaneMesh", "MapCrownMesh", "MapLordMesh", "MapCultMesh", "MapMaskMesh" }
 -- обо что в модели можно удариться: невидимые бруски { размер, место } при k = 1. Сами модели проходимые
 local HARD = {
 	palm1 = { { V(1.5, 11, 1.5), CF(0.5, 4.5, 0) * A(0, 0, -0.16) } },
-	kelp1 = { { V(1.2, 8, 1.2), CF(0, 3.4, 0) } },
-	kelp2 = { { V(1.2, 8, 1.2), CF(0, 3.4, 0) } },
-	coral1 = { { V(1.8, 6, 1.8), CF(0, 2.6, 0) } },
-	coral2 = { { V(3, 5, 3), CF(0, 2, 0) } },
-	clam1 = { { V(7, 2, 5), CF(0, 0.8, -0.2) } },
+	bare1 = { { V(1.5, 5, 1.5), CF(0.4, 2, 0.2) } },
+	bare2 = { { V(1.5, 5, 1.5), CF(-0.4, 2, -0.2) } },
+	bare3 = { { V(1.5, 5, 1.5), CF(0.4, 2, 0.2) } },
+	barelow = { { V(1.5, 5, 1.5), CF(0.4, 2, 0.2) } },
+	whitegate1 = { { V(3, 9, 8.6), CF(-4.2, 4, 0) }, { V(3, 9, 8.6), CF(4.2, 4, 0) }, { V(12.4, 3.2, 9.2), CF(0, 9.2, 0) }, { V(5.6, 8, 0.6), CF(0, 4, 2.6) }, { V(8.6, 0.8, 3.4), CF(0, -0.05, -5.6) } },
+	ruin1 = { { V(3.6, 13, 3.6), CF(-4.4, 6, 1.6) }, { V(3.6, 8, 3.6), CF(3.8, 3.6, 2.4) }, { V(3.4, 4, 3.4), CF(0.4, 1.8, 4.6) }, { V(4, 2, 3.4), CF(1.4, 1, -2.6) }, { V(2.8, 1.8, 2.8), CF(-3.4, 0.8, -3.8) } },
+	ribs1 = { { V(1.2, 8, 16), CF(-4.1, 3, 0) }, { V(1.2, 8, 16), CF(4.1, 3, 0) } },
+	bonemask1 = { { V(9.6, 11, 5.4), CF(0, 5, -0.8) } },
 	crystal1 = { { V(2.6, 9, 2.6), CF(0, 4, 0) } },
 	obelisk1 = { { V(4.6, 2, 4.6), CF(0, 0.6, 0) }, { V(2.8, 12, 2.8), CF(0, 6.6, 0) } },
 	shards1 = { { V(4, 5, 4), CF(0, 2, 0) } },
@@ -136,15 +141,29 @@ local function fetch(list)
 		end
 	end
 end
--- модели карты. Зовёт клиент, один раз. wild: сначала растения миров 2-5. После неё Props.ready = true, даже если Mesh API
--- выключен и моделей нет
-function Props.load(wild)
+-- модели карты. Зовёт клиент, один раз. first: какие файлы нужны этому миру раньше остальных. После неё Props.ready = true,
+-- даже если Mesh API выключен и моделей нет
+function Props.load(first)
 	local list = table.clone(FILES)
-	if wild then
-		table.insert(list, 1, table.remove(list))
+	for i, name in first or {} do
+		table.insert(list, i, table.remove(list, table.find(list, name)))
 	end
 	fetch(list)
 	Props.ready = true
+end
+-- маска Tolm: её надевают на героя в любом мире. Main зовёт один раз, когда она кому-то понадобилась
+function Props.mask()
+	fetch({ "TolmMaskMesh" })
+end
+-- вход в данж под землёй (client/Gates). Вернёт true, если собрался
+function Props.shrine()
+	fetch({ "MapShrineMesh" })
+	return Props.models.shrineframe ~= nil
+end
+-- модели страшного порта. Вернёт true, если собрались
+function Props.crypt()
+	fetch(Props.CRYPT)
+	return Props.models.fane1 ~= nil
 end
 -- модели крепости мирового босса: они нужны позже остальных. Вернёт true, если собрались
 function Props.fort()
@@ -596,55 +615,88 @@ function Props.stack(f, cf, r, h, colors, rng, mat, n)
 end
 
 -------------------------------------------------------------------------------
--- Мир 2: водоросли и кораллы
+-- Мир 2: белая пустыня
 
-function Props.kelp(f, cf, k, rng)
-	if Props.models.kelp1 then
-		return Props.put(f, "kelp" .. rng:NextInteger(1, 2), cf * A(0, rng:NextNumber(0, TAU), 0), k)
+-- голое дерево. few: на телефоне и чужих островах веток меньше
+function Props.bare(f, cf, k, rng, few)
+	cf *= A(0, rng:NextNumber(0, TAU), 0)
+	if Props.models.bare1 then
+		return Props.put(f, few and "barelow" or "bare" .. rng:NextInteger(1, 3), cf, k)
 	end
-	local turn, n = rng:NextNumber(0, 6), 6
-	local a = cf.Position
-	for j = 1, n do
-		local b = (cf * CF(sin(j * 0.9 + turn) * 1.3 * k, j * 3 * k, cos(j * 0.7 + turn) * 1.1 * k)).Position
-		rod(f, a, b, (0.9 - j * 0.08) * k, j % 2 == 0 and "2FBF6B" or "1F8F5C", M.Grass, j < 3 and SOLID or nil)
+	local top = cf * CF(0.8 * k, 5 * k, 0)
+	rod(f, (cf * CF(0, -0.5 * k, 0)).Position, top.Position, 1.2 * k, "B9CDE0", M.Wood, SOLID)
+	for i = 0, few and 2 or 3 do
+		local mid = top * A(0, i * 1.7, 0) * CF(0, 2.6 * k, -2.4 * k)
+		rod(f, top.Position, mid.Position, 0.6 * k, "CBDCEB", M.Wood, SHADOW)
+		for _, s in few and {} or { -1, 1 } do
+			rod(f, mid.Position, (mid * CF(s * 1.2 * k, 2.4 * k, -0.6 * k)).Position, 0.28 * k, "DCE8F3", M.Wood)
+		end
+	end
+end
+
+function Props.twig(f, cf, k, rng)
+	if Props.models.twig1 then
+		return Props.put(f, "twig1", cf * A(0, rng:NextNumber(0, TAU), 0), k, { shadow = false })
+	end
+	for i = 0, 2 do
+		local at = cf * A(0, i * 2.1, 0)
+		rod(f, at.Position, (at * CF(0, 1.7 * k, -1.1 * k)).Position, 0.16 * k, "B9CDE0", M.Wood)
+	end
+end
+
+-- белые ворота-куб: смотрят в -Z
+function Props.whitegate(f, cf, k)
+	if Props.models.whitegate1 then
+		return Props.put(f, "whitegate1", cf, k)
+	end
+	for _, s in { -1, 1 } do
+		add(f, V(3, 8.4, 8.6) * k, cf * CF(s * 4.2 * k, 3.6 * k, 0), "E6EEF6", M.SmoothPlastic, SOLID)
+	end
+	add(f, V(12.4, 3.2, 9.2) * k, cf * CF(0, 9.2 * k, 0), "D3DEEA", M.SmoothPlastic, SOLID)
+	add(f, V(5.6, 8.2, 0.6) * k, cf * CF(0, 3.6 * k, 2.6 * k), "101A28", M.SmoothPlastic, SOLID)
+end
+
+-- развалины белого зала
+function Props.ruin(f, cf, k)
+	if Props.models.ruin1 then
+		return Props.put(f, "ruin1", cf, k)
+	end
+	for _, q in { { -4.4, 1.6, 12.5 }, { 3.8, 2.4, 7.2 }, { 0.4, 4.6, 3.6 } } do
+		add(f, V(3.9, 1.3, 3.9) * k, cf * CF(q[1] * k, 0.2 * k, q[2] * k), "D3DEEA", M.Marble, SOLID)
+		disc(f, cf * CF(q[1] * k, q[3] * k, q[2] * k), 1.28 * k, q[3] * k, "E6EEF6", M.Marble, SOLID)
+	end
+	add(f, V(9.6, 1.6, 2.8) * k, cf * CF(-1.6 * k, 13.3 * k, 1.9 * k), "D3DEEA", M.Marble, SHADOW)
+end
+
+-- рёбра древнего зверя
+function Props.ribs(f, cf, k)
+	if Props.models.ribs1 then
+		return Props.put(f, "ribs1", cf, k)
+	end
+	for i = 0, 3 do
 		for _, s in { -1, 1 } do
-			add(f, V(3.2, 0.25, 1.3) * k, CF(b) * A(0, j * 1.3 + turn, rad(s * 28)) * CF(s * 1.7 * k, 0, 0), s > 0 and "4ADB84" or "2AA864", M.Grass, SHADOW)
+			local z = (i * 4 - 6) * k
+			local foot = (cf * CF(s * 4.4 * k, -0.6 * k, z)).Position
+			local side = (cf * CF(s * 4.2 * k, 4.6 * k, z)).Position
+			local top = (cf * CF(0, 8 * k, z)).Position
+			rod(f, foot, side, 0.8 * k, "F1EDE0", M.SmoothPlastic, SOLID)
+			rod(f, side, top, 0.6 * k, "E2DED2", M.SmoothPlastic, SHADOW)
 		end
-		a = b
 	end
-	add(f, Vector3.one * 1.5 * k, CF(a) * CF(0, 0.6 * k, 0), "D7FF6B", M.Neon, { shape = BALL })
+	add(f, V(1, 1, 16) * k, cf * CF(0, 8.2 * k, 0), "E2DED2", M.SmoothPlastic, SHADOW)
 end
 
-function Props.coral(f, cf, k, rng, color)
-	color = color or "FF6F91"
-	if Props.models.coral1 then
-		return Props.put(f, "coral" .. rng:NextInteger(1, 2), cf * A(0, rng:NextNumber(0, TAU), 0), k, { color = color })
+-- огромная костяная маска, наполовину в песке
+function Props.bonemask(f, cf, k)
+	if Props.models.bonemask1 then
+		return Props.put(f, "bonemask1", cf, k)
 	end
-	local function grow(at, len, w, left)
-		add(f, V(w, len, w), at * CF(0, len / 2, 0), shade(color, 0.8 + left * 0.1), M.Limestone, left == 2 and SOLID or SHADOW)
-		if left == 0 then
-			add(f, Vector3.one * w * 1.5, at * CF(0, len, 0), shade(color, 1.25), M.SmoothPlastic, { shape = BALL })
-			return
-		end
-		for i = 0, left == 2 and 2 or 1 do
-			grow(at * CF(0, len * 0.9, 0) * A(0, i * (left == 2 and 2.1 or 3.1) + rng:NextNumber(0, 1), 0) * A(rng:NextNumber(0.45, 0.75), 0, 0), len * 0.68, w * 0.72, left - 1)
-		end
+	add(f, V(9.4, 9.4, 9.4) * k, cf * CF(0, 6 * k, 1.4 * k), "F4F1E8", M.SmoothPlastic, { shape = BALL, solid = true })
+	add(f, V(6.4, 5, 5) * k, cf * CF(0, 1.6 * k, -0.6 * k), "E6E3DA", M.SmoothPlastic, SOLID)
+	for _, s in { -1, 1 } do
+		add(f, V(2.6, 1.3, 1.6) * k, cf * CF(s * 2.1 * k, 5.9 * k, -2.8 * k) * A(0, 0, s * 0.3), "0C121C")
+		add(f, V(0.6, 2, 0.6) * k, cf * CF(s * 2 * k, 1 * k, -3.2 * k), "FBF8EE")
 	end
-	grow(cf * CF(0, -0.5, 0), 4 * k, 1.5 * k, 2)
-end
-
--- раковина с жемчужиной
-function Props.clam(f, cf, k)
-	local solid = Props.models.clam1 ~= nil
-	if solid then
-		Props.put(f, "clam1", cf, k, { color = "EBC2F6" })
-	end
-	for i = solid and 9 or -2, 2 do
-		for _, up in { 0, 1 } do
-			add(f, V(1.6, 0.6, 4.6 - math.abs(i) * 0.7) * k, cf * CF(0, 0.7 * k, 1.6 * k) * A(rad(up * 48 - 6), rad(i * 17), 0) * CF(0, 0, -2 * k), i % 2 == 0 and "C98BD8" or "E3B0EE", M.SmoothPlastic, up == 0 and SOLID or SHADOW)
-		end
-	end
-	add(f, Vector3.one * 1.9 * k, cf * CF(0, 1.9 * k, -1 * k), "D9C4EA", M.Neon, { shape = BALL })
 end
 
 -------------------------------------------------------------------------------
@@ -821,29 +873,38 @@ local KITS = {
 			return crown, top
 		end
 	end,
-	kelp = function(f, fine, s, i, rng, slot)
-		if s.pier then
-			Props.pier(f, fine, s.cf, 1)
-		elseif s.big then
-			if (slot + s.big) % 2 == 0 then
-				Props.clam(f, s.cf, 2.1)
-				Props.coral(fine, s.cf * CF(6.5, 0, 2), 1, rng, "FF6F91")
-				Props.kelp(fine, s.cf * CF(-6.5, 0, 3), 1, rng)
+	dunes = function(f, fine, s, i, rng, slot, few)
+		if s.pier then -- вместо причала белые ворота: смотрят на шахту
+			Props.whitegate(f, s.cf * CF(0, 0, 1) * A(0, pi, 0), 0.8)
+			Props.twig(fine, s.cf * CF(7.4, 0, 0), 1, rng)
+		elseif s.big then -- на острове есть всё четыре: маска, развалины, рёбра и большое дерево
+			local what = (slot + s.big) % 4
+			if what == 0 then
+				Props.bonemask(f, s.cf, 1.05)
+				Props.twig(fine, s.cf * CF(7.4, 0, -1), 1.1, rng)
+			elseif what == 1 then
+				Props.ruin(f, s.cf, 0.95)
+			elseif what == 2 then
+				Props.ribs(f, s.cf * A(0, 0.5, 0), 0.95)
+				Props.twig(fine, s.cf * CF(-7, 0, -3), 0.9, rng)
 			else
-				Props.cliff(f, s.cf, 1.05, rng, "B5648A", "3FB68B", M.Limestone)
-				Props.coral(fine, s.cf * CF(-7, 0, -4), 0.9, rng, "FFA24D")
+				Props.bare(f, s.cf, 1.75, rng, few)
+				Props.crystal(fine, s.cf * CF(5, 0, -4.4), 0.42, rng, "CFE9FF", "8FCBFF")
+			end
+			if not few then
+				Props.rocks(fine, s.cf * CF(-7.4, 0, 2.4), 0.7, rng, "A9BACB")
 			end
 		elseif s.mid then
-			Props.kelp(f, s.cf, rng:NextNumber(1, 1.5), rng)
-			Props.coral(f, s.cf * CF(3.4, 0, -1.6), rng:NextNumber(0.8, 1.1), rng, i % 2 == 0 and "FF8AD0" or "FFA24D")
-			Props.kelp(fine, s.cf * CF(-3.6, 0, 1.4), rng:NextNumber(0.6, 0.9), rng)
+			Props.bare(f, s.cf, rng:NextNumber(0.95, 1.35), rng, few)
+			Props.rocks(fine, s.cf * CF(3.6, 0, -1.4), 0.55, rng, "B7C6D6")
+			Props.twig(fine, s.cf * CF(-3.4, 0, 1.2), 0.9, rng)
 		elseif i % 3 == 0 then
-			Props.coral(f, s.cf, rng:NextNumber(0.9, 1.3), rng, i % 2 == 0 and "FF6F91" or "FFA24D")
+			Props.crystal(f, s.cf, rng:NextNumber(0.4, 0.6), rng, "CFE9FF", "8FCBFF")
 		elseif i % 3 == 1 then
-			Props.kelp(f, s.cf, rng:NextNumber(0.8, 1.2), rng)
+			Props.bare(f, s.cf, rng:NextNumber(0.6, 0.85), rng, few)
 		else
-			Props.rocks(f, s.cf, 0.7, rng, "3E8F96")
-			Props.coral(fine, s.cf * CF(2.6, 0, 0), 0.6, rng, "B07BFF")
+			Props.rocks(f, s.cf, rng:NextNumber(0.6, 0.9), rng, "A9BACB")
+			Props.twig(fine, s.cf * CF(2.8, 0, 0), 1, rng)
 		end
 	end,
 	rocks = function(f, fine, s, i, rng, slot)

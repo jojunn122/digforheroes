@@ -5,10 +5,16 @@ local luau = require("@lune/luau")
 local E = { now = 0, errors = {}, log = {} }
 local Inst, V3 = roblox.Instance, roblox.Vector3
 local RCF = roblox.CFrame
-local CF = { new = RCF.new, Angles = RCF.Angles, fromAxisAngle = RCF.fromAxisAngle, lookAt = function(a, b, up)
+local CF = { new = RCF.new, identity = RCF.new(0, 0, 0), Angles = RCF.Angles, fromAxisAngle = RCF.fromAxisAngle, lookAt = function(a, b, up)
 	local f = (b - a).Unit; local r = f:Cross(up or V3.yAxis).Unit; local u = r:Cross(f)
 	return RCF.new(a.X, a.Y, a.Z, r.X, u.X, -f.X, r.Y, u.Y, -f.Y, r.Z, u.Z, -f.Z)
 end, fromMatrix = function(a, x, y, z)
+	-- зеркальный поворот: имитация его терпит, а в Studio деталь встаёт как попало (роза ветров, 2027-01-02)
+	if z and x:Cross(y):Dot(z) < 0 then
+		local at = debug.info(2, "s") .. ":" .. debug.info(2, "l")
+		E.mirror = E.mirror or {}
+		if not E.mirror[at] then E.mirror[at] = true; print("ERR mirrored CFrame.fromMatrix " .. at) end
+	end
 	z = z or x:Cross(y).Unit
 	return RCF.new(a.X, a.Y, a.Z, x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z)
 end }
@@ -59,8 +65,8 @@ end
 E.sig = sig
 local function implSig(class, name) roblox.implementProperty(class, name, function(i) return sig(i, name) end) end
 for class, names in {
-	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped", "Stepped" },
-	UserInputService = { "InputBegan", "InputChanged", "InputEnded", "TouchTapInWorld" }, TextBox = { "FocusLost" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" },
+	Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" }, RunService = { "Heartbeat", "RenderStepped", "Stepped", "PreRender" },
+	UserInputService = { "InputBegan", "InputChanged", "InputEnded", "TouchTapInWorld" }, TextBox = { "FocusLost" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
 	ProximityPrompt = { "Triggered", "PromptShown", "PromptHidden" }, ProximityPromptService = { "PromptShown", "PromptHidden", "PromptTriggered" },
@@ -212,7 +218,7 @@ roblox.implementMethod("MarketplaceService", "PromptGamePassPurchase", function(
 roblox.implementMethod("DataModel", "BindToClose", function(_, f) E.onClose = f end)
 roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
 roblox.implementMethod("GuiService", "GetGuiInset", function() return roblox.Vector2.new(0, 36) end)
-roblox.implementMethod("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(640, 400) end)
+roblox.implementMethod("UserInputService", "GetMouseLocation", function() return E.mouse or roblox.Vector2.new(640, 400) end)
 roblox.implementMethod("UserInputService", "GetLastInputType", function() return E.touch and roblox.Enum.UserInputType.Touch or roblox.Enum.UserInputType.MouseMovement end)
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
@@ -252,7 +258,7 @@ local function stepTweens()
 end
 E.stepTweens = stepTweens
 -- E.cursor: точка в мире, на которую бот навёл мышь (nil: середина экрана, то есть сам герой)
-roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) return { Origin = c.CFrame.Position, Direction = E.cursor and (E.cursor - c.CFrame.Position).Unit or c.CFrame.LookVector } end)
+roblox.implementMethod("Camera", "ViewportPointToRay", function(c, x, y) if E.pixel then return E.pixel(c, x, y) end; return { Origin = c.CFrame.Position, Direction = E.cursor and (E.cursor - c.CFrame.Position).Unit or c.CFrame.LookVector } end)
 roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 	assert(#parts == #cfs, "BulkMoveTo size mismatch")
 	if E.skipRigs then return end
@@ -262,6 +268,10 @@ end)
 -- E.noMesh (NOMESH=1): как в игре, где Mesh API выключен
 E.noMesh = require("@lune/process").env.NOMESH ~= nil
 E.meshes, E.meshLive = {}, 0
+-- МЕСТО ДЛЯ СЕТОК, как у игрока в Studio: 8 пустых EditableMesh, девятая выходит nil. Копия постоянного размера стоит по числу точек и граней.
+-- E.meshUsed, E.meshPeak: сколько занято и сколько было самое большее. NOFIXED=1: копии не выходят (худший случай)
+E.meshRoom, E.meshUsed, E.meshPeak, E.meshNil = 8, 0, 0, 0
+local function room(d) E.meshUsed += d; E.meshPeak = math.max(E.meshPeak, E.meshUsed) end
 local EM = {}
 EM.__index = EM
 local function need(ok, why) if not ok then error("EditableMesh: " .. why, 3) end end
@@ -283,23 +293,73 @@ function EM:SetPosition(i, p)
 	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or {}
 	self.v[i] = p; self.moved[i] = p ~= self.v0[i] or nil; self.ver = (self.ver or 0) + 1
 end
-function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1 end
+-- пачками (BatchAdd и остальные): номера нормалей начинаются с миллиона, цветов с двух, граней с четырёх, чтобы вид был понятен по номеру
+function EM:BatchAdd(kind, list, alpha)
+	need(not self.dead, "destroyed")
+	local out = table.create(#list)
+	if kind == "Face" then
+		need(#self.f + #list <= 20000, "too many triangles")
+		for i, f in list do need(#f == 3 and f[1] ~= f[2] and f[2] ~= f[3] and f[1] ~= f[3] and self.v[f[1]] and self.v[f[2]] and self.v[f[3]], "bad face"); table.insert(self.f, f); out[i] = 4e6 + #self.f end
+		return out
+	end
+	local t = kind == "Vertex" and self.v or kind == "Normal" and self.n or kind == "Color" and self.c or error("bad kind")
+	local base = kind == "Vertex" and 0 or kind == "Normal" and 1e6 or 2e6
+	need(kind ~= "Vertex" or #t + #list <= 60000, "too many vertices"); need(kind ~= "Color" or alpha and #alpha == #list, "no alphas")
+	for i, q in list do
+		need(typeof(q) == (kind == "Color" and "Color3" or "Vector3") and (kind == "Color" or q == q), "bad value")
+		need(kind ~= "Normal" or math.abs(q.Magnitude - 1) < 0.02, "bad normal"); table.insert(t, q); out[i] = base + #t
+	end
+	return out
+end
+function EM:BatchSetFaceAttributes(ids, list)
+	need(#ids == #list, "length")
+	local color = list[1][1] >= 2e6
+	for i, id in ids do local f, q = self.f[id - 4e6], list[i]; need(f and #q == 3, "bad face"); if color then f.c = { q[1] - 2e6, q[2] - 2e6, q[3] - 2e6 } else f.n = { q[1] - 1e6, q[2] - 1e6, q[3] - 1e6 } end end
+end
+function EM:BatchSetValues(ids, list)
+	need(not self.dead, "destroyed"); need(#ids == #list, "length")
+	self.v0 = self.v0 or table.clone(self.v); self.moved = self.moved or { true }; self.batch = true
+	for i, id in ids do local q = list[i]; need(id < 1e6 and q == q, "bad position"); self.v[id] = q end
+	self.ver = (self.ver or 0) + 1
+end
+function EM:Destroy() need(not self.dead, "destroyed twice"); self.dead = true; E.meshLive -= 1; room(-(self.cost or 1)) end
+function EM:GetVertices() local out = {}; for i in self.v do out[i] = i end; return out end
+function EM:GetPosition(i) need(self.v[i], "bad vertex id"); return self.v[i] end
+-- OWNMESH=1: сетки ведёт сам запускающий (awakening/tools/film.luau)
+if not require("@lune/process").env.OWNMESH then
+roblox.implementMethod("HttpService", "JSONDecode", function(_, s) return require("@lune/serde").decode("json", s) end)
+roblox.implementMethod("ParticleEmitter", "Clear", function(e) if E.clear then E.clear(e) end end)
+implProp("BasePart", "LocalTransparencyModifier", 0)
 roblox.implementMethod("AssetService", "CreateEditableMesh", function()
 	if E.noMesh then error("Mesh APIs are not enabled") end
-	E.meshLive += 1
+	if E.meshUsed + 1 > E.meshRoom + 1e-6 then E.meshNil += 1; return nil end
+	E.meshLive += 1; room(1)
 	return setmetatable({ v = {}, n = {}, c = {}, f = {} }, EM)
 end)
-roblox.implementMethod("AssetService", "CreateDataModelContentAsync", function(_, c) return "Success", { mesh = c.mesh } end)
+roblox.implementMethod("AssetService", "CreateEditableMeshAsync", function(_, c, o)
+	need(c.mesh and not c.mesh.dead and o.FixedSize, "no source")
+	if require("@lune/process").env.NOFIXED then error("not available") end
+	local m = c.mesh
+	local cost = math.max(#m.v / 60000, #m.f / 20000)
+	if E.meshUsed + cost > E.meshRoom then return nil end
+	E.meshLive += 1; room(cost)
+	local function two(t) local r = {}; for i, q in t do r[i] = type(q) == "table" and table.clone(q) or q end; return r end
+	return setmetatable({ v = table.clone(m.v), n = table.clone(m.n), c = table.clone(m.c), f = two(m.f), cost = cost, auto = m.auto }, EM)
+end)
+roblox.implementMethod("AssetService", "CreateDataModelContentAsync", function(_, c) if E.meshSlow then T.wait(0.02) end; return "Success", { mesh = c.mesh } end)
 roblox.implementMethod("AssetService", "CreateMeshPartAsync", function(_, c, o)
 	need(c.mesh and not c.mesh.dead and #c.mesh.f > 0, "empty content")
 	need(o.CollisionFidelity and o.RenderFidelity, "no fidelity")
+	c.mesh.v0, c.mesh.moved = nil, nil -- отсчёт движения точек: с этого мига
 	local lo, hi = c.mesh.v[1], c.mesh.v[1]
 	for _, p in c.mesh.v do lo, hi = lo:Min(p), hi:Max(p) end
 	table.insert(E.meshes, { m = c.mesh, size = hi - lo, mid = (lo + hi) / 2 })
 	local p = Inst.new("MeshPart"); p.Size = hi - lo; p:SetAttribute("Mesh", #E.meshes)
 	return p
 end)
+end
 roblox.implementMethod("WorldRoot", "Raycast", function(_, o, d, rp)
+	if E.ray then return E.ray(o, d, 0) end -- свои лучи у отдельных сцен (azure/tools/sim.luau)
 	-- "всё, кроме": так эффекты ищут пол, считаем, что он в 5 стадах ниже
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude and d.Y > 0 and not (rp.RespectCanCollide and math.abs(d.X) + math.abs(d.Z) > 0.05) then return nil end
 	if rp.FilterType == roblox.Enum.RaycastFilterType.Exclude then
@@ -395,7 +455,7 @@ function E.load(path)
 	end
 	env.buffer, env.Content = buffer, { fromObject = function(m) return { mesh = m } end }
 	-- в этой версии Lune такого перечисления может не быть
-	env.Enum = setmetatable({ CreateContentResult = { Success = "Success" } }, { __index = roblox.Enum })
+	env.Enum = setmetatable({ CreateContentResult = { Success = "Success" }, MeshAttribute = { Vertex = "Vertex", Normal = "Normal", Color = "Color", UV = "UV", Face = "Face" } }, { __index = roblox.Enum })
 	E.env = env; E.req = req
 	local uis = game:GetService("UserInputService"); uis.TouchEnabled = E.touch or false; uis.MouseEnabled = not E.touch
 	game:GetService("Workspace").CurrentCamera.ViewportSize = E.view or roblox.Vector2.new(1280, 720)
@@ -404,7 +464,7 @@ end
 
 function E.join()
 	local P = E.game:GetService("Players")
-	local p = Inst.new("Player"); p.Name = "Tester"; p.UserId = 123; pcall(function() p.DisplayName = "Tester" end)
+	local p = Inst.new("Player"); p.Name = "Tester"; p.UserId = 123; p.CameraMinZoomDistance, p.CameraMaxZoomDistance = 0.5, 128; pcall(function() p.DisplayName = "Tester" end)
 	Inst.new("PlayerGui").Parent = p
 	p.Parent = P; P.LocalPlayer = p; E.player = p
 	sig(P, "PlayerAdded"):Fire(p)
@@ -426,7 +486,9 @@ function E.step(dt)
 		local pos = root.CFrame.Position
 		if pos.Y < 1300 and pl then
 			local h = ws:Raycast(pos, V3.new(0, -200, 0), { FilterDescendantsInstances = { pl.Blocks } })
-			local floor = h and h.Position.Y + 3 or pos.Y
+			-- E.deep: под ногами вырытая шахта, а блоки внизу сервер ещё прячет: падаем дальше, как в игре, пока не увидим дно
+			if h then E.deep = nil end
+			local floor = h and h.Position.Y + 3 or E.deep and -1e9 or pos.Y
 			root.CFrame = root.CFrame.Rotation + V3.new(pos.X, math.max(floor, pos.Y - 50 * dt), pos.Z)
 		end
 		if not E.camFixed then ws.CurrentCamera.CFrame = CF.lookAt(root.CFrame.Position + V3.new(0, 14, 12), root.CFrame.Position) end
@@ -437,5 +499,6 @@ function E.step(dt)
 	if E.skinMoves and ch then E.pullBody(ch) end
 	sig(RS, "Heartbeat"):Fire(dt)
 	sig(RS, "RenderStepped"):Fire(dt)
+	sig(RS, "PreRender"):Fire(dt)
 end
 return E

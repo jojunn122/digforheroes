@@ -135,7 +135,8 @@ static float lit(V w) { // какая доля солнца доходит до 
 static void shade(Part *p, V n, V dd, V ls, V wp, float *day, Lamp *A, int nl, float *pr, float *pg, float *pb, float *pa, float *pe) {
 	int mat = (int)p->mat % 10; float r = *pr, g = *pg, b = *pb, a = *pa, e = *pe;
 	float face = fabsf(dot(n, dd)) / len(dd);
-	if (mat == 1) { e = 1; }
+	static int flat = -1; if (flat < 0) flat = getenv("FLATNEON") != NULL; // FLATNEON=1: как если бы Roblox не показывал цвета вершин на Neon
+	if (mat == 1) { e = 1; if (flat) { r = p->cr; g = p->cg; b = p->cb; } }
 	else if (mat == 6) { r = p->cr; g = p->cg; b = p->cb; e = 0; } // подсветка Highlight: ровный цвет поверх рисунка сетки
 	else if (mat == 2) { a *= powf(1 - fminf(1, face), 2.2f) * 1.1f; e = 0.8f; }
 	else {

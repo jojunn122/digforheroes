@@ -68,7 +68,7 @@ return function(Fx, part, tween)
 		for i = 1, LOW and 5 or 12 do
 			local a = i * 2.4
 			local d = V(math.cos(a), 0.35 + 0.9 * (i % 3) / 2, math.sin(a))
-			Forms.puff(at + d * r * 0.2, d * r * rng:NextNumber(1.6, 3), r * rng:NextNumber(0.42, 0.62), FIRE[i % 3 + 1], { life = rng:NextNumber(0.28, 0.46), up = 5, mat = NEON })
+			Forms.wisp(at + d * r * 0.2, d * r * rng:NextNumber(1.6, 3), r * rng:NextNumber(0.42, 0.62), FIRE[i % 3 + 1], { life = rng:NextNumber(0.28, 0.46), up = 5, mat = NEON })
 		end
 		Fx.Wind.blast({ at = at, r = r * 0.95, high = 1.1, soil = hex("4A3A3A"), pale = hex("C98A5A"), life = big and 1.1 or 0.9, haze = 0.4, bare = not big })
 		for i = 1, LOW and 3 or 7 do
@@ -406,6 +406,436 @@ return function(Fx, part, tween)
 	end
 
 	---------------------------------------------------------------------------
+	-- ПУСТЫЕ В МАСКАХ (мир 2). Общее у всех: чёрное в середине и свой цвет по краю
+	local PIT = hex("0C0812")
+	-- труба от a до b: чёрная жила и светящаяся оболочка обычными деталями, круглая и без сеток
+	local function rod(color, mat, tr)
+		local h = { p = part(V(0.05, 0.05, 0.05), CF(0, 1e4, 0), color, tr or 0, Enum.PartType.Cylinder, mat) }
+		function h.give()
+			h.p:Destroy()
+		end
+		return h
+	end
+	local function setRod(h, a, b, r)
+		local d = b - a
+		if d.Magnitude < 0.05 or r < 0.03 then
+			h.p.CFrame = CF(0, 1e4, 0)
+			return
+		end
+		h.p.Size = V(d.Magnitude, r * 2, r * 2)
+		h.p.CFrame = CFrame.lookAt((a + b) / 2, b, math.abs(d.Unit.Y) > 0.95 and Vector3.xAxis or UP) * ANG(0, math.pi / 2, 0)
+	end
+	-- лужа тьмы: чёрная середина, край дышит, из неё тянутся вверх струйки
+	local function pit(at, r, life, color, wisps)
+		local pool, edge, shine = round(PIT, 0, true), round(color:Lerp(PIT, 0.55), 0, true), Light.hoop("solid", { le = 0.3, bright = 1.2 })
+		local out = 0
+		Forms.act(life, { pool, edge, shine }, function(t, k, dt)
+			local g = Forms.over(math.min(1, t / 0.25)) * (1 - Forms.ss(0.86, 1, k))
+			setDisc(edge, at + V(0, 0.08, 0), math.max(0.05, r * g * 1.02), 0.16)
+			setDisc(pool, at + V(0, 0.12, 0), math.max(0.05, r * g * (0.88 + 0.03 * math.sin(t * 3.4))), 0.18)
+			Light.putHoop(shine, CF(at + V(0, 0.32, 0)), r * g * 0.98, 0.24, color, 0.2 + 0.2 * math.sin(t * 4.3))
+			out -= dt
+			if wisps and out <= 0 and k < 0.84 then
+				out = LOW and 0.45 or 0.18
+				local a, q = rng:NextNumber(0, 6.28), r * math.sqrt(rng:NextNumber()) * 0.8
+				local h = Forms.take("lick" .. rng:NextInteger(1, 3), rng:NextNumber() < 0.6 and PIT or color, SMOOTH, 0)
+				local p, turn, tall = at + V(math.cos(a) * q, 0.1, math.sin(a) * q), rng:NextNumber(0, 6.28), rng:NextNumber(1.4, 2.8)
+				Forms.act(0.7, { h }, function(_, u)
+					local z = tall * math.sin(u * math.pi) ^ 0.7
+					Forms.put(h, CF(p) * ANG(0, turn + u, 0), V(0.9, math.max(0.05, z), 0.9))
+				end)
+			end
+		end)
+	end
+
+	-- Grin Howler: всё втягивается в оскал, шар растёт, потом чёрно-фиолетовый луч насквозь через ползала. Вокруг луча бегут кольца, по полу борозда
+	local HOWL = { hex("F6E2FF"), hex("B04CFF"), hex("4A1590") }
+	function DO.grinner(m, shapes, delay)
+		m.rig:act(delay)
+		m.lock = { face = toward(shapes[1].a, shapes[1].b), till = os.clock() + delay + 0.7 }
+		local function mouth()
+			return m.rig:muzzle(1.1, 0) or m.pos + V(0, 4 * m.scale, 0)
+		end
+		-- вдох: пыль и осколки света летят в рот, на губах растёт шар
+		local core, glow, halo = round(PIT), Light.board("glow", { bright = 1.6, z = 0.6 }), Light.board("star", { bright = 1.5, z = 1 })
+		local out = 0
+		Fx.sound("warn", 0.7)
+		Forms.act(delay, { core, glow, halo }, function(t, k, dt)
+			if m.gone then
+				return true
+			end
+			local p = mouth()
+			local s = (0.3 + 1.5 * k * k) * (1 + 0.08 * math.sin(t * 50)) * m.scale / 1.35
+			setBall(core, CF(p), s)
+			Light.show(glow, p, s * 4.4, HOWL[2], 0.25)
+			Light.show(halo, p, s * 3.2 * k, HOWL[1], 0.2, t * 5)
+			out -= dt
+			if out <= 0 and k < 0.9 then
+				out = LOW and 0.12 or 0.045
+				local d = rng:NextUnitVector()
+				local from = p + V(d.X, math.abs(d.Y) * 0.6 - 0.2, d.Z) * rng:NextNumber(5, 9)
+				local h = Light.line("solid", { bright = 1.5, le = 0.6 })
+				Forms.act(0.24, { h }, function(_, q)
+					local e = mouth()
+					Light.put(h, from:Lerp(e, q * q), from:Lerp(e, math.min(1, q * q + 0.3)), 0.02, 0.22, rng:NextNumber() < 0.5 and HOWL[1] or HOWL[2], 0.6, 0.1)
+				end)
+			end
+		end)
+		for i, s in shapes do
+			local t0 = delay + (s.t or 0)
+			task.delay(t0, function()
+				if m.gone then
+					return
+				end
+				local a = mouth()
+				local dir = toward(s.a, s.b)
+				local b = s.b + V(0, 2.2, 0)
+				local life, run = 0.55, 0.1
+				local dark, shell, far = rod(PIT, SMOOTH), rod(HOWL[2], NEON, 0.25), rod(HOWL[3], NEON, 0.62)
+				local wash = Light.line("glow", { bright = 1.6, le = 0.7 })
+				Forms.act(life, { dark, shell, far, wash }, function(t, k)
+					local head = a:Lerp(b, math.min(1, t / run))
+					local w = s.r * (0.62 + 0.07 * math.sin(t * 70)) * (1 - Forms.ss(0.55, 1, k))
+					setRod(dark, a, head, w * 0.5)
+					setRod(shell, a, head, w * 0.74)
+					setRod(far, a, head, w)
+					Light.put(wash, a, head, w * 2, w * 4.4, HOWL[2], 0.25 + 0.75 * k, 0.35 + 0.65 * k)
+				end)
+				-- кольца срываются с луча, молнии вьются вокруг
+				local len = (b - a).Magnitude
+				local flatway = CFrame.lookAt(a, b) * ANG(math.pi / 2, 0, 0)
+				for q = 1, LOW and 3 or 7 do
+					local at = a:Lerp(b, q / (LOW and 4 or 8))
+					Light.ripple(flatway.Rotation + at, s.r * 0.6, s.r * 1.7, 0.5, q % 2 == 0 and HOWL[1] or HOWL[2], 0.34, { wait = 0.02 + run * q / 8, bright = 1.3 })
+				end
+				for q = 1, LOW and 1 or 3 do
+					Forms.bolt(a, b, { w = s.r * 1.1, core = HOWL[1], color = HOWL[2], life = 0.2, wait = 0.08 * q })
+				end
+				-- борозда на полу
+				local floor = s.a.Y
+				for q = 1, LOW and 5 or 11 do
+					local p = V(s.a.X, floor, s.a.Z):Lerp(V(s.b.X, floor, s.b.Z), q / (LOW and 5 or 11))
+					task.delay(run * q / 11, function()
+						mark("hole1", p, s.r * rng:NextNumber(0.6, 0.85), PIT, 1.3, 0)
+						if q % 2 == 0 then
+							rocks(p, 2, s.r, hex("5F5A6C"), 24)
+							kit.puff(p + V(0, 0.6, 0), 5, { color = HOWL[1], color2 = HOWL[2], size = 0.7, life = 0.45, speed = 14, up = 10 })
+						end
+					end)
+				end
+				Light.flare(a, 9, HOWL[2], 0.22)
+				kit.light(a, HOWL[2], 30, 3, 0.4)
+				task.delay(run, function()
+					Light.flare(b, 11, HOWL[2], 0.26)
+					ring(V(s.b.X, floor, s.b.Z), 1, s.r * 2, 1.2, HOWL[2], 0.34)
+					rocks(V(s.b.X, floor, s.b.Z), 5, s.r, hex("5F5A6C"), 30)
+				end)
+				Fx.addShake(i == 1 and 0.7 or 0.4, a + dir * math.min(len, 14))
+				Fx.sound("roar", i == 1 and 1.5 or 1.8)
+			end)
+		end
+	end
+
+	-- Jackal Stalker: глаза вспыхнули, и сам исчез из виду: три красных росчерка зигзагом, на каждом повороте тройной след когтей
+	local FANG = { hex("FFE3E3"), hex("FF3355"), hex("6A0A22") }
+	function DO.jackal(m, shapes, delay)
+		m.rig:act(delay)
+		local f = List.jackal
+		local first, last = shapes[1], shapes[#shapes]
+		m.lock = { face = toward(first.a, last.b), till = os.clock() + delay }
+		task.delay(delay * 0.5, function()
+			if not m.gone then
+				Light.flare(function()
+					local h = m.rig.frames.head
+					return h and (h * CF(0, 0.1 * m.scale, -0.8 * m.scale)).Position
+				end, 6, FANG[2], delay * 0.45)
+				dust(m.pos, 5, 2.4, hex("8C8A96"), 1.5)
+			end
+		end)
+		for i, s in shapes do
+			task.delay(delay + (s.t or 0), function()
+				if m.gone then
+					return
+				end
+				local a, b = s.a, s.b
+				local dir = toward(a, b)
+				m.fly = { a = m.pos, b = b, t = 0, time = f.go }
+				m.lock = { face = dir, till = os.clock() + f.step + (i == #shapes and 0.6 or 0) }
+				Fx.sound("slash", 0.9 + 0.12 * i)
+				-- три борозды в воздухе рядом, как от когтей
+				local side = dir:Cross(UP)
+				for q = -1, 1 do
+					local edge, core = Light.line("glow", { bright = 1.3, le = 0.6, n = 8 }), Light.line("solid", { bright = 1.6, le = 0.5, z = 0.5, n = 8 })
+					local off = side * q * 0.8 + V(0, 2.4 + q * 0.75 * (i % 2 == 0 and -1 or 1), 0)
+					Forms.act(0.4, { edge, core }, function(t, k)
+						local head = a:Lerp(b, math.min(1, t / f.go)) + off
+						local tail = a:Lerp(b, 0.85 * k * k) + off
+						local bow = (head + tail) / 2 + UP * 0.9 * q * (1 - k)
+						Light.put(edge, tail, head, 0.2, 1.7 * (1 - k), FANG[2], 0.5, 0.2 + 0.8 * k, bow, bow)
+						Light.put(core, tail, head, 0.02, 0.34 * (1 - k), q == 0 and FANG[1] or FANG[2], 0.2 + 0.8 * k * k, nil, bow, bow)
+					end)
+				end
+				for q = 0, LOW and 1 or 3 do
+					task.delay(q / 3 * f.go, function()
+						if not m.gone then
+							Foes.ghost(m.rig, q % 2 == 0 and FANG[3] or FANG[2], 0.26)
+							kit.puff(m.pos + V(0, 0.5, 0), LOW and 2 or 5, { color = FANG[1], color2 = FANG[2], size = 0.45, life = 0.35, speed = 18, up = 6 })
+						end
+					end)
+				end
+				-- на середине пути рвёт: косой полумесяц, направо и налево по очереди
+				task.delay(f.go * 0.5, function()
+					local mid = CFrame.lookAt(a:Lerp(b, 0.6), b) + V(0, 2.6, 0)
+					Forms.blow("crescent", { life = 0.26, core = FANG[1], color = FANG[2], edge = PIT, at = function(k)
+						local r = 4.6 * (0.7 + 0.5 * Forms.over(math.min(1, k * 2)))
+						return mid * ANG(0, 0, i % 2 == 0 and 0.7 or -0.7) * ANG(0, (i % 2 == 0 and 1 or -1) * (0.8 - 1.6 * math.min(1, k * 2.4)), 0), V(r, 0.9, r)
+					end })
+				end)
+				task.delay(f.go, function()
+					ring(b, 0.8, 3.6, 0.8, FANG[2], 0.24)
+					dust(b, 4, 2.4, hex("8C8A96"), 1.4)
+					Fx.addShake(0.3, b)
+				end)
+			end)
+		end
+	end
+
+	-- Hollow Maw: присел, прыгнул, на полу под ним растёт тень. Рухнул: пол проваливается зелёной жижей, осколки костей по кругу, потом волна клыков из пола
+	local BILE = { hex("ECFFB0"), hex("8EE83C"), hex("2F5A18") }
+	function DO.maw(m, shapes, delay)
+		m.rig:act(delay)
+		local s, w = shapes[1], shapes[2]
+		local at, go = s.a, List.maw.go
+		m.lock = { face = toward(m.pos, at), till = os.clock() + delay + 0.6 }
+		-- тень на месте падения и слюна из пасти, пока готовится
+		local shade, hoop = round(PIT, 0.35, true), Light.hoop("solid", { le = 0.3, bright = 1.2 })
+		Forms.act(delay, { shade, hoop }, function(t, k)
+			if m.gone then
+				return true
+			end
+			local u = Forms.ss(1 - go / delay, 1, k)
+			setDisc(shade, at + V(0, 0.1, 0), math.max(0.05, s.r * (0.25 + 0.5 * u) * math.min(1, k * 3)), 0.14)
+			Light.putHoop(hoop, CF(at + V(0, 0.34, 0)) * ANG(0, t * 2, 0), s.r * (1.02 - 0.5 * u), 0.3, BILE[2], 0.2, 0.8)
+		end)
+		for i = 1, LOW and 3 or 8 do
+			task.delay((delay - go) * i / 9, function()
+				local p = not m.gone and m.rig:muzzle(0.2, 0)
+				if p then
+					Forms.fling("drip", p, V(rng:NextNumber(-4, 4), rng:NextNumber(2, 7), rng:NextNumber(-4, 4)) + m.face.Unit * 4, rng:NextNumber(0.5, 0.9), BILE[2], { floor = at.Y, life = 0.8 })
+				end
+			end)
+		end
+		task.delay(math.max(0, delay - go), function()
+			if m.gone then
+				return
+			end
+			m.fly = { a = m.pos, b = at, t = 0, time = go }
+			Fx.sound("heavy", 1.4)
+			ring(m.pos, 1, 6, 1.3, hex("B9B4C4"), 0.32)
+			dust(m.pos, 8, 4.5, hex("8C8A96"), 2.4)
+			rocks(m.pos, 6, 3, hex("5F5A6C"), 26)
+		end)
+		task.delay(delay, function()
+			if m.gone then
+				return
+			end
+			Fx.sound("heavy", 0.7)
+			Fx.addShake(1.1, at)
+			Light.flare(at + V(0, 1.6, 0), 12, BILE[2], 0.24)
+			kit.light(at + V(0, 3, 0), BILE[2], 30, 3, 0.4)
+			mark("crater1", at, s.r * 0.72, hex("34323E"), 2)
+			mark("hole1", at, s.r * 0.6, PIT, 1.6, 0)
+			Forms.cracks(at, 8, s.r * 1.05, 2, PIT, BILE[2])
+			ring(at, 1.5, s.r, 2.2, BILE[2], 0.36)
+			Forms.blow("splash", { life = 0.5, core = BILE[1], color = BILE[2], edge = BILE[3], at = function(k)
+				local q = s.r * (0.4 + 0.65 * Forms.over(math.min(1, k * 2.2)))
+				return CF(at + V(0, 0.1, 0)), V(q, 5 * (1 - 0.6 * k), q)
+			end })
+			rocks(at, 12, s.r, hex("5F5A6C"), 38)
+			dust(at, 9, s.r, hex("8C8A96"), 2.8)
+			for _ = 1, LOW and 5 or 14 do
+				local d = rng:NextUnitVector()
+				Forms.fling("drip", at + V(0, 1.4, 0), V(d.X * 20, rng:NextNumber(12, 28), d.Z * 20), rng:NextNumber(0.5, 1.1), rng:NextNumber() < 0.5 and BILE[2] or BILE[3], { floor = at.Y + 0.1, life = 0.9 })
+			end
+			-- волна клыков: белые зубья встают по кругу и захлопываются к середине, как пасть
+			local n = LOW and 12 or 24
+			local teeth = {}
+			for i = 1, n do
+				teeth[i] = Forms.take("lick" .. (i % 3 + 1), i % 4 == 0 and hex("D8CDB6") or hex("F6F0E2"), SMOOTH)
+			end
+			Forms.act(0.85, teeth, function(t)
+				local r = s.r + (w.r - s.r) * (0.2 + 0.62 * Forms.ss(0, 0.45, t))
+				local up = Forms.over(math.min(1, math.max(0, t) / 0.2)) * (1 - Forms.ss(0.5, 0.85, t))
+				for i, h in teeth do
+					local a = i / n * 6.283
+					local size = (i % 2 == 0 and 4.2 or 3) * math.max(0.02, up)
+					Forms.put(h, CF(at + V(math.cos(a) * r, -0.4, math.sin(a) * r)) * ANG(0, -a, 0) * ANG(0, 0, 0.45 * Forms.ss(0.1, 0.5, t)), V(1.5, size * 0.9, 1.5))
+				end
+			end, math.max(0, w.t - 0.14))
+			task.delay(w.t, function()
+				ring(at, s.r, w.r, 1.8, BILE[2], 0.36)
+				dust(at, 12, w.r, hex("8C8A96"), 2)
+				Fx.addShake(0.5, at)
+				Fx.sound("heavy", 1)
+			end)
+		end)
+	end
+
+	-- Long Reach: вогнал руки в пол. От него к кругу под полом бежит бугор, потом вырывается огромная ладонь с когтями и сжимается
+	local GRAVE = { hex("D6FFFA"), hex("38D8CC"), hex("2C4650") }
+	local SKIN = hex("5F9098")
+	local NAIL = hex("1A2228")
+	function DO.longarm(m, shapes, delay, o)
+		local s = shapes[1]
+		local at = s.a
+		local first = (o.n or 1) == 1
+		if first then
+			m.rig:act(delay)
+			m.lock = { face = toward(m.pos, at), till = os.clock() + delay + 1.6 }
+			task.delay(delay * 0.72, function()
+				if not m.gone then
+					local p = m.pos + m.face.Unit * 2 * m.scale
+					ring(p, 0.6, 5, 1.2, GRAVE[2], 0.3)
+					rocks(p, 7, 3, hex("5F5A6C"), 26)
+					mark("hole1", p, 2.6 * m.scale / 1.7, PIT, 2.4, 0)
+					Fx.addShake(0.45, p)
+					Fx.sound("heavy", 1.1)
+				end
+			end)
+		end
+		-- бугор бежит под полом
+		local born = first and delay * 0.72 or delay * 0.3
+		local from = V(m.pos.X, at.Y, m.pos.Z)
+		local n = LOW and 4 or 9
+		for i = 1, n do
+			task.delay(born + (delay - born) * 0.85 * i / n, function()
+				if m.gone then
+					return
+				end
+				local p = from:Lerp(at, i / n)
+				local h = Forms.take("stone" .. (i % 6 + 1), hex(i % 2 == 0 and "565164" or "6A6578"), SMOOTH)
+				local turn = rng:NextNumber(0, 6.28)
+				Forms.act(0.4, { h }, function(_, k)
+					local z = 1.7 * math.sin(k * math.pi)
+					Forms.put(h, CF(p + V(0, z * 0.3 - 0.5, 0)) * ANG(0.3, turn, 0), V(2, math.max(0.05, z), 2))
+				end)
+				kit.puff(p + V(0, 0.4, 0), LOW and 2 or 4, { color = GRAVE[1], color2 = GRAVE[2], size = 0.5, life = 0.35, speed = 8, up = 10 })
+			end)
+		end
+		pit(at, s.r * 0.8, delay + 0.75, GRAVE[2], false)
+		task.delay(delay, function()
+			if m.gone then
+				return
+			end
+			Fx.sound("slash", 0.6)
+			Fx.sound("heavy", 1.3)
+			Fx.addShake(0.6, at)
+			ring(at, 1, s.r, 1.5, GRAVE[2], 0.32)
+			rocks(at, 8, s.r * 0.7, hex("5F5A6C"), 34)
+			dust(at, 6, s.r, hex("8C8A96"), 2)
+			Light.flare(at + V(0, 3, 0), 9, GRAVE[2], 0.2)
+			-- ладонь: предплечье, кисть, пять пальцев из двух фаланг с чёрными когтями. Вылетела раскрытой, сжалась и ушла в пол
+			local arm, palm = rod(SKIN:Lerp(BLACK, 0.14), SMOOTH), round(SKIN)
+			local list = { arm, palm }
+			local fingers = {}
+			for i = 1, 5 do
+				local f = { a = (i - 1) / 5 * 6.283, low = rod(SKIN, SMOOTH), top = rod(SKIN:Lerp(BLACK, 0.12), SMOOTH), nail = Forms.take("crystal1", NAIL, SMOOTH), k1 = round(SKIN:Lerp(WHITE, 0.14)) }
+				fingers[i] = f
+				for _, h in { f.low, f.top, f.nail, f.k1 } do
+					table.insert(list, h)
+				end
+			end
+			local R, tilt = s.r, rng:NextNumber(0, 6.28)
+			local base = CF(at) * ANG(0, tilt, 0) * ANG(0.12, 0, 0)
+			Forms.act(0.8, list, function(t)
+				local up = Forms.over(math.min(1, t / 0.13)) * (1 - Forms.ss(0.55, 0.8, t))
+				local grip = Forms.ss(0.12, 0.3, t)
+				local top = R * (-0.5 + 1.25 * up)
+				local shake = CF(0.08 * math.sin(t * 60) * grip, 0, 0)
+				local c = base * shake * CF(0, top, 0)
+				setRod(arm, (base * CF(0, -R * 0.6, 0)).Position, c.Position, R * 0.24)
+				palm.p.Size, palm.p.CFrame = V(R * 0.72, R * 0.72, R * 0.72), c
+				for _, f in fingers do
+					-- пальцы раскрыты в стороны, потом складываются вверх к середине
+					local side = c * ANG(0, f.a, 0)
+					local p0 = (side * CF(0, R * 0.1, -R * 0.28)).Position
+					local p1 = (side * CF(0, R * (0.28 + 0.34 * grip), -R * (0.95 - 0.12 * grip))).Position
+					local p2 = (side * CF(0, R * (0.75 + 0.22 * grip), -R * (1.25 - 0.98 * grip))).Position
+					setRod(f.low, p0, p1, R * 0.12)
+					setRod(f.top, p1, p2, R * 0.095)
+					setBall(f.k1, CF(p1), R * 0.27)
+					local d = p2 - p1
+					Forms.put(f.nail, CFrame.lookAt(p2, p2 + d, math.abs(d.Unit.Y) > 0.95 and Vector3.xAxis or UP) * ANG(-math.pi / 2, 0, 0), V(R * 0.22, R * 0.5, R * 0.22))
+				end
+			end)
+			task.delay(0.28, function()
+				ring(at + V(0, R * 0.9, 0), R * 0.9, 0.4, 0.7, GRAVE[1], 0.22)
+			end)
+		end)
+	end
+
+	-- Hollow Weeper: над нимбом зажигаются слёзы, поднимаются и падают на круги. Чёрный всплеск, на месте лужа тьмы
+	local GRIEF = { hex("F1E4FF"), hex("A478FF"), hex("3A2470") }
+	function DO.weeper(m, shapes, delay)
+		m.rig:act(delay)
+		Fx.sound("warn", 1.25)
+		local fly = 0.5
+		for i, s in shapes do
+			local far = delay + (s.t or 0)
+			local drop, tail, glow = Forms.take("drip", GRIEF[2], NEON, 0), Light.line("glow", { bright = 1.5, le = 0.6 }), Light.board("glow", { bright = 1.4, z = 0.5 })
+			local dark = round(PIT)
+			local a = i / #shapes * 6.283
+			local from
+			-- висит и растёт над головой
+			local function hang(t)
+				return m.pos + V(math.cos(a + t * 2.4) * 2.6, 6.2 + 0.4 * math.sin(t * 5 + i), math.sin(a + t * 2.4) * 2.6) * m.scale
+			end
+			Forms.act(far, { drop, tail, glow, dark }, function(t)
+				if m.gone then
+					return true
+				end
+				local k = (t - far + fly) / fly
+				local p, back
+				if k < 0 then
+					p = hang(t)
+					back = p + V(0, 1.6, 0)
+				else
+					from = from or hang(far - fly)
+					local function arc(u)
+						return from:Lerp(s.a + V(0, 0.6, 0), u * u) + V(0, 10 * u * (1 - u), 0)
+					end
+					p, back = arc(k), arc(math.max(0, k - 0.22))
+				end
+				local z = 1.7 * math.min(1, t / 0.3)
+				local d = p - back
+				local cf = d.Magnitude > 0.1 and CFrame.lookAt(p, p + d, math.abs(d.Unit.Y) > 0.95 and Vector3.xAxis or UP) * ANG(math.pi / 2, 0, 0) or CF(p)
+				Forms.put(drop, cf, V(z, z * 1.6, z))
+				setBall(dark, CF(p), z * 0.62)
+				Light.show(glow, p, z * 3, GRIEF[2], 0.35)
+				Light.put(tail, back, p, 0.05, z * 0.9, GRIEF[2], 1, 0.25)
+			end)
+			task.delay(far, function()
+				if m.gone then
+					return
+				end
+				Fx.sound("heavy", 1.6)
+				Fx.addShake(0.3, s.a)
+				ring(s.a, 0.8, s.r, 1.2, GRIEF[2], 0.32)
+				Light.flare(s.a + V(0, 1.4, 0), 7, GRIEF[2], 0.2)
+				Forms.blow("crown", { life = 0.55, core = GRIEF[2], color = GRIEF[3], edge = PIT, at = function(k)
+					local q = s.r * 1.02 * Forms.over(math.min(1, k * 2.4))
+					return CF(s.a + V(0, 0.1, 0)) * ANG(0, a, 0), V(q, 5 * (1 - k * 0.55), q)
+				end })
+				for _ = 1, LOW and 2 or 6 do
+					local d = rng:NextUnitVector()
+					Forms.fling("drip", s.a + V(0, 0.8, 0), V(d.X * 12, rng:NextNumber(10, 20), d.Z * 12), rng:NextNumber(0.4, 0.8), rng:NextNumber() < 0.5 and GRIEF[2] or PIT, { floor = s.a.Y + 0.1, life = 0.7 })
+				end
+				pit(s.a, s.r, List.weeper.life, GRIEF[2], true)
+			end)
+		end
+	end
+
+	---------------------------------------------------------------------------
 	-- БОСС
 	-- рывок к игроку: силуэты, полосы ветра, пыль на старте и на конце
 	function DO.dash(m, shapes, delay, o)
@@ -522,8 +952,9 @@ return function(Fx, part, tween)
 	end
 
 	-- врач лечит остальных: зелёная нить от шприца к каждому и плюсики
-	local HEAL = hex("4FE08A")
+	local HEAL0 = hex("4FE08A")
 	function Foes.mend(m, list)
+		local HEAL = m.kind == "weeper" and hex("C9A2FF") or HEAL0
 		if m.rig.heal then
 			m.rig:heal()
 		end

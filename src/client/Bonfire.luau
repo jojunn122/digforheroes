@@ -462,7 +462,7 @@ return function(Fx, part, tween, Blade)
 		for i = 1, LOW and 3 or 9 do
 			local a = i * 2.4
 			local o = V(math.cos(a), 0, math.sin(a))
-			Forms.puff(g + o * R * 0.35 + V(0, 0.8, 0), o * rng:NextNumber(12, 24) * k + V(0, rng:NextNumber(8, 20) * k, 0), rng:NextNumber(0.4, 0.62) * R, i % 3 == 0 and hex("FFD25A") or hex("FF7A1E"), { life = rng:NextNumber(0.34, 0.55), up = 6, mat = NEON })
+			Forms.wisp(g + o * R * 0.35 + V(0, 0.8, 0), o * rng:NextNumber(12, 24) * k + V(0, rng:NextNumber(8, 20) * k, 0), rng:NextNumber(0.4, 0.62) * R, i % 3 == 0 and hex("FFD25A") or hex("FF7A1E"), { life = rng:NextNumber(0.34, 0.55), up = 6, mat = NEON })
 		end
 		if not Sprites.ready() then
 			for i = 1, LOW and 2 or 5 do

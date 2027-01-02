@@ -12,6 +12,7 @@ local S = game.ReplicatedStorage.Shared
 local V3, CF = E.env.Vector3, E.CF
 local B = E.req(S.Balance).WB
 local C, R = B.Center, B.Plaza
+local RI = 71 * R / 64 -- внутренняя грань стены
 local ws = game:GetService("Workspace")
 E.join()
 local Props, Kit = E.req(S.Props), E.req(S.MeshKit)
@@ -50,6 +51,8 @@ end
 local inside, loose, solid = {}, 0, 0
 each({ base, f }, function(p)
 	if not p.Anchored then loose += 1 end
+	-- мачты двора (Yard) стоят на площади нарочно: они проходимые и до радиуса 100 их нет
+	if p.Parent.Name == "Yard" and not p.CanCollide and select(3, reach(p)) > 100 then return end
 	local lo, hi, near = reach(p)
 	local big = p.Size.Magnitude > 60 -- круглые плиты и сектора пола: они и есть пол
 	if hi > 0.35 and lo < 40 and near < R - 0.5 and not big and p.Transparency < 1 and not (p.Name:find("^cloud") or p.Name:find("^isle") or p.Name == "Beam" or p.Name == "Moon") then inside[p.Name] = near end
@@ -67,7 +70,7 @@ for deg = 0, 359 do
 	local hit = false
 	for _, p in base:GetChildren() do
 		if p.Name == "Fence" and p.CanCollide then
-			for r = R + 6, R + 12, 0.5 do
+			for r = RI - 1, RI + 6, 0.5 do
 				local q = p.CFrame:PointToObjectSpace(C + d * r + V3.new(0, 30, 0))
 				if math.abs(q.X) <= p.Size.X / 2 and math.abs(q.Y) <= p.Size.Y / 2 and math.abs(q.Z) <= p.Size.Z / 2 then hit = true; break end
 			end
@@ -86,20 +89,20 @@ check(string.format("the way home is in reach: %.1f of %s studs", d.Magnitude, p
 local block = 0
 each({ f, base }, function(p) -- между игроком и порталом пусто
 	if p.CanCollide and p.Name ~= "Fence" and p.Size.Magnitude < 60 then
-		local q = p.CFrame:PointToObjectSpace(C + V3.new(0, 4, R + 3))
+		local q = p.CFrame:PointToObjectSpace(C + V3.new(0, 4, (R + RI) / 2))
 		if math.abs(q.X) < p.Size.X / 2 + 1 and math.abs(q.Y) < p.Size.Y / 2 + 1 and math.abs(q.Z) < p.Size.Z / 2 + 1 then block += 1 end
 	end
 end)
 check("nothing stands in the gate", block == 0)
 
--- 4. дорога корабля Morrow за балюстрадой: борт 15, длина 124, приходит с востока
+-- 4. дорога корабля Morrow за балюстрадой: борт 22, длина 205, приходит с востока
 local wall = {}
 each({ base, f }, function(p)
 	local _, hi = reach(p)
 	if hi > B.Water + 2 and p.Name ~= "Sea" and p.Name ~= "Fence" and p.Name ~= "Beam" and not p.Name:find("^cloud") and p.Transparency < 1 then
 		local q = p.CFrame:ToObjectSpace(CF.new(C + V3.new(0, 4, 0)))
-		for x = -66, 160, 6 do
-			for z = -118, -90, 7 do
+		for x = -102, 264, 6 do
+			for z = -B.Berth - 20, -B.Berth + 20, 8 do
 				local w = p.CFrame:PointToObjectSpace(C + V3.new(x, 3, z))
 				local h = p.Size / 2
 				-- у моделей рамка больше самой модели: берём сжатую

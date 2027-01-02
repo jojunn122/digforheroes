@@ -215,6 +215,69 @@ return function(Fx)
 		Fx.sound("heavy", 0.8)
 	end
 
+	-- Tolm: маска проснулась. Закатный столб из-под ног, чёрные рваные языки и огоньки, пока она не уснёт
+	function DO.awake(time, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		local pink, gold, night = hex("FF3F72"), hex("FFB35C"), hex("1A0A18")
+		ring(CF(p), 1, 13, 2.2, pink, 0.5)
+		ring(CF(p), 1, 8, 1.4, gold, 0.55, 0.07)
+		Light.flare(root.Position + V3(0, 1.4, 0), 15, pink, 0.35)
+		kit.puff(p + V3(0, 1, 0), LOW and 14 or 30, { color = night, color2 = pink, size = 1.6, size2 = 3, life = 0.8, speed = 20, up = 16 })
+		Fx.chunks(p, hex("F4EFE6"), LOW and 4 or 10, 34, nil, 0.8)
+		Fx.addShake(0.5, root.Position)
+		Fx.sound("heavy", 1.3)
+		-- пока не спит: тёмный дым и искры от плеч
+		local over = os.clock() + time
+		task.spawn(function()
+			while os.clock() < over and root.Parent do
+				local at = root.Position + V3(math.random(-10, 10) / 10, 1.4, math.random(-10, 10) / 10)
+				kit.puff(at, LOW and 2 or 4, { color = night, color2 = pink, size = 0.8, size2 = 1.6, tr = 0.25, life = 0.7, speed = 3, up = 9 })
+				task.wait(LOW and 0.24 or 0.12)
+			end
+		end)
+	end
+	-- прорыв: десятый уровень. Два золотых кольца и столб искр
+	function DO.breakthrough(_, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		for i = 0, 2 do
+			ring(CF(p + V3(0, i * 2.2, 0)), 1, 11 - i * 2.5, 1.8 - i * 0.4, i == 1 and hex("FF8A1E") or hex("FFD23F"), 0.6, i * 0.09)
+		end
+		Light.flare(root.Position + V3(0, 1, 0), 18, hex("FFD23F"), 0.45)
+		kit.puff(p + V3(0, 1, 0), LOW and 16 or 36, { color = WHITE, color2 = hex("FFC83D"), size = 1, life = 1, speed = 12, up = 26 })
+		Fx.addShake(0.35, root.Position)
+		Fx.sound("win", 1.2)
+	end
+	-- Neva: скилл промёрз насквозь. Снежное кольцо из-под ног, осколки и иней вокруг
+	function DO.frozen(_, root)
+		local p = root.Position - V3(0, 2.6, 0)
+		ring(CF(p), 1, 11, 1.6, hex("8FE4FF"), 0.5)
+		ring(CF(p), 1, 7, 0.9, WHITE, 0.55, 0.06)
+		Light.flare(root.Position + V3(0, 1, 0), 12, hex("8FE4FF"), 0.3)
+		kit.puff(p + V3(0, 1, 0), LOW and 12 or 26, { color = WHITE, color2 = hex("8FE4FF"), size = 0.9, life = 0.9, speed = 16, up = 6 })
+		Fx.chunks(p, hex("CFEFFF"), LOW and 3 or 8, 26, nil, 0.6)
+		Fx.sound("crunch", 1.4)
+	end
+
+	-- Korrag: накопленный вес ушёл в удар. Земля под ним просела: янтарные трещины, каменная крошка, тяжёлое кольцо. k: сколько накопил
+	function DO.weight(k, root)
+		if calm("weight", 0.5) then
+			return
+		end
+		local p = root.Position - V3(0, 2.6, 0)
+		local amber, pale = hex("F0A52A"), hex("FFE7AE")
+		ring(CF(p), 1, 8 + 5 * k, 1.2 + 1.2 * k, amber, 0.5)
+		ring(CF(p), 1, 5 + 3 * k, 0.7, pale, 0.55, 0.07)
+		Forms.cracks(p, LOW and 4 or 7, 4 + 4 * k, 1.6, hex("1E160C"), amber)
+		Light.flare(root.Position + V3(0, 0.5, 0), 8 + 6 * k, amber, 0.3)
+		for i = 1, LOW and 3 or 8 do
+			local a = i / (LOW and 3 or 8) * math.pi * 2 + math.random()
+			local d = V3(math.cos(a), 0, math.sin(a))
+			Forms.fling("cobble" .. i % 3 + 1, p + d * 3, d * 7 + V3(0, 13 + 9 * k, 0), 0.5 + 0.7 * k, hex("6B645C"), { g = 55, life = 0.9, floor = p.Y + 0.2 })
+		end
+		Fx.addShake(0.25 + 0.35 * k, root.Position)
+		Fx.sound("heavy", 0.7)
+	end
+
 	-- ev: что сработало, a: место или список, root: корень игрока, чья это реликвия
 	function Charms.play(ev, a, root)
 		local cam = workspace.CurrentCamera

@@ -64,6 +64,18 @@ return function(Rig, tools)
 	FALL.selka = { y = 0, lean = 0.06, head = -0.12, aL = 0.05, oL = 0.6, aR = 0.15, oR = 0.55, eR = 0.4, wpR = -1.2, wyR = -0.4, lL = 0.12, kL = 0.2, lR = -0.12, kR = 0.4, fL = -0.7, fR = -0.7 }
 	LAND.selka = { y = -0.22, lean = 0.16, head = -0.15 }
 	-- Hodrek: колени вперёд, кулак наготове, встаёт на обе ноги
+	-- Tolm: взлетает тяжело, меч тянет назад, садится глубоко
+	JUMP.tolm = { y = 0, lean = 0.3, head = 0.15, tw = -0.4, aL = 1.3, oL = 0.4, eL = 1.0, iL = 0.2, aR = -0.7, oR = 0.6, eR = 0.2, wpR = -0.5, wyR = -2.6, lL = 1.2, kL = 1.7, lR = -0.4, kR = 0.8, sL = 0.12, sR = 0.16 }
+	FALL.tolm = { y = 0, lean = 0.12, head = -0.35, tw = -0.5, aL = 0.7, oL = 1.3, eL = 0.5, iL = 0, aR = 1.9, oR = 0.9, eR = 0.5, wpR = 0.9, wyR = -1.4, lL = 0.6, kL = 0.8, lR = -0.35, kR = 0.9, sL = 0.22, sR = 0.26 }
+	LAND.tolm = { y = -0.62, lean = 0.6, head = 0.25, tw = -0.3, aL = 0.8, oL = 0.7, eL = 0.3, iL = 0, aR = 0.5, oR = 0.8, eR = 0.2, wpR = -0.55, wyR = -1.5, lL = 0.7, kL = 0.6, lR = -0.55, kR = 0.5, sL = 0.25, sR = 0.3 }
+	-- Neva: почти не касается земли: носки вниз, рукава в стороны, садится на одну ногу
+	JUMP.neva = { y = 0, lean = -0.12, head = 0.2, tw = -0.2, aL = 1.5, oL = 1.2, eL = 0.25, iL = 0, aR = 0.5, oR = 1.1, eR = 0.15, wpR = -0.4, wyR = -1.6, lL = 0.95, kL = 1.7, lR = -0.35, kR = 0.15, fL = -0.4, fR = -0.8, sL = 0.05, sR = 0.05 }
+	FALL.neva = { y = 0, lean = 0.05, head = -0.2, tw = 0.15, aL = 2.2, oL = 0.9, eL = 0.3, iL = 0, aR = 2.0, oR = 1.0, eR = 0.2, wpR = 1.1, wyR = -0.9, lL = 0.3, kL = 0.6, lR = -0.1, kR = 0.25, fL = -0.7, fR = -0.7 }
+	LAND.neva = { y = -0.4, lean = 0.22, head = 0.05, tw = -0.25, aL = 0.6, oL = 1.2, eL = 0.3, iL = 0, aR = 0.4, oR = 1.2, eR = 0.1, wpR = -0.5, wyR = -1.5, lL = 0.55, kL = 0.9, lR = -0.5, kR = 0.6 }
+	-- Korrag: тяжёлая туша, меч тянет вниз, садится так, что колени трещат
+	JUMP.korrag = { y = 0, lean = 0.34, head = 0.1, tw = -0.3, aL = 1.1, oL = 0.7, eL = 1.3, iL = 0.2, aR = -0.6, oR = 0.7, eR = 0.2, wpR = -0.35, wyR = -2.5, lL = 1.15, kL = 1.75, lR = -0.2, kR = 1.1, sL = 0.2, sR = 0.22 }
+	FALL.korrag = { y = 0, lean = 0.2, head = -0.35, tw = -0.2, aL = 1.0, oL = 1.3, eL = 0.5, iL = 0, aR = 2.1, oR = 0.7, eR = 0.6, wpR = 1.3, wyR = -0.9, lL = 0.55, kL = 0.8, lR = -0.15, kR = 0.75, sL = 0.3, sR = 0.32 }
+	LAND.korrag = { y = -0.66, lean = 0.62, head = 0.05, tw = -0.15, aL = 0.9, oL = 0.9, eL = 0.25, iL = 0, aR = 0.6, oR = 0.9, eR = 0.15, wpR = -0.5, wyR = -1.4, lL = 0.65, kL = 0.7, lR = -0.4, kR = 0.6, sL = 0.36, sR = 0.38 }
 	JUMP.titan = { y = 0, lean = 0.18, head = 0.15, aL = 1.2, oL = 0.7, eL = 1.4, lL = 0.9, kL = 1.3, lR = 0.3, kR = 1.0 }
 	FALL.titan = { y = 0, lean = 0.22, head = -0.3, aL = 0.4, oL = 1.3, eL = 0.5, lL = 0.45, kL = 0.6, lR = -0.1, kR = 0.5, sL = 0.35, sR = 0.35 }
 	LAND.titan = { y = -0.55, lean = 0.5, head = 0.15, aL = 0.7, oL = 0.7, eL = 0.3, lL = 0.4, lR = -0.3, sL = 0.42, sR = 0.42 }
@@ -78,6 +90,9 @@ return function(Rig, tools)
 	HURT.bramble = { y = -0.35, lean = 0.5, z = 0.35, head = -0.5, aL = 1.3, eL = 0.8, kL = 0.3, kR = 0.3 } -- сжался и закрыл голову
 	HURT.brannok = { lean = -0.08, z = 0.05, head = -0.12, tw = 0.1 } -- почти не заметил
 	HURT.selka = { roll = 0.12, tw = -0.22, z = 0.12, head = 0.06 } -- чуть отклонил корпус
+	HURT.tolm = { lean = 0.18, z = 0.2, tw = 0.4, head = -0.25, y = -0.1, aL = 0.4, eL = 0.5 } -- вжал голову и принял удар плечом
+	HURT.korrag = { lean = 0.14, z = 0.14, tw = -0.34, head = -0.3, y = -0.12, aL = 0.5, eL = 0.6 } -- почти не сдвинулся, рыкнул в бороду
+	HURT.neva = { lean = -0.28, z = 0.32, tw = 0.5, head = 0.2, roll = 0.1, aL = 1.1, oL = 0.4, eL = 0.9 } -- отлетела на носках, рукавом закрыла лицо
 	HURT.titan = { lean = -0.14, z = 0.12, tw = -0.2, head = -0.1, aL = 0.3 } -- качнулся всем весом
 
 	---------------------------------------------------------------------------
@@ -139,6 +154,30 @@ return function(Rig, tools)
 			{ 0 }, { 0.6, { head = -0.25, roll = 0.1, tw = 0.15 }, "slow" }, { 1.1, { head = -0.28, roll = 0.12, tw = 0.15, aR = 0.85, eR = 0.9 }, "slow" }, { 1.45, { head = -0.05, lean = 0.1 }, "snap" }, { 2.2, { head = 0.12, lean = 0.02, aL = 0.9, oL = 0, eL = 1.5, iL = 0.6 }, "slow" }, { 2.7, { head = 0.12, lean = 0.02, aL = 0.9, oL = 0, eL = 1.5, iL = 0.6 }, "hold" }, { 3.2, {}, "slow" },
 		})
 	end
+	function WIN.tolm(self)
+		-- смахнул с меча пыль, забросил его на плечо и усмехнулся
+		local rest = { y = -0.04, lean = -0.14, head = 0.16, tw = -0.3, roll = -0.04, aR = 1.0, oR = 0.35, eR = 2.0, iR = 0.2, wpR = 2.4, wyR = -0.4, aL = 0.1, oL = 0.75, eL = 1.5, iL = 0.6, sL = 0.22, sR = 0.24 }
+		return act(self, { steps = { { 0.55, "L", 1.2 }, { 1.2, "R", 0.8 } }, smear = { { 0.42, 0.62, "blade", "FFC2C4", "FF2032" } } }, {
+			{ 0 }, { 0.38, { y = -0.3, lean = 0.2, tw = -0.8, aR = 1.6, oR = 1.1, eR = 0.4, wpR = 0.7, wyR = -1.4 }, "slow" }, { 0.55, { y = -0.4, lean = 0.4, tw = 0.6, aR = 0.8, oR = 0.1, eR = 0.05, wpR = -0.6, wyR = 0.4, aL = -0.5, oL = 0.8 }, "snap" }, { 0.8, { y = -0.38, lean = 0.36, tw = 0.65, aR = 0.75, oR = 0.05, eR = 0.05, wpR = -0.62, wyR = 0.5, aL = -0.5, oL = 0.8 }, "hold" },
+			{ 1.2, with(rest, { aR = 1.5, wpR = 2.0, eR = 1.6 }), "slow" }, { 1.4, rest, "over" }, { 2.6, with(rest, { lean = -0.18, head = 0.2 }), "hold" }, { 3.2, {}, "slow" },
+		})
+	end
+	function WIN.korrag(self)
+		-- вбил меч в землю перед собой, выпрямился и рявкнул в небо
+		local stab = { y = -0.3, lean = 0.35, head = -0.15, aR = 1.05, oR = -0.1, eR = 0.7, iR = 0.1, wpR = -1.35, wyR = 0, aL = 1.0, oL = -0.05, eL = 0.85, iL = 0.35, sL = 0.26, sR = 0.28 }
+		local roar = { y = -0.05, lean = -0.3, head = 0.5, aR = 0.5, oR = 1.1, eR = 0.5, iR = 0, wpR = 0.1, wyR = -1.1, aL = 0.6, oL = 1.3, eL = 0.9, iL = 0, sL = 0.34, sR = 0.34 }
+		return act(self, { steps = { { 0.55, "R", 1.4 }, { 1.15, "L", 1.2 } }, hits = { { 0.55, 0.08, 1 } } }, {
+			{ 0 }, { 0.35, { y = 0.05, lean = -0.2, aR = 2.1, oR = 0.1, eR = 1.0, wpR = -0.4, aL = 1.9, oL = 0.1, eL = 1.0, iL = 0.3 }, "slow" }, { 0.55, stab, "snap" }, { 0.85, with(stab, { lean = 0.4 }), "hold" }, { 1.15, roar, "over" }, { 1.5, with(roar, { lean = -0.36, head = 0.56 }) }, { 2.4, roar, "hold" }, { 3.1, {}, "slow" },
+		})
+	end
+	function WIN.neva(self)
+		-- оборот на носке, меч перед лицом, поклон
+		local bow = { yaw = TAU, y = -0.12, lean = 0.5, head = -0.3, aL = 0.4, oL = 0.9, eL = 0.4, iL = 0, aR = 0.3, oR = 1.1, eR = 0.1, wpR = -0.5, wyR = -1.4, lR = -0.4, kR = 0.5 }
+		return act(self, { steps = { { 0.8, "L", 0.4 } }, smear = { { 0.2, 0.7, "blade", "FFFFFF", "5CC8FF" } } }, {
+			{ 0 }, { 0.2, { y = -0.15, tw = -0.5, aR = 1.2, oR = 1.1, eR = 0.2, wpR = 0, wyR = -1.4, aL = 1.2, oL = 1.0, eL = 0.3, iL = 0 }, "slow" }, { 0.75, { yaw = TAU, y = 0.2, aR = 1.4, oR = 1.1, eR = 0.05, wpR = 0.1, wyR = -1.3, aL = 1.4, oL = 1.2, eL = 0.1, iL = 0, lR = 0.4, kR = 1.4, fL = -0.6 }, "out" },
+			{ 1.2, { yaw = TAU, lean = -0.06, head = 0.08, aR = 1.25, oR = 0, eR = 1.25, wpR = 1.5, wyR = 0, aL = 0.3, oL = 0.5, eL = 0.6 }, "slow" }, { 1.55, { yaw = TAU, lean = -0.08, head = 0.1, aR = 1.25, oR = 0, eR = 1.28, wpR = 1.52, wyR = 0, aL = 0.3, oL = 0.5, eL = 0.6 }, "hold" }, { 1.95, bow, "out" }, { 2.6, with(bow, { lean = 0.54 }), "hold" }, { 3.1, { yaw = TAU }, "slow" },
+		})
+	end
 	function WIN.titan(self)
 		-- хохочет, запрокинув голову, и бьёт кулаком в грудь
 		local laugh = { y = -0.05, lean = -0.32, head = 0.45, aL = -0.3, oL = 0.9, eL = 1.2, sL = 0.34, sR = 0.34 }
@@ -198,6 +237,28 @@ return function(Rig, tools)
 		local iai = { yaw = 0.35, head = -0.2, tw = 0.4, aL = 0.3, oL = 0.1, eL = 1.15, iL = 0.35, wpL = -0.3, wyL = 2.35, aR = 0.7, oR = -0.42, eR = 1.25, iR = 0.45, wpR = 0.2, wyR = 2.85, out = 0 }
 		return act(self, { quiet = true, hold = { 0, 1.25, "iai" } }, {
 			{ 0, iai }, { 0.35, with(iai, { out = 0.12, head = -0.3, roll = 0.08 }), "out" }, { 0.85, with(iai, { out = 0.12, head = -0.3, roll = 0.09 }), "hold" }, { 0.95, iai, "snap" }, { 1.25, with(iai, { tw = 0.1 }), "slow" }, { 1.6, {}, "slow" },
+		})
+	end
+	function ENTER.tolm(self)
+		-- рухнул сверху, меч в землю, выпрямился
+		local down = { y = -0.6, lean = 0.65, head = -0.2, aR = 0.95, oR = 0.1, eR = 0.6, wpR = -1.1, wyR = 0, aL = -0.5, oL = 1.1, eL = 0.4, iL = 0, lL = 1.0, kL = 1.1, lR = -0.5, kR = 1.2, sL = 0.2, sR = 0.22 }
+		return act(self, { steps = { { 0.4, "L", 1.4 }, { 0.4, "R", 1.2 } }, hits = { { 0.4, 0.08, 1 } } }, {
+			{ 0, { y = 3, lean = -0.3, aR = 2.8, oR = 0, eR = 0.6, wpR = -0.6, aL = 1.5, oL = 1.0, eL = 0.5, iL = 0, lL = 0.9, kL = 1.5, lR = -0.3, kR = 1.2 } }, { 0.4, down, "lin" }, { 0.75, with(down, { lean = 0.7 }), "hold" }, { 1.2, { y = -0.1, lean = -0.1, head = 0.12, tw = -0.3 }, "slow" }, { 1.6, {}, "slow" },
+		})
+	end
+	function ENTER.korrag(self)
+		-- рушится всем весом, меч вонзается рядом, поднимает голову и кладёт клинок на плечо
+		local down = { y = -0.7, lean = 0.8, head = -0.35, aR = 1.05, oR = 0.1, eR = 0.3, wpR = -0.75, wyR = 0, aL = 0.5, oL = 1.0, eL = 0.3, iL = 0, lL = 1.1, kL = 1.2, lR = -0.45, kR = 1.1, sL = 0.3, sR = 0.32 }
+		return act(self, { steps = { { 0.38, "L", 1.8 }, { 0.38, "R", 1.6 } }, hits = { { 0.38, 0.1, 1.3 } } }, {
+			{ 0, { y = 3.2, lean = -0.35, aR = 2.8, oR = 0.05, eR = 0.5, wpR = 1.6, aL = 2.3, oL = 0.3, eL = 0.8, iL = 0.2, lL = 1.0, kL = 1.6, lR = -0.2, kR = 1.3 } }, { 0.38, down, "lin" }, { 0.8, with(down, { lean = 0.85, head = -0.1 }), "hold" },
+			{ 1.3, { y = -0.05, lean = -0.12, head = 0.08, tw = -0.28, aR = 1.0, oR = 0.35, eR = 2.0, iR = 0.2, wpR = 2.35, wyR = -0.35, aL = 0.15, oL = 0.6, eL = 0.9 }, "slow" }, { 1.9, {}, "slow" },
+		})
+	end
+	function ENTER.neva(self)
+		-- спускается, как снежинка, с медленным оборотом
+		return act(self, { steps = { { 0.85, "R", 0.3 } }, smear = { { 0.95, 1.12, "blade", "FFFFFF", "5CC8FF" } } }, {
+			{ 0, { y = 2.2, yaw = -TAU, aL = 1.7, oL = 1.2, eL = 0.2, iL = 0, aR = 1.6, oR = 1.2, eR = 0.1, wpR = 0.3, wyR = -1.4, lR = -0.3, kR = 0.9, fL = -0.8, fR = -0.8 } }, { 0.85, { y = -0.1, aL = 1.0, oL = 1.2, eL = 0.3, iL = 0, aR = 1.2, oR = 1.1, eR = 0.1, wpR = 0, wyR = -1.4, lR = -0.4, kR = 0.4 }, "out" },
+			{ 1.08, { y = -0.12, lean = 0.08, tw = 0.5, aR = 1.0, oR = 0.2, eR = 0, wpR = -0.4, wyR = 0.6, aL = -0.3, oL = 0.9, eL = 0.4 }, "snap" }, { 1.3, { y = -0.1, tw = 0.5, aR = 0.95, oR = 0.2, eR = 0.05, wpR = -0.42, wyR = 0.65, aL = -0.3, oL = 0.9, eL = 0.4 }, "hold" }, { 1.7, {}, "slow" },
 		})
 	end
 	function ENTER.titan(self)

@@ -125,6 +125,57 @@ return function(Rig, tools)
 	end
 
 	---------------------------------------------------------------------------
+	-- TOLM: на колене в кругу воткнутых мечей, лоб к рукояти. Вырвал меч, взлетел и врубился в пол перед игроком, потом взмах вокруг себя
+	local VIGIL = { y = -0.62, lean = 0.5, head = -0.45, tw = 0, aR = 1.02, oR = -0.05, eR = 0.85, iR = 0.1, wpR = -1.12, wyR = 0, wrR = 0, aL = 0.95, oL = 0.0, eL = 0.95, iL = 0.3, lL = 1.25, kL = 1.45, lR = -0.4, kR = 1.6, sL = 0.14, sR = 0.16 }
+	function WAIT.tolm(_, ph)
+		return with(VIGIL, { lean = 0.5 + 0.03 * sin(ph * 0.7), head = -0.45 + 0.02 * sin(ph * 0.7) })
+	end
+	function ARRIVE.tolm(self)
+		local top = { y = 0.3, lean = -0.45, head = 0.35, aR = 2.8, oR = -0.05, eR = 0.6, wpR = 1.9, wyR = 0, aL = 2.2, oL = 0.5, eL = 0.8, iL = 0.3, lL = 0.95, kL = 1.5, lR = -0.35, kR = 1.2 }
+		local slam = { y = -0.6, lean = 0.85, head = -0.2, aR = 1.05, oR = 0, eR = 0.05, wpR = -0.55, wyR = 0, aL = -0.4, oL = 1.0, eL = 0.4, iL = 0, lL = 0.95, kL = 0.9, lR = -0.65, kR = 0.5, sL = 0.22, sR = 0.26 }
+		local wide = { y = -0.4, lean = 0.25, head = 0.05, tw = -0.95, aR = 1.2, oR = 1.3, eR = 0.05, wpR = -0.05, wyR = -1.6, aL = -0.4, oL = 1.1, eL = 0.3, iL = 0, lL = 0.7, lR = -0.7, sL = 0.24, sR = 0.28 }
+		return act(self, { steps = { { 0.95, "L", 2 }, { 0.95, "R", 1.6 }, { 1.7, "R", 1.4 } }, hits = { { 0.95, 0.12, 1.6 }, { 1.7, 0.08, 1.2 } }, smear = { { 0.84, 0.97, "blade", "FFC2C4", "FF2032" }, { 1.6, 1.8, "blade", "FFC2C4", "FF2032" } } }, {
+			{ 0, VIGIL }, { 0.2, with(VIGIL, { head = 0.2, lean = 0.42 }), "slow" }, { 0.42, top, "out" }, { 0.82, with(top, { lean = -0.5, wpR = 2.2 }), "slow" }, { 0.95, slam, "snap" }, { 1.25, with(slam, { lean = 0.9 }), "hold" },
+			{ 1.55, { y = -0.5, lean = 0.4, head = 0.1, tw = 0.95, aR = 0.95, oR = -0.45, eR = 0.6, wpR = -0.1, wyR = 1.7, aL = 0.5, oL = 0.3, eL = 1.0, lL = 0.6, lR = -0.6 }, "slow" }, { 1.7, wide, "snap" }, { 2.1, with(wide, { tw = -1.0 }), "hold" }, { 2.7, { y = -0.06, lean = -0.1, head = 0.12, tw = -0.3 }, "slow" }, { 3.3, {}, "slow" },
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- KORRAG: завален каменными глыбами, стоит под ними на колене, меч воткнут рядом. Расправил плечи, разнёс завал, прыгнул с мечом над головой и расколол пол
+	local CAIRN = { y = -0.78, lean = 0.66, head = -0.3, tw = 0.1, aR = 1.05, oR = 0.15, eR = 0.75, iR = 0.05, wpR = -1.15, wyR = 0, wrR = 0, aL = 0.75, oL = 0.35, eL = 1.25, iL = 0.35, lL = 1.35, kL = 1.55, lR = -0.35, kR = 1.7, sL = 0.22, sR = 0.24 }
+	function WAIT.korrag(_, ph)
+		-- тяжело дышит под камнем
+		return with(CAIRN, { lean = 0.66 + 0.035 * sin(ph * 0.6), y = -0.78 + 0.03 * sin(ph * 0.6), head = -0.3 - 0.04 * sin(ph * 0.6) })
+	end
+	function ARRIVE.korrag(self)
+		local roar = { y = -0.1, lean = -0.34, head = 0.5, tw = 0, aR = 0.4, oR = 1.25, eR = 0.35, iR = 0, wpR = -0.1, wyR = -1.3, aL = 0.4, oL = 1.35, eL = 0.5, iL = 0, lL = 0.25, lR = -0.2, kL = 0.2, kR = 0.2, sL = 0.34, sR = 0.34 }
+		local high = { y = 0.3, lean = -0.5, head = 0.3, aR = 2.85, oR = 0.05, eR = 0.55, wpR = 2.0, wyR = 0, aL = 2.5, oL = 0.15, eL = 0.9, iL = 0.35, lL = 1.0, kL = 1.6, lR = -0.3, kR = 1.3, sL = 0.16, sR = 0.16 }
+		local split = { y = -0.72, lean = 0.95, head = -0.35, tw = -0.1, aR = 1.1, oR = 0, eR = 0.05, wpR = -0.5, wyR = 0, aL = 0.85, oL = -0.1, eL = 0.35, iL = 0.3, lL = 1.05, kL = 0.95, lR = -0.7, kR = 0.55, sL = 0.26, sR = 0.3 }
+		local rest = { y = -0.05, lean = -0.12, head = 0.06, tw = -0.28, aR = 1.0, oR = 0.35, eR = 2.0, iR = 0.2, wpR = 2.35, wyR = -0.35, aL = 0.15, oL = 0.7, eL = 1.1, iL = 0.45, lL = 0.16, lR = -0.14, sL = 0.26, sR = 0.28 }
+		return act(self, { steps = { { 0.28, "L", 1.6 }, { 1.55, "L", 2.2 }, { 1.55, "R", 2 }, { 2.75, "R", 1.4 } }, hits = { { 1.55, 0.14, 1.9 } }, smear = { { 1.42, 1.58, "blade", "FFF1CC", "E09A10" } } }, {
+			{ 0, CAIRN }, { 0.16, with(CAIRN, { y = -0.86, lean = 0.8 }), "slow" }, { 0.3, roar, "snap" }, { 0.78, with(roar, { lean = -0.4, head = 0.56 }), "hold" }, { 1.02, high, "slow" }, { 1.4, with(high, { lean = -0.58, wpR = 2.25 }), "slow" },
+			{ 1.55, split, "snap" }, { 2.1, with(split, { lean = 1.0 }), "hold" }, { 2.5, { y = -0.2, lean = 0.2, tw = -0.55, aR = 1.3, oR = 0.8, eR = 0.9, wpR = 1.1, wyR = -0.8, aL = 0.1, oL = 0.8, eL = 0.8, sL = 0.24, sR = 0.26 }, "slow" }, { 2.75, rest, "over" }, { 3.3, with(rest, { lean = -0.16 }), "hold" }, { 3.8, {}, "slow" },
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- NEVA: спит стоя внутри ледяного бутона, меч остриём вниз. Лёд раскрылся, она сходит по снегу кружась и ставит точку мечом
+	local DREAM = { y = 0, lean = -0.02, head = -0.32, tw = 0, aR = 0.75, oR = -0.2, eR = 1.0, iR = 0.4, wpR = -1.45, wyR = 0, wrR = 0, aL = 0.75, oL = -0.2, eL = 1.05, iL = 0.45, lL = 0.02, lR = -0.02, sL = 0.02, sR = 0.02 }
+	STILL.neva = true
+	function WAIT.neva()
+		return DREAM
+	end
+	function ARRIVE.neva(self)
+		local open = { y = 0.15, lean = -0.22, head = 0.3, aL = 1.5, oL = 1.35, eL = 0.1, iL = 0, aR = 1.5, oR = 1.35, eR = 0.05, iR = 0, wpR = 0.4, wyR = -1.4, lR = -0.2, kR = 0.4, fL = -0.6, fR = -0.7 }
+		local glide = { y = 0.3, lean = 0.05, head = 0.05, aL = 1.6, oL = 1.2, eL = 0.15, iL = 0, aR = 1.35, oR = 1.2, eR = 0.05, iR = 0, wpR = 0, wyR = -1.4, lL = 0.2, kL = 0.3, lR = -0.45, kR = 1.1, fL = -0.7, fR = -0.7 }
+		local point = { yaw = TAU * 2, y = -0.5, z = -0.2, lean = 0.4, head = 0.02, tw = 0.4, aR = 1.1, oR = 0, eR = 0.05, iR = 0, wpR = -0.6, wyR = 0.1, aL = -0.6, oL = 1.1, eL = 0.2, iL = 0, lL = 0.95, kL = 0.8, lR = -0.7, kR = 0.3 }
+		return act(self, { steps = { { 1.9, "L", 0.7 } }, hits = { { 1.9, 0.1, 1 } }, smear = { { 0.8, 1.7, "blade", "FFFFFF", "5CC8FF" }, { 1.8, 1.93, "blade", "FFFFFF", "5CC8FF" } } }, {
+			{ 0, DREAM }, { 0.14, open, "out" }, { 0.6, with(open, { lean = -0.26, head = 0.35 }), "hold" }, { 0.85, with(glide, { yaw = 0.3 }), "slow" }, { 1.75, with(glide, { yaw = TAU * 2, y = 0.1 }), "lin" }, { 1.9, point, "snap" }, { 2.3, with(point, { lean = 0.43 }), "hold" },
+			{ 2.8, { yaw = TAU * 2, lean = -0.05, head = 0.08, aR = 1.25, oR = 0, eR = 1.2, wpR = 1.5, wyR = 0, aL = 0.3, oL = 0.5, eL = 0.6 }, "slow" }, { 3.15, { yaw = TAU * 2, lean = -0.05, head = 0.08, aR = 1.25, oR = 0, eR = 1.2, wpR = 1.5, wyR = 0, aL = 0.3, oL = 0.5, eL = 0.6 }, "hold" }, { 3.6, { yaw = TAU * 2 }, "slow" },
+		})
+	end
+
+	---------------------------------------------------------------------------
 	-- RUKKO: в печи, руки в карманах, ждёт, когда допечётся
 	function WAIT.rukko(_, ph)
 		return { lean = -0.12, head = -0.1 + 0.05 * sin(ph * 0.6), tw = 0.15, lR = 0.35, kR = 0.55, sR = 0.1, roll = -0.03 }

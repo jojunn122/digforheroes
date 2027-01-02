@@ -1,7 +1,7 @@
 -- СЛОЖНОСТЬ ДАНЖА: бот дерётся много раз подряд, печатает, как часто победил, за сколько секунд и от чего терял здоровье. Только сервер, поэтому быстро.
 -- lune run tests/duel.luau Герой сила Босс глубина боёв реакция
 -- сила: во сколько раз герой сильнее рекомендованной силы (1: ровно она). реакция: через сколько секунд бот замечает красную зону.
--- EASY=1: первый данж игрока, EASE=0.72: доля силы врагов в следующих (Foes.Ramp). LEVEL=5: уровень героя вместо силы. WORLD=3: мир. NODODGE=1: не уворачивается.
+-- OLD=1: в мире 2 солдаты вместо пустых. EASY=1: первый данж игрока, EASE=0.72: доля силы врагов в следующих (Foes.Ramp). LEVEL=5: уровень героя вместо силы. WORLD=3: мир. NODODGE=1: не уворачивается.
 local process = require("@lune/process")
 local E = require("./env")
 E.skipRigs = true
@@ -19,13 +19,14 @@ for _ = 1, 30 do E.step(0.1) end
 local V3, CF = E.env.Vector3, E.CF
 local Dungeon, B, H = E.req(Srv.Dungeon), E.req(S.Balance), E.req(S.Heroes)
 local root, hum, C2S = E.player.Character.HumanoidRootPart, E.player.Character.Humanoid, game.ReplicatedStorage.C2S
+if process.env.OLD then E.req(S.Foes).Cast = {} end -- OLD=1: в мире 2 прежние солдаты, чтобы сравнить с пустыми
 local boss = assert(H.ById[BOSS], "no boss " .. BOSS)
 -- один раз прокапываемся до входа, дальше перезапускаем тот же данж
 local new0 = Dungeon.new
 local made, opts = require("./enter")(E, game, boss)
 
 local need = B.recommendedFor(WORLD, DEEP, boss.rarity)
-local level = tonumber(process.env.LEVEL) or math.max(1, math.floor(1.5 + math.log(math.max(1, need * RATIO / H.rarity(HERO).base)) / math.log(1.07)))
+local level = tonumber(process.env.LEVEL) or math.max(1, B.levelFor(H.rarity(HERO).base, need * RATIO))
 local p = E.req(Srv.Data).get(E.player)
 local e = { l = level, s = 0, r = {} }
 p.equipped, p.heroes[HERO] = HERO, e
@@ -38,7 +39,8 @@ local cast0, hurt0 = Dungeon.foeCast, Dungeon.hurtPlayer
 local EDGE = Dungeon.ARENA / 2 - 1
 local function inside(q)
 	local d = V3.new(q.X - made.center.X, 0, q.Z - made.center.Z)
-	return d.Magnitude > EDGE and V3.new(made.center.X, q.Y, made.center.Z) + d.Unit * EDGE or q
+	q = d.Magnitude > EDGE and V3.new(made.center.X, q.Y, made.center.Z) + d.Unit * EDGE or q
+	return made:clear(q, 1) -- сквозь укрытия бот не ходит, как и игрок
 end
 local pilot = require("./pilot")(E, S, process.env.NODODGE and 1e9 or REACT, inside)
 local lastPhase = 1

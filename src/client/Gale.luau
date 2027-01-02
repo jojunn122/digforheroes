@@ -235,7 +235,7 @@ return function(Fx, part, tween, Blade)
 		end
 		for i = 1, LOW and 2 or math.ceil(n / 3) do
 			local a = i * 2.1
-			Forms.puff(g + V(math.cos(a), 0.4, math.sin(a)) * 1.6, V(math.cos(a), 0.35, math.sin(a)) * speed * 0.35, rng:NextNumber(1.6, 2.8) * big, i % 2 == 0 and SAND or DUST, { life = rng:NextNumber(0.45, 0.75), up = 1.2 })
+			Forms.wisp(g + V(math.cos(a), 0.4, math.sin(a)) * 1.6, V(math.cos(a), 0.35, math.sin(a)) * speed * 0.35, rng:NextNumber(1.6, 2.8) * big, i % 2 == 0 and SAND or DUST, { life = rng:NextNumber(0.45, 0.75), up = 1.2 })
 		end
 		return g
 	end

@@ -3,7 +3,7 @@
 -- sheet (восемь видов: стойка, лицо, портрет из меню, бег), jab (удары по блоку, ЛКМ: стоит, потом бежит), life (прыжок, боль, выход, победа). Вместо героя можно назвать модель (ИмяMesh), которой в Heroes ещё нет.
 -- gate: входы в данжи по редкостям в вырытой шахте, герой стоит рядом для масштаба. RANKS=1,2,4,5 (какие), EYE=top|side|front|below.
 -- ores: все руды в блоках породы, по миру в ряд (WORLDS=1,2). relics: именные реликвии героев, loot: сокровища мировых боссов. Сцены с ICON=1 без породы, для иконок. TOUCH=1: как на телефоне.
--- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes|loot|found|down|bars (FACE=👑: мировой босс), LOOT=iron,crown: что есть, иначе обычный экран, SIG=2: уровень именной реликвии).
+-- mine: руды в стенах шахты, как в игре (WORLDS=3, DEEP=20, SEED=4, EYE=down). ui: макет меню (EYE=forge|heroes|evolve|loot|found|down|bars (FACE=👑: мировой босс), LOOT=iron,crown: что есть, иначе обычный экран, SIG=2: уровень именной реликвии).
 -- LOOT=crown,coat,anchor: на герое вещи мировых боссов. SHOW=down вместе с life: выбит из боя и поднят
 -- fight: настоящий данж этого героя, сервер и клиент вместе. PLAYER=Tazo (кем играем), WAVE=1..4 (4: босс), FOES=rifle,saber+ (кто выйдет, + элита),
 -- WALK=1 (игрок бегает по кругу), SKILL=1 (бьёт скиллами), CURSE=stun|poison|soot|chain|disarm (порча на герое, EYE=near: вблизи), HP=0.5 (сколько здоровья у босса), EYE=intro|stage|cell (появление босса его камерой, оно же сбоку, босс ждёт на помосте), ACT=flurry|dash|roar (что он повторяет), EYE=hall|top|foe|boss (иначе камера за спиной игрока).
@@ -84,18 +84,24 @@ do
 	local h = List.ById[HERO]
 	local want = h and h.look.mesh or HERO
 	local load = Kit.load
-	local FOES = { [PLAYER .. "Mesh"] = true }
+	local FOES = { [PLAYER .. "Mesh"] = true, GrinnerMesh = true, JackalMesh = true, MawMesh = true, LongarmMesh = true, WeeperMesh = true }
 	for _, f in WHAT == "fight" and E.req(Sh.Foes).List or {} do FOES[f.mesh] = true end
 	do local q = List.ById[PLAYER]; if q and q.look.mesh then FOES[q.look.mesh] = true end end
 	local EFFECTS = { FxForms = true, FxWater = true, FxGarden = true, FxRubber = true, FxInk = true, FxFire = true, FxBall = true, FxMagma = true, FxVoid = true, FxGravity = true, FxSky = true, FxTwister = true, FxRoller = true, FxGush = true, FxPlanet = true, FxSlate = true, FxSurf = true, FxRift = true, FxWebA = true, FxWebB = true, HaymakerMesh = HERO == "Bozzo", SnapperMesh = HERO == "Bramble", HarborMesh = HERO == "Bramble", WraithMesh = HERO == "Skarn", ThunderMesh = HERO == "Tilda", [process.env.KIT or "-"] = true }
-	EFFECTS.FxSlag = true
+	EFFECTS.FxSlag, EFFECTS.TolmMaskMesh = true, process.env.MASK ~= nil
 	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
 	EFFECTS.FxFang, EFFECTS.FxSpire, EFFECTS.WyrmMesh, EFFECTS.OniMesh = true, true, HERO == "Tazo", HERO == "Tazo"
 	EFFECTS.FxWisp = true
 	EFFECTS.FxHavoc, EFFECTS.FxComet = true, HERO == "Tazo"
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
+	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
+	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil, EFFECTS.FxDuskMight, EFFECTS.FxDuskRend = true, true, true, true, true
+	EFFECTS.FxRimeIce, EFFECTS.FxRimeCold, EFFECTS.FxRimeDome = true, true, true
+	EFFECTS.FxRuin, EFFECTS.FxRuinRock, EFFECTS.FxRage, EFFECTS.FxRageStone, EFFECTS.FxRageLand, EFFECTS.FxRageRing = true, true, true, true, true, true
+	EFFECTS.MapShrineMesh = true
 	if HERO == "morrow" then EFFECTS.MorrowMesh, EFFECTS.MateMesh = true, true end
+	if HERO == "colossus" then EFFECTS.ColossusMesh = true end
 	Kit.load = function(name, ...) if EFFECTS[name] or WHAT == "boss" and name:sub(1, 3) == "Map" and not process.env.BARE or WHAT == "fight" and (FOES[name] or name == "StageMesh" or name:sub(1, 2) == "Fx" or name:find("Snapper") or name:find("Harbor") or name == "BisentoMesh" or name:find("Wraith") or name:find("Thunder") or name:find("Shark") or name:find("Haymaker")) or name == want or name:lower() == want:lower() .. "mesh" then return load(name, ...) end end
 end
 E.join()
@@ -104,7 +110,7 @@ local V3, CF, C3 = E.env.Vector3, E.CF, E.env.Color3
 local S = game.ReplicatedStorage.Shared
 local Rig, Heroes, Shapes = E.req(S.Rig), E.req(S.Heroes), E.req(S.SkillShapes)
 if process.env.NOPIC then for k in E.req(S.Textures).Lib do E.req(S.Textures).Lib[k] = "" end end -- без картинок: видно одни формы
-E.req(S.Balance).WB.Center = roblox.Vector3.new(0, 1000, 0) -- крепость мирового босса стоит прямо в середине съёмки
+E.req(S.Balance).WBById.colossus.center = roblox.Vector3.new(0, 1000, 0); E.req(S.Balance).WB.Center = roblox.Vector3.new(0, 1000, 0) -- крепость мирового босса стоит прямо в середине съёмки
 local ws = game.Workspace
 local cam = ws.CurrentCamera
 cam.CFrame, cam.FieldOfView = CF.new(0, 1010, 20), 70
@@ -160,10 +166,11 @@ local function dig(s)
 		if c and c.top < DEPTH and c[c.top] then c[c.top]:Destroy(); c[c.top] = false; c.top += 1 end
 	end
 end
-local function smash(shapes)
+local function smash(shapes, stand, ahead) -- stand: пол под ногами цел, как в Mine:damageShapes
 	for x, col in cells do for z, c in col do
 		for y = c.top, DEPTH - 1 do
 			local b = c[y]
+			if b and Shapes.spared(stand, ahead, b.CFrame.Position) then break end
 			if b and Shapes.hits(shapes, b.CFrame.Position, 1, false) then b:Destroy(); c[y] = false else break end
 		end
 		while c.top < 4 and c[c.top] == false do c.top += 1 end
@@ -195,11 +202,11 @@ if Rig.Beasts[HERO] then
 	-- моб: gunner rifle saber bulwark surgeon morrow mate. Своя стихия: EL=имя
 	local soldier = Rig.Beasts[HERO] and E.req(S.Foes).List[HERO]
 	hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO], elite = process.env.ELITE ~= nil, [soldier and "x" or HERO] = true, hair = "none", hc = "2A2436", skin = "6CA0D8", top = "2A2436", bot = "2A2436", acc = "FFB43B" }, element = process.env.EL or next(Heroes.Elements), skills = {} }
-	if HERO == "morrow" then
+	if E.req(S.Balance).WBById[HERO] then
 		-- мировой босс: цвет лезвия по фазе, PHASE=1..4 (4: ярость)
-		hero = { look = { beast = HERO, mesh = "MorrowMesh" }, element = "boss", skills = {} }
+		hero = { look = { beast = HERO, mesh = Rig.Beasts[HERO] }, element = "boss", skills = {} }
 		Heroes.Elements.boss = {}
-		for i, c in E.req(S.Balance).WBById.morrow.colors[tonumber(process.env.PHASE) or 1] do Heroes.Elements.boss[i] = C3.fromHex(c) end
+		for i, c in E.req(S.Balance).WBById[HERO].colors[tonumber(process.env.PHASE) or 1] do Heroes.Elements.boss[i] = C3.fromHex(c) end
 	end
 	if HERO == "mate" then hero.look = { beast = HERO, mesh = "MateMesh" } end
 	Rig.loadMesh(Rig.Beasts[HERO])
@@ -218,12 +225,14 @@ if E.body then
 end
 local base = V3.new(0, 1000, 0)
 local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
-local SIZE = E.body and 1 or tonumber(process.env.SIZE) or WHAT == "boss" and 6 or hero.size or 1
+local SIZE = E.body and 1 or tonumber(process.env.SIZE) or WHAT == "boss" and E.req(S.Balance).WBById[HERO].scale or hero.size or 1
 if WHAT ~= "scene" then
 	if process.env.PICK then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.pick = true end
 	if process.env.HAT then hero = table.clone(hero); hero.look = table.clone(hero.look); hero.look.hat = true end
 	local look = table.clone(hero.look)
 	if process.env.LOOT then look.loot = process.env.LOOT:split(",") end
+	-- MASK=1: на герое именная маска Tolm
+	if process.env.MASK then E.req(S.MeshKit).slice = 1e9; E.req(S.Props).mask(); look.mask = true end
 	rig = Rig.new(look, Heroes.Elements[hero.element], SIZE)
 	rig.model.Parent = ws
 	if char then
@@ -236,7 +245,7 @@ if WHAT ~= "scene" then
 		rig.tone = function() return C3.fromHex("E3B58F") end
 	end
 end
-if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "loot" and WHAT ~= "mine" and WHAT ~= "ui" and WHAT ~= "boss" then buildGround() end
+if WHAT ~= "scene" and WHAT ~= "model" and WHAT ~= "sheet" and WHAT ~= "gate" and WHAT ~= "ores" and WHAT ~= "relics" and WHAT ~= "gear" and WHAT ~= "loot" and WHAT ~= "wares" and WHAT ~= "mine" and WHAT ~= "ui" and WHAT ~= "boss" then buildGround() end
 -- MOBS=1: три солдата и щитоносец там, куда бьёт скилл. Нужно для ударов, которые что-то делают с мобами
 local mobs = {}
 if process.env.MOBS then
@@ -313,7 +322,8 @@ local function record()
 	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
-	if WHAT == "gate" then table.insert(roots, ws.Gates) end
+	if WHAT == "gate" or WHAT == "break" then table.insert(roots, ws.Gates) end
+	if WHAT == "break" then table.insert(roots, ws.Plots) end
 	if WHAT == "mine" then table.insert(roots, ws.Ores) end
 	if WHAT == "fight" then table.insert(roots, ws.Arenas); table.insert(roots, ws.Rigs) end
 	if ws:FindFirstChild("Shelf") then table.insert(roots, ws.Shelf) end
@@ -359,9 +369,13 @@ local function record()
 					em.ver, em.now = em.m.ver, #E.meshes
 				elseif em.ver ~= em.m.ver then
 					local list = {}
-					for i, f in em.m.f do
+					if em.m.batch then -- ленты (Azure): двигаются все точки разом, пустые ленты сжаты в точку и не нужны
+						local v, known = em.m.v, {}
+						local function at(k) local q = known[k]; if not q then q = v[k]; q = type(q) == "vector" and V3.new(q.x, q.y, q.z) or q; known[k] = q end; return q end
+						for i, f in em.m.f do if v[f[1]] ~= v[f[2]] and v[f[2]] ~= v[f[3]] and v[f[1]] ~= v[f[3]] then table.insert(list, { i, at(f[1]), at(f[2]), at(f[3]) }) end end
+					else for i, f in em.m.f do
 						if em.m.moved[f[1]] or em.m.moved[f[2]] or em.m.moved[f[3]] then table.insert(list, { i, em.m.v[f[1]], em.m.v[f[2]], em.m.v[f[3]] }) end
-					end
+					end end
 					table.insert(E.meshes, { base = mesh, list = list })
 					em.ver, em.now = em.m.ver, #E.meshes
 				end
@@ -506,7 +520,11 @@ local function record()
 			elseif face == "Back" then a, b, c, d = V3.new(-x, y, z), V3.new(-x, -y, z), V3.new(x, -y, z), V3.new(x, y, z) end
 			local n = face == "Top" and cf.UpVector or face == "Front" and cf.LookVector or -cf.LookVector
 			if a and n:Dot(eye - cf.Position) > 0 then
-				quad(cf * a, cf * b, cf * c, cf * d, flip and 1 or 0, 0, flip and 0 or 1, 1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
+				-- один кадр из листа 1024 (клуб дыма) или вся картинка
+				local u0, v0, u1, v1 = flip and 1 or 0, 0, flip and 0 or 1, 1
+				local o, z2 = im.ImageRectOffset, im.ImageRectSize
+				if z2.X ~= 0 and math.abs(z2.X) < 512 then u0, v0, u1, v1 = o.X / 1024, o.Y / 1024, (o.X + z2.X) / 1024, (o.Y + z2.Y) / 1024 end
+				quad(cf * a, cf * b, cf * c, cf * d, u0, v0, u1, v1, im.ImageColor3, 1 - im.ImageTransparency, 1 - im.ImageTransparency, E.texOf(im.Image), 0, g.Brightness, 0.02)
 			end
 		end
 	end
@@ -540,13 +558,13 @@ local function record()
 			local round = o:FindFirstChildOfClass("UICorner")
 			local rad = round and math.min(math.min(sw, sh) / 2, round.CornerRadius.Scale * math.min(sw, sh) + round.CornerRadius.Offset * sc) or 0
 			-- скруглённые края и перелив сверху вниз режем на полоски. out: на сколько шире самого элемента (обводка)
-			local tall = g and g.Rotation % 360 == 90 and g.Color.Keypoints[1].Value ~= g.Color.Keypoints[#g.Color.Keypoints].Value
+			local tall = g and g.Rotation % 360 == 90 and (#g.Color.Keypoints > 2 or g.Color.Keypoints[1].Value ~= g.Color.Keypoints[#g.Color.Keypoints].Value)
 			local function slab(out, color, shaded)
 				local r, h2, w2 = rad > 0 and rad + out or 0, sh + out * 2, sw + out * 2
 				local edge = math.clamp(math.ceil(r / 1.4), 0, 14)
 				local ys = { 0 }
 				for i = 1, edge do table.insert(ys, r * (1 - math.cos(i / edge * math.pi / 2))) end
-				local mid = shaded and tall and math.max(1, math.ceil((h2 - 2 * r) / 3)) or 1
+				local mid = shaded and tall and math.max(1, math.ceil((h2 - 2 * r) / (h2 > 300 and 6 or 2))) or 1
 				if h2 - 2 * r > 0.1 then for i = 1, mid do table.insert(ys, r + (h2 - 2 * r) * i / mid) end end
 				for i = edge - 1, 0, -1 do table.insert(ys, h2 - r * (1 - math.cos(i / edge * math.pi / 2))) end
 				for i = 1, #ys - 1 do
@@ -555,7 +573,7 @@ local function record()
 					local d = r > 0 and math.max(0, r - math.min(ym, h2 - ym)) or 0
 					local cut = d > 0 and r - math.sqrt(math.max(0, r * r - d * d)) or 0
 					local c = shaded and tall and C3.new(color.R, color.G, color.B) or color
-					if shaded and tall then local q = g.Color.Keypoints[1].Value:Lerp(g.Color.Keypoints[#g.Color.Keypoints].Value, ym / h2); c = C3.new(c.R * q.R, c.G * q.G, c.B * q.B) end
+					if shaded and tall then local K, at_ = g.Color.Keypoints, ym / h2; local j = 1; while j < #K - 1 and K[j + 1].Time < at_ do j += 1 end; local q = K[j].Value:Lerp(K[j + 1].Value, math.clamp((at_ - K[j].Time) / math.max(1e-4, K[j + 1].Time - K[j].Time), 0, 1)); c = C3.new(c.R * q.R, c.G * q.G, c.B * q.B) end
 					for _, v in { { cut, y0 }, { w2 - cut, y0 }, { w2 - cut, y1 }, { cut, y1 } } do local x, y = map(v[1] - out, v[2] - out); w(x, y) end
 					w(c.R, c.G, c.B, a0, a1, ax)
 					n[5] += 1
@@ -583,8 +601,8 @@ local function record()
 			local c1, c2 = o.TextColor3, o.TextColor3
 			if g then c1, c2 = g.Color.Keypoints[1].Value, g.Color.Keypoints[#g.Color.Keypoints].Value end
 			local st = o:FindFirstChildOfClass("UIStroke")
-			table.insert(texts, { f = count - 1, ax = o.TextXAlignment.Name, ay = o.TextYAlignment.Name, wrap = o.TextWrapped, s = o.Text, n = o.MaxVisibleGraphemes, x = x, y = y, w = sw, h = sh, a = math.deg(math.atan2(y2 - y, x2 - x)), t = 1 - o.TextTransparency, font = o.Font.Name, fit = o.TextScaled, size = o.TextSize,
-				c1 = { c1.R, c1.G, c1.B }, c2 = { c2.R, c2.G, c2.B }, st = st and { st.Color.R, st.Color.G, st.Color.B, st.Thickness } or nil })
+			table.insert(texts, { f = count - 1, ax = o.TextXAlignment.Name, ay = o.TextYAlignment.Name, wrap = o.TextWrapped, s = o.Text, n = o.MaxVisibleGraphemes, x = x, y = y, w = sw, h = sh, a = math.deg(math.atan2(y2 - y, x2 - x)), t = 1 - o.TextTransparency, font = o.Font.Name, fit = o.TextScaled, size = o.TextSize * sc,
+				c1 = { c1.R, c1.G, c1.B }, c2 = { c2.R, c2.G, c2.B }, st = st and { st.Color.R, st.Color.G, st.Color.B, st.Thickness * sc } or nil })
 		end
 		-- живые модельки в меню (ViewportFrame): вместо них film.py вклеит готовую иконку
 		if o.ClassName == "ViewportFrame" and o.Name:find(":") then
@@ -614,8 +632,8 @@ local function record()
 				local cw, ch = grid.CellSize.X.Offset + grid.CellPadding.X.Offset, grid.CellSize.Y.Offset + grid.CellPadding.Y.Offset
 				local cols = math.max(1, math.floor((sw / sc - ox + grid.CellPadding.X.Offset) / cw))
 				for i, k in kids do
-					local x, y = ox + (i - 1) % cols * cw, oy + (i - 1) // cols * ch
-					if y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
+					local x, y = ox + (i - 1) % cols * cw, oy + ((i - 1) // cols - (tonumber(process.env.SCROLL) or 0)) * ch -- SCROLL=1: список прокручен на столько рядов
+					if y >= 0 and y + ch * 0.8 <= bottom then k[1].Size, k[1].Position = grid.CellSize, U2.fromOffset(x, y); gui(k[1], map, sw, sh, sc) end
 				end
 			else
 				for i = #kids, 1, -1 do local k = kids[i][1]; bottom -= k.Size.Y.Offset + line.Padding.Offset; k.Position = U2.fromOffset(sw / sc - k.Size.X.Offset, bottom); gui(k, map, sw, sh, sc) end
@@ -747,7 +765,10 @@ if process.env.KIT then
 		cam.CFrame = CF.lookAt(V3.new(80 + math.sin(a) * far, 1005.5, -math.cos(a) * far), V3.new(80, 1005, 0))
 	end)
 elseif WHAT == "model" or WHAT == "sheet" then
-	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(60, 1, 60), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
+	-- EYE=bust|full: портрет для меню той же камерой, что в Ui.portrait, без пола (макет ui вклеивает такие картинки, папка HEROPICS)
+	local SHOT = EYE == "bust" and { V3.new(2.2, 5.2, -8.2), V3.new(0, 4.5, 0) } or EYE == "full" and { V3.new(3.4, 4.6, -13), V3.new(0, 3.3, 0) }
+	if SHOT and SIZE > 1.3 then SHOT = EYE == "bust" and { V3.new(2.6, 5.4, -9.6), V3.new(0, 4.3, 0) } or { V3.new(4, 5.4, -15.4), V3.new(0.7, 4.1, 0) } end
+	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color, fl.Transparency = V3.new(60, 1, 60), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"), SHOT and 1 or 0; fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 36
 	for _ = 1, 60 do tick(1 / 60) end
 	local k = SIZE
@@ -767,6 +788,7 @@ elseif WHAT == "model" or WHAT == "sheet" then
 			cam.CFrame = CF.lookAt(base + v[1] * k, base + v[2] * k)
 			record()
 		end
+	elseif SHOT then run(0, 0.05, function() cam.FieldOfView = 30; cam.CFrame = CF.lookAt(base + SHOT[1] * k, base + SHOT[2] * k) end)
 	else run(T0 or 0, T1 or 1, function(t)
 		local a = -0.35 + t / (T1 or 1) * math.pi * 2
 		local far = EYE == "far" and 17 or 13
@@ -787,6 +809,7 @@ elseif WHAT == "gate" then
 	for x = -1, n * 2 do for z = -2, 2 do rock(x, -1, z) end; for y = 0, 1 do rock(x, y, -1) end end
 	local nest = ws
 	for _, name in { "Plots", "Plot1", "Blocks" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+	nest.Parent:SetAttribute("World", tonumber(process.env.WORLD or 1)) -- WORLD=2: маска пустого вместо черепа
 	for i, r in ranks do
 		local p = E.env.Instance.new("Part")
 		p.Name, p.Size, p.CFrame, p.Color = "B", V3.new(1, 1, 1) * CELL, CF.new((i - 1) * 2 * CELL, 1003, 0), layer:Lerp(C3.fromHex("17131F"), 0.45)
@@ -803,6 +826,37 @@ elseif WHAT == "gate" then
 		local e = EYE == "top" and V3.new(4, far, far * 0.45) or EYE == "side" and V3.new(far * 0.75, 5, far * 0.75) or EYE == "front" and V3.new(0, 1.5, far) or EYE == "below" and V3.new(4, -far * 0.6, far * 0.7) or V3.new(far * 0.35, far * 0.42, far * 0.85)
 		cam.CFrame = CF.lookAt(c + e, c)
 		Fx.Gates.step(1 / 60, c)
+	end)
+elseif WHAT == "break" then
+	-- обвал: яма 7x7, в неё бьёт большой удар, вход в данж падает на дно (сервер настоящий). EYE=near: один блок и трещины
+	local Mine = E.req(game.ServerScriptService.Server.Mine)
+	if not ws:FindFirstChild("Plots") then local f = E.env.Instance.new("Folder"); f.Name = "Plots"; f.Parent = ws end
+	local m = Mine.new(E.player, 8, { gateInfo = function() return 5, false end })
+	m:setWorld(tonumber(process.env.WORLD or 2))
+	E.req(S.Props).shrine()
+	for y = -3, 90 do table.insert(m.gateYs, y) end
+	local hero = table.clone(Heroes.List[1]); hero.rarity = tonumber(process.env.RANK or 4)
+	local k = Mine.key(4, 3, 4)
+	m.cells[k] = { x = 4, y = 3, z = 4, k = k, hp = 1, max = 1, kind = "gate", hero = hero }
+	for y = 0, 2 do for x = 1, 7 do for z = 0, 7 do local c = m:get(x, y, z); if c and c.kind ~= "gate" then m:remove(c) end end end end
+	m.cut, m.cutAt = {}, nil
+	local at, done = m:pos(4, 4, 4), false
+	feet = CF.lookAt(m:pos(4, 2, 1) - V3.new(0, 3, 0), m:pos(4, 2, 4) - V3.new(0, 3, 0))
+	rig = nil
+	local function show(out) if #out == 0 then return end; local l = {}; for _, b in out do table.insert(l, { b.pos, b.color }) end; Fx.Crumble.burst(l, at + V3.new(0, 20, 0), #l, function() return E.env.Enum.Material.Slate end) end
+	run(T0 or 0, T1 or 3, function(t)
+		if t > 0.3 and not done then
+			done = true
+			local out = {}
+			for y = 3, 7 do for x = 1, 7 do for z = 1, 7 do
+				local c = m:get(x, y, z)
+				if c and c.kind ~= "gate" and (x - 4) ^ 2 + (z - 4) ^ 2 + (y - 3) ^ 2 * 0.5 < 11 and not (x == 2 and z == 4 and y == 4) then m:damage(c, 1e18, out) end
+			end end end
+			show(out)
+		end
+		show(m:settle({})); if m.deco.Parent then m.deco.Parent = nil end
+		cam.CFrame = CF.lookAt(at + V3.new(9, 27, 25), at + V3.new(0, -5, 0))
+		Fx.Gates.step(1 / 60, at)
 	end)
 elseif WHAT == "mine" then
 	-- настоящая шахта: колодец, руды в стенах строит client/Ores, как в игре. WORLDS=3: какой мир, DEEP=20: глубина, ORE=0.055: доля руды (в игре Balance.OreChance)
@@ -839,11 +893,11 @@ elseif WHAT == "mine" then
 		Fx.Ores.step(1 / 60, c)
 	end)
 elseif WHAT == "charm" then
-	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack
+	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack|weight
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0)
 	local ev, at = process.env.EV or "snap", V3.new(4, 1002, -6)
 	local arg = ev == "bolt" and { at, at + V3.new(-9, 0, -4), at + V3.new(5, 0, -8), at + V3.new(-3, 0, -13) } or (ev == "quake" or ev == "crack") and { at + V3.new(0, -2, -3), 9, 10 } or at
-	if ev == "heat" then arg = root.CFrame.Position end
+	if ev == "heat" then arg = root.CFrame.Position elseif ev == "weight" then arg = 1 end
 	local fired
 	cam.FieldOfView = 46
 	for _ = 1, 40 do tick(1 / 60) end
@@ -852,7 +906,7 @@ elseif WHAT == "charm" then
 		cam.CFrame = CF.lookAt(V3.new(-15, 1010, 6), V3.new(2, 1002, -4))
 	end)
 elseif WHAT == "will" then
-	-- воля: EV=iron|seer|king|both|dodge|help. KING=mine: ломает блоки, KING=boss: среди врагов сильный, иначе только солдаты. EYE=far|side|front|near
+	-- воля: EV=iron|seer|king|both|dodge|help|wake (wake: пробуждение героя в мире 2). KING=mine: ломает блоки, KING=boss: среди врагов сильный, иначе только солдаты. EYE=far|side|front|near
 	-- both: Iron Will и сразу King's Will, потом удары
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0); root.Parent = ws
 	local ev, done = process.env.EV or "iron", {}
@@ -918,8 +972,14 @@ elseif WHAT == "ui" then
 	for i, o in W.List[2].ores do ores[o.id] = ({ 120, 14, 3, 1, 0 })[i] end
 	for i, h in Heroes.List do heroes[h.id] = { l = 12 + i, s = i % 4, r = { atk = R.List[2].id, hp = R.List[3] and R.List[3].id }, sig = i % 3 == 0 and 0 or i % 3 } end
 	heroes[HERO].sig = tonumber(process.env.SIG or 2)
-	Ui.setState({ coins = 48200, ores = ores, relics = {}, heroes = heroes, equipped = HERO, rolled = true, world = 1, unlocked = 2, best = { 100, 12 }, cleared = 7, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {}, loot = HAVE, worn = ON, ink = process.env.COLOR or E.req(S.Balance).Wills.iron.color })
+	Ui.setState({ coins = 48200, ores = ores, relics = {}, heroes = heroes, equipped = HERO, rolled = true, world = tonumber(process.env.WORLD) or 1, shards = tonumber(process.env.SHARDS) or 0, unlocked = 2, best = { 100, 12 }, cleared = 7, passes = {}, slot = 1, shop = {}, wear = {}, boosts = {}, costume = {}, loot = HAVE, worn = ON, ink = process.env.COLOR or E.req(S.Balance).Wills.iron.color })
 	Ui.setDepth(37)
+	-- WORLD=2 SHARDS=1: осколок мира 2, WOKE=1: герой уже пробуждён, EYE=awaken: вопрос перед пробуждением
+	if process.env.WOKE then heroes[HERO].woke = true end
+	if EYE == "awaken" then Ui.askAwaken(HERO) end
+	-- EYE=gate: вход в данж, roll: первый призыв, reveal: новый герой, clear: мир пройден
+	if EYE == "gate" then Ui.showGate(1, { rarity = process.env.RARITY or "Epic", power = 486, need = 540 }, print)
+	elseif EYE == "roll" then Ui.askRoll() elseif EYE == "reveal" then Ui.reveal(HERO, "HERO FREED!", "New hero! Play as " .. HERO .. " or keep digging", "AWESOME") elseif EYE == "clear" then Ui.worldClear(1) end
 	if EYE == "found" then Ui.treasure({ (next(HAVE)) }) elseif EYE == "down" then
 		-- бой с мировым боссом: выбили, помощник рядом
 		Ui.dungeon(true); Ui.dungeonHp(0, 480); Ui.dungeonWave({ text = "PHASE 2 / 3" }); Ui.bossBar("MORROW, THE CRIMSON KING", 41200, 90000, C3.fromHex("E3263F")); Ui.fallen(18, 0.4, tonumber(process.env.HELP or 0))
@@ -928,10 +988,28 @@ elseif WHAT == "ui" then
 		Kit.load("MapInkMesh", E.req(S.MapInkMesh))
 		for _, k in Kit.kits.MapInkMesh or {} do Props.models[k.joint] = k end
 		Ui.toggle("ink")
-	elseif EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) else
+	elseif EYE == "evolve" then -- EVO=card: окно эволюции, done: герой уже эволюционировал, play: превращение (T1=5), lock: кнопка G под замком, full: всего хватает
+		local how = process.env.EVO or "card"
+		if how == "play" then heroes[HERO].evo = true; E.task.spawn(Ui.evolve, HERO)
+		elseif how ~= "lock" then
+			if how == "done" then heroes[HERO].evo = true end
+			if how == "full" then ores.seacrystal, ores.abyss = 8, 4; Ui.state.coins = 148000; HAVE.mask = true end
+			Ui.toggle("heroes")
+			for _ = 1, 12 do Ui.step(1 / 60) end -- иконки должны собраться до нажатия
+			if how ~= "done" then
+				for _, k in E.player.PlayerGui:GetDescendants() do
+					if k:IsA("TextLabel") and k.Text == "EVOLVE" and k.Parent.Parent:IsA("ScrollingFrame") then E.sig(k.Parent, "Activated"):Fire(); break end
+				end
+			end
+		end
+	elseif EYE == "merchant" or EYE == "shop" or EYE == "worlds" or EYE == "forge" or EYE == "heroes" or EYE == "loot" or EYE == "ink" then Ui.toggle(EYE) elseif EYE ~= "awaken" then
 		if HAVE.iron then Ui.willCd("iron", 45, 12); Ui.willCd("seer", 60, 20); Ui.willLeft("seer", 7) end
 		for i, o in W.List[1].ores do if i < 5 then Ui.loot(o.id, o.name, o.color:Lerp(C3.new(1, 1, 1), 0.55), 5 - i) end end
 		Ui.charm("count", 4); Ui.charm("verse", 3)
+	end
+	-- большой экран закрывает игру, а макет рисует надписи поверх всего: убираем лишнее
+	if EYE == "roll" or EYE == "reveal" or EYE == "clear" or EYE == "found" or EYE == "awaken" or process.env.EVO == "play" then
+		for _, k in E.player.PlayerGui.DigUi:GetDescendants() do if k:IsA("Frame") and k.ZIndex == 50 then for _, o in k.Parent:GetChildren() do if o:IsA("GuiObject") and o ~= k then o.Visible = false end end end end
 	end
 	if EYE == "bars" then
 		-- полоски в бою: босс вышел, удары, лечение, мало здоровья. CURSE=stun,poison: карточки порчи
@@ -950,7 +1028,7 @@ elseif WHAT == "ui" then
 		end)
 	else
 		local view = EYE == "fist" and E.player.PlayerGui:FindFirstChild("InkFist", true)
-		run(0, view and T1 or 0.05, function()
+		run(0, (view or process.env.EVO == "play") and T1 or 0.05, function()
 			Ui.step(1 / 60); cam.CFrame = CF.lookAt(V3.new(0, 1003, 40), V3.new(0, 1003, 0))
 			if view then
 				local box = ws.Fx:FindFirstChild("FistView") or E.env.Instance.new("Folder"); box.Name, box.Parent = "FistView", ws.Fx
@@ -961,7 +1039,7 @@ elseif WHAT == "ui" then
 			end
 		end)
 	end
-elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" then
+elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" or WHAT == "wares" then
 	-- витрина. Руды: блок породы своего слоя, находка на передней грани. Реликвии: на подставке
 	local Tr, W = E.req(S.Trinkets), E.req(S.Worlds)
 	local ICON, PHONE = process.env.ICON, process.env.TOUCH and Tr.Phone or nil
@@ -972,9 +1050,14 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 	if WHAT == "ores" then
 		for w in (process.env.WORLDS or "1,2,3,4,5"):gmatch("%d+") do for _, o in W.List[tonumber(w)].ores do table.insert(list, o) end end
 	else
-		if WHAT == "loot" then
+		if WHAT == "wares" then
+			for _, id in Tr.Wares do table.insert(list, { id = id }) end
+		elseif WHAT == "loot" then
 			-- сокровища мировых боссов: знаки воль и вещи
 			for _, t in E.req(S.Treasures).List do table.insert(list, t) end
+			table.insert(list, E.req(S.Treasures).Shard)
+			for _, t in E.req(S.Treasures).Evo do table.insert(list, t) end -- вещи для эволюции последние
+			if process.env.ONLY then list = { E.req(S.Treasures).ById[process.env.ONLY] }; cols = 1 end -- ONLY=shard: одна вещь крупно
 		elseif WHAT == "gear" then
 			-- обычные реликвии: ряд это вид (как в Relics.Slots), столбик это мир
 			local R = E.req(S.Relics)
@@ -995,7 +1078,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" th
 			end
 			Tr.build(shelf, Tr.ore(o.id, o.color, layer.color), ICON and at * CF.Angles(0.12, -0.2, 0) or at, 1, PHONE)
 		else
-			Tr.build(shelf, WHAT == "loot" and Tr.treasure(o.id) or Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE and Tr.PhoneRelic)
+			Tr.build(shelf, WHAT == "wares" and Tr.ware(o.id) or WHAT == "loot" and Tr.treasure(o.id) or Tr.relic(o.id), at * CF.Angles(0.18, ICON and -0.35 or -0.45, 0), 1, PHONE and Tr.PhoneRelic)
 		end
 	end
 	print("parts", #shelf:GetDescendants(), "icons", #list, "cols", cols, "rows", rows, "step", STEP)
@@ -1120,8 +1203,8 @@ elseif WHAT == "fight" then
 		mid = n > 0 and mid / n or c
 		if INTRO and Fx.Intro.playing() then
 			if EYE == "stage" then local at = c + V3.new(0, 0, -30); cam.CFrame = CF.lookAt(at + V3.new(40, 13, 14), at + V3.new(0, 9, 0)); cam.FieldOfView = 50 end
-		elseif EYE == "cell" then local at = c + V3.new(0, 0, -39); cam.CFrame = CF.lookAt(at + V3.new(-9, 9, 30), at + V3.new(0, 9, 0)); cam.FieldOfView = 55
-		elseif EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 17, 46), c + V3.new(0, 6, -20)); cam.FieldOfView = 78
+		elseif EYE == "cell" then local at = c + V3.new(0, 0, -125); cam.CFrame = CF.lookAt(at + V3.new(-9, 9, 30), at + V3.new(0, 9, 0)); cam.FieldOfView = 55
+		elseif EYE == "hall" then cam.CFrame = CF.lookAt(c + V3.new(0, 34, 118), c + V3.new(0, 14, -60)); cam.FieldOfView = 78
 		elseif EYE == "top" then cam.CFrame = CF.lookAt(c + V3.new(0, 44, 30), c + V3.new(0, 0, 2))
 		elseif EYE == "foe" then
 			-- сбоку: и моб, и игрок
@@ -1219,29 +1302,33 @@ elseif WHAT == "aura" then
 elseif WHAT == "boss" then
 	-- мировой босс Morrow на своей площади, удары ставит настоящий сервер (server/Morrow). HALT=1.2: удар сорвала King's Will. SKILL=имя из Balance.MorrowSkills | enter | phase2 | phase3 | rage | die,
 	-- PHASE=1..4 (4: ярость), EYE=far|side|top|close|fly (облёт), иначе глазами игрока (WALK: куда он идёт). enter и die снимает своя камера сцены. Герой для film.py: morrow
-	local Cr, Bal = Fx.Crimson, E.req(S.Balance)
+	local Cr, Bal = Fx.Bosses[HERO], E.req(S.Balance)
+	local DEF, PALE = Bal.WBById[HERO], HERO == "colossus"
+	local Decor = PALE and Fx.Wasteland or Fx.Fort
 	local WB = E.req(game.ServerScriptService.Server.WorldBoss)
-	local skill, at = process.env.SKILL or "cleave", tonumber(process.env.PHASE) or 1
+	local skill, at = process.env.SKILL or DEF.skills[1].id, tonumber(process.env.PHASE) or 1
 	local R = Bal.WB.Plaza
 	cells[0] = {}
 	-- настоящая крепость: опору ставит сервер, всё остальное клиент. BARE=1: без неё
-	local fort = E.req(game.ServerScriptService.Server.Fortress).build(base)
+	local fort = E.req(game.ServerScriptService.Server[PALE and "Wastes" or "Fortress"]).build(base)
 	fort.Parent = ground
 	local floor = fort.Plaza
 	if not process.env.BARE then
 		fort.Parent = ws
 		E.req(S.MeshKit).slice = 1e9
 		E.req(S.Props).load()
-		Fx.Fort.now().Parent = ground
+		Decor.now().Parent = ground
 		fort.Parent = ground
 	end
 	E.groundPart = function() return floor end
-	local me = base + V3.new(0, 0, 20)
+	-- выход снимаем там, где он и правда выходит: у моря
+	local start = skill == "enter" and Bal.WB.Start or PALE and -34 or -22
+	local me = base + V3.new(0, 0, start + (PALE and (skill == "enter" and 85 or 40) or 42))
 	local d = { center = base, mobs = {}, wb = true, phase = 1 }
-	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, -22), kind = "morrow", face = V3.new(0, 0, 1), scale = SIZE, boss = true }
+	local m = { id = 1, rig = rig, pos = base + V3.new(0, 0, start), kind = HERO, face = V3.new(0, 0, 1), scale = SIZE, boss = true }
 	d.mobs[1] = m
 	local wb = setmetatable({ boss = { id = 1, pos = m.pos, alive = true, max = 1e5, hp = 1e5, scale = SIZE }, center = base, R = R, phase = math.min(3, at), rage = at == 4, time = 0, fightId = 1, pending = {}, zones = {}, coming = {}, players = { me = { alive = true, hp = 100, max = 100, safe = 1e9 } }, mobs = {}, nextId = 2,
-		rng = E.Random.new(tonumber(process.env.SEED) or 3), def = Bal.WBById.morrow, state = "fight", hooks = { pos = function() return me + V3.new(0, 3, 0) end, send = function() end, push = function() end } }, WB)
+		rng = E.Random.new(tonumber(process.env.SEED) or 3), def = DEF, state = "fight", hooks = { pos = function() return me + V3.new(0, 3, 0) end, send = function() end, push = function() end } }, WB)
 	wb.sendAll = function(_, kind, a, b, c, k, name, tele, _, o)
 		if kind == "dCast" then
 			if not process.env.NOWARN then Cr.warn(k, b, tele, o) end
@@ -1269,9 +1356,16 @@ elseif WHAT == "boss" then
 			if walked >= q[1] and n and walked < n[1] then me = base + q[2]:Lerp(n[2], (walked - q[1]) / (n[1] - q[1])) end
 		end
 		local to = V3.new(wb.boss.pos.X, base.Y, wb.boss.pos.Z)
+		local stood = m.pos
 		m.pos = m.pos:Lerp(to, 1 - math.exp(-12 / 60))
+		if PALE then speed = (m.pos - stood).Magnitude * 60 end
 		local way = V3.new(me.X - m.pos.X, 0, me.Z - m.pos.Z)
-		if way.Magnitude > 1 then m.face = way.Unit end -- упал прямо на игрока: смотрит куда смотрел
+		if PALE then
+			-- как в игре: поворачивается медленно, смотрит на игрока, в стойке бродит (BARE=1 не мешает, STILL=1 стоит)
+			rig.eye = me + V3.new(0, 3, 0)
+			if skill == "stand" and not process.env.STILL then wb:prowl(1 / 60, way.Unit, way.Magnitude, DEF.speed) end
+			if way.Magnitude > 1 then m.face = m.face:Lerp(way.Unit, 1 - math.exp(-2.2 / 60)).Unit end
+		elseif way.Magnitude > 1 then m.face = way.Unit end -- упал прямо на игрока: смотрит куда смотрел
 		feet = CF.lookAt(m.pos, m.pos + m.face)
 		local e, l = me + V3.new(5, 11, 25), m.pos:Lerp(me, 0.35) + V3.new(0, 15, 0)
 		local free = EYE and EYE:find(",") and EYE:split(",") -- EYE=x,y,z,x,y,z: откуда и куда смотреть, от середины арены
@@ -1281,8 +1375,9 @@ elseif WHAT == "boss" then
 			local k = math.clamp(walked / 9, 0, 1); k = k * k * (3 - 2 * k)
 			local a, r = math.rad(15 + 180 * k), 165 - 112 * k
 			e, l = base + V3.new(math.sin(a) * r, 16 + 84 * math.sin(k * math.pi) ^ 0.9 - 4 * k, -math.cos(a) * r), base + V3.new(0, 9 + 4 * k, -12)
-		elseif EYE == "side" then e, l = m.pos + V3.new(52, 20, 26), m.pos + V3.new(0, 16, 12)
+		elseif EYE == "side" then e, l = m.pos + V3.new(52, 20, 26) * (PALE and 2.3 or 1), m.pos + V3.new(0, 16, 12) * (PALE and 2.4 or 1)
 		elseif EYE == "top" then e, l = base + V3.new(0, 125, 40), base
+		elseif EYE == "close" and PALE then e, l = m.pos + V3.new(-34, 62, 88), m.pos + V3.new(0, 56, 0)
 		elseif EYE == "close" then e, l = m.pos + V3.new(-16, 20, 42), m.pos + V3.new(0, 19, 0) end
 		cam.CFrame = CF.lookAt(e, l)
 	end
@@ -1300,7 +1395,7 @@ elseif WHAT == "boss" then
 		wb.pending = keep
 		for _, q in due do q.fn() end
 	end
-	local function fortStep(dt) if not process.env.BARE then Fx.Fort.step(dt, cam); Fx.Fort.now().Parent = ground end end
+	local function fortStep(dt) if not process.env.BARE then Decor.step(dt, cam); Decor.now().Parent = ground end end
 	Cr.begin(d)
 	Cr.onSky = sky
 	sky()
@@ -1308,7 +1403,7 @@ elseif WHAT == "boss" then
 	local entry, fore = skill == "enter", nil
 	if entry then rig.model.Parent = ws end
 	Cr.phase(1, false, true)
-	Cr.enter(m, entry and Bal.WBById.morrow.intro or nil, function() end)
+	Cr.enter(m, entry and DEF.intro or nil, function() end)
 	-- прогноз видит и удар срывает герой: он стоит на месте игрока, лицом к боссу
 	local seerRig, seerAt
 	if process.env.FORE or process.env.HALT then
@@ -1332,13 +1427,22 @@ elseif WHAT == "boss" then
 				local root = { CFrame = seerAt, Parent = ws }
 				Fx.Wills.play(1, "king", { stun = 5, ids = { 1 } }, function() return root end, function() return seerRig end, { m }, true)
 			end) end
-			for i, s in Bal.MorrowSkills do
+			for i, s in DEF.skills do
 				if s.id == skill and process.env.FORE then
 					-- FORE=1.6: столько секунд до замаха Seer's Will показывает этот удар
 					fore = { left = tonumber(process.env.FORE), id = 1, n = 3, name = s.name, q = { i = i, seed = 3, target = { pos = me }, tele = math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]) } }
 					T1 = T1 or fore.left + fore.q.tele + 1
 				elseif s.id == skill then
 					local long = wb:cast(i, { pos = me }, math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]))
+					if process.env.HIT then
+						-- HIT=1 вместе с crush: кулак попал, герой в песке и видит звёзды
+						local h = Heroes.ById.Tolm
+						local r = Rig.new(h.look, Heroes.Elements[h.element], 1)
+						r.model.Parent = ws
+						mobs[99] = { rig = r, at = CF.lookAt(me, V3.new(m.pos.X, me.Y, m.pos.Z)) }
+						local root = { CFrame = CF.new(me + V3.new(0, 3, 0)), Parent = ws }
+						E.task.delay(math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]), Cr.buried, function() return root end, function() return r end, 3)
+					end
 					print("HIT " .. math.max(Bal.WB.MinTele, s.tele * Bal.WB.TeleMult[wb.phase]), "long", long)
 					T1 = T1 or long + 1
 				end
@@ -1364,6 +1468,9 @@ elseif WHAT == "boss" then
 	end)
 	print("LEFT", Fx.Forms.busy())
 	Cr.stop()
+elseif WHAT == "cine" then
+	-- Celestial Annihilation целиком, 10 секунд с камерой: python3 tools/film.py Tolm cine папка/имя
+	require("../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
@@ -1378,7 +1485,10 @@ else
 	local o = base + V3.new(0, 3, 0)
 	-- DOWN=1: курсор почти под собой, DOWN=2: наискосок в пол, DOWN=3: ровно вниз. FAR=стадов: вперёд на столько
 	local to = process.env.DOWN == "3" and V3.new(0, -20, 0) or process.env.DOWN == "1" and V3.new(0.5, -20, -3) or process.env.DOWN and V3.new(0, -9, -11) or V3.new(0, -3, -(tonumber(process.env.FAR) or 14))
+	local Bal = E.req(game.ReplicatedStorage.Shared.Balance)
+	if process.env.FURY then sk = Bal.furious(sk) end -- FURY=1: скилл Korrag в ярости после пробуждения
 	local shapes = Shapes.make(sk.kind, sk.radius, o, o + to, E.Random.new(3), sk.len, sk)
+	if process.env.FURY then Shapes.furious(sk.kind, shapes, Bal.Fury.extra) end
 	-- ROUND=1: зона босса, без кубиков. AIM=x,z: герой увёл прицел на столько стадов, пока удар летит
 	if process.env.ROUND then sk = table.clone(sk); sk.cubes, sk.square, sk.disc = nil, nil, nil; shapes = Shapes.make(sk.kind, sk.kind == "leaden" and 11 or 7, o, o + to, E.Random.new(3), sk.len, { boom = 10, boomM = 3 }) end
 	-- зона в кубиках встаёт ровно по блокам, как на сервере. Середина этой земли: x 0, z -9
@@ -1394,6 +1504,8 @@ else
 		end
 	end
 	local wind = Shapes.delay(sk.kind)
+	-- HURT=секунда: по Tolm ударили, пока он в стойке (R), ответ громче
+	if process.env.HURT then E.task.delay(tonumber(process.env.HURT), function() Fx.Toll.guarded(rig) end) end
 	-- глыбы вулкана: прицел приходит всё время, пока удар идёт. AIM=x,z: игрок постепенно уводит его на столько стадов
 	local rainAt = {}
 	if sk.kind == "rain" then
@@ -1411,6 +1523,23 @@ else
 	end
 	-- камера уже стоит там, где в игре: скиллы спрашивают у неё, что видно (Cine.view)
 	if EYE == "zoom" or EYE == "zoomdown" then cam.CFrame = CF.lookAt(feet.Position + (EYE == "zoom" and V3.new(2.5, 10.2, 11) or V3.new(1.5, 16.2, 5.6)), feet.Position + V3.new(0, 4.6, 0)) end
+	if process.env.FURY then
+		rig.angry = true
+		local W = Fx.Rage.wake(rig, {})
+		Fx.Forms.act(60, { { give = W.drop } }, function(t, _, dt) W.step(t, dt, 4.5, 1) end)
+	end
+	-- AIR=высота: прыгнул с уступа на столько стадов выше и бьёт в полёте
+	local AIR = tonumber(process.env.AIR)
+	local airV, airH, airT = 45, AIR, -1 / 3 -- подлетел, завис до удара (client/Dash float), упал
+	local function flight(t)
+		while airT < t - 1e-6 do
+			airV -= 196 / 60
+			if airT >= 0 and airT < wind + 0.12 then airV = math.max(airV, -1.2) * math.exp(-9 / 60) end
+			airH += airV / 60; airT += 1 / 60
+		end
+		local h = math.max(0, airH); rig.inAir = h > 0; return base.Y + h end
+	if AIR then for q = -20, 0 do feet = CF.new(base.X, flight(q / 60), base.Z) * feet.Rotation; tick(1 / 60) end end
+	if hero.skills[1].kind == "toll" then Fx.Toll.warm(); for _ = 1, 40 do tick(1 / 60) end end -- в игре сетки собраны заранее
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
@@ -1418,7 +1547,7 @@ else
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
 		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
-		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
+		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list, Shapes.stand(sk.kind, rig.feetNow or shapes[1].a, shapes)) end end
 	end) end
 	-- рывок: в игре героя ведёт client/Dash по Shapes.leap, тут едем по тем же числам
 	local LEAP = Shapes.leap and Shapes.leap(sk.kind, shapes)
@@ -1429,10 +1558,11 @@ else
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
 	local last = (shapes[#shapes].t or 0)
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
+		if AIR and flight(t) > base.Y then feet = CF.new(base.X, flight(t), base.Z) * feet.Rotation; camY = feet.Position.Y; elseif AIR then rig.inAir = false; camY = feet.Position.Y end
 		if LEAP and t >= LEAP.from then
 			local q = math.min(1, (t - LEAP.from) / LEAP.time)
 			local e = (LEAP.high or LEAP.lin) and q or 1 - (1 - q) ^ 1.6
-			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "fang" or LEAP.lin) and LEAP.by.Y or 0, LEAP.by.Z)
+			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "fang" or sk.kind == "breath" or LEAP.lin) and LEAP.by.Y or 0, LEAP.by.Z)
 			local p = feet0.Position + by * e + V3.new(0, (LEAP.high or 0) * 4 * q * (1 - q), 0)
 			local y = E.floorAt and E.floorAt(p + V3.new(0, 3, 0)) or 1000
 			feet = feet0.Rotation + V3.new(p.X, math.max(p.Y, y), p.Z)
@@ -1471,6 +1601,7 @@ else
 			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
 		elseif EYE == "zoom" then e, a = V3.new(2.5, 10.2, 11), V3.new(0, 4.6, 0) -- обычная камера Roblox: 12.5 стада от головы
 		elseif EYE == "zoomdown" then e, a = V3.new(1.5, 16.2, 5.6), V3.new(0, 4.6, 0) -- она же, игрок смотрит в шахту
+		elseif EYE == "play" then e, a = V3.new(3.5, 8.5, 15) * k, V3.new(0.5, 3, -16) -- как видит игрок: за спиной, смотрит вдоль удара
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		if process.env.FOLLOW and E.floorAt then
 			-- и, как у Roblox, подъезжает к голове, если упёрлась в стену ямы

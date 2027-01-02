@@ -1,0 +1,10 @@
+{
+  "paints": {
+    "Hide": ["6E959A", "2C4650"], "HideD": ["557A82", "213842"], "HideL": ["86AEB0", "3C5C64"], "Bone": ["FBF7EC", "B9AE9C"], "BoneD": ["E2D8C6", "93866F"], "Void": ["100C16", "050308"], "Ink": ["2A1620", "12080E"], "Claw": ["2E3A44", "10161C"],
+    "Glow": ["5CF2E4", "1FA8B4", "gem"]
+  },
+  "follow": {
+    "cap": { "of": "head", "at": [0, 0, 4.4], "own": true },
+    "rank": { "of": "torso", "at": [0, 0, 3.6] }
+  }
+}

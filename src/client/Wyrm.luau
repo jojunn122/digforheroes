@@ -334,7 +334,7 @@ return function(Fx, part, tween, Blade, T)
 				soot = 0
 				local q = rng:NextNumber(0, TAU)
 				local o = V(math.cos(q), 0, math.sin(q))
-				Forms.puff(V(at.X, low + 0.6, at.Z) + o * R * 0.95, V(o.Z, 0.15, -o.X) * 14 + o * 3, rng:NextNumber(3.4, 6) * (o:Dot(toHero) > 0.4 and 0.5 or 1), rng:NextNumber() < 0.5 and SOOT:Lerp(ASH, 0.3) or ASH, { life = 0.6, tr = 0.12, up = 3 })
+				Forms.wisp(V(at.X, low + 0.6, at.Z) + o * R * 0.95, V(o.Z, 0.15, -o.X) * 14 + o * 3, rng:NextNumber(3.4, 6) * (o:Dot(toHero) > 0.4 and 0.5 or 1), rng:NextNumber() < 0.5 and SOOT:Lerp(ASH, 0.3) or ASH, { life = 0.6, tr = 0.12, up = 3 })
 			end
 		end)
 		-- каждый удар ветра: мазок поперёк смерча

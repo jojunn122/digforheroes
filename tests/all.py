@@ -9,14 +9,19 @@ T = [
     "rejoin store", "rejoin nostore", "rejoin live", "gates", "TOUCH=1 gates", "relics", "TOUCH=1 relics", "heroes", "sprites", "burn",
     "magma fx", "magma server", "magma boss", "magma boss Selka", "magma boss Hodrek",
     "tide fx", "TOUCH=1 tide fx", "NOMESH=1 tide fx", "tide server", "tide skin",
+    "toll server", "toll fx", "TOUCH=1 toll fx", "NOMESH=1 toll fx",
+    "toll server Neva", "toll fx Neva", "TOUCH=1 toll fx Neva", "NOMESH=1 toll fx Neva",
+    "toll server Korrag", "toll fx Korrag", "TOUCH=1 toll fx Korrag", "NOMESH=1 toll fx Korrag",
+    "reckon", "TOUCH=1 reckon", "NOMESH=1 reckon", "SKIN=1 reckon", "reckon live", "fury", "TOUCH=1 fury", "NOMESH=1 fury", "fury server", "evolve", "TOUCH=1 evolve",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
+    "colossus fx", "TOUCH=1 colossus fx", "NOMESH=1 colossus fx", "colossus server", "colossus live", "colossus arena", "TOUCH=1 colossus arena", "NOMESH=1 colossus arena",
     "fort", "TOUCH=1 fort", "NOMESH=1 fort", "NOMESH=1 TOUCH=1 fort",
     "mesh", "crew common", "skin", "motion", "life", "sword", "beast", "light", "wind", "TOUCH=1 wind", "NOMESH=1 wind", "drake", "TOUCH=1 drake", "NOMESH=1 drake", "nine", "TOUCH=1 nine", "NOMESH=1 TOUCH=1 nine", "aim", "TOUCH=1 aim", "dash",
     "den foes", "TOUCH=1 den foes", "den boss", "TOUCH=1 den boss Rukko", "NOMESH=1 den boss Hodrek",
     *(f"intro {h}" for h in HEROES), "TOUCH=1 intro Brannok", "TOUCH=1 intro Hodrek", "NOMESH=1 intro Skarn", "NOMESH=1 intro Rukko", "NOMESH=1 intro Brannok", "NOMESH=1 intro Selka",
     "outline", "wills ink", "TOUCH=1 wills ink", "NOMESH=1 wills ink", "wills seer", "wills look", "TOUCH=1 wills look", "NOMESH=1 wills look", "treasures solo", "treasures raid", "TOUCH=1 treasures raid", "NOMESH=1 treasures raid",
-    "map", "TOUCH=1 map", "NOMESH=1 map", "NOMESH=1 TOUCH=1 map",
+    "worlds", "fall", "TOUCH=1 fall", "NOMESH=1 fall", "gate", "NOFIXED=1 gate", "shop", "TOUCH=1 shop", "awaken", "TOUCH=1 awaken", "NOMESH=1 awaken", "map", "TOUCH=1 map", "NOMESH=1 map", "NOMESH=1 TOUCH=1 map", "haunt", "TOUCH=1 haunt", "NOMESH=1 haunt",
 ]
 T = [f"crew {h}" for h in HEROES if h != "Hodrek"] + T  # самый долгий тест, поэтому по герою на ядро и первым
 args = sys.argv[1:]

@@ -76,7 +76,7 @@ local function buildSquare(f)
 		end
 		-- стрелка компаса: два клина лежат на мостовой остриём к острову
 		for _, s in { -1, 1 } do
-			local flat = way * CF(s * 1.9, 0.3, -27) * CFrame.fromMatrix(Vector3.zero, V(0, s, 0), V(s, 0, 0), V(0, 0, 1))
+			local flat = way * CF(s * 1.9, 0.3, -27) * CFrame.fromMatrix(Vector3.zero, V(0, -s, 0), V(s, 0, 0), V(0, 0, 1)) -- X * Y = Z: иначе поворот зеркальный, и в Studio лучи торчат из земли
 			add(f, V(0.4, 3.8, 15), flat, (s > 0) == (slot % 2 == 0) and "C8323A" or "F1E7D0", M.SmoothPlastic, { class = "WedgePart" })
 		end
 	end
@@ -266,7 +266,7 @@ local function buildPortal(f)
 		t.BackgroundTransparency = 1
 		t.Position = UDim2.fromScale(0, info[4])
 		t.Size = UDim2.fromScale(1, info[5])
-		t.Font = Enum.Font.FredokaOne
+		t.Font = Enum.Font.GothamBold
 		t.TextScaled = true
 		t.TextColor3 = info[3]
 		t.TextStrokeTransparency = 0
@@ -274,6 +274,10 @@ local function buildPortal(f)
 		t.Parent = bb
 	end
 	bb.Parent = core
+	-- боссы у миров разные: у мира 2 своя табличка на том же портале. Какая видна, решает клиент по своему миру (Main.client)
+	local two = bb:Clone()
+	two.Name, two.Enabled = "Tag2", false
+	two.Parent = core
 end
 
 -------------------------------------------------------------------------------
@@ -337,7 +341,7 @@ local function buildNpcs(parent)
 			t.BackgroundTransparency = 1
 			t.Position = UDim2.fromScale(0, i == 1 and 0 or 0.6)
 			t.Size = UDim2.fromScale(1, i == 1 and 0.6 or 0.4)
-			t.Font = Enum.Font.FredokaOne
+			t.Font = Enum.Font.GothamBold
 			t.TextScaled = true
 			t.TextColor3 = i == 1 and n.color or Color3.new(1, 1, 1)
 			t.TextStrokeTransparency = 0

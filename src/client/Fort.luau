@@ -19,9 +19,10 @@ local hex = Color3.fromHex
 local FEW = UserInputService.TouchEnabled and not UserInputService.MouseEnabled -- телефон: деталей меньше
 local BALL, CYL = Enum.PartType.Ball, Enum.PartType.Cylinder
 local C = Balance.WB.Center
-local RI = Balance.WB.Plaza + 7 -- внутренняя грань стены
+local K = Balance.WB.Plaza / 64 -- крепость нарисована под площадь радиусом 64. Пол, стены, башни и цитадель растут вместе с ней, вещи у стен чуть крупнее обычных
+local RI = 71 * K -- внутренняя грань стены
 local WATER = Balance.WB.Water
-local NEAR = 1100 -- дальше крепость не показываем
+local NEAR = 1300 -- дальше крепость не показываем
 
 local folder, base, live = nil, nil, {}
 local state = "none" -- none -> work -> done
@@ -117,9 +118,9 @@ local function floor(f)
 	end
 	-- восемь одинаковых секторов и знак в середине. Камень с фактурой, цвета плиток лежат в самой модели
 	for i = 0, 7 do
-		Props.put(f, "fortfloor" .. (i % 2 + 1), CF(C + V(0, 0.03, 0)) * A(0, i / 8 * TAU, 0), 1, FAR).Material = M.Slate
+		Props.put(f, "fortfloor" .. (i % 2 + 1), CF(C + V(0, 0.03, 0)) * A(0, i / 8 * TAU, 0), K, FAR).Material = M.Slate
 	end
-	Props.put(f, "fortseal1", CF(C + V(0, 0.03, 0)), 1, FAR).Material = M.Slate
+	Props.put(f, "fortseal1", CF(C + V(0, 0.03, 0)), K, FAR).Material = M.Slate
 end
 
 local BAYS = { [60] = 2, [70] = 1, [80] = 3, [90] = 2, [110] = 2, [120] = 1, [130] = 3, [140] = 1, [150] = 2 }
@@ -127,88 +128,122 @@ local function walls(f, breathe)
 	for _, s in { -1, 1 } do
 		for deg, kind in BAYS do
 			if Props.models.fortwall1 then
-				Props.put(f, "fortwall" .. kind, at(s * deg, RI), 1, SOFT)
+				Props.put(f, "fortwall" .. kind, at(s * deg, RI), K, SOFT)
 			elseif kind == 1 then
-				add(f, V(4.4, 6.6, 0.4), at(s * deg, RI + 2, 4.6), "FFD98A", M.Neon)
+				add(f, V(4.4 * K, 6.6 * K, 0.4), at(s * deg, RI + 2 * K - 0.2, 4.6 * K), "FFD98A", M.Neon)
 			end
 			if kind == 2 then
-				banner(f, at(s * deg, RI - 1.25, 10.9), 1)
+				banner(f, at(s * deg, RI - 1.25 * K, 10.9 * K), K)
 			end
 			breathe()
 		end
-		put(f, "forttower1", at(s * 50, RI + 9), 1, SOFT)
-		put(f, "forttower2", at(s * 100, RI + 9), 1, SOFT)
-		put(f, "forttower1", at(s * 161, RI + 9), 0.9, SOFT)
+		put(f, "forttower1", at(s * 50, RI + 9 * K), K, SOFT)
+		put(f, "forttower2", at(s * 100, RI + 9 * K), K, SOFT)
+		put(f, "forttower1", at(s * 161, RI + 9 * K), 0.9 * K, SOFT)
 		-- знамёна на башнях, флаги на крышах, огонь на бастионах
-		banner(f, at(s * 50, RI - 0.6, 24.4), 1.5)
+		banner(f, at(s * 50, RI - 0.6 * K, 24.4 * K), 1.5 * K)
 		for _, q in { { 50, 55.6, 1 }, { 161, 50, 0.9 } } do
-			local top = at(s * q[1], RI + 9, q[2] - 2) * A(0, s * 0.5 + 0.7, 0)
+			local top = at(s * q[1], RI + 9 * K, (q[2] - 2) * K) * A(0, s * 0.5 + 0.7, 0)
 			if Props.models.flag1 then
-				rod(f, top * V(0, -2, 0), top * V(0, 3.2, 0), 0.34, "4A3220", M.Wood)
-				sway(Props.put(f, "flag1", top, q[3], { shadow = false }), top, 2.6)
+				rod(f, top * V(0, -2 * K, 0), top * V(0, 3.2 * K, 0), 0.34 * K, "4A3220", M.Wood)
+				sway(Props.put(f, "flag1", top, q[3] * K, { shadow = false }), top, 2.6)
 			end
 		end
 		breathe()
 	end
 	for deg = -40, 40, 10 do
-		put(f, "fortrail1", at(deg, RI), 1, SOFT)
+		local p = put(f, "fortrail1", at(deg, RI), K, SOFT)
+		if p then -- перила ниже остального: через них видно море и корабль
+			local low = 1.35 / K
+			p.Size *= V(1, low, 1)
+			p.CFrame -= V(0, (p.CFrame.Y - C.Y) * (1 - low), 0)
+		end
 	end
-	put(f, "fortgate1", at(180, RI + 0.4), 1, SOFT)
+	put(f, "fortgate1", at(180, RI + 0.4 * K), K, SOFT)
 	breathe()
 end
 
--- вещи у стен. В самой площади (радиус 64) пусто: там бой
+-- вещи у стен. Дальше, на самой площади, ничего твёрдого: там бой и там проходит корабль
 local function things(f, breathe)
-	local r = RI - 3
-	for i, deg in { 22, 45, 65, 85, 114, 135, 155 } do
-		for _, s in { -1, 1 } do
-			brazier(f, at(s * deg, deg < 50 and r - 0.2 or r), 1, (not FEW or i % 3 == 1) and 30 or nil)
+	local r, B = RI - 5, 1.7 -- B: во сколько раз вещи крупнее обычных
+	for i, deg in { 14, 30, 45, 57, 71, 85, 112, 126, 140, 155 } do
+		if not FEW or i % 2 == 1 then
+			for _, s in { -1, 1 } do
+				brazier(f, at(s * deg, deg < 50 and r - 0.4 or r), B, (FEW and i % 4 == 1 or not FEW and i % 2 == 1) and 30 or nil)
+			end
 		end
 	end
 	breathe()
 	for _, s in { -1, 1 } do
 		-- пушки смотрят в море через перила, у ног ядра
-		for _, deg in FEW and { 32 } or { 13, 32 } do
-			put(f, "cannon1", at(s * deg, r) * BACK, 1.05, nil, function(g, cf, k)
+		for _, deg in FEW and { 36 } or { 8, 22, 37 } do
+			put(f, "cannon1", at(s * deg, r) * BACK, B, nil, function(g, cf, k)
 				add(g, V(3, 1.6, 5) * k, cf * CF(0, 1 * k, 0), "6B4A2F", M.Wood, Props.SOLID)
-				rod(g, cf * V(0, 2.2, 3), cf * V(0, 2.8, -4.4), 1.9 * k, "2B2E33", M.Metal, { shape = CYL })
+				rod(g, cf * V(0, 2.2 * k, 3 * k), cf * V(0, 2.8 * k, -4.4 * k), 1.9 * k, "2B2E33", M.Metal, { shape = CYL })
+			end)
+			if s > 0 or not FEW then
+				put(f, "balls1", at(s * (deg + 3.6), r + 0.6), 1.3, nil, function(g, cf, k)
+					for j = 0, 2 do
+						add(g, Vector3.one * 1.8 * k, cf * CF((j - 1) * 1.8 * k, 0.9 * k, 0), "3A3F4D", M.Metal, { shape = BALL })
+					end
+				end)
+			end
+		end
+		for _, deg in FEW and { 64 } or { 64, 132 } do
+			put(f, "anchor1", at(s * deg, r + 2) * A(0.13, 0, 0), B, nil, function(g, cf, k)
+				rod(g, cf * V(0, 0.5 * k, 0), cf * V(0, 11 * k, 0), 1.3 * k, "4A505C", M.Metal)
+				rod(g, cf * V(-4 * k, 2.4 * k, 0), cf * V(4 * k, 2.4 * k, 0), 1.3 * k, "4A505C", M.Metal)
+				rod(g, cf * V(-3.4 * k, 9.6 * k, 0), cf * V(3.4 * k, 9.6 * k, 0), 0.9 * k, "8B5E3C", M.Wood)
 			end)
 		end
-		put(f, "balls1", at(s * 27, r + 0.2), 0.85, nil, function(g, cf, k)
-			for j = 0, 2 do
-				add(g, Vector3.one * 1.8 * k, cf * CF((j - 1) * 1.8 * k, 0.9 * k, 0), "3A3F4D", M.Metal, { shape = BALL })
-			end
-		end)
-		put(f, "anchor1", at(s * 71, r + 1.2) * A(0.13, 0, 0), 1, nil, function(g, cf, k)
-			rod(g, cf * V(0, 0.5, 0), cf * V(0, 11, 0), 1.3 * k, "4A505C", M.Metal)
-			rod(g, cf * V(-4, 2.4, 0), cf * V(4, 2.4, 0), 1.3 * k, "4A505C", M.Metal)
-			rod(g, cf * V(-3.4, 9.6, 0), cf * V(3.4, 9.6, 0), 0.9 * k, "8B5E3C", M.Wood)
-		end)
-		put(f, "rack1", at(s * 121, r + 1.4), 1, nil, function(g, cf, k)
-			add(g, V(5.6, 4.6, 0.6) * k, cf * CF(0, 2.3 * k, 0), "6B4A2F", M.Wood, Props.SOLID)
-		end)
-		if not FEW then
-			put(f, "rack1", at(s * 78, r + 1.4), 1, SOFT)
-			put(f, "balls1", at(s * 143, r + 0.6), 0.9)
-			put(f, "anchor1", at(s * 129.5, r + 1.4) * A(0.13, 0, 0), 0.9)
+		for _, deg in FEW and { 119 } or { 78, 119, 146 } do
+			put(f, "rack1", at(s * deg, r + 2.4), 1.5, nil, function(g, cf, k)
+				add(g, V(5.6, 4.6, 0.6) * k, cf * CF(0, 2.3 * k, 0), "6B4A2F", M.Wood, Props.SOLID)
+			end)
 		end
 		-- добыча: у бастионов горы золота, дальше бочки и ящики
-		put(f, "loot1", at(s * 100, r + 0.8) * A(0, s * 0.3, 0), 0.76, nil, function(g, cf, k)
+		put(f, "loot1", at(s * 98, r) * A(0, s * 0.3, 0), 1.5, nil, function(g, cf, k)
 			Props.chest(g, cf, k, true)
 		end)
-		Props.chest(f, at(s * 106, r - 0.2) * A(0, -s * 0.35, 0), 0.95, s > 0)
-		for _, q in { { 92, 0.4 }, { 94.6, -0.6 }, { 149, 0.2 } } do
-			Props.barrel(f, at(s * q[1], r + q[2]) * A(0, q[1], 0), 1.05)
+		Props.chest(f, at(s * 104, r - 0.6) * A(0, -s * 0.35, 0), B, s > 0)
+		for _, q in FEW and { { 91, 0.6 }, { 149.6, 0.4 } } or { { 91, 0.6 }, { 92.8, -1.4 }, { 149.6, 0.4 }, { 75, 0.6 } } do
+			Props.barrel(f, at(s * q[1], r + q[2]) * A(0, q[1], 0), B)
 		end
-		for _, q in { { 89.4, 0.6, 1.1 }, { 146.2, 0.4, 1 }, { 59, 0.6, 1.1 } } do
+		for _, q in { { 88.8, 0.6, 1.8 }, { 144, 0.6, 1.6 }, { 60.4, 0.8, 1.8 }, { 123, 0.8, 1.6 } } do
 			Props.crate(f, at(s * q[1], r + q[2]) * A(0, q[1] * 0.7, 0), q[3])
 		end
-		Props.crate(f, at(s * 89.4, r + 0.6, 2.95) * A(0, 0.5, 0), 0.75)
+		Props.crate(f, at(s * 88.8, r + 0.6, 4.75) * A(0, 0.5, 0), 1.2)
 		breathe()
 	end
 	-- пушки на бастионах
 	for _, s in { -1, 1 } do
-		put(f, "cannon1", at(s * 100, RI + 10, 17.9) * BACK, 1.1, SOFT)
+		put(f, "cannon1", at(s * 100, RI + 10 * K, 17.9 * K) * BACK, 1.1 * K, SOFT)
+	end
+	-- ДВОР: восемь мачт с огнём и знаменами кольцом вокруг середины, чтобы огромная площадь не была голой. Они проходимые, удары и корабль их не замечают
+	local yard = Instance.new("Folder")
+	yard.Name = "Yard"
+	yard.Parent = f
+	for i = 0, 7 do
+		local cf = at(22.5 + i * 45, 118)
+		disc(yard, cf * CF(0, 1.4, 0), 5.4, 1.4, "8D8A9C", M.Slate)
+		disc(yard, cf * CF(0, 2.6, 0), 4, 1.2, "A8A5B4", M.Slate)
+		rod(yard, cf * V(0, 2.4, 0), cf * V(0, 38, 0), 1.7, "5A3A1E", M.Wood, { shape = CYL })
+		rod(yard, cf * V(-7, 30, 0), cf * V(7, 30, 0), 0.9, "6B4A2F", M.Wood, { shape = CYL })
+		for _, y in { 9, 20, 34 } do
+			disc(yard, cf * CF(0, y, 0), 1.15, 0.8, "F2C257", M.Metal)
+		end
+		add(yard, V(2.6, 2.6, 2.6), cf * CF(0, 39.4, 0), "F2C257", M.Metal, { shape = BALL })
+		banner(yard, cf * CF(0, 29.6, -0.9), 1.55)
+		if not FEW then
+			for _, s in { -1, 1 } do -- чаши у подножия и цепь к мачте
+				disc(yard, cf * CF(s * 4.6, 5, 0), 1.5, 1, "3A3F4D", M.Metal)
+				rod(yard, cf * V(s * 4.6, 4, 0), cf * V(s * 3, 2, 0), 0.5, "3A3F4D", M.Metal)
+				flame(yard, cf * CF(s * 4.6, 5, 0), 0.8)
+			end
+		elseif i % 2 == 0 then
+			flame(yard, cf * CF(0, 40.4, 0), 0.9)
+		end
+		breathe()
 	end
 end
 
@@ -219,7 +254,7 @@ local function outside(f, breathe)
 			if FEW and i == 2 then
 				break
 			end
-			put(f, "fortkeep1", at(s * deg, RI + 19), s * (i - 1.5) > 0 and 0.95 or 0.82, FAR, function(g, cf, k)
+			put(f, "fortkeep1", at(s * deg, RI + 19 * K), (s * (i - 1.5) > 0 and 0.95 or 0.82) * K, FAR, function(g, cf, k)
 				add(g, V(26, 26, 14) * k, cf * CF(0, 13 * k, 0), "B7B0B2", M.Slate)
 				for j = -1, 1, 2 do
 					add(g, V(14, 8, 9) * k, cf * CF(j * 7 * k, 30 * k, -4.4 * k), "4F72A8", M.Slate, { class = "WedgePart" })
@@ -228,7 +263,7 @@ local function outside(f, breathe)
 			end)
 		end
 		for _, q in { { 63, 0.84 }, { 82, 1.02 }, { 101, 1.12 }, { 120, 1.02 }, { 139, 0.84 } } do
-			put(f, "fortrib1", at(s * q[1], RI + 25 + (1 - q[2]) * 10), q[2], SOFT, function(g, cf, k)
+			put(f, "fortrib1", at(s * q[1], RI + (25 + (1 - q[2]) * 10) * K), q[2] * K, SOFT, function(g, cf, k)
 				local last
 				for j = 0, 6 do
 					local t = j / 6
@@ -242,8 +277,9 @@ local function outside(f, breathe)
 		end
 		breathe()
 	end
-	for i = 0, 7 do
-		put(f, "fortrock1", at(i * 45, 90), 1, SOFT, function(g, cf)
+	local n = FEW and 9 or 14
+	for i = 0, n - 1 do
+		put(f, "fortrock1", at(i * 360 / n, 90 * K - 2), 19.9 / n, SOFT, function(g, cf)
 			for j = -1, 1 do
 				add(g, V(16, 9, 9), cf * CF(j * 23, -5.6, 5 - 4 * j * j) * A(0.2 * j, j * 0.25 + i, 0.1), j == 0 and "8E8688" or "7A7276", M.Rock)
 			end
@@ -251,17 +287,17 @@ local function outside(f, breathe)
 	end
 	breathe()
 	-- причал за воротами
-	local dock = CF(C + V(0, 0, RI + 9))
+	local dock = CF(C + V(0, 0, RI + 9 * K))
 	for i = 0, FEW and 8 or 13 do
-		add(f, V(12 - i % 2 * 0.5, 0.8, 4.2), dock * CF(0, -0.7 - i % 3 * 0.05, 4 + i * 4.3), i % 2 == 0 and "A97B48" or "93683B", M.WoodPlanks)
+		add(f, V(20 - i % 2 * 0.5, 0.8, 4.2), dock * CF(0, -0.7 - i % 3 * 0.05, 4 + i * 4.3), i % 2 == 0 and "A97B48" or "93683B", M.WoodPlanks)
 		if i % 3 == 0 then
-			for _, x in { -6.3, 6.3 } do
+			for _, x in { -10.3, 10.3 } do
 				add(f, V(1, 10, 1), dock * CF(x, -4, 4 + i * 4.3), "5A3A1E", M.Wood)
 			end
 		end
 	end
 	for _, s in FEW and { 1 } or { -1, 1 } do
-		Props.ship(f, CF(C + V(s * 21, WATER - 0.4, RI + 42)) * A(0, -pi / 2 + s * 0.06, 0), 1.05, true)
+		Props.ship(f, CF(C + V(s * 34, WATER - 0.4, RI + 9 * K + 48)) * A(0, -pi / 2 + s * 0.06, 0), 1.05, true)
 	end
 	breathe()
 end
@@ -269,13 +305,14 @@ end
 -- море вокруг: пена, гребни, маяк, череп левиафана, скалы, острова, облака
 local function around(f, breathe)
 	local top = CF(C + V(0, WATER, 0))
+	local OUT = 90 * (K - 1) -- на столько берег стал дальше от середины
 	local white, pale = hex("F2FCFF"), hex("5CE6DC")
 	-- отмель и пена у скал
-	local foam = Shore.ring(f, top, { { 88, -0.5, pale, 0 }, { 99, -0.3, pale, 1.2 }, { 110, -0.42, pale:Lerp(mood.sea, 0.5), 2.4 }, { 122, -0.5, mood.sea, 3 } }, FEW and 90 or 170, breathe, "Shoal")
+	local foam = Shore.ring(f, top, { { OUT + 88, -0.5, pale, 0 }, { OUT + 102, -0.3, pale, 1.2 }, { OUT + 118, -0.42, pale:Lerp(mood.sea, 0.5), 2.4 }, { OUT + 136, -0.5, mood.sea, 3 } }, FEW and 90 or 170, breathe, "Shoal")
 	if foam then
 		foam.Transparency = 0.45
 		for i = 1, FEW and 1 or 2 do
-			local w, r = i == 1 and 2.4 or 0.7, i == 1 and 97.5 or 104
+			local w, r = i == 1 and 2.4 or 0.7, OUT + (i == 1 and 101 or 110)
 			local p = Shore.ring(f, top, { { r, 0.02, white, 1.1 }, { r + w * 0.5, 0.1, white, 1.3 }, { r + w, 0.02, white, 1.6 } }, FEW and 90 or 170, breathe)
 			local size = p.Size
 			table.insert(live, function(t)
@@ -287,7 +324,7 @@ local function around(f, breathe)
 		local rng = Random.new(9)
 		for i = 1, part and (FEW and 8 or 26) or 0 do
 			local q = i == 1 and part or part:Clone()
-			local cf = at(i * 137.5, 128 + (i * 61) % 170, WATER + 0.05) * CF(mid) * A(0, rng:NextNumber(-0.4, 0.4), 0)
+			local cf = at(i * 137.5, OUT + 142 + (i * 61) % 170, WATER + 0.05) * CF(mid) * A(0, rng:NextNumber(-0.4, 0.4), 0)
 			local k, size, speed = rng:NextNumber(0.9, 2), q.Size, rng:NextNumber(0.1, 0.16)
 			q.Name, q.Size, q.CFrame, q.Parent = "Crest", size * k, cf, f
 			table.insert(live, function(t)
@@ -296,21 +333,21 @@ local function around(f, breathe)
 			end)
 		end
 	else
-		disc(f, top * CF(0, 0.2, 0), 100, 0.4, "F2FCFF")
-		disc(f, top * CF(0, 0.05, 0), 112, 0.4, "5CE6DC", nil, { t = 0.5 })
+		disc(f, top * CF(0, 0.2, 0), OUT + 100, 0.4, "F2FCFF")
+		disc(f, top * CF(0, 0.05, 0), OUT + 112, 0.4, "5CE6DC", nil, { t = 0.5 })
 	end
 	breathe()
 	-- маяк на своей скале: луч ходит по кругу
-	local house = at(-33, 178, WATER)
-	put(f, "fortlight1", house, 1.15, FAR, function(g, cf)
+	local house = at(-33, OUT + 200, WATER)
+	put(f, "fortlight1", house, 1.7, FAR, function(g, cf)
 		disc(g, cf * CF(0, 9, 0), 15, 18, "6E6A70", M.Rock)
 		for j = 0, 5 do
 			disc(g, cf * CF(0, 18 + j * 8, 0), 6.4 - j * 0.35, 8, j % 2 == 0 and "FFF4DC" or "2C4B8C", M.Concrete)
 		end
 		disc(g, cf * CF(0, 72, 0), 5, 4, "4F72A8", M.Slate)
 	end)
-	local eye = CF((house * CF(0, 57.8 * 1.15, 0)).Position)
-	add(f, V(4.6, 6, 4.6), eye, "FFF2B0", M.Neon, { shape = CYL }).CFrame = eye * A(0, 0, pi / 2)
+	local eye = CF((house * CF(0, 57.8 * 1.7, 0)).Position)
+	add(f, V(6.8, 8.8, 6.8), eye, "FFF2B0", M.Neon, { shape = CYL }).CFrame = eye * A(0, 0, pi / 2)
 	for i = 0, 1 do
 		local p = add(f, V(3, 3, 150), eye, "FFF3C4", M.Neon, { t = 0.86, name = "Beam" })
 		table.insert(live, function(t)
@@ -318,8 +355,8 @@ local function around(f, breathe)
 		end)
 	end
 	-- череп левиафана: вся крепость стоит на его костях. В глазницах горит то же пламя, что в жаровнях
-	local skull = at(24, 196, WATER - 1.5)
-	put(f, "fortskull1", skull, 1.25, FAR, function(g, cf)
+	local skull = at(27, OUT + 262, WATER - 1.5)
+	put(f, "fortskull1", skull, 2, FAR, function(g, cf)
 		add(g, V(30, 24, 36), cf * CF(0, 20, 8), "E6DCC4", M.Sandstone)
 		add(g, V(18, 12, 34), cf * CF(0, 17, -24), "DDD0B8", M.Sandstone)
 		for _, x in { -1, 1 } do
@@ -327,11 +364,11 @@ local function around(f, breathe)
 		end
 	end)
 	for _, x in { -1, 1 } do
-		local p = add(f, Vector3.one * 4.6, skull * CF(x * 11.6, 24.4, -1), mood.flame, M.Neon, { shape = BALL, name = "Eye" })
+		local p = add(f, Vector3.one * 7.4, skull * CF(x * 18.6, 39, -1.6), mood.flame, M.Neon, { shape = BALL, name = "Eye" })
 		table.insert(tinted, { p, "flame", 1 })
 	end
-	for i, q in { { 18, 140, 0.9 }, { 21, 157, 1 }, { 183, 152, 0.95 }, { 190, 172, 0.8 }, { 199, 190, 0.66 }, { 209, 204, 0.5 } } do
-		put(f, "fortspine1", at(q[1], q[2], WATER - 1.2) * A(0, i > 2 and rad(i * 12) or 0, 0.12 * sin(i * 2)), q[3] * 1.35, FAR, function(g, cf, k)
+	for i, q in { { 17, 190, 0.9 }, { 21, 206, 1 }, { 183, 152, 0.95 }, { 190, 172, 0.8 }, { 199, 190, 0.66 }, { 209, 204, 0.5 } } do
+		put(f, "fortspine1", at(q[1], OUT + q[2] + 14, WATER - 1.2) * A(0, i > 2 and rad(i * 12) or 0, 0.12 * sin(i * 2)), q[3] * 1.8, FAR, function(g, cf, k)
 			add(g, V(5, 5, 6) * k, cf, "E6DCC4", M.Sandstone)
 			add(g, V(1.6, 11, 2.4) * k, cf * CF(0, 6 * k, 0), "DDD0B8", M.Sandstone)
 		end)
@@ -343,7 +380,7 @@ local function around(f, breathe)
 		if FEW and i % 2 == 0 and i > 4 then
 			continue
 		end
-		local cf = at(q[1], q[2], WATER)
+		local cf = at(q[1], OUT + q[2] + (q[2] < 240 and 40 or 0), WATER)
 		if Props.models.isle1 then
 			disc(f, cf * CF(0, 0.15, 0), 63 * q[3], 0.5, "F2FCFF")
 			Props.put(f, "isle" .. q[4], cf * A(0, q[4] == 3 and 0 or i * 1.9, 0), q[3], FAR)
@@ -354,7 +391,7 @@ local function around(f, breathe)
 		breathe()
 	end
 	for i, q in FEW and { { -20, 300, 0.6 } } or { { -20, 330, 0.6 }, { 70, 300, 2.2 }, { -120, 340, 4 } } do
-		local p = Props.ship(f, at(q[1], q[2], WATER - 0.6) * A(0, q[3], 0), 1.5, true)
+		local p = Props.ship(f, at(q[1], OUT + q[2], WATER - 0.6) * A(0, q[3], 0), 1.5, true)
 		if p then
 			local cf = p.CFrame
 			table.insert(live, function(t)
@@ -365,7 +402,7 @@ local function around(f, breathe)
 	end
 	-- красная луна: встаёт из моря за спиной короля в третьей фазе и в ярости
 	for i, q in { { 62, "FF8A78", 0 }, { 78, "FF5A4E", 0.72 }, { 104, "FF3A3A", 0.88 } } do
-		local p = add(f, Vector3.one * q[1], at(-14, 400, 128), q[2], M.Neon, { shape = BALL, t = 1, name = "Moon" })
+		local p = add(f, Vector3.one * q[1], at(-14, OUT + 400, 150), q[2], M.Neon, { shape = BALL, t = 1, name = "Moon" })
 		p.CastShadow = false
 		table.insert(moon, { p, p.CFrame, q[3] })
 		if FEW and i == 2 then

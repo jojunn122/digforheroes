@@ -43,7 +43,7 @@ local function clear() for _, m in made.mobs do made.mobs[m.id] = nil; m.alive =
 local function visible() local n = 0; for _, p in ws.Fx:GetDescendants() do if p:IsA("BasePart") and p.Transparency < 0.98 and p.CFrame.Position.Y < 5000 then n += 1 end end; return n end
 local quiet = made.time
 made.wait = 1e9 -- волны потом, сначала мобы по одному
-check("round hall: " .. #made.arena:GetDescendants() .. " parts", #made.arena:GetDescendants() < 900)
+check("round hall: " .. #made.arena:GetDescendants() .. " parts", #made.arena:GetDescendants() < 980)
 check("prison is built", made.arena:FindFirstChild("Prison") ~= nil)
 
 if MODE == "foes" then
@@ -60,10 +60,41 @@ if MODE == "foes" then
 			local _, q = seen("dFoe", kind)
 			run(3)
 			local want = elite and Foes.Elite.n[kind] or nil
-			local ok = casts > 0 and (not want or kind == "saber" and seen("dFoe", kind) >= 2 or #q.d >= want)
+			local ok = casts > 0 and (not want or (kind == "saber" or kind == "longarm") and seen("dFoe", kind) >= 2 or #q.d >= want)
 			check(string.format("%s%s: %s x%d, hits a standing hero (%.0f hp)", elite and "elite " or "", kind, f.skill, casts, lost), ok and lost > 0)
 			check("  stays inside the hall", (m.pos - c).Magnitude < Dungeon.ARENA / 2)
 		end
+	end
+	-- УКРЫТИЯ: держат пули и рывок, внутри твёрдого никто не стоит, дорога к помосту свободна
+	do
+		local flat = function(v) return V3.new(v.X, 0, v.Z) end
+		local lane, far = 0, 0
+		for _, q in made.cover do
+			local d = flat(q.a - c)
+			if math.abs(d.X) - q.r < 20 and d.Z < 60 then lane += 1 end
+			if d.Magnitude < 50 or (d - V3.new(0, 0, -78)).Magnitude - q.r < 45 then far += 1 end
+		end
+		check(string.format("%d covers, the way to the stage, the boss place and the middle are clear", #made.cover), #made.cover >= 30 and lane == 0 and far == 0)
+		local q = made.cover[1]
+		local out = flat(q.a - c).Unit
+		for _, kind in { "rifle", "saber" } do
+			clear(); table.clear(log); lost = 0
+			local hide = flat(q.a - c) + out * (q.r + 2.5)
+			stand(hide.X, hide.Z); made.vel, made.was = V3.zero, nil
+			local m = made:spawnFoe(kind, q.a - out * (q.r + 8), false)
+			m.cd, m.speed = 0, 0; made.nextCast = 0
+			run(3, function() m.cd = seen("dFoe", kind) > 0 and 9 or m.cd; return false end)
+			check(string.format("cover stops the %s (%.0f hp)", kind, lost), seen("dFoe", kind) > 0 and lost == 0)
+		end
+		-- солдат за столбом обходит его и всё-таки бьёт
+		clear(); table.clear(log); lost = 0
+		local hide = flat(q.a - c) + out * (q.r + 2.5)
+		stand(hide.X, hide.Z)
+		local m, deep = made:spawnFoe("bulwark", q.a - out * (q.r + 14), false), 0
+		m.cd = 0
+		run(9, function() if flat(m.pos - q.a).Magnitude < q.r then deep += 1 end; return lost > 0 end)
+		check(string.format("a soldier walks around the cover (%.0f hp)", lost), lost > 0 and deep == 0)
+		stand(0, 8)
 	end
 	-- замах отменили: зоны гаснут, удар не приходит
 	clear(); table.clear(log); run(6); stand(0, 8); lost = 0
@@ -163,6 +194,30 @@ if MODE == "foes" then
 	check(string.format("saber: %s, skills shut (%d), fists work, then skills are back (%d)", got, shut, fx), got == "disarm" and shut == 0 and fist and fx > 0)
 	tap:Disconnect(); clear(); run(5)
 	check(string.format("all curses are gone: %d parts, calm %d", visible(), calm2), visible() <= calm2 + 12)
+	-- ПУСТЫЕ (мир 2): своя порча у каждого, лужа тормозит, лечат, и в мире 2 выходят только они
+	for kind, want in { grinner = "disarm", jackal = "poison", maw = "stun", longarm = "chain", weeper = "soot" } do
+		q, got = hitBy(kind)
+		check(kind .. ": " .. got, got == want); clear(); run(5)
+	end
+	m = made:spawnFoe("weeper", c + V3.new(0, 0, -10)); stand(0, 8); m.cd = 0; made.vel = V3.zero; table.clear(log)
+	run(6, function() return seen("dFoe", "weeper") > 0 end); run(Foes.List.weeper.wind + 0.6); m.cd = 99
+	slow = hum.WalkSpeed; stand(26, 20); run(0.6)
+	check(string.format("dark pool slows: %.0f -> %.0f -> %.0f", full, slow, hum.WalkSpeed), math.abs(slow - full * Foes.List.weeper.slow) < 0.1 and hum.WalkSpeed == full)
+	n = made:spawnFoe("jackal", m.pos + V3.new(6, 0, 0)); n.cd, n.hp = 99, n.max * 0.3; m.healCd = 0.2; table.clear(log); run(0.6)
+	check("weeper heals the others", n.hp > n.max * 0.3 and seen("dMend") > 0); clear(); run(2)
+	do
+		local hollow, wrong = {}, 0
+		for _, k in Foes.Cast[2] do hollow[k] = true end
+		for w = 1, 5 do for i = 1, 3 do for _ = 1, 20 do for _, f in Foes.wave(i, 5, w, false, made.rng) do if (hollow[f.kind] ~= nil) ~= (w == 2) then wrong += 1 end end end end end
+		check("hollows come in world 2 and only there", wrong == 0)
+	end
+	-- убит посреди удара: ничего не прилетает, зоны и эффекты гаснут
+	for kind in { grinner = 1, jackal = 1, maw = 1, longarm = 1, weeper = 1 } do
+		clear(); run(3); stand(0, 8); table.clear(log); lost = 0; made.vel = V3.zero
+		local v0 = made:spawnFoe(kind, c + V3.new(0, 0, -8)); v0.cd = 0; made.nextCast = 0
+		run(6, function() return seen("dFoe", kind) > 0 end); run(0.2); made:hurtMob(v0, 1e9); run(4)
+		check(kind .. " killed in the windup: no hit, clean floor " .. visible(), lost == 0 and visible() <= calm2 + 14)
+	end
 	-- волны целиком: каждую убираем, растёт число мобов
 	made.nextWave = nil
 	clear(); made.wave, made.wait = 0, 0.1; table.clear(log)

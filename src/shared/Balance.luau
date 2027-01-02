@@ -23,6 +23,28 @@ B.HeroSkills = {
 		-- radius: половина длины разреза, cut: его толщина, finR: девятый удар, lastM: его доля против одного
 		{ radius = 9, len = 26, cut = 2.2, finR = 7.2, lastM = 8, mult = 11, cd = 30 }, -- Ninefold Wrath
 	},
+	-- Tolm: Common из мира 2. Всё крупнее, чем в мире 1: так просил владелец (2026-12-30)
+	Tolm = {
+		{ radius = 6.5, len = 92, far = 90, boom = 15, tollM = 4, cap = 0.85, mult = 9, cd = 7 }, -- Azure Slash. far: как далеко от героя можно целить, boom: радиус взрыва в конце, tollM: его доля против одного куска пути
+		{ radius = 6, len = 28, boom = 11, dive = 0.35, mult = 6, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу, boom: радиус удара там, где он встал
+		{ radius = 15, mult = 11, cd = 12 }, -- Still Blade
+		{ radius = 9, len = 92, far = 90, boom = 27, burstM = 9, cap = 1, mult = 34, cd = 36 }, -- Celestial Annihilation, микро-ульта. boom: радиус взрыва, burstM: его доля против одного куска пути
+	},
+	-- Neva: Common из мира 2, лёд. Бьёт дважды: заморозила, потом лёд лопнул
+	Neva = {
+		{ radius = 5.5, len = 40, boom = 12.5, tollM = 4, cap = 0.85, mult = 8.5, cd = 7 }, -- Winter Breath. boom: радиус ледяного купола в конце
+		{ radius = 10, len = 36, mult = 8.5, cd = 10 }, -- Glass Pillar
+		{ radius = 14, mult = 10.5, cd = 12 }, -- Crystal Waltz
+		{ radius = 17, shut = 1.3, cap = 1, mult = 28, cd = 36 }, -- Silent Snowfall, микро-ульта. shut: радиус последнего взрыва долей radius
+	},
+	-- Korrag: Rare из мира 2, base 6.5 против 5 у Common. Огромный меч, бьёт тяжело и редко, ломает больше всех в своей редкости
+	Korrag = {
+		{ radius = 7, len = 36, boom = 15, dive = 0.3, mult = 9.5, cd = 7 }, -- Wall Breaker. boom: радиус удара плечом, dive: доля, которой он пробивает дорогу
+		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 16, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
+		{ radius = 17, len = 52, waveM = 0.55, mult = 17, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
+		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 35, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
+		{ radius = 37, len = 26, lastM = 4, cap = 0.9, mult = 115, cd = 90, mine = 0.66 }, -- Red Reckoning (G), катсцена 11.4 секунды. mine: в шахте радиус меньше во столько раз (слово владельца, 2027-01-02: «сделать слабее»), по боссам прежний. Было radius 31, mult 78 (слово владельца: удар намного мощнее). radius: последняя волна, lastM: доля самого удара против одной волны
+	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
 		-- dive: доля урона, которой линию пробивает сам рывок. Остаток приходит со щелчком
@@ -103,6 +125,8 @@ B.HeroSkills = {
 B.Burn = { max = 2, gap = 0.4 }
 -- пока герой делает скилл, он стоит и не может увернуться: урон по нему в столько раз меньше
 B.CastGuard = 0.25
+-- Still Blade: по нему ударили, пока он в стойке, и ответ бьёт во столько раз сильнее
+B.Answer = 1.6
 -- Molten Crawl: во сколько раз герой-лужа быстрее. Worldforge: столько секунд после удара герой ещё неуязвим (идёт конец катсцены)
 B.CrawlSpeed = 1.6
 B.ForgeSafe = 1.8
@@ -112,7 +136,7 @@ B.MoonSafe = 2.2
 B.TremorSafe = 0.2
 B.TsunamiSafe = 2.4
 -- сколько секунд после последнего удара герой неуязвим (для скиллов из SkillShapes.Finale)
-B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe }
+B.SafeAfter = { forge = B.ForgeSafe, moonfall = B.MoonSafe, tremor = B.TremorSafe, tsunami = B.TsunamiSafe, reckon = 2.5 }
 -- катсцена длиннее удара: столько секунд после последнего удара герой неуязвим, пока она идёт. Пропустил её: остаётся SafeAfter
 B.SceneSafe = { moonfall = 10.8 }
 
@@ -134,31 +158,56 @@ function B.part(y)
 	return y / Config.Layers * 100
 end
 
+-- УРОВНИ. Каждый даёт +9% силы и +1.8% здоровья, а каждый десятый это ПРОРЫВ: ещё +20% силы и скиллы чаще на 3% (до 15%).
+-- Порода, данжи и цена уровней ниже растут вместе с этими числами: поменял их, перемерь миры ботом
+B.Level = { power = 1.09, hp = 0.018, every = 10, jump = 1.2, haste = 0.03, hasteMax = 0.15 }
+function B.levelPower(l)
+	return B.Level.power ^ (l - 1) * B.Level.jump ^ (l // B.Level.every)
+end
+-- во сколько раз короче перезарядка скиллов на этом уровне
+function B.recharge(l)
+	return 1 - math.min(B.Level.hasteMax, l // B.Level.every * B.Level.haste)
+end
+-- на каком уровне герой с такой базой наберёт силу power (для тестов и ботов)
+function B.levelFor(base, power)
+	local l = 1
+	while l < 999 and base * B.levelPower(l) < power do
+		l += 1
+	end
+	return l
+end
+
 B.BaseHp = 40
--- Прочность растёт на 3.2% с каждым процентом глубины, к ядру в 23 раза. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
+-- Прочность растёт с каждым процентом глубины: к ядру мира 1 в 68 раз, дальше в 58. А следующий мир начинается не с конца прошлого, а в WorldStep раз выше его начала:
 -- в новом мире первые метры снова идут легко, дно снова тяжёлое. WorldStep подобран под рост героя за мир (уровни, реликвии: примерно в 10 раз),
 -- поэтому поздние миры длиннее, но проходимы любым героем
-B.Growth = 1.032
-B.WorldStep = 13
+-- Deep: во сколько раз крепче дно мира против его верха, Step: во сколько раз верх мира крепче верха прошлого. Первое число для мира 1,
+-- второе для остальных (в мире 1 герой берёт 29 уровней и три прорыва, дальше по 25 и два-три)
+B.Deep = { 68, 58 }
+B.WorldStep = { 38.5, 32.6 }
 
+local function grow(list, world, part)
+	return list[math.min(world, 2)] ^ (part / 100)
+end
+local function top(list, world)
+	return world == 1 and 1 or list[1] * list[2] ^ (world - 2)
+end
 function B.rawHp(world, y)
-	return B.BaseHp * B.WorldStep ^ (world - 1) * B.Growth ^ B.part(y)
+	return B.BaseHp * top(B.WorldStep, world) * grow(B.Deep, world, B.part(y))
 end
 
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет: меньше число, и порода мягче, копать быстрее.
 -- 2026-12-26 мир стал в 6 раз глубже, а порода намного мягче: владелец просил копать быстро, но долго. Длину мира крути в Config.Layers.
 -- Первые ToughFrom процентов первого мира совсем мягкие (ToughTop), к ToughFull множитель полный
-B.Tough = { 0.8, 0.66, 0.52, 0.58, 0.48 }
-B.ToughTop = 0.5
+B.Tough = { 0.8, 2, 0.52, 0.58, 0.48 }
+-- верх мира мягче: новый герой ломает первый блок за 3-5 ударов, в каждом мире
+B.ToughTop = { 0.5, 0.3, 0.52, 0.58, 0.48 }
 B.ToughFrom = 5
 B.ToughFull = 40
 
 function B.tough(world, y)
-	local k = B.Tough[world]
-	if world > 1 then
-		return k
-	end
-	return B.ToughTop + (k - B.ToughTop) * math.clamp((B.part(y) - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
+	local k, soft = B.Tough[world], B.ToughTop[world]
+	return soft + (k - soft) * math.clamp((B.part(y) - B.ToughFrom) / (B.ToughFull - B.ToughFrom), 0, 1)
 end
 
 -- прочность блока
@@ -171,9 +220,12 @@ function B.blockHp(world, y)
 end
 
 -- монеты за блок: hp - его полная прочность. Блоков теперь в разы больше, поэтому за каждый платим меньше: за весь мир выходит столько же
-B.Pay = 0.5 * 100 / Config.Layers
+B.Pay = 0.4 * 100 / Config.Layers
+B.PayDeep = { 0, 9, 0, 0, 0 }
 function B.blockCoins(hp, world, y)
-	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * B.Pay))
+	-- чем глубже в мире 2, тем меньше монет за ту же прочность (PayDeep): иначе потолок уровня берётся на середине мира и расти дальше некуда
+	local d = B.part(y) / 100
+	return math.max(1, math.ceil((hp / B.tough(world, y)) ^ 0.9 * B.Pay / (1 + B.PayDeep[world] * d * d)))
 end
 
 -- РУДА РЕДКАЯ: её надо искать. OreChance: доля блоков с рудой, OreHp: во сколько раз она прочнее породы (обычная ... самая редкая)
@@ -186,20 +238,66 @@ function B.orePrice(ore)
 end
 
 -- entry = { l = уровень, s = звёзды, r = { atk = "atk1", ... } }
-function B.bonus(entry, slot)
+-- СТАРОЕ В НОВОМ МИРЕ (слово владельца, 2026-12-31): героя и реликвии можно взять с собой, но там они намного слабее, качать надо героев и реликвии этого мира.
+-- Во сколько раз слабее за каждый мир позади: power: сила героя, hp: его здоровье, relic: бонус обычной реликвии и вещи мирового босса.
+-- Назад, в прошлый мир, всё работает в полную силу. У мира ещё нет своих героев: своими считаются герои ближайшего мира раньше
+B.Old = { power = 0.2, hp = 0.6, relic = 0.5 }
+-- world везде ниже: в каком мире игрок сейчас. nil: без поправки
+function B.heroOld(id, world, kind)
+	return B.Old[kind or "power"] ^ (world and math.max(0, Heroes.home(world) - Heroes.ById[id].world) or 0)
+end
+function B.relicOld(from, world)
+	return B.Old.relic ^ (world and math.max(0, world - from) or 0)
+end
+function B.bonus(entry, slot, world)
 	local id = entry.r and entry.r[slot]
 	local relic = id and Relics.ById[id]
-	return relic and relic.bonus / 100 or 0
+	return relic and relic.bonus / 100 * B.relicOld(relic.world, world) or 0
+end
+
+-- ПРОБУЖДЕНИЕ, механика мира 2 (слово владельца, 2026-12-31): с мирового босса падает осколок (Treasures.Shard), его тратят на героя, и герой пробуждён навсегда (entry.woke).
+-- power, hp: насколько он сильнее всегда, только в мире world. Своя кнопка (Balance.Wills.wake) усиливает ещё, ненадолго
+B.Awake = { world = 2, power = 1.3, hp = 1.3 }
+function B.awake(entry, world, kind)
+	return entry.woke and world == B.Awake.world and B.Awake[kind] or 1
 end
 
 B.StarPower = 0.2 -- звезда: +20% силы, пять звёзд вдвое сильнее
-function B.power(id, entry)
-	local base = Heroes.rarity(id).base
-	return base * 1.07 ^ (entry.l - 1) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk"))
+function B.power(id, entry, world)
+	local base = Heroes.rarity(id, entry).base
+	return base * B.levelPower(entry.l) * (1 + B.StarPower * entry.s) * (1 + B.bonus(entry, "atk", world)) * B.heroOld(id, world) * B.awake(entry, world, "power")
 end
 
-function B.skillDamage(id, entry, i)
-	return B.power(id, entry) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill"))
+function B.skillDamage(id, entry, i, world)
+	return B.power(id, entry, world) * Heroes.ById[id].skills[i].mult * (1 + B.bonus(entry, "skill", world))
+end
+
+-- ЯРОСТЬ: после пробуждения (G) все скиллы героя красные и намного сильнее (слово владельца, 2027-01-01).
+-- time: сколько секунд после катсцены, power: во столько раз больше урон, wide и far: размер и дальность, cd: перезарядка, extra: урон одного добавочного взрыва от урона скилла
+-- dig: какая доля этой силы достаётся породе. С полной он сносил слои за секунду (слово владельца, 2027-01-02: «сделать слабее»)
+B.Fury = { time = 45, power = 10, dig = 0.16, wide = 1.45, wideDig = 1.15, far = 1.3, cd = 0.5, extra = 0.5, cap = 3 }
+-- во сколько раз ярость сильнее. fight: бой, а не порода
+function B.fury(fight)
+	return B.Fury.power * (fight and 1 or B.Fury.dig)
+end
+-- скилл в шахте: самый огромный удар там скромнее, чем в бою
+function B.mining(sk)
+	if not sk.mine then
+		return sk
+	end
+	local o = table.clone(sk)
+	o.radius *= sk.mine
+	return o
+end
+-- скилл в ярости: та же запись, но крупнее
+function B.furious(sk, mine) -- mine: бьёт по породе, там размах скромнее
+	local F = B.Fury
+	local o = table.clone(sk)
+	for _, k in { "radius", "boom", "slam" } do
+		o[k] = o[k] and o[k] * (mine and F.wideDig or F.wide)
+	end
+	o.len = o.len and o.len * F.far
+	return o
 end
 
 -- УДАРЫ ПО БЛОКАМ. У редких героев скиллы огромные и ломают десятки блоков за раз, а порода мягкая, поэтому по породе они бьют слабее (доля урона по редкости).
@@ -207,32 +305,41 @@ end
 B.Dig = { 1, 0.8, 0.75, 0.55, 0.4, 0.2, 0.18, 0.16, 0.15 }
 B.Hand = { 1, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.4, 0.35 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Bozzo = 0.85, Tazo = 1.25, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
+B.DigHero = { Bozzo = 0.85, Tazo = 1.25, Tolm = 0.55, Neva = 0.55, Korrag = 0.37, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
 B.HandHero = { Bozzo = 0.85, Tazo = 0.8, Skarn = 0.6, Hodrek = 0.42 }
 -- звёзды помогают копать на четверть своей силы, а бить мобов и боссов полностью: иначе с пятью звёздами герой проходил бы мир 1 быстрее, чем за 40 минут
 B.StarDig = 0.25
 local function digStars(entry)
 	return (1 + B.StarPower * B.StarDig * entry.s) / (1 + B.StarPower * entry.s)
 end
-function B.handDamage(id, entry)
-	return B.power(id, entry) * (B.HandHero[id] or B.Hand[Heroes.ById[id].rarity]) * digStars(entry)
+function B.handDamage(id, entry, world)
+	return B.power(id, entry, world) * (B.HandHero[id] or B.Hand[Heroes.rank(id, entry)]) * digStars(entry)
 end
-function B.digDamage(id, entry, i)
-	return B.skillDamage(id, entry, i) * (B.DigHero[id] or B.Dig[Heroes.ById[id].rarity]) * digStars(entry)
+-- НИКТО НЕ ЗАСТРЯНЕТ: обычный блок поддаётся любому герою за Bite ударов рукой, даже если он пришёл слабым из прошлого мира. Ядро и руда считаются честно
+B.Bite = 12
+function B.bite(dmg, max)
+	return math.max(dmg, max / B.Bite)
+end
+function B.digDamage(id, entry, i, world)
+	return B.skillDamage(id, entry, i, world) * (B.DigHero[id] or B.Dig[Heroes.rank(id, entry)]) * digStars(entry)
 end
 
-function B.maxHp(id, entry)
-	return math.floor((100 + 12 * (Heroes.ById[id].rarity - 1)) * (1 + 0.012 * (entry.l - 1)) * (1 + B.bonus(entry, "hp")))
+function B.maxHp(id, entry, world)
+	return math.floor((100 + 12 * (Heroes.rank(id, entry) - 1)) * (1 + B.Level.hp * (entry.l - 1)) * (1 + B.bonus(entry, "hp", world)) * B.heroOld(id, world, "hp") * B.awake(entry, world, "hp"))
 end
 
 -- новый герой из данжа приходит не с 1 уровня, а с 60% уровня самого прокачанного: редкая находка полезна сразу
+-- и не ниже FirstLevel своего мира: порода мира 2 в десятки раз крепче, и герой 1 уровня бил бы первый блок 200 раз
 B.Join = 0.6
-function B.joinLevel(heroes)
+function B.firstLevel(id)
+	return 1 + 30 * (Heroes.ById[id].world - 1)
+end
+function B.joinLevel(heroes, id)
 	local best = 1
 	for _, e in heroes do
 		best = math.max(best, e.l)
 	end
-	return math.max(1, math.floor(best * B.Join))
+	return math.max(B.firstLevel(id), math.floor(best * B.Join))
 end
 
 -- НЕ ВЕЗЁТ С ДАНЖАМИ: каждый PityWins-й выигранный данж с чужим героем даёт звезду тому, кем играешь
@@ -243,9 +350,39 @@ function B.levelCap(unlocked)
 	return 5 + 25 * unlocked
 end
 
+-- ЭВОЛЮЦИЯ (кнопка EVOLVE в героях): герой из Heroes с полем evolve поднимается до его редкости и получает пробуждение на G.
+-- EvoDrop: шанс его вещи с мирового босса и из данжа с этим героем, пока её нет. coins и cost: что ещё забирает эволюция
+B.EvoDrop = 0.1
+-- Бот, который выбивает всю руду, за мир 2 (45 минут) набрал 6 Sea Crystal, 7 Abyss Gem, и 273 тысячи монет остались лишними
+B.Evolve = {
+	Korrag = { coins = 120000, cost = { { ore = "seacrystal", n = 5 }, { ore = "abyss", n = 3 } } },
+}
+-- чего не хватает: "hero", "item", "coins", "ore" или nil, если можно. "done": уже эволюционировал
+function B.evolveNeeds(p, id)
+	local h, e = Heroes.ById[id], p.heroes[id]
+	local q = h and h.evolve and B.Evolve[id]
+	if not q or e and e.evo then
+		return "done"
+	elseif not e then
+		return "hero"
+	elseif not p.loot[h.evolve.item] then
+		return "item"
+	elseif p.coins < q.coins then
+		return "coins"
+	end
+	for _, c in q.cost do
+		if (p.ores[c.ore] or 0) < c.n then
+			return "ore"
+		end
+	end
+	return nil
+end
+
 -- цена подобрана так, чтобы уровни росли до самого низа мира, а не упирались в потолок на середине
-function B.levelCost(id, l)
-	return math.ceil(50 * Heroes.ById[id].rarity ^ 0.8 * 1.11 ^ (l - 1))
+-- entry: запись героя, без неё цена до эволюции
+B.LevelPrice = 1.152
+function B.levelCost(id, l, entry)
+	return math.ceil(50 * Heroes.rank(id, entry) ^ 0.8 * B.LevelPrice ^ (l - 1))
 end
 
 -- ЧЕМ ГЛУБЖЕ, ТЕМ РЕЖЕ ДАНЖ (в смысле редкости). Удача растёт ровно от поверхности мира до ядра, с каждым миром ещё чуть выше.
@@ -257,9 +394,13 @@ function B.luck(world, y, lucky)
 	return lucky and l * 1.15 or l
 end
 
--- сколько силы советуем для данжа: в 10 раз больше с каждым миром
+-- сколько силы советуем для данжа: за мир 1 растёт в 30 раз, за каждый следующий в 25, как сам герой
+-- NeedSoft: у поверхности мира 2 и дальше данжи легче, к NeedFull процентам глубины сила полная: герой мира ещё не прокачан
+B.Need = { 29.6, 25 }
+B.NeedSoft, B.NeedFull = 0.75, 20
 function B.recommended(world, y)
-	return 8 * 1.0233 ^ ((world - 1) * 100 + B.part(y))
+	local soft = world > 1 and math.min(1, B.NeedSoft + (1 - B.NeedSoft) * B.part(y) / B.NeedFull) or 1
+	return 8 * top(B.Need, world) * grow(B.Need, world, B.part(y)) * soft
 end
 
 -- то же, но с учётом редкости босса: это число видит игрок
@@ -277,12 +418,26 @@ B.NpcRange = 16 -- дальше этого окно NPC закрывается, 
 B.PotionTime = 300 -- зелье действует 5 минут
 B.SpeedBoost = 1.5 -- зелье скорости
 B.WalkSpeed = 16
-B.PotionPrice = { speed = 300, luck = 1200 } -- в первом мире, дальше в 15 раз дороже за каждый открытый мир
-B.WearPrice = { trail = 2500, hat = 6000, pick = 20000 }
+B.PotionPrice = { speed = 300, luck = 1200, might = 900, gold = 1000 } -- в первом мире, дальше в 27 раз дороже за каждый открытый мир
+B.WearPrice = { trail = 2500, hat = 6000, ember = 9000, pick = 20000, void = 60000 }
+B.PotionMight, B.PotionGold = 1.25, 1.5 -- зелья силы (по блокам и врагам) и монет
+-- СУНДУК С РУДОЙ: что внутри, по порядку руд мира. Всегда одно и то же, без случая. Стоит в CrateK раз дороже, чем продать эту руду: перепродать с выгодой нельзя
+B.Crate, B.CrateK = { 6, 4, 2 }, 4
+function B.cratePrice(world)
+	local sum = 0
+	for i, n in B.Crate do
+		sum += n * B.orePrice(Worlds.List[world].ores[i])
+	end
+	return math.ceil(sum * B.CrateK)
+end
 
-function B.shopPrice(id, unlocked)
+-- world: в каком мире игрок, он решает, чья руда в сундуке
+function B.shopPrice(id, unlocked, world)
+	if id == "crate" then
+		return B.cratePrice(world or unlocked)
+	end
 	if B.PotionPrice[id] then
-		return math.ceil(B.PotionPrice[id] * 15 ^ (unlocked - 1))
+		return math.ceil(B.PotionPrice[id] * 27 ^ (unlocked - 1))
 	end
 	return B.WearPrice[id]
 end
@@ -297,14 +452,20 @@ end
 B.WB = {
 	Center = Vector3.new(0, 1000, 2600), -- где стоит арена Ironclad Fortress
 	Water = -6.5, -- море вокруг неё ниже площади на столько
-	Plaza = 64, -- радиус площади, по которой ходит босс
+	Plaza = 152, -- радиус площади, по которой ходит босс: 304 стада в поперечнике, как залы данжей (владелец, 2026-12-31). Крепость вокруг растёт вместе с ней
+	-- удары «на всю площадь» (полосы, залп, небо, разрез) накрывают не весь пол, а круг такого радиуса вокруг боя: иначе от них было бы не добежать
+	Field = 64,
+	Start = -112, -- где босс выходит: столько от середины к морю. Игроки входят в 85 стадах от него
+	Berth = 242, -- в стольких стадах от середины встаёт в море его галеон
+	Chase = { from = 30, k = 2.6 }, -- игрок дальше from: босс идёт к нему в k раз быстрее
+	Leap = 80, -- все дальше этого: вместо обычного удара он прыгает прямо на игрока (Kingfall)
 	Every = 900, -- босс появляется раз в 15 минут после смерти
 	First = 900, -- первый раз через 15 минут после запуска сервера
 	Lobby = 60, -- за минуту до появления портал уже пускает на арену
 	-- здоровье: HpPerPower * сила * (игроков + 1)^HpScale. Сила: средняя у бойцов, но не меньше RefPower (герой в середине 1 мира).
 	-- «+1» делает одиночку заметно тяжелее группы: одному 1.9 доли, троим 3.5, шестерым 5.8.
 	-- Рассчитано на бой 3-4 минуты для тройки, которая не ошибается. Меряет tests/boss.luau
-	RefPower = 40,
+	RefPower = 65,
 	HpPerPower = 560,
 	HpScale = 0.9,
 	RageSpeed = 1.4, -- в ярости ходит и бьёт быстрее
@@ -322,7 +483,7 @@ B.WB = {
 	DebrisFrac = 0.1,
 	MateFrac = 0.04, -- удар матроса из команды: доля здоровья игрока
 	-- монеты за победу по числу открытых миров. Это 56 и 85% цены всех уровней мира в мирах 1-2 и по 60% в мирах 3-5 (выбор владельца, 2026-12-26)
-	Reward = { 5000, 100000, 960000, 13000000, 177000000 },
+	Reward = { 11000, 570000, 14000000, 470000000, 16000000000 },
 	SurviveBonus = 0.3, -- доля награды за то, что дожил до конца
 	Out = 6, -- через столько секунд после победы всех возвращает домой
 	RegenDelay = 5, -- кто столько секунд не получал урона, лечится
@@ -333,6 +494,7 @@ B.WB = {
 	-- Встаёт с долей здоровья hp, и safe секунд его не ранить
 	Aid = { r = 9, time = 3, more = 0.6, hp = 0.5, safe = 3 },
 	Stay = 30, -- сокровище может выпасть тому, кто простоял в бою столько секунд
+	Sure = 10, -- осколок мира 2: не выпал девять полных побед подряд, десятая даёт его точно (profile.shardMiss)
 	Drop = 0.05, -- шанс каждого сокровища, которого у игрока ещё нет (что падает, написано в Treasures)
 }
 
@@ -343,6 +505,7 @@ B.Wills = {
 	-- n ударов проходят мимо, и каждый раз героя рывком уносит в ближайшее безопасное место: blink это на сколько стадов пробуем,
 	-- ahead: каких ударов оно должно избежать, секунд вперёд. look: за сколько секунд до начала виден следующий удар босса
 	seer = { time = 20, cd = 60, n = 10, look = 1.6, blink = { 10, 15, 21, 28, 38, 50, 64 }, ahead = 1.4 },
+	wake = { time = 20, cd = 60, all = 1.6 }, -- мир 2: пробуждение героя (Balance.Awake), урон рукой и скиллами
 	king = { cd = 60, blocks = 10, r = 10, stun = 5, rest = 20 }, -- ломает до blocks видимых блоков не дальше r, вокруг все замирают на stun секунд, и мировой босс тоже. rest: столько секунд после этого мировой босс не поддаётся, иначе толпа держала бы его вечно
 }
 
@@ -375,18 +538,47 @@ B.MorrowSkills = {
 	-- удар ярости: клинок до неба разрубает площадь по линии r, через lag рвутся обе половины, цел только разрез (scar в каждую сторону)
 	{ id = "edge", name = "Edge of the World", tele = 3.4, frac = 0.5, r = 15, lag = 1.9, scar = 10, restFrac = 0.42, from = 4 },
 }
--- какие боссы приходят через портал, по очереди. scale: рост в ростах героя, phases: названия фаз на экране, guard: сколько секунд
+-- МИР 2, MORTHUL, THE PALE COLOSSUS: башня в чёрном балахоне и белой маске. Фаза 1: топчет ногой, фаза 2: красный луч изо рта, фаза 3: кулак вбивает в песок и оглушает.
+-- cd: свой отдых скилла, секунд. foot: в скольких стадах перед ним ложится удар, slide: на сколько он может шагнуть, пока замахивается. Удары ставит server/Colossus, рисует client/Colossus
+B.ColossusSkills = {
+	{ id = "stomp", name = "Grave Stomp", tele = 2.0, frac = 0.3, r = 15, wave = 42, lag = 0.55, waveFrac = 0.16, foot = 20, slide = 34, from = 1 }, -- нога, следом кольцо
+	{ id = "march", name = "Death March", tele = 1.4, frac = 0.2, r = 13, n = { 3, 3, 4 }, step = 1.2, foot = 20, slide = 26, from = 1 }, -- топает подряд, каждый раз по игроку
+	{ id = "fault", name = "Broken Earth", tele = 1.9, frac = 0.26, r = 5, n = { 5, 5, 5 }, len = 108, foot = 18, from = 1 }, -- от ноги трещины веером, между ними целы
+	{ id = "rings", name = "Aftershock", tele = 1.9, frac = 0.22, rings = { 17, 36, 55, 74 }, lag = 1.15, foot = 20, from = 1 }, -- кольца через одно, потом остальные
+	{ id = "cero", name = "Red Zero", tele = 2.6, frac = 0.46, r = 13, len = 175, hold = 1.2, foot = 17, from = 2 }, -- луч изо рта горит hold секунд
+	{ id = "sweep", name = "Burning Horizon", tele = 1.9, frac = 0.32, r = 9, n = 13, arc = 1.25, step = 0.09, boom = 0.5, from = 2 }, -- луч чертит дугу по песку, черта взрывается
+	{ id = "hail", name = "Red Hail", tele = 1.25, frac = 0.15, r = 6.5, n = 9, step = 0.2, from = 2 }, -- шары изо рта
+	-- кулак: вбивает в песок, над головой звёзды, stun секунд не двинуться. Оглушённого он не добивает (safe секунд сверх того)
+	{ id = "crush", name = "Coffin Nail", tele = 1.9, frac = 0.3, r = 11.5, wave = 30, lag = 0.5, waveFrac = 0.12, foot = 32, slide = 30, stun = 3, safe = 1, cd = 28, from = 3 },
+	{ id = "abyss", name = "Last Zero", tele = 3.4, frac = 0.55, r = 34, len = 190, hold = 1.7, foot = 18, from = 4 }, -- ярость: луч шириной с улицу
+}
+-- какие боссы приходят через порталы: у каждого мира (world) свой. center: где его арена. scale: рост в ростах героя, phases: названия фаз на экране, guard: сколько секунд
 -- он неуязвим, пока меняет фазу, shield: какая доля урона проходит, пока жива его команда
 B.WBBosses = {
 	{
-		id = "morrow", kind = "morrow", name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
+		id = "morrow", kind = "morrow", world = 1, center = B.WB.Center, name = "Morrow, the Crimson King", short = "Crimson King", scale = 6, speed = 8, skills = B.MorrowSkills, hp = 0.95, element = "Fire",
 		phases = { "I  THE CAPTAIN'S DUEL", "II  THE BLACK BLADE", "III  THE KING'S STORM" }, rageText = "NO QUARTER",
 		colors = { { "FF2A3C", "FFE0D2" }, { "FF4A16", "FFE6B8" }, { "DE0A38", "FFC8D2" }, { "FF0A1E", "FFFFFF" } }, -- по фазам, последние для ярости
-		guard = 2.8, push = 75, shield = 0.35, crewHp = 0.007, first = "aura", every = 5, -- first: с этого скилла начинается фаза, и не реже чем раз в every ударов
+		guard = 2.8, push = 75, shield = 0.35, crewHp = 0.007, first = "aura", every = 5, leap = "fall", -- first: с этого скилла начинается фаза, и не реже чем раз в every ударов
 		ult = "edge", ultEvery = 6, -- удар ярости: первым в ней и потом раз в столько ударов
 		intro = 6.8, out = 9.5, -- сцена выхода (его не ранить, он не бьёт) и сколько ждать после победы: там сцена смерти
 	},
+	{
+		id = "colossus", kind = "colossus", world = 2, center = Vector3.new(3000, 1000, 2600), name = "Morthul, the Pale Colossus", short = "Pale Colossus", scale = 10, speed = 9, skills = B.ColossusSkills, hp = 1.23, element = "Fire",
+		phases = { "I  THE EARTH TREMBLES", "II  THE RED MOUTH", "III  THE BURIAL" }, rageText = "NOTHING REMAINS",
+		colors = { { "FF3A46", "FFF1E8" }, { "FF1E36", "FFD9D2" }, { "E00A2E", "FFC8C8" }, { "FF0A1E", "FFFFFF" } },
+		guard = 2.8, push = 75, open = { "stomp", "cero", "crush" }, every = 5, leap = "stomp", near = 24, prowl = true, -- open: первый удар каждой фазы, near: ближе не подходит, prowl: между ударами всё время ходит
+		ult = "abyss", ultEvery = 6, intro = 7.4, out = 9.5,
+	},
 }
+-- чей портал стоит в порту мира: своего босса у мира нет, приходит последний из тех, что есть
+function B.wbOf(world)
+	local best = B.WBBosses[1]
+	for _, b in B.WBBosses do
+		best = b.world <= world and b or best
+	end
+	return best
+end
 B.WBById = {}
 for _, b in B.WBBosses do
 	B.WBById[b.id] = b
@@ -435,7 +627,15 @@ function B.wbLong(s, tele, phase)
 		return s.tele + 0.2
 	elseif s.id == "spiral" or s.id == "thunder" then
 		return tele + s.n * s.step
-	elseif s.id == "fall" or s.id == "cross" then
+	elseif s.id == "march" then
+		return tele + (s.n[math.min(phase, 3)] - 1) * s.step + 0.4
+	elseif s.id == "sweep" then
+		return tele + s.n * s.step + s.boom + 0.2
+	elseif s.id == "hail" then
+		return tele + s.n * s.step
+	elseif s.hold then
+		return tele + s.hold + 0.4
+	elseif s.lag then
 		return tele + s.lag + 0.2
 	end
 	return tele

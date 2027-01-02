@@ -10,6 +10,7 @@ local Props = require(Shared.Props)
 local Worlds = require(Shared.Worlds)
 local MeshKit = require(Shared.MeshKit)
 local Shore = require(script.Parent.Shore)
+local Haunt = require(script.Parent.Haunt)
 
 local Scenery = { world = nil }
 local M = Enum.Material
@@ -26,8 +27,8 @@ local THEME = {
 	palms = {
 		sea = { "1B9FE0", M.Glass, 0.48 }, bed = { "0E62A8", M.Sand }, wet = "D2B47A", foam = "F2FCFF", shallow = "5CE6DC",
 	},
-	kelp = {
-		sea = { "18A894", M.Glass, 0.3 }, bed = { "0B4F52", M.Sand }, wet = "237A5E", foam = "CFFFE8", shallow = "57E0B0",
+	dunes = {
+		sea = { "CBDAE9", M.Sand, 0, solid = true }, wet = "9DB3CA",
 	},
 	rocks = {
 		sea = { "B34E29", M.Sand, 0, solid = true }, wet = "A34523",
@@ -40,11 +41,15 @@ local THEME = {
 	},
 }
 
+-- какие файлы моделей нужны миру раньше остальных. Последний нужен островам
+local WANTS, WILD = { palms = { "MapTownMesh" }, dunes = { "MapHuecoMesh", "MapWildMesh", "MapPalaceMesh" } }, { "MapWildMesh" }
+
 local folder, live, token = nil, {}, 0
 local isles = {} -- [остров] = { папка, ключ, что в нём движется }
 local groups = {} -- папки окружения: глубоко в шахте и в данже их снимаем с карты, см. curtain
 local busy = false -- украшаем острова по одному
 local loading = false -- модели уже грузятся
+local crypt = false -- модели страшного порта собраны (или их не будет)
 
 local function sub(name)
 	local f = Instance.new("Folder")
@@ -299,58 +304,127 @@ function HORIZON.palms(f, rng, breathe)
 	end
 end
 
-function HORIZON.kelp(f, rng, breathe)
-	for i = 0, FEW and 9 or 17 do
-		Props.kelp(f, polar(i * 20 + rng:NextNumber(-6, 6), rng:NextNumber(235, 480), -8), rng:NextNumber(4, 8), rng)
-	end
-	breathe()
-	for i = 0, 9, FEW and 2 or 1 do
-		local at = polar(i * 36 + 18, rng:NextNumber(260, 420), -4)
-		disc(f, at * CF(0, 2.9, 0), 24, 0.4, "CFFFE8")
-		Props.coral(f, at, rng:NextNumber(5, 9), rng, ({ "FF6F91", "FFA24D", "B07BFF", "FF8AD0" })[i % 4 + 1])
-	end
-	breathe()
-	for _, s in { { 20, 640, 130, 110 }, { 95, 560, 96, 84 }, { 160, 700, 150, 140 }, { 240, 590, 110, 96 }, { 310, 660, 130, 120 } } do
-		mountain(f, "peak1", polar(s[1], s[2], -4), s[3], s[4], "57C79A", { "2F9E7A", "3FB68B", "C9628A", "3E8F96", "57C79A" }, rng, { M.Sand, M.Grass, M.Limestone, M.Slate, M.Grass }, 5)
-	end
-	Props.clam(f, polar(270, 250, -3), 13)
-	clouds(f, 8, "D8FFF0", rng)
-	-- светящиеся медузы плывут над водой, со дна поднимаются пузыри
-	for i = 0, FEW and 3 or 6 do
-		local list = {}
-		local k = rng:NextNumber(2.6, 4.4)
-		local tone = i % 2 == 0 and "FF9BE0" or "8FF0FF"
-		table.insert(list, { add(f, V(4, 4, 4) * k, CENTER, tone, M.Neon, { shape = BALL, t = 0.25 }), CF(0, 0, 0) })
-		table.insert(list, { add(f, V(2, 2, 2) * k, CENTER, "FFFFFF", M.Neon, { shape = BALL }), CF(0, 0.4 * k, 0) })
-		for j = 0, 4 do
-			local a = j / 5 * TAU
-			table.insert(list, { add(f, V(0.35, 5, 0.35) * k, CENTER, shade(tone, 0.85), M.Neon, { t = 0.2 }), CF(cos(a) * 1.2 * k, -3.6 * k, sin(a) * 1.2 * k), j })
-		end
-		local R, y = 190 + i * 32, 44 + i % 3 * 26
-		table.insert(live, function(now)
-			local a = i * 0.95 + now * 0.012
-			local c = CF(cos(a) * R, TOP + y + sin(now * 0.7 + i) * 6, sin(a) * R)
-			for _, q in list do
-				q[1].CFrame = q[3] and c * A(sin(now * 1.4 + q[3]) * 0.14, 0, cos(now * 1.2 + q[3]) * 0.14) * q[2] or c * q[2]
-			end
-		end)
-	end
-	for i = 0, FEW and 7 or 17 do
-		local p = add(f, Vector3.one * rng:NextNumber(1, 2.6), CENTER, "D8FFF6", M.Glass, { shape = BALL, t = 0.45 })
-		local at, speed = Layout.at(i * 47, 94 + i % 4 * 5, -2), rng:NextNumber(3, 6)
-		table.insert(live, function(now)
-			local y = (now * speed + i * 9) % 46
-			p.CFrame = CF(at + V(sin(now + i) * 1.4, y, cos(now * 0.8 + i) * 1.4))
-		end)
-	end
-end
-
 -- пологий холм: приплюснутый шар. Обычный Ball не сплющить, а целый такого размера достал бы под землёй до шахт
 local function hill(f, at, r, h, color, mat)
 	local p = add(f, V(r * 2.4, h * 3.2, r * 2.4), at * CF(0, -h * 0.6, 0), color, mat)
 	local m = Instance.new("SpecialMesh")
 	m.MeshType = Enum.MeshType.Sphere
 	m.Parent = p
+end
+
+-- угол от порта к своему острову: туда ставим дворец, чтобы игрок видел его за своей шахтой. Острова ещё нет: первый
+local function homeward()
+	local me, plots = Players.LocalPlayer, workspace:FindFirstChild("Plots")
+	for slot = 1, me and plots and Layout.SLOTS or 0 do
+		local p = plots:FindFirstChild("Plot" .. slot)
+		if p and p:GetAttribute("Owner") == me.UserId then
+			local _, d = Layout.origin(slot)
+			return math.deg(math.atan2(d.Z, d.X))
+		end
+	end
+	local _, d = Layout.origin(1)
+	return math.deg(math.atan2(d.Z, d.X))
+end
+
+-- БЕЛАЯ ПУСТЫНЯ. Дюны рядами до горизонта, дворец с куполом в светлом тумане, над ним тонкий месяц и тёмные полосы туч
+function HORIZON.dunes(f, rng, breathe)
+	local solid = Props.models.dune1 ~= nil
+	local home = homeward()
+	-- ближние ряды ниже, дальние выше. К порту смотрит то светлый склон, то тёмный
+	for row, q in { { 262, 0.62, 10 }, { 345, 0.95, 10 }, { 470, 1.35, 9 }, { 640, 1.8, 8 } } do
+		for i = 1, q[3], FEW and row > 1 and 2 or 1 do
+			local deg = home + (i + row * 0.5) / q[3] * 360 + rng:NextNumber(-7, 7)
+			local off = math.abs((deg - home + 180) % 360 - 180)
+			local k = q[2] * rng:NextNumber(0.85, 1.2) * (off < 34 and row > 1 and 0.72 or 1) -- перед дворцом дюны ниже
+			local at = polar(deg, q[1] + rng:NextNumber(-22, 22), -1.6)
+			if solid then
+				Props.put(f, i % 3 == 0 and "dune1" or "dune2", at * A(0, rng:NextNumber(-0.3, 0.3) + ((i + row) % 3 == 0 and 0 or math.pi), 0), k, { shadow = false })
+			else
+				local r = 46 * k
+				hill(f, at * CF(0, -1.4, 0), r, 13 * k, (i + row) % 3 == 0 and "D5E3F0" or "9FB4C9", M.Sand)
+			end
+		end
+		breathe()
+	end
+	-- дворец
+	local at = polar(home + 6, 800, -3)
+	if solid then
+		Props.put(f, "palace1", at, 1.6, { shadow = false }).Material = M.Neon -- светится сам: туман, а не камень
+		Props.put(f, "palace1rim", at, 1.6, { color = "7FB8CC", shadow = false }).Material = M.Neon
+	else
+		add(f, V(290, 290, 290), at * CF(0, -64, 0), "4F86A0", M.SmoothPlastic, { shape = BALL })
+		for _, q in { { -120, 20, 205 }, { -175, 13, 160 }, { 120, 19, 200 }, { 172, 14, 150 } } do
+			disc(f, at * CF(q[1], q[3], 0), q[2], q[3], "3F7890", M.SmoothPlastic)
+			disc(f, at * CF(q[1], q[3] + 1.5, 0), q[2] * 1.05, 2, "A9DDED", M.Neon)
+		end
+	end
+	-- светлый туман у подножия
+	for i = 0, FEW and 2 or 5 do
+		add(f, V(560 - i * 40, 22 + i * 12, 6), at * CF((i % 2 - 0.5) * 90, 11 + i * 5, -176 - i * 9), "A5D4E6", M.SmoothPlastic, { t = 0.8 + i * 0.025 })
+	end
+	breathe()
+	-- месяц висит левее дворца, вокруг бледный ореол
+	local moon = CFrame.lookAt(Layout.at(home - 33, 900, 236), V(0, TOP, 0))
+	local r = 52
+	if solid then
+		Props.put(f, "moon1", moon * A(0, 0, rad(20)), r, { color = "E9FAFF", shadow = false }).Material = M.Neon
+	else
+		for i = 1, 13 do
+			local a = 0.75 + (i - 1) / 12 * (TAU - 1.5)
+			add(f, V(13 * sin((i - 0.5) / 13 * math.pi) + 1.5, 20, 2), moon * A(0, 0, a + rad(20)) * CF(r, 0, 0), "E9FAFF", M.Neon)
+		end
+	end
+	for i, q in { { 1, "2E5A73", 0.55 }, { 1.5, "8FD3EA", 0.93 }, { 2.3, "6FB9D6", 0.96 } } do
+		add(f, V(1, r * 2 * q[1], r * 2 * q[1]), moon * CF(0, 0, 3 + i * 2) * A(0, math.pi / 2, 0), q[2], M.SmoothPlastic, { shape = Enum.PartType.Cylinder, t = q[3] })
+	end
+	-- тучи: длинные тёмные полосы, плывут очень медленно
+	local list = {}
+	for i = 1, FEW and 5 or 22 do
+		local c = polar(i * 137.5, rng:NextNumber(760, 1100), rng:NextNumber(150, 420))
+		local w, h = rng:NextNumber(300, 520), rng:NextNumber(26, 60)
+		local tone = i % 3 == 0 and "34637A" or i % 3 == 1 and "214A60" or "152D3C"
+		local p
+		if Props.models.cloud1 then
+			p = Props.put(f, "cloud" .. i % 2 * 2 + 1, c, 1, { color = tone, shadow = false })
+			p.Size, p.CFrame = V(w, h, 90), c
+		else
+			p = add(f, V(w, h * 0.5, 60), c, tone, M.SmoothPlastic, { t = 0.25 })
+		end
+		table.insert(list, { p, p.CFrame })
+	end
+	table.insert(live, function(now)
+		local turn = A(0, now * 0.003, 0)
+		for _, q in list do
+			q[1].CFrame = turn * q[2]
+		end
+	end)
+	breathe()
+	-- за оградой: редкие деревья, белые кубы, рёбра и маска, которую видно издалека
+	for i = 0, FEW and 6 or 15 do
+		Props.bare(f, polar(home + i * 22.5 + 11 + rng:NextNumber(-6, 6), rng:NextNumber(212, 330), -1.4), rng:NextNumber(1.6, 3), rng, FEW or i % 2 == 0)
+	end
+	for i, q in { { 24, 300, 2 }, { -22, 340, 2.6 }, { 78, 360, 3 }, { 150, 310, 2.2 }, { 215, 350, 2.8 }, { 290, 320, 2.4 } } do
+		if not FEW or i < 4 then
+			Props.whitegate(f, polar(home + q[1], q[2], -1.8) * A(0, rng:NextNumber(-0.5, 0.5), 0), q[3])
+		end
+	end
+	Props.bonemask(f, polar(home + 118, 268, -8) * A(0, 0.2, 0.12), 4.2)
+	if not FEW then
+		Props.ribs(f, polar(home + 190, 270, -4) * A(0, 0.5, 0), 4)
+	end
+	Props.bonemask(f, polar(home - 64, 282, -10) * A(0, -0.2, -0.16), 5)
+	Props.ribs(f, polar(home + 46, 262, -4) * A(0, 1, 0), 3.4)
+	Props.ruin(f, polar(home - 100, 250, -2), 2.6)
+	breathe()
+	-- духовные огоньки плывут над песком
+	for i = 0, FEW and 7 or 21 do
+		local p = add(f, V(0.5, 0.5, 0.5) * rng:NextNumber(0.7, 1.7), CENTER, i % 3 == 0 and "FFFFFF" or "9FE4FF", M.Neon, { shape = BALL })
+		local R, y, speed = 40 + i * 9, rng:NextNumber(5, 22), rng:NextNumber(0.012, 0.03)
+		table.insert(live, function(now)
+			local a = i * 2.4 + now * speed
+			p.CFrame = CF(cos(a) * R + sin(now * 0.4 + i) * 3, TOP + y + sin(now * 0.7 + i) * 2.2, sin(a) * R)
+		end)
+	end
 end
 
 function HORIZON.rocks(f, rng, breathe)
@@ -495,7 +569,7 @@ end
 
 -------------------------------------------------------------------------------
 -- Растения порта: стоят в промежутках между мостиками
-local GREEN = { palms = "7CC653", kelp = "3FB58C" }
+local GREEN = { palms = "7CC653" }
 local function buildFlora(kit, breathe)
 	local f = sub("Flora")
 	local rng = Random.new(77)
@@ -522,12 +596,12 @@ local function buildFlora(kit, breathe)
 						wind(live, c2, t2, 1.2)
 					end
 				end
-			elseif kit == "kelp" then
-				Props.kelp(f, at, k, rng)
+			elseif kit == "dunes" then
+				Props.bare(f, at, k * 0.95, rng, FEW)
 				if FEW then
 					continue
 				end
-				Props.coral(f, at * CF(s * 3, 0, 1), 0.8, rng, bay % 2 == 0 and "FF6F91" or "FFA24D")
+				Props.twig(f, at * CF(s * 3, 0, 1), 1, rng)
 			elseif kit == "rocks" then
 				Props.rocks(f, at, k * 1.1, rng, "A64A28", M.Rock)
 				if bay % 2 == 1 then
@@ -585,6 +659,29 @@ local TOWN = {
 		flag(live, f, base * CF(0, 0, 9.4), 1, 18)
 	end,
 }
+-- то же для белой пустыни
+local WASTE = {
+	function(f, base, rng) -- ворота и дерево
+		Props.whitegate(f, base * CF(-3.4, 0, 2.6), 0.95)
+		Props.bare(f, base * CF(8.6, 0, 1), 1.25, rng, FEW)
+		Props.crystal(f, base * CF(-11.4, 0, -1.6), 0.45, rng, "CFE9FF", "8FCBFF")
+	end,
+	function(f, base, rng) -- маска
+		Props.bonemask(f, base * CF(0, 0, 3), 1.2)
+		Props.bare(f, base * CF(-10, 0, 1.6), 1, rng, FEW)
+		Props.twig(f, base * CF(8, 0, -1), 1.2, rng)
+	end,
+	function(f, base, rng) -- развалины
+		Props.ruin(f, base * CF(0, 0, 1.6), 1.1)
+		Props.twig(f, base * CF(-9.6, 0, -2), 1.1, rng)
+		Props.crystal(f, base * CF(10.4, 0, 0), 0.5, rng, "CFE9FF", "8FCBFF")
+	end,
+	function(f, base, rng) -- рёбра
+		Props.ribs(f, base * CF(0, 0, 2.4) * A(0, rad(90), 0), 1.05)
+		Props.bare(f, base * CF(11.6, 0, 3), 0.9, rng, FEW)
+		Props.rocks(f, base * CF(-11, 0, -1), 0.8, rng, "A9BACB")
+	end,
+}
 local function buildCorners(kit, breathe)
 	local f = sub("Corners")
 	for i, deg in CORNERS do
@@ -594,6 +691,12 @@ local function buildCorners(kit, breathe)
 			Shore.lawn(f, base * CF(0, -0.02, 1.5), 13.5, i % 3 + 1, GREEN.palms)
 			TOWN[i](f, base, rng)
 			Props.grass(f, base * CF(0, 0, 2), 14, FEW and 4 or 16, rng, 1.1)
+			breathe()
+			continue
+		end
+		if kit == "dunes" then
+			local base = Layout.face(deg, 69.5, false)
+			WASTE[i](f, base, rng)
 			breathe()
 			continue
 		end
@@ -675,7 +778,8 @@ local function dressIsle()
 		local free = street and street:FindFirstChild("Vacant" .. slot)
 		local plot = plots and plots:FindFirstChild("Plot" .. slot)
 		local world = plot and plot:GetAttribute("World") or free and Scenery.world
-		if world and not Props.have(Worlds.List[world].props == "palms" and "MapTownMesh" or "MapWildMesh") then
+		local wants = world and WANTS[Worlds.List[world].props] or WILD
+		if world and not Props.have(wants[#wants]) then
 			continue -- модели для этого острова ещё грузятся
 		end
 		local own = plot ~= nil and plot:GetAttribute("Owner") == (Players.LocalPlayer and Players.LocalPlayer.UserId)
@@ -742,11 +846,11 @@ local function dropDetail()
 end
 
 -- луч маяка и кольцо портала: детали сервера, но крутит их каждый у себя
-local function bindPort()
+local function bindPort(kit)
 	local street = workspace:FindFirstChild("Street")
 	local house = street and street:FindFirstChild("Lighthouse")
 	local beacon = house and house:FindFirstChild("Beacon")
-	if beacon then
+	if beacon and kit ~= "dunes" then
 		local at = CF(beacon.CFrame.Position)
 		local beams = {}
 		for _, s in { 0, 1 } do
@@ -786,6 +890,7 @@ function Scenery.set(world)
 	Scenery.world = world
 	token += 1
 	local mine = token
+	Haunt.off()
 	for _, q in isles do
 		q.fine:Destroy()
 	end
@@ -802,7 +907,7 @@ function Scenery.set(world)
 	local kit = w.props
 	local t = THEME[kit]
 	buildSea(t)
-	bindPort()
+	bindPort(kit)
 	local street = workspace:FindFirstChild("Street")
 	paint(street and street:FindFirstChild("Square"))
 	-- остальное строим частями, чтобы игра не замирала. Сначала ждём модели: без Mesh API они «готовы» сразу и пустые
@@ -810,7 +915,9 @@ function Scenery.set(world)
 		local breathe = pacer(mine)
 		if not loading then
 			loading = true
-			task.spawn(Props.load, kit ~= "palms")
+			local Gate = require(game:GetService("ReplicatedStorage").Shared.MeshGate)
+			Gate.hurry(WANTS[kit] or WILD, 2)
+			task.spawn(Props.load, kit ~= "palms" and (WANTS[kit] or WILD) or nil)
 		end
 		local function need(file)
 			while not Props.have(file) do
@@ -818,14 +925,22 @@ function Scenery.set(world)
 			end
 			breathe()
 		end
-		need(kit == "palms" and "MapPalmMesh" or "MapWildMesh")
+		need(kit == "palms" and "MapPalmMesh" or (WANTS[kit] or WILD)[1])
 		buildShore(sub("Shore"), 0, w, t, live, breathe)
+		if kit == "dunes" then
+			require(game:GetService("ReplicatedStorage").Shared.MeshGate).hurry(Props.CRYPT, 3)
+			Props.crypt()
+			crypt = true
+			breathe()
+		end
 		buildFlora(kit, breathe)
 		need("MapTownMesh")
 		buildCorners(kit, breathe)
 		need("MapShipMesh")
-		dressShip(sub("Ship"))
-		need("MapLandMesh")
+		if kit ~= "dunes" then
+			dressShip(sub("Ship"))
+		end
+		need(kit == "dunes" and "MapWildMesh" or "MapLandMesh")
 		HORIZON[kit](sub("Horizon"), Random.new(world * 31), breathe)
 	end)
 end
@@ -850,6 +965,12 @@ function Scenery.roof(dt, cam)
 			if p:IsA("BasePart") then
 				p.LocalTransparencyModifier = k * 0.93
 			end
+		end
+	end
+	for _, name in Haunt.folder and Haunt.ROOF or {} do
+		local p = Haunt.folder:FindFirstChild(name)
+		if p then
+			p.LocalTransparencyModifier = k * 0.93
 		end
 	end
 end
@@ -901,6 +1022,9 @@ function Scenery.step(dt, cam)
 		slow = 0.1
 		dressIsle()
 		swapServer()
+		if crypt and Worlds.List[Scenery.world].props == "dunes" then
+			Haunt.step(workspace:FindFirstChild("Street"), folder)
+		end
 		if FEW then
 			dropDetail()
 		end

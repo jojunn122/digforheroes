@@ -38,7 +38,11 @@ function Aim.point(o)
 		end
 		p = best and best.pos or p
 	end
-	local reach = math.min(o.reach or 1e3, o.mobs and ARENA or Config.Reach)
+	-- far: скилл летит дальше обычного (Azure Slash), у него и в небо прицел свободный: куда смотришь, туда и летит
+	local reach = math.min(o.reach or 1e3, math.max(o.mobs and ARENA or Config.Reach, o.far or 0))
+	if o.far and not o.mobs and not o.hit then
+		return root + dir * reach
+	end
 	local d = p - root
 	if d.Magnitude > reach then
 		p = root + d.Unit * reach
@@ -104,7 +108,7 @@ function Aim.step(dt, root, at, org)
 	armed.t += dt
 	local sk = armed.sk
 	local d = at - root
-	local reach = LINE[sk.kind] and (sk.len or Config.Reach) or math.min(sk.len or Config.Reach, Config.Reach)
+	local reach = LINE[sk.kind] and (sk.far or sk.len or Config.Reach) or math.min(sk.len or Config.Reach, Config.Reach)
 	if d.Magnitude > reach then
 		at = root + d.Unit * reach
 	end

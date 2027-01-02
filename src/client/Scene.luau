@@ -19,6 +19,7 @@ return function(Fx, part)
 	local DIRECTORS = {
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
 		moonfall = require(script.Parent.SelkaScene)(Fx, part, FLOOR),
+		reckon = require(script.Parent.ReckonScene)(Fx, part, FLOOR, require(script.Parent.RageScene)(Fx, part, FLOOR)),
 		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
 	}
 	local gui
@@ -79,7 +80,7 @@ return function(Fx, part)
 		local skip = Instance.new("TextButton")
 		skip.AnchorPoint, skip.Position, skip.Size = Vector2.new(1, 0), UDim2.new(1, -24, 0, 24), UDim2.fromOffset(132, 52)
 		skip.BackgroundColor3, skip.BackgroundTransparency, skip.TextColor3 = BLACK, 0.35, WHITE
-		skip.Font, skip.TextSize, skip.Text, skip.ZIndex = Enum.Font.FredokaOne, 24, "SKIP  »", 8
+		skip.Font, skip.TextSize, skip.Text, skip.ZIndex = Enum.Font.GothamBold, 24, "SKIP  »", 8
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(0, 14)
 		c.Parent = skip
@@ -109,6 +110,10 @@ return function(Fx, part)
 		local cam = workspace.CurrentCamera
 		local sk = o.hero.skills[o.i]
 		local D = DIRECTORS[sk.kind]
+		D = D.pick and D.pick() or D -- у ульты бывает запасная сцена, пока главная не загружена
+		if D.model then -- режиссёр снимает саму модель героя, даже если игрок ходит в своём скине
+			o.ch, o.size = nil, o.hero.size
+		end
 		-- декорации строятся один раз и потом ждут вне мира. Сетки доспели уже после первой ульты: строим заново, красивее
 		if D.stage and D.stale and D.stale() then
 			D.stage:Destroy()
@@ -270,7 +275,7 @@ return function(Fx, part)
 		end
 		local white = math.max(1 - ss(0, 0.12, t), D.white(t, w), ss(stop - 0.16, stop, t))
 		gui.white.BackgroundTransparency = 1 - white
-		gui.white.BackgroundColor3 = t < 0.3 and D.from or PALE
+		gui.white.BackgroundColor3 = t < 0.3 and D.from or D.out and t > stop - 0.17 and D.out or D.glare or PALE
 		-- название влетает большим и вбивается на место
 		local a, z = D.titleAt(w)
 		local on = t > a and t < z
@@ -310,5 +315,6 @@ return function(Fx, part)
 		end
 	end
 	Scene.FLOOR = FLOOR
+	Scene.directors = DIRECTORS -- для tools/model/reckon.py: оттуда берут камеру
 	return Scene
 end

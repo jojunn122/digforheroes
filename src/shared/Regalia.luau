@@ -6,7 +6,8 @@ local hex = Color3.fromHex
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 local Bisento = require(script.Parent.BisentoMesh).build
 
-return function(spike, heart)
+-- skull, horn: череп и рог, их рисует Trinkets
+return function(spike, heart, skull, horn)
 	local Relic, Gear = {}, {}
 
 	-- круг, лежащий плашмя (ось вверх)
@@ -126,6 +127,80 @@ return function(spike, heart)
 			b.ball(q[1], q[2], 0.3, q[3], ice, M.Neon)
 			spike(b, CF(q[1], q[2] + q[3] * 0.18, 0.3) * ANG(0, 0, i == 1 and -0.2 or 0.25), q[3] * 0.44, q[4], q[3] * 0.5, ice, M.Neon)
 			b.ball(q[1], q[2] - 0.04, 0.42, q[3] * 0.6, WHITE, M.Neon)
+		end
+	end
+
+	-- Tolm: маска пустого. Закатные полосы через глаз, оскал, один рог целый, второй обломан
+	function Relic.Tolm(b)
+		local bone, dark, pink, gold = hex("F6F2E6"), hex("120C14"), hex("FF3F72"), hex("FFB35C")
+		b.disc(0, 0.25, 0, 3.4, 0.8, bone, M.SmoothPlastic)
+		b.box(0, -1.05, 0.02, 2.3, 1.9, 0.78, bone, M.SmoothPlastic)
+		b.box(0, -2.0, 0.06, 1.3, 0.6, 0.7, bone:Lerp(BLACK, 0.05), M.SmoothPlastic)
+		for i, y in { 1.35, 0.85, -0.55, -1.05 } do -- полосы
+			b.box(-0.72, y, 0.42, 0.62, 0.26, 0.14, i % 2 == 1 and pink or gold, M.SmoothPlastic, 0, 0, 0.18)
+		end
+		for _, s in { -1, 1 } do
+			b.box(s * 0.75, 0.2, 0.44, 1.12, 0.52, 0.16, dark, M.SmoothPlastic, 0, 0, s * 0.36)
+			b.box(s * 0.72, 0.18, 0.54, 0.44, 0.2, 0.12, pink, M.Neon, 0, 0, s * 0.36)
+			spike(b, CF(s * 1.3, 0.55, 0.45) * ANG(0, 0, -s * 0.9), 0.16, 0.8, 0.16, pink, M.Neon)
+			b.box(s * 0.75, 0.66, 0.5, 1.3, 0.24, 0.34, bone, M.SmoothPlastic, 0, 0, s * 0.36)
+		end
+		b.box(0, -1.32, 0.42, 1.9, 0.62, 0.16, dark, M.SmoothPlastic)
+		for i = -2, 2 do -- оскал
+			spike(b, CF(i * 0.36, -1.02, 0.52) * ANG(0, 0, PI), 0.17, 0.36, 0.2, WHITE, M.SmoothPlastic)
+			spike(b, CF(i * 0.36, -1.62, 0.52), 0.17, 0.34, 0.2, bone, M.SmoothPlastic)
+		end
+		horn(b, CF(-1.15, 1.45, 0) * ANG(0, 0, 0.62), 1.05, -0.5, hex("E6DFCE"))
+		b.box(1.2, 1.6, 0, 0.55, 0.75, 0.5, hex("E6DFCE"), M.SmoothPlastic, 0, 0, -0.62)
+		b.box(0.55, 1.55, 0.44, 0.1, 0.7, 0.12, dark, M.SmoothPlastic, 0, 0, 0.35)
+	end
+
+	-- Neva: гребень из льда. Белая дуга с зубцами, сверху веер кристаллов, посередине снежинка
+	function Relic.Neva(b)
+		local ice, deep, snow = hex("8FE4FF"), hex("3E8FD6"), hex("F4FBFF")
+		for i, q in { { 0, 2.5, 0 }, { 0.62, 1.95, 0.34 }, { -0.62, 1.95, 0.34 }, { 1.2, 1.35, 0.68 }, { -1.2, 1.35, 0.68 } } do
+			local s = q[1] < 0 and 1 or -1
+			spike(b, CF(q[1], 0.1, 0) * ANG(0, 0, s * q[3]), 0.52 - 0.05 * i, q[2], 0.42, i % 2 == 1 and ice or deep:Lerp(ice, 0.45), M.Glass)
+			spike(b, CF(q[1], 0.1, 0.1) * ANG(0, 0, s * q[3]), 0.16, q[2] * 0.82, 0.3, snow, M.Neon)
+		end
+		for i = -3, 3 do -- дуга
+			b.box(i * 0.56, -0.05 - i * i * 0.045, 0, 0.62, 0.62, 0.62, i % 2 == 0 and snow or snow:Lerp(ice, 0.35), M.SmoothPlastic, 0, 0, -i * 0.09)
+		end
+		for i = -4, 4 do -- зубцы
+			spike(b, CF(i * 0.4, -0.3 - i * i * 0.03, 0) * ANG(0, 0, PI), 0.2, 1.75 - math.abs(i) * 0.12, 0.24, i % 2 == 0 and snow or ice, M.SmoothPlastic)
+		end
+		for i = 0, 2 do -- снежинка
+			b.box(0, 0.02, 0.42, 0.13, 1.15, 0.12, WHITE, M.Neon, 0, 0, i * PI / 3)
+		end
+		b.disc(0, 0.02, 0.44, 0.42, 0.2, deep, M.Neon)
+	end
+
+	-- Korrag: каменное сердце в железных обручах, из трещин тлеет янтарь, в нём торчит обломок его меча
+	function Relic.Korrag(b)
+		local stone, dark, amber, pale, iron = hex("7A7064"), hex("4E463E"), hex("F0A52A"), hex("FFE7AE"), hex("8B93A0")
+		-- две доли и острый низ
+		b.ball(-0.72, 0.62, 0, 2.1, stone, M.Slate)
+		b.ball(0.72, 0.62, 0, 2.1, stone:Lerp(BLACK, 0.1), M.Slate)
+		b.box(0, -0.25, 0, 1.95, 1.95, 1.5, stone, M.Slate, 0, 0, PI / 4)
+		b.box(0, -0.95, 0, 1.25, 1.25, 1.2, dark, M.Slate, 0, 0, PI / 4)
+		-- янтарные трещины: ломаная сверху вниз с отростками
+		for _, q in { { -0.15, 0.95, 0.8, 0.5 }, { 0.1, 0.35, 0.75, -0.55 }, { -0.1, -0.3, 0.8, 0.4 }, { 0.08, -0.95, 0.65, -0.3 }, { 0.75, 0.55, 0.8, -1.05 }, { -0.72, 0.1, 0.75, 1.0 }, { 0.5, -0.45, 0.6, -0.95 } } do
+			b.box(q[1], q[2], 1.0, 0.17, q[3], 0.14, amber, M.Neon, 0, 0, q[4])
+		end
+		b.ball(0, 0.1, 0.92, 0.5, pale, M.Neon)
+		-- обломок меча
+		local at = CF(0.95, 1.35, -0.2) * ANG(0, 0, -0.62)
+		b.put("box", V3(0.62, 1.7, 0.24), at, iron, M.Metal)
+		b.put("box", V3(0.14, 1.7, 0.28), at * CF(-0.28, 0, 0), WHITE:Lerp(iron, 0.35), M.Metal)
+		b.put("box", V3(0.95, 0.26, 0.42), at * CF(0, 0.95, 0), amber, M.Metal)
+		b.put("cyl", V3(0.75, 0.3, 0.3), at * CF(0, 1.4, 0) * ANG(0, 0, PI / 2), hex("5B4236"), M.Fabric)
+		-- обручи с заклёпками
+		for _, s in { -1, 1 } do
+			b.box(s * 0.05, -0.2, 0.92, 3.3, 0.3, 0.2, iron, M.Metal, 0, 0, s * 0.62)
+			for _, x in { -1.2, 1.2 } do
+				local r = CF(s * 0.05, -0.2, 1.06) * ANG(0, 0, s * 0.62) * CF(x, 0, 0)
+				b.put("ball", V3(0.26, 0.26, 0.2), r, amber, M.Metal)
+			end
 		end
 	end
 
@@ -348,21 +423,21 @@ return function(spike, heart)
 		end
 	end
 	function Gear.atk2(b)
-		-- клинок-волна
-		local aqua, deep = hex("3DFFE0"), hex("1B8FA8")
-		local at = CF(-0.15, -0.3, 0) * TILT
-		for i = 0, 4 do
-			local x = math.sin(i * 1.5) * 0.2
-			b.put("box", V3(0.95 - i * 0.07, 0.78, 0.24), at * CF(x, -0.4 + i * 0.66, 0) * ANG(0, 0, -math.cos(i * 1.5) * 0.28), i % 2 == 0 and aqua or aqua:Lerp(deep, 0.35), M.Glass, 0.08)
-			b.put("box", V3(0.2, 0.74, 0.3), at * CF(x, -0.4 + i * 0.66, 0) * ANG(0, 0, -math.cos(i * 1.5) * 0.28), WHITE, M.Neon)
+		-- меч из клыка: пила из зубов по спинке, вдоль клинка горит дух, вместо гарды рогатый череп
+		local bone, soul, night = hex("F4F1E6"), hex("2FF0C8"), hex("1E2A3E")
+		local at = CF(-0.2, -0.35, 0) * TILT
+		for i = 0, 5 do
+			local c = at * CF(4.4, -0.2, 0) * ANG(0, 0, -i * 0.135) * CF(-4.4, 0, 0)
+			b.put("box", V3(1.15 - i * 0.1, 0.72, 0.3), c, i % 2 == 0 and bone or bone:Lerp(BLACK, 0.07), M.SmoothPlastic)
+			b.put("box", V3(0.2, 0.66, 0.42), c * CF(0.16, 0, 0), soul, M.Neon)
+			spike(b, c * CF(-0.48 + i * 0.05, 0.1, 0) * ANG(0, 0, 1.15), 0.24, 0.72 - i * 0.06, 0.24, i % 2 == 0 and WHITE or bone, M.SmoothPlastic)
 		end
-		spike(b, at * CF(0, 2.5, 0) * ANG(0, 0, 0.12), 0.36, 0.85, 0.24, aqua, M.Glass)
-		hilt(b, at, deep, hex("F4F7FF"), -0.95)
-		-- гребни волны вместо гарды и жемчужина
+		spike(b, at * CF(4.4, -0.2, 0) * ANG(0, 0, -0.75) * CF(-4.38, 0, 0), 0.32, 1.0, 0.28, WHITE, M.SmoothPlastic)
+		hilt(b, at, night, hex("C9D6E6"), -1.15)
+		skull(b, at * CF(0, -0.78, 0.25), 0.78, soul, bone)
 		for _, s in { -1, 1 } do
-			crescent(b, at * CF(s * 0.78, -0.86, 0) * ANG(0, 0, s < 0 and 0.9 or PI - 0.9), 0.56, 0.42, 0.36, hex("8FF0FF"), M.SmoothPlastic, 6, 0.32)
+			horn(b, at * CF(s * 0.5, -0.62, 0.1) * ANG(0, 0, -s * 1.35), 0.62, s * 0.55, hex("CFC9B8"))
 		end
-		b.put("ball", V3(0.7, 0.7, 0.7), at * CF(0, -0.92, 0.2), WHITE)
 	end
 	function Gear.atk3(b)
 		-- чёрный камень с неба вместо клинка
@@ -434,21 +509,23 @@ return function(spike, heart)
 		b.box(0, -0.98, 0.66, 0.6, 0.5, 0.14, gold, M.Metal)
 	end
 	function Gear.hp2(b)
-		-- круглый щит из раковины с жемчужиной
-		local pink, gold = hex("FFB3A6"), hex("EDB740")
-		b.disc(0, 0, 0, 4.2, 0.4, gold, M.Metal)
-		b.disc(0, 0, 0.12, 3.8, 0.4, hex("FFE8DE"), M.SmoothPlastic)
-		for i = 0, 6 do
-			local a = (i / 6 - 0.5) * 2.5
-			local len = 3 * math.cos(a * 0.62)
-			b.put("box", V3(0.42, len, 0.3), CF(0, -1.45, 0.36) * ANG(0, 0, -a) * CF(0, len / 2, 0), i % 2 == 0 and pink or pink:Lerp(WHITE, 0.5))
+		-- костяной панцирь: рёбра обнимают чёрную пустоту, внутри горит чёрная луна, на плечах рогатые черепа
+		local bone, night, glow = hex("F1EDE0"), hex("121828"), hex("9A5BFF")
+		b.box(0, -0.35, -0.2, 2.3, 2.9, 0.8, night, M.Fabric)
+		b.ball(0, 0.35, 0.35, 1.15, glow, M.Neon)
+		b.box(0, -0.75, 0.62, 0.36, 1.5, 0.4, bone, M.SmoothPlastic)
+		for i = 0, 3 do
+			for _, s in { -1, 1 } do
+				b.box(s * 0.72, 0.62 - i * 0.55, 0.58, 1.05 - i * 0.1, 0.26, 0.36, i % 2 == 0 and bone or bone:Lerp(BLACK, 0.08), M.SmoothPlastic, 0, s * 0.45, s * 0.34)
+			end
 		end
-		b.ball(0, -1.2, 0.6, 1.25, WHITE)
-		b.ball(-0.24, -0.95, 1.1, 0.3, WHITE, M.Neon)
-		for i = 0, 5 do
-			local a = i / 6 * PI * 2 + 0.52
-			b.ball(math.cos(a) * 1.98, math.sin(a) * 1.98, 0.2, 0.4, WHITE)
+		for _, s in { -1, 1 } do
+			skull(b, CF(s * 1.45, 1.0, 0.25) * ANG(0, s * 0.3, 0), 0.72, glow, bone)
+			horn(b, CF(s * 1.75, 1.45, 0) * ANG(0, 0, -s * 0.75), 0.7, s * 0.6, hex("CFC9B8"))
+			spike(b, CF(s * 0.6, -1.7, 0.1) * ANG(0, 0, PI - s * 0.12), 0.45, 1.0, 0.3, hex("7C1C30"), M.Fabric)
 		end
+		spike(b, CF(0, -1.7, 0.15) * ANG(0, 0, PI), 0.5, 1.3, 0.3, hex("5E1226"), M.Fabric)
+		b.box(0, -1.65, 0.1, 2.2, 0.34, 1.0, hex("9FB2C8"), M.Metal)
 	end
 	function Gear.hp3(b)
 		-- нагрудник из марсианского железа
@@ -518,14 +595,20 @@ return function(spike, heart)
 		band(b, hex("D9982A"))
 	end
 	function Gear.skill2(b)
-		local aqua = hex("3DFFE0")
-		b.box(0, 1.6, 0.05, 1.25, 1.25, 0.95, hex("1B8FA8"), M.Glass, 0, 0, PI / 4, 0.05)
-		b.box(0, 1.6, 0.1, 0.98, 0.98, 1.1, aqua, M.SmoothPlastic, 0, 0, PI / 4)
-		b.box(0, 1.6, 0.16, 0.55, 0.55, 1.15, WHITE, M.Neon, 0, 0, PI / 4)
-		band(b, hex("C9D6DE"))
+		-- кольцо: пасть с клыками держит живой глаз, над ним рога
+		local red, bone, dark = hex("FF3B5C"), hex("F1EDE0"), hex("140810")
+		band(b, hex("5C6880"), M.Metal, red)
+		b.disc(0, 1.45, 0.05, 2.0, 0.55, dark, M.SmoothPlastic)
+		b.ball(0, 1.45, 0.4, 1.35, hex("FFE9E4"), M.SmoothPlastic)
+		b.disc(0, 1.45, 0.86, 0.82, 0.5, red, M.Neon)
+		b.box(0, 1.45, 1.14, 0.18, 0.7, 0.1, dark, M.SmoothPlastic)
+		for i = -1, 1 do
+			local y = math.sqrt(1 - (i * 0.6) ^ 2 * 0.95)
+			spike(b, CF(i * 0.6, 1.45 + y, 0.62) * ANG(0, 0, PI - i * 0.2), 0.25, i == 0 and 0.42 or 0.66, 0.34, WHITE, M.SmoothPlastic)
+			spike(b, CF(i * 0.6, 1.45 - y, 0.62) * ANG(0, 0, -i * 0.2), 0.25, i == 0 and 0.42 or 0.66, 0.34, bone, M.SmoothPlastic)
+		end
 		for _, s in { -1, 1 } do
-			b.box(s * 0.78, 1.15, 0.05, 0.4, 0.62, 0.5, aqua:Lerp(hex("1BA8C9"), 0.4), M.Glass, 0, 0, -s * 0.6)
-			b.box(s * 0.95, 1.62, 0.1, 0.24, 0.3, 0.7, hex("C9D6DE"), M.Metal)
+			horn(b, CF(s * 0.85, 1.85, 0) * ANG(0, 0, -s * 0.7), 0.5, s * 0.6, bone)
 		end
 	end
 	function Gear.skill3(b)
@@ -589,18 +672,17 @@ return function(spike, heart)
 		end
 	end
 	function Gear.luck2(b)
-		-- ракушка на шнурке
-		local pink = hex("FF9A8A")
-		b.disc(0, -1.05, 0.1, 2.35, 0.5, hex("FFE8DE"))
-		for i = 0, 6 do
-			local a = (i / 6 - 0.5) * 2.35
-			local len = 2.35 * math.cos(a)
-			b.put("box", V3(0.24, len, 0.3), CF(0, 0.05, 0.3) * ANG(0, 0, PI - a) * CF(0, len / 2, 0), i % 2 == 0 and pink or pink:Lerp(WHITE, 0.45))
-			b.put("ball", V3(0.5, 0.5, 0.5), CF(0, 0.05, 0.22) * ANG(0, 0, PI - a) * CF(0, len, 0), i % 2 == 0 and pink or hex("FFE8DE"))
+		-- рогатый череп на цепи: глаза горят луной, в зубах косточка, по бокам клыки
+		local bone, moon, old = hex("F4F1E6"), hex("7FD0FF"), hex("CFC9B8")
+		skull(b, CF(0, -0.75, 0.2), 1.25, moon, bone)
+		for _, s in { -1, 1 } do
+			horn(b, CF(s * 0.8, -0.05, 0.1) * ANG(0, 0, -s * 0.95), 0.72, s * 0.75, old)
+			spike(b, CF(s * 1.32, 0.0, 0) * ANG(0, 0, PI), 0.16, 0.7, 0.24, WHITE, M.SmoothPlastic)
+			b.ball(s * 0.85, -1.62, 1.0, 0.36, bone)
 		end
-		cord(b, hex("8FD8D0"), WHITE)
-		b.box(0, 0, 0.25, 1.05, 0.42, 0.55, pink:Lerp(BLACK, 0.12))
-		b.ball(0, -0.9, 0.62, 0.6, WHITE)
+		b.rod(0, -1.62, 1.0, 1.7, 0.24, bone, M.SmoothPlastic)
+		b.box(0, 0.42, 1.1, 0.4, 0.4, 0.25, moon, M.Neon, 0, 0, PI / 4)
+		cord(b, hex("5C6E88"), hex("1E2A3E"))
 	end
 	function Gear.luck3(b)
 		-- ржавая подкова

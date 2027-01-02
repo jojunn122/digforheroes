@@ -18,10 +18,10 @@ local bonus = {
 	luck = { 25, 60, 110, 180, 280 },
 }
 local names = {
-	atk = { "Rusty Cutlass", "Tide Blade", "Meteor Edge", "Moon Reaper", "Godslayer" },
-	hp = { "Captain's Coat", "Pearl Guard", "Mars Shell", "Lunar Aegis", "Null Armor" },
-	skill = { "Doubloon Ring", "Aqua Ring", "Opal Ring", "Star Ring", "Infinity Ring" },
-	luck = { "Driftwood Charm", "Shell Charm", "Rust Charm", "Dream Charm", "Fate Charm" },
+	atk = { "Rusty Cutlass", "Pale Fang", "Meteor Edge", "Moon Reaper", "Godslayer" },
+	hp = { "Captain's Coat", "Bone Carapace", "Mars Shell", "Lunar Aegis", "Null Armor" },
+	skill = { "Doubloon Ring", "Spirit Ring", "Opal Ring", "Star Ring", "Infinity Ring" },
+	luck = { "Driftwood Charm", "Mask Charm", "Rust Charm", "Dream Charm", "Fate Charm" },
 }
 -- { номер руды в мире, сколько }
 local recipe = {
@@ -67,6 +67,12 @@ Relics.Sig = {
 		text = "Dig or fight: all around you burns, not your floor. %s%% power a second", v = { 25, 30, 35, 40, 50 } },
 	Selka = { name = "Gravity Cane", passive = "Bent Space", color = Color3.fromHex("B07BFF"),
 		text = "Every 8 s one attack bends past you. %s%% chance to pull out one more ore", v = { 20, 25, 30, 35, 40 } },
+	Tolm = { name = "Hollow Dusk Mask", passive = "Feed the Mask", color = Color3.fromHex("FF3F72"),
+		text = "10 hits wake the mask for 8 s: +%s%% damage, each hit heals 3%%", v = { 40, 50, 60, 70, 85 } },
+	Neva = { name = "Snowglass Comb", passive = "Cold Snap", color = Color3.fromHex("8FE4FF"),
+		text = "Every 3rd skill is frozen through: +%s%% damage", v = { 30, 38, 46, 54, 65 } },
+	Korrag = { name = "Heart of Ruin", passive = "Dead Weight", color = Color3.fromHex("F0A52A"),
+		text = "Hold your skills for 6 s: the next one hits up to +%s%% harder", v = { 40, 50, 60, 70, 85 } },
 	Hodrek = { name = "Titan's Bisento", passive = "Aftershock", color = Color3.fromHex("25C7C4"),
 		text = "Skills leave cracks, the next bursts them: %s%% damage, stun", v = { 25, 30, 35, 40, 50 } },
 }

@@ -727,7 +727,7 @@ return function(Fx, kit, lib)
 				local z = 50 * k * (0.75 + 0.35 * out3(q))
 				Light.show(halo, rear, z, YEL:Lerp(RED, ss(0, 0.6, q)), ss(0.1, 1, q))
 			end)
-			local face = CFrame.fromMatrix(rear, v.right, -v.away, v.look)
+			local face = CFrame.fromMatrix(rear, -v.right, -v.away, v.look)
 			Light.ripple(face, 6 * k, 24 * k, 0.7 * k, WHITE, 0.32, { n = 8, bright = 2 })
 			local soil, mat = kit.stuff(g)
 			for i = 1, many(10, 5) do

@@ -156,18 +156,19 @@ return function(Fx, part)
 		gui.onSkip = Intro.skip
 		local c1, c2 = colors[1], colors[2]
 		gui.grad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.5, c2:Lerp(c1, 0.35)), ColorSequenceKeypoint.new(1, c1) })
-		gui.title.Font, gui.stroke.Thickness, gui.title.MaxVisibleGraphemes = Enum.Font.Bangers, 5, -1
+		gui.title.Font, gui.stroke.Thickness, gui.title.MaxVisibleGraphemes = Enum.Font.GothamBlack, 3, -1
 		gui.sub.Font = Enum.Font.GothamBlack
 		gui.box.Position, gui.box.Size = UDim2.fromScale(0.5, 0.76), UDim2.fromScale(0.8, 0.19)
 		gui.stroke.Color, gui.sub.TextColor3, gui.line.BackgroundColor3 = c1:Lerp(BLACK, 0.82), WHITE, c1
 		gui.title.Text, gui.sub.Text = words[1], words[2]
-		gui.white.BackgroundTransparency, gui.box.Visible = 1, false
+		gui.white.BackgroundTransparency, gui.white.BackgroundColor3, gui.white.ZIndex, gui.box.Visible = 1, c2:Lerp(WHITE, 0.5), 1, false
 		gui.g.Enabled = true
 		return was, gui
 	end
 	local function close(n)
 		Intro.active = false
 		n.gui.g.Enabled, n.gui.onSkip = false, nil
+		n.gui.white.BackgroundTransparency, n.gui.white.ZIndex = 1, 6
 		Fx.fov.scene = nil
 		local cam = workspace.CurrentCamera
 		local root = Intro.root and Intro.root()
@@ -366,10 +367,18 @@ return function(Fx, part)
 			gui.title.TextTransparency, gui.stroke.Transparency, gui.sub.TextTransparency, gui.line.BackgroundTransparency = gone, gone, gone, gone
 			gui.line.Size = UDim2.new(0.6 * ss(a + 0.12, a + 0.4, t), 0, 0, 5)
 			if q == 1 and not n.slam then
-				n.slam = true
-				Fx.addShake(0.4)
+				n.slam = t
+				Fx.addShake(0.45)
+				Fx.Cine.punch(3)
+				if s then
+					Fx.sound("heavy", 0.9)
+					Acts.finale(s)
+				end
 			end
 		end
+		-- короткая вспышка, когда имя вбилось, и перед возвратом к игроку: склейка не режет глаз
+		local lit = n.slam and 0.4 * (1 - ss(0, 0.16, t - n.slam)) or 0
+		gui.white.BackgroundTransparency = 1 - math.max(lit, s and 0.9 * ss(n.len - 0.16, n.len, t) or 0)
 	end
 
 	-- quiet: данж кончился раньше, босса уже нет

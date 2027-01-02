@@ -46,7 +46,58 @@ def icon(name):
     i = ICONS[sheet].index(key)
     x, y = i % 5 * 204, i // 5 * 204
     return Image.open(os.path.join(os.path.dirname(here), "assets/icons", sheet + ".png")).crop((x, y, x + 204, y + 204))
+# шрифт меню как в игре, если заданы UIFONT=Montserrat-700.ttf (GothamBold) и UIHEAD=Montserrat-900.ttf (GothamBlack), значки берём из Noto Color Emoji, портреты героев из папки HEROPICS
+UIFONT, EMOJI = os.environ.get("UIFONT"), FONTS + "noto/NotoColorEmoji.ttf"
+import functools, re as _re
+MARK = _re.compile("[\U0001F000-\U0001FFFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u23E9-\u23FA]\uFE0F?")
+@functools.lru_cache(None)
+def emoji(ch, size):
+    try:
+        f = ImageFont.truetype(EMOJI, 109); im = Image.new("RGBA", (136, 128)); ImageDraw.Draw(im).text((0, 0), ch[0], font=f, embedded_color=True)
+        return im.resize((int(size * 1.2), int(size * 1.13)), Image.LANCZOS) if im.getbbox() else None
+    except OSError:
+        return None
+def pretty(im, t):
+    size = t["size"] * t.get("k", 1); f = ImageFont.truetype(os.environ.get("UIHEAD", UIFONT) if t["font"] == "GothamBlack" else UIFONT, max(6, int(size)))
+    plain = ImageFont.truetype(FONTS + "dejavu/DejaVuSans-Bold.ttf", max(6, int(size * 0.9)))
+    def runs(line):
+        out, at = [], 0
+        for m in MARK.finditer(line):
+            if m.start() > at: out.append((0, line[at:m.start()]))
+            out.append((1, m.group())); at = m.end()
+        if at < len(line): out.append((0, line[at:]))
+        return out
+    wide = lambda line: sum(size * 1.2 if e and x[0] not in "★☆◆→" else (plain if e else f).getlength(x) for e, x in runs(line))
+    lines = []
+    for para in t["s"].split("\n"):
+        cur = ""
+        for word in para.split(" "):
+            if t.get("wrap") and cur and wide(cur + " " + word) > t["w"]: lines.append(cur); cur = word
+            else: cur = cur + " " + word if cur else word
+        lines.append(cur)
+    lh = size * 1.1; y = t["y"] - t["h"] / 2 if t["ay"] == "Top" else t["y"] + t["h"] / 2 - lh * len(lines) if t["ay"] == "Bottom" else t["y"] - lh * len(lines) / 2
+    lay = Image.new("RGBA", im.size); d = ImageDraw.Draw(lay); st = t.get("st"); al = int(255 * t["t"])
+    rgb = lambda c: tuple(int(255 * max(0, min(1, v))) for v in c[:3]) + (al,)
+    for line in lines:
+        w = wide(line); x = t["x"] - t["w"] / 2 if t["ax"] == "Left" else t["x"] + t["w"] / 2 - w if t["ax"] == "Right" else t["x"] - w / 2
+        for e, part in runs(line):
+            pic = e and part[0] not in "★☆◆→" and emoji(part, size)
+            if pic: lay.alpha_composite(pic, (max(0, int(x)), max(0, int(y)))); x += size * 1.2; continue
+            g = plain if e else f
+            d.text((x, y + lh / 2), part, font=g, anchor="lm", fill=rgb(t["c1"]), stroke_width=max(1, round(st[3] * size / t["size"] if size != t["size"] else st[3])) if st else 0, stroke_fill=rgb(st) if st else None)
+            x += g.getlength(part)
+        y += lh
+    im.paste(lay, (0, 0), lay)
 def write(im, t):
+    if "pic" in t and t["pic"].startswith("hero:"):
+        f = os.path.join(os.environ.get("HEROPICS", ""), t["pic"][5:] + ".png")
+        if os.path.exists(f):
+            p = Image.open(f).convert("RGBA"); k = min(t["w"] / p.width, t["h"] / p.height); p = p.resize((max(1, int(p.width * k)), max(1, int(p.height * k))), Image.LANCZOS)
+            if t["dark"]: p = Image.composite(Image.new("RGBA", p.size, (0, 0, 0, 170)), Image.new("RGBA", p.size), p.getchannel("A"))
+            im.paste(p, (int(t["x"] - p.width / 2), int(t["y"] - p.height / 2)), p)
+        return
+    if UIFONT and t.get("font") in ("GothamBold", "GothamBlack") and not t["fit"] and t["a"] == 0 and t["n"] < 0:
+        return pretty(im, t) if t["s"].strip() else None
     if "pic" in t:
         p = icon(t["pic"]).resize((max(1, int(t["w"])), max(1, int(t["h"]))), Image.LANCZOS)
         if t["dark"]:

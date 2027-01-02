@@ -17,7 +17,7 @@ return function(part, tween, kit, Drop)
 	-- частицы с картинкой. o: size, life, speed, up, color, tr, rate, loop (кадры по кругу), tilt, spin, glow, lit, z, flat (вылет диском)
 	function Sprites.emitter(parent, name, o)
 		local e = Instance.new("ParticleEmitter")
-		-- "smoke" на листе нарисован круглыми комьями, владелец просил их убрать (2026-12-27): берём мягкий дым самого Roblox
+		-- дым: мягкая картинка Roblox. Наш smoke_sheet нарисован шарами, в игре это «пузырьки» (слово владельца, 2026-12-31)
 		local soft = name == "smoke"
 		e.Texture = soft and kit.PUFF or Textures.id(name) or ""
 		if animated(name) and not soft then
@@ -27,7 +27,7 @@ return function(part, tween, kit, Drop)
 				e.FlipbookFramerate, e.FlipbookStartRandom = NumberRange.new(18, 24), true
 			end
 		end
-		local s = o.size
+		local s = soft and math.min(10, o.size * 1.3) or o.size
 		if o.loop then
 			-- язык пламени вырастает из земли и сжимается
 			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, s * 0.35), NumberSequenceKeypoint.new(0.2, s, s * 0.2), NumberSequenceKeypoint.new(0.65, s * 0.9, s * 0.2), NumberSequenceKeypoint.new(1, s * 0.3) })
