@@ -89,13 +89,14 @@ check("all ids: ready", Tex.ready())
 check("new pictures are asked by name", not Tex.ready({ "slash" }) and not Tex.ready({ "flame", "slash" }) and Tex.ready({ "flame", "smoke" }))
 for i = 2, 3 do
 	local seen, _, left, vis = cast(1, i)
-	check("skill " .. i .. " with pictures: shown and gone", count(seen) >= 4 and not seen["3"] and count(left) == 0 and vis == 0)
+	check("skill " .. i .. " with pictures: shown and gone", count(seen) >= 3 and not seen["2"] and not seen["3"] and count(left) == 0 and vis == 0)
 end
 for _, scale in { 1, 2 } do
 	soft = false
 	local seen, most, left, vis = cast(scale)
-	-- дым берёт мягкую картинку Roblox, а не наш лист с шарами (номер 3)
-	check("scale " .. scale .. ": all 5 pictures and soft smoke shown, no round puffs", count(seen) == 5 and not seen["3"] and soft)
+	-- burst и smoke нарисованы круглыми комьями, владелец просил их убрать (2026-12-27 и 2026-12-31): вместо них языки, взрыв земли и мягкий дым Roblox
+	check("scale " .. scale .. ": 4 pictures and soft smoke shown", count(seen) == 4 and soft)
+	check("scale " .. scale .. ": no round lumps", not seen["2"] and not seen["3"]) -- номера burst и smoke из строки выше
 	check("scale " .. scale .. ": pictures and parts gone", count(left) == 0 and vis == 0)
 	print("most visible parts", most, "old effect", old)
 end

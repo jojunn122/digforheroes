@@ -6,8 +6,7 @@ local Worlds = require(script.Parent.Worlds)
 
 local B = {}
 
--- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp и cross: как далеко от себя),
--- crescent: radius = половина ширины волны,
+-- СКИЛЛЫ ГЕРОЕВ. radius: радиус удара, len: дальность (cannon: длина линии, stomp: как далеко от себя),
 -- mult: урон в силах героя, cd: перезарядка в секундах
 B.HeroSkills = {
 	Bozzo = {
@@ -16,8 +15,13 @@ B.HeroSkills = {
 	},
 	-- Bozzo бьёт по площади, Tazo сильнее по одной линии и вплотную
 	Tazo = {
-		{ radius = 5, len = 34, mult = 4, cd = 5.5 }, -- Gale Crescent
-		{ radius = 4.5, len = 20, mult = 5.8, cd = 9.5 }, -- Twin Cross Cut
+		-- radius: полоса рывка, len: дальше не летит, dive: доля урона самого рывка, остальное крест, finR: радиус креста
+		{ radius = 3.4, len = 30, dive = 0.35, finR = 7.6, mult = 3.6, cd = 5.5 }, -- Crossfang Rush
+		{ radius = 5, len = 26, bore = 18, finM = 0.45, finR = 8.6, mult = 4.6, cd = 10 }, -- Comet Fang. radius: дыра от падения, bore: на сколько стадов пробивает вниз, finR: кратер, finM: его доля
+		-- radius: смерч, n: ударов ветра, pull: на сколько студов тянет мелкого моба за удар, lastM: доля укуса дракона против одного удара
+		{ radius = 9, len = 32, n = 6, pull = 1.2, lastM = 5, mult = 7, cd = 17 }, -- Wyrmspire
+		-- radius: половина длины разреза, cut: его толщина, finR: девятый удар, lastM: его доля против одного
+		{ radius = 9, len = 26, cut = 2.2, finR = 7.2, lastM = 8, mult = 11, cd = 30 }, -- Ninefold Wrath
 	},
 	-- Tolm: Common из мира 2. Всё крупнее, чем в мире 1: так просил владелец (2026-12-30)
 	Tolm = {
@@ -303,7 +307,7 @@ end
 B.Dig = { 1, 0.8, 0.75, 0.55, 0.4, 0.2, 0.18, 0.16, 0.15 }
 B.Hand = { 1, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.4, 0.35 }
 -- у кого скиллы ломают породу заметно лучше, чем у героев той же редкости: своё число вместо Dig
-B.DigHero = { Bozzo = 0.85, Tazo = 0.75, Tolm = 0.55, Neva = 0.55, Korrag = 0.37, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
+B.DigHero = { Bozzo = 0.85, Tazo = 1.25, Tolm = 0.55, Neva = 0.55, Korrag = 0.37, Skarn = 0.48, Selka = 0.32, Hodrek = 0.065 }
 B.HandHero = { Bozzo = 0.85, Tazo = 0.8, Skarn = 0.6, Hodrek = 0.42 }
 -- звёзды помогают копать на четверть своей силы, а бить мобов и боссов полностью: иначе с пятью звёздами герой проходил бы мир 1 быстрее, чем за 40 минут
 B.StarDig = 0.25

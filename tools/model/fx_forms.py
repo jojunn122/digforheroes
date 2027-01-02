@@ -416,6 +416,68 @@ cloud("cloud2", 11)
 
 flush("FxFormsMesh", "полумесяцы, кристаллы, волны, осколки зеркала")
 
+
+# ------------------------------------------------------------- КЛОК ПЫЛИ: рваные пряди, загнуты ветром, летят по +Y (длина 1, середина в нуле). Вместо круглых клубов: владелец их забраковал
+def wisp(name, seed, hook, strands, soft=False):
+    rnd = random.Random(seed)
+    n, pts, x, y = 40, [(0.0, 0.0)], 0.0, 0.0
+    for i in range(n):
+        u = i / n
+        a = 0.35 * sin(u * 4.4 + seed) - 0.25 + hook * u ** 2.6
+        x, y = x + sin(a) / n, y + cos(a) / n
+        pts.append((x, y))
+    lo, hi = min(q[1] for q in pts), max(q[1] for q in pts)
+    mx = (min(q[0] for q in pts) + max(q[0] for q in pts)) / 2
+    k = 1 / (hi - lo)
+    pts = [((q[0] - mx) * k, (q[1] - lo) * k - 0.5) for q in pts]
+
+    def spot(u):
+        f = max(0, min(n - 1e-6, u * n))
+        i = int(f)
+        a, b = pts[i], pts[i + 1]
+        d = math.hypot(b[0] - a[0], b[1] - a[1])
+        return a[0] + (b[0] - a[0]) * (f - i), a[1] + (b[1] - a[1]) * (f - i), (b[1] - a[1]) / d, -(b[0] - a[0]) / d
+    tris, seg = [], []
+
+    def strand(u0, u1, off, w, z, m=13):
+        rows = []
+        for i in range(m + 1):
+            q = i / m
+            u = u0 + (u1 - u0) * q
+            px, py, nx, ny = spot(u)
+            o = off * (0.12 + 1.25 * u ** 1.3) + 0.03 * sin(q * 9 + seed + off * 40)
+            t = w * sin(PI * (0.03 + 0.94 * q ** 0.85)) ** 1.1 + 0.002
+            zz = z + 0.09 * sin(u * 5 + seed)
+            lit = 0.55 + 0.45 * u                                           # к голове светлее
+            c = lambda side, dz, shade: (px + nx * (o + side * t), py + ny * (o + side * t), zz + dz * t, shade)
+            rows.append([c(-1, 0, lit * 0.62), c(0, -0.42, lit * 0.85), c(1, 0, lit), c(0, 0.42, lit * 0.85)])
+        return skin(rows)
+    # веер тонких прядей из одного места, разной длины: так летит земля из-под удара. Толстая прядь с крючком похожа на завиток волос
+    if soft:                                                                    # полоса тучи: широкие мягкие пряди внахлёст, почти без зубцов
+        for i in range(strands):
+            u0 = rnd.uniform(0, 0.22)
+            tris += strand(u0, u0 + rnd.uniform(0.62, 0.77), (i - (strands - 1) / 2) * 0.11, rnd.uniform(0.1, 0.17), rnd.uniform(-0.12, 0.12), 14)
+        strands = 0
+    else:
+        tris += strand(0, 0.86, 0, 0.07, 0)
+    for i in range(strands):
+        side = (-1) ** i
+        u0 = rnd.uniform(0, 0.3)
+        tris += strand(u0, min(1, u0 + rnd.uniform(0.35, 0.8)), side * (0.05 + 0.3 * (i + 1) / strands) * rnd.uniform(0.8, 1.2), rnd.uniform(0.018, 0.055), rnd.uniform(-0.2, 0.2), 7)
+    for i in range(2):                                                          # без сеток клок это два тонких куска: их бывает по 30 сразу
+        a, b = spot(i / 2), spot((i + 1) / 2)
+        seg.append((a[0], a[1], 0, b[0], b[1], 0, 0.15 - 0.05 * i, 0.09))
+    add(name, tris, "Dust", seg)
+
+
+wisp("wisp1", 3, 1.1, 9)
+wisp("wisp2", 7, -0.9, 8)
+wisp("wisp3", 12, 0.5, 10)
+wisp("wisp4", 21, -1.5, 8)
+wisp("scud1", 5, 0.7, 6, True)
+wisp("scud2", 16, -0.6, 5, True)
+flush("FxWispMesh", "рваные клочья пыли, снега и дыма", paints={"Dust": ("FFFFFF", "8C857E")})
+
 # ------------------------------------------------------------- шарик: деление икосаэдра, push(точка на сфере) -> вершина
 def sphere(push, times):
     t = (1 + 5 ** 0.5) / 2
@@ -834,31 +896,35 @@ flush("FxRubberMesh", "пружины, батут, отпечатки, плит�
 
 
 # ============================================================= ТУШЬ И ВЕТЕР (Tazo)
-# ------------------------------------------------------------- МАЗОК: разрез кистью в плоскости XY, от -1 до 1 по X. Собран из волосков, хвост сухой
-def stroke(name, seed, k, fat, dry, bow=0.1):
+# ------------------------------------------------------------- ВОЛНА РАЗРЕЗА: лежит в XZ, летит в -Z, радиус 1. Острый клин впереди, за ним рваные ленты ветра
+def ribbon(r, a0, a1, w, thick, n=18, back=0.0, y=0.0):
+    """серп на радиусе r от угла a0 до a1: снаружи острый край, внутрь сходит на нет. back: хвосты отстают"""
+    rows = []
+    for i in range(n + 1):
+        u = i / n
+        a = a0 + (a1 - a0) * u
+        q = max(0.0, sin(PI * u)) ** 0.75
+        def spot(k, h):
+            return (sin(a) * (r - k), y + h, -cos(a) * (r - k) + back * a * a)
+        rows.append([spot(0, 0)] * 4 if q < 0.02 else [spot(0, 0), spot(w * q * 0.35, thick * q), spot(w * q, 0), spot(w * q * 0.35, -thick * q)])
+    return skin(rows, caps=False)
+
+
+def wave(name, seed, spread, fat, streaks):
     rnd = random.Random(seed)
-    tris, seg = [], []
-    for i in range(k):
-        v = (i + 0.5) / k * 2 - 1
-        a, b = -1 + rnd.uniform(0, 0.12) + 0.1 * abs(v), 1 - rnd.uniform(0, dry) - 0.12 * abs(v)
-        y0, w = v * fat * 0.62, fat / k * rnd.uniform(1.0, 1.5)
-        rows = []
-        for j in range(15):
-            u = a + (b - a) * j / 14
-            q = max(0.0, 1 - abs(2 * j / 14 - 1) ** 2.2) ** 0.7
-            swell = 0.45 + 0.55 * math.exp(-((u + 0.35) / 0.6) ** 2)
-            y = bow * (1 - u * u) + y0 * swell * (0.25 + 0.75 * q)
-            h, t = w * q * swell + 0.0008, 0.05 * q * (1 - 0.5 * abs(v)) + 0.0008
-            rows.append([(u, y - h, 0), (u, y, t), (u, y + h, 0), (u, y, -t)])
-        tris += skin(rows)
-    for j in range(6):
-        u, u2 = -0.95 + j * 0.3, -0.95 + (j + 1) * 0.3
-        seg.append((u, bow * (1 - u * u), 0, u2, bow * (1 - u2 * u2), 0, 0.04, fat * 1.5 * (1 - abs(j - 2) * 0.22)))
+    tris, seg = ribbon(1, -spread, spread, fat, 0.045, 26, 0.1), []
+    for i in range(streaks):
+        mid, half = rnd.uniform(-0.5, 0.5) * spread, spread * rnd.uniform(0.25, 0.55)
+        tris += ribbon(0.93 - fat - 0.09 * i - rnd.uniform(0, 0.03), mid - half, mid + half, rnd.uniform(0.02, 0.05), 0.014, 12, 0.1, rnd.uniform(-0.03, 0.03))
+    for i in range(6):
+        a, b = ((i + k) / 6 * 2 * spread - spread for k in (0, 1))
+        w = fat * sin(PI * (i + 0.5) / 6)
+        seg.append((sin(a) * (1 - w / 2), 0, -cos(a) * (1 - w / 2) + 0.1 * a * a, sin(b) * (1 - w / 2), 0, -cos(b) * (1 - w / 2) + 0.1 * b * b, max(0.03, w), 0.05))
     add(name, tris, simple=seg)
 
 
-stroke("stroke1", 2, 5, 0.12, 0.2)
-stroke("stroke2", 7, 6, 0.15, 0.7)
+wave("gale1", 4, 1.25, 0.2, 5)
+add("galeedge1", ribbon(1.012, -1.2, 1.2, 0.045, 0.06, 26, 0.1), simple=[(sin(a) * 1.0, 0, -cos(a) + 0.1 * a * a, sin(a + 0.4) * 1.0, 0, -cos(a + 0.4) + 0.1 * (a + 0.4) ** 2, 0.03, 0.07) for a in (-1.2, -0.8, -0.4, 0, 0.4, 0.8)])
 
 
 # ------------------------------------------------------------- РАЗРЕЗ В ВОЗДУХЕ: длина 1 вдоль -Z, половина высоты 1, края рваные
@@ -877,7 +943,6 @@ def rift(name, seed, rag, n=26):
 
 
 rift("rift1", 1, 0.12)
-rift("rift2", 4, 0.5)
 
 
 # ------------------------------------------------------------- ВИХРЬ РАЗРЕЗОВ: серпы закручены к центру, лежит в XZ, радиус 1
@@ -905,7 +970,7 @@ def whirl(name, k, turns, seed):
 whirl("whirl1", 5, 0.55, 3)
 whirl("whirl2", 4, 0.8, 9)
 
-flush("FxInkMesh", "мазки туши, разрез в воздухе, вихрь")
+flush("FxInkMesh", "волна разреза, разрез в воздухе, вихрь")
 
 
 # ============================================================= ОГОНЬ RUKKO
@@ -2248,12 +2313,12 @@ flush("FxSkyMesh", "рука из ночного неба по частям и �
 WIND = {"One": PAINTS["One"], "Wind": ("FFFFFF", "6478A4")}
 
 
-def funnel(j, folds, twist, seed, name="funnel", out=False):
+def funnel(j, folds, twist, seed, name="funnel", out=False, hair=2, rib=1.0, cut=1.0):
     r = random.Random(seed)
     US = (0.0, 0.14, 0.36, 0.62, 0.84)                                  # точки поперёк складки: корень, склон, край
     NY = 7
     start = [(k + r.uniform(-0.16, 0.16)) / folds * TAU for k in range(folds)]
-    deep = [r.uniform(0.75, 1.25) * (1.35 if out else 1) for _ in range(folds)]
+    deep = [r.uniform(0.75, 1.25) * (1.35 if out else 1) * cut for _ in range(folds)]
     ph = [r.uniform(0, TAU) for _ in range(folds)]
     edge = lambda k, y: start[k % folds] + TAU * (k // folds) + twist * y + 0.07 * sin(y * 5 + ph[k % folds])
     flare = lambda y: 1 + 0.3 * y + 0.1 * y * y
@@ -2291,12 +2356,12 @@ def funnel(j, folds, twist, seed, name="funnel", out=False):
     add(f"{name}{j}", tris, "Wind", slabs)
 
     band, seg = [], []
-    for i in range(folds * (3 if out else 1)):                           # снаружи ещё по две тонкие нити на каждой складке: видно, что это ветер
-        k, thin = i // 3 if out else i, out and i % 3 > 0
+    for i in range(folds * (1 + hair if out else 1)):                           # снаружи ещё по две тонкие нити на каждой складке: видно, что это ветер
+        k, thin = i // (1 + hair) if out else i, out and i % (1 + hair) > 0
         side = r.uniform(0.2, 0.75) if thin else 0
         y0 = r.uniform(-0.6 if thin else -0.55, 0.1 if thin else -0.2)
         y1 = min(0.6, y0 + (r.uniform(0.3, 0.7) if thin else r.uniform(0.5, 1.0)))
-        w = r.uniform(0.006, 0.013) if thin else r.uniform(0.016, 0.042)
+        w = r.uniform(0.006, 0.013) * rib if thin else r.uniform(0.016, 0.042) * rib
         rows = []
         for m in range(13):
             q = m / 12
@@ -3213,6 +3278,255 @@ riptear(2, 16, 11)
 flush("FxWillMesh", "ветвистые молнии, дуги давления и разрывы воздуха трёх воль")
 
 
+# ============================================================= TAZO: четыре скилла трёх мечей (Gale, Wyrm, Ninefold)
+# ------------------------------------------------------------- МАЗОК КИСТЬЮ: разрез длиной 1 вдоль -Z, половина высоты 1. Острое начало, хвост рвётся на волоски
+def brush(name, seed, hairs, bend=0.16, fat=1.0, core=False):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    arc = lambda u: bend * 4 * u * (1 - u)
+    def strand(z0, z1, y, h, lift, n):
+        rows = []
+        for i in range(n + 1):
+            q = i / n
+            u = z0 + (z1 - z0) * q
+            w = h * (sin(PI * min(1, 0.5 * q / 0.42)) if q < 0.42 else (1 - ((q - 0.42) / 0.58) ** 1.7)) + 0.002
+            mid = arc(u) + y * min(1, q * 2.4) + 0.05 * y * sin(q * 7 + seed)
+            rows.append([(0, mid - w, -u), (0.5 * w + 0.01, mid, -u), (0, mid + w, -u), (-0.5 * w - 0.01, mid, -u)])
+        return skin(rows)
+    tris += strand(0, 0.86 if not core else 1, 0, 0.42 * fat, 0, 20)
+    for i in range(hairs):
+        side = (i % 2) * 2 - 1
+        y = side * rnd.uniform(0.22, 0.62) * fat
+        z0, z1 = rnd.uniform(0.02, 0.4), rnd.uniform(0.72, 1.0)
+        tris += strand(z0, z1, y, rnd.uniform(0.05, 0.17) * fat, 0, 10)
+    for i in range(5):
+        u, v = i / 5, (i + 1) / 5
+        seg.append((0, arc(u), -u, 0, arc(v), -v, 0.4, 0.9 * fat * sin(PI * (i + 0.6) / 5.4)))
+    add(name, tris, simple=seg)
+
+
+brush("brush1", 5, 11)
+brush("brush2", 12, 9, -0.13)
+brush("brushcore1", 7, 3, 0.16, 0.5, True)
+brush("brushcore2", 8, 3, -0.13, 0.5, True)
+
+
+# ------------------------------------------------------------- ВИТОК ВИХРЯ: мазок по кругу, лежит в XZ, радиус 1, к хвосту отстаёт по Y и тает волосками
+def gyre(name, seed, turns, hairs, w, pitch):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    def strand(a0, a1, dr, h, y, n):
+        rows = []
+        for i in range(n + 1):
+            q = i / n
+            a = a0 + (a1 - a0) * q
+            r = 1 + dr - 0.1 * q
+            t = h * min(1, (1 - q) / 0.1) ** 0.7 * (0.06 + 0.94 * q ** 1.2) + 0.0015
+            z = y - pitch * (1 - q)
+            rows.append([(sin(a) * (r - t), z, -cos(a) * (r - t)), (sin(a) * r, z + t * 0.45, -cos(a) * r), (sin(a) * (r + t * 0.6), z, -cos(a) * (r + t * 0.6)), (sin(a) * r, z - t * 0.45, -cos(a) * r)])
+        return skin(rows)
+    far = turns * TAU
+    tris += strand(-far, 0, 0, w, 0, 34)
+    for i in range(hairs):
+        a1 = -rnd.uniform(0.05, 0.5) * far
+        a0 = max(-far * 1.12, a1 - rnd.uniform(0.35, 0.8) * far)
+        tris += strand(a0, a1, rnd.uniform(-1, 0.7) * w * 1.7, w * rnd.uniform(0.12, 0.34), rnd.uniform(-0.05, 0.07), 16)
+    for i in range(8):
+        a, b = -far * i / 8, -far * (i + 1) / 8
+        seg.append((sin(a), -pitch * i / 8, -cos(a), sin(b), -pitch * (i + 1) / 8, -cos(b), w * 1.4 * (1 - i / 9), 0.05))
+    add(name, tris, simple=seg)
+
+
+gyre("gyre1", 21, 0.8, 7, 0.1, 0.16)
+gyre("gyre2", 22, 0.62, 5, 0.06, 0.24)
+
+
+# ------------------------------------------------------------- ДУША: язык тёмного пламени снизу вверх (высота 1, ширина около 0.5), кончик закручен
+def soul(name, seed, hook):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    def tongue(x0, y0, h, w, k):
+        rows = []
+        for i in range(13):
+            q = i / 12
+            x = x0 * (1 - 0.5 * q) + k * (0.1 * sin(q * 5.2 + seed) + 0.24 * q ** 3)
+            y = y0 + h * q
+            t = w * (sin(PI * min(1, 0.22 + q * 0.78)) ** 0.9) * (1 - 0.35 * q) + 0.002
+            rows.append([(x - t, y, 0), (x, y, t * 0.5), (x + t, y, 0), (x, y, -t * 0.5)])
+        return skin(rows)
+    tris += tongue(0, 0, 1, 0.17, hook)
+    for i in range(3):
+        side = (i % 2) * 2 - 1
+        tris += tongue(side * rnd.uniform(0.1, 0.17), rnd.uniform(0, 0.12), rnd.uniform(0.4, 0.72), rnd.uniform(0.06, 0.1), side * 0.8)
+    add(name, tris, simple=[(0, 0, 0, hook * 0.1, 0.5, 0, 0.3, 0.1), (hook * 0.1, 0.5, 0, hook * 0.2, 0.95, 0, 0.16, 0.06)])
+
+
+soul("soul1", 3, 1)
+soul("soul2", 11, -1)
+
+
+# ------------------------------------------------------------- ЯРОСТЬ: чёрная ломаная молния вдоль +Y, длина 1, и красная кайма шире неё
+def fury(k, seed):
+    rnd = random.Random(seed)
+    line = voltpath(rnd, (0, 0), (0, 1), 7, 0.13)
+    twigs = []
+    for i in range(3):
+        p = line[rnd.randrange(1, len(line) - 2)]
+        side = rnd.choice((-1, 1))
+        twigs.append(voltpath(rnd, p, (p[0] + side * rnd.uniform(0.14, 0.26), min(1, p[1] + rnd.uniform(0.1, 0.26))), 3, 0.05))
+    for name, grow in (("fury", 0.0), ("furyrim", 0.013)):
+        tris = ribbon2(line, lambda u: 0.022 * (1 - 0.75 * u) + 0.004, grow, 0.02 if grow else 0.03)
+        for t in twigs:
+            tris += ribbon2(t, lambda u: 0.011 * (1 - 0.8 * u) + 0.002, grow * 0.8, 0.012 if grow else 0.02)
+        seg = [(*a, 0, *b, 0, 0.03 + grow * 2, 0.03) for a, b in zip(line[::2], line[2::2])]
+        add(f"{name}{k}", tris, simple=seg)
+
+
+fury(1, 4)
+fury(2, 9)
+fury(3, 15)
+flush("FxFangMesh", "Tazo: мазки кистью, витки вихря, бур, языки душ, чёрные молнии")
+
+# ------------------------------------------------------------- СМЕРЧ WYRMSPIRE: стена из множества острых складок, скручена туго. gale: видна изнутри, storm: снаружи
+STORM = {"One": PAINTS["One"], "Wind": ("FFFFFF", "6F9483")}
+for j in range(2):
+    # складок мало и они глубокие: издалека это мазки ветра, а не проволока
+    funnel(j + 1, (5, 6)[j], (-1.5, -1.7)[j], 910 + j * 7, "spirein", cut=2.2)
+    funnel(j + 1, (5, 6)[j], (-1.6, -1.8)[j], 940 + j * 7, "spireout", True, 1, 2.6, 2.4)
+flush("FxSpireMesh", "стены смерча Wyrmspire с драконом внутри и светлые края складок", paints=STORM)
+
+# ============================================================= РАЗРУШЕНИЯ (Havoc): земля раскалывается и встаёт дыбом
+# Плиты дыбом Havoc берёт готовые: spall из FxSharkMesh
+# ------------------------------------------------------------- РАЗЛОМ: звено рваной щели на земле вдоль -Z, от 0 до -1, полуширина около 0.5. Звенья ставят внахлёст
+def chasm(k, seed):
+    r = random.Random(seed)
+    n, mid = 5, []
+    for i in range(n + 1):                                                   # ломаная: крупные углы то влево, то вправо, концы на оси, чтобы звенья сошлись
+        off = 0 if i in (0, n) else ((-1) ** i) * r.uniform(0.16, 0.42)
+        mid.append((off, -i / n + (0 if i in (0, n) else r.uniform(-0.05, 0.05)), 0.24 if i in (0, n) else r.uniform(0.2, 0.44)))
+    tris = []
+    for (x0, z0, w0), (x1, z1, w1) in zip(mid, mid[1:]):
+        a, b, c, d = (x0 - w0, 0, z0), (x0 + w0, 0, z0), (x1 + w1, 0, z1), (x1 - w1, 0, z1)
+        tris += [(a, b, c), (a, c, d)]
+    for i in (2, 3):                                                         # две ветки из углов, длинные и пологие
+        x, z, w = mid[i]
+        side = -1 if x < 0 else 1
+        tip = (x + side * r.uniform(1.1, 1.7), 0, z - r.uniform(0.25, 0.45))
+        tris += [((x + side * w * 0.6, 0, z + 0.07), tip, (x + side * w * 0.6, 0, z - 0.09))]
+    add(f"chasm{k}", flat(tris), simple=[(0, 0, 0.02, 0, 0, -1.02, 0.8, 0.02)])
+
+
+chasm(1, 6)
+chasm(2, 15)
+
+
+flush("FxHavocMesh", "звенья разлома", paints={"One": PAINTS["One"]})
+
+# ============================================================= ПАДАЮЩАЯ ЗВЕЗДА (Comet Fang у Tazo): клинки с дом, вспышка-звезда, оболочка кометы
+# ------------------------------------------------------------- НЕБЕСНЫЙ КЛИНОК: катана вдоль -Z от 0 (навершие) до -1 (остриё), лезвием к -Y, изогнута. Толще настоящей: её смотрят издалека
+# skyblade: тело клинка, skyedge: горящая кромка с волной закалки и блик по спинке, skyhilt: рукоять с ромбами и гарда
+def skyblade():
+    n, start = 22, 0.23
+    bend = lambda u: 0.05 * sin(PI * u) - 0.03 * u
+    rows, edge, spine = [], [], []
+    for i in range(n + 1):
+        u = i / n
+        z = -(start + (1 - start) * u)
+        tip = max(0.0, (u - 0.86) / 0.14)
+        w = 0.043 * (1 - 0.18 * u)
+        c = bend(u)
+        up, low = c + w, c - w + 2 * w * tip ** 1.5 * 0.98    # остриё: кромка поднимается к спинке
+        th = 0.014 * (1 - 0.35 * u) * (1 - 0.8 * tip)
+        ridge = low + (up - low) * 0.62
+        rows.append([(-th, ridge, z), (0, low, z), (th, ridge, z), (th * 0.7, up, z), (-th * 0.7, up, z)])
+        wave = low + (up - low) * (0.3 + 0.1 * sin(u * 34) + 0.05 * sin(u * 71))
+        t2 = th * 0.78 + 0.0022
+        edge.append([(-t2, wave, z), (0, low - 0.009, z), (t2, wave, z)])
+        spine.append([(-th * 0.7 - 0.002, up - 0.006, z), (th * 0.7 + 0.002, up - 0.006, z), (0, up + 0.006, z)])
+    seg = lambda w, dy: [(0, bend(i / 4) + dy, -(start + (1 - start) * i / 4), 0, bend((i + 1) / 4) + dy, -(start + (1 - start) * (i + 1) / 4), 0.024, w) for i in range(4)]
+    add("skyblade1", skin(rows), simple=seg(0.075, 0))
+    add("skyedge1", skin(edge) + skin(spine), simple=seg(0.022, -0.045))
+    tris, m = [], 10
+    grip = [[(cos(TAU * j / 6) * 0.015, sin(TAU * j / 6) * 0.022, -z) for j in range(6)] for z in (0, 0.012, 0.2, 0.225)]
+    tris += skin(grip)
+    for i in range(m):                                                       # обмотка ромбами
+        z = -(0.018 + 0.18 * (i + 0.5) / m)
+        tris += skin([[(cos(TAU * j / 6) * 0.0185 * f, sin(TAU * j / 6) * 0.026 * f, z + dz) for j in range(6)] for dz, f in ((0.006, 0.8), (0, 1), (-0.006, 0.8))])
+    k = 16                                                                  # гарда волной
+    ring = lambda z, f: [(cos(TAU * j / k) * f * (0.05 + 0.006 * cos(TAU * j / k * 4)), sin(TAU * j / k) * f * (0.066 + 0.008 * cos(TAU * j / k * 4)), z) for j in range(k)]
+    tris += skin([ring(-0.212, 0.9), ring(-0.219, 1.0), ring(-0.229, 1.0), ring(-0.236, 0.85)])
+    add("skyhilt1", tris, simple=[(0, 0, 0, 0, 0, -0.23, 0.035, 0.05), (0, 0, -0.21, 0, 0, -0.24, 0.1, 0.13)])
+
+
+skyblade()
+
+
+# ------------------------------------------------------------- ВСПЫШКА-ЗВЕЗДА: плоская, лицом к +-Z, радиус 1. Четыре длинных луча, между ними короткие вразнобой
+def nova(name, seed, n, fat, low):
+    rnd = random.Random(seed)
+    pts, seg = [], []
+    for i in range(n):
+        a = TAU * i / n + PI / 2
+        long = 1.0 if i % (n // 4) == 0 else 0.62 if i % (n // 8) == 0 else rnd.uniform(low, 0.46)
+        r0 = 0.16 + rnd.uniform(-0.02, 0.02)
+        h = PI / n
+        pts.append((cos(a) * long, sin(a) * long, 0))
+        pts.append((cos(a + h) * r0, sin(a + h) * r0, 0))
+        if i % 2 == 0:
+            seg.append((0, 0, 0, cos(a) * long * 0.9, sin(a) * long * 0.9, 0, 0.09, 0.04))
+    tris = []
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        tris += [((0, 0, fat), a, b), ((0, 0, -fat), b, a)]
+    add(name, tris, simple=seg)
+
+
+nova("nova1", 3, 24, 0.07, 0.2)
+nova("nova2", 8, 16, 0.09, 0.26)
+
+
+# ------------------------------------------------------------- КОМЕТА: летит в -Z, нос у -0.3, хвост до +1.2, радиус около 0.5. comet: рваные языки, закручены вокруг тела. cometcore: горячая капля внутри
+def comet(name, k, seed, twist):
+    rnd = random.Random(seed)
+    tris, seg = [], []
+    prof = lambda z: 0.5 * max(0.02, min(1, (z + 0.3) / 0.34)) ** 0.55 * (1 - 0.5 * max(0, z - 0.1) / 1.1)
+    for i in range(k):
+        a0, tail = TAU * (i + rnd.uniform(-0.22, 0.22)) / k, rnd.uniform(0.62, 1.2)
+        wide = rnd.uniform(0.055, 0.1) * (1.25 if i % 3 == 0 else 0.8)
+        out = rnd.uniform(0.7, 1.16)
+        rows, n = [], 15
+        for j in range(n + 1):
+            q = j / n
+            z = -0.3 + (tail + 0.3) * q
+            a = a0 + twist * q ** 1.2 + 0.1 * sin(q * 9 + i)
+            r = prof(z) * out
+            w = wide * (sin(PI * min(1, 0.5 * q / 0.3)) if q < 0.3 else (1 - (q - 0.3) / 0.7) ** 0.85) + 0.002
+            c, s = cos(a), sin(a)
+            t = 0.028 * min(1, w / 0.08)
+            x, y = -s * w, c * w
+            rows.append([(c * r - x, s * r - y, z), (c * (r + t), s * (r + t), z), (c * r + x, s * r + y, z), (c * (r - t), s * (r - t), z)])
+        tris += skin(rows)
+        if i % 2 == 0:
+            for q0, q1 in ((0.12, 0.5), (0.5, 0.95)):
+                p = []
+                for q in (q0, q1):
+                    z = -0.3 + (tail + 0.3) * q
+                    a = a0 + twist * q ** 1.2
+                    p += [cos(a) * prof(z), sin(a) * prof(z), z]
+                seg.append((*p, wide * 1.4 * (1.2 - q0), 0.06))
+    add(name, tris, simple=seg)
+
+
+comet("comet1", 20, 4, 1.3)
+comet("comet2", 14, 12, 1.9)
+rows = []
+for j in range(17):
+    q = j / 16
+    z = -0.26 + 1.16 * q
+    r = 0.36 * min(1, (q + 0.004) / 0.24) ** 0.5 * max(0, 1 - max(0, q - 0.18) / 0.82) ** 1.15 + 0.002
+    rows.append([(cos(TAU * i / 14 + q) * r * (1 + 0.12 * sin(3 * TAU * i / 14 + q * 4)), sin(TAU * i / 14 + q) * r * (1 + 0.12 * sin(3 * TAU * i / 14 + q * 4)), z) for i in range(14)])
+add("cometcore1", skin(rows), simple=[(0, 0, -0.26, 0, 0, 0.3, 0.6, 0.6), (0, 0, 0.3, 0, 0, 0.85, 0.3, 0.3)])
+flush("FxCometMesh", "Comet Fang у Tazo: небесные клинки, вспышка-звезда, оболочка кометы")
 # ------------------------------------------------------------- КЛИНКИ TOLM. Ось Z, от рукояти в нуле до острия в -1, ширина по Y, толщина по X
 # sabercore1: белая жила и гарда, ею раскаляется клинок duskblade1. tollcut1: линза разреза от нуля до -Z
 def leaf(rows, k=1.0, t=1.0):

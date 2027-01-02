@@ -872,14 +872,18 @@ function Dungeon:bossShapes(m, sk, target, seed)
 	local shapes = SkillShapes.make(sk.kind, radius, from, to, rng, nil, sk)
 	if sk.kind == "cannon" then
 		shapes = { SkillShapes.make("cannon", 5.5, from, to, rng, 60)[1] }
-	elseif sk.kind == "crescent" then
-		-- у босса одна широкая линия, чтобы красная зона была цельной
-		local s = SkillShapes.make("crescent", 6.5, from, to, rng, 60)[1]
-		s.r = s.w
-		shapes = { s }
-	elseif sk.kind == "cross" then
-		-- босс рывком достаёт дальше героя
-		shapes = SkillShapes.make("cross", 9, from, to, rng, 26)
+	elseif sk.kind == "fang" then
+		-- пролетает сквозь место, где стоял игрок, крест раскрывается за спиной босса: уходить вбок
+		shapes = SkillShapes.make("fang", 4.5, from, to, rng, 44, { dive = 0.4, finR = 9 })
+	elseif sk.kind == "comet" then
+		-- босс падает с неба туда, где стоял игрок: сначала узкий удар, через миг взрывается широкий круг
+		shapes = SkillShapes.make("comet", 5, from, to, rng, 60, { bore = 4, finM = 0.5, finR = 9.5 })
+	elseif sk.kind == "wyrm" then
+		-- смерч встаёт у игрока. Ветер режет слабо, дракон падает позже: время выбежать есть. Игрока не тянет
+		shapes = SkillShapes.make("wyrm", 10, from, to, rng, 60, { n = 6, lastM = 4, bloom = 1.15 })
+	elseif sk.kind == "nine" then
+		-- звезда из восьми разрезов у игрока, между ними можно встать. Девятый идёт от босса сквозь её середину
+		shapes = SkillShapes.make("nine", 13, from, to, rng, 60, { cut = 2.2, finR = 6, lastM = 5 })
 	elseif sk.kind == "lunge" then
 		shapes = SkillShapes.make("lunge", 5, from, to, rng, 36)
 	elseif sk.kind == "spikes" then
@@ -996,8 +1000,9 @@ function Dungeon:bossCast(m, target)
 	local function able()
 		return m.alive and m.stuns == stuns
 	end
-	if sk.kind == "cross" or sk.kind == "lunge" or sk.kind == "bonfire" or sk.kind == "forge" then
-		self:later(delay - 0.1, function()
+	if sk.kind == "lunge" or sk.kind == "fang" or sk.kind == "bonfire" or sk.kind == "forge" or sk.kind == "comet" then
+		-- комета: едет к точке удара, пока падает, а не когда взлетает
+		self:later(delay - 0.1 + (sk.kind == "comet" and SkillShapes.CometHit - 0.05 or 0), function()
 			local d = flat((shapes[1].b or shapes[1].a) - m.pos)
 			if able() and d.Magnitude > 5 then
 				m.pos += d.Unit * (d.Magnitude - 5)
@@ -1007,7 +1012,7 @@ function Dungeon:bossCast(m, target)
 	if sk.kind == "crawl" then
 		-- босс сам едет вместе с лужей
 		for _, s in shapes do
-			if s.crawl then
+			if s.b then
 				self:later(delay + s.t, function()
 					if able() then
 						m.pos = Vector3.new(s.b.X, m.pos.Y, s.b.Z)

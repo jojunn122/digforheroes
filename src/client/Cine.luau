@@ -1,6 +1,6 @@
 -- КИНО: камера и экран в сильных ударах. Только для своего удара или удара босса по нам.
 -- punch: толчок угла обзора с пружиной. hold: плавный наезд. impact: стоп-кадр (контраст, потом тёплый цвет),
--- линии скорости и наклон камеры. quake: долгая качка. crack: трещины на экране. ink: кадр тушью. bars: чёрные полосы сверху и снизу. Управление камерой у игрока не отбираем.
+-- линии скорости и наклон камеры. pull: камера сама далеко отъезжает, чтобы гигант влез в кадр. quake: долгая качка. crack: трещины на экране. ink: кадр тушью. bars: чёрные полосы сверху и снизу. Управление камерой у игрока не отбираем.
 -- Если в настройках Roblox включено «меньше движения», остаётся только мягкий цвет.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -127,8 +127,9 @@ return function(Fx)
 	-- НОЧЬ: темнеют солнце, тени и небо, а неон, лучи и частицы горят как горели. dim гасит весь экран вместе с ударом, ночь только мир вокруг.
 	-- sec: сколько держать, потом сама светлеет. Новый вызов продлевает
 	local night, dark = nil, 0
-	function Cine.night(k, sec, tint)
-		night = { till = os.clock() + sec, k = calm() and k * 0.5 or k, tint = tint or Color3.fromHex("110A26") }
+	-- dawn: как быстро светлеет (3.4 за треть секунды, 1.3 за три четверти)
+	function Cine.night(k, sec, tint, dawn)
+		night = { till = os.clock() + sec, k = calm() and k * 0.5 or k, dawn = dawn or 3.4, tint = tint or Color3.fromHex("110A26") }
 	end
 	-- насколько сейчас темно от удара: 0..1
 	function Cine.dark()
@@ -144,7 +145,7 @@ return function(Fx)
 			return
 		end
 		local goal = now < night.till and night.k or 0
-		dark += math.clamp(goal - dark, -dt * 3.4, dt * 9)
+		dark += math.clamp(goal - dark, -dt * night.dawn, dt * 9)
 		if goal == 0 and dark <= 0.001 then
 			Cine.dawn()
 			return
@@ -185,6 +186,56 @@ return function(Fx)
 			rz += 0.05 * n(5, 5)
 		end
 		return #rumble > 0 and CFrame.new(x1, y1, 0) * CFrame.Angles(rx, ry, rz) or nil
+	end
+
+	-- ДАЛЬНИЙ ОТЪЕЗД: на время большого удара камера уходит назад на dist стадов и чуть поднимает взгляд (up градусов), потом сама возвращается.
+	-- Крутит её по-прежнему игрок. Сзади стена или блоки: отъезжает, насколько есть место
+	local pull, pq, pt = nil, 0, 0 -- pq: на сколько уже отъехала, pt: насколько подняла взгляд
+	function Cine.pull(dist, sec, up)
+		if calm() then
+			dist, up = dist * 0.4, 0
+		end
+		pull = { till = os.clock() + sec, dist = dist, up = math.rad(up or 0) }
+	end
+	-- герой погиб посреди скилла: камера возвращается сразу
+	function Cine.back()
+		if pull then
+			pull.till = 0
+		end
+	end
+	local function free(cf, dist)
+		local h = Fx.kit and dist > 0.5 and Fx.kit.cast(cf.Position, cf.LookVector * -(dist + 1.5))
+		return h and math.clamp((h.Position - cf.Position).Magnitude - 1.5, 0, dist) or dist
+	end
+	-- откуда игрок увидит удар, когда камера отъедет на dist
+	function Cine.view(dist, up)
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return CFrame.new(0, 20, 20)
+		elseif calm() then
+			dist, up = dist * 0.4, 0
+		end
+		local eye = Cine.clean or cam.CFrame -- без тряски и без уже начатого отъезда
+		local far = free(eye, dist)
+		return eye * CFrame.new(0, 0, far) * CFrame.Angles(math.rad(up or 0) * far / math.max(1, dist), 0, 0), far
+	end
+	local function stepPull(now, dt)
+		if not pull then
+			return nil
+		end
+		local on = now < pull.till
+		local cam = workspace.CurrentCamera
+		local far = cam and free(cam.CFrame, pull.dist) or 0
+		local goal = on and far or 0
+		-- отъезжает быстро, возвращается мягко. Сзади выросла стена: сразу к ней
+		pq += (goal - pq) * math.min(1, dt * (on and 6.5 or 4.2))
+		pq = math.min(pq, far)
+		pt += ((on and pull.up * far / math.max(1, pull.dist) or 0) - pt) * math.min(1, dt * (on and 5 or 4.2))
+		if not on and pq < 0.03 and pt < 0.002 then
+			pull, pq, pt = nil, 0, 0
+			return nil
+		end
+		return CFrame.new(0, 0, pq) * CFrame.Angles(pt, 0, 0)
 	end
 
 	-- ТРЕЩИНЫ НА ЭКРАНЕ: будто удар пришёлся в стекло перед камерой. fx, fy: куда (доли экрана). Рядом с белой линией красная и синяя тени
@@ -472,6 +523,10 @@ return function(Fx)
 		stepGlass(now)
 		stepInk(now)
 		local wave = rumbling(now)
+		local away = stepPull(now, dt)
+		if away then
+			wave = wave and away * wave or away
+		end
 		tiltV += (-tilt * 260 - tiltV * 15) * dt
 		tilt += tiltV * dt
 		if math.abs(tilt) < 1e-4 and math.abs(tiltV) < 1e-3 then
@@ -483,7 +538,7 @@ return function(Fx)
 
 	-- всё ли вернулось к обычному (для тестов)
 	function Cine.idle()
-		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not night and Fx.Day.dark == 0 and not ink and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
+		return x == 0 and sq == 0 and tilt == 0 and not shot and not dim and not night and Fx.Day.dark == 0 and not ink and not pull and #rumble == 0 and not (glass and glass.t0) and barK == 0 and base == nil and (not cc or not cc.Enabled)
 	end
 
 	return Cine

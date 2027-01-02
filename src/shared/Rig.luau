@@ -1597,8 +1597,14 @@ function Rig:swingPose(dt)
 	return out
 end
 
-function Rig:punch()
+-- at: куда бьёт (блок). jabLow: 1 прямо под ноги, 0 перед собой, меньше нуля: выше головы
+function Rig:punch(at)
 	self.attack = 0
+	self.jabLow = 0
+	if at and self.feetAt then
+		local d = at - self.feetAt - V(0, 2.5 * self.scale, 0)
+		self.jabLow = math.clamp(-math.atan2(d.Y, V(d.X, 0, d.Z).Magnitude) / 1.1, -0.6, 1)
+	end
 	self.side = -self.side
 	self.biteT = 0
 	if self.crewOn or self.titanOn then
@@ -1731,7 +1737,12 @@ function Rig:dance(kind, wind, dir, e)
 	end
 	local keys = make(wind, e, self)
 	Moves.quiet(self)
-	self.dancing = { keys = keys, t = 0, stop = keys[#keys][1], dir = dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.05 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
+	-- link: удар подхватывает прошлую позу, где бы она ни была, а не начинается со стойки
+	local from = keys.link and self.lastP and table.clone(self.lastP) or nil
+	for _, f in from and { "flip", "yaw", "roll" } or {} do
+		from[f] = ((from[f] or 0) + PI) % TAU - PI
+	end
+	self.dancing = { keys = keys, from = from, t = 0, stop = keys[#keys][1], dir = dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.05 and Vector3.new(dir.X, 0, dir.Z).Unit or nil }
 end
 
 -- поза в момент t
@@ -1878,7 +1889,7 @@ function Rig:dancerStep(dt, feet, speed)
 		local q = sample(d.keys, d.t)
 		self.lastDance = q
 		-- выход начинается сразу со своей первой позы, остальное плавно из стойки
-		P = d.show == "enter" and q or mix(base, q, math.min(1, d.t / 0.12))
+		P = d.show == "enter" and q or mix(d.from or base, q, math.min(1, d.t / 0.12))
 		if d.keys.legs then
 			-- руки заняты, а ноги свободны: герой ходит (Maelstrom Crown)
 			P = table.clone(P)
@@ -1915,6 +1926,11 @@ function Rig:dancerStep(dt, feet, speed)
 	local h = 2 * s
 	-- sx: вес ушёл вбок, bow: корпус согнут вбок, hy и ht: голова повёрнута и наклонена, uL uR: плечо поднято
 	local root = feet * CF((P.sx or 0) * s, math.max(P.y or 0, -0.6 - 0.22 * math.clamp((P.nL or 0) + (P.nR or 0), 0, 2)) * s + h, (P.z or 0) * s) * CFrame.Angles(0, P.yaw or 0, 0) * CFrame.Angles(P.flip or 0, 0, 0) * CFrame.Angles(0, 0, P.roll or 0) * CF(0, -h, 0)
+	-- home: где он стоит. warp: удар сам переносит тело, пока герой мелькает вокруг цели (Ninefold). Персонаж при этом с места не сходит
+	J.home = root
+	if d and d.warp and self.dancing == d then
+		root = d.warp(d.t, root)
+	end
 	local torso = root * CF(0, 2 * s, 0) * CFrame.Angles(-(P.lean or 0), P.tw or 0, P.bow or 0) * CF(0, 0.95 * s, 0)
 	J.root, J.torso = root, torso
 	J.head = torso * CF(0, 1.65 * s, 0) * CFrame.Angles((P.head or 0) + (P.lean or 0) * 0.4, -(P.tw or 0) * 0.4 + (P.hy or 0), (P.ht or 0) - (P.bow or 0) * 0.5)

@@ -442,6 +442,43 @@ return function(Fx, kit, lib, Swell, Rift, fist)
 		end)
 	end
 
+	-- УДАРНАЯ ВОЛНА от столкновения: купол сжатого воздуха, кольца по нему и стена водяной пыли по земле. R: докуда, o: life, mist (высота пыли), wait, gone
+	function Lev.blast(g, R, o)
+		o = o or {}
+		local life = o.life or 1.2
+		local rings = {}
+		for i = 1, LOW and 2 or 5 do
+			rings[i] = Light.hoop("solid", { bright = 1 })
+		end
+		local ball = lib.take("ball", SKY, 1, Enum.Material.ForceField)
+		local all = table.clone(rings)
+		table.insert(all, { give = function()
+			lib.give("ball", ball)
+		end })
+		local spit, mist = 0, o.mist or R * 0.06
+		Forms.act(life, all, function(t, k, dt)
+			if o.gone and o.gone() then
+				return true
+			end
+			local r = math.max(1, R * (1 - (1 - k) ^ 1.7))
+			local soft = ss(0.35, 1, k)
+			ball.Size, ball.CFrame, ball.Transparency = V(2, 2, 2) * r, CF(g), 0.72 + 0.28 * soft
+			for i, h in rings do
+				local a = (i - 1) / #rings * PI * 0.42 -- от земли к макушке купола
+				Light.putHoop(h, CF(g + UP * (math.sin(a) * r + 0.6)), math.cos(a) * r, R * (i == 1 and 0.024 or 0.01) * (1 - k) ^ 0.8 + 0.05, i == 1 and SKY or VEIN, 0.3 + 0.7 * soft)
+			end
+			spit -= dt
+			if spit <= 0 and k < 0.7 and mist > 0 then
+				spit = LOW and 0.12 or 0.07
+				local turn = rng:NextNumber(0, TAU)
+				for i = 1, LOW and 5 or 11 do
+					local d = round(turn + i / (LOW and 5 or 11) * TAU)
+					kit.puff(g + d * r + UP * mist * 0.4, 1, { texture = kit.PUFF, color = WHITE, color2 = SKY, size = mist * 0.9, size2 = mist * 2.4, tr = 0.25 + 0.4 * k, life = 1, speed = mist * 0.8, up = mist * 0.3 })
+				end
+			end
+		end, o.wait)
+	end
+
 	---------------------------------------------------------------------------
 	-- Одна волна по земле от точки at: блоки поднимаются и садятся, лишнего ничего не появляется
 	local function shove(at, rig, high, rows, speed)

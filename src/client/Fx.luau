@@ -217,6 +217,8 @@ function Fx.hoop(cf, r0, r1, life, color, w, o)
 		end
 	end, o.wait)
 end
+Fx.Wind = require(script.Parent.Wind)(Fx, part, Blade.kit) -- живой ветер: смерч, взрыв земли, потоки воздуха
+task.spawn(Fx.Wind.load)
 Fx.Creature = require(script.Parent.Creature)(Fx, part, Blade.kit.QUALITY < 1) -- туча, растение, рогатка: модели со своими суставами
 local Frost = require(script.Parent.Frost)(Fx, part, tween, Blade)
 local Storm = require(script.Parent.Storm)(Fx, part, tween, Blade)

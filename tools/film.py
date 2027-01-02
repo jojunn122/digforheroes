@@ -22,7 +22,7 @@ exe = os.path.join(tempfile.gettempdir(), "dig_film")
 src = os.path.join(here, "film.c")
 if not os.path.exists(exe) or os.path.getmtime(exe) < os.path.getmtime(src):
     new = os.path.join(tmp, "film")  # сначала в сторону: рядом могут снимать ещё несколько film.py
-    subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-o", new, src, "-lm"], check=True)
+    subprocess.run(["gcc", "-O3", "-march=native", "-fopenmp", "-fno-math-errno", "-ffinite-math-only", "-fno-signed-zeros", "-fno-trapping-math", "-o", new, src, "-lm"], check=True)
     shutil.move(new, exe + str(os.getpid())); os.replace(exe + str(os.getpid()), exe)
 raw = os.path.join(tmp, "a.bin")
 cmd = ["lune", "run", "tests/film.luau", a.hero, raw, a.what, a.t0] + ([a.t1] if a.t1 else [])

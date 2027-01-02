@@ -182,6 +182,8 @@ return function(Fx, Blade)
 		local color, mat = kit.stuff(g or at)
 		-- вторая волна: камни назад из пробоины, звезда крупнее
 		pow(at, d, r * 2.3, 0.42, 0.03)
+		-- из пробоины назад бьёт веер крошева
+		Fx.Wind.blast({ at = at, r = r * 0.95, high = 1.1, soil = color:Lerp(hex("8A6E48"), 0.5), pale = hex("E4D2AC"), life = 1, haze = 0.6, turn = kit.look(Vector3.zero, -d) * ANG(-math.pi / 2, 0, 0) })
 		for i = 1, LOW and 5 or 11 do
 			local a = i * 2.4
 			local o = (kit.look(at, d) * ANG(0, 0, a)).UpVector

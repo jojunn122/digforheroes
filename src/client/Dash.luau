@@ -121,9 +121,10 @@ return function(skip)
 			end
 		end
 		local now = os.clock()
-		local want = math.min(1, go.q + dt / o.time)
+		local late = o.chase and go.q < (now - go.at) / o.time - 0.05 -- ждал у блока: догоняет своё время
+		local want = math.min(1, go.q + dt / o.time * (late and 2 or 1))
 		local function at(q)
-			local e = o.high and q or 1 - (1 - q) ^ 1.6 -- рывок: сразу быстро, в конце мягче
+			local e = (o.high or o.lin) and q or 1 - (1 - q) ^ 1.6 -- рывок: сразу быстро, в конце мягче
 			return go.p0 + go.d * e + V(0, (o.high or 0) * 4 * q * (1 - q), 0)
 		end
 		local here, there = root.CFrame.Position, at(want)
@@ -134,7 +135,17 @@ return function(skip)
 			-- стена впереди, а вверх можно: перелетаем ступеньку
 			step, go.q = V(0, step.Y, 0), want
 		else
-			step = Vector3.zero
+			-- на быстром рывке кадр это 3-5 стадов: не влез целиком, подходим к стене вплотную
+			local far
+			for _, part in { 0.6, 0.3, 0.12 } do
+				local q = go.q + (want - go.q) * part
+				local s = at(q) - here
+				if free(here, s) then
+					far, go.q = s, q
+					break
+				end
+			end
+			step = far or Vector3.zero
 			if not o.wait then
 				go.till = math.min(go.till, now + 0.12)
 			end

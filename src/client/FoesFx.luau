@@ -64,13 +64,13 @@ return function(Fx, part, tween)
 	local function blast(at, r, big)
 		kit.light(at + V(0, 2, 0), FIRE[2], 30, 3, 0.35)
 		Light.flare(at + V(0, 1.6, 0), r * 1.9, FIRE[2], 0.24)
-		-- шар огня: светлая середина, рыжий край, тёмный дым следом
-		for i, o in { { FIRE[2], 1.0, 0.3, 0 }, { FIRE[1], 0.72, 0.24, 0 }, { FIRE[3], 0.9, 0.42, 0.05 } } do
-			for q = 1, LOW and 1 or 3 do
-				local a = (q + i * 0.4) * 2.1
-				Forms.puff(at + V(math.cos(a) * r * 0.25, r * 0.3, math.sin(a) * r * 0.25), V(math.cos(a), 0.9, math.sin(a)) * r * 1.2, r * o[2] * 0.95, o[1], { life = o[3] * 1.7, up = 5, wait = o[4], mat = i < 3 and NEON or nil })
-			end
+		-- огонь рвётся языками во все стороны, за ним земля. Круглых шаров нет
+		for i = 1, LOW and 5 or 12 do
+			local a = i * 2.4
+			local d = V(math.cos(a), 0.35 + 0.9 * (i % 3) / 2, math.sin(a))
+			Forms.wisp(at + d * r * 0.2, d * r * rng:NextNumber(1.6, 3), r * rng:NextNumber(0.42, 0.62), FIRE[i % 3 + 1], { life = rng:NextNumber(0.28, 0.46), up = 5, mat = NEON })
 		end
+		Fx.Wind.blast({ at = at, r = r * 0.95, high = 1.1, soil = hex("4A3A3A"), pale = hex("C98A5A"), life = big and 1.1 or 0.9, haze = 0.4, bare = not big })
 		for i = 1, LOW and 3 or 7 do
 			local a = i / 7 * 6.28
 			Forms.puff(at + V(math.cos(a), 0.3, math.sin(a)) * r * 0.45, V(math.cos(a), 0.7, math.sin(a)) * r * 1.4, r * rng:NextNumber(0.32, 0.5), hex(i % 2 == 0 and "4A4350" or "6E6470"), { life = rng:NextNumber(0.6, 0.95), up = 4, wait = 0.06 })

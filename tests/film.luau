@@ -91,6 +91,9 @@ do
 	EFFECTS.FxSlag, EFFECTS.TolmMaskMesh = true, process.env.MASK ~= nil
 	EFFECTS.BisentoMesh = want == "HodrekMesh" -- его бисенто лежит отдельной сеткой
 	EFFECTS.FxShark, EFFECTS.SharkMesh = true, HERO == "Brannok"
+	EFFECTS.FxFang, EFFECTS.FxSpire, EFFECTS.WyrmMesh, EFFECTS.OniMesh = true, true, HERO == "Tazo", HERO == "Tazo"
+	EFFECTS.FxWisp = true
+	EFFECTS.FxHavoc, EFFECTS.FxComet = true, HERO == "Tazo"
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
 	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil, EFFECTS.FxDuskMight, EFFECTS.FxDuskRend = true, true, true, true, true
@@ -754,7 +757,7 @@ local function run(from, till, each)
 	E.day = E.day or { math.max(0.01, Lt.Brightness), math.max(0.01, lum(Lt.OutdoorAmbient)) }
 	local t0, nextAt = E.now, from
 	while E.now - t0 < till do
-		tick(1 / 60)
+		tick(1 / math.max(60, FPS)) -- FPS=240: плавно для замедленного показа
 		if each then each(E.now - t0) end
 		if E.now - t0 >= nextAt - 1e-6 then
 			nextAt += 1 / FPS
@@ -1111,7 +1114,7 @@ elseif WHAT == "ores" or WHAT == "relics" or WHAT == "gear" or WHAT == "loot" or
 		cam.CFrame = CF.lookAt(c + (ICON and V3.new(0, 0, -h) or V3.new(h * 0.16, h * 0.14, -h)), c)
 	end)
 elseif WHAT == "forms" then
-	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти
+	-- все формы эффектов в ряд (Shared/Fx*Mesh). ONLY=splash,bolt: только эти, TILT=1.4: плоские лицом к камере
 	local F, names = Fx.Forms, {}
 	for k in Fx.Forms.names do if process.env.ONLY and not ("," .. process.env.ONLY .. ","):find("," .. k:gsub("%d", "") .. ",", 1, true) then continue end; if not k:find("mirror") or k == "mirror1" then table.insert(names, k) end end
 	table.sort(names)
@@ -1122,22 +1125,23 @@ elseif WHAT == "forms" then
 		names.done = true
 		for i, n in ipairs(names) do
 			local h = F.take(n, C3.fromHex(n:find("crystal") and "FFFFFF" or "9FDCFF"), n:find("cloud") and E.env.Enum.Material.SmoothPlastic or E.env.Enum.Material.SmoothPlastic, 0)
-			F.put(h, CF.new(((i - 1) % 7 - 3) * 2.5, 1006.5 - (i - 1) // 7 * 2.6, 0) * CF.Angles(n:find("fern") and 1.2 or n:find("pane") and 0.9 or 0.5, 0.4, 0), V3.new(1, n:find("pane") and 0.1 or n:find("fern") and 0.03 or 1, 1))
+			F.put(h, CF.new(((i - 1) % 7 - 3) * 2.5, 1006.5 - (i - 1) // 7 * 2.6, 0) * CF.Angles(tonumber(process.env.TILT) or n:find("fern") and 1.2 or n:find("pane") and 0.9 or 0.5, 0.4, 0), V3.new(1, n:find("pane") and 0.1 or n:find("fern") and 0.03 or 1, 1))
 		end
 		cam.CFrame = CF.lookAt(V3.new(0, 1003.5, 24), V3.new(0, 1002.8, 0))
 	end)
 elseif WHAT == "jab" then
-	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back|play (play: издалека со спины, как в игре)
+	-- держит ЛКМ: удар каждые 0.28 с. Первые три стоя, дальше на бегу. Камера сбоку-спереди, EYE=side|front|back|play|near|top (play: издалека со спины, как в игре,
+	-- near: то же ближе, top: сверху, когда копает вниз). STAND=1: не бежит, REST=1.5: сколько секунд в конце не бьёт, DOWN=1: бьёт блок под ногами
 	local fl = E.env.Instance.new("Part"); fl.Size, fl.CFrame, fl.Color = V3.new(300, 1, 300), CF.new(0, 999.5, 0), C3.fromHex("6F7F88"); fl.Parent = ground; cells[0] = {}
 	cam.FieldOfView = 40
 	for _ = 1, 40 do tick(1 / 60) end
 	local next, t1 = 0, T1 or 1.7
 	run(T0 or 0, t1, function(t)
-		if t >= next and t < t1 - 0.6 then next += 0.28; rig:punch() end
-		speed = t > 0.84 and t < 5 and 20 or 0
+		if t >= next and t < t1 - (tonumber(process.env.REST) or 0.6) then next += 0.28; rig:punch(process.env.DOWN and feet.Position + V3.new(0, -4, -1.5) or nil) end
+		speed = t > 0.84 and t < 5 and not process.env.STAND and 20 or 0
 		feet += V3.new(0, 0, -speed / 60)
 		local f = feet.Position
-		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or EYE == "play" and V3.new(5, 11, 21) or V3.new(-7, 4.4, -9)
+		local e = EYE == "side" and V3.new(12, 4, -2) or EYE == "back" and V3.new(4, 6, 10) or EYE == "front" and V3.new(0, 4, -13) or EYE == "play" and V3.new(5, 11, 21) or EYE == "near" and V3.new(1.5, 6.5, 12) or EYE == "top" and V3.new(0.5, 13, 6) or V3.new(-7, 4.4, -9)
 		cam.CFrame = CF.lookAt(f + e * SIZE, f + V3.new(0, 3, -0.8) * SIZE)
 	end)
 elseif WHAT == "fight" then
@@ -1536,6 +1540,14 @@ else
 		for q = 0, 3.4, 0.1 do E.task.delay(wind + q, Fx.aimAt, rig, aimAt(q)) end
 		for _, sh in shapes do if sh.fall then rainAt[sh.lob] = aimAt(sh.fall) + sh.off end end
 	end
+	-- Tazo раскалывает блоки по линии реза: ищет их там же, где они лежат в игре
+	if Shapes.Anim[sk.kind] == "gale" then
+		local nest = E.env.workspace
+		for _, name in { "Plots", "Plot1" } do local f = E.env.Instance.new("Folder"); f.Name = name; f.Parent = nest; nest = f end
+		ground.Name = "Blocks"; ground.Parent = nest
+	end
+	-- камера уже стоит там, где в игре: скиллы спрашивают у неё, что видно (Cine.view)
+	if EYE == "zoom" or EYE == "zoomdown" then cam.CFrame = CF.lookAt(feet.Position + (EYE == "zoom" and V3.new(2.5, 10.2, 11) or V3.new(1.5, 16.2, 5.6)), feet.Position + V3.new(0, 4.6, 0)) end
 	if process.env.FURY then
 		rig.angry = true
 		local W = Fx.Rage.wake(rig, {})
@@ -1569,13 +1581,13 @@ else
 	local way = sk.kind == "crawl" and { 20, 1.6 }
 	if way and process.env.WAY then local a, b = process.env.WAY:match("([^,]+),([^,]+)"); way = { tonumber(a), tonumber(b) } end
 	do local d = rig.dancing and rig.dancing.keys; if d and d.hit then print(string.format("HIT %.3f", d.hit)) end end
-	local last = shapes[#shapes].t or 0
+	local last = (shapes[#shapes].t or 0)
 	run(T0 or 0, T1 or wind + last + 1.8, function(t)
 		if AIR and flight(t) > base.Y then feet = CF.new(base.X, flight(t), base.Z) * feet.Rotation; camY = feet.Position.Y; elseif AIR then rig.inAir = false; camY = feet.Position.Y end
 		if LEAP and t >= LEAP.from then
 			local q = math.min(1, (t - LEAP.from) / LEAP.time)
-			local e = LEAP.high and q or 1 - (1 - q) ^ 1.6
-			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "breath") and LEAP.by.Y or 0, LEAP.by.Z)
+			local e = (LEAP.high or LEAP.lin) and q or 1 - (1 - q) ^ 1.6
+			local by = V3.new(LEAP.by.X, (sk.kind == "lunge" or sk.kind == "fang" or sk.kind == "breath" or LEAP.lin) and LEAP.by.Y or 0, LEAP.by.Z)
 			local p = feet0.Position + by * e + V3.new(0, (LEAP.high or 0) * 4 * q * (1 - q), 0)
 			local y = E.floorAt and E.floorAt(p + V3.new(0, 3, 0)) or 1000
 			feet = feet0.Rotation + V3.new(p.X, math.max(p.Y, y), p.Z)
@@ -1612,6 +1624,8 @@ else
 			-- следом за героем сверху, как камера игры в узкой шахте
 			local y = feet.Position.Y - 1000
 			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
+		elseif EYE == "zoom" then e, a = V3.new(2.5, 10.2, 11), V3.new(0, 4.6, 0) -- обычная камера Roblox: 12.5 стада от головы
+		elseif EYE == "zoomdown" then e, a = V3.new(1.5, 16.2, 5.6), V3.new(0, 4.6, 0) -- она же, игрок смотрит в шахту
 		elseif EYE == "play" then e, a = V3.new(3.5, 8.5, 15) * k, V3.new(0.5, 3, -16) -- как видит игрок: за спиной, смотрит вдоль удара
 		elseif EYE == "top" then local z = -(tonumber(process.env.FAR) or 14); e, a = V3.new(0, 104, z + 62), V3.new(0, 0, z + 4) -- сверху на место удара: видно, как бежит волна
 		elseif EYE == "blast" then local z = -(tonumber(process.env.FAR) or 14); e, a = V3.new(74, 17, z + 30), V3.new(0, 5, z) -- сбоку на место удара

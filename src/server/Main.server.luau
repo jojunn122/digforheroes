@@ -1079,7 +1079,7 @@ function H.skill(player, s, p, i, target)
 				return strike(list, dmg * one.m * Balance.Answer, tally)
 			end
 			-- пожар, торнадо и лужи гаснут, если игрок сменил героя
-			if (first.burn or first.spin or first.aura or first.crawl or first.rise) and current(p) ~= id then
+			if (first.burn or first.spin or first.aura or first.crawl or first.rise or first.storm) and current(p) ~= id then
 				return
 			end
 			if first.crawl or first.rise then
@@ -1120,7 +1120,7 @@ function H.skill(player, s, p, i, target)
 					list[k] = { a = landed[sh.lob] or sh.a, r = sh.r }
 				end
 			end
-			if (first.burn or first.spin or first.sink or first.lob or first.fury) and not first.go then
+			if (first.burn or first.spin or first.sink or first.lob or first.storm or first.fury) and not first.go then
 				list = settle(list)
 			end
 			if first.burn then

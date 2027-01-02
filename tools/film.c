@@ -19,10 +19,12 @@ typedef struct { float p[12], uv[8], cr, cg, cb, a[4], tex, le, bright, zoff; } 
 typedef struct { float px, py, pz, cr, cg, cb, range, power; } Lamp; // 8
 typedef struct { float p[8], cr, cg, cb, a0, a1, axis; } Gui; // 14
 typedef struct { float t, r, g, b, a, e, le; } Frag;
-typedef struct { Frag *f; int n, cap; } Cell;
-static void lay(Cell *c, float t, float r, float g, float b, float a, float e, float le) { if (!(a >= 0.004f)) return; // пустые места картинки не храним: их больше всего
+typedef struct { Frag *f; int n, cap; float wall; } Cell; // wall: где ближайшее непрозрачное, дальше него ничего не видно и считать не надо
+#define HID(c, d) ((c)->wall > 0 && (d) > (c)->wall)
+static void lay(Cell *c, float t, float r, float g, float b, float a, float e, float le) { if (!(a >= 0.004f) || HID(c, t)) return; // пустые места картинки не храним: их больше всего
 	if (a <= 0.004f) return;
 	if (c->n == c->cap) { c->cap = c->cap ? c->cap * 2 : 8; c->f = realloc(c->f, c->cap * sizeof(Frag)); }
+	if (a >= 0.999f && le == 0 && t > 0) c->wall = t;
 	Frag q = { t, r, g, b, a > 1 ? 1 : a, e, le }; c->f[c->n++] = q;
 }
 static void put(Cell *c, float t, float r, float g, float b, float a, float e) { lay(c, t, r, g, b, a, e, 0); }
@@ -158,6 +160,8 @@ static void shade(Part *p, V n, V dd, V ls, V wp, float *day, Lamp *A, int nl, f
 }
 static float SKY[3] = { -1, 0, 0 }; // SKY=0,0,0: ровный фон вместо неба (иконки)
 static int SS = 1; // во сколько раз крупнее рисуем, потом усредняем: ровные края
+typedef struct { float z; int i; } Near;
+static int nearer(const void *a, const void *b) { const Near *x = a, *y = b; return x->z < y->z ? -1 : x->z > y->z ? 1 : x->i - y->i; }
 static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 	int w0 = W, h0 = H; W *= SS; H *= SS;
 	int np = head[1], ns = head[2], nq = head[3], nl = head[4], ng = head[5];
@@ -192,22 +196,27 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 			}
 		}
 	}
-	for (int i = 0; i < np; i++) {
+	// сначала ближние детали: то, что за ними, отсеивается ещё до счёта
+	Near *ord = malloc(sizeof(Near) * (np + 1));
+	for (int i = 0; i < np; i++) { Part *p = P + i; ord[i].i = i; ord[i].z = dot(sub(v3(p->px, p->py, p->pz), eye), L) - 0.5f * sqrtf(p->sx * p->sx + p->sy * p->sy + p->sz * p->sz); }
+	qsort(ord, np, sizeof(Near), nearer);
+	for (int oi = 0; oi < np; oi++) {
+		int i = ord[oi].i; float zn = ord[oi].z; // zn: ближе этого у детали ничего нет
 		Part *p = P + i; V c = v3(p->px, p->py, p->pz), rel = sub(c, eye);
 		float hx = p->sx / 2, hy = p->sy / 2, hz = p->sz / 2, rad = sqrtf(hx * hx + hy * hy + hz * hz), z = dot(rel, L);
 		if (z < -rad) continue;
 		int x0 = 0, x1 = W - 1, y0 = 0, y1 = H - 1;
 		if (z > rad + 0.3f) {
 			// рамка по углам коробки
-			float lx = 1e9, hx2 = -1e9, ly = 1e9, hy2 = -1e9; int ok = 1;
+			float lx = 1e9, hx2 = -1e9, ly = 1e9, hy2 = -1e9, zk = 1e9; int ok = 1;
 			for (int k = 0; k < 8; k++) {
 				float a = k & 1 ? hx : -hx, b = k & 2 ? hy : -hy, e = k & 4 ? hz : -hz;
 				V q = add(rel, v3(p->r[0] * a + p->r[1] * b + p->r[2] * e, p->r[3] * a + p->r[4] * b + p->r[5] * e, p->r[6] * a + p->r[7] * b + p->r[8] * e));
-				float zz = dot(q, L); if (zz < 0.05f) { ok = 0; break; }
+				float zz = dot(q, L); if (zz < 0.05f) { ok = 0; break; } zk = fminf(zk, zz);
 				float sx = W / 2.0f + dot(q, R) * f / zz, sy = H / 2.0f - dot(q, U) * f / zz;
 				lx = fminf(lx, sx); hx2 = fmaxf(hx2, sx); ly = fminf(ly, sy); hy2 = fmaxf(hy2, sy);
 			}
-			if (ok) { x0 = fmaxf(0, floorf(lx)); x1 = fminf(W - 1, ceilf(hx2)); y0 = fmaxf(0, floorf(ly)); y1 = fminf(H - 1, ceilf(hy2)); }
+			if (ok) { zn = zk * 0.999f; x0 = fmaxf(0, floorf(lx)); x1 = fminf(W - 1, ceilf(hx2)); y0 = fmaxf(0, floorf(ly)); y1 = fminf(H - 1, ceilf(hy2)); }
 		}
 		#define LOC(v) v3(p->r[0] * (v).x + p->r[3] * (v).y + p->r[6] * (v).z, p->r[1] * (v).x + p->r[4] * (v).y + p->r[7] * (v).z, p->r[2] * (v).x + p->r[5] * (v).y + p->r[8] * (v).z)
 		V o = mul(LOC(rel), -1), lR = LOC(R), lU = LOC(U), lL = LOC(L), ls = LOC(sun);
@@ -242,7 +251,12 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 				// видна только лицевая сторона: вершины против часовой стрелки (на экране Y вниз)
 				double ar = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]); if (!(ar < -1e-4f)) continue;
 				int ax = fmaxf(0, fminf(sx[0], fminf(sx[1], sx[2]))), bx = fminf(W - 1, fmaxf(sx[0], fmaxf(sx[1], sx[2]))), ay = fmaxf(0, fminf(sy[0], fminf(sy[1], sy[2]))), by = fminf(H - 1, fmaxf(sy[0], fmaxf(sy[1], sy[2])));
-				for (int y = ay; y <= by; y++) for (int x = ax; x <= bx; x++) {
+				for (int y = ay; y <= by; y++) {
+				// в строке берём только кусок внутри треугольника (с запасом в точку): у длинных и тонких рамка почти пустая
+				double Yy = y + 0.5, lo = ax, hi = bx, kb = (sy[2] - sy[0]) / ar, kc = -(sy[1] - sy[0]) / ar, b0 = (-sx[0] * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (Yy - sy[0])) / ar, c0 = ((sx[1] - sx[0]) * (Yy - sy[0]) + sx[0] * (sy[1] - sy[0])) / ar;
+				double k3[3] = { kb, kc, -kb - kc }, q3[3] = { b0, c0, 1 - b0 - c0 };
+				for (int k = 0; k < 3; k++) { if (k3[k] > 1e-12) lo = fmax(lo, -q3[k] / k3[k] - 1.5); else if (k3[k] < -1e-12) hi = fmin(hi, -q3[k] / k3[k] + 1.5); }
+				for (int x = lo; x <= hi; x++) {
 					double X = x + 0.5, Y = y + 0.5, b = ((X - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (Y - sy[0])) / ar, c = ((sx[1] - sx[0]) * (Y - sy[0]) - (X - sx[0]) * (sy[1] - sy[0])) / ar, a = 1 - b - c;
 					if (a < 0 || b < 0 || c < 0) continue;
 					a /= sz[0]; b /= sz[1]; c /= sz[2]; double zz = 1 / (a + b + c); a *= zz; b *= zz; c *= zz;
@@ -250,9 +264,11 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 					V loc = add(mul(lp[0], a), add(mul(lp[1], b), mul(lp[2], c)));
 					float cr = p->cr * (a * co[0].x + b * co[1].x + c * co[2].x), cg = p->cg * (a * co[0].y + b * co[1].y + c * co[2].y), cb = p->cb * (a * co[0].z + b * co[1].z + c * co[2].z), al = p->alpha, e = 0;
 					if ((int)p->mat % 10 == 8) { mark(&marks, W * H, y * W + x, zz, p); continue; }
+					if (HID(cells + y * W + x, zz)) continue;
 					V wp = add(eye, mul(add(L, add(mul(R, (X - W / 2.0f) / f), mul(U, (H / 2.0f - Y) / f))), zz));
 					shade(p, n, sub(loc, o), ls, wp, day, A, nl, &cr, &cg, &cb, &al, &e);
 					put(cells + y * W + x, zz, cr, cg, cb, al, e);
+				}
 				}
 				}
 			}
@@ -260,10 +276,11 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 			continue;
 		}
 		// тонкие детали: не тоньше пикселя, но прозрачнее
-		float thin = 1, px = fmaxf(z, 1) / f;
+		float thin = 1, px = fmaxf(z, 1) / f; int over = (int)p->mat % 10 == 8; // over: виден сквозь всё
 		float mn = kind == 1 ? fminf(hx, fminf(hy, hz)) : fminf(fmaxf(hx, hz), fminf(fmaxf(hx, hy), fmaxf(hy, hz)));
 		if (mn * 2 < px) { float k = px / (mn * 2 + 1e-5f); if (k > 12) k = 12; thin = 1 / k; if (hx < px / 2) hx = fminf(px / 2, hx * k); if (hy < px / 2) hy = fminf(px / 2, hy * k); if (hz < px / 2) hz = fminf(px / 2, hz * k); }
 		for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+			if (!over && HID(cells + y * W + x, zn)) continue;
 			float u = (x + 0.5f - W / 2.0f) / f, v = (H / 2.0f - y - 0.5f) / f;
 			V dd = add(lL, add(mul(lR, u), mul(lU, v)));
 			float t0 = 0.05f, t1 = 1e9; V n = v3(0, 0, 0);
@@ -289,6 +306,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 			}
 			if (t1 <= t0 || t0 <= 0.05f) continue;
 			if ((int)p->mat % 10 == 8) { mark(&marks, W * H, y * W + x, t0, p); continue; }
+			if (HID(cells + y * W + x, t0)) continue;
 			float a = p->alpha * thin, r = p->cr, g = p->cg, b = p->cb, e = 0;
 			shade(p, n, dd, ls, add(eye, mul(add(L, add(mul(R, u), mul(U, v))), t0)), day, A, nl, &r, &g, &b, &a, &e);
 			put(cells + y * W + x, t0, r, g, b, a, e);
@@ -346,7 +364,7 @@ static void draw(float *head, float *d, int W, int H, uint8_t *out) {
 		if (SKY[0] >= 0) { float w = left; float y2 = (float)(i / W) / H; r += (SKY[0] - ((0.42f + 0.2f * y2) * (1 - hz) + day[4] * hz)) * w; g += (SKY[1] - ((0.62f + 0.18f * y2) * (1 - hz) + day[5] * hz)) * w; b += (SKY[2] - ((0.86f + 0.06f * y2) * (1 - hz) + day[6] * hz)) * w; }
 		img[i * 3] = r; img[i * 3 + 1] = g; img[i * 3 + 2] = b; free(c->f);
 	}
-	free(cells); if (SHM) { free(SHM->z[0]); free(SHM->z[1]); free(SHM); SHM = 0; }
+	free(ord); free(cells); if (SHM) { free(SHM->z[0]); free(SHM->z[1]); free(SHM); SHM = 0; }
 	if (SS > 1) {
 		float *im2 = calloc((size_t)w0 * h0 * 3, sizeof(float)), *em2 = calloc((size_t)w0 * h0 * 3, sizeof(float)), m = 1.0f / (SS * SS);
 		// каждую точку сначала ограничиваем, как экран: иначе тонкие яркие линии толстеют

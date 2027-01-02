@@ -30,7 +30,8 @@ return function(Fx, part, LOW)
 	end
 
 	-- only: взять куски только этих суставов
-	function Creature.new(kind, only)
+	-- few: без сеток не больше стольких кусков на сустав { сустав = число }, сначала крупные; светящиеся глаза и сердце остаются всегда
+	function Creature.new(kind, only, few)
 		local c = { kind = kind, parts = {}, defs = {} }
 		local function add(p, joint, size, at, finish)
 			p.CastShadow = not LOW and size.Magnitude > 3
@@ -50,9 +51,25 @@ return function(Fx, part, LOW)
 			end
 			return c
 		end
+		local rank = {}
+		if few then
+			local by = {}
+			for _, r in kind.data.simple do
+				by[r[1]] = by[r[1]] or {}
+				table.insert(by[r[1]], r)
+			end
+			for joint, list in by do
+				table.sort(list, function(a, b)
+					return a[5] * a[6] * a[7] > b[5] * b[6] * b[7]
+				end)
+				for i, r in list do
+					rank[r] = i <= (few[joint] or 1e9) or r[2] == "eye"
+				end
+			end
+		end
 		for _, r in kind.data.simple do
 			local joint, finish, paint, form, sx, sy, sz, x, y, z = table.unpack(r, 1, 10)
-			if only and not only[joint] then
+			if only and not only[joint] or rank[r] == false then
 				continue
 			end
 			local two = kind.data.paints[paint]

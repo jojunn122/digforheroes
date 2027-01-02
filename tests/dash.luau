@@ -116,7 +116,7 @@ E.floorAt = function(q) return wall and q.Z < wall and 2000 or 990 end
 local Dash = E.req(C.Dash)(function() return {} end)
 local body = E.env.Instance.new("Part")
 local man = E.env.Instance.new("Humanoid")
-for _, v in { { "Tazo", 1, 4 }, { "Tazo", 2, 9 }, { "Skarn", 1, 12 }, { "Rukko", 1, 14 }, { "Rukko", 2, 14 } } do
+for _, v in { { "Tazo", 1, 4 }, { "Tazo", 2, 14 }, { "Skarn", 1, 12 }, { "Rukko", 1, 14 }, { "Rukko", 2, 14 } } do
 	local sk = H.ById[v[1]].skills[v[2]]
 	for _, stop in { false, true } do
 		wall = stop and -6 or nil
