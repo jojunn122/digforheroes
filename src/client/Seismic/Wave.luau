@@ -152,7 +152,7 @@ return function(Fx, Config, env, Shake, Audio)
 			end
 			if rng:NextNumber() < (0.2 + 0.14 * i) * o.q.rocks then
 				for _ = 1, i do
-					local z = rng:NextNumber(0.7, 1 + 1.3 * i)
+					local z = rng:NextNumber(0.7, far < 36 and 1.1 or 1 + 1.3 * i) -- рядом с камерой только мелочь: глыба закрыла бы героя
 					local a = rng:NextNumber(0, TAU)
 					Forms.fling("qrock" .. rng:NextInteger(1, 6), pos + V(math.cos(a), 0, math.sin(a)) * u.w * 0.45, d * rng:NextNumber(4, 12 + 5 * i) + V(0, rng:NextNumber(14, 22 + 14 * i), 0), z, Swell.shade(u.color), { mat = u.mat, g = 78, floor = u.y + z * 0.3, life = rng:NextNumber(1, 1.9), spin = 7 })
 				end

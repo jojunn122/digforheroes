@@ -217,7 +217,7 @@ return function(Fx, kit, lib, Swell)
 			end
 			local face = dir:Lerp(to, tune.face or math.abs(to:Dot(dir)) < 0.45 and 0.45 or 0.18)
 			local cf = CFrame.lookAt(knuckle, knuckle + face, math.abs(face.Unit.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis)
-			Fracture(cf, Config.Web * math.sqrt(k / 1.5) * (tune.web or 1), { life = tune.webLife or 0.95, hold = tune.webHold or 0.34, slow = tune.webSlow, push = dir * 46, floor = feet.Y + 0.2 })
+			Fracture(cf, Config.Web * math.sqrt(k / 1.5) * (tune.web or 1), { life = tune.webLife or 0.82, hold = tune.webHold or 0.27, slow = tune.webSlow, push = dir * 46, floor = feet.Y + 0.2 })
 			Light.flare(knuckle, 5 * k * (0.4 + 0.6 * flash), Config.WHITE, 0.12, { long = 1.3 })
 			local ring = CFrame.lookAt(knuckle, knuckle + dir, math.abs(dir.Y) > 0.95 and Vector3.xAxis or Vector3.yAxis) * CFrame.Angles(math.pi / 2, 0, 0)
 			Light.ripple(ring, 1.5 * k, 10 * k, 0.4 * k, Config.WHITE, 0.26) -- кольцо сжатого воздуха
