@@ -138,7 +138,7 @@ function Mine:setWorld(world)
 	self.lo, self.hi = -NEAR, NEAR -- у этих слоёв есть детали, см. look
 	self.gateYs = {} -- на каких слоях уже были данжи, и пройденные тоже
 	self.chambers, self.gotFirst = {}, false
-	self.gates, self.cut, self.cutAt, self.bottom = {}, {}, nil, -1 -- для settle: входы в данжи, задетые блоки, когда ломали, самый нижний сломанный слой
+	self.gates, self.cut, self.cutAt, self.bottom = {}, {}, nil, -1 -- для settle: входы в данжи и руда без опоры, задетые блоки, когда ломали, самый нижний сломанный слой
 	if self.blocks then
 		self.blocks:Destroy()
 		self.deco:Destroy()
@@ -379,6 +379,7 @@ end
 
 -- НИЧЕГО НЕ ВИСИТ В ВОЗДУХЕ. Вход в данж ломать нельзя, и раньше после большого удара он оставался высоко над ямой.
 -- Теперь он, как тяжёлый камень, падает на дно под собой. Порода, которая ни с чем не соединена, осыпается и отдаёт награду.
+-- Руда не осыпается, а падает целой: она прочнее породы и висела чаще всего, и даром отданная ускоряла мир 2 на четверть (мерил бот, 2027-01-02).
 Mine.Hang = 0.35 -- столько секунд всё держится после последнего удара
 local LUMP = 400 -- кусок больше этого сам себя держит
 -- feet: где стоят игроки. Никому на голову вход не падает, ждёт, пока под ним отойдут
@@ -390,6 +391,9 @@ function Mine:fall(feet, now)
 		end
 		if y == c.y then
 			c.hang = nil
+			if c.kind ~= "gate" then
+				self.gates[c] = nil -- руда долетела
+			end
 			continue
 		end
 		c.hang = c.hang or now
@@ -418,6 +422,14 @@ function Mine:drop(c, y)
 		if c.part then
 			c.part:Destroy()
 			c.part = nil
+		end
+	elseif c.part and c.kind ~= "gate" then
+		-- руда: на новом месте новая деталь, а падение рисует клиент (client/Crumble)
+		local color = c.part.Color
+		c.part:Destroy()
+		self:show(c)
+		if self.hooks.ore then
+			self.hooks.ore(self:pos(c.x, y0, c.z), self:pos(c.x, y, c.z), color)
 		end
 	elseif c.part then
 		-- деталь та же самая: клиент видит, что она переехала, и роняет святилище (client/Gates)
@@ -492,7 +504,9 @@ function Mine:settle(feet)
 		self.cutAt = nil
 		for _, q in self:lumps() do
 			local c = self:get(q[1], q[2], q[3])
-			if c and c.kind ~= "gate" and c.kind ~= "core" then
+			if c and c.ore then
+				self.gates[c] = true
+			elseif c and c.kind ~= "gate" and c.kind ~= "core" then
 				self:damage(c, c.hp, out)
 			end
 		end

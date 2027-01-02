@@ -74,6 +74,13 @@ for y = 0, 6 do for x = 1, 7 do for z = 1, 7 do
 	if not (y == 3 and x >= 4 and x <= 5 and z == 4) then local c = m:get(x, y, z); if c then m:remove(c) end end
 end end end
 run(1); check("a loose lump of two blocks crumbles", lost == 2 and m.cells[Mine.key(4, 3, 4)] == false, lost)
+-- руда не осыпается даром, а падает целой на дно
+fresh(); lost = 0
+local ok = Mine.key(4, 2, 4)
+m.cells[ok] = { x = 4, y = 2, z = 4, k = ok, hp = 9, max = 9, kind = "ore", ore = E.req(S.Worlds).List[1].ores[1] }
+local ore = m.cells[ok]
+for y = 0, 6 do for x = 3, 5 do for z = 3, 5 do local c = m:get(x, y, z); if c ~= ore and c then m:remove(c) end end end end
+run(1.5); check("a loose ore falls whole", lost == 0 and ore.y == 6 and m:byKey(ore.k) == ore and m.cells[ok] == false and next(m.gates) == nil, lost, ore.y)
 lost = 0
 local pillar = m:get(4, 7, 4)
 dig(3, 5, 7, 7, 3, 3); run(1); check("ground does not crumble", lost == 0 and m.cells[pillar.k] == pillar, lost)

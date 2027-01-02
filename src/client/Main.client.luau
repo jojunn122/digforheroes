@@ -1320,6 +1320,12 @@ function on.broke(userId, list, coins, total)
 		end
 	end
 end
+-- кусок руды остался без опоры и упал на дно ямы
+function on.sink(from, to, color)
+	if (from - workspace.CurrentCamera.CFrame.Position).Magnitude < 140 then
+		Fx.Crumble.sink(from, to, color)
+	end
+end
 -- пассивка именной реликвии: у кого угодно видно эффект, свой значок обновляется отдельно
 function on.charm(userId, ev, a)
 	local who = Players:GetPlayerByUserId(userId)

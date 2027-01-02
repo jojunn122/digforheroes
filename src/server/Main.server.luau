@@ -1661,6 +1661,11 @@ local function onPlayer(player)
 		gateInfo = function()
 			return p.cleared, s.passes.Luck or boosted(p, "luck")
 		end,
+		ore = function(from, to, color)
+			for _, other in Players:GetPlayers() do
+				S2C:FireClient(other, "sink", from, to, color)
+			end
+		end,
 	})
 	sessions[player] = s
 	if p.world ~= 1 then

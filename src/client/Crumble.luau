@@ -12,7 +12,7 @@ return function(Fx, part)
 	local GHOSTS, LUMPS = LOW and 18 or 56, LOW and 70 or 210
 	local rng = Random.new()
 	local Crumble = {}
-	local ghosts, lumps = {}, {}
+	local ghosts, lumps, sinks = {}, {}, {}
 
 	local function lump(pos, size, color, mat, v)
 		if #lumps >= LUMPS then
@@ -69,6 +69,12 @@ return function(Fx, part)
 			Fx.addShake(math.min(0.55, total / 300), from)
 			Fx.sound("heavy", 0.6)
 		end
+	end
+
+	-- блок целиком летит на дно и бьётся о него
+	function Crumble.sink(from, to, color)
+		local p = part(V(1, 1, 1) * (CELL + 0.1), CF(from), color, 0, nil, Enum.Material.Slate)
+		table.insert(sinks, { p = p, y = from.Y, to = to, v = 0, color = color })
 	end
 
 	---------------------------------------------------------------------------
@@ -140,6 +146,22 @@ return function(Fx, part)
 				g.p.Color = g.color:Lerp(BLACK, 0.3)
 			end
 		end
+		for i = #sinks, 1, -1 do
+			local c = sinks[i]
+			c.v += 110 * dt
+			c.y -= c.v * dt
+			if c.y <= c.to.Y then
+				c.p:Destroy()
+				table.remove(sinks, i)
+				local floor = c.to - V(0, CELL / 2 - 0.2, 0)
+				Fx.Dust.plume(floor, V(0, 1, 0), LOW and 3 or 6, { size = 6, life = 0.9, speed = 12, spread = 85, up = 1, tr = 0.45, color = c.color:Lerp(WHITE, 0.2), grain = false })
+				Fx.chunks(floor, c.color, 4, 16)
+				Fx.addShake(0.25, c.to)
+				Fx.sound("crunch", 0.8)
+			else
+				c.p.CFrame = CF(c.to.X, c.y, c.to.Z)
+			end
+		end
 		for i = #lumps, 1, -1 do
 			local c = lumps[i]
 			c.t += dt
@@ -182,7 +204,7 @@ return function(Fx, part)
 		end
 	end
 	function Crumble.count()
-		return #ghosts, #lumps, #hurt
+		return #ghosts, #lumps + #sinks, #hurt
 	end
 	return Crumble
 end
