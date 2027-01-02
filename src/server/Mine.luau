@@ -549,8 +549,8 @@ function Mine:seen(x, y, z)
 	return c and c.part and c or nil
 end
 
--- stand: точка, где стоит игрок: блоки прямо под ним не ломаем
-function Mine:damageShapes(shapes, dmg, out, tally, stand)
+-- stand: точка, где стоит игрок: блоки прямо под ним не ломаем. ahead: куда он бьёт, тогда цело и всё рядом с ним и сзади
+function Mine:damageShapes(shapes, dmg, out, tally, stand, ahead)
 	local lo, hi = SkillShapes.bounds(shapes)
 	local x0, y1, z0 = self:cellAt(lo)
 	local x1, y0, z1 = self:cellAt(hi)
@@ -560,8 +560,7 @@ function Mine:damageShapes(shapes, dmg, out, tally, stand)
 		for z = math.max(z0, 0), math.min(z1, N - 1) do
 			for x = math.max(x0, 0), math.min(x1, N - 1) do
 				local p = self:pos(x, y, z)
-				local under = stand and p.Y < stand.Y and math.abs(p.X - stand.X) < CELL / 2 + 1.5 and math.abs(p.Z - stand.Z) < CELL / 2 + 1.5
-				if not under and SkillShapes.hits(shapes, p, 1, false) then
+				if not SkillShapes.spared(stand, ahead, p) and SkillShapes.hits(shapes, p, 1, false) then
 					table.insert(list, { x, y, z, (p - first).Magnitude })
 				end
 			end

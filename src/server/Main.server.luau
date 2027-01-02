@@ -942,7 +942,7 @@ function H.skill(player, s, p, i, target)
 	end
 	-- cap: сколько урона залпа может получить одна цель
 	local tally = sk.cap and { got = {}, cap = sk.cap * dmg * (fury and Balance.Fury.cap or 1) } or nil
-	local stand = SkillShapes.stand(sk.kind, origin, shapes) -- пол под ногами цел
+	local stand, ahead = SkillShapes.stand(sk.kind, origin, shapes) -- пол под ногами цел, у Tolm и всё сзади
 	local lastHit -- куда пришёлся последний удар: там останется трещина Hodrek
 	local where = dungeon or inBoss and "boss" or world
 	local function strike(shapes, dmg, tally)
@@ -968,7 +968,7 @@ function H.skill(player, s, p, i, target)
 			end
 		elseif not s.dungeon and not s.wb and p.world == world then
 			local out = {}
-			mine:damageShapes(shapes, dmg, out, tally, stand)
+			mine:damageShapes(shapes, dmg, out, tally, stand, ahead)
 			reward(player, out)
 		end
 	end
