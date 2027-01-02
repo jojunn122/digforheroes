@@ -97,7 +97,7 @@ end
 ---------------------------------------------------------------------------
 -- БЕЗ СЕТОК (Mesh API выключен): та же кисть, но каждая лента это две-три тонкие детали. Лент меньше, рисунок тот же
 local STEPS = 3
-local few = { sun = 70, gold = 70, amber = 40, mote = 40, ray = 8, halo = 0, rim = 30, pane = 0, storm = 10, core = 60, cyan = 50, blue = 60, deep = 30, dark = 12, void = 24, air = 14, beam = 8, spark = 40, ember = 8, glow = 0 }
+local few = { sun = 60, gold = 60, amber = 40, mote = 40, ray = 8, halo = 0, rim = 30, pane = 0, storm = 10, core = 60, cyan = 50, blue = 60, deep = 30, dark = 12, void = 24, air = 14, beam = 8, spark = 40, ember = 8, glow = 0 }
 function Ribbons.plain(parent, k)
 	for name, paint in Core.Ink do
 		local points = paint[5] or Core.N
