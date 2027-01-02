@@ -97,6 +97,7 @@ do
 	EFFECTS.FxVolcano, EFFECTS.FxKing, EFFECTS.FxWill, EFFECTS.MapInkMesh = true, true, true, WHAT == "ui"
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
 	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil, EFFECTS.FxDuskMight, EFFECTS.FxDuskRend = true, true, true, true, true
+	for _, n in { "Air", "Shell", "Land", "Far" } do EFFECTS["FxQuake" .. n] = HERO == "Hodrek" end
 	EFFECTS.FxRimeIce, EFFECTS.FxRimeCold, EFFECTS.FxRimeDome = true, true, true
 	EFFECTS.FxRuin, EFFECTS.FxRuinRock, EFFECTS.FxRage, EFFECTS.FxRageStone, EFFECTS.FxRageLand, EFFECTS.FxRageRing = true, true, true, true, true, true
 	EFFECTS.MapShrineMesh = true
@@ -122,19 +123,28 @@ E.floorY = 1000
 -- ЗЕМЛЯ: блоки по 6 студов, как на делянке. Удары их ломают
 local EYE = process.env.EYE
 local bodySide, camY, camFree, camAim
-local CELL, GRID = 6, 7
+local CELL, GRID = 6, tonumber(process.env.GRID) or 7 -- GRID=17: земля шире, для ударов на полострова
 local cells, ground = {}, E.env.Instance.new("Folder")
 local function colOf(p) return math.floor(p.X / CELL + 0.5), math.floor((p.Z + 9) / CELL + 0.5) end
 local function buildGround()
-	for x = -GRID, GRID do
+	-- сцена Seismic Devastation: длинное каменное поле, взрыв далеко от героя, вокруг равнина и скалы
+	local long = WHAT == "cine" and HERO == "Hodrek"
+	local x1, z0, z1 = long and 21 or GRID, long and -54 or -GRID, long and 8 or GRID
+	if long then
+		local plain = function(x, z, sx, sz) local p = E.env.Instance.new("Part"); p.Size, p.CFrame, p.Color = V3.new(sx, 6, sz), CF.new(x, 996.98, z), C3.fromHex("9C9283"); p.Parent = ground end
+		local wx, zc, wz = (x1 + 0.5) * CELL, (z0 + z1) / 2 * CELL - 9, (z1 - z0 + 1) / 2 * CELL
+		plain(-wx - 600, zc, 1200, 2600); plain(wx + 600, zc, 1200, 2600); plain(0, zc - wz - 400, wx * 2, 800); plain(0, zc + wz + 400, wx * 2, 800)
+	end
+	for x = -x1, x1 do
 		cells[x] = {}
-		for z = -GRID, GRID do
+		for z = z0, z1 do
 			cells[x][z] = { top = 0 }
 			for y = 0, 3 do
 				local b = E.env.Instance.new("Part")
 				b.Size = V3.new(1, 1, 1) * CELL * 0.985
 				b.CFrame = CF.new(x * CELL, 1000 - CELL * (y + 0.5), z * CELL - 9)
-				local c = C3.fromHex(y == 0 and "D8BE86" or y == 1 and "B5925E" or "8E6F4B")
+				if (long or GRID > 12) and y > 1 then break end
+				local c = long and C3.fromHex(y == 0 and "B3A896" or "6B6156") or C3.fromHex(y == 0 and "D8BE86" or y == 1 and "B5925E" or "8E6F4B")
 				b.Color = c:Lerp(C3.new(), 0.05 + 0.09 * ((x * 7 + z * 13 + y * 5) % 3))
 				b.Parent = ground
 				cells[x][z][y] = b
@@ -157,6 +167,16 @@ E.groundPart = function(o)
 	local x, z = colOf(o)
 	local c = cells[x] and cells[x][z]
 	return c and c[c.top] or nil
+end
+E.inBox = function(cf, size)
+	local out = {}
+	for x = math.floor((cf.Position.X - size.X / 2) / CELL), math.ceil((cf.Position.X + size.X / 2) / CELL) do
+		for z = math.floor((cf.Position.Z + 9 - size.Z / 2) / CELL), math.ceil((cf.Position.Z + 9 + size.Z / 2) / CELL) do
+			local c = cells[x] and cells[x][z]
+			if c and c[c.top] and math.abs(c[c.top].CFrame.Position.Y - cf.Position.Y) < 4 then table.insert(out, c[c.top]) end
+		end
+	end
+	return out
 end
 -- круг столбиков: у каждого ломается верхний целый блок, как Mine:columns на сервере
 local function dig(s)
@@ -359,6 +379,7 @@ local function record()
 		if tr < 0.985 then
 			local cl = p.ClassName
 			local egg = cl == "Part" and p:FindFirstChildOfClass("SpecialMesh")
+			egg = egg and egg.MeshType.Name ~= "Brick" and egg
 			local mesh = cl == "MeshPart" and p:GetAttribute("Mesh")
 			local em = mesh and E.meshes[mesh]
 			if em and em.m.moved and next(em.m.moved) then
@@ -1470,7 +1491,7 @@ elseif WHAT == "boss" then
 	Cr.stop()
 elseif WHAT == "cine" then
 	-- Celestial Annihilation целиком, 10 секунд с камерой: python3 tools/film.py Tolm cine папка/имя
-	require("../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
+	require(HERO == "Hodrek" and "../seismic/film" or "../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
@@ -1602,6 +1623,8 @@ else
 		elseif EYE == "zoom" then e, a = V3.new(2.5, 10.2, 11), V3.new(0, 4.6, 0) -- обычная камера Roblox: 12.5 стада от головы
 		elseif EYE == "zoomdown" then e, a = V3.new(1.5, 16.2, 5.6), V3.new(0, 4.6, 0) -- она же, игрок смотрит в шахту
 		elseif EYE == "play" then e, a = V3.new(3.5, 8.5, 15) * k, V3.new(0.5, 3, -16) -- как видит игрок: за спиной, смотрит вдоль удара
+		elseif EYE == "top" then local z = -(tonumber(process.env.FAR) or 14); e, a = V3.new(0, 104, z + 62), V3.new(0, 0, z + 4) -- сверху на место удара: видно, как бежит волна
+		elseif EYE == "blast" then local z = -(tonumber(process.env.FAR) or 14); e, a = V3.new(74, 17, z + 30), V3.new(0, 5, z) -- сбоку на место удара
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		if process.env.FOLLOW and E.floorAt then
 			-- и, как у Roblox, подъезжает к голове, если упёрлась в стену ямы

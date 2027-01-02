@@ -539,7 +539,7 @@ return function(Rig, tools)
 		local w = Clip.smooth(0, 0.1, c.t) * (1 - Clip.smooth(Clip.info(c.name).length - 0.34, Clip.info(c.name).length, c.t)) * Clip.smooth(0, 1, c.fade)
 		-- ноги отдаём бегу. Прыгнул с удара на земле или приземлился в воздушном: ноги тоже живут сами
 		local air = self.airW or 0
-		local legs = math.max(self.walkW or 0, (c.name == "Air" or c.name == "SunAir") and 1 - air or air)
+		local legs = math.max(self.walkW or 0, Clip.air(c.name) and 1 - air or air)
 		c.legs = (c.legs or 0) + (legs - (c.legs or 0)) * math.min(1, dt * 12)
 		Clip.apply(c, self.frames, feet, self.scale, w, c.legs)
 		return c

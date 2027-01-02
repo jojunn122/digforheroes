@@ -13,6 +13,7 @@ T = [
     "toll server Neva", "toll fx Neva", "TOUCH=1 toll fx Neva", "NOMESH=1 toll fx Neva",
     "toll server Korrag", "toll fx Korrag", "TOUCH=1 toll fx Korrag", "NOMESH=1 toll fx Korrag",
     "reckon", "TOUCH=1 reckon", "NOMESH=1 reckon", "SKIN=1 reckon", "reckon live", "fury", "TOUCH=1 fury", "NOMESH=1 fury", "fury server", "evolve", "TOUCH=1 evolve",
+    "seismic fx", "TOUCH=1 seismic fx", "NOMESH=1 seismic fx", "seismic server",
     "quake fx", "TOUCH=1 quake fx", "quake server", "quake skin", "NOMESH=1 quake fx", "NOMESH=1 quake skin",
     "morrow fx", "TOUCH=1 morrow fx", "NOMESH=1 morrow fx", "morrow server", "morrow live",
     "colossus fx", "TOUCH=1 colossus fx", "NOMESH=1 colossus fx", "colossus server", "colossus live", "colossus arena", "TOUCH=1 colossus arena", "NOMESH=1 colossus arena",

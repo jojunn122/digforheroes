@@ -264,6 +264,8 @@ roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, cfs)
 	if E.skipRigs then return end
 	for i, p in parts do p.CFrame = cfs[i] end
 end)
+-- E.inBox(cf, размер): какие детали в коробке. Тест, которому это нужно, отвечает сам
+roblox.implementMethod("WorldRoot", "GetPartBoundsInBox", function(_, cf, size) return E.inBox and E.inBox(cf, size) or {} end)
 -- EditableMesh: хранит треугольники, чтобы их могли нарисовать film.luau и shot.luau, и ругается на неверные номера.
 -- E.noMesh (NOMESH=1): как в игре, где Mesh API выключен
 E.noMesh = require("@lune/process").env.NOMESH ~= nil

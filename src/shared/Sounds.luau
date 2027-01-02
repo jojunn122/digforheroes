@@ -71,6 +71,13 @@ Sounds.Own = {
 	sunSwing = nil, -- sun_swing.ogg
 	sunFly = nil, -- sun_fly.ogg, по кругу
 	sunBlast = nil, -- sun_blast.ogg
+	-- Seismic Devastation (Hodrek)
+	quakeCharge = nil, -- quake_charge.ogg: воздух сжимается вокруг кулака
+	quakePunch = nil, -- quake_punch.ogg: удар и раскол пространства
+	quakeFly = nil, -- quake_fly.ogg, по кругу
+	quakeBlast = nil, -- quake_blast.ogg
+	quakePulse = nil, -- quake_pulse.ogg: волна земли, три раза, каждая ниже
+	quakeRumble = nil, -- quake_rumble.ogg, по кругу: гул пластов
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
@@ -311,19 +318,22 @@ Sounds.Hero = {
 		calm = { s("wave", 0.45, 0.5, 3), s("breath", 0.4, 0.4, 2.4) },
 	},
 	Hodrek = { -- глухая земля, треск неба и большая вода. pl = бисенто воткнулась
-		-- Q: c1 = шар растёт на кулаке, s1 = удар, воздух треснул, g1 = шар сорвался, o1 = катится (по кругу), a1 = вырвал блоки (ниже с каждым), h1 = лопнул, r1 = второй толчок
+		-- Q: w1 = гул сжатия, k1 = дрожит воздух, s1 = удар, x1 = пространство раскололось, f1 = полёт (по кругу), b1 = взрыв, p1 = волна земли (каждая ниже), l1 = гул пластов (по кругу), t1 = падают камни
 		-- E: l2 = клинок режет воздух (по кругу), x2 = новый разрез (выше с каждым), q2 = чиркнул по земле, h2 = корона лопнула, r2 = встала каменная корона
 		-- R: g3 = сжимает кулаки, s3 = удар, l3 = гул земли (по кругу), b3 = толчок (ниже с каждым), h3 = последний, встала стена, f3 = стена рухнула
 		-- t4 и z4 остались от старой сцены, сейчас не звучат, c4 = удар в обе стороны, u4 = вода отошла, r4 = волны идут (по кругу), h4 = волны сошлись, i4 = вдох, n4 = выдох паром, d4 = ударная волна дошла до героя
-		w1 = { s("breath", 0.7, 0.5, 0.9), s("swoosh", 0.5, 0.35) },
+		-- Seismic Devastation. Тихо и низко, без резкого верха: громкий звук владельца разозлил (2027-01-01). Громкость растёт только к взрыву и третьей волне
+		w1 = { s("hum", 0.5, 0.42, 0.7), s("breath", 0.42, 0.24, 0.7) },
+		k1 = s("icecrack", 0.75, 0.08, 0.25),
+		s1 = { s("quake", 0.55, 0.5), s("bass", 0.42, 0.34), s("swoosh", 0.4, 0.22) },
+		x1 = { s("shards", 0.42, 0.24, 1.6), s("icecrack", 0.5, 0.26, 1.1), s("quake", 0.42, 0.3) },
+		f1 = { s("breath", 0.5, 0.26), s("hum", 0.75, 0.24) },
+		b1 = { s("quake", 0.34, 0.7), s("bass", 0.32, 0.42), s("rock", 0.4, 0.36, 2.4), s("shards", 0.34, 0.2, 1.8) },
+		p1 = { s("quake", 0.42, 0.55), s("dirt", 0.5, 0.3, 1.4), s("rock", 0.46, 0.24, 1.6) },
+		l1 = { s("hum", 0.38, 0.4), s("sand", 0.45, 0.16) },
+		t1 = s("rock", 0.8, 0.12, 0.6),
+		-- pl: бисенто воткнулось. Берут и другие скиллы
 		pl = { s("clang", 0.62, 0.7), s("quake", 0.95, 0.75), s("rock", 1.1, 0.35, 0.8) },
-		c1 = { s("hum", 1.4, 0.55, 0.6), s("icecrack", 1.7, 0.3, 0.5) },
-		s1 = { s("shards", 0.55, 0.9, 1.8), s("icecrack", 0.75, 0.8, 1), s("quake", 0.6, 0.8), s("bass", 0.55, 0.5) },
-		g1 = { s("swoosh", 0.4, 0.7), s("breath", 0.5, 0.6, 1.2), s("bass", 0.6, 0.6) },
-		o1 = { s("breath", 0.6, 0.55), s("hum", 0.8, 0.5) },
-		h1 = { s("quake", 0.42, 1), s("rock", 0.55, 1, 2.4), s("bass", 0.45, 0.8), s("shards", 0.7, 0.4, 1.2) },
-		a1 = { s("quake", 0.6, 0.85), s("rock", 0.75, 0.6, 1.4), s("bass", 0.52, 0.5) },
-		r1 = { s("quake", 0.5, 0.8), s("rock", 0.8, 0.6, 1.6), s("shards", 0.9, 0.35, 1) },
 		w2 = { s("swoosh", 0.55, 0.5), s("breath", 0.9, 0.5, 0.8) },
 		s2 = { s("sharp", 0.5, 0.6), s("breath", 0.55, 0.6, 1.4) },
 		l2 = { s("breath", 0.75, 0.5), s("hum", 0.7, 0.35) },
@@ -441,6 +451,16 @@ function Sounds.adopt()
 	local own, set = Sounds.Own, Sounds.Hero.Tolm
 	for key, d in { w1 = { "azureCharge", 0.8, "k1" }, s1 = { "azureSwing", 1 }, f1 = { "azureFly", 0.55 }, b1 = { "azureBlast", 1.1, "t1" },
 		w4 = { "sunCharge", 0.9, "k4" }, s4 = { "sunSwing", 1.1 }, f4 = { "sunFly", 0.6 }, b4 = { "sunBlast", 1.3, "t4" } } do
+		local id = own[d[1]]
+		if id then
+			set[key] = s(id, 1, d[2])
+			if d[3] then
+				set[d[3]] = nil
+			end
+		end
+	end
+	set = Sounds.Hero.Hodrek
+	for key, d in { w1 = { "quakeCharge", 0.8, "k1" }, s1 = { "quakePunch", 1, "x1" }, f1 = { "quakeFly", 0.55 }, b1 = { "quakeBlast", 1.1 }, p1 = { "quakePulse", 0.95 }, l1 = { "quakeRumble", 0.6 } } do
 		local id = own[d[1]]
 		if id then
 			set[key] = s(id, 1, d[2])
