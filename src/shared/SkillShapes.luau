@@ -10,7 +10,7 @@ S.Anim = { cannon = "rubber", stomp = "rubber", crescent = "gale", cross = "gale
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
 	needles = "tide", shoal = "tide", leaden = "tide", moonfall = "tide",
 	airbreak = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
-	toll = "toll", breath = "toll", answer = "toll", valley = "toll",
+	toll = "toll", breath = "toll", answer = "toll", celest = "toll",
 	rime = "rime", pillar = "rime", waltz = "rime", whiteout = "rime",
 	breaker = "ruin", sunder = "ruin", uproot = "ruin", warpath = "ruin", reckon = "rage" }
 -- бьют вокруг героя, целиться не нужно (на телефоне срабатывают с первого нажатия). Carnival Cyclone и Molten Crawl едут к прицелу, поэтому их тут нет
@@ -491,29 +491,19 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		local base = origin - Vector3.new(0, 2.5, 0)
 		table.insert(out, { a = base, r = radius, t = S.AnswerAt, m = 2 / 3, d = flat(target - origin), guard = true })
 		table.insert(out, { a = base, r = radius * 1.5, inner = radius * 0.6, t = S.AnswerAt + S.AnswerLag, m = 1 / 3, wave = true })
-	elseif kind == "valley" then
-		-- тонкая линия, тишина, потом земля раскрывается по ней от героя вдаль
+	elseif kind == "celest" then
+		-- Celestial Annihilation: шар энергии летит точно в прицел, по пути рвёт узкую дорогу, в конце один огромный взрыв
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
-		local far = math.clamp((target - origin).Magnitude * 1.3, 24, len or 44)
-		local n, big, last, push = 6, o.openM or 6, o.shutM or 4, o.pushM or 4
-		local sum = 1 + big + last + push
-		-- начинается перед героем, и он остаётся стоять на краю. Бьёт под себя: яма прямо под ним
-		local level = Vector3.new(d.X, 0, d.Z).Magnitude > 0.6
-		local near = level and math.min(radius + 6, far * 0.8) or math.min(radius + 1, far * 0.5)
-		table.insert(out, { a = origin, b = origin + d * far, r = 1.6, t = 0, m = 1 / sum, d = d, far = far, line = true })
+		local far = math.clamp((target - origin).Magnitude + 2, 10, len or 60)
+		local n, big, fly = 3, o.burstM or 9, S.sunFly(far)
+		local sum = n + big
 		for i = 1, n do
-			table.insert(out, { a = origin + d * (near + (far - near) * (i - 1) / n), b = origin + d * (near + (far - near) * i / n), r = radius, t = S.ValleyOpen + S.ValleyRun * 0.5, m = big / sum, d = d, far = far, open = i }) -- один удар на всю длину: волна по земле бежит только на экране
+			table.insert(out, { a = origin + d * far * (i - 1) / n, b = origin + d * far * i / n, r = radius, t = fly * i / n, m = 1 / sum, line = i, d = d, far = far })
 		end
-		-- разлом захлопнулся, и всё взрывается
-		local wide = radius * (o.shut or 1.35)
-		local top = origin + d * math.max(far * 0.72, level and wide + 5 or math.min(wide + 1.5, far))
-		-- взрыв сидит в земле, а не над ней: вырывает вглубь. top: где его видно
-		table.insert(out, { a = top - Vector3.new(0, level and wide * 0.42 or 0, 0), top = top, r = wide, t = S.ValleyShut, m = last / sum, d = d, far = far, shut = true })
-		-- добивает: вогнал меч в землю и вжал его. Толчок между ним и концом раскола, глубже прошлого: рвёт и то, что уцелело вокруг
-		local deep = radius * (o.push or 1.4)
-		local mid = level and origin:Lerp(top, 0.5) or top
-		table.insert(out, { a = mid - Vector3.new(0, deep * (level and 0.4 or 0.3), 0), top = mid, r = deep, t = S.ValleyPush, m = push / sum, d = d, far = far, push = true })
+		-- взрыв сидит чуть глубже точки удара: вырывает вглубь. top: где его видно
+		local top, wide = origin + d * far, o.boom or radius * 2.5
+		table.insert(out, { a = top - Vector3.new(0, math.abs(d.Y) < 0.6 and wide * 0.25 or 0, 0), top = top, r = wide, t = fly + 0.04, m = big / sum, boom = true, d = d, far = far })
 	elseif kind == "breaker" then
 		-- плечом вперёд: дорогу пробивает телом, в конце удар
 		local d = target - origin
@@ -616,17 +606,18 @@ end
 -- ДВИЖЕНИЕ ГЕРОЯ ВО ВРЕМЯ СКИЛЛА. Одни числа для сервера (не даёт ходить) и клиента (двигает героя)
 
 -- на сколько стадов от героя достаёт удар: дальше прицел не уходит
-S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, bubbles = true, toll = true, breath = true, valley = true, rime = true, breaker = true, sunder = true, uproot = true, warpath = true } -- летят и рубят по линии: дальность не режем
+S.Line = { cannon = true, crescent = true, lunge = true, harbor = true, airbreak = true, bubbles = true, toll = true, breath = true, celest = true, rime = true, breaker = true, sunder = true, uproot = true, warpath = true } -- летят и рубят по линии: дальность не режем
 function S.reach(sk)
 	return S.Line[sk.kind] and 1e3 or sk.len or Config.Reach
 end
 -- двигаться во время этих скиллов и есть их смысл: лужа ползёт, торнадо идёт за героем
 S.Walks = { crawl = true, maelstrom = true }
 -- начал в прыжке: висит в воздухе до самого удара (слово владельца, 2027-01-01)
-S.Hangs = { toll = true }
+-- число: с какой скоростью при этом опускается. Azure Slash висит, Celestial Annihilation медленно падает (владелец, 2027-01-02: «без длительного зависания»)
+S.Hangs = { toll = 1.2, celest = 7 }
 -- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
 local TAIL = { cannon = 0.55, stomp = 0.55, crescent = 0.45, cross = 0.65, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
-	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, valley = 0.6, rime = 0.45, pillar = 0.4, waltz = 0.45, whiteout = 0.6, breaker = 0.35, sunder = 0.45, uproot = 0.5, warpath = 0.6 }
+	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, celest = 0.5, rime = 0.45, pillar = 0.4, waltz = 0.45, whiteout = 0.6, breaker = 0.35, sunder = 0.45, uproot = 0.5, warpath = 0.6 }
 function S.busy(kind, shapes)
 	local w = S.delay(kind)
 	if kind == "seedling" then
@@ -685,7 +676,7 @@ end
 
 -- босс: сколько горит красная зона до удара и сколько из этого длится сам замах
 function S.bossDelay(kind)
-	return (kind == "valley" or kind == "whiteout" or kind == "warpath") and 2 or kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
+	return (kind == "celest" or kind == "whiteout" or kind == "warpath") and 2 or kind == "maelstrom" and 1.2 or kind == "tremor" and 2.2 or S.QuakeWind[kind] and S.QuakeWind[kind] + 0.35 or kind == "needles" and 1.4 or (kind == "moonfall" or kind == "leaden") and 1.3 or kind == "forge" and 2.2 or kind == "rain" and 1.2 or (kind == "wail" or kind == "harbor") and 1.5 or (kind == "cyclone" or kind == "suns") and 1.3 or 1.05
 end
 function S.bossWind(kind)
 	return S.QuakeWind[kind] or S.TollWind[kind] or S.RimeWind[kind] or S.RuinWind[kind] or kind == "needles" and 0.95 or kind == "shoal" and 0.45 or kind == "leaden" and S.LeadenWind or kind == "moonfall" and S.MoonWind or kind == "forge" and 1.7 or kind == "crawl" and 0.35 or (kind == "wail" or kind == "skyfall") and 1 or kind == "spikes" and 0.65 or kind == "harbor" and 0.95 or kind == "bonfire" and 0.4 or kind == "cyclone" and 0.55 or kind == "suns" and 0.75 or S.Anim[kind] and 0.6 or 0.3
@@ -695,18 +686,18 @@ end
 -- и только потом они ломаются: так удар совпадает с тем, что видно
 S.CutT = 0.14
 -- ВРЕМЯ СКИЛЛОВ TOLM. TollWind: замах, от нажатия. Остальное после замаха. У всех одна мысль: сначала тишина, потом звон
-S.TollWind = { toll = 0.8, breath = 0.74, answer = 0.62, valley = 1.32 }
-S.TollStomp = { toll = 0.5, breath = 0.5, answer = 0.36, valley = 0.62 } -- доля замаха, на которой он топнул (у valley доля от прыжка)
+S.TollWind = { toll = 0.8, breath = 0.74, answer = 0.62, celest = 1.25 }
+S.TollStomp = { toll = 0.5, breath = 0.5, answer = 0.36 } -- доля замаха, на которой он топнул
 S.TollSpeed = 165 -- летящий полумесяц Azure Slash, стадов в секунду. Замах 0.8 это выпуск в записи (AzureClip.Release)
 function S.tollFly(far)
 	return far / S.TollSpeed
 end
+S.SunSpeed = 220 -- летящий шар Celestial Annihilation
+function S.sunFly(far)
+	return far / S.SunSpeed
+end
 S.HushT = 0.42 -- Afterglow: рывок кончился, герой стоит, и только теперь линия звенит
 S.AnswerAt, S.AnswerLag = 0.75, 0.14 -- Still Blade: сколько он стоит в стойке до ответа, кольцо следом
-S.ValleyOpen, S.ValleyRun = 0.38, 0.28 -- Split Dusk: тишина после линии, за сколько земля раскрылась от героя до конца
-S.ValleyShut = 1.4 -- и когда столб пламени взорвался
-S.ValleyStab, S.ValleyPush = S.ValleyShut + 0.62, S.ValleyShut + 0.98 -- вогнал меч в землю, потом вжал его: второй толчок
-S.ValleyJump = 0.36 -- доля замаха, на которой он оттолкнулся от земли
 -- ВРЕМЯ СКИЛЛОВ NEVA (после замаха). У всех одно: заморозила, миг тишины, лёд лопнул
 S.RimeWind = { rime = 0.7, pillar = 0.72, waltz = 0.86, whiteout = 1.3 }
 S.RimeSpeed = 78 -- летящий заряд, студов в секунду

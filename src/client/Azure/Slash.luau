@@ -14,7 +14,8 @@ local function V(q)
 end
 
 -- ------------------------------------------------ замах: энергия копится на клинке. blade(t) даёт рукоять и три точки лезвия
-function VFX.charge(t, blade, chest, seed)
+function VFX.charge(t, blade, chest, seed, rel)
+	local REL = rel or REL
 	local k = smooth(0, 0.16, t) * (1 - smooth(REL + 0.1, 1.3, t))
 	if k < 0.02 then
 		return
@@ -63,7 +64,9 @@ end
 
 -- ------------------------------------------------ след взмаха: поверхность, которую прошло лезвие. Гаснет, как только разрез ушёл
 local T0 = 0.67
-function VFX.swing(t, blade)
+-- from и rel: когда начался взмах и когда выпуск, если это не Azure Slash
+function VFX.swing(t, blade, from, rel)
+	local T0, REL = from or T0, rel or REL
 	if t < T0 + 0.01 or t > REL + 0.14 then
 		return
 	end
@@ -84,7 +87,7 @@ function VFX.swing(t, blade)
 		local u = f - i
 		return (p[1] + (p[2] - p[1]) * s) * (1 - u) + (c[1] + (c[2] - c[1]) * s) * u
 	end
-	local birth = smooth(T0, 0.72, t) * fade
+	local birth = smooth(T0, T0 + 0.05, t) * fade
 	for i = 1, floor(130 * (0.5 + 0.5 * Paint.dense)) do
 		local s = 1 - rnd(i, 1) ^ 1.5
 		local long = 0.3 + 0.5 * rnd(i, 2)

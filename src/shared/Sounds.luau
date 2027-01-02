@@ -66,6 +66,11 @@ Sounds.Own = {
 	azureSwing = nil, -- azure_swing.ogg: удар и отрыв полумесяца
 	azureFly = nil, -- azure_fly.ogg: полёт, по кругу
 	azureBlast = nil, -- azure_blast.ogg: удар в конце
+	-- Celestial Annihilation
+	sunCharge = nil, -- sun_charge.ogg
+	sunSwing = nil, -- sun_swing.ogg
+	sunFly = nil, -- sun_fly.ogg, по кругу
+	sunBlast = nil, -- sun_blast.ogg
 }
 
 -- s(имя из Lib, высота (PlaybackSpeed), громкость, длина в секундах: потом плавно стихает)
@@ -349,8 +354,13 @@ Sounds.Hero = {
 		g3 = { s("thud", 0.5, 0.6), s("hum", 0.6, 0.35, 0.8) },
 		k3 = { s("clang", 1.4, 0.7), s("zap", 0.7, 0.3) },
 		h3 = { s("clang", 0.36, 1), s("quake", 0.6, 0.75), s("bass", 0.5, 0.6) },
-		w4 = { s("hum", 0.5, 0.55, 1.2), s("sand", 0.6, 0.45, 1.2) },
-		s4 = { s("sharp", 0.5, 0.7), s("clang", 1.1, 0.25) },
+		-- Celestial Annihilation: w4 заряд, k4 разряды, s4 выброс, f4 полёт по кругу, b4 взрыв, t4 остатки. Тоже тихо и низко
+		w4 = { s("hum", 0.5, 0.4, 1.1), s("breath", 0.45, 0.25, 1.1) },
+		k4 = s("zap2", 0.45, 0.1, 0.35),
+		s4 = { s("thunder", 0.7, 0.24, 0.8), s("swish", 0.36, 0.4), s("quake", 0.55, 0.4) },
+		f4 = { s("roar", 0.9, 0.2), s("hum", 0.9, 0.22) },
+		b4 = { s("thunder", 0.45, 0.42), s("quake", 0.38, 0.55), s("rock", 0.42, 0.35, 2.4), s("bass", 0.34, 0.3) },
+		t4 = s("zap2", 0.5, 0.08, 0.4),
 		h4 = { s("clang", 0.24, 1), s("quake", 0.42, 1), s("rock", 0.5, 0.9, 2.2), s("bass", 0.4, 0.8), s("sand", 0.5, 0.5, 2) },
 		summon = { s("clang", 0.4, 0.9), s("sand", 0.8, 0.4, 1.4) },
 	},
@@ -415,7 +425,8 @@ Sounds.Hero = {
 -- свой звук вписан: он играет вместо сборки, а мелкие разряды k1 и t1 уже внутри него
 function Sounds.adopt()
 	local own, set = Sounds.Own, Sounds.Hero.Tolm
-	for key, d in { w1 = { "azureCharge", 0.8, "k1" }, s1 = { "azureSwing", 1 }, f1 = { "azureFly", 0.55 }, b1 = { "azureBlast", 1.1, "t1" } } do
+	for key, d in { w1 = { "azureCharge", 0.8, "k1" }, s1 = { "azureSwing", 1 }, f1 = { "azureFly", 0.55 }, b1 = { "azureBlast", 1.1, "t1" },
+		w4 = { "sunCharge", 0.9, "k4" }, s4 = { "sunSwing", 1.1 }, f4 = { "sunFly", 0.6 }, b4 = { "sunBlast", 1.3, "t4" } } do
 		local id = own[d[1]]
 		if id then
 			set[key] = s(id, 1, d[2])

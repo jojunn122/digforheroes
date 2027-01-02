@@ -1,4 +1,4 @@
-"""Свои звуки Azure Slash (Tolm, Q): считаются с нуля, чужих записей внутри нет.
+"""Свои звуки Azure Slash (Tolm, Q) и Celestial Annihilation (Tolm, F, файлы sun_*: то же, но ниже, длиннее и тяжелее): считаются с нуля, чужих записей внутри нет.
 
 python3 tools/sound_azure.py [папка]   (нужны numpy, scipy и ffmpeg, по умолчанию пишет в assets/sounds)
 
@@ -154,16 +154,22 @@ def blast():
 
 
 # до какой частоты звук яркий и насколько громкий в среднем
+# во сколько раз ниже и длиннее звучит F
+SUN = {"charge": 0.68, "swing": 0.72, "fly": 0.66, "blast": 0.6}
 LOUD = {"charge": (2500, 0.07), "swing": (3000, 0.105), "fly": (2300, 0.05), "blast": (2700, 0.11)}
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "assets", "sounds")
     os.makedirs(out, exist_ok=True)
-    for f in charge, swing, fly, blast:
-        x = ends(soft(f(), *LOUD[f.__name__]), 0.004, 0.03) if f is not fly else soft(f(), *LOUD["fly"])
+    for f, sun in [(f, s) for s in (False, True) for f in (charge, swing, fly, blast)]:
+        x = f()
+        if sun:
+            x = np.interp(np.arange(0, len(x) - 1, SUN[f.__name__]), np.arange(len(x)), x)
+        x = soft(x, *LOUD[f.__name__])
+        x = x if f is fly else ends(x, 0.004, 0.03)
         with tempfile.TemporaryDirectory() as d:
             wav = os.path.join(d, "a.wav")
             wavfile.write(wav, R, (x * 32767).astype(np.int16))
-            path = os.path.join(out, "azure_" + f.__name__ + ".ogg")
+            path = os.path.join(out, ("sun_" if sun else "azure_") + f.__name__ + ".ogg")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-c:a", "libvorbis", "-q:a", "6", path], check=True)
         print(path, "%.2f c" % (len(x) / R), "peak %.2f rms %.2f" % (np.abs(x).max(), np.sqrt((x ** 2).mean())))

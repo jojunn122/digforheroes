@@ -1429,6 +1429,9 @@ elseif WHAT == "boss" then
 	end)
 	print("LEFT", Fx.Forms.busy())
 	Cr.stop()
+elseif WHAT == "cine" then
+	-- Celestial Annihilation целиком, 10 секунд с камерой: python3 tools/film.py Tolm cine папка/имя
+	require("../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
@@ -1489,6 +1492,7 @@ else
 		end
 		local h = math.max(0, airH); rig.inAir = h > 0; return base.Y + h end
 	if AIR then for q = -20, 0 do feet = CF.new(base.X, flight(q / 60), base.Z) * feet.Rotation; tick(1 / 60) end end
+	if hero.skills[1].kind == "toll" then Fx.Toll.warm(); for _ = 1, 40 do tick(1 / 60) end end -- в игре сетки собраны заранее
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()

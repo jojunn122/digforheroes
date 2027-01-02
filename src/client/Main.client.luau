@@ -376,7 +376,7 @@ local function skill(i, screen)
 		-- встал сразу по нажатию. Точное время придёт вместе с фигурами удара (on.fx)
 		Dash.hold(Shapes.delay(sk.kind) + 0.3, root, target)
 		if Shapes.Hangs[sk.kind] and rigs[player] and rigs[player].rig.inAir then
-			Dash.hover(Shapes.delay(sk.kind) + 0.3) -- точное время придёт с on.fx
+			Dash.hover(Shapes.delay(sk.kind) + 0.3, Shapes.Hangs[sk.kind]) -- точное время придёт с on.fx
 		end
 	end
 	if sk.kind == "crawl" then
