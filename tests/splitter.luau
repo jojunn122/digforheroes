@@ -1,6 +1,6 @@
 -- World Splitter (Hodrek, E). Две части, можно одновременно (fx ещё с TOUCH=1 и NOMESH=1):
 -- lune run tests/splitter.luau fx      обе руки на древке, сфера едет за клинком, лезвие касается земли, один удар, трещина бежит, плиты падают по цепочке, слева встают, справа оседают, всё убрано
--- lune run tests/splitter.luau server  удар, пять кусков трещины, четыре обвала в свои секунды, герой свободен, рядом с ним и сзади земля цела
+-- lune run tests/splitter.luau server  удар, разлом ряд за рядом, яма настоящая (пять слоёв), внизу есть пол, герой свободен, рядом с ним и сзади земля цела
 local process = require("@lune/process")
 local E = require("./env"); local MODE = process.args[1] or "fx"
 E.skipRigs = MODE == "server"; E.seed = 3
@@ -165,11 +165,41 @@ if MODE == "fx" then
 	check("camera and colour back", Fx.Cine.idle() and cam.FieldOfView == FOV)
 	check(string.format("the quake shakes the camera: %.2f studs", jolt), jolt > 0.4 and jolt < 2.8)
 	check("the bisento is back in the hand", rig.bisMode == "hold" and (rig.frames.bis.Position - rig.frames.gripR).Magnitude < 2.5 * rig.scale)
-	-- земля уже изрыта: идут настоящие блоки
-	cast(1 / 30)
-	check("broken ground: nothing left (" .. shown() - idle .. ")", shown() <= idle)
-	cast(1 / 30, nil, base + V3.new(0, -20, -2))
-	check("straight down: nothing left", shown() <= idle)
+	-- ДЕЛЯНКА: разлом настоящий. Блоки, которые сломал сервер, падают в яму, края возвращаются, обратно ничего не зарастает
+	local plot = E.req(S.Balance).mining(sk)
+	local function rift(step, to, near)
+		for _, col in blocks do for y = 1, 3 do col[y]:Destroy() end end
+		lay()
+		local o = base + V3.new(0, 3, 0)
+		local shapes = Shapes.make("splitter", plot.radius, o, to, E.Random.new(3), plot.len, plot)
+		local stand, ahead = Shapes.stand("splitter", o, shapes)
+		local gone, air, peak, t0, done = 0, 0, 0, E.now, {}
+		Fx.blade(rig, "splitter", shapes, wind, "Hodrek", "w2", true)
+		E.task.delay(wind, Fx.burst, shapes, {}, "splitter", "Hodrek", "s2", true)
+		while E.now - t0 < wind + Shapes.Chasm.calm + 2.6 do
+			tick(step)
+			for i, s in shapes do if not done[i] and E.now - t0 > wind + s.t + 0.06 then
+				done[i] = true
+				local list = {}
+				for _, col in blocks do for y = 1, 3 do local b = col[y]
+					if b.Parent and s.chasm and Shapes.hits({ s }, b.CFrame.Position, 1, false) and not Shapes.spared(stand, ahead, b.CFrame.Position) then table.insert(list, { b.CFrame.Position, b.Color }); b:Destroy() end
+				end end
+				gone += #list
+				if list[1] then Fx.Crumble.burst(list, base, #list, function() return E.env.Enum.Material.Slate end) end
+			end end
+			air, peak = math.max(air, (Fx.Splitter.count())), math.max(peak, shown())
+			if near then near(E.now - t0) end
+		end
+		local shut = 0
+		for _, col in blocks do for y = 1, 3 do if col[y].Parent and col[y].LocalTransparencyModifier ~= 0 then shut += 1 end end end
+		local a, b = Fx.Splitter.count()
+		return gone, air, peak, shut, a + b
+	end
+	for _, way in { { "forward", V3.new(0, 1003, -60) }, { "aslant", V3.new(30, 1003, -40) }, { "straight down", V3.new(0, 980, -2) } } do
+		local gone, air, peak, shut, left = rift(1 / 30, way[2])
+		check(string.format("plot, %s: %d blocks gone, %d fall at once, %d parts, %d hidden", way[1], gone, air, peak, shut), gone > 50 and air > 10 and peak <= LIMIT and shut == 0)
+		check("plot, " .. way[1] .. ": nothing left (" .. shown() - idle .. ", " .. left .. ")", shown() <= idle and left == 0 and Fx.Drop.count() == 0)
+	end
 	-- цельный пол арены
 	for _, col in blocks do for y = 1, 3 do col[y]:Destroy() end end
 	slab = E.env.Instance.new("Part"); slab.Size, slab.CFrame = V3.new(400, 2, 400), CF.new(0, 999, 0); slab.LocalTransparencyModifier = 0; slab.Parent = game.Workspace
@@ -205,21 +235,47 @@ else
 	run(Sh.delay("splitter") + Sh.Split.free - 0.5 + 0.17)
 	check("free while the ground still breaks", hum.WalkSpeed == B.WalkSpeed)
 	run(3)
-	check("strike, five parts of the crack, four collapses (" .. #log .. ")", #log == 10)
-	local hit, crack, fall = 0, {}, {}
-	for _, e in log do if e.s.strike then hit += 1 elseif e.s.crack then table.insert(crack, e.t) else table.insert(fall, e.t) end end
-	check("one strike", hit == 1 and log[1].s.strike)
-	check(string.format("strike %.2f s after the button, the crack runs, the collapse follows", log[1].t - t0), math.abs(log[1].t - t0 - 1) < 0.15 and crack[5] > crack[1] + 0.4 and fall[1] > crack[1] + 0.2 and fall[4] > fall[1] + 0.3)
+	local N, C = E.req(S.Config).Grid, E.req(S.Config).Cell
+	local rows = #log - 1
+	check("one strike, then the rift opens row by row (" .. rows .. " rows)", log[1].s.strike and rows >= 6 and log[2].s.chasm and log[#log].s.chasm)
+	check(string.format("strike %.2f s after the button, rows from %.2f to %.2f", log[1].t - t0, log[2].t - t0, log[#log].t - t0), math.abs(log[1].t - t0 - 1) < 0.15 and log[2].t > log[1].t + 0.3 and log[#log].t > log[2].t + 0.3)
 	check("the ground beside and behind him is whole", log[1].stand ~= nil and log[1].ahead ~= nil)
 	local x, y, z = mine:cellAt(home.Position - V3.new(0, 7, 0))
 	check("the block under his feet is whole", mine.cells[Mine.key(x, y, z)] ~= false)
-	run(14)
+	-- ЯМА НАСТОЯЩАЯ: середина вынута на пять слоёв, порода любой крепости, ничего не висит
+	local function pit()
+		local gone, deep, wide = 0, 99, 0
+		for cz = 1, 5 do
+			local d = 0
+			while mine.cells[Mine.key(4, d, cz)] == false do d += 1 end
+			local c = mine.cells[Mine.key(4, d, cz)]
+			if not (c and c.kind ~= "rock") then deep = math.min(deep, d) end
+			local w = 0
+			for cx = 0, N - 1 do if mine.cells[Mine.key(cx, 0, cz)] == false then w += 1 end end
+			wide = math.max(wide, w)
+		end
+		for _, c in mine.cells do if c == false then gone += 1 end end
+		return gone, deep, wide
+	end
+	local gone, deep, wide = pit()
+	check(string.format("a real rift: %d blocks gone, %d layers deep, %d wide", gone, deep, wide), gone > 80 and deep >= 5 and wide >= 4 and wide <= 6)
+	local floor = mine:floorAt(mine:pos(4, 0, 3))
+	check(string.format("he can jump in: the floor is %.0f studs below", spot.Y - floor.Y), spot.Y - floor.Y >= 29)
+	local part = mine.cells[Mine.key(4, 5, 3)]
+	check("the floor is a solid part", part and part.part ~= nil)
+	local cd = B.mining(E.req(S.Heroes).ById.Hodrek.skills[2]).cd
+	log = {}
+	run(1)
+	C2S:FireServer("skill", 2, spot + V3.new(0, 0, -20))
+	run(2)
+	check("recharge on the plot is " .. cd .. " s", #log == 0)
+	run(cd)
 	log = {}
 	root.CFrame = home
 	run(0.3)
 	C2S:FireServer("skill", 2, home.Position - V3.new(0, 20, 0))
 	run(4)
-	check("straight down: digs under himself", #log == 10 and log[1].stand == nil and log[10].s.b.Y < home.Position.Y - 20)
+	check("straight down: digs under himself", #log >= 4 and log[1].stand == nil and mine.cells[Mine.key(x, y, z)] == false and mine.cells[Mine.key(x, 3, z)] == false)
 end
 print(bad == 0 and "ALL OK" or bad .. " BAD")
 process.exit(bad == 0 and 0 or 1)

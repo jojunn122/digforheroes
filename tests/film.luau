@@ -349,6 +349,7 @@ local function record()
 	local cast = ws:FindFirstChild("QuakeStage") and ws.QuakeStage:FindFirstChild("Caster")
 	if cast then E.pullBody(cast) end
 	if ws:FindFirstChild("QuakeStage") then table.insert(roots, ws.QuakeStage) end -- ульта Hodrek: модели её волн лежат в Roblox, здесь видно только героя, сферы, молнии и плиты коробками
+	if WHAT == "pit" then table.insert(roots, ws.Plots) end
 	if WHAT == "gate" or WHAT == "break" then table.insert(roots, ws.Gates) end
 	if WHAT == "break" then table.insert(roots, ws.Plots) end
 	if WHAT == "mine" then table.insert(roots, ws.Ores) end
@@ -886,6 +887,81 @@ elseif WHAT == "break" then
 		cam.CFrame = CF.lookAt(at + V3.new(9, 27, 25), at + V3.new(0, -5, 0))
 		Fx.Gates.step(1 / 60, at)
 	end)
+elseif WHAT == "pit" then
+	-- World Splitter на настоящей делянке с настоящей шахтой сервера: python3 tools/film.py Hodrek pit имя. EYE=play|side|top|in, DUG=2: сколько раз уже бил, AIMY=-30: целит вниз, TURN=градусы, потом он прыгает в разлом
+	local Mine, B = E.req(game.ServerScriptService.Server.Mine), E.req(S.Balance)
+	for _, c in ground:GetChildren() do c:Destroy() end
+	if not ws:FindFirstChild("Plots") then local f = E.env.Instance.new("Folder"); f.Name = "Plots"; f.Parent = ws end
+	local wn = tonumber(process.env.WORLD or 1)
+	local m = Mine.new(E.player, 8, { gateInfo = function() return 5, false end })
+	m:setWorld(wn)
+	for y = -3, 90 do table.insert(m.gateYs, y) end
+	local W = E.req(S.Worlds)
+	-- первый целый блок под точкой
+	local function under(o)
+		local x, _, z = m:cellAt(o)
+		for y = math.max(0, math.ceil((m.org.Y - o.Y) / CELL - 0.01)), 60 do
+			local c = m.cells[Mine.key(x, y, z)]
+			if x < 0 or z < 0 or x > 8 or z > 8 then return m.org.Y, nil end
+			if c and c.open then return m.org.Y - y * CELL, c.part end
+		end
+		return m.org.Y - 400, nil
+	end
+	E.floorAt, E.groundPart = function(o) return (under(o)) end, function(o) local _, p = under(o); return p end
+	local turn = CF.Angles(0, math.rad(tonumber(process.env.TURN or 0)), 0)
+	local way = turn:VectorToWorldSpace(V3.new(0, 0, -1))
+	local sk, hp = B.mining(hero.skills[2]), nil
+	local function cast(at)
+		local o = at + V3.new(0, 3, 0)
+		local sh = Shapes.make("splitter", sk.radius, o, process.env.AIMY and o + V3.new(0, tonumber(process.env.AIMY), 0) + way * 2 or o + way * 40, E.Random.new(2), sk.len, sk)
+		return m:fit(sh), Shapes.stand("splitter", o, sh)
+	end
+	local p0 = m:pos(4, 0, 4) + V3.new(0, 3, 0) - way * 20
+	for _ = 1, tonumber(process.env.DUG or 0) do
+		local sh, stand, ahead = cast(p0)
+		for _, one in Shapes.strikes(sh) do m:damageShapes(one.shapes, 0, {}, nil, stand, ahead) end
+		p0 += way * 12; p0 = V3.new(p0.X, under(p0 + V3.new(0, 1, 0)), p0.Z)
+	end
+	feet = CF.lookAt(p0, p0 + way)
+	for _ = 1, 30 do tick(1 / 60) end
+	local wind = Shapes.delay("splitter")
+	local sh, stand, ahead = cast(p0)
+	Fx.blade(rig, "splitter", sh, wind, HERO, "w2", true)
+	E.task.delay(wind, Fx.burst, sh, Heroes.Elements[hero.element], "splitter", HERO, "s2", true)
+	local all = 0
+	local LAG = tonumber(process.env.LAG or 0.05) -- сервер узнал и ответил позже
+	for _, one in Shapes.strikes(sh) do E.task.delay(wind + one.t + LAG, function()
+		local out = {}
+		m:damageShapes(one.shapes, 1, out, nil, stand, ahead)
+		all += #out
+		local l = {}
+		for _, b in out do table.insert(l, { b.pos, b.color }) end
+		if l[1] then Fx.Crumble.burst(l, p0, #l, function(q) return W.layerAt(wn, math.max(0, math.floor((m.org.Y - q.Y) / CELL))).mat end) end
+	end) end
+	local vel, pos = 0, p0
+	local back = V3.new(-way.Z, 0, way.X)
+	local top0 = m:pos(4, 0, 4) + V3.new(0, 3, 0)
+	run(T0 or 0, T1 or 5.5, function(t)
+		if t > 3 then -- побежал и прыгнул
+			local nx = pos + way * (t < 4.3 and 18 / 60 or 0)
+			local x, y1, z = m:cellAt(nx + way * 2 + V3.new(0, 1, 0))
+			if y1 < 0 or m.cells[Mine.key(x, y1, z)] == false then pos = nx end -- упёрся в стену
+			local y = under(V3.new(pos.X, pos.Y + 1, pos.Z))
+			if vel == 0 and t < 3.05 then vel = 40 end
+			vel -= 120 / 60
+			local ny = pos.Y + vel / 60
+			if ny < y then ny, vel = y, 0 end
+			pos = V3.new(pos.X, ny, pos.Z)
+			rig.inAir = ny > y + 0.3
+			feet = CF.lookAt(pos, pos + way)
+		end
+		local head = pos + V3.new(0, 5, 0)
+		if EYE == "side" then cam.CFrame = CF.lookAt(top0 + back * 52 + V3.new(0, 42, 0) - way * 14, top0 + V3.new(0, -8, 0))
+		elseif EYE == "top" then cam.CFrame = CF.lookAt(top0 + V3.new(0, 75, 0) - way * 22, top0)
+		elseif EYE == "in" then cam.CFrame = CF.lookAt(head - way * 9 + V3.new(0, 19, 0) + back * 3, head + way * 9 - V3.new(0, 9, 0))
+		else cam.CFrame = CF.lookAt(head - way * 17 + V3.new(0, 9, 0) + back * 3, head + way * 16 - V3.new(0, 5, 0)) end
+	end)
+	print("BLOCKS", all, "fell", math.floor(p0.Y - pos.Y), "left", Fx.Splitter.count())
 elseif WHAT == "mine" then
 	-- настоящая шахта: колодец, руды в стенах строит client/Ores, как в игре. WORLDS=3: какой мир, DEEP=20: глубина, ORE=0.055: доля руды (в игре Balance.OreChance)
 	local W = E.req(S.Worlds)

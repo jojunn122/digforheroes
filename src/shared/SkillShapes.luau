@@ -479,6 +479,9 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		-- World Splitter: бисенто в землю, от него бежит трещина, за ней обваливается широкая полоса. Вперёд трещина идёт по полу, прямо вниз уходит вглубь
 		local d = target - origin
 		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		if o.hole then
+			return S.chasm(out, origin, d, o)
+		end
 		local down = d.Y < -0.6
 		d = down and d or flat(d)
 		local wide = o.wide or 14
@@ -947,6 +950,38 @@ S.Seis = {
 -- WORLD SPLITTER. Замах 1 с (QuakeWind), дальше от удара: speed бежит трещина, len докуда, reach где от героя клинок входит в землю, fall через сколько после трещины обваливается полоса,
 -- free герой свободен, calm земля возвращается (только вид)
 S.Split = { speed = 280, len = 220, reach = 9.5, fall = 0.45, free = 0.65, calm = 4.4 }
+-- ОН ЖЕ НА ДЕЛЯНКЕ: настоящий разлом в блоках, в него можно прыгнуть (владелец, 2027-01-02: «чтобы он реально ломал столько»). Ряд за рядом, по блоку в ряду, и каждый ряд сервер выламывает целиком.
+-- speed: трещина бежит медленнее, её видно. fall: ряд стоит надломленный столько секунд после трещины, потом рушится. calm: края успокоились
+S.Chasm = { speed = 85, fall = 0.42, calm = 2.9 }
+-- o.hole (rift в Balance): r половина ширины сверху, foot во сколько раз уже у дна, deep глубина от ног, high на сколько выше ног он режет стену впереди, far длина вперёд, len длина, когда бьёт себе под ноги
+-- ax: куда идёт разлом по полу. d остаётся настоящим: по нему видно, стоит ли герой на целом
+function S.chasm(out, origin, d, o)
+	local H, ax = o.hole, flat(d)
+	local down = d.Y < -0.8 -- тот же порог, что в S.stand
+	local base = origin - Vector3.new(0, 3, 0)
+	local from, L = down and -H.len / 2 or 3, down and H.len or H.far
+	local n, hit, big = math.ceil(L / S.Cell), o.hitM or 3, o.fallM or 6
+	table.insert(out, { a = base + ax * (down and 0 or S.Split.reach), r = o.punch or 7, t = 0, m = hit / (hit + big), strike = true, d = d, ax = ax, far = L })
+	for i = 1, n do
+		local s = from + (i - 0.5) * S.Cell
+		-- у ног и у дальнего конца мельче: спуск ступенями
+		local step = math.min(i - 1, down and n - i or 9)
+		table.insert(out, { a = base + ax * (s - S.Cell / 2), b = base + ax * (s + S.Cell / 2), r = H.r, foot = H.foot, deep = H.deep - S.Cell * math.max(0, 2 - step), high = H.high,
+			t = math.abs(s) / S.Chasm.speed + S.Chasm.fall, m = big / (hit + big) / n, chasm = i, d = d, ax = ax })
+	end
+	return out
+end
+-- середина блока внутри этого ряда разлома. Края рваные, но у сервера и у игрока одинаковые: неровность считается из места
+function S.inChasm(p, sh)
+	local v = p - sh.a
+	local s, low = v:Dot(sh.ax), -v.Y
+	if s < 0 or s >= (sh.b - sh.a).Magnitude or low > sh.deep or low < -sh.high then
+		return false
+	end
+	local q = math.sin(math.floor(p.X + 0.5) * 12.99 + math.floor(p.Z + 0.5) * 78.23) * 43758.5
+	local side = math.abs(v.X * sh.ax.Z - v.Z * sh.ax.X)
+	return side <= sh.r * (1 - (1 - sh.foot) * math.clamp(low / sh.deep, 0, 1)) + (q - math.floor(q) - 0.5) * 3.5
+end
 -- MAELSTROM CROWN: крутит бисенто над головой, вокруг растёт торнадо и бьёт ровно, раз в MaelGap секунд. MaelUp: первый удар, MaelLast: от последнего ровного удара до большого
 S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.32, 0.6
 S.MaelTurns = 11 -- сколько полных оборотов делает бисенто
@@ -1203,6 +1238,12 @@ end
 -- pad: запас на размер цели
 function S.hits(shapes, p, pad, is2d)
 	for _, sh in shapes do
+		if sh.chasm then
+			if S.inChasm(p, sh) then
+				return true
+			end
+			continue
+		end
 		if sh.box and not is2d then
 			if inBox(p, sh) then
 				return true
@@ -1248,6 +1289,9 @@ function S.bounds(shapes)
 		for _, p in { sh.a, sh.b or sh.a } do
 			lo = lo:Min(p - r)
 			hi = hi:Max(p + r)
+			if sh.chasm then
+				lo, hi = lo:Min(p - Vector3.new(0, sh.deep, 0)), hi:Max(p + Vector3.new(0, sh.high, 0))
+			end
 		end
 	end
 	return lo, hi

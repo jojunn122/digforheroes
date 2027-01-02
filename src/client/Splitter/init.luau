@@ -1,7 +1,7 @@
 -- WORLD SPLITTER (Hodrek, E), по заданию владельца 2027-01-02 (notes/briefs/world_splitter.md).
 -- Перехватил бисенто двумя руками, сжал вокруг клинка прозрачную сферу, занёс над головой и один раз ударил в землю. Воздух лопнул, как стекло, от клинка побежала трещина,
 -- за ней плиты по обе стороны теряют опору и падают, левый край встаёт, правый оседает, остаётся глубокий каньон. Снарядов, куполов и повторных взрывов нет: всё от одного удара.
--- Кто что делает: Config числа вида, Crack бегущая трещина, Plates плиты, Canyon стены и глубина. Сфера, разбитый воздух, тряска и уборка общие с Seismic.
+-- Кто что делает: Config числа вида, Crack бегущая трещина, Plates плиты, Canyon стены и глубина, Pit делянка: там разлом настоящий. Сфера, разбитый воздух, тряска и уборка общие с Seismic.
 -- Тело и бисенто: shared/SplitterClipData (Blender, папка splitter). Когда и куда бьёт: SkillShapes (splitter), то же время у сервера.
 return function(Fx, kit, lib, Swell)
 	local Splitter = {}
@@ -46,7 +46,9 @@ return function(Fx, kit, lib, Swell)
 	local Crack = require(script.Crack)(Fx, Config, env)
 	local Plates = require(script.Plates)(Fx, Config, env)
 	local Canyon = require(script.Canyon)(Fx, Config, env)
+	local Pit = require(script.Pit)(Fx, Config, env)
 	Splitter.Config, Splitter.Plates = Config, Plates
+	Splitter.swallow, Splitter.step, Splitter.count = Pit.swallow, Pit.step, Pit.count
 
 	local function quality(tune)
 		if tune.quality then
@@ -96,7 +98,9 @@ return function(Fx, kit, lib, Swell)
 		local own = lib.ground(c.feet + V(0, 1, 0))
 		local _, under = nil, kit.cast(own + V(0, 2, 0), V(0, -6, 0))
 		c.z = tune.z or under and under.Instance and under.Instance:IsA("BasePart") and Plates.cell(under.Instance) and Config.Mine or 1
-		stock(quality(tune), c.z)
+		if not shapes[1].ax then
+			stock(quality(tune), c.z)
+		end
 		if focus then
 			Cine.night(tune.night or Config.Night, wind + (tune.dark or 2.8), Config.DEEP)
 			Cine.hold(-7, wind - 0.04)
@@ -253,7 +257,7 @@ return function(Fx, kit, lib, Swell)
 				Cine.hold(tune.hold or 12, 2.2)
 			end
 			if not tune.quality then -- камера отходит назад и вверх: каньон видно целиком, крутит её по-прежнему игрок
-				Cine.pull(8 * k, 3.4, 0)
+				Cine.pull((s.ax and 4.5 or 8) * k, 3.4, 0)
 			end
 			Shake.play("strike")
 			if not tune.quality then
@@ -264,6 +268,25 @@ return function(Fx, kit, lib, Swell)
 			end
 		else
 			Shake.play("strike", 0.8 * near)
+		end
+
+		-- ДЕЛЯНКА: настоящий разлом
+		if s.ax then
+			Pit.run({ shapes = shapes, rig = rig, near = near, q = q, sound = function(...)
+				Fx.heroSound(heroId, ...)
+			end, shake = function(name, power)
+				Shake.play(name, power * near)
+			end })
+			local roar = Fx.heroLoop(heroId, "l2", g)
+			Shake.play("run", near)
+			when(S.Chasm.fall, function()
+				Shake.play("tectonic", near)
+				Fx.heroSound(heroId, "r2", g)
+			end)
+			when(S.Chasm.calm - 0.8, function()
+				Fx.fadeLoop(roar, 1.2)
+			end)
+			return
 		end
 
 		-- ЗЕМЛЯ

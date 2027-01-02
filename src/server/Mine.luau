@@ -113,6 +113,25 @@ function Mine:walk(a, b)
 	return a + u * go
 end
 
+-- разлом World Splitter: ряды, которые целиком за краем делянки, не нужны
+function Mine:fit(shapes)
+	local out = {}
+	for _, sh in shapes do
+		local keep = not sh.chasm
+		if not keep then
+			local mid, side = (sh.a + sh.b) / 2, Vector3.new(-sh.ax.Z, 0, sh.ax.X)
+			for k = -2, 2 do
+				local x, _, z = self:cellAt(mid + side * sh.r * k / 2)
+				keep = keep or x >= 0 and z >= 0 and x < N and z < N
+			end
+		end
+		if keep then
+			table.insert(out, sh)
+		end
+	end
+	return out
+end
+
 -- КРУГ СТОЛБИКОВ шириной n блоков вокруг точки a (Leaden Sky): у каждого верхний целый блок, стены выше точки не считаем.
 -- Блок сломался, и следующий удар достаёт уже до того, что был под ним
 function Mine:columns(a, n)
@@ -571,7 +590,8 @@ function Mine:damageShapes(shapes, dmg, out, tally, stand, ahead)
 	end)
 	for _, v in list do
 		local c = self:get(v[1], v[2], v[3])
-		local d = c and SkillShapes.capped(tally, c.k, dmg) or 0
+		-- разлом World Splitter выламывает породу целиком, какой бы крепкой она ни была
+		local d = c and (shapes[1].chasm and c.kind == "rock" and c.hp or SkillShapes.capped(tally, c.k, dmg)) or 0
 		if d > 0 then
 			self:damage(c, d, out)
 		end

@@ -370,7 +370,7 @@ local function skill(i, screen)
 	Aim.drop()
 	local target = skillTarget(root, sk, screen)
 	local mine = state.heroes[state.equipped]
-	local cd = player:GetAttribute("NoCooldown") and 0.2 or hero.skills[i].cd * (state.passes.Skills and 0.7 or 1) * Balance.recharge(mine and mine.l or 1) * (not sk.awake and os.clock() < furyTill and Balance.Fury.cd or 1)
+	local cd = player:GetAttribute("NoCooldown") and 0.2 or (dungeon and sk or Balance.mining(sk)).cd * (state.passes.Skills and 0.7 or 1) * Balance.recharge(mine and mine.l or 1) * (not sk.awake and os.clock() < furyTill and Balance.Fury.cd or 1)
 	cds[i], cdLen[i] = os.clock() + cd, cd
 	if rigs[player] and not Anim[hero.skills[i].kind] then
 		rigs[player].rig:castSkill()

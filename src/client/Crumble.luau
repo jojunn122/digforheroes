@@ -39,8 +39,18 @@ return function(Fx, part)
 		end
 	end
 
+	-- блок разбился о дно
+	function Crumble.shatter(pos, color, mat, n, dust)
+		split({ pos = pos, color = color, mat = mat, n = n, dust = dust }, V(rng:NextNumber(-1, 1), 0.2, rng:NextNumber(-1, 1)))
+	end
 	-- list: { место, цвет, руда, сколько } от сервера. from: где игрок, волна бежит от ближнего к нему блока, total: сколько блоков сломано на самом деле, mat(pos): материал слоя
 	function Crumble.burst(list, from, total, mat)
+		if Fx.Splitter then
+			list = Fx.Splitter.swallow(list, mat) -- блоки из разлома Hodrek падают в него целыми
+			if #list == 0 then
+				return
+			end
+		end
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local few = #list <= 3
 		local start, far = list[1][1], math.huge
