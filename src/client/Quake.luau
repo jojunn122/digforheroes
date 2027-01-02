@@ -1,5 +1,5 @@
 -- СКИЛЛЫ HODREK: раздача по своим файлам.
--- seismic: папка Seismic (кулак, сфера, взрыв, три волны земли), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой),
+-- seismic: папка Seismic (кулак, сфера, взрыв, три волны земли), splitter: папка Splitter (бисенто в землю, трещина, плиты, каньон), maelstrom: Twister.luau (торнадо от бисенто, сейчас ни у кого), tremor: Deep.luau (три удара ногой),
 -- tsunami: Leviathan.luau (ульта, две волны с двух сторон), её катсцена в QuakeScene. Землю всем двигает Swell.luau, трещины в Rift.luau.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)
@@ -19,11 +19,13 @@ return function(Fx, part, lib)
 	Fx.Rift = Rift -- разбитый воздух нужен и появлению Hodrek (IntroActs)
 	local MODS = {
 		seismic = require(script.Parent.Seismic)(Fx, kit, lib, Swell),
+		splitter = require(script.Parent.Splitter)(Fx, kit, lib, Swell),
 		maelstrom = require(script.Parent.Twister)(Fx, kit, lib, Swell, Rift),
 		tremor = require(script.Parent.Deep)(Fx, kit, lib, Swell, Rift),
 		tsunami = require(script.Parent.Leviathan)(Fx, kit, lib, Swell, Rift, fist),
 	}
 	Fx.Seismic = MODS.seismic
+	Fx.Splitter = MODS.splitter
 	Quake.lev = MODS.tsunami -- живая вода: её собирают заранее (QuakeScene)
 
 	-- ЗАМАХ

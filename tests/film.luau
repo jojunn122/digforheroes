@@ -98,6 +98,7 @@ do
 	EFFECTS.FxToll, EFFECTS.FxRiftDusk, EFFECTS.FxDusk = true, true, true
 	EFFECTS.FxDuskDust, EFFECTS.FxDuskCut, EFFECTS.FxDuskCoil, EFFECTS.FxDuskMight, EFFECTS.FxDuskRend = true, true, true, true, true
 	for _, n in { "Air", "Shell", "Land", "Far" } do EFFECTS["FxQuake" .. n] = HERO == "Hodrek" end
+	for _, n in { "Near", "Far", "Wall" } do EFFECTS["FxSplit" .. n] = HERO == "Hodrek" end
 	EFFECTS.FxRimeIce, EFFECTS.FxRimeCold, EFFECTS.FxRimeDome = true, true, true
 	EFFECTS.FxRuin, EFFECTS.FxRuinRock, EFFECTS.FxRage, EFFECTS.FxRageStone, EFFECTS.FxRageLand, EFFECTS.FxRageRing = true, true, true, true, true, true
 	EFFECTS.MapShrineMesh = true
@@ -173,7 +174,9 @@ E.inBox = function(cf, size)
 	for x = math.floor((cf.Position.X - size.X / 2) / CELL), math.ceil((cf.Position.X + size.X / 2) / CELL) do
 		for z = math.floor((cf.Position.Z + 9 - size.Z / 2) / CELL), math.ceil((cf.Position.Z + 9 + size.Z / 2) / CELL) do
 			local c = cells[x] and cells[x][z]
-			if c and c[c.top] and math.abs(c[c.top].CFrame.Position.Y - cf.Position.Y) < 4 then table.insert(out, c[c.top]) end
+			for y = c and c.top or 9, 3 do -- тонкий ящик берёт только верх, глубокий (каньон) и то, что под ним
+				if c[y] and math.abs(c[y].CFrame.Position.Y - cf.Position.Y) < (size.Y > 4 and size.Y / 2 + 3 or 4) then table.insert(out, c[y]) end
+			end
 		end
 	end
 	return out
@@ -1495,7 +1498,7 @@ elseif WHAT == "boss" then
 	Cr.stop()
 elseif WHAT == "cine" then
 	-- Celestial Annihilation целиком, 10 секунд с камерой: python3 tools/film.py Tolm cine папка/имя
-	require(HERO == "Hodrek" and "../seismic/film" or "../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
+	require(HERO == "Hodrek" and (process.env.SKILL2 and "../splitter/film" or "../seismic/film") or "../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)

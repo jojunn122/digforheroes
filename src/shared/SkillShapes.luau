@@ -9,7 +9,7 @@ S.Anim = { cannon = "rubber", stomp = "rubber", fang = "gale", comet = "gale", w
 	bonfire = "fire", cyclone = "fire", suns = "fire",
 	slag = "magma", crawl = "magma", rain = "magma", forge = "magma",
 	needles = "tide", shoal = "tide", leaden = "tide", moonfall = "tide",
-	airbreak = "quake", seismic = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
+	airbreak = "quake", seismic = "quake", splitter = "quake", maelstrom = "quake", tremor = "quake", tsunami = "quake",
 	toll = "toll", breath = "toll", answer = "toll", celest = "toll",
 	rime = "rime", pillar = "rime", waltz = "rime", whiteout = "rime",
 	breaker = "ruin", sunder = "ruin", uproot = "ruin", warpath = "ruin", reckon = "rage" }
@@ -475,6 +475,25 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 			local r = (o.boom or radius * 2.5) * (1 + 0.55 * i)
 			table.insert(out, { a = top, r = r, inner = (o.boom or radius * 2.5) * (0.45 + 0.55 * i) - 2, high = 5, t = hit + p.at + r / p.speed, m = wave / sum * p.m, pulse = i, d = d })
 		end
+	elseif kind == "splitter" then
+		-- World Splitter: бисенто в землю, от него бежит трещина, за ней обваливается широкая полоса. Вперёд трещина идёт по полу, прямо вниз уходит вглубь
+		local d = target - origin
+		d = d.Magnitude > 0.05 and d.Unit or Vector3.new(0, -1, 0)
+		local down = d.Y < -0.6
+		d = down and d or flat(d)
+		local wide = o.wide or 14
+		local L = down and wide * 2 or o.far or S.Split.len
+		local from = origin + d * (down and 3 or S.Split.reach) - (down and Vector3.zero or Vector3.new(0, 3, 0))
+		local n, m, hit, big = 5, 4, o.hitM or 3, o.fallM or 6
+		local sum = hit + n + big
+		table.insert(out, { a = from, r = o.punch or 7, t = 0, m = hit / sum, strike = true, d = d, far = L, pin = o.pin })
+		for i = 1, n do
+			table.insert(out, { a = from + d * L * (i - 1) / n, b = from + d * L * i / n, r = radius, t = L * i / n / S.Split.speed, m = 1 / sum, crack = i, d = d, far = L })
+		end
+		local low = down and Vector3.zero or Vector3.new(0, wide * 0.4, 0)
+		for i = 1, m do
+			table.insert(out, { a = from + d * L * (i - 1) / m - low, b = from + d * L * i / m - low, r = wide, t = L * (i - 0.5) / m / S.Split.speed + S.Split.fall, m = big / sum, fall = i, d = d, far = L, pin = o.pin })
+		end
 	elseif kind == "maelstrom" then
 		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте
 		local base = origin - Vector3.new(0, 2.5, 0)
@@ -660,15 +679,15 @@ end
 -- ДВИЖЕНИЕ ГЕРОЯ ВО ВРЕМЯ СКИЛЛА. Одни числа для сервера (не даёт ходить) и клиента (двигает героя)
 
 -- на сколько стадов от героя достаёт удар: дальше прицел не уходит
-S.Line = { cannon = true, fang = true, lunge = true, harbor = true, airbreak = true, seismic = true, bubbles = true, toll = true, breath = true, celest = true, rime = true, breaker = true, sunder = true, uproot = true, warpath = true } -- летят и рубят по линии: дальность не режем
+S.Line = { cannon = true, fang = true, lunge = true, harbor = true, airbreak = true, seismic = true, bubbles = true, toll = true, breath = true, celest = true, splitter = true, rime = true, breaker = true, sunder = true, uproot = true, warpath = true } -- летят и рубят по линии: дальность не режем
 function S.reach(sk)
 	return S.Line[sk.kind] and 1e3 or sk.len or Config.Reach
 end
 -- бьёт вперёд, а не себе под ноги: пол под героем остаётся, иначе он сам проваливается в свою траншею (владелец, 2027-01-02)
 -- вернёт точку, где он стоит (её ждёт Mine:damageShapes), или nil: бьёт вниз, тогда копаем и под собой
-S.Ledge = { toll = true, celest = true, seismic = true }
+S.Ledge = { toll = true, celest = true, seismic = true, splitter = true }
 -- эти рвут землю только перед героем: рядом и сзади всё цело (владелец, 2027-01-02: «Только впереди»)
-S.Ahead = { toll = true, celest = true }
+S.Ahead = { toll = true, celest = true, splitter = true }
 function S.stand(kind, origin, shapes)
 	local d = shapes[1] and shapes[1].d
 	if S.Ledge[kind] and d and d.Y > -0.8 then
@@ -688,7 +707,7 @@ end
 S.Walks = { crawl = true, maelstrom = true }
 -- начал в прыжке: висит в воздухе до самого удара (слово владельца, 2027-01-01)
 -- число: с какой скоростью при этом опускается. Azure Slash висит, Celestial Annihilation медленно падает (владелец, 2027-01-02: «без длительного зависания»)
-S.Hangs = { toll = 1.2, celest = 7, seismic = 2 }
+S.Hangs = { toll = 1.2, celest = 7, seismic = 2, splitter = 4 }
 -- TAIL: сколько герой ещё занят после последнего удара (досматривает позу). BURN и растение живут сами, их не ждём
 local TAIL = { cannon = 0.55, stomp = 0.55, fang = 0.3, comet = 0.42, wyrm = 0.42, nine = 0.5, lunge = 0.4, spikes = 0.65, wail = 0.3, bubbles = 0.1, cloud = 0.2, skyfall = 0.1,
 	harbor = 0.62, pips = 0.45, bonfire = 0.7, cyclone = 0.72, suns = 0.85, slag = 0.4, rain = 0.45, needles = 0.6, shoal = 0.3, leaden = 0.5, airbreak = 0.35, maelstrom = 0.45, toll = 0.45, breath = 0.35, answer = 0.45, celest = 0.5, rime = 0.45, pillar = 0.4, waltz = 0.45, whiteout = 0.6, breaker = 0.35, sunder = 0.45, uproot = 0.5, warpath = 0.6 }
@@ -698,6 +717,8 @@ function S.busy(kind, shapes)
 		return w + 0.55 -- бросил семя и свободен: дальше стреляет растение
 	elseif kind == "seismic" then
 		return w + S.Seis.free -- сфера ушла, герой свободен: полёт, взрыв и землетрясение идут сами
+	elseif kind == "splitter" then
+		return w + S.Split.free -- поднял бисенто и свободен: земля рушится сама
 	elseif S.Finale[kind] then
 		return w + S.Finale[kind] + (kind == "tremor" and 0.42 or 0.2)
 	end
@@ -903,7 +924,7 @@ do
 end
 S.Cell = require(script.Parent.Config).Cell -- сторона блока, нужна эффектам, где ходят настоящие блоки
 -- ВРЕМЯ СКИЛЛОВ HODREK (секунды). QuakeWind: от нажатия до первого удара, остальное после него
-S.QuakeWind = { airbreak = 0.95, seismic = 0.85, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
+S.QuakeWind = { airbreak = 0.95, seismic = 0.85, splitter = 1, maelstrom = 0.6, tremor = 0.95, tsunami = 0.9 }
 S.PlantAt = 0.38 -- бисенто воткнулась в землю, а в Skybreaker он топнул (от нажатия)
 -- SKYBREAKER: шар надулся на клинке и сорвался (OrbStart), летит far студов со средней скоростью OrbSpeed и разгоняется (OrbPush)
 S.OrbStart, S.OrbSpeed, S.OrbPush = 0.16, 52, 1.7
@@ -923,6 +944,9 @@ S.Seis = {
 	},
 	calm = 3.2, -- через столько после взрыва земля успокоилась (было 5: владелец просил волны короче)
 }
+-- WORLD SPLITTER. Замах 1 с (QuakeWind), дальше от удара: speed бежит трещина, len докуда, reach где от героя клинок входит в землю, fall через сколько после трещины обваливается полоса,
+-- free герой свободен, calm земля возвращается (только вид)
+S.Split = { speed = 280, len = 220, reach = 9.5, fall = 0.45, free = 0.65, calm = 4.4 }
 -- MAELSTROM CROWN: крутит бисенто над головой, вокруг растёт торнадо и бьёт ровно, раз в MaelGap секунд. MaelUp: первый удар, MaelLast: от последнего ровного удара до большого
 S.MaelUp, S.MaelGap, S.MaelLast = 0.4, 0.32, 0.6
 S.MaelTurns = 11 -- сколько полных оборотов делает бисенто

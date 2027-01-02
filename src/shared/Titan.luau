@@ -548,6 +548,25 @@ return function(Rig, tools)
 				goal, mode = self:bisOrbit(orb, t, d.dir or flat), "orbit"
 			end
 		end
+		-- keys.clip.staff: бисенто ведёт запись (World Splitter). У скина свои руки: древко проходит через его настоящие кулаки
+		local clip = self.clip
+		if clip and clip.keys.clip.staff and clip.palm and mode == "hold" then
+			local pole = clip.palm * ANG(-PI / 2, 0, 0)
+			if self.bare and J.gripR and J.gripL then
+				local up = pole.UpVector
+				local span = J.gripR - J.gripL
+				local two = ss(0.13, 0.3, clip.t) * (1 - ss(1.46, 1.58, clip.t)) -- когда левая на древке
+				if two > 0 and span.Magnitude > 0.3 * s and span.Unit:Dot(up) > 0.55 then
+					up = up:Lerp(span.Unit, two).Unit
+				end
+				local back = -pole.LookVector
+				back = (back - up * back:Dot(up)).Unit
+				local hold = (J.fistR.Position - pole.Position):Dot(pole.UpVector)
+				pole = CFrame.fromMatrix(J.gripR - up * hold, up:Cross(back), up, back)
+			end
+			goal = goal:Lerp(pole, clip.w)
+			self.bisK = clip.t > 0.12 and 1 or self.bisK
+		end
 		-- из одного положения в другое переходит плавно
 		if mode ~= self.bisMode then
 			self.bisMode, self.bisK = mode, self.bisCf and 0 or 1

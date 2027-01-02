@@ -113,8 +113,9 @@ B.HeroSkills = {
 		-- radius: сфера в полёте, punch: удар кулаком по воздуху, boom: взрыв, firstM, boomM, waveM: доли удара, взрыва и трёх волн против одного куска пути, far: докуда достаёт прицел
 		-- Время и сила волн в SkillShapes.Seis
 		{ radius = 5.5, punch = 5, boom = 16, firstM = 3, boomM = 8, waveM = 3, far = 300, cap = 0.6, mult = 11, cd = 7 }, -- Seismic Devastation
-		-- radius: торнадо вокруг себя (идёт за героем), n: сколько ровных ударов (шаг S.MaelGap), pull: на сколько студов тянет мелкого моба за удар, bloom: радиус последнего удара долей radius
-		{ radius = 10, n = 12, pull = 2.2, bloom = 1.4, lastM = 4, cap = 0.45, mult = 12, cd = 14 }, -- Maelstrom Crown
+		-- radius: сама трещина, wide: полоса обвала (половина ширины), punch: место удара, far: длина трещины, hitM, fallM: доли удара и обвала против одного куска трещины, pin: мелкий моб лежит
+		-- Время в SkillShapes.Split
+		{ radius = 4.5, wide = 14, punch = 7, far = 220, hitM = 3, fallM = 6, pin = 0.9, cap = 0.5, mult = 12, cd = 14 }, -- World Splitter
 		-- radius: первый удар ногой, wide: радиус третьего долей radius, lastM: сила третьего против первого. Копает вдвое больше прежнего (mult 30 вместо 20), а мобам урон тот же: cap ниже во столько же раз
 		{ radius = 16, wide = 1.75, lastM = 2.2, cap = 0.47, mult = 30, cd = 24 }, -- Deepquake
 		-- radius: место, где сошлись волны, len: как далеко от себя, side: откуда идёт каждая волна, n: сколько раз бьёт по пути, punchM, crashM: доли ударов по воздуху и столкновения

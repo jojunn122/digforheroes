@@ -945,6 +945,9 @@ function Dungeon:bossShapes(m, sk, target, seed)
 	elseif sk.kind == "seismic" then
 		-- сфера летит через место, где стоял игрок, там и лопается: уходить вбок. Волны у босса только видно: от трёх колец во всю арену не увернуться
 		shapes = SkillShapes.make("seismic", 4.5, from + Vector3.new(0, 2.5, 0), to, rng, 60, { punch = 7, boom = 11, firstM = 4, boomM = 7, waves = false })
+	elseif sk.kind == "splitter" then
+		-- трещина через всю арену туда, где стоял игрок: уходить вбок, обвал чуть позже
+		shapes = SkillShapes.make("splitter", 4, from + Vector3.new(0, 2.5, 0), to, rng, 60, { far = 70, wide = 9, punch = 7, hitM = 4, fallM = 5 })
 	elseif sk.kind == "maelstrom" then
 		-- торнадо стоит вокруг босса. Игрока не тянет: от края можно отойти
 		shapes = SkillShapes.make("maelstrom", 11, from + Vector3.new(0, 2.5, 0), to, rng, nil, { n = 12, bloom = 1.4, lastM = 3 })
