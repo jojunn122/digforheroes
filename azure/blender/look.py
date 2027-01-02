@@ -6,12 +6,12 @@ import bpy, numpy as np
 from mathutils import Vector
 from PIL import Image, ImageDraw
 out, png, view, times = Path(sys.argv[1]), sys.argv[2], sys.argv[3], [float(x) for x in sys.argv[4].split(",")]
-bpy.ops.wm.open_mainfile(filepath=str(out / "Azure_Hero.blend"))
+bpy.ops.wm.open_mainfile(filepath=str(next(out.glob("*_Hero.blend"))))
 S = bpy.context.scene
 for o in list(bpy.data.objects):
     if o.type == "LIGHT" or o.name.startswith("Plane"):
         bpy.data.objects.remove(o)
-clip = sys.argv[5]; bpy.data.objects["Rig"].animation_data.action = bpy.data.actions["AzureSlash_" + clip]
+clip = sys.argv[5]; bpy.data.objects["Rig"].animation_data.action = next(a for a in bpy.data.actions if a.name.endswith("_" + clip))
 S.render.engine, S.cycles.samples, S.cycles.use_denoising, S.cycles.max_bounces = "CYCLES", 6, True, 1
 S.render.resolution_x, S.render.resolution_y, S.render.use_persistent_data = 400, 300, True
 S.world.node_tree.nodes["Background"].inputs[0].default_value = (.5, .55, .6, 1); S.world.node_tree.nodes["Background"].inputs[1].default_value = .8

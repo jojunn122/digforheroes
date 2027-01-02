@@ -163,10 +163,12 @@ local function dig(s)
 		if c and c.top < DEPTH and c[c.top] then c[c.top]:Destroy(); c[c.top] = false; c.top += 1 end
 	end
 end
-local function smash(shapes)
+local function smash(shapes, stand) -- stand: пол под ногами цел, как в Mine:damageShapes
 	for x, col in cells do for z, c in col do
 		for y = c.top, DEPTH - 1 do
 			local b = c[y]
+			local p = stand and b and b.CFrame.Position
+			if p and math.abs(p.X - stand.X) < CELL / 2 + 1.5 and math.abs(p.Z - stand.Z) < CELL / 2 + 1.5 then break end
 			if b and Shapes.hits(shapes, b.CFrame.Position, 1, false) then b:Destroy(); c[y] = false else break end
 		end
 		while c.top < 4 and c[c.top] == false do c.top += 1 end
@@ -1463,6 +1465,9 @@ elseif WHAT == "boss" then
 	end)
 	print("LEFT", Fx.Forms.busy())
 	Cr.stop()
+elseif WHAT == "cine" then
+	-- Celestial Annihilation целиком, 10 секунд с камерой: python3 tools/film.py Tolm cine папка/имя
+	require("../celestial/film")(E, { S = game.ReplicatedStorage.Shared, Fx = Fx, rig = rig, hero = hero, cam = cam, base = base, tick = tick, smash = smash, run = function(each) run(T0 or 0, T1 or 10, each) end })
 elseif WHAT == "scene" then
 	local i = #hero.skills
 	local wind = Shapes.delay(hero.skills[i].kind)
@@ -1523,6 +1528,7 @@ else
 		end
 		local h = math.max(0, airH); rig.inAir = h > 0; return base.Y + h end
 	if AIR then for q = -20, 0 do feet = CF.new(base.X, flight(q / 60), base.Z) * feet.Rotation; tick(1 / 60) end end
+	if hero.skills[1].kind == "toll" then Fx.Toll.warm(); for _ = 1, 40 do tick(1 / 60) end end -- в игре сетки собраны заранее
 	Fx.blade(rig, sk.kind, shapes, wind, HERO, "w" .. i, true)
 	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, HERO, "s" .. i, true)
 	for _, one in Shapes.strikes(shapes) do E.task.delay(wind + one.t + 0.03, function()
@@ -1530,7 +1536,7 @@ else
 		for k, s in one.shapes do list[k] = table.clone(s); if (s.sink or s.spin) and E.floorAt then list[k].a = V3.new(s.a.X, E.floorAt(s.a), s.a.Z); if s.b then list[k].b = V3.new(s.b.X, E.floorAt(s.b), s.b.Z) end end end
 		if sk.kind == "rain" then for k, sh in one.shapes do list[k] = { a = V3.new(rainAt[sh.lob].X, E.floorAt and E.floorAt(rainAt[sh.lob]) or rainAt[sh.lob].Y, rainAt[sh.lob].Z), r = sh.r } end end
 		if sk.kind == "crawl" then list = { { a = feet.Position + V3.new(0, 0.5, 0), r = list[1].r } } end
-		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list) end end
+		if one.m >= (tonumber(process.env.HARD) or 0) then if list[1].disc then dig(list[1]) else smash(list, Shapes.stand(sk.kind, rig.feetNow or shapes[1].a, shapes)) end end
 	end) end
 	-- рывок: в игре героя ведёт client/Dash по Shapes.leap, тут едем по тем же числам
 	local LEAP = Shapes.leap and Shapes.leap(sk.kind, shapes)

@@ -9,11 +9,14 @@ local sin, cos, clamp, exp, floor, max, min, sqrt, pi = math.sin, math.cos, math
 local TAU, UP = pi * 2, vec(0, 1, 0)
 local eye, put, sheet = UP, nil, nil
 local pts, wid, B = table.create(N, UP), table.create(N, 0), table.create(N, 0)
--- краски: цвет, сколько лент сразу, сдвиг к камере (светлое поверх тёмного), прозрачность, точек в ленте
+-- краски: цвет, сколько лент сразу, сдвиг к камере (светлое поверх тёмного), прозрачность, точек в ленте, матовая
 Paint.Ink = {
 	core = { "E6FFFF", 480, 0.10 }, cyan = { "62E8FF", 480, 0.05 }, blue = { "009DFF", 480, 0 }, deep = { "0048D9", 240, -0.03 },
-	dark = { "06142D", 120, -0.02 }, void = { "02060D", 240, 0.02 }, glow = { "1A8CFF", 240, -0.3, 0.8 }, air = { "CFE9F5", 240, 0, 0.62 },
+	dark = { "06142D", 120, -0.02, 0, nil, true }, void = { "02060D", 240, 0.02, 0, nil, true }, glow = { "1A8CFF", 240, -0.3, 0.8 }, air = { "CFE9F5", 240, 0, 0.62 },
 	beam = { "4FC4FF", 60, 0, 0.42 }, spark = { "9AEBFF", 720, 0, 0, 2 }, ember = { "FF8A3C", 180, 0, 0, 2 },
+	-- золото Celestial Annihilation
+	sun = { "FFFFF2", 600, 0.14 }, gold = { "FFDA8C", 600, 0.07 }, amber = { "FF9A3A", 360, 0 }, mote = { "FFE2A0", 720, 0, 0, 2 },
+	halo = { "FFC24A", 120, -0.3, 0.84 }, ray = { "FFE9AE", 120, 0.01, 0.5 }, rim = { "DCEEFF", 360, 0.05, 0.3 }, pane = { "A9CCF2", 120, 0, 0.84 }, storm = { "1C2836", 240, -0.4, 0.28, nil, true },
 }
 Paint.pts, Paint.wid = pts, wid
 
@@ -59,7 +62,10 @@ local function flat(batch, w, n, lift)
 end
 
 -- МОЛНИЯ. Угловатый канал, ветки и дочерние веточки; каждую 1/12 секунды новая, гаснет сужением
-local function bolt(t, a, c, seed, amp, width, forks, rate)
+-- ink: { зарево, канал, сердцевина, веточки }
+local COLD = { "glow", "blue", "core", "cyan" }
+local function bolt(t, a, c, seed, amp, width, forks, rate, ink)
+	ink = ink or COLD
 	local beat = t * (rate or 12) + rnd(seed, 1)
 	local n = floor(beat)
 	local age = beat - n
@@ -84,9 +90,9 @@ local function bolt(t, a, c, seed, amp, width, forks, rate)
 	for k = 1, N do
 		pts[k] = path[k]
 	end
-	line("glow", 6)
-	line("blue", 2.3)
-	line("core")
+	line(ink[1], 6)
+	line(ink[2], 2.3)
+	line(ink[3])
 	for j = 1, forks do
 		local from = 2 + floor(rnd(id + j, 7) * (N - 4))
 		local o = path[from]
@@ -98,8 +104,8 @@ local function bolt(t, a, c, seed, amp, width, forks, rate)
 			pts[k] = o + go * u + x * (l * 0.16 * min(1, u * 5) * (rnd(id + k + j * 13, 12) * 2 - 1)) + y * (l * 0.16 * min(1, u * 5) * (rnd(id + k + j * 17, 13) * 2 - 1))
 			wid[k] = width * 0.55 * k0 * (1 - u) ^ 0.8
 		end
-		line("blue", 2)
-		line("core", 0.8)
+		line(ink[2], 2)
+		line(ink[3], 0.8)
 		if j % 2 == 0 then -- дочерний разряд
 			local p = pts[6]
 			for k = 1, N do
@@ -107,7 +113,7 @@ local function bolt(t, a, c, seed, amp, width, forks, rate)
 				pts[k] = p + (y * (rnd(id + j, 14) * 2 - 1) + x * 0.5 + unit(go) * 0.6) * (l * 0.5 * u) + x * (l * 0.07 * (rnd(id + k + j * 19, 15) * 2 - 1) * min(1, u * 5))
 				wid[k] = width * 0.3 * k0 * (1 - u)
 			end
-			line("cyan", 1.2)
+			line(ink[4], 1.2)
 		end
 	end
 end
@@ -143,13 +149,13 @@ local function stroke(batch, mid, x, y, r, a0, len, w, lift)
 	line(batch)
 end
 -- кольцо кистью: пучок тонких мазков
-local function ring(mid, axis, r, w, seed, k, turn)
+local function ring(mid, axis, r, w, seed, k, turn, batch)
 	local x = unit(cross(axis, math.abs(axis.y) > 0.9 and vec(1, 0, 0) or UP))
 	local y = cross(axis, x)
 	for i = 1, 9 do
 		local a = rnd(seed + i, 1) * TAU + turn * (0.8 + 0.4 * rnd(seed + i, 5))
 		local off = (rnd(seed + i, 2) - 0.6) * 0.24
-		stroke("air", mid + axis * (off * r * 0.6), x, y, r * (1 + off), a, 0.7 + 2.1 * rnd(seed + i, 3), w * k * (0.07 + 0.3 * rnd(seed + i, 4) ^ 2))
+		stroke(batch or "air", mid + axis * (off * r * 0.6), x, y, r * (1 + off), a, 0.7 + 2.1 * rnd(seed + i, 3), w * k * (0.07 + 0.3 * rnd(seed + i, 4) ^ 2))
 	end
 end
 -- искры: вылетели разом, падают по дуге

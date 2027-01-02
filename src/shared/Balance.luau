@@ -24,8 +24,7 @@ B.HeroSkills = {
 		{ radius = 6.5, len = 92, far = 90, boom = 15, tollM = 4, cap = 0.85, mult = 9, cd = 7 }, -- Azure Slash. far: как далеко от героя можно целить, boom: радиус взрыва в конце, tollM: его доля против одного куска пути
 		{ radius = 6, len = 28, boom = 11, dive = 0.35, mult = 6, cd = 9 }, -- Afterglow. dive: доля урона, которой рывок пробивает дорогу, boom: радиус удара там, где он встал
 		{ radius = 15, mult = 11, cd = 12 }, -- Still Blade
-		-- микро-ульта: радиус как у ульт. openM: доля раскрытия земли, shutM: доля взрыва, когда разлом захлопнулся (против тонкой линии), shut: его радиус долей radius
-		{ radius = 16, len = 60, openM = 7, shutM = 5, shut = 1.35, pushM = 5, push = 1.45, cap = 1, mult = 30, cd = 36 }, -- Split Dusk. pushM и push: доля и радиус второго толчка, когда он вжал меч в землю
+		{ radius = 9, len = 92, far = 90, boom = 27, burstM = 9, cap = 1, mult = 34, cd = 36 }, -- Celestial Annihilation, микро-ульта. boom: радиус взрыва, burstM: его доля против одного куска пути
 	},
 	-- Neva: Common из мира 2, лёд. Бьёт дважды: заморозила, потом лёд лопнул
 	Neva = {

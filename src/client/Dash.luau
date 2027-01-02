@@ -61,8 +61,9 @@ return function(skip)
 		end
 	end
 	-- ЗАВИС: скилл начат в прыжке (S.Hangs), и герой держится в воздухе ещё t секунд, пока меч не ударит. Потом падает как обычно
-	function Dash.hover(t)
-		hoverTill = os.clock() + t
+	local sink = 1.2 -- с какой скоростью при этом опускается
+	function Dash.hover(t, fall)
+		hoverTill, sink = os.clock() + t, fall or sink
 	end
 	function Dash.hovering()
 		return os.clock() < hoverTill
@@ -71,7 +72,7 @@ return function(skip)
 	local function float(root, dt)
 		local v = root.AssemblyLinearVelocity
 		local k = math.exp(-9 * dt)
-		root.AssemblyLinearVelocity = V(v.X * k, math.max(v.Y, -1.2) * k, v.Z * k)
+		root.AssemblyLinearVelocity = V(v.X * k, math.max(v.Y * (v.Y > 0 and k or 1), -sink), v.Z * k)
 	end
 	function Dash.free()
 		busyTill, hoverTill = 0, 0

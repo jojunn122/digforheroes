@@ -24,6 +24,21 @@ if MODE == "server" then
 	local C2S, S2C = game.ReplicatedStorage.C2S, game.ReplicatedStorage.S2C
 	local bells = 0
 	E.sig(S2C, "OnClientEvent"):Connect(function(k) if k == "parry" then bells += 1 end end)
+	if WHO == "Tolm" then -- вперёд: пол под героем цел. Вниз: копает и под собой
+		local Mine, stood = E.req(game.ServerScriptService.Server.Mine), {}
+		local was = Mine.damageShapes
+		Mine.damageShapes = function(m, shapes, dmg, out, tally, stand) table.insert(stood, { stand = stand }); return was(m, shapes, dmg, out, tally, stand) end
+		local at = E.player.Character.HumanoidRootPart.CFrame.Position
+		for _, i in { 1, 4 } do
+			for _, way in { { "forward", V3.new(0, -3, -30), true }, { "down", V3.new(0, -12, -1), false } } do
+				stood = {}; C2S:FireServer("skill", i, at + way[2]); run(42)
+				local ok = #stood > 1
+				for _, x in stood do ok = ok and (x.stand ~= nil) == way[3] end
+				check(string.format("skill %d %s: the floor under him %s (%d)", i, way[1], way[3] and "stays" or "breaks", #stood), ok)
+			end
+		end
+		Mine.damageShapes = was
+	end
 	local made = require("./enter")(E, game, Heroes.ById.Skarn)
 	made.curse = function() end
 	run(3)
@@ -80,9 +95,8 @@ if MODE == "server" then
 	log = {}; C2S:FireServer("skill", 2, made.center + V3.new(0, 0, -12)); run(3)
 	check("breath: the cuts flash later (" .. #log .. ")", #log == 2 and math.abs(log[2].t - log[1].t - Sh.HushT) < 0.11 and log[2].dmg > log[1].dmg)
 	log = {}; C2S:FireServer("skill", 4, made.center + V3.new(0, 0, -20)); run(5)
-	check("valley: thin line, silence, then the ground opens (" .. #log .. ")", #log == 4 and log[2].t - log[1].t > Sh.ValleyOpen and log[2].dmg > log[1].dmg * 5)
-	check("valley: the rift slams shut and explodes", log[3] and math.abs(log[3].t - log[1].t - Sh.ValleyShut) < 0.11 and log[3].dmg > log[1].dmg * 4)
-	check("valley: presses the sword into the ground, second blast", log[4] and math.abs(log[4].t - log[1].t - Sh.ValleyPush) < 0.11 and log[4].dmg > log[1].dmg * 4)
+	check("celest: tears a path, then one blast (" .. #log .. ")", #log == 4 and log[4].dmg > log[1].dmg * 8 and log[4].shapes[1].boom and not log[3].shapes[1].boom)
+	check(string.format("celest: flies %.2f s", #log == 4 and log[4].t - log[1].t or -1), #log == 4 and log[4].t - log[1].t < 0.5)
 	log = {}; run(8); C2S:FireServer("skill", 1, made.center + V3.new(0, 0, -20)); run(4)
 	check("toll: flies and bursts at the end (" .. #log .. ")", #log == 5 and log[5].dmg > log[1].dmg * 2)
 else
@@ -149,6 +163,25 @@ if MODE == "fx" and WHO == "Tolm" then
 	for name in { azureCharge = 1, azureSwing = 1, azureFly = 1, azureBlast = 1 } do Sounds.Own[name] = "rbxassetid://1" end
 	Sounds.adopt()
 	local own = cast()
+	-- Celestial Annihilation: те же шаги своими ключами, взрыв ровно один
+	local list, sound = {}, Fx.heroSound
+	Fx.heroSound = function(_, key) list[key] = (list[key] or 0) + 1 end
+	local sk, nums, o = hero.skills[4], B.HeroSkills.Tolm[4], V3.new(0, 1003, 0)
+	local shapes, wind = Sh.make(sk.kind, nums.radius, o, o + V3.new(0, -3, -60), E.Random.new(2), nums.len, nums), Sh.delay(sk.kind)
+	local rig = Rig.new(hero.look, Heroes.Elements[hero.element], 1)
+	for _, q in rig.parts do q.Parent = game.Workspace end
+	local turned = 0
+	for k, cf in rig:step(0.05, CF.new(0, 1000, 0), 0) do rig.parts[k].CFrame = cf end
+	Fx.blade(rig, sk.kind, shapes, wind, "Tolm", "w4", true)
+	E.task.delay(wind, Fx.burst, shapes, Heroes.Elements[hero.element], sk.kind, "Tolm", "s4", true)
+	for _ = 1, 100 do
+		for k, cf in rig:step(0.05, CF.new(0, 1000, 0), 0) do rig.parts[k].CFrame = cf end
+		turned = math.max(turned, math.abs(math.deg(math.atan2(rig.frames.torso.LookVector.X, -rig.frames.torso.LookVector.Z))))
+		E.step(0.05)
+	end
+	rig:destroy(); Fx.heroSound = sound
+	check(string.format("celest: the body really turns round (%d degrees)", turned), turned > 165)
+	check("celest: one blast, sparks before and after", list.b4 == 1 and list.w4 == 1 and list.s4 == 1 and list.k4 == 6 and list.t4 == 4)
 	check("sound: own recordings replace the mix: " .. own, not own:find("k1") and not own:find("t1") and Sounds.Hero.Tolm.b1.id == "rbxassetid://1")
 end
 local errs = 0; for _ in E.errors do errs += 1 end

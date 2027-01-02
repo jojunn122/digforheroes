@@ -1,12 +1,28 @@
 --!native
--- AZURE SLASH, движение героя: два тяжёлых удара из Blender (с земли и в воздухе), 120 кадров в секунду. Данные в AzureClipData, ключи в azure/blender/moves.py.
+-- ЗАПИСАННЫЕ УДАРЫ TOLM из Blender, 120 кадров в секунду. Azure Slash: данные AzureClipData, ключи azure/blender/moves.py.
+-- Celestial Annihilation: данные CelestialClipData (SunGround, SunAir), ключи celestial/blender/moves.py. Новый набор добавь через Clip.add.
 -- Танец с пометкой clip = { name, pitch } играет запись поверх обычной позы (Crew.crewStep зовёт apply). Суставы те же, что у Rig, поэтому годится любому герою с мечом.
 -- Корпус и рука с мечом доворачивают к цели: pitch это наклон вверх (+) или вниз (-).
 local Data = require(script.Parent.AzureClipData)
-local Clip = { Release = 0.8, Length = 1.72 }
+local Clip = { Release = 0.8 }
 local CF, ANG = CFrame.new, CFrame.Angles
 local r16 = buffer.readi16
-local nb, index, raws = #Data.joints, {}, nil
+local nb, index = #Data.joints, {}
+local raws, sets = {}, {} -- имя записи -> буфер, имя записи -> { frames, rate, release, length, text }
+for _, name in { "Ground", "Air" } do
+	sets[name] = { frames = Data[name].frames, rate = 120, release = 0.8, length = 1.72, text = Data[name].text, lean = { 0.08, 0.62, 1.05, 1.6 } }
+end
+-- чужой набор записей. lean: когда тело доворачивает к цели и когда отпускает
+function Clip.add(list, lean)
+	for name, one in list do
+		one.lean = lean
+		sets[name] = one
+	end
+end
+Clip.add(require(script.Parent.CelestialClipData), { 1.08, 1.24, 1.5, 1.9 })
+function Clip.info(name)
+	return sets[name]
+end
 for j, name in Data.joints do
 	index[name] = j
 end
@@ -19,16 +35,19 @@ end
 Clip.smooth = smooth
 
 -- base64 -> буфер: один раз, при первом ударе или когда герой надет (ready)
-function Clip.ready()
-	if raws then
-		return
+function Clip.ready(only)
+	local CODE = nil
+	for name, set in sets do
+	if raws[name] or only and name ~= only then
+		continue
 	end
-	local CODE, made = {}, {}
+	if not CODE then
+	CODE = {}
 	for i = 1, 64 do
 		CODE[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i)] = i - 1
 	end
-	for _, name in { "Ground", "Air" } do
-		local src = buffer.fromstring(Data[name].text)
+	end
+		local src = buffer.fromstring(set.text)
 		local n = buffer.len(src)
 		local out, at = buffer.create(n // 4 * 3 + 4), 0
 		for i = 0, n - 4, 4 do
@@ -38,15 +57,14 @@ function Clip.ready()
 			buffer.writeu8(out, at + 2, w % 256)
 			at += 3
 		end
-		made[name] = out
+		raws[name] = out
 	end
-	raws = made
 end
 
 -- сустав в секунду t: место от точки между ступнями и поворот, в размере обычного героя
 local function bone(name, t, joint)
-	local raw, last = raws[name], Data[name].frames - 1
-	local f = math.clamp(t * 120, 0, last - 0.001)
+	local raw, set = raws[name], sets[name]
+	local f = math.clamp(t * set.rate, 0, set.frames - 1.001)
 	local i = math.floor(f)
 	local u = f - i
 	local v = 1 - u
@@ -66,8 +84,9 @@ local function around(pivot, turn, cf)
 end
 -- сколько наклона к цели берут всё тело, корпус и рука. На земле ноги стоят, в воздухе разворачивается весь герой
 local function lean(c, t)
-	local k = smooth(0.08, 0.62, t) * (1 - smooth(1.05, 1.6, t)) * c.pitch
-	if c.name == "Air" then
+	local l = sets[c.name].lean
+	local k = smooth(l[1], l[2], t) * (1 - smooth(l[3], l[4], t)) * c.pitch
+	if c.name == "Air" or c.name == "SunAir" then
 		return 0.38 * k, 0.30 * k, 0.32 * k
 	end
 	return 0, 0.52 * k, 0.48 * k
@@ -88,7 +107,9 @@ local function posed(c, t, joint, hip, hipS, legs)
 end
 -- кисть с мечом в секунду t, от ступней: по ней рисуют след взмаха и заряд
 function Clip.hand(c, t)
-	Clip.ready()
+	if not raws[c.name] then
+		Clip.ready(c.name)
+	end
 	local hip = bone(c.name, t, "pelvis")
 	return posed(c, t, "handR", hip, hip)
 end
@@ -96,7 +117,9 @@ end
 local LIST = { "torso", "head", "armL", "foreL", "fistL", "armR", "foreR", "fistR", "legL", "shinL", "footL", "legR", "shinR", "footR" }
 -- поверх готовой позы: J суставы в мире, feet где ступни и куда лицо, s размер. w: доля записи, legs: сколько ног отдано бегу
 function Clip.apply(c, J, feet, s, w, legs)
-	Clip.ready()
+	if not raws[c.name] then
+		Clip.ready(c.name)
+	end
 	local t = c.t
 	local function out(cf) -- из записи в мир
 		return feet * (CF(cf.Position * s) * cf.Rotation)

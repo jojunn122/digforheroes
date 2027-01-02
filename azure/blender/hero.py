@@ -5,15 +5,17 @@ python hero.py папка [Korrag] [--fbx]  (в папке уже лежит И�
 Риг: таз, корпус, взгляд, ступни и две «качели» от плеч это контрольные кости с кривыми; локти и колени решает IK.
 Качели = FK-дуга вокруг плеча, на конце её IK-цель кисти, поэтому меч идёт дугой.
 Оси: в ключах (вперёд, вправо, вверх). В Blender герой смотрит в -Y, его право это -X. Единица = 1 стад."""
-import math, sys
+import math, os, sys
 from pathlib import Path
 import bpy, numpy as np
 from mathutils import Matrix, Quaternion, Vector
-sys.path.insert(0, str(Path(__file__).parent))
+HOME = Path(os.environ.get("MOVES", Path(__file__).parent)).resolve()  # MOVES=папка: другой удар, свои clock.py и moves.py
+sys.path.insert(0, str(HOME))
 import clock as T
 
 out, who = Path(sys.argv[1]).resolve(), (sys.argv[2:] + ["Korrag"])[0]
 bpy.ops.wm.open_mainfile(filepath=str(out / f"{who}.blend"))
+NAME = getattr(T, "NAME", "AzureSlash")
 S, rig = bpy.context.scene, bpy.data.objects["Rig"]
 S.render.fps, S.render.fps_base, S.frame_start, S.frame_end = 240, 1, 1, 420
 FPS = 240
@@ -34,7 +36,8 @@ bpy.ops.object.mode_set(mode="EDIT")
 E = rig.data.edit_bones
 rest = {b.name: b.head.copy() for b in E}
 for n in ("root", "hat", "pick"):
-    E.remove(E[n])
+    if n in E:
+        E.remove(E[n])
 
 
 def bone(name, head, tail, parent=None, spin=True):
@@ -166,6 +169,7 @@ def knee(s, t, f, r):  # куда смотрит колено, от корня
 
 
 CUT = [(-1.42, -y, z) for y, z in ((0.71, 1.25), (1.35, 1.17), (2.0, 1.12), (2.84, 1.1), (3.66, 1.1), (4.02, 1.1), (4.5, 1.26), (4.93, 1.41))]
+CUT = getattr(T, "CUT", CUT)
 later = []
 
 
@@ -217,7 +221,8 @@ par = {n: rig.data.bones[n].parent.name for n in BODY}
 SOFT = {"tail": (70, 7, 40), "beard": (120, 12, 18), "pelt": (55, 6, 34), "pelt2": (40, 5, 42), "flap": (60, 6, 46), "tassel": (50, 4, 80),
         "braid": (60, 6, 40), "braid2": (50, 5, 40), "braid3": (45, 5, 40), "front": (60, 6, 40), "rear": (60, 6, 40), "charm": (50, 4, 60)}
 ids = {n: j for j, n in enumerate(BODY)}
-SPINE = [(-1.42, -y, z) for y, z in ((0.71, 2.3), (4.75, 2.0))]
+SPINE = getattr(T, "SPINE", [(-1.42, -y, z) for y, z in ((0.71, 2.3), (4.75, 2.0))])
+SOFT.update(getattr(T, "SOFT", {}))
 DT = 1 / FPS
 
 
@@ -235,13 +240,15 @@ def points(n, pts, pos, rot):  # точки покоя на кости n во в
 
 out_data, clips = {}, {}
 for CLIP, (length, loop, grounded) in T.CLIPS.items():
-    act = bpy.data.actions.new("AzureSlash_" + CLIP); act.use_fake_user = True
+    act = bpy.data.actions.new(NAME + "_" + CLIP); act.use_fake_user = True
     rig.animation_data.action = act
     last.clear(); marks.clear(); later.clear()
     for b in P:
         b.location, b.rotation_quaternion = (0, 0, 0), (1, 0, 0, 0)
-    exec((Path(__file__).parent / "moves.py").read_text())
+    exec((HOME / "moves.py").read_text())
     finish_hands()
+    if "after_hands" in globals():
+        after_hands()
     for c in curves(act):
         name = c.data_path.split('"')[1]
         c.auto_smoothing = "CONT_ACCEL"
@@ -304,7 +311,7 @@ for CLIP, (length, loop, grounded) in T.CLIPS.items():
             w = 2 * np.degrees(np.arccos(np.clip(np.abs((q[1:] * q[:-1]).sum(1)), 0, 1)))
             print(f"   {n}: пик поворота {w.max() * FPS:.0f} град/с на {w.argmax() / FPS:.3f} c")
         spd = np.linalg.norm(np.gradient(edge[:, -1], DT, axis=0), axis=1)
-        r = round(T.RELEASE * FPS)
+        r = round((T.release(CLIP) if hasattr(T, "release") else T.RELEASE) * FPS)
         print("   конец клинка, стад/с: замах", spd[:r // 2].max().round(), "перед выпуском", spd[r - 22:r + 1].max().round(), "после 0.1 с", spd[r + 24].round())
     for n in BODY:
         if n in SOFT:
@@ -340,7 +347,7 @@ if "--fbx" in sys.argv:
     clean.animation_data_create()
     B = {n: clean.data.bones[n].matrix_local for n in UP}
     for CLIP, (pos, rot) in clips.items():
-        a = bpy.data.actions.new(f"AzureSlash_{CLIP}_baked"); a.use_fake_user = True; clean.animation_data.action = a
+        a = bpy.data.actions.new(f"{NAME}_{CLIP}_baked"); a.use_fake_user = True; clean.animation_data.action = a
         N = len(pos)
         world = lambda n, f: Matrix.Translation(pos[f, ids[n]]) @ (Quaternion(rot[f, ids[n]]).to_matrix() @ B[n].to_3x3()).to_4x4()
         for n in BODY:
@@ -363,9 +370,9 @@ if "--fbx" in sys.argv:
     for o in bpy.data.objects:
         o.select_set(o == clean or o.parent == clean)
     for CLIP, (pos, _) in clips.items():
-        clean.animation_data.action = bpy.data.actions[f"AzureSlash_{CLIP}_baked"]
+        clean.animation_data.action = bpy.data.actions[f"{NAME}_{CLIP}_baked"]
         S.frame_start, S.frame_end = 1, len(pos)
-        bpy.ops.export_scene.fbx(filepath=str(out / f"AzureSlash_{CLIP}.fbx"), use_selection=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0)
+        bpy.ops.export_scene.fbx(filepath=str(out / f"{NAME}_{CLIP}.fbx"), use_selection=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0)
     for o in meshes:  # в .blend сетка снова за контрольным ригом
         o.parent = rig
         for m in o.modifiers:
@@ -374,7 +381,7 @@ if "--fbx" in sys.argv:
     clean.hide_viewport = clean.hide_render = True
 for n, t in T.MARKS.items():
     S.timeline_markers.new(n, frame=round(t * FPS) + 1)
-rig.animation_data.action = bpy.data.actions["AzureSlash_Ground"]
+rig.animation_data.action = bpy.data.actions[NAME + "_Ground"]
 S.frame_start, S.frame_end = 1, round(T.CLIPS["Ground"][0] * FPS)
-bpy.ops.wm.save_as_mainfile(filepath=str(out / "Azure_Hero.blend"))
+bpy.ops.wm.save_as_mainfile(filepath=str(out / getattr(T, "BLEND", "Azure_Hero.blend")))
 print("готово")

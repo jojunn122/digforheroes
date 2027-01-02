@@ -21,14 +21,14 @@ return function(Fx, part)
 	local function seq(a, b, c, d)
 		return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(0.08, b), NumberSequenceKeypoint.new(0.55, c), NumberSequenceKeypoint.new(1, d) })
 	end
-	-- струя из точки: dir куда, n: густота. o: size, life, speed, spread (градусы), up, tr, area, color, ink, drag, grain = false (без песчинок)
+	-- струя из точки: dir куда, n: густота. o: size, life, speed, spread (градусы), up, tr, area, color, ink, drag, grain = false (без песчинок), glow: светится сама (огонь), 0..1
 	function Dust.plume(pos, dir, n, o)
 		o = o or {}
 		local c = color(pos, o)
 		local up = math.abs(dir.Y) > 0.98 and Vector3.xAxis or Vector3.yAxis
 		-- частицы летят вдоль верха детали
 		local at = CFrame.lookAt(pos, pos + dir, up) * ANG(-math.pi / 2, 0, 0)
-		local life, size = o.life or 1.7, math.min(MAX, o.size or 8)
+		local life, size = o.life or 1.7, math.min(o.glow and 18 or MAX, o.size or 8)
 		local p = part(o.area or Vector3.one * 0.4, at, WHITE, 1)
 		local tr = o.tr or 0.32
 		-- два слоя: плотный тёмный низ и светлая дымка, которая живёт дольше
@@ -41,6 +41,10 @@ return function(Fx, part)
 			e.Lifetime = NumberRange.new(life * 0.55, life * (i == 1 and 0.85 or 1.15))
 			e.Speed = NumberRange.new((o.speed or 30) * 0.25, (o.speed or 30) * (i == 1 and 0.8 or 1.1))
 			e.LightEmission, e.LightInfluence, e.Drag = 0, 0.7, o.drag or 3
+			if o.glow then -- огненный клуб: рождается белым, остывает до своего цвета
+				e.LightEmission, e.LightInfluence = o.glow, 0
+				e.Color = ColorSequence.new(c:Lerp(WHITE, i == 1 and 0.3 or 0.75), c)
+			end
 			e.RotSpeed = NumberRange.new(-28, 28)
 			e.SpreadAngle = Vector2.new(o.spread or 22, o.spread or 22)
 			e:Emit(LOW and math.ceil(n * 0.8) or math.ceil(n * 1.1))

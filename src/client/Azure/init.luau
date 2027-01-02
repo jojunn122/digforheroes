@@ -16,6 +16,10 @@ return function(Fx, lib)
 	local LOW = kit.QUALITY < 1
 	local BLAST = 1.6 -- во сколько раз сфера взрыва шире зоны удара: край у неё рваный
 	local state, folder -- nil: сеток ещё нет, "wait": собираются, "on": можно рисовать
+	-- чужой рисунок теми же кистями (Celestial Annihilation): pen.step(dt) -> рисует ли сейчас, pen.draw()
+	function Azure.join(pen)
+		Azure.pen = pen
+	end
 	local casts, flights, blasts, marks = {}, {}, {}, {}
 	local clock, busy = 0, false
 	local rng = Random.new()
@@ -88,6 +92,7 @@ return function(Fx, lib)
 		end
 	end
 
+	Azure.blade = blade
 	function Azure.ready(c, shapes, wind, focus)
 		Azure.warm()
 		local rig = c.rig
@@ -194,7 +199,8 @@ return function(Fx, lib)
 
 	function Azure.step(dt)
 		clock += dt
-		if not (casts[1] or flights[1] or blasts[1] or marks[1]) then
+		local more = Azure.pen and Azure.pen.step(dt)
+		if not (casts[1] or flights[1] or blasts[1] or marks[1] or more) then
 			if busy then
 				busy = false
 				Ribbons.flush()
@@ -261,6 +267,9 @@ return function(Fx, lib)
 			end
 		end
 		if on then
+			if more then
+				Azure.pen.draw()
+			end
 			Ribbons.flush()
 		end
 	end
