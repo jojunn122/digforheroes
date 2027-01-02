@@ -1,5 +1,5 @@
 -- Hodrek. Три части, их можно запускать одновременно (fx ещё и как на телефоне: TOUCH=1):
--- lune run tests/quake.luau fx      эффекты: всё убирается, трещины и плиты падают вместе с землёй, катсцена и SKIP
+-- lune run tests/quake.luau fx      эффекты: всё убирается, трещины и плиты падают вместе с землёй, волны ульты
 -- lune run tests/quake.luau server  сервер: торнадо идёт за игроком, заряд Deepquake держит и бережёт, волны бьют с двух сторон
 -- lune run tests/quake.luau skin    клиент и сервер вместе, персонаж R15: позы, бисенто на скине, модель в 1.7 раза больше, катсцена
 local process = require("@lune/process")
@@ -78,7 +78,7 @@ if MODE == "fx" then
 		end
 	end
 	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.handpalm ~= nil)
-	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
+	local LIMIT, WAVES = E.touch and 650 or 1300, E.touch and 800 or 1700
 	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
 	-- Seismic Devastation (Q): владелец просил мощное землетрясение, три волны и остаточную дрожь (2027-01-02), поэтому предел другой. Подробно её проверяет tests/seismic.luau
 	-- E: один и тот же скилл при разных случайных числах даёт от 0.22 до 0.50, и на старой сборке тоже. Предел 0.4 ловил не скилл, а сдвиг чисел (2027-01-02)
@@ -126,53 +126,10 @@ if MODE == "fx" then
 	cast(4, 15)
 	cast(4, 15, nil, nil, hero.size)
 
-	local ended = 0
-	local wind = Shapes.delay("tsunami")
-	local cf0, type0 = cam.CFrame, cam.CameraType
-	local function play() Fx.Scene.play({ hero = hero, i = 4, wind = wind, size = hero.size, onEnd = function() ended += 1 end }) end
-	play()
-	local t0 = E.now
-	local most = 0
-	-- вся сцена одним кадром: между соседними кадрами камера не прыгает ни местом, ни взглядом. Без тряски, она добавляется отдельно
-	local eye0, look0, hop, spin, hopAt = nil, nil, 0, 0, 0
-	-- живая вода (Ocean): точки каждый кадр ходят, но за коробку детали не выходят, иначе игра обрежет их или сдвинет
-	local Ocean, out, moved, tick0 = Fx.Quake.lev.ocean, 0, {}, 0
+	-- катсцену ульты проверяет tests/quakeshow.luau. Здесь живая вода для волн в мире
+	local Ocean = Fx.Quake.lev.ocean
 	check("living water is built", Ocean.ready == not E.noMesh)
-	local function water()
-		for i, m in Ocean.nets() do
-			local half = m.size / 2
-			for _, p in m.em.v do out = math.max(out, math.abs(p.X) - half.X, math.abs(p.Y) - half.Y, math.abs(p.Z) - half.Z) end
-			moved[i] = (moved[i] or 0) + (m.em.ver or 0); m.em.ver = 0
-		end
-	end
-	while Fx.Scene.active and E.now - t0 < 14 do
-		tick(1 / 30); most = math.max(most, visible())
-		tick0 += 1
-		if tick0 % 6 == 0 then water() end
-		if Fx.Scene.active then
-			local c = cam.CFrame
-			if eye0 then local d = (c.Position - eye0).Magnitude; if d > hop then hop, hopAt = d, E.now - t0 end; spin = math.max(spin, math.deg(math.acos(math.clamp(c.LookVector:Dot(look0), -1, 1)))) end
-			eye0, look0 = c.Position, c.LookVector
-		end
-	end
-	local len = E.now - t0
-	check(string.format("scene lasts %.1f s (8.7-9.3)", len), len >= 8.7 and len <= 9.3)
-	check(string.format("living water stays inside its box (%.4f), wave, burst and sea all move", out), E.noMesh or out <= 1e-4 and (moved[1] or 0) > 0 and (moved[2] or 0) > 0 and (moved[3] or 0) > 0)
-	check(string.format("scene is one shot: camera moves up to %.2f studs (at %.1f s) and turns up to %.1f degrees per frame", hop, hopAt, spin), hop < 2.5 and spin < 6)
-	check(string.format("scene: most visible parts %d of %d", most, STAGE), most <= STAGE)
-	check("scene over: camera and stage back", ended == 1 and cam.CameraType == type0 and game.Workspace:FindFirstChild("Stage") == nil and (cam.CFrame.Position - cf0.Position).Magnitude < 1)
-	for _ = 1, 240 do tick(1 / 30) end
-	check("scene over: no effects left", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
-	for _, at in { 0.6, 1.8, 2.9, 3.6, 4.9, 6.4, 7.3, 8.6 } do
-		local n = ended
-		play()
-		for _ = 1, at * 30 do tick(1 / 30) end
-		Fx.Scene.skip()
-		check("skip at " .. at .. " s", not Fx.Scene.active and ended == n + 1 and cam.CameraType == type0)
-		for _ = 1, 270 do tick(1 / 30) end
-		check("after skip: no effects left (" .. visible() .. ")", visible() == 0 and Fx.Tide.count() == 0 and cam.FieldOfView == FOV)
-	end
-	-- после всех прерванных сцен вода свободна: следующая ульта снова получит живую, а не запасную
+	-- после всех ульт вода свободна: следующая ульта снова получит живую, а не запасную
 	if not E.noMesh then
 		local w, b = Ocean.wave(), Ocean.burst({})
 		check("living water is free again", w ~= nil and b ~= nil and Ocean.wave() == nil)
@@ -354,16 +311,17 @@ else
 			check(string.format("skill %d: then the hero stance is back and stands still (%.2f, %.0f degrees in 1 s)", i, toStance(), after), toStance() < 0.35 and after < 20)
 		end
 		root.CFrame = home
+		E.name15(ch)
 		Ui.onSkill(4)
 		local double, moved
 		run(3, function()
-			local st = game.Workspace:FindFirstChild("Stage")
-			double = double or st and st:FindFirstChild("Double")
-			if double and double.Parent and double:FindFirstChild("RightUpperArm") then moved = double.RightUpperArm.CFrame.Position end
+			local st = game.Workspace:FindFirstChild("QuakeStage")
+			double = double or st and st:FindFirstChild("Caster")
+			if double and double.Parent and double:FindFirstChild("HumanoidRootPart") then moved = double.HumanoidRootPart.CFrame.Position end
 		end)
-		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5008)
-		run(9)
-		check("scene over", not Fx.Scene.active and game.Workspace:FindFirstChild("Stage") == nil and arm.Transparency == 0)
+		check("scene shows a copy of the skin", double ~= nil and moved ~= nil and moved.Y > 5000 and moved.Y < 5014)
+		run(18)
+		check("scene over", not Fx.Scene.active and game.Workspace:FindFirstChild("QuakeStage") == nil and arm.Transparency == 0)
 	end
 end
 for e in E.errors do bad += 1; print("ERR", e) end

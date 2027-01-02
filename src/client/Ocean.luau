@@ -576,70 +576,6 @@ return function(Fx, kit)
 	end
 
 	---------------------------------------------------------------------------
-	-- МОРЕ: одно гладкое полотно вместо плит, у середины точки чаще. level(x, z) даёт высоту. На воде узкие полосы пены
-	local sea
-	local SPAN = 210
-	local function buildSea()
-		local n = LOW and 24 or 46
-		local pos, col, tri, at = {}, {}, {}, {}
-		local function wide(i)
-			local q = i / n * 2 - 1
-			return (q < 0 and -1 or 1) * (0.35 * abs(q) + 0.65 * abs(q) ^ 2.2) * SPAN
-		end
-		for i = 0, n do
-			for k = 0, n do
-				local x, z = wide(i), wide(k)
-				at[#at + 1] = V(x, 0, z)
-				pos[#at] = V(x / SPAN, 0, z / SPAN)
-				local far = min(1, V(x, 0, z).Magnitude / SPAN)
-				col[#at] = hex("123E9E"):Lerp(hex("1C58C4"), rng:NextNumber(0, 0.75)):Lerp(hex("2A60C2"), ss(0.45, 1, far))
-				if i > 0 and k > 0 then
-					local a = #at
-					strip(tri, a - n - 2, a - n - 1, a - 1, a)
-				end
-			end
-		end
-		local dash = {}
-		for i = 1, LOW and 40 or 190 do
-			local a, far = i * 2.4, 27 + 120 * math.sqrt(i / (LOW and 40 or 190))
-			local long, thin, turn = rng:NextNumber(2, 11), rng:NextNumber(0.12, 0.5), rng:NextNumber(-0.35, 0.35)
-			local c, dir, side = V(cos(a) * far, 0, sin(a) * far), V(cos(turn), 0, sin(turn)) * long, V(-sin(turn), 0, cos(turn)) * thin
-			local tone = LIGHT:Lerp(FOAM, rng:NextNumber(0, 0.7))
-			for _, q in { c - dir, c - side + dir * 0.2, c + side - dir * 0.1, c + dir } do
-				at[#at + 1] = q
-				pos[#at], col[#at] = q / SPAN, tone
-			end
-			dash[i] = #at
-			strip(tri, #at - 3, #at - 1, #at - 2, #at)
-		end
-		sea = weave(pos, col, tri, {}, V(-1, -0.3, -1), V(1, 0.3, 1))
-		sea.at, sea.grid = at, (n + 1) ^ 2
-	end
-	-- sea(level): каждый кадр зовём step(cf), level(x, z) -> высота в студах над cf
-	function Ocean.sea(parent)
-		if not Ocean.ready then
-			return nil
-		end
-		local em, ids, mid, beat = sea.em, sea.ids, sea.mid, 0
-		local s = {}
-		function s.step(cf, level)
-			beat += 1
-			place(sea, 1, cf, SPAN, parent)
-			if beat % 2 == 1 and beat > 2 then
-				return -- море и волна считаются по очереди
-			end
-			for i, q in sea.at do
-				local y = level(q.X, q.Z) + (i > sea.grid and 0.35 or 0)
-				em:SetPosition(ids[i], V(q.X, math.clamp(y, -60, 60), q.Z) / SPAN - mid)
-			end
-		end
-		function s.hide()
-			hide(sea)
-		end
-		return s
-	end
-
-	---------------------------------------------------------------------------
 	local asked
 	-- собирает воду один раз: когда игрок взял Hodrek или рядом кто-то начал эту ульту. До конца сборки идёт прежний вид
 	function Ocean.load()
@@ -650,7 +586,6 @@ return function(Fx, kit)
 		local ok, err = pcall(function()
 			buildWave()
 			buildBurst()
-			buildSea()
 		end)
 		if not ok then
 			Gate.free("Ocean")
@@ -662,7 +597,7 @@ return function(Fx, kit)
 	end
 	-- для теста: сетка и число вершин
 	function Ocean.nets()
-		return { wave, burst, sea }
+		return { wave, burst }
 	end
 	return Ocean
 end

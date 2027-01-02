@@ -373,7 +373,10 @@ return function(Rig, tools)
 		J.fistL, J.fistR = J.foreL * CF(0, -GRIP * s, 0), J.foreR * CF(0, -GRIP * s, 0)
 		local clip = self:clipStep(dt, self.dancing, root)
 		J.clip = clip ~= nil and clip.w > 0.5
-		if clip then
+		if self.puppet then
+			self.puppet(J) -- тело целиком ведёт катсцена (client/QuakeScene)
+		end
+		if clip or self.puppet then
 			root, torso = J.root, J.torso
 			knees = { { J.shinL.Position, 0.48 }, { J.footL.Position, 0.92 }, { J.shinR.Position, 0.48 }, { J.footR.Position, 0.92 } }
 		end

@@ -170,7 +170,7 @@
 | Tolm | `Toll`, `Scarlet`, `Dusk`, `FxTollMesh`, `FxDuskCutMesh`, `FxDuskCoilMesh`, `FxDuskMightMesh`, `FxDuskRendMesh`, `FxDuskDustMesh`, `FxDuskMesh`, `FxRiftDuskMesh` | взмах `duskslash` 1-2, полумесяц `duskmoon1`, разрез `duskfang1`, щель `duskwall1`, рваные куски `duskrend` 1-3, дуга давления `duskband1`, кольцо `duskring1`, волна `duskshock` 1-2, меч `duskblade1`, пыль `duskroll` 1-2, молнии `duskvolt` 1-4 с каймой, сеть `duskweb` 1-3 и плиты `dusktile` 1-19 по ней, искра `duskburst1` и лучи `duskrays1`, дуга `duskarc1` с каймой |
 | Три воли | `WillFx`, `FxWillMesh` | молнии `volt1..4` с каймой `voltrim1..4` (вдоль +Y, длина 1), дуги давления `awe1 awe2` (радиус 1), разрывы воздуха `riptear1..2` с каймой `riprim1..2` (вдоль Y, длина 1) |
 | Общий край зон | `Outline` (`src/shared`) | `trace(группы)` куски края (дуги и отрезки), `split` одиночные круги отдельно, `fill` полоски без наложений, `islands` середины островов и на каком острове каждая фигура. Рисует `solve` в `WillFx` |
-| Hodrek, ульта | `Leviathan`, `Ocean`, сцена `TsunamiScene` | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |
+| Hodrek, ульта | `Leviathan`, `Ocean`, сцена `QuakeScene` (файл владельца, `src/quake`) | живая вода `Ocean`: `wave` `burst` `sea`; запасные без Mesh API: `FxRollerMesh` (круглая волна), `FxGushMesh` (стена воды), `FxSurfMesh` (кольцо волны); осколок воды `drip` |
 
 Переделал скилл: убери из набора формы, которые больше никто не берёт (поищи имя в `src/client`).
 

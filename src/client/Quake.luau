@@ -1,6 +1,6 @@
 -- СКИЛЛЫ HODREK: раздача по своим файлам.
 -- seismic: папка Seismic (кулак, сфера, взрыв, три волны земли), maelstrom: Twister.luau (торнадо от бисенто), tremor: Deep.luau (три удара ногой),
--- tsunami: Leviathan.luau (ульта, две волны с двух сторон), её катсцена в TsunamiScene. Землю всем двигает Swell.luau, трещины в Rift.luau.
+-- tsunami: Leviathan.luau (ульта, две волны с двух сторон), её катсцена в QuakeScene. Землю всем двигает Swell.luau, трещины в Rift.luau.
 -- Общие помощники берём из Tide (lib): пул деталей, список действий. На телефоне частей вдвое меньше.
 return function(Fx, part, lib)
 	local Quake = {}
@@ -24,7 +24,7 @@ return function(Fx, part, lib)
 		tsunami = require(script.Parent.Leviathan)(Fx, kit, lib, Swell, Rift, fist),
 	}
 	Fx.Seismic = MODS.seismic
-	Quake.lev = MODS.tsunami -- волны и всплеск для катсцены
+	Quake.lev = MODS.tsunami -- живая вода: её собирают заранее (QuakeScene)
 
 	-- ЗАМАХ
 	function Quake.swing(rig, kind, shapes, wind, heroId, focus, lite)

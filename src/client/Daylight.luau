@@ -52,8 +52,13 @@ return function(Fx)
 		bloom.Intensity, bloom.Size, bloom.Threshold, bloom.Parent = Day.BLOOM[1], Day.BLOOM[2], Day.BLOOM[3], Lighting
 	end
 
+	local held = false
+	-- свет целиком ставит чужая сцена (src/quake, Storm): сами ничего не трогаем, пока она идёт
+	function Day.hold(on)
+		held = on
+	end
 	local function apply()
-		if not base then
+		if not base or held then
 			return
 		end
 		local f = Day.dark
@@ -130,7 +135,7 @@ return function(Fx)
 
 	-- lamp: фонарь игрока. glow: насколько сейчас ярко от ударов (Fx.glow)
 	function Day.step(depth, lamp, glow)
-		if not place or look then
+		if not place or look or held then
 			return
 		end
 		local c = place.cave

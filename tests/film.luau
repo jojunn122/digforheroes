@@ -238,6 +238,7 @@ local char, skin, rig
 if E.body then
 	E.player:LoadCharacter()
 	char = E.player.Character
+	if HERO == "Hodrek" and WHAT == "scene" then E.name15(char) end
 	for _, p in char:GetChildren() do if p:IsA("BasePart") then local n = p.Name; p.Color = C3.fromHex((n:find("Leg") or n:find("Foot") or n == "LowerTorso") and "3A3F4A" or n:find("Torso") and "2E63C8" or "E3B58F") end end
 end
 local base = V3.new(0, 1000, 0)
@@ -339,6 +340,9 @@ local function record()
 	local BLACK = process.env.BLACK ~= nil -- только герой, чёрным силуэтом: поза должна читаться без красок и эффектов
 	local roots = BLACK and {} or { ws.Fx }
 	if BLACK then elseif ws:FindFirstChild("Stage") then table.insert(roots, ws.Stage) end
+	local cast = ws:FindFirstChild("QuakeStage") and ws.QuakeStage:FindFirstChild("Caster")
+	if cast then E.pullBody(cast) end
+	if ws:FindFirstChild("QuakeStage") then table.insert(roots, ws.QuakeStage) end -- ульта Hodrek: модели её волн лежат в Roblox, здесь видно только героя, сферы, молнии и плиты коробками
 	if WHAT == "gate" or WHAT == "break" then table.insert(roots, ws.Gates) end
 	if WHAT == "break" then table.insert(roots, ws.Plots) end
 	if WHAT == "mine" then table.insert(roots, ws.Ores) end
@@ -358,7 +362,7 @@ local function record()
 		for _, p in r:GetDescendants() do
 			local c = p.ClassName
 			if c == "Part" or c == "WedgePart" or c == "CornerWedgePart" then table.insert(all, p)
-			elseif c == "MeshPart" then table.insert(all, p)
+			elseif c == "MeshPart" then if p:GetAttribute("Mesh") or r.Name ~= "QuakeStage" or p.Name:find("Slab") then table.insert(all, p) end
 			elseif c == "PointLight" then table.insert(lamps, p)
 			elseif c == "ParticleEmitter" then table.insert(ems, p)
 			elseif c == "Trail" then table.insert(trs, p)
@@ -399,7 +403,7 @@ local function record()
 				end
 				mesh = em.now
 			end
-			local k = mesh and 9 + mesh or cl == "WedgePart" and 3 or cl == "CornerWedgePart" and 4 or egg and 1 or KIND[p.Shape.Name] or 0
+			local k = mesh and 9 + mesh or cl == "WedgePart" and 3 or cl == "CornerWedgePart" and 4 or egg and 1 or KIND[(cl == "MeshPart" and roblox.Enum.PartType.Block or p.Shape).Name] or 0
 			local cf, sz, col, mat = p.CFrame, p.Size, p.Color, MAT[p.Material.Name] or 0
 			local halo = marks[E.idOf(p)]
 			if next(marks) then local h = halo; if h and h.FillTransparency > 0.98 then elseif h and tr > 0.3 then col, mat, tr = h.FillColor, 6, math.min(tr, h.FillTransparency) elseif h then col, mat = h.FillColor:Lerp(col, h.FillTransparency), h.FillTransparency < 0.5 and 6 or mat end end -- прозрачная деталь под подсветкой: видно ровную заливку

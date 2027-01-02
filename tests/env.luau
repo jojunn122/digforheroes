@@ -69,7 +69,7 @@ for class, names in {
 	UserInputService = { "InputBegan", "InputChanged", "InputEnded", "TouchTapInWorld" }, TextBox = { "FocusLost" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished" }, Humanoid = { "Died" }, Instance = { "DescendantAdded", "Destroying", "ChildAdded" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" }, UnreliableRemoteEvent = { "OnClientEvent" },
-	ProximityPrompt = { "Triggered", "PromptShown", "PromptHidden" }, ProximityPromptService = { "PromptShown", "PromptHidden", "PromptTriggered" },
+	BindableEvent = { "Event" }, ProximityPrompt = { "Triggered", "PromptShown", "PromptHidden" }, ProximityPromptService = { "PromptShown", "PromptHidden", "PromptTriggered" },
 } do for _, n in names do implSig(class, n) end end
 
 local sv = {} -- доп. свойства
@@ -126,6 +126,13 @@ function E.r6(m, root)
 		limb(side .. " Leg", V3.new(1, 2, 1), torso, at(x * 0.5, -1, 0) * turn, at(0, 1, 0) * turn)
 	end
 	root.Transparency = 1
+end
+
+-- у настоящего скина R15 суставы зовутся так: по этим именам катсцена Hodrek узнаёт R15
+function E.name15(ch)
+	local real = { LowerTorso = "Root", UpperTorso = "Waist", Head = "Neck" }
+	for _, s in { "Left", "Right" } do for part, j in { UpperArm = "Shoulder", LowerArm = "Elbow", Hand = "Wrist", UpperLeg = "Hip", LowerLeg = "Knee", Foot = "Ankle" } do real[s .. part] = s .. j end end
+	for _, d in ch:GetDescendants() do if d.ClassName == "Motor6D" and real[d.Parent.Name] then d.Name = real[d.Parent.Name] end end
 end
 
 -- суставы двигают части скина, как в игре: часть = откуда * C0 * Transform * C1 обратно.
@@ -211,6 +218,7 @@ end)
 roblox.implementMethod("PVInstance", "PivotTo", function(i, cf) i:FindFirstChild("HumanoidRootPart").CFrame = cf end)
 roblox.implementMethod("Humanoid", "GetState", function() return E.state or roblox.Enum.HumanoidStateType.Running end)
 roblox.implementMethod("Humanoid", "SetStateEnabled", function(i, st, on) E.states = E.states or {}; E.states[st.Name] = on end)
+roblox.implementMethod("RunService", "UnbindFromRenderStep", function() end)
 roblox.implementMethod("RunService", "IsStudio", function() return E.studio ~= false end)
 roblox.implementMethod("DataStoreService", "GetDataStore", function() if E.noStore then error("must publish") end; return { GetAsync = function(_, k) return E.saved end, SetAsync = function(_, k, v) E.saved = deepcopy(v) end } end)
 roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function() return false end)
@@ -223,6 +231,8 @@ roblox.implementMethod("UserInputService", "GetLastInputType", function() return
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
 roblox.implementMethod("Trail", "Clear", function() end)
+roblox.implementMethod("BindableEvent", "Fire", function(i, ...) sig(i, "Event"):Fire(...) end)
+for _, n in { "Stop", "Pause" } do roblox.implementMethod("Sound", n, function(i) i.Playing = false end) end
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
 -- теги ставит сама Lune (part:AddTag), а списка по тегу у неё нет: ищем среди блоков делянок, раз за шаг
 local tags = {} -- [тег] = { at, list }
@@ -422,6 +432,9 @@ function E.load(path)
 	local game = E.game
 	game:GetService("Workspace").CurrentCamera = Inst.new("Camera")
 	game:GetService("Workspace").CurrentCamera.CFrame = CF.new(0, 1030, 30)
+	-- звуки катсцены Hodrek: длину и место в записи знает только настоящая игра
+	local show = game.ReplicatedStorage:FindFirstChild("QuakeUltimate")
+	for _, s in show and show.Assets.Sounds:GetChildren() or {} do s.TimeLength, s.TimePosition, s.Playing = 6, 0, false end
 	local real = {}
 	local env
 	local function req(i)

@@ -1,5 +1,5 @@
 -- КАТСЦЕНА самого сильного скилла (правило: только герои выше Epic, с кнопкой SKIP).
--- У каждой ульты свой режиссёр: ForgeScene (Brannok), SelkaScene (Selka), TsunamiScene (Hodrek). Он строит декорации, ведёт камеру и экран.
+-- У каждой ульты свой режиссёр: ForgeScene (Brannok), SelkaScene (Selka), QuakeScene (Hodrek, show: своя камера, свой свет и герой). Он строит декорации, ведёт камеру и экран.
 -- Играет только у того, кто применил скилл. Идёт на отдельной тёмной сцене высоко над картой: в шахте тесно,
 -- и камера застряла бы в блоках. Там стоит копия героя (скин игрока или модель) и играют те же эффекты, что в мире.
 -- Урон от сцены не зависит: сервер бьёт по своему времени, поэтому SKIP безопасен.
@@ -20,7 +20,7 @@ return function(Fx, part)
 		forge = require(script.Parent.ForgeScene)(Fx, part, FLOOR),
 		moonfall = require(script.Parent.SelkaScene)(Fx, part, FLOOR),
 		reckon = require(script.Parent.ReckonScene)(Fx, part, FLOOR, require(script.Parent.RageScene)(Fx, part, FLOOR)),
-		tsunami = require(script.Parent.TsunamiScene)(Fx, part, FLOOR),
+		tsunami = require(script.Parent.QuakeScene)(Fx, FLOOR),
 	}
 	local gui
 	local now -- { rig, t, wind, ... } пока сцена идёт
@@ -111,6 +111,22 @@ return function(Fx, part)
 		local sk = o.hero.skills[o.i]
 		local D = DIRECTORS[sk.kind]
 		D = D.pick and D.pick() or D -- у ульты бывает запасная сцена, пока главная не загружена
+		if D.show then
+			-- готовая сцена со своей камерой, светом и героем: от нас ей нужны часы и кнопка SKIP
+			screen()
+			gui.onSkip = nil
+			for _, b in gui.bars do
+				b.Size = UDim2.fromScale(1, 0)
+			end
+			gui.box.Visible, gui.white.BackgroundTransparency = false, 1
+			local ch = Players.LocalPlayer.Character
+			local root = ch and ch:FindFirstChild("HumanoidRootPart")
+			now = { show = true, D = D, kind = sk.kind, t = 0, onEnd = o.onEnd, cam = { type = cam.CameraType, cf = cam.CFrame, root = root and root.Position } }
+			Scene.active = true
+			gui.g.Enabled = true
+			D.start(now, o)
+			return
+		end
 		if D.model then -- режиссёр снимает саму модель героя, даже если игрок ходит в своём скине
 			o.ch, o.size = nil, o.hero.size
 		end
@@ -191,16 +207,20 @@ return function(Fx, part)
 			return
 		end
 		now, Scene.active = nil, false
-		n.rig:destroy() -- вместе с моделью уходит и подсветка силуэта
-		if n.double then
-			n.double.model:Destroy()
+		if not n.show then
+			n.rig:destroy() -- вместе с моделью уходит и подсветка силуэта
+			if n.double then
+				n.double.model:Destroy()
+			end
+			-- хвост эффектов этой сцены больше не нужен
+			n.shapes[1].off = true
 		end
-		-- хвост эффектов этой сцены больше не нужен
-		n.shapes[1].off = true
 		if n.D.stop then
 			n.D.stop(n)
 		end
-		n.D.stage.Parent = nil
+		if n.D.stage then
+			n.D.stage.Parent = nil
+		end
 		gui.g.Enabled = false
 		Fx.fov.scene = nil
 		Fx.stopUntil = 0
@@ -240,6 +260,12 @@ return function(Fx, part)
 		end
 		n.t += dt
 		local t, w, D = n.t, n.wind, n.D
+		if n.show then
+			if not D.step(n, dt) then
+				Scene.stop()
+			end
+			return
+		end
 		local stop = D.length(w)
 		if t >= stop then
 			return Scene.stop()
