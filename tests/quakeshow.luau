@@ -117,6 +117,40 @@ else
 		local ok, why = same(before, light())
 		check(string.format("SKIP at %.1f: clean, light back %s", at, why), ended == n + 1 and ok and rest() == 0 and not Fx.Scene.active)
 	end
+	-- SKIP: в мире видны те же волны, только меньше, и потом всё убрано. Поздний SKIP тоже показывает столкновение
+	local Rig = E.req(S.Rig)
+	local base = V3.new(0, 1000, 0)
+	E.floorY = 1000
+	local feet = CF.lookAt(base, base + V3.new(0, 0, -1))
+	local function found(name) local f = ws:FindFirstChild("Fx"); return f and f:FindFirstChild(name) end
+	for _, at in { 0.5, 2, 5, 10 } do
+		local rig = Rig.new(hero.look, Heroes.Elements[hero.element], hero.size)
+		rig.model.Parent = ws
+		local function step(dt) tick(dt); for i, cf in rig:step(dt, feet, 0) do rig.parts[i].CFrame = cf end end
+		step(0.05)
+		local sk = B.mining(hero.skills[4])
+		local o = base + V3.new(0, 3, 0)
+		local shapes = Shapes.make("tsunami", sk.radius, o, o + V3.new(0, -3, -10), E.Random.new(3), sk.len, sk)
+		play()
+		Fx.blade(rig, "tsunami", shapes, wind, "Hodrek", "w4", true, true)
+		E.task.delay(wind, Fx.burst, shapes, {}, "tsunami", "Hodrek", "s4", true, true)
+		local early = false
+		for _ = 1, at * 30 do step(1 / 30); early = early or found("BillowWaves") ~= nil end
+		Fx.Scene.skip()
+		local fists, waves, high, near = false, false, 0, 1e9
+		for _ = 1, 9 * 30 do
+			step(1 / 30)
+			fists, waves = fists or found("BillowFists") ~= nil, waves or found("BillowWaves") ~= nil
+			local w = found("BillowWaves")
+			local r = w and w:FindFirstChild("WaveA") and w.WaveA:FindFirstChild("RootPart")
+			if r then high = math.max(high, r.CFrame.Position.Y - 1000); near = math.min(near, math.abs(r.CFrame.Position.X)) end
+		end
+		check(string.format("SKIP at %.1f: small new waves in the world (fists %s), they come as near as %.0f studs", at, tostring(fists), near), not early and waves and fists == (at < 3) and near < 25)
+		for _ = 1, 90 do step(1 / 30) end
+		check(string.format("SKIP at %.1f: the waves are gone, the pose too", at), not found("BillowWaves") and not found("BillowFists") and rig.puppet == nil)
+		rig:destroy()
+	end
+	check("full-size scene again after the small one", E.req(game.ReplicatedStorage.QuakeUltimate.Fx).K == 1)
 	-- сцена не запустилась (нет моделей): игра идёт дальше
 	game.ReplicatedStorage.QuakeUltimate.Assets.Arena.Name = "Lost"
 	local n = ended

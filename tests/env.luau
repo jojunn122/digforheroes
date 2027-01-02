@@ -231,6 +231,7 @@ roblox.implementMethod("UserInputService", "GetLastInputType", function() return
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function(e, n) if E.emit then E.emit(e, n) end end)
 roblox.implementMethod("Trail", "Clear", function() end)
+roblox.implementMethod("Model", "ScaleTo", function(m, k) for _, p in m:GetDescendants() do if p:IsA("BasePart") then p.Size *= k end end end)
 roblox.implementMethod("BindableEvent", "Fire", function(i, ...) sig(i, "Event"):Fire(...) end)
 for _, n in { "Stop", "Pause" } do roblox.implementMethod("Sound", n, function(i) i.Playing = false end) end
 roblox.implementMethod("Debris", "AddItem", function(_, i, t) T.delay(t, function() i:Destroy() end) end)
