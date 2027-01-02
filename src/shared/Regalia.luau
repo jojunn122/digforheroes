@@ -175,6 +175,35 @@ return function(spike, heart, skull, horn)
 		b.disc(0, 0.02, 0.44, 0.42, 0.2, deep, M.Neon)
 	end
 
+	-- Korrag: каменное сердце в железных обручах, из трещин тлеет янтарь, в нём торчит обломок его меча
+	function Relic.Korrag(b)
+		local stone, dark, amber, pale, iron = hex("7A7064"), hex("4E463E"), hex("F0A52A"), hex("FFE7AE"), hex("8B93A0")
+		-- две доли и острый низ
+		b.ball(-0.72, 0.62, 0, 2.1, stone, M.Slate)
+		b.ball(0.72, 0.62, 0, 2.1, stone:Lerp(BLACK, 0.1), M.Slate)
+		b.box(0, -0.25, 0, 1.95, 1.95, 1.5, stone, M.Slate, 0, 0, PI / 4)
+		b.box(0, -0.95, 0, 1.25, 1.25, 1.2, dark, M.Slate, 0, 0, PI / 4)
+		-- янтарные трещины: ломаная сверху вниз с отростками
+		for _, q in { { -0.15, 0.95, 0.8, 0.5 }, { 0.1, 0.35, 0.75, -0.55 }, { -0.1, -0.3, 0.8, 0.4 }, { 0.08, -0.95, 0.65, -0.3 }, { 0.75, 0.55, 0.8, -1.05 }, { -0.72, 0.1, 0.75, 1.0 }, { 0.5, -0.45, 0.6, -0.95 } } do
+			b.box(q[1], q[2], 1.0, 0.17, q[3], 0.14, amber, M.Neon, 0, 0, q[4])
+		end
+		b.ball(0, 0.1, 0.92, 0.5, pale, M.Neon)
+		-- обломок меча
+		local at = CF(0.95, 1.35, -0.2) * ANG(0, 0, -0.62)
+		b.put("box", V3(0.62, 1.7, 0.24), at, iron, M.Metal)
+		b.put("box", V3(0.14, 1.7, 0.28), at * CF(-0.28, 0, 0), WHITE:Lerp(iron, 0.35), M.Metal)
+		b.put("box", V3(0.95, 0.26, 0.42), at * CF(0, 0.95, 0), amber, M.Metal)
+		b.put("cyl", V3(0.75, 0.3, 0.3), at * CF(0, 1.4, 0) * ANG(0, 0, PI / 2), hex("5B4236"), M.Fabric)
+		-- обручи с заклёпками
+		for _, s in { -1, 1 } do
+			b.box(s * 0.05, -0.2, 0.92, 3.3, 0.3, 0.2, iron, M.Metal, 0, 0, s * 0.62)
+			for _, x in { -1.2, 1.2 } do
+				local r = CF(s * 0.05, -0.2, 1.06) * ANG(0, 0, s * 0.62) * CF(x, 0, 0)
+				b.put("ball", V3(0.26, 0.26, 0.2), r, amber, M.Metal)
+			end
+		end
+	end
+
 	-- Tilda: посох погоды, на верхнем конце туча с молнией
 	function Relic.Tilda(b)
 		local blue, gold, cloud, zap = hex("2F7FD8"), hex("EDB740"), hex("E9F3FF"), hex("FFE03D")

@@ -851,7 +851,10 @@ function H.skill(player, s, p, i, target)
 	-- ярость после пробуждения: скиллы крупнее, чаще и со своими добавочными взрывами
 	local fury = s.fury and s.fury.id == id and now < s.fury.till and not sk.awake
 	if fury then
-		sk = Balance.furious(sk)
+		sk = Balance.furious(sk, not s.dungeon and not s.wb)
+	end
+	if not s.dungeon and not s.wb then
+		sk = Balance.mining(sk)
 	end
 	s.cds[i] = now + (s.free and 0.2 or sk.cd * (s.passes.Skills and 0.7 or 1) * Balance.recharge(p.heroes[p.equipped].l) * (fury and Balance.Fury.cd or 1)) - 0.15
 	local origin, arenaC
@@ -867,7 +870,7 @@ function H.skill(player, s, p, i, target)
 	end)
 	local shapes = SkillShapes.make(sk.kind, sk.radius, origin, target, rng, sk.len, sk, aims)
 	if fury then
-		SkillShapes.furious(sk.kind, shapes, Balance.Fury.extra)
+		SkillShapes.furious(sk.kind, shapes, Balance.Fury.extra, not s.dungeon and not s.wb)
 	end
 	local wide = sk.cubes or sk.disc
 	if wide and not arenaC then
@@ -930,7 +933,7 @@ function H.skill(player, s, p, i, target)
 	local dungeon, mine, world, inBoss = s.dungeon, s.mine, p.world, s.wb
 	-- по блокам скиллы редких героев бьют слабее, чем по мобам (Balance.Dig)
 	local dmg = (dungeon or inBoss) and Balance.skillDamage(id, e, i, p.world) or Balance.digDamage(id, e, i, p.world)
-	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss) * (fury and Balance.Fury.power or 1)
+	dmg *= Passives.skill(player, s, id, e, i, delay) * Wills.power(s, p, not dungeon and not inBoss) * (fury and Balance.fury(dungeon or inBoss) or 1)
 	-- стойка держит от конца замаха до самого ответа
 	local poise
 	if shapes[1].guard then

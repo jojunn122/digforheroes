@@ -136,6 +136,8 @@ function Passives.flow(s, id, v)
 	return 1 + math.min(v, c.n * 4) / 100
 end
 
+-- KORRAG: за сколько секунд без скиллов удар набирает полный вес
+Passives.Weight = 6
 -- применил скилл i. Возвращает, во сколько раз он сильнее. wind: через сколько секунд скилл ударит
 function Passives.skill(player, s, id, e, i, wind)
 	s.busyAt = os.clock()
@@ -156,6 +158,15 @@ function Passives.skill(player, s, id, e, i, wind)
 			o.tell(player, "frozen")
 			return 1 + v / 100
 		end
+	elseif id == "Korrag" then
+		-- чем дольше не бил скиллами, тем тяжелее следующий: полный вес через Weight секунд. Первый скилл сразу полный
+		local k = math.clamp((now - c.at) / Passives.Weight, 0, 1)
+		c.at = now
+		o.hud(player, "weight", { Passives.Weight, v })
+		if k >= 0.5 then
+			o.tell(player, "weight", k)
+		end
+		return 1 + v / 100 * k
 	elseif id == "Rukko" then
 		c.at = now + wind + 4
 		o.hud(player, "hot", wind + 4)

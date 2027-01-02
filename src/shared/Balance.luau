@@ -39,7 +39,7 @@ B.HeroSkills = {
 		{ radius = 8.5, len = 46, slam = 14, slamM = 3, cap = 0.85, mult = 16, cd = 12 }, -- Groundsplitter. slam: радиус самого меча, slamM: его доля против одного зуба
 		{ radius = 17, len = 52, waveM = 0.55, mult = 17, cd = 15 }, -- Uproot. waveM: доля волны земли, что летит дальше
 		{ radius = 16, len = 66, lastM = 5, last = 1.5, cap = 1, mult = 35, cd = 38 }, -- Warpath, микро-ульта. lastM и last: доля и радиус последнего удара
-		{ radius = 37, len = 26, lastM = 4, cap = 0.9, mult = 115, cd = 90 }, -- Red Reckoning (G), катсцена 11.4 секунды. Было radius 31, mult 78 (слово владельца: удар намного мощнее). radius: последняя волна, lastM: доля самого удара против одной волны
+		{ radius = 37, len = 26, lastM = 4, cap = 0.9, mult = 115, cd = 90, mine = 0.66 }, -- Red Reckoning (G), катсцена 11.4 секунды. mine: в шахте радиус меньше во столько раз (слово владельца, 2027-01-02: «сделать слабее»), по боссам прежний. Было radius 31, mult 78 (слово владельца: удар намного мощнее). radius: последняя волна, lastM: доля самого удара против одной волны
 	},
 	-- Rare: base уже 8 против 5, поэтому mult лишь немного выше, чем у Common
 	Skarn = {
@@ -195,7 +195,7 @@ end
 -- Во сколько раз блоки мира прочнее, чем "стоят". На монеты не влияет: меньше число, и порода мягче, копать быстрее.
 -- 2026-12-26 мир стал в 6 раз глубже, а порода намного мягче: владелец просил копать быстро, но долго. Длину мира крути в Config.Layers.
 -- Первые ToughFrom процентов первого мира совсем мягкие (ToughTop), к ToughFull множитель полный
-B.Tough = { 0.8, 1.35, 0.52, 0.58, 0.48 }
+B.Tough = { 0.8, 2, 0.52, 0.58, 0.48 }
 -- верх мира мягче: новый герой ломает первый блок за 3-5 ударов, в каждом мире
 B.ToughTop = { 0.5, 0.3, 0.52, 0.58, 0.48 }
 B.ToughFrom = 5
@@ -270,13 +270,27 @@ end
 
 -- ЯРОСТЬ: после пробуждения (G) все скиллы героя красные и намного сильнее (слово владельца, 2027-01-01).
 -- time: сколько секунд после катсцены, power: во столько раз больше урон, wide и far: размер и дальность, cd: перезарядка, extra: урон одного добавочного взрыва от урона скилла
-B.Fury = { time = 45, power = 10, wide = 1.45, far = 1.3, cd = 0.5, extra = 0.5, cap = 3 }
+-- dig: какая доля этой силы достаётся породе. С полной он сносил слои за секунду (слово владельца, 2027-01-02: «сделать слабее»)
+B.Fury = { time = 45, power = 10, dig = 0.16, wide = 1.45, wideDig = 1.15, far = 1.3, cd = 0.5, extra = 0.5, cap = 3 }
+-- во сколько раз ярость сильнее. fight: бой, а не порода
+function B.fury(fight)
+	return B.Fury.power * (fight and 1 or B.Fury.dig)
+end
+-- скилл в шахте: самый огромный удар там скромнее, чем в бою
+function B.mining(sk)
+	if not sk.mine then
+		return sk
+	end
+	local o = table.clone(sk)
+	o.radius *= sk.mine
+	return o
+end
 -- скилл в ярости: та же запись, но крупнее
-function B.furious(sk)
+function B.furious(sk, mine) -- mine: бьёт по породе, там размах скромнее
 	local F = B.Fury
 	local o = table.clone(sk)
 	for _, k in { "radius", "boom", "slam" } do
-		o[k] = o[k] and o[k] * F.wide
+		o[k] = o[k] and o[k] * (mine and F.wideDig or F.wide)
 	end
 	o.len = o.len and o.len * F.far
 	return o

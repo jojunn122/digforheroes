@@ -21,7 +21,7 @@ local LIVE = process.args[5] == "live" and {
 } or nil
 E.skipRigs = true
 E.seed = tonumber(process.args[4]) or 0
-local game = E.load("DigForHeroes.rbxl")
+local game = E.load(require("@lune/process").env.PLACE or "DigForHeroes.rbxl") -- PLACE=файл.rbxl: другая сборка
 if process.args[6] then
 	local L = E.req(game.ReplicatedStorage.Shared.Heroes).List
 	for i = #L, 1, -1 do if L[i].id ~= process.args[6] then table.remove(L, i) end end

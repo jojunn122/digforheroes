@@ -933,7 +933,8 @@ end
 -- ЯРОСТЬ KORRAG: к обычному скиллу добавлены свои взрывы. Они идут в конце списка с пометкой fury и героя не держат.
 -- way: step (ударная волна шагает дальше), blade (красные клинки рвутся из земли двумя расколами), meteor (вырванные глыбы падают горящими), nova (кольцо клинков, потом всё сразу)
 S.FuryStep, S.FuryFall = 0.16, 0.55 -- шаг ударной волны, сколько падает глыба
-function S.furious(kind, shapes, extra)
+-- mine: бьёт по породе. Последний взрыв Warpath там меньше, иначе он один стирал всю яму
+function S.furious(kind, shapes, extra, mine)
 	local s, n = shapes[1], #shapes
 	local d = s.d
 	if not d then
@@ -974,7 +975,7 @@ function S.furious(kind, shapes, extra)
 		for i = 1, 6 do
 			add("blade", last.a + (CFrame.Angles(0, i / 6 * math.pi * 2, 0) * f) * last.r * 0.85, last.r * 0.5, last.t + 0.25 + 0.08 * i, 0.7)
 		end
-		add("nova", last.a - Vector3.new(0, last.r * 0.15, 0), last.r * 1.35, last.t + 1.05, 2.4)
+		add("nova", last.a - Vector3.new(0, last.r * 0.15, 0), last.r * (mine and 0.8 or 1.35), last.t + 1.05, mine and 1.2 or 2.4)
 	end
 	return shapes
 end

@@ -71,6 +71,8 @@ Relics.Sig = {
 		text = "10 hits wake the mask for 8 s: +%s%% damage, each hit heals 3%%", v = { 40, 50, 60, 70, 85 } },
 	Neva = { name = "Snowglass Comb", passive = "Cold Snap", color = Color3.fromHex("8FE4FF"),
 		text = "Every 3rd skill is frozen through: +%s%% damage", v = { 30, 38, 46, 54, 65 } },
+	Korrag = { name = "Heart of Ruin", passive = "Dead Weight", color = Color3.fromHex("F0A52A"),
+		text = "Hold your skills for 6 s: the next one hits up to +%s%% harder", v = { 40, 50, 60, 70, 85 } },
 	Hodrek = { name = "Titan's Bisento", passive = "Aftershock", color = Color3.fromHex("25C7C4"),
 		text = "Skills leave cracks, the next bursts them: %s%% damage, stun", v = { 25, 30, 35, 40, 50 } },
 }

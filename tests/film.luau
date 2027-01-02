@@ -891,11 +891,11 @@ elseif WHAT == "mine" then
 		Fx.Ores.step(1 / 60, c)
 	end)
 elseif WHAT == "charm" then
-	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack
+	-- эффект пассивки именной реликвии: EV=snap|flow|encore|bolt|burn|heat|bend|pull|double|sprout|quake|crack|weight
 	local root = E.env.Instance.new("Part"); root.CFrame = feet * CF.new(0, 3, 0)
 	local ev, at = process.env.EV or "snap", V3.new(4, 1002, -6)
 	local arg = ev == "bolt" and { at, at + V3.new(-9, 0, -4), at + V3.new(5, 0, -8), at + V3.new(-3, 0, -13) } or (ev == "quake" or ev == "crack") and { at + V3.new(0, -2, -3), 9, 10 } or at
-	if ev == "heat" then arg = root.CFrame.Position end
+	if ev == "heat" then arg = root.CFrame.Position elseif ev == "weight" then arg = 1 end
 	local fired
 	cam.FieldOfView = 46
 	for _ = 1, 40 do tick(1 / 60) end

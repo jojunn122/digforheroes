@@ -303,14 +303,14 @@ local charm = make("Frame", { Parent = bar, Position = off(-90, 8), Size = off(8
 local charmStroke = stroke(3, nil, true)
 charmStroke.Parent = charm
 local charmText = label(charm, "", 16, off(0, 63), off(80, 22), P.text, CENTER)
-local charmPic, charmId, charmFrom, charmTill
+local charmPic, charmId, charmFrom, charmTill, charmMost
 local function charmSet(text, hot)
 	charmText.Text = text
 	charmText.TextColor3 = hot and P.yellow or P.text
 	charm.BackgroundColor3 = hot and Relics.Sig[charmId].color:Lerp(P.bg, 0.45) or P.bg
 end
 -- что писать, когда ничего не происходит
-local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks", Tolm = "0 / 10", Neva = "0 / 3" }
+local REST = { Bozzo = "0 / 5", Tazo = "+0%", Skarn = "0 / 4", Tilda = "READY", Bramble = "seeds 0", Rukko = "cold", Selka = "READY", Hodrek = "no cracks", Tolm = "0 / 10", Neva = "0 / 3", Korrag = "HEAVY" }
 local function charmRest()
 	local v = Relics.Sig[charmId].v[math.clamp(state.heroes[charmId].sig or 1, 1, Relics.SigMax)]
 	charmFrom, charmTill = nil, nil
@@ -354,6 +354,8 @@ function Ui.charm(ev, n)
 	elseif ev == "cracks" then
 		charmSet(n[1] == 0 and REST.Hodrek or n[1] .. (n[1] == 1 and " crack" or " cracks"), n[1] > 0)
 		charmFrom, charmTill = n[1] > 0 and "cracks" or nil, os.clock() + n[2]
+	elseif ev == "weight" then
+		charmFrom, charmTill, charmMost = ev, os.clock() + n[1], n
 	elseif ev == "wait" or ev == "hot" or ev == "awake" then
 		charmFrom, charmTill = ev, os.clock() + n
 	end
@@ -367,6 +369,8 @@ local function charmStep()
 			charmSet("HOT " .. math.ceil(left), true)
 		elseif charmFrom == "awake" then
 			charmSet("AWAKE " .. math.ceil(left), true)
+		elseif charmFrom == "weight" then
+			charmSet("+" .. math.floor(charmMost[2] * (1 - left / charmMost[1])) .. "%", false)
 		elseif charmFrom == "wait" then
 			charmSet(math.ceil(left) .. " s", false)
 		end
