@@ -24,6 +24,21 @@ if MODE == "server" then
 	local C2S, S2C = game.ReplicatedStorage.C2S, game.ReplicatedStorage.S2C
 	local bells = 0
 	E.sig(S2C, "OnClientEvent"):Connect(function(k) if k == "parry" then bells += 1 end end)
+	if WHO == "Tolm" then -- вперёд: пол под героем цел. Вниз: копает и под собой
+		local Mine, stood = E.req(game.ServerScriptService.Server.Mine), {}
+		local was = Mine.damageShapes
+		Mine.damageShapes = function(m, shapes, dmg, out, tally, stand) table.insert(stood, { stand = stand }); return was(m, shapes, dmg, out, tally, stand) end
+		local at = E.player.Character.HumanoidRootPart.CFrame.Position
+		for _, i in { 1, 4 } do
+			for _, way in { { "forward", V3.new(0, -3, -30), true }, { "down", V3.new(0, -12, -1), false } } do
+				stood = {}; C2S:FireServer("skill", i, at + way[2]); run(42)
+				local ok = #stood > 1
+				for _, x in stood do ok = ok and (x.stand ~= nil) == way[3] end
+				check(string.format("skill %d %s: the floor under him %s (%d)", i, way[1], way[3] and "stays" or "breaks", #stood), ok)
+			end
+		end
+		Mine.damageShapes = was
+	end
 	local made = require("./enter")(E, game, Heroes.ById.Skarn)
 	made.curse = function() end
 	run(3)

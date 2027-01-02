@@ -21,7 +21,21 @@ return function(Fx, Azure, lib)
 	local rng = Random.new()
 	-- ВРЕМЯ в секундах удара: выпуск, начало разворота, начало последнего взмаха
 	local REL, TURN, SWING = S.TollWind.celest, 0.75, 1.07
-	Sun.Dome = 1.75 -- во сколько раз купол взрыва шире зоны удара
+	Sun.Dome = 2.1 -- во сколько раз купол взрыва шире зоны удара
+	-- секунда ключа в Blender -> секунда в игре (GAME в celestial/blender/clock.py): скрученный держит вес, потом взмах
+	local GAME = { { 0, 0 }, { 0.45, 0.40 }, { 0.72, 0.62 }, { 0.83, 0.72 }, { 0.99, 0.89 }, { 1.035, 0.955 }, { 1.07, 1.07 }, { 1.15, 1.16 }, { 1.25, 1.25 }, { 1.31, 1.30 }, { 1.38, 1.36 }, { 1.50, 1.58 }, { 1.80, 1.86 }, { 2.1, 2.1 } }
+	local function bend(a, b)
+		return function(t)
+			for i = 2, #GAME do
+				local p, q = GAME[i - 1], GAME[i]
+				if t <= q[a] then
+					return p[b] + (q[b] - p[b]) * (t - p[a]) / (q[a] - p[a])
+				end
+			end
+			return t
+		end
+	end
+	local toKey, toGame = bend(2, 1), bend(1, 2)
 	local function vec(q)
 		return vector.create(q.X, q.Y, q.Z)
 	end
@@ -58,7 +72,7 @@ return function(Fx, Azure, lib)
 
 	-- радиус плазмы и оболочки: растут, пока копит, в развороте сжимаются, к выпуску самые плотные
 	local function size(t)
-		local r = 0.35 + 4.3 * smooth(0.42, 0.76, t) - 2.5 * smooth(0.78, 0.97, t) + 1.1 * smooth(1.16, REL, t)
+		local r = 0.35 + 4.3 * smooth(0.42, 0.76, t) - 2.9 * smooth(0.77, 0.9, t) + 1.6 * smooth(1.14, REL, t)
 		return r, r * (2.35 - 0.6 * smooth(0.78, 1.0, t))
 	end
 	-- где центр шара: на острие, но за быстрым мечом он отстаёт, тяжёлый. q: секунда записи
@@ -70,6 +84,25 @@ return function(Fx, Azure, lib)
 		local at = tip * 0.4 + t2 * 0.35 + t3 * 0.25
 		local out = (tip + t2) / 2 - (g + g2) / 2
 		at += (out.Magnitude > 0.01 and out.Unit or UP) * (r * 0.62)
+		-- в развороте меч проходит между камерой и героем: шар уходит вбок, героя видно всегда
+		local eye, hub = raw(Paint.eye()), (c.rig.frames.torso or c.rig.frames.root).Position
+		local look = hub - eye
+		local long = look.Magnitude
+		if long > 8 and long < 160 then
+			look /= long
+			local deep = (at - eye):Dot(look)
+			local near = smooth(1, 5, long - deep) -- 1: шар ближе к камере, чем герой
+			if near > 0 then
+				local off = at - (eye + look * deep)
+				local want = r * 1.5 + 3
+				if off.Magnitude < want then
+					local right = look:Cross(UP)
+					right = right.Magnitude > 0.1 and right.Unit or V(1, 0, 0)
+					local way = off + right * 1.5
+					at += (way.Magnitude > 0.1 and way.Unit or right) * ((want - off.Magnitude) * near)
+				end
+			end
+		end
 		-- не тонет в полу под ногами
 		return V(at.X, math.max(at.Y, c.feet.Y + r * 0.5), at.Z)
 	end
@@ -82,12 +115,8 @@ return function(Fx, Azure, lib)
 			c[k] = v
 		end
 		c.air = (rig.airW or 0) > 0.4 or rig.inAir == true
-		c.map = c.map or function(t)
-			return t
-		end
-		local back = c.back or function(t)
-			return t
-		end
+		c.map, c.back = c.map or toKey, c.back or toGame
+		local back = c.back
 		table.insert(casts, c)
 		local function when(t, fn)
 			Swell.when(back(t), function()
@@ -158,7 +187,7 @@ return function(Fx, Azure, lib)
 			c.gone, c.release, c.shot = clock, from, d
 		end
 		-- ВЫПУСК: вспышка, отдача камеры назад, пол под ногами лопнул, воздух ударил в стороны
-		light(from, 1.5, focus)
+		light(from, 2, focus)
 		Light.flare(from, 16, PALE, 0.2)
 		if live and not c.air then
 			local g = ground((c.rig.frames.root or c.rig.frames.torso).Position + V(0, 1, 0))
@@ -187,15 +216,19 @@ return function(Fx, Azure, lib)
 			local e = Nova.new(at, near, d, clock, W * Sun.Dome)
 			e.rate = c and c.nova or 1
 			table.insert(novas, e)
-			Light.flare(at, W * 4.6, PALE, 0.4)
-			glow(1.9, function(t)
-				return at + V(0, 4, 0), W * (2.2 * math.min(1, t * 14) - 0.5 * t), 1.15 * (1 - smooth(0.25, 1.9, t))
+			Light.flare(at, W * 5.6, PALE, 0.45)
+			glow(2.2, function(t)
+				return at + V(0, 4, 0), W * (2.9 * math.min(1, t * 14) - 0.5 * t), 1.3 * (1 - smooth(0.35, 2.2, t))
 			end)
 			-- огненное облако: настоящие клубы, светятся сами
-			for i = 1, LOW and 5 or 14 do
-				local a = i / (LOW and 5 or 14) * math.pi * 2
-				local dir = V(math.cos(a), rng:NextNumber(0.25, 1.1), math.sin(a)).Unit
-				Fx.Dust.plume(at + V(0, 3, 0) + dir * W * 0.16, dir, 5, { size = 16, speed = W * 1.9, life = 1.15, spread = 20, drag = 4, up = 3, tr = 0.3, glow = 0.85, color = i % 3 == 0 and hex("FFE2A0") or hex("FF9A3A"), area = V(3, 3, 3), grain = false })
+			for i = 1, LOW and 4 or 8 do -- белое сердце облака
+				local dir = V(rng:NextNumber(-1, 1), rng:NextNumber(0.1, 1), rng:NextNumber(-1, 1)).Unit
+				Fx.Dust.plume(at + V(0, 4, 0) + dir * W * 0.1, dir, 6, { size = 18, speed = W * 1.1, life = 0.8, spread = 30, drag = 4, up = 4, tr = 0.12, glow = 1, color = hex("FFF3CF"), area = V(4, 4, 4), grain = false })
+			end
+			for i = 1, LOW and 8 or 30 do
+				local a = i / (LOW and 8 or 30) * math.pi * 2
+				local dir = V(math.cos(a), rng:NextNumber(0.1, 1.5), math.sin(a)).Unit
+				Fx.Dust.plume(at + V(0, 3, 0) + dir * W * (i % 3 == 0 and 0.8 or 0.42), dir, 6, { size = 18, speed = W * (i % 2 == 0 and 2.5 or 1.6), life = 1.5, spread = 22, drag = 4, up = 4, tr = 0.18, glow = 0.85, color = i % 3 == 0 and hex("FFE2A0") or hex("FF9A3A"), area = V(3, 3, 3), grain = false })
 			end
 			if near then
 				local color, mat = kit.stuff(g)
@@ -214,7 +247,7 @@ return function(Fx, Azure, lib)
 					Fx.heroSound(heroId, "t4", at, 1.15 - 0.13 * i)
 				end)
 			end
-			light(at, 3.6, focus)
+			light(at, 4.4, focus)
 			if Swell.lamp then
 				Swell.lamp(1.4, 90, GOLD, function(t)
 					return at + V(0, 8, 0), 14 * math.exp(-t * 3)

@@ -31,8 +31,12 @@ function Nova.draw(e, now)
 	local x, y, look = Orb.face(o)
 	local low = ground and -0.02 or -1
 	local zoom, look0 = e.size / R, c + (Paint.eye() - c) * (R / e.size) -- где камера в рисунке до сжатия
+	-- лента, летящая прямо в камеру, превращается в плоскую полосу на весь экран: такие гасим
+	local function aside(d)
+		return 1 - smooth(0.25, 0.6, dot(d, look))
+	end
 	local axes = { vec(1, 0, 0), UP, vec(0, 0, 1) }
-	burst(u, o, 420, 130, 44, seed + 1, 1.1, 0.24, ground and 0.05 or 1, "mote", axes)
+	burst(u, o, 220, 130, 44, seed + 1, 1.1, 0.34, ground and 0.05 or 1, "mote", axes)
 	burst(u - 0.02, o, 170, 62, 20, seed + 9, 2.9, 0.19, ground and 0 or 1, "ember", axes)
 	local function up(d)
 		return d.y < low and unit(d - UP * (d.y - 0.04)) or d
@@ -56,17 +60,17 @@ function Nova.draw(e, now)
 	-- лучи: самые широкие полупрозрачные, в каждом белая жила
 	local rays = smooth(0.006, 0.05, u) * (1 - smooth(0.14, 0.62, u))
 	if rays > 0.01 then
-		for i = 1, 22 do
-			local a = i / 22 * TAU + (rnd(i + seed, 11) - 0.5) * 0.26
+		for i = 1, 15 do
+			local a = i / 15 * TAU + (rnd(i + seed, 11) - 0.5) * 0.26
 			local d = up(unit(x * cos(a) + y * sin(a) + look * (0.6 * (rnd(i + seed, 12) - 0.35))))
 			local long = (46 + 62 * rnd(i + seed, 13)) * smooth(0, 0.07, u)
 			local side = unit(cross(d, look))
-			local w = (0.9 + 4.6 * rnd(i + seed, 14) ^ 2) * rays
+			local w = (2.2 + 6.4 * rnd(i + seed, 14) ^ 2) * rays * aside(d)
 			for q = 1, N do
 				local k = (q - 1) / (N - 1)
 				local p, h = o + d * (2 + long * k), w * (0.06 + 1.1 * k) * min(1, (1 - k) * 4)
 				A[q], B[q] = p - side * h, p + side * h
-				pts[q], wid[q] = p, (0.14 + 0.24 * rnd(i, 15)) * rays * (1 - 0.7 * k)
+				pts[q], wid[q] = p, (0.3 + 0.4 * rnd(i, 15)) * rays * aside(d) * (1 - 0.7 * k)
 			end
 			Paint.lay("ray", A, B)
 			line("sun")
@@ -76,14 +80,14 @@ function Nova.draw(e, now)
 	-- ядро: белая звезда
 	local star = smooth(0, 0.05, u) * (1 - smooth(0.12, 0.62, u))
 	if star > 0.01 then
-		for i = 1, 120 do
+		for i = 1, 80 do
 			local a, h = rnd(i + seed, 21) * TAU, rnd(i + seed, 22) * 2 - 1
 			local r = sqrt(1 - h * h)
 			local d = up(x * (cos(a) * r) + y * (sin(a) * r) + look * (h * 0.6 + 0.35))
 			local long = (8 + 20 * rnd(i, 23) ^ 2) * star
 			for q = 1, N do
 				local k = (q - 1) / (N - 1)
-				pts[q], wid[q] = o + d * (long * k), 2.9 * star * (1 - k) ^ 1.1
+				pts[q], wid[q] = o + d * (long * k), 4.6 * star * (1 - k) ^ 1.1
 			end
 			line(i % 4 == 0 and "gold" or i % 9 == 0 and "amber" or "sun")
 		end
@@ -120,30 +124,30 @@ function Nova.draw(e, now)
 	-- ПЛАЗМА рвётся наружу, концы закручиваются клубами
 	local torn = smooth(0.03, 0.1, u) * (1 - smooth(0.2, 0.95, u)) ^ 1.5
 	if torn > 0.01 then
-		for i = 1, floor(300 * (0.42 + 0.58 * Paint.dense)) do
+		for i = 1, floor(210 * (0.42 + 0.58 * Paint.dense)) do
 			local a, h = rnd(i + seed, 51) * TAU, low + (1 - low) * rnd(i + seed, 52) ^ 1.2
 			local r = sqrt(max(0, 1 - h * h))
 			local d = vec(cos(a) * r, h, sin(a) * r)
 			local sx = unit(cross(d, math.abs(d.y) > 0.9 and vec(1, 0, 0) or UP))
 			local sy = cross(d, sx)
-			local r1, r2 = 3 + 38 * (1 - exp(-u * 2.8)), (22 + 34 * rnd(i, 53)) * (1 - exp(-u * 9)) + u * 10
+			local r1, r2 = 3 + 38 * (1 - exp(-u * 2.8)), (17 + 27 * rnd(i, 53) ^ 1.6) * (1 - exp(-u * 9)) + u * 9
 			local curl, big = (rnd(i, 54) - 0.5) * 7, 2 + 4.5 * rnd(i, 55)
-			local w = (0.1 + 0.42 * rnd(i, 57) ^ 3) * torn
+			local w = (0.2 + 0.75 * rnd(i, 57) ^ 2) * torn * aside(d)
 			for q = 1, N do
 				local k = (q - 1) / (N - 1)
 				local hook = max(0, k - 0.5) * 2
 				local b = hook * curl
 				pts[q] = c + d * (r1 * 0.55 + max(0, r2 - r1 * 0.55) * min(1, k * 1.25) + big * sin(math.abs(b)) * 0.7) + sx * (big * (1 - cos(b)) * (curl > 0 and 1 or -1) + 1.4 * k * sin(k * 7 + i + u * 7)) + sy * (1.6 * k * cos(k * 6 + i * 2 - u * 6))
-				wid[q] = w * sin(k * pi) ^ 0.55 * (0.6 + 0.6 * rnd(i * 11 + q, 58))
+				wid[q] = w * sin(k * pi) ^ 0.8 * (1.25 - 0.7 * k) * (0.6 + 0.6 * rnd(i * 11 + q, 58))
 			end
 			local kind = i % 11
-			line(kind < 4 and "sun" or kind < 7 and "gold" or kind < 10 and "amber" or "void")
+			line(kind < 4 and "sun" or kind < 7 and "gold" or "amber")
 		end
 	end
 	-- КЛУБЫ огня: завитки по краю растущего облака, снаружи рыжие, внутри белые
-	local boil = smooth(0.05, 0.16, u) * (1 - smooth(0.16, 0.6, u)) ^ 1.2
+	local boil = smooth(0.03, 0.12, u) * (1 - smooth(0.22, 0.72, u)) ^ 1.3
 	if boil > 0.01 then
-		for i = 1, floor(90 * (0.42 + 0.58 * Paint.dense)) do
+		for i = 1, floor(130 * (0.42 + 0.58 * Paint.dense)) do
 			local a, h = rnd(i + seed, 81) * TAU, low + (1 - low) * rnd(i + seed, 82)
 			local r = sqrt(max(0, 1 - h * h))
 			local d = vec(cos(a) * r, h, sin(a) * r)
@@ -155,12 +159,12 @@ function Nova.draw(e, now)
 			local way, a0 = i % 2 == 0 and 1 or -1, rnd(i, 85) * 2
 			for q = 1, N do
 				local k = (q - 1) / (N - 1)
-				local b = a0 + way * (5.4 * k + u * 2)
-				local rr = big * (1 - 0.72 * k)
+				local b = a0 + way * (2.3 * k + u * 2) -- язык пламени, а не колечко
+				local rr = big * (1 - 0.45 * k)
 				pts[q] = mid + sx * (cos(b) * rr) + d * (sin(b) * rr)
-				wid[q] = big * 0.2 * boil * sin(k * pi) ^ 0.5 * (0.8 + 0.4 * rnd(i, 86))
+				wid[q] = big * 0.34 * boil * sin(k * pi) ^ 0.9 * (0.8 + 0.4 * rnd(i, 86))
 			end
-			line(f < 0.55 and "sun" or i % 9 == 0 and "void" or i % 3 == 0 and "gold" or "amber")
+			line(f < 0.55 and "sun" or i % 3 == 0 and "gold" or "amber")
 			if i % 2 == 0 then
 				line(f < 0.55 and "gold" or "sun", 0.3)
 			end
@@ -201,7 +205,7 @@ function Nova.draw(e, now)
 	if u < 1.1 then
 		local k = (1 - u / 1.1) * smooth(0, 0.05, u)
 		local axis = ground and UP or V(e.dir)
-		local r = 5 + 92 * (1 - exp(-u * 3.4))
+		local r = 5 + 62 * (1 - exp(-u * 4.2)) -- дальше кольцо доходит до камеры и видно его грани
 		ring(ground and c + UP or c, axis, r, 3.2, seed + 77, k, u * 0.4)
 		ring(ground and c + UP * 2 or c, axis, r * 0.97, 1.3, seed + 131, k, -u * 0.3, "gold")
 	end

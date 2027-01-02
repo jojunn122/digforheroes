@@ -132,7 +132,7 @@ return function(Rig, tools)
 		local P = with(stand(self), { nL = 0, nR = 0 })
 		return {
 			anime = true, legs = true, tool = "blade", hit = w, free = w + 0.55, clip = { set = "Sun", pitch = math.asin(math.clamp(e or 0, -1, 1)) },
-			hits = { { w, 0.06, 2.4 } }, steps = { { w * 0.36, "R", 1.6 }, { w * 0.79, "R", 2 }, { w * 0.95, "L", 3 } }, cam = { { w, 8 } },
+			hits = { { w, 0.06, 2.4 } }, steps = { { w * 0.36, "R", 1.6 }, { w * 0.71, "R", 2.4 }, { w * 0.95, "L", 3.4 } }, cam = { { w, 8 } },
 			K(0, P), K(w, P), K(w + 0.85, P),
 		}
 	end
