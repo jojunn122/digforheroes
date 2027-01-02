@@ -81,7 +81,7 @@ return function(Fx, kit, lib, Swell)
 		end)
 	end
 	local function blade(rig, f)
-		local m = lib.alive(rig) and rig:bisMid(f or 0.5)
+		local m = lib.alive(rig) and rig.frames.bis and rig:bisMid(f or 0.5) -- модель могла ещё не собраться
 		return m and m.Position or nil
 	end
 
@@ -142,7 +142,8 @@ return function(Fx, kit, lib, Swell)
 			table.insert(flat, e[2])
 		end
 		Forms.act(wind + 0.2, flat, function(t)
-			local tip, base = lib.alive(rig) and rig:bisMid(1), lib.alive(rig) and rig:bisMid(0.3)
+			local has = lib.alive(rig) and rig.frames.bis ~= nil
+			local tip, base = has and rig:bisMid(1), has and rig:bisMid(0.3)
 			if tip and base and t > wind - (tune.trail or 0.15) and t < wind + 0.03 then
 				local now = { tip.Position, base.Position, t }
 				local a, b = was[#was - 1], was[#was]
@@ -164,7 +165,7 @@ return function(Fx, kit, lib, Swell)
 				if p and q and (p[1] - q[1]).Magnitude > 0.05 then
 					local f = 1 - (i - 1) / N
 					local old = math.clamp((t - p[3]) / 0.11, 0, 1)
-					Light.put(e[1], q[1], p[1], 0.5 * k * f, 0.6 * k * f, Config.WHITE, 0.35 + 0.6 * old, 0.3 + 0.6 * old)
+					Light.put(e[1], q[1]:Lerp(p[1], -0.12), p[1]:Lerp(q[1], -0.12), 0.5 * k * f, 0.6 * k * f, Config.WHITE, 0.35 + 0.6 * old, 0.3 + 0.6 * old)
 					Light.put(e[2], (q[1] + q[2]) / 2, (p[1] + p[2]) / 2, 3.2 * k * f, 3.4 * k * f, Config.ICE, 0.72 + 0.27 * old, 0.72 + 0.27 * old)
 				else
 					Light.off(e[1])

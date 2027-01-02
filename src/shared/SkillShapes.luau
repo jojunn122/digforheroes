@@ -492,7 +492,7 @@ function S.make(kind, radius, origin, target, rng, len, o, aims)
 		end
 		local low = down and Vector3.zero or Vector3.new(0, wide * 0.4, 0)
 		for i = 1, m do
-			table.insert(out, { a = from + d * L * (i - 1) / m - low, b = from + d * L * i / m - low, r = wide, t = L * (i - 0.5) / m / S.Split.speed + S.Split.fall, m = big / sum, fall = i, d = d, far = L, pin = o.pin })
+			table.insert(out, { a = from + d * L * (i - 1) / m - low, b = from + d * L * i / m - low, r = wide, t = L * (i - 0.5) / m / S.Split.speed + S.Split.fall, m = big / sum * (o.whole and 1 or 1 / m), fall = i, d = d, far = L, pin = o.pin }) -- whole: каждый обвал в полную силу (босс)
 		end
 	elseif kind == "maelstrom" then
 		-- торнадо идёт за героем (aura): сервер подставляет место игрока. Босс крутит его на месте

@@ -60,7 +60,7 @@ return function(Fx, Config, env)
 			-- волна давления: два низких крыла, сквозь них всё видно
 			local run = t < L / o.speed + 0.12
 			local p = F * CF(0, 0.3, -head)
-			Forms.put(bow[1], run and p or HIDE, V(9 + 5 * ss(0, 0.3, t), 11, 15) * math.max(z, 0.8))
+			Forms.put(bow[1], run and p or HIDE, V(9 + 5 * ss(0, 0.3, t), 11, math.clamp(head / 2.8, 0.5, 15)) * math.max(z, 0.8)) -- крылья не длиннее пройденного: за спину героя не заходят
 			Forms.fade(bow[1], run and 0.88 + 0.12 * ss(L / o.speed - 0.05, L / o.speed + 0.12, t) or 1)
 			-- боковые разломы
 			for _, e in arms do
