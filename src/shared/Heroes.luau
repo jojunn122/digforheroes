@@ -112,7 +112,7 @@ Heroes.List = {
 		-- старый великан-капитан, под его ударами трескаются и земля, и воздух. Модель по листу владельца. Цвета ниже нужны запасному телу, у сетки краски свои
 		look = { hair = "none", hc = "F7F7F3", skin = "DFA081", top = "F1F1EC", bot = "BBA679", acc = "EDB544",
 			titan = true, mesh = "HodrekMesh" },
-		skills = { { name = "Skybreaker", kind = "airbreak" }, { name = "Maelstrom Crown", kind = "maelstrom" }, { name = "Deepquake", kind = "tremor" }, { name = "Twin Leviathans", kind = "tsunami" } },
+		skills = { { name = "Seismic Devastation", kind = "seismic" }, { name = "Maelstrom Crown", kind = "maelstrom" }, { name = "Deepquake", kind = "tremor" }, { name = "Twin Leviathans", kind = "tsunami" } },
 	},
 	-- МИР 2, HUECO MUNDO
 	{ id = "Tolm", title = "Dusk Blade", world = 2, rarity = 1, element = "Dusk",

@@ -94,10 +94,10 @@ return function()
 					turn = (J.torso:Inverse() * along(J[r], J[r == "armL" and "fistL" or "fistR"].Position)).Rotation
 				elseif r == "head" or r == "armL" or r == "armR" then
 					turn = (J.torso:Inverse() * J[r]).Rotation
-				elseif J.crew and (r == "legL" or r == "legR") then
+				elseif (J.crew or J.clip) and (r == "legL" or r == "legR") then
 					-- герой с коленями: углы готовые (Crew.luau)
 					turn = b.r6 and (pelvis:Inverse() * along(J[r], J[r == "legL" and "footL" or "footR"].Position)).Rotation or (pelvis:Inverse() * J[r]).Rotation
-				elseif J.crew and BONE[r] then
+				elseif (J.crew or J.clip) and BONE[r] then
 					turn = (J[BONE[r][1]]:Inverse() * J[BONE[r][2]]).Rotation
 				elseif r == "legL" or r == "legR" then
 					turn = (pelvis:Inverse() * J[r]).Rotation * ANG(bend + 0.5 * (P[r == "legL" and "kL" or "kR"] or 0), 0, 0)

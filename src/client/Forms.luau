@@ -30,6 +30,9 @@ KITS.FxRageStone = require(Shared.FxRageStoneMesh)
 KITS.FxRageLand = require(Shared.FxRageLandMesh)
 KITS.FxRimeCold = require(Shared.FxRimeColdMesh)
 KITS.FxRay = require(Shared.FxRayMesh)
+for _, name in { "FxQuakeAir", "FxQuakeShell", "FxQuakeLand", "FxQuakeFar" } do -- Seismic Devastation (Hodrek)
+	KITS[name] = require(Shared[name .. "Mesh"])
+end
 local BONES = {}
 for _, data in KITS do
 	for name, list in data.bones do
@@ -50,7 +53,7 @@ return function(Fx, part, kit)
 	-- чьи формы строить первыми: того героя, которым играют (MeshGate). Остальные соберутся следом
 	local OWN = {
 		Bozzo = { "FxRubber" }, Tazo = { "FxInk" }, Skarn = { "FxForms", "WraithMesh" }, Tilda = { "FxWater", "ThunderMesh" }, Bramble = { "FxGarden", "SnapperMesh" }, Rukko = { "FxFire" },
-		Brannok = { "FxMagma", "FxSlag", "FxShark", "FxVolcano", "FxFire" }, Selka = { "FxGravity", "FxVoid", "FxSky" }, Hodrek = { "FxRift", "FxTwister", "FxWebA", "FxWebB", "FxRoller", "FxGush", "FxSurf", "FxBall" },
+		Brannok = { "FxMagma", "FxSlag", "FxShark", "FxVolcano", "FxFire" }, Selka = { "FxGravity", "FxVoid", "FxSky" }, Hodrek = { "FxQuakeAir", "FxQuakeShell", "FxQuakeLand", "FxQuakeFar", "FxRift", "FxTwister", "FxWebA", "FxWebB", "FxRoller", "FxGush", "FxSurf", "FxBall" },
 		Tolm = { "FxDuskRend", "FxDuskCut", "FxDuskCoil", "FxDuskMight", "FxDusk", "FxToll", "FxRiftDusk", "FxDuskDust", "Azure" }, Neva = { "FxRimeIce", "FxRimeDome", "FxRimeCold" },
 		Korrag = { "FxRuin", "FxRuinRock", "FxRiftDusk", "FxDuskDust", "FxRage", "FxRageRing" },
 	}

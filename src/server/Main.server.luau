@@ -940,7 +940,9 @@ function H.skill(player, s, p, i, target)
 		if sessions[player] ~= s then
 			return
 		end
-		lastHit = shapes
+		if not shapes[1].pulse then
+			lastHit = shapes -- волны Seismic Devastation широкие: трещина остаётся там, где был взрыв
+		end
 		if s.cracks and id == "Hodrek" then
 			-- удар задел старую трещину: она взрывается. В шахте она могла уже упасть ниже
 			Passives.burst(player, s, where, function(at, pad)

@@ -155,7 +155,8 @@ def head(t, yaw, lean, roll=0, kind="S"):
     put("C_head", t, None, local("C_head", turn(yaw, lean, roll)), kind)
 
 
-BALL = Vector((0, -0.42, -0.32))
+BALL = Vector(getattr(T, "BALL", (0, -0.42, -0.32)))
+ARM = getattr(T, "ARM", 1.33)  # длина прямой руки: у Hodrek своя
 
 
 def foot(s, t, f, r, u=0, yaw=0, toe=0, kind="S"):  # f r: где подушечка стопы, toe: пятка поднята
@@ -196,9 +197,9 @@ def finish_hands():
         q = Vector((0, 0, -1)).rotation_difference(d)
         up = shift("C_swing" + s, W(fwd, 0, lift))
         put("C_swing" + s, t, up, local("C_swing" + s, q), kind)
-        put("C_reach" + s, t, shift("C_reach" + s, Vector((0, 0, -(at.length - 1.33)))), kind=kind)
+        put("C_reach" + s, t, shift("C_reach" + s, Vector((0, 0, -(at.length - ARM)))), kind=kind)
         if aim:  # клинок не уходит в землю, а в удар касается её ровно лезвием
-            fist = C @ (rest["arm" + s] + W(fwd, 0, lift) - rest["torso"]) + P["C_chest"].matrix.translation + at.normalized() * min(at.length, 1.325)
+            fist = C @ (rest["arm" + s] + W(fwd, 0, lift) - rest["torso"]) + P["C_chest"].matrix.translation + at.normalized() * min(at.length, ARM - .005)
             aim = list(aim)
             goal = 0.08 if T.CLIPS[CLIP][2] else -9
             for _ in range(400):
