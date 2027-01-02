@@ -26,6 +26,10 @@ num = lambda v: ", ".join(f"{c:.3f}".rstrip("0").rstrip(".") if abs(c) > 5e-4 el
 
 def flush(file, about, more="", paints=None):
     """всё, что накопилось, в один файл. Файл больше 195 000 знаков Studio не откроет, поэтому формы лежат в нескольких"""
+    if file in ("FxRollerMesh", "FxGushMesh"):  # старые волны Hodrek: в игре их больше нет (2027-01-02), файлы не пишем
+        for box in (shells, bones, joints):
+            box.clear()
+        return
     rows = "\n".join(f"\t{k} = {{ {', '.join('{ ' + num(s) + ' }' for s in v)} }}," for k, v in bones.items())
     text = f"mirror = {MIRROR},\n" if file == "FxFormsMesh" else ""
     text += f"-- те же формы из отрезков для игры без Mesh API: откуда, куда, ширина, толщина\nbones = {{\n{rows}\n}},"
