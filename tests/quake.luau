@@ -80,8 +80,8 @@ if MODE == "fx" then
 	check("effect forms have different names " .. table.concat(twice, " "), #twice == 0 and whose.slit1 ~= nil and whose.handpalm ~= nil)
 	local LIMIT, WAVES, STAGE = E.touch and 650 or 1300, E.touch and 800 or 1700, E.touch and 1000 or 2300
 	-- владелец просил ослабить тряску на E и F. На Q и на R (три удара ногой) он 2026-12-24 сам попросил хорошую тряску. У R три удара, поэтому трясёт дольше: { студов, секунд }
-	-- Skybreaker: 0.7 вместо 0.6, владелец попросил тряску чуть сильнее (2026-12-26)
-	local CALM = { { 0.7, 2.4 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
+	-- Seismic Devastation (Q): владелец просил мощное землетрясение, три волны и остаточную дрожь (2027-01-02), поэтому предел другой. Подробно её проверяет tests/seismic.luau
+	local CALM = { { 2.6, 8 }, { 0.4, 5 }, { 0.6, 3 }, { 0.6, 7 } }
 	local function cast(i, len, dropAt, lookAt, size)
 		E.floorY, feet = HIGH, CF.lookAt(base, base + V3.new(0, 0, -1))
 		rig = Rig.new(hero.look, Heroes.Elements[hero.element], size or 1)
@@ -117,8 +117,8 @@ if MODE == "fx" then
 		rig:destroy()
 		rig = nil
 	end
-	cast(1, 7.5, 1.9, 2.9)
-	cast(1, 7.5, nil, nil, hero.size)
+	cast(1, 10)
+	cast(1, 10, nil, nil, hero.size)
 	cast(2, 11, 5.1, 6.1)
 	cast(3, 10, 2.2, 3.9)
 	cast(3, 10, nil, nil, hero.size)
@@ -215,9 +215,9 @@ else
 	local arm = ch.RightUpperArm
 
 	if MODE == "server" then
-		-- Skybreaker: кулак, 5 кусков пути, взрыв
+		-- Seismic Devastation: кулак, 4 куска пути, взрыв, три волны
 		C2S:FireServer("skill", 1, spot); run(3)
-		check("punch, path, blast (" .. #log .. ")", #log == 7)
+		check("punch, path, blast, three waves (" .. #log .. ")", #log == 9)
 		run(6)
 
 		-- Maelstrom Crown идёт за игроком

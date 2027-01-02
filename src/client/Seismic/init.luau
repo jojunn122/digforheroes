@@ -311,6 +311,7 @@ return function(Fx, kit, lib, Swell)
 					return -- лопнула в небе: земли рядом нет, волнам идти не по чему
 				end
 				-- ЗЕМЛЕТРЯСЕНИЕ
+				Seismic.land = ground -- для тестов
 				ground.scan(LOW and 40 or 90)
 				local rough = ground.judge()
 				if rough then

@@ -283,6 +283,7 @@ return function(Fx, Config, env)
 				local um = u.mid + V(0, u.y - at.Y, 0)
 				local own = CF(um + d * (o2 + oc) * k + side * s2 * k + V(0, up2, 0)) * CFrame.fromAxisAngle(side, -(a2 + ac) * k) * CFrame.fromAxisAngle(d, r2 * k) * CF(-um)
 				local cf = whole * own * CF(floor) * u.spin
+				u.moved, u.lean = ((whole * own * um) - um).Magnitude, math.acos(math.clamp((whole * own).UpVector.Y, -1, 1)) -- на сколько ушла и накренилась: смотрят тесты
 				if u.fall then
 					local f = t - u.fall
 					cf = CF(d * 9 * f + V(0, (u.r < R * 0.8 and 34 * f or 0) - 46 * f * f, 0)) * CF(um) * CFrame.fromAxisAngle(side, -2.2 * f) * CF(-um) * cf
