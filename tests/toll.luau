@@ -27,17 +27,36 @@ if MODE == "server" then
 	if WHO == "Tolm" then -- вперёд: пол под героем цел. Вниз: копает и под собой
 		local Mine, stood = E.req(game.ServerScriptService.Server.Mine), {}
 		local was = Mine.damageShapes
-		Mine.damageShapes = function(m, shapes, dmg, out, tally, stand) table.insert(stood, { stand = stand }); return was(m, shapes, dmg, out, tally, stand) end
+		Mine.damageShapes = function(m, shapes, dmg, out, tally, stand, ahead)
+			table.insert(stood, { stand = stand, ahead = ahead })
+			return was(m, shapes, dmg, out, tally, stand, ahead)
+		end
 		local at = E.player.Character.HumanoidRootPart.CFrame.Position
 		for _, i in { 1, 4 } do
 			for _, way in { { "forward", V3.new(0, -3, -30), true }, { "down", V3.new(0, -12, -1), false } } do
 				stood = {}; C2S:FireServer("skill", i, at + way[2]); run(42)
 				local ok = #stood > 1
-				for _, x in stood do ok = ok and (x.stand ~= nil) == way[3] end
+				for _, x in stood do ok = ok and (x.stand ~= nil) == way[3] and (x.ahead ~= nil) == way[3] end
 				check(string.format("skill %d %s: the floor under him %s (%d)", i, way[1], way[3] and "stays" or "breaks", #stood), ok)
 			end
 		end
 		Mine.damageShapes = was
+		-- вперёд рвёт только перед ним: рядом и сзади ни одного блока, а впереди много
+		for _, i in { 1, 4 } do
+			local sk, front, back = hero.skills[i], 0, 0
+			for _, to in { V3.new(0, -3, -12), V3.new(0, -3, -40), V3.new(20, -3, -20) } do
+				local o = V3.new(0, 3, 0)
+				local shapes = Sh.make(sk.kind, sk.radius, o, o + to, E.Random.new(1), sk.len, sk)
+				local stand, ahead = Sh.stand(sk.kind, o, shapes)
+				for x = -8, 8 do for y = -3, 2 do for z = -8, 8 do
+					local p = V3.new(x * 6, y * 6 - 3, z * 6)
+					if Sh.hits(shapes, p, 1, false) and not Sh.spared(stand, ahead, p) then
+						if x * to.X + z * to.Z > 0 then front += 1 else back += 1 end
+					end
+				end end end
+			end
+			check(string.format("skill %d: digs only ahead (%d ahead, %d beside and behind)", i, front, back), front > 30 and back == 0)
+		end
 	end
 	local made = require("./enter")(E, game, Heroes.ById.Skarn)
 	made.curse = function() end
