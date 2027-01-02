@@ -46,7 +46,7 @@ def icon(name):
     i = ICONS[sheet].index(key)
     x, y = i % 5 * 204, i // 5 * 204
     return Image.open(os.path.join(os.path.dirname(here), "assets/icons", sheet + ".png")).crop((x, y, x + 204, y + 204))
-# шрифт кнопок как в игре, если задан UIFONT=FredokaOne.ttf, значки берём из Noto Color Emoji, портреты героев из папки HEROPICS
+# шрифт меню как в игре, если заданы UIFONT=Montserrat-700.ttf (GothamBold) и UIHEAD=Montserrat-900.ttf (GothamBlack), значки берём из Noto Color Emoji, портреты героев из папки HEROPICS
 UIFONT, EMOJI = os.environ.get("UIFONT"), FONTS + "noto/NotoColorEmoji.ttf"
 import functools, re as _re
 MARK = _re.compile("[\U0001F000-\U0001FFFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u23E9-\u23FA]\uFE0F?")
@@ -58,7 +58,7 @@ def emoji(ch, size):
     except OSError:
         return None
 def pretty(im, t):
-    size = t["size"] * t.get("k", 1); f = ImageFont.truetype(UIFONT, max(6, int(size)))
+    size = t["size"] * t.get("k", 1); f = ImageFont.truetype(os.environ.get("UIHEAD", UIFONT) if t["font"] == "GothamBlack" else UIFONT, max(6, int(size)))
     plain = ImageFont.truetype(FONTS + "dejavu/DejaVuSans-Bold.ttf", max(6, int(size * 0.9)))
     def runs(line):
         out, at = [], 0
@@ -96,7 +96,7 @@ def write(im, t):
             if t["dark"]: p = Image.composite(Image.new("RGBA", p.size, (0, 0, 0, 170)), Image.new("RGBA", p.size), p.getchannel("A"))
             im.paste(p, (int(t["x"] - p.width / 2), int(t["y"] - p.height / 2)), p)
         return
-    if UIFONT and t.get("font") == "FredokaOne" and not t["fit"] and t["a"] == 0 and t["n"] < 0:
+    if UIFONT and t.get("font") in ("GothamBold", "GothamBlack") and not t["fit"] and t["a"] == 0 and t["n"] < 0:
         return pretty(im, t) if t["s"].strip() else None
     if "pic" in t:
         p = icon(t["pic"]).resize((max(1, int(t["w"])), max(1, int(t["h"]))), Image.LANCZOS)

@@ -33,7 +33,7 @@ function Signs.build(parent, slot, cf)
 		g.Face = s > 0 and Enum.NormalId.Right or Enum.NormalId.Left
 		g.SizingMode, g.PixelsPerStud, g.LightInfluence = Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0
 		local t = Instance.new("TextLabel")
-		t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
+		t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.GothamBold, true
 		t.Text, t.TextColor3 = "#" .. slot, Color3.fromHex("FFE7A0")
 		t.Parent = g
 		g.Parent = side
@@ -51,7 +51,7 @@ function Signs.build(parent, slot, cf)
 		local t = Instance.new("TextLabel")
 		t.Name = name
 		t.Position, t.Size = UDim2.fromScale(x, y0), UDim2.fromScale(sx, sy)
-		t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.FredokaOne, true
+		t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.GothamBold, true
 		t.TextColor3, t.TextStrokeTransparency = Color3.fromHex(color), 0.5
 		t.Parent = g
 		return t

@@ -243,6 +243,8 @@ else
 	root.CFrame = CF.new(start)
 
 	-- 3) Dozen Cinders: прицел увели, куски падают в новое место
+	-- целим в дно ямы у его ног: вход в данж под ним мог упасть (Mine:fall), и с поверхности скилл уже не достаёт
+	spot = V3.new(spot.X, start.Y - 3, spot.Z)
 	run(1)
 	cast(3, spot)
 	run(0.3)

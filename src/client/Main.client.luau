@@ -201,7 +201,7 @@ local tag = Instance.new("BillboardGui")
 tag.Size, tag.AlwaysOnTop, tag.StudsOffsetWorldSpace = UDim2.fromOffset(170, 48), true, Vector3.new(0, 4.4, 0)
 tag.ResetOnSpawn, tag.ZIndexBehavior = false, Enum.ZIndexBehavior.Sibling
 local tagText = Instance.new("TextLabel")
-tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 24), 1, Enum.Font.FredokaOne, 20
+tagText.Size, tagText.BackgroundTransparency, tagText.Font, tagText.TextSize = UDim2.new(1, 0, 0, 24), 1, Enum.Font.GothamBold, 20
 tagText.TextColor3, tagText.TextStrokeTransparency = Color3.new(1, 1, 1), 0.2
 tagText.Parent = tag
 local tagBar = Bars.new(tag, { w = 150, h = 17, pos = UDim2.fromOffset(10, 27), life = true })
@@ -281,6 +281,7 @@ local function hit(screen, useMouse)
 		mine.rig:punch()
 	end
 	send("hit", b:GetAttribute("k"))
+	Fx.Crumble.watch(b)
 	local root = rootOf(player)
 	local dir = root and (root.Position - b.Position).Unit or Vector3.yAxis
 	local heavy = mine and mine.rig.titanOn -- Hodrek рубит бисенто: свист клинка и втрое больше крошки
@@ -711,7 +712,7 @@ local function say(part, text)
 	g.AlwaysOnTop = true -- иначе фразу закроет крыша таверны
 	local f = Instance.new("TextLabel")
 	f.Size, f.BackgroundColor3, f.BackgroundTransparency = UDim2.fromScale(1, 1), Color3.new(1, 1, 1), 0.05
-	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.FredokaOne, true, true, Color3.fromRGB(30, 26, 44)
+	f.Font, f.TextScaled, f.TextWrapped, f.TextColor3 = Enum.Font.GothamBold, true, true, Color3.fromRGB(30, 26, 44)
 	f.Text = text
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, 14)
@@ -759,7 +760,7 @@ local function addNpc(key, part)
 	local g = Instance.new("BillboardGui")
 	g.Size, g.StudsOffsetWorldSpace, g.MaxDistance, g.Enabled = UDim2.fromOffset(40, 40), part.CFrame.LookVector * 9.5 + Vector3.new(0, 14.6, 0), 200, false
 	local t = Instance.new("TextLabel")
-	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.FredokaOne, true
+	t.Size, t.BackgroundTransparency, t.Font, t.TextScaled = UDim2.fromScale(1, 1), 1, Enum.Font.GothamBold, true
 	t.Text, t.TextColor3, t.TextStrokeTransparency = "!", Color3.fromRGB(255, 200, 60), 0
 	t.Parent = g
 	g.Parent = part
@@ -834,7 +835,7 @@ local function markSigns()
 			for i, text in { "YOUR ISLAND", "⬇" } do
 				local t = Instance.new("TextLabel")
 				t.Position, t.Size = UDim2.fromScale(0, i == 1 and 0 or 0.5), UDim2.fromScale(1, 0.5)
-				t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.FredokaOne, true
+				t.BackgroundTransparency, t.Font, t.TextScaled = 1, Enum.Font.GothamBold, true
 				t.TextColor3, t.TextStrokeTransparency, t.Text = Color3.fromRGB(90, 255, 120), 0, text
 				t.Parent = mark
 			end
@@ -955,7 +956,7 @@ local function addMob(info)
 	if boss then
 		dungeon.boss = m
 		local here = dungeon
-		local function fight()
+		local function fight(seen) -- seen: имя он уже видел крупно, второй раз не пишем поверх полосок
 			if dungeon == here and here.boss == m then
 				local W = Balance.WB
 				if here.wb then
@@ -964,19 +965,23 @@ local function addMob(info)
 					Ui.bossLook(hero.id, nil, here.bossColor, here.easy and Boss.easyPhases or Boss.phases)
 				end
 				Ui.bossBar(here.bossName, m.hp, m.max, here.barColor)
-				Ui.toast("BOSS: " .. here.bossName, here.bossColor)
+				if not seen then
+					Ui.toast("BOSS: " .. here.bossName, here.bossColor)
+				end
 			end
 		end
 		if waited then
 			-- появление: камера, имя, SKIP. Герой игрока в это время стоит, полоса босса придёт в конце
+			local watched = false
 			stage.play(m, info.intro or 1, { hero.id:upper(), hero.title:upper() }, function(skipped)
 				Ui.hide(false)
 				Dash.free()
 				if skipped then
 					C2S:FireServer("bossSkip")
 				end
-				fight()
+				fight(watched and not skipped)
 			end)
+			watched = Fx.Intro.active
 			if Fx.Intro.active then
 				Ui.hide(true)
 				Dash.stop()
@@ -1280,12 +1285,16 @@ function on.fury(userId, time)
 		return rigs[p] and rigs[p].skin and p.Character
 	end)
 end
-function on.broke(userId, list, coins)
+function on.broke(userId, list, coins, total)
 	local cam = workspace.CurrentCamera
-	local per = math.clamp(math.floor(40 / #list), 1, 6)
+	local who = Players:GetPlayerByUserId(userId)
+	local from = who and rootOf(who)
+	local world = userId == player.UserId and state and state.world
+	Fx.Crumble.burst(list, from and from.CFrame.Position or list[1][1], total or #list, function(pos)
+		return world and Worlds.layerAt(world, math.max(0, math.floor((Config.SurfaceY - pos.Y) / Config.Cell))).mat or Enum.Material.Slate
+	end)
 	for _, b in list do
 		if (b[1] - cam.CFrame.Position).Magnitude < 140 then
-			Fx.chunks(b[1], b[2], per, 22)
 			Fx.Wills.impact(userId, b[1]) -- под Iron Will и после King's Will удар бьёт волной и рвёт изнутри
 			if b[3] then
 				Fx.chunks(b[1], Worlds.Ores[b[3]].color, 3, 26, Enum.Material.Neon, 0.6)
@@ -1798,7 +1807,7 @@ local function checkGate(root)
 		return Ui.showGate(nil)
 	end
 	local k = near:GetAttribute("k")
-	local y = math.floor(k / (Config.Grid * Config.Grid))
+	local y = near:GetAttribute("deep") or math.floor(k / (Config.Grid * Config.Grid))
 	local e = state.heroes[state.equipped]
 	Ui.showGate(near, { rarity = near:GetAttribute("rarity"), power = Balance.power(state.equipped, e, state.world), need = Balance.recommendedFor(state.world, y, near:GetAttribute("rank")) }, function(what)
 		if what == "enter" then

@@ -1,14 +1,16 @@
 -- ОБЛИК ИНТЕРФЕЙСА: краски и кисти, из которых собраны все окна и кнопки (Ui, Evolve). Хочешь поменять вид всей игры: меняй здесь.
--- Кнопка: выпуклая, с нижней гранью и бликом, под мышью растёт, при нажатии проседает.
+-- Строгий вид (слово владельца, 2027-01-02: прежний был «мультяшный»): тёмное стекло, тонкие линии, золото, ровный шрифт, углы почти прямые.
+-- Размеры в Ui записаны под старый пухлый шрифт и круглые углы, в новые их переводят label, corner и stroke здесь.
 -- Всё рисуют обычные Frame с градиентом, картинок нет, поэтому телефону легко.
 local TweenService = game:GetService("TweenService")
 local hex = Color3.fromHex
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
 local Skin = {}
+-- line: тёмное дно полосок и вставок, edge: тонкая рамка, gold: золото линий
 local P = {
-	bg = hex("1C1638"), card = hex("2D2555"), card2 = hex("443A73"), line = hex("0C0820"), text = WHITE, dim = hex("BDB4E6"),
-	yellow = hex("FFCB3D"), green = hex("43CF57"), red = hex("FF4259"), blue = hex("2F94FF"), purple = hex("9450FF"), orange = hex("FF8A2E"), gold = hex("E9B44C"),
+	bg = hex("10141D"), card = hex("1A202D"), card2 = hex("2B3447"), line = hex("080B11"), edge = hex("3C485F"), text = hex("F3F5F9"), dim = hex("9CA8BD"),
+	yellow = hex("F0CB86"), green = hex("33A877"), red = hex("D4475B"), blue = hex("3F76DB"), purple = hex("7B58D2"), orange = hex("D07F3F"), gold = hex("D9AE62"),
 }
 Skin.P = P
 
@@ -29,14 +31,22 @@ function Skin.make(class, props, kids)
 	return i
 end
 local make = Skin.make
+-- скругление: вдвое с лишним меньше, чем записано
 function Skin.corner(r)
-	return make("UICorner", { CornerRadius = UDim.new(0, r) })
+	return make("UICorner", { CornerRadius = UDim.new(0, math.clamp(math.floor(r * 0.4 + 0.5), 3, 12)) })
 end
 function Skin.round()
+	return make("UICorner", { CornerRadius = UDim.new(0, 4) })
+end
+function Skin.disc() -- настоящий круг
 	return make("UICorner", { CornerRadius = UDim.new(0.5, 0) })
 end
+-- линия: у рамки тонкая, у текста мягкая тень, чтобы он читался поверх игры
 function Skin.stroke(th, color, border)
-	return make("UIStroke", { Thickness = th, Color = color or P.line, ApplyStrokeMode = border and Enum.ApplyStrokeMode.Border or Enum.ApplyStrokeMode.Contextual })
+	if border then
+		return make("UIStroke", { Thickness = th >= 5 and 2.5 or th >= 4 and 2 or th >= 3 and 1.5 or 1, Color = color or P.edge, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	end
+	return make("UIStroke", { Thickness = th >= 3 and 1.6 or 1.2, Color = color or P.line, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual })
 end
 function Skin.off(x, y)
 	return UDim2.fromOffset(x, y)
@@ -51,25 +61,24 @@ local function shade(list)
 	end
 	return ColorSequence.new(keys)
 end
-local SOFT = shade({ { 0, 1 }, { 1, 0.66 } })
-local DEEP = shade({ { 0, 1 }, { 0.25, 0.86 }, { 1, 0.6 } })
+local SOFT = shade({ { 0, 1 }, { 1, 0.78 } })
+local DEEP = shade({ { 0, 1 }, { 0.3, 0.84 }, { 1, 0.58 } })
 function Skin.soft(deep)
 	return make("UIGradient", { Rotation = 90, Color = deep and DEEP or SOFT })
 end
--- грань кнопки: lip точек снизу намного темнее. У каждой высоты свой градиент, одинаковые берём готовыми
-local faces = {}
-local function face(h)
-	h = math.max(20, math.floor(h))
-	if not faces[h] then
-		local lip = 1 - math.clamp(h * 0.1, 4, 8) / h
-		faces[h] = shade({ { 0, 1 }, { 0.46, 0.93 }, { 0.5, 0.85 }, { lip - 0.01, 0.8 }, { lip, 0.48 }, { 1, 0.48 } })
-	end
-	return faces[h]
-end
+local FACE = shade({ { 0, 1 }, { 0.5, 0.86 }, { 1, 0.66 } })
 
+-- шрифты: обычный и для заголовков. Они шире прежнего, поэтому размер чуть меньше записанного
+Skin.Font, Skin.Head = Enum.Font.GothamBold, Enum.Font.GothamBlack
+function Skin.size(n)
+	return math.max(10, math.floor(n * (n >= 30 and 0.82 or 0.84) + 0.5))
+end
+-- зелёный и красный кнопок для мелкого текста темноваты: тут они светлее
+local LIT = { [P.green] = hex("74DDAE"), [P.red] = hex("FF8492") }
 function Skin.label(parent, text, size, pos, box, color, align)
+	color = color and (color == P.green and LIT[P.green] or color == P.red and LIT[P.red]) or color
 	return make("TextLabel", {
-		Parent = parent, Text = text, TextSize = size, Position = pos, Size = box, BackgroundTransparency = 1, Font = Enum.Font.FredokaOne,
+		Parent = parent, Text = text, TextSize = Skin.size(size), Position = pos, Size = box, BackgroundTransparency = 1, Font = size >= 30 and Skin.Head or Skin.Font,
 		TextColor3 = color or P.text, TextXAlignment = align or Enum.TextXAlignment.Left, TextWrapped = true,
 	}, { stroke(size >= 30 and 3 or 2) })
 end
@@ -100,14 +109,15 @@ function Skin.lively(b, big)
 end
 function Skin.button(parent, text, color, pos, box, size, cb)
 	local h = box.Y.Offset > 0 and box.Y.Offset or 60
-	local r = math.clamp(h * 0.28, 9, 20)
+	local rim = stroke(2, WHITE, true)
+	rim.Transparency = 0.72
 	local b = make("TextButton", {
-		Parent = parent, Text = text, TextSize = size or 22, AnchorPoint = Vector2.new(0.5, 0.5), Size = box, BackgroundColor3 = color, Font = Enum.Font.FredokaOne,
+		Parent = parent, Text = text, TextSize = Skin.size(size or 22), AnchorPoint = Vector2.new(0.5, 0.5), Size = box, BackgroundColor3 = color, Font = (size or 22) >= 30 and Skin.Head or Skin.Font,
 		TextColor3 = P.text, AutoButtonColor = true, TextWrapped = true,
-	}, { corner(r), stroke(2), stroke(3, P.line, true), make("UIGradient", { Rotation = 90, Color = face(h) }) })
+	}, { corner(math.clamp(h * 0.3, 12, 20)), stroke(2), rim, make("UIGradient", { Rotation = 90, Color = FACE }) })
 	Skin.place(b, pos)
-	-- блик по верхнему краю
-	make("Frame", { Parent = b, Name = "Gloss", Position = off(r * 0.55, 3), Size = UDim2.new(1, -r * 1.1, 0, math.clamp(h * 0.09, 3, 7)), BackgroundColor3 = WHITE, BackgroundTransparency = 0.62 }, { Skin.round() })
+	-- тонкая светлая грань сверху
+	make("Frame", { Parent = b, Name = "Gloss", Position = off(6, 1), Size = UDim2.new(1, -12, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.55 })
 	Skin.lively(b)
 	b.Activated:Connect(function()
 		Skin.click()
@@ -125,29 +135,51 @@ end
 -- плита: подложка окон, карточек и плашек. o: r скругление, rim цвет края, th его толщина, tr прозрачность, deep темнее книзу
 function Skin.plate(parent, pos, box, color, o)
 	o = o or {}
+	local rim = o.rim ~= P.line and o.rim and ((o.th or 3) >= 5 and o.rim or o.rim:Lerp(P.edge, 0.4)) or P.edge -- толстая рамка: выбрано, её не глушим
 	local f = make("Frame", { Parent = parent, Position = pos, Size = box, BackgroundColor3 = color or P.card, BackgroundTransparency = o.tr or 0 }, {
-		corner(o.r or 16), stroke(o.th or 3, o.rim or P.line, true), Skin.soft(o.deep),
+		corner(o.r or 16), stroke(o.th or 3, rim, true), Skin.soft(o.deep),
 	})
 	return f
 end
--- свечение за вещью: три круга друг в друге
+-- свечение за вещью: мягкое пятно света. Картинка ещё не загрузилась: бледные круги
 function Skin.halo(parent, x, y, d, color, k)
-	for i = 1, 3 do
-		local s = d * (1.15 - i * 0.24)
-		make("Frame", { Parent = parent, Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = off(x, y), Size = off(s, s), BackgroundColor3 = color, BackgroundTransparency = 1 - 0.13 * (k or 1) }, { Skin.round() })
+	local art = Skin.glow and Skin.glow()
+	if art then
+		make("ImageLabel", { Parent = parent, Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = off(x, y), Size = off(d * 1.25, d * 1.25), BackgroundTransparency = 1, Image = art, ImageColor3 = color, ImageTransparency = 1 - 0.34 * (k or 1) })
+		return
+	end
+	for i = 1, 5 do
+		local s = d * (1.15 - i * 0.18)
+		make("Frame", { Parent = parent, Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = off(x, y), Size = off(s, s), BackgroundColor3 = color, BackgroundTransparency = 1 - 0.05 * (k or 1) }, { Skin.disc() })
+	end
+end
+-- линия, которая тает к краям. mid: светлее всего в середине, иначе слева
+function Skin.rule(parent, pos, box, color, mid)
+	return make("Frame", { Parent = parent, Name = "Rule", Position = pos, Size = box, BackgroundColor3 = color }, {
+		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, mid and 1 or 0), NumberSequenceKeypoint.new(0.5, mid and 0 or 0.35), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
+end
+-- уголки рамки: два коротких штриха в каждом углу
+function Skin.corners(parent, color, len, gap)
+	for i = 0, 3 do
+		local x, y = i % 2, i // 2
+		local at = UDim2.new(x, x == 0 and gap or -gap, y, y == 0 and gap or -gap)
+		for _, size in { off(len, 2), off(2, len) } do
+			make("Frame", { Parent = parent, Name = "Rule", AnchorPoint = Vector2.new(x, y), Position = at, Size = size, BackgroundColor3 = color, ZIndex = 2 })
+		end
 	end
 end
 -- ярлык: короткое слово на цветной плашке
 function Skin.tag(parent, text, color, pos, box, size)
-	local f = make("Frame", { Parent = parent, Position = pos, Size = box, BackgroundColor3 = color }, { Skin.round(), stroke(2, P.line, true), Skin.soft() })
+	local f = make("Frame", { Parent = parent, Position = pos, Size = box, BackgroundColor3 = color:Lerp(P.line, 0.3) }, { Skin.round(), stroke(2, color:Lerp(WHITE, 0.25), true), Skin.soft() })
 	Skin.label(f, text, size or 15, off(0, 0), UDim2.fromScale(1, 1), P.text, Enum.TextXAlignment.Center)
 	return f
 end
 -- тонкая полоска с блеском: доля k
 function Skin.meter(parent, pos, box, color, k)
-	local back = make("Frame", { Parent = parent, Position = pos, Size = box, BackgroundColor3 = P.line }, { Skin.round(), stroke(2, P.line, true) })
+	local back = make("Frame", { Parent = parent, Position = pos, Size = box, BackgroundColor3 = P.line }, { Skin.round(), stroke(2, P.edge, true) })
 	local fill = make("Frame", { Parent = back, Size = UDim2.fromScale(math.clamp(k, 0.02, 1), 1), BackgroundColor3 = color }, { Skin.round(), Skin.soft() })
-	make("Frame", { Parent = fill, Name = "Gloss", Position = UDim2.new(0, 6, 0.16, 0), Size = UDim2.new(1, -12, 0.22, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.5 }, { Skin.round() })
+	make("Frame", { Parent = fill, Name = "Gloss", Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.45 })
 	return fill, back
 end
 Skin.BLACK, Skin.WHITE = BLACK, WHITE

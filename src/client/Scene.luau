@@ -80,7 +80,7 @@ return function(Fx, part)
 		local skip = Instance.new("TextButton")
 		skip.AnchorPoint, skip.Position, skip.Size = Vector2.new(1, 0), UDim2.new(1, -24, 0, 24), UDim2.fromOffset(132, 52)
 		skip.BackgroundColor3, skip.BackgroundTransparency, skip.TextColor3 = BLACK, 0.35, WHITE
-		skip.Font, skip.TextSize, skip.Text, skip.ZIndex = Enum.Font.FredokaOne, 24, "SKIP  »", 8
+		skip.Font, skip.TextSize, skip.Text, skip.ZIndex = Enum.Font.GothamBold, 24, "SKIP  »", 8
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(0, 14)
 		c.Parent = skip

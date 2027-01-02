@@ -155,6 +155,11 @@ end
 function Props.mask()
 	fetch({ "TolmMaskMesh" })
 end
+-- вход в данж под землёй (client/Gates). Вернёт true, если собрался
+function Props.shrine()
+	fetch({ "MapShrineMesh" })
+	return Props.models.shrineframe ~= nil
+end
 -- модели страшного порта. Вернёт true, если собрались
 function Props.crypt()
 	fetch(Props.CRYPT)
