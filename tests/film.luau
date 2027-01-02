@@ -139,7 +139,7 @@ local function buildGround()
 				local b = E.env.Instance.new("Part")
 				b.Size = V3.new(1, 1, 1) * CELL * 0.985
 				b.CFrame = CF.new(x * CELL, 1000 - CELL * (y + 0.5), z * CELL - 9)
-				if long and y > 1 then break end
+				if (long or GRID > 12) and y > 1 then break end
 				local c = long and C3.fromHex(y == 0 and "B3A896" or "6B6156") or C3.fromHex(y == 0 and "D8BE86" or y == 1 and "B5925E" or "8E6F4B")
 				b.Color = c:Lerp(C3.new(), 0.05 + 0.09 * ((x * 7 + z * 13 + y * 5) % 3))
 				b.Parent = ground
@@ -1576,6 +1576,8 @@ else
 			local y = feet.Position.Y - 1000
 			e, a = V3.new(2, 17 + y, 7), V3.new(0, 1 + y, -0.5)
 		elseif EYE == "play" then e, a = V3.new(3.5, 8.5, 15) * k, V3.new(0.5, 3, -16) -- как видит игрок: за спиной, смотрит вдоль удара
+		elseif EYE == "top" then local z = -(tonumber(process.env.FAR) or 14); e, a = V3.new(0, 104, z + 62), V3.new(0, 0, z + 4) -- сверху на место удара: видно, как бежит волна
+		elseif EYE == "blast" then local z = -(tonumber(process.env.FAR) or 14); e, a = V3.new(74, 17, z + 30), V3.new(0, 5, z) -- сбоку на место удара
 		elseif EYE == "far" then e, a = V3.new(26, 24, 34), V3.new(0, 5, -8) end
 		if process.env.FOLLOW and E.floorAt then
 			-- и, как у Roblox, подъезжает к голове, если упёрлась в стену ямы

@@ -317,6 +317,19 @@ return function(Fx, kit, lib, Swell)
 				if rough then
 					ground.blocks(calm + 0.6)
 				end
+				if dir.Y < -0.75 then -- бил под себя и провалился в яму: верха не видно, поэтому волны бьют и по дну, где он стоит
+					for i, p in S.Seis.pulses do
+						when(p.at, function()
+							if lib.alive(rig) then
+								local at = lib.ground(rig.frames.root * Vector3.zero + V(0, 2, 0))
+								local color, mat = kit.stuff(at)
+								Light.ripple(CF(at + V(0, 0.5, 0)), 1, 9 + 4 * i, 0.3 + 0.15 * i, Config.WHITE, 0.3)
+								Swell.dust(at, LOW and 4 or 9, 2 * k, 16 + 5 * i, 1.4 * k, color)
+								Swell.rocks(at + V(0, 0.3, 0), color, mat, { n = LOW and 4 or 8 + 3 * i, r = 3 * k, speed = 15 + 6 * i, size = (0.6 + 0.3 * i) * k, slab = 0.3, open = true })
+							end
+						end)
+					end
+				end
 				lift = Wave(g, { hero = heroId, q = q, flat = not rough, shake = true, calm = calm })
 				Forms.act(tune.stay or calm + 1.7, { { give = function()
 					ground.bag:clean()
